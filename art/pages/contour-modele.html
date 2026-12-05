@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Contour et modelé</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.5;
+ART.run({T:'Contour et modelé',L:'Lumière',base:{k:0},
+ pics:{gi:['leonardo-ginevra'],gd:['leonardo-ginevra-detail'],me:['mellan-sudarium'],md:['mellan-detail',(c,g,P)=>c.el(g,'circle',{cx:P(.49,.435).x,cy:P(.49,.435).y,r:24,fill:'none',stroke:c.col.c1,'stroke-width':4})]},
+ S:[
+  ['Un contour net.',0,{}],
+  ['Un dégradé : le volume naît.','règle',{k:1}],
+  ['Des hachures : le volume aussi.','règle',{k:2}],
+  ['Léonard : des ombres fondues.','exemple',{sc:0,gi:1},4800],
+  ['Ni trait ni bord dans la joue.','exemple',{gi:0,gd:1},5200],
+  ['Mellan : un visage gravé.','contre-exemple',{gd:0,me:1},4800],
+  ['Un seul trait, parti du nez.','contre-exemple',{me:0,md:1,mdo:1},5600],
+  ['Passe de l’un à l’autre.',0,{md:0,mdo:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse',
+ setup(c,m){ c.el(m.sc,'rect',{x:260,y:24,width:480,height:440,fill:'#efe7d8'}); const g=c.el(m.defs,'radialGradient',{id:'mo',cx:.36,cy:.32,r:.75}); [[0,'#fff8ea'],[.5,'#c2ae92'],[1,'#3b332b']].forEach(q=>c.el(g,'stop',{offset:q[0],'stop-color':q[1]}));
+  m.a=c.el(m.sc,'circle',{cx:500,cy:244,r:165,fill:'none',stroke:'#2a241e','stroke-width':6}); m.b=c.el(m.sc,'circle',{cx:500,cy:244,r:165,fill:'url(#mo)'}); m.c=c.el(m.sc,'g',{}); let d='',p=null; // spirale d'un seul trait, épaisseur selon l'ombre
+  for(let t=0;t<2*Math.PI*18;t+=.07){const r=t/(2*Math.PI*18)*163,x=r*Math.cos(t),y=r*Math.sin(t),q={x:500+x,y:244+y}; if(p){const s=Math.min(1,Math.hypot(x+48,y+56)/215); c.el(m.c,'line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#2a241e','stroke-width':((.6+6.6*s*s)*Math.min(1,(2*Math.PI*18-t)/3)).toFixed(2),'stroke-linecap':'round'});} p=q;}
+  m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
+ reset(){u=.5;},
+ render(c,s,t,m){ const k=c.lerp(s.k,u*2,s.fr); ART.op(m.a,c.clamp(1-k,0,1)); ART.op(m.b,c.clamp(1-Math.abs(k-1),0,1)); ART.op(m.c,c.clamp(k-1,0,1)); m.up(); }});
+</script></body></html>

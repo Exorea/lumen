@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Shadow rays</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Shadow rays (Level 7) — 2D cross-section, screen axes x right / y down, 1 unit = 100 px.
+   Floor line y = FY from x FX0 to FX1, two spheres (circles) resting on it, a point light L
+   (c3) near the top, an eye raised at the top-left. A primary ray (c4) from the eye hits the
+   floor at P; the shadow ray is the segment P → L. P is lit iff that segment hits no sphere:
+   |P + u(L−P) − C|² = r² must have no root u ∈ (0,1). The primary ray is tested too — floor
+   points hidden behind a sphere from the eye are drawn grey and get no shadow ray. Scanning
+   P along the floor colours every tick lit / shadow / hidden; the shadow of a sphere is the
+   cone of tangent lines from L clipped to the floor. Replacing L by an area light (5 samples
+   on a horizontal segment of half-width w) gives each floor point a visibility k/5 → penumbra.
+   Last step: drag L and the segment end; every test recomputes live. */
+const S=100;
+const FX0=0.5, FX1=6.2, FY=4.6;                        // floor: x 50..620 px, y 460 px
+const XSTART=0.6, XEND=6.1, NT=36;                     // scanned floor range, tick count
+const SPH=[{x:2.1,y:4.05,r:0.55},{x:4.45,y:4.2,r:0.4}]; // spheres resting on the floor (r 55 / 40 px)
+const EYE={x:0.75,y:0.7};                              // eye, top-left, raised (75, 70 px)
+const RED='#ff7070';                                   // shadow colour
+const SAMPLES=[-1,-0.5,0,0.5,1];                       // area-light sample offsets (× w)
+const px=p=>({x:p.x*S,y:p.y*S});                       // units -> SVG px
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const hexRGB=h=>{h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];};
+const mix=(c1,c2,k)=>{const a=hexRGB(c1),b=hexRGB(c2);return 'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*k)).join(',')+')';};
+/* nearest intersection u ∈ (0,1) of segment P→Q with circle (c,r), or null */
+function segHit(P,Q,c,r){
+  const dx=Q.x-P.x, dy=Q.y-P.y, a=dx*dx+dy*dy;
+  if(a<1e-12) return null;
+  const fx=P.x-c.x, fy=P.y-c.y;
+  const b=2*(fx*dx+fy*dy), cc=fx*fx+fy*fy-r*r;
+  if(cc<0) return 1e-4;                                // P inside the sphere: blocked at once
+  const disc=b*b-4*a*cc;
+  if(disc<0) return null;
+  const sq=Math.sqrt(disc);
+  let u=(-b-sq)/(2*a);
+  if(u<=1e-6) u=(-b+sq)/(2*a);
+  return (u>1e-6&&u<1-1e-6)?u:null;
+}
+function blockedBy(P,Q){                               // u of the first sphere hit on segment P→Q, or null
+  let best=null;
+  for(const sp of SPH){ const u=segHit(P,Q,{x:sp.x,y:sp.y},sp.r); if(u!==null&&(best===null||u<best)) best=u; }
+  return best;
+}
+/* shadow cone of sphere sp seen from L: tangent lines clipped to the floor line */
+function conePts(L,sp){
+  const dx=sp.x-L.x, dy=sp.y-L.y, d=Math.hypot(dx,dy);
+  if(d<=sp.r+1e-9) return null;
+  const base=Math.atan2(dy,dx), half=Math.asin(clamp(sp.r/d,-1,1));
+  const pts=[{x:L.x,y:L.y}];
+  for(const a of [base-half,base+half]){
+    const sn=Math.sin(a);
+    const tt=sn>1e-6?(FY-L.y)/sn:1e9;
+    pts.push({x:clamp(L.x+tt*Math.cos(a),FX0-0.05,FX1+0.1),y:FY});
+  }
+  return pts;
+}
+let E={};
+
+VM.run({
+  title:'Shadow rays',
+  level:'Level 7',
+  hint:'✋ drag the light or its size',
+  formula:`<span style="color:var(--c4);font-style:italic">P</span><span class="eq">→</span><span style="color:var(--c3);font-style:italic">L</span><span class="eq">:</span> lit <span class="eq">⇔</span> no hit on the segment <span class="eq">·</span> penumbra <span class="eq">=</span> ${VM.frac('visible','N','var(--good)')} <span class="eq">=</span> <span id="sv" class="mono" style="color:var(--good)">–</span>`,
+  base:{scene:0,ray:0,sray:0,res:0,px:0.95,scan:0,cones:0,area:0,lsize:0.03,formula:0,handles:0,lx:3.5,ly:0.7},
+  steps:[
+    {caption:'Floor, spheres, light and eye.',            state:{scene:1}, dur:4200},
+    {caption:'A primary ray hits P.',                     state:{ray:1}, dur:4200},
+    {caption:'Shadow ray reaches L: P is lit.',           state:{sray:1,res:1,formula:1}, dur:5600},
+    {caption:'A sphere blocks the ray.',                  state:{px:1.35}, tween:1800, dur:5200},
+    {caption:'Scanning the floor point by point.',        state:{scan:1,px:6.1}, tween:7200, dur:9800},
+    {caption:'Shadow regions are tangent cones.',         state:{cones:1}, dur:5200},
+    {caption:'Five light samples give penumbra.',         state:{area:1,lsize:0.55,px:1.12}, tween:3000, dur:7200},
+    {caption:'Your turn: move the light or change its size.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const Lcone=layer('cones'), Lsc=layer('scene'), Lpr=layer('primes'), Ltk=layer('ticks'),
+          Lry=layer('rays'), Lar=layer('area'), Lmk=layer('marks'), Lpn=layer('panel'), Lhd=layer('handles');
+    /* shadow cones (under everything) */
+    E.cone=SPH.map(()=>el(Lcone,'polygon',{fill:RED,stroke:RED,'stroke-width':1.5,'stroke-dasharray':'5 6','fill-opacity':0,'stroke-opacity':0}));
+    /* scene */
+    E.floor=el(Lsc,'line',{x1:FX0*S,y1:FY*S,x2:FX1*S,y2:FY*S,stroke:col.muted,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    E.floorLab=el(Lsc,'text',{x:FX0*S+4,y:FY*S+56,fill:col.muted,'font-size':16,'font-style':'italic',opacity:0});
+    E.floorLab.textContent='floor';
+    E.hidLab=el(Lsc,'text',{x:2.36*S,y:FY*S+56,fill:col.muted,'font-size':15,'font-style':'italic','text-anchor':'middle',opacity:0});
+    E.hidLab.textContent='hidden from the eye';
+    E.sph=SPH.map(()=>el(Lsc,'circle',{fill:col.c2,'fill-opacity':0.85,stroke:col.c2,'stroke-width':2.5,opacity:0}));
+    E.lightG=el(Lsc,'g',{opacity:0});
+    el(E.lightG,'circle',{r:11,fill:col.c3});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;
+      el(E.lightG,'line',{x1:16*Math.cos(a),y1:16*Math.sin(a),x2:25*Math.cos(a),y2:25*Math.sin(a),stroke:col.c3,'stroke-width':2.5,'stroke-linecap':'round'});}
+    E.lLab=el(Lsc,'text',{fill:col.c3,'font-size':20,'font-style':'italic','font-weight':600,'text-anchor':'middle',opacity:0});
+    E.lLab.textContent='L';
+    E.segG=el(Lsc,'g',{opacity:0});
+    E.seg=el(E.segG,'line',{stroke:col.c3,'stroke-width':9,'stroke-linecap':'round'});
+    E.smp=[]; for(let k=0;k<5;k++) E.smp.push(el(E.segG,'circle',{r:4.5,fill:col.bg,stroke:col.c3,'stroke-width':2.5}));
+    E.eyeG=el(Lsc,'g',{opacity:0});
+    el(E.eyeG,'ellipse',{rx:14,ry:9,fill:col.panel,stroke:col.ink,'stroke-width':2});
+    el(E.eyeG,'circle',{r:4.5,fill:col.ink});
+    E.eyeLab=el(Lsc,'text',{fill:col.ink,'font-size':16,'font-style':'italic','text-anchor':'middle',opacity:0});
+    E.eyeLab.textContent='eye';
+    /* faint primary rays, one per floor tick */
+    E.pr=[]; for(let j=0;j<NT;j++) E.pr.push(el(Lpr,'line',{stroke:col.ink,'stroke-width':1.5,opacity:0}));
+    /* floor ticks (36 short thick segments) + current-tick ring */
+    E.tk=[]; for(let j=0;j<NT;j++) E.tk.push(el(Ltk,'line',{'stroke-width':8,'stroke-linecap':'round',opacity:0}));
+    E.curRing=el(Ltk,'circle',{r:10,fill:'none',stroke:col.acc,'stroke-width':2.5,opacity:0});
+    /* current primary ray, shadow ray, blocking hit */
+    E.rayCur=el(Lry,'line',{stroke:col.c4,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    E.sray=el(Lry,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    E.hitDot=el(Lry,'circle',{r:6.5,fill:RED,stroke:col.bg,'stroke-width':2,opacity:0});
+    /* area-light sample rays from P + blocked marks */
+    E.ar=[]; E.ah=[];
+    for(let k=0;k<5;k++){
+      E.ar.push(el(Lar,'line',{stroke:col.c3,'stroke-width':2,'stroke-dasharray':'6 6','stroke-linecap':'round',opacity:0}));
+      E.ah.push(el(Lar,'circle',{r:4.5,fill:RED,stroke:col.bg,'stroke-width':1.5,opacity:0}));
+    }
+    /* marks at P */
+    E.pDot=el(Lmk,'circle',{r:7,fill:col.c4,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.pLab=el(Lmk,'text',{fill:col.c4,'font-size':18,'font-weight':700,'font-style':'italic',opacity:0});
+    E.pLab.textContent='P';
+    E.mTick=el(Lmk,'path',{d:'M-9,1 L-2,8 L10,-8',fill:'none',stroke:col.good,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    E.mCross=el(Lmk,'path',{d:'M-8,-8 L8,8 M-8,8 L8,-8',fill:'none',stroke:RED,'stroke-width':4.5,'stroke-linecap':'round',opacity:0});
+    E.pFrac=el(Lmk,'text',{'text-anchor':'middle','font-size':17,'font-weight':700,opacity:0});
+    /* right panel */
+    E.pg=el(Lpn,'g',{opacity:0});
+    el(E.pg,'rect',{x:680,y:56,width:280,height:448,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.pTitle=el(E.pg,'text',{x:820,y:88,'text-anchor':'middle',fill:col.muted,'font-size':17,'font-weight':700});
+    E.pTitle.textContent='shadow test';
+    E.ro1=el(E.pg,'text',{x:692,y:122,fill:col.ink,'font-size':15,'class':'mono'});
+    E.ro2=el(E.pg,'text',{x:692,y:154,fill:col.good,'font-size':19,'font-weight':700});
+    el(E.pg,'line',{x1:692,y1:170,x2:948,y2:170,stroke:col.line,'stroke-width':1});
+    E.ro3=el(E.pg,'text',{x:692,y:196,fill:col.muted,'font-size':15});
+    E.ro4=el(E.pg,'text',{x:692,y:222,fill:col.c3,'font-size':15,'class':'mono'});
+    E.sqG=el(E.pg,'g',{opacity:0});
+    el(E.sqG,'text',{x:692,y:258,fill:col.muted,'font-size':15}).textContent='samples visible';
+    E.sq=[]; for(let k=0;k<5;k++) E.sq.push(el(E.sqG,'rect',{x:692+k*34,y:268,width:24,height:24,rx:5,fill:col.good,stroke:col.line,'stroke-width':1.5}));
+    E.legG=el(E.pg,'g',{opacity:0});
+    el(E.legG,'text',{x:692,y:326,fill:col.muted,'font-size':15}).textContent='penumbra';
+    for(let i=0;i<6;i++) el(E.legG,'rect',{x:692+i*44,y:336,width:40,height:12,rx:3,fill:mix(RED,col.good,i/5)});
+    el(E.legG,'text',{x:692,y:368,fill:col.muted,'font-size':15}).textContent='0/5';
+    el(E.legG,'text',{x:948,y:368,'text-anchor':'end',fill:col.muted,'font-size':15}).textContent='5/5';
+    E.note=el(E.pg,'text',{x:692,y:486,fill:col.muted,'font-size':15,'font-style':'italic',opacity:0});
+    E.note.textContent='drag the light or its size';
+    /* handles */
+    E.lHalo=el(Lhd,'circle',{r:21,fill:col.c3,stroke:col.c3,'stroke-width':2,opacity:0});
+    E.sHalo=el(Lhd,'circle',{r:13,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
+    const wMax=()=>Math.min(1.1,6.15-c.state.lx,Math.max(0.05,c.state.lx-0.45));
+    c.drag(E.lHalo,p=>{
+      c.state.lx=clamp(p.x/S,1.2,5.9); c.state.ly=clamp(p.y/S,0.6,2.4);
+      c.state.lsize=clamp(c.state.lsize,0.05,wMax());
+      c.stop('lx','ly','lsize');
+    });
+    c.drag(E.sHalo,p=>{
+      c.state.lsize=clamp(p.x/S-c.state.lx,0.05,wMax());
+      c.stop('lsize');
+    });
+  },
+  render(c,s,t){
+    const {set,col,clamp,line}=c;
+    const L={x:s.lx,y:s.ly}, Lp=px(L), Ep=px(EYE);
+    const w=clamp(s.lsize,0.05,Math.min(1.1,6.15-L.x,Math.max(0.05,L.x-0.45)));
+    const area=s.area;
+    const P={x:c.lerp(s.px,XEND,s.scan*(1-area)), y:FY}, Pp=px(P);
+    const hidP=blockedBy(EYE,P);                       // primary ray eye→P blocked?
+    const v1=hidP===null?blockedBy(P,L):null;          // shadow ray blocked? (no ray if hidden)
+    const samp=SAMPLES.map(u=>({x:L.x+u*w,y:L.y}));
+    const v5=samp.map(Q=>blockedBy(P,Q));
+    const n5=v5.reduce((a,b)=>a+(b===null?1:0),0);
+    const visOf=T=>samp.reduce((a,Q)=>a+(blockedBy(T,Q)===null?1:0),0);
+    /* shadow cones */
+    const coneOp=s.cones*(1-area*0.6);
+    SPH.forEach((sp,i)=>{
+      const pts=conePts(L,sp);
+      if(pts&&coneOp>0) set(E.cone[i],{points:pts.map(q=>{const qp=px(q);return qp.x+','+qp.y;}).join(' '),
+        'fill-opacity':(0.11*coneOp).toFixed(3),'stroke-opacity':(0.4*coneOp).toFixed(3)});
+      else set(E.cone[i],{'fill-opacity':0,'stroke-opacity':0});
+    });
+    /* scene */
+    set(E.floor,{opacity:s.scene}); set(E.floorLab,{opacity:s.scene});
+    set(E.hidLab,{opacity:s.scene*clamp((s.scan-0.25)/0.2,0,1)});
+    SPH.forEach((sp,i)=>{const q=px(sp); set(E.sph[i],{cx:q.x,cy:q.y,r:sp.r*S,opacity:s.scene});});
+    set(E.lightG,{opacity:s.scene*(1-area*0.85),transform:`translate(${Lp.x},${Lp.y})`});
+    set(E.lLab,{x:Lp.x,y:Math.max(22,Lp.y-40),opacity:s.scene});
+    set(E.segG,{opacity:s.scene*area});
+    line(E.seg,{x:(L.x-w)*S,y:Lp.y},{x:(L.x+w)*S,y:Lp.y});
+    samp.forEach((Q,k)=>set(E.smp[k],{cx:Q.x*S,cy:Lp.y}));
+    set(E.eyeG,{opacity:s.scene,transform:`translate(${Ep.x},${Ep.y})`});
+    set(E.eyeLab,{x:Ep.x,y:Ep.y+30,opacity:s.scene});
+    /* floor scan: faint primary rays (clipped at spheres) + ticks coloured by the tests */
+    let nLit=0,nSh=0,nHid=0,nFull=0,nPart=0,nDark=0;
+    const dx=(XEND-XSTART)/(NT-1), rr=new Array(NT);
+    for(let j=0;j<NT;j++){
+      const xj=XSTART+dx*j, T={x:xj,y:FY}, Tp={x:xj*S,y:FY*S};
+      const r=clamp(s.scan*NT-j,0,1); rr[j]=r;
+      const blE=blockedBy(EYE,T);
+      const endE=blE!==null?{x:EYE.x+(T.x-EYE.x)*blE,y:EYE.y+(T.y-EYE.y)*blE}:T;
+      const epE=px(endE);
+      if(r>0){ line(E.pr[j],Ep,epE); set(E.pr[j],{opacity:0.13*r}); } else set(E.pr[j],{opacity:0});
+      if(r>0){
+        let stroke;
+        if(blE!==null){ stroke=col.muted; nHid++; }
+        else if(area>0.5){ const nn=visOf(T); stroke=mix(RED,col.good,nn/5);
+          if(nn===5)nFull++; else if(nn===0)nDark++; else nPart++; }
+        else { const bl=blockedBy(T,L); stroke=(bl===null)?col.good:RED; if(bl===null)nLit++; else nSh++; }
+        set(E.tk[j],{x1:Tp.x,y1:Tp.y-8,x2:Tp.x,y2:Tp.y+8,stroke:stroke,opacity:r});
+      } else set(E.tk[j],{opacity:0});
+    }
+    const jc=clamp(Math.floor(s.scan*(NT-1)),0,NT-1);
+    set(E.curRing,{cx:(XSTART+dx*jc)*S,cy:FY*S,opacity:(s.scan>0.01&&s.scan<0.995)?clamp(rr[jc]*1.5,0,1)*0.9:0});
+    /* current primary ray eye → P (clipped at the first sphere if P is hidden) */
+    const endU=hidP!==null?{x:EYE.x+(P.x-EYE.x)*hidP,y:EYE.y+(P.y-EYE.y)*hidP}:P;
+    const eUp=px(endU), g=c.ease(clamp(s.ray,0,1));
+    line(E.rayCur,Ep,{x:Ep.x+(eUp.x-Ep.x)*g,y:Ep.y+(eUp.y-Ep.y)*g});
+    set(E.rayCur,{opacity:s.ray});
+    /* shadow ray P → L (point light): stops at the blocking sphere, else dashed to L */
+    const srOp=s.sray*(1-area)*(hidP===null?1:0);
+    if(v1!==null){
+      const hp=px({x:P.x+(L.x-P.x)*v1,y:P.y+(L.y-P.y)*v1});
+      line(E.sray,Pp,hp); set(E.sray,{opacity:srOp,'stroke-width':4.5,'stroke-dasharray':'none'});
+      set(E.hitDot,{cx:hp.x,cy:hp.y,opacity:s.sray*s.res*(1-area)});
+    } else {
+      line(E.sray,Pp,Lp); set(E.sray,{opacity:srOp,'stroke-width':3,'stroke-dasharray':'10 8'});
+      set(E.hitDot,{opacity:0});
+    }
+    /* area-light sample rays from P to each of the 5 samples */
+    samp.forEach((Q,k)=>{
+      const bl=v5[k];
+      const e=bl!==null?px({x:P.x+(Q.x-P.x)*bl,y:P.y+(Q.y-P.y)*bl}):px(Q);
+      line(E.ar[k],Pp,e); set(E.ar[k],{opacity:s.sray*area*0.9*(hidP===null?1:0)});
+      set(E.ah[k],{cx:e.x,cy:e.y,opacity:s.sray*area*(bl!==null&&hidP===null?1:0)});
+    });
+    /* marks at P */
+    set(E.pDot,{cx:Pp.x,cy:Pp.y,opacity:s.ray});
+    set(E.pLab,{x:Pp.x+18,y:Pp.y-12,opacity:s.ray});
+    const markGate=(s.scan<0.02||s.scan>0.98)?1:0;
+    const mop=s.res*s.sray*(1-area)*markGate*(hidP===null?1:0);
+    set(E.mTick,{transform:`translate(${Pp.x},${Pp.y+30})`,opacity:mop*(v1===null?1:0)});
+    set(E.mCross,{transform:`translate(${Pp.x},${Pp.y+30})`,opacity:mop*(v1!==null?1:0)});
+    E.pFrac.textContent=n5+'/5';
+    set(E.pFrac,{x:Pp.x,y:Pp.y+38,fill:mix(RED,col.good,n5/5),opacity:s.res*s.sray*area*markGate*(hidP===null?1:0)});
+    /* panel */
+    const pop=clamp(Math.max(s.res,s.scan),0,1);
+    set(E.pg,{opacity:pop,transform:`translate(${(1-pop)*28},0)`});
+    E.ro1.textContent='P = ('+P.x.toFixed(2)+', '+FY.toFixed(2)+')';
+    if(hidP!==null){ E.ro2.textContent='hidden'; set(E.ro2,{fill:col.muted}); }
+    else if(area>0.5){ E.ro2.textContent=n5+'/5 visible'; set(E.ro2,{fill:mix(RED,col.good,n5/5)}); }
+    else { E.ro2.textContent=(v1===null)?'lit ✓':'shadow ✗'; set(E.ro2,{fill:(v1===null)?col.good:RED}); }
+    E.ro3.textContent=s.scan>0.01?(area>0.5?('full '+nFull+' · partial '+nPart+' · dark '+nDark+' · hidden '+nHid):('lit '+nLit+' · shadow '+nSh+' · hidden '+nHid)):'';
+    E.ro4.textContent='L = ('+L.x.toFixed(2)+', '+L.y.toFixed(2)+') · w = '+w.toFixed(2);
+    samp.forEach((Q,k)=>set(E.sq[k],{fill:v5[k]===null?col.good:RED}));
+    set(E.sqG,{opacity:area*pop});
+    set(E.legG,{opacity:area*pop});
+    set(E.note,{opacity:s.handles});
+    /* handles */
+    set(E.lHalo,{cx:Lp.x,cy:Lp.y,opacity:s.handles,'fill-opacity':(s.handles*(0.16+0.08*Math.sin(t*3))).toFixed(3)});
+    set(E.sHalo,{cx:(L.x+w)*S,cy:Lp.y,opacity:s.handles*area,'fill-opacity':(s.handles*area*(0.22+0.08*Math.sin(t*3+1))).toFixed(3)});
+    E.lHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    E.sHalo.style.pointerEvents=(s.handles>0.5&&area>0.5)?'auto':'none';
+    /* live formula value */
+    const sv=document.getElementById('sv');
+    if(sv) sv.textContent=hidP!==null?'–':(area>0.5?n5+'/5':(v1===null?'1/1':'0/1'));
+  }
+});
+</script>
+</body>
+</html>

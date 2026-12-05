@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'algèbre de Boole · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>L'algèbre de Boole</b></nav><span class="lt-acts"><a href="../pages/boole.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>L'algèbre de Boole</h1>
+<p class="lede">Deux interrupteurs et une lampe suffisent à faire des mathématiques avec le vrai et le faux. Cette page creuse ce que montre l'animation : pourquoi le circuit en série multiplie, le circuit en parallèle additionne, et comment une équation se simplifie.</p>
+
+<h2>L'idée</h2>
+<p>Dans l'algèbre de Boole, chaque variable ne prend que <b>deux valeurs</b> : 0 (faux, lampe éteinte) ou 1 (vrai, lampe allumée). On les combine avec trois opérations : <b>ET</b>, <b>OU</b> et <b>NON</b>. La règle clé : le vrai et le faux se calculent <b>comme des nombres</b>.</p>
+<div class="formula">
+A ET B = A × B&nbsp;&nbsp;(le produit : il vaut 1 seulement si les deux valent 1)<br>
+A OU B = A + B, <b>borné à 1</b>&nbsp;&nbsp;(la somme, mais 1 + 1 donne 1)<br>
+NON A = 1 − A&nbsp;&nbsp;(0 devient 1, et 1 devient 0)
+</div>
+<p>Pourquoi « bornée à 1 » ? Parce qu'une variable ne peut pas valoir 2 : dès que la somme dépasse 1, on la ramène à 1. Le reste est du calcul ordinaire : on vérifie une égalité en remplaçant chaque lettre par 0 ou 1, des deux côtés.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Deux circuits : en série, un interrupteur ouvert éteint la lampe ; en parallèle, un seul interrupteur fermé suffit">
+  <text x="320" y="38" text-anchor="middle" font-size="15" fill="#8a95b3">Circuit en série : la lampe exige A ET B</text>
+  <line x1="70" y1="80" x2="130" y2="80" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="130" cy="80" r="4" fill="#ff7a59"/>
+  <line x1="134" y1="80" x2="186" y2="80" stroke="#ff7a59" stroke-width="3"/>
+  <circle cx="190" cy="80" r="4" fill="#ff7a59"/>
+  <line x1="190" y1="80" x2="260" y2="80" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="260" cy="80" r="4" fill="#4fd1c5"/>
+  <line x1="264" y1="78" x2="314" y2="58" stroke="#4fd1c5" stroke-width="3"/>
+  <circle cx="320" cy="80" r="4" fill="#4fd1c5"/>
+  <line x1="320" y1="80" x2="446" y2="80" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="472" cy="80" r="16" fill="#151c2f" stroke="#ffd166" stroke-width="3"/>
+  <line x1="488" y1="80" x2="570" y2="80" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="570" y1="80" x2="570" y2="132" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="570" y1="132" x2="70" y2="132" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="70" y1="132" x2="70" y2="80" stroke="#3a4566" stroke-width="2.5"/>
+  <text x="160" y="60" text-anchor="middle" font-size="15" fill="#ff7a59">A = 1</text>
+  <text x="290" y="108" text-anchor="middle" font-size="15" fill="#4fd1c5">B = 0</text>
+  <text x="472" y="158" text-anchor="middle" font-size="14" fill="#8a95b3">lampe éteinte</text>
+  <text x="320" y="182" text-anchor="middle" font-size="14" fill="#8a95b3">A ET B = 1 × 0 = 0</text>
+  <text x="320" y="212" text-anchor="middle" font-size="15" fill="#8a95b3">Circuit en parallèle : la lampe veut A OU B</text>
+  <line x1="100" y1="236" x2="100" y2="272" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="100" y1="236" x2="150" y2="236" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="150" cy="236" r="4" fill="#ff7a59"/>
+  <line x1="154" y1="236" x2="206" y2="236" stroke="#ff7a59" stroke-width="3"/>
+  <circle cx="210" cy="236" r="4" fill="#ff7a59"/>
+  <line x1="210" y1="236" x2="430" y2="236" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="100" y1="272" x2="150" y2="272" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="150" cy="272" r="4" fill="#4fd1c5"/>
+  <line x1="154" y1="272" x2="206" y2="272" stroke="#4fd1c5" stroke-width="3"/>
+  <circle cx="210" cy="272" r="4" fill="#4fd1c5"/>
+  <line x1="210" y1="272" x2="430" y2="272" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="430" y1="236" x2="430" y2="272" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="430" y1="254" x2="506" y2="254" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="524" cy="254" r="16" fill="#ffd166" stroke="#ffd166" stroke-width="3"/>
+  <line x1="540" y1="254" x2="590" y2="254" stroke="#3a4566" stroke-width="2.5"/>
+  <text x="180" y="224" text-anchor="middle" font-size="15" fill="#ff7a59">A = 1</text>
+  <text x="180" y="292" text-anchor="middle" font-size="15" fill="#4fd1c5">B = 1</text>
+  <text x="524" y="222" text-anchor="middle" font-size="14" fill="#ffd166">allumée</text>
+</svg>
+<figcaption>En haut, A et B sont en série : B est ouvert, le courant ne passe pas, la lampe reste éteinte. En bas, A et B sont en parallèle : chaque branche seule suffit à alimenter la lampe, qui s'allume.</figcaption>
+</figure>
+<ol>
+  <li><b>En série, on multiplie.</b> Le courant doit traverser les deux interrupteurs : un seul ouvert coupe tout. A ET B vaut 1 seulement si A = 1 et B = 1 : c'est le produit A × B.</li>
+  <li><b>En parallèle, on additionne.</b> Le courant a deux chemins : s'il en emprunte un seul, la lampe s'allume déjà. A OU B vaut 1 dès que A ou B vaut 1 : c'est la somme, bornée à 1.</li>
+  <li><b>La distributivité passe de l'arithmétique à la logique.</b> a × b + a × c = a × (b + c) devient (A ET B) OU (A ET C) = A ET (B OU C).</li>
+  <li><b>On vérifie avec des valeurs.</b> Prenons A = 1, B = 0, C = 1. À gauche : (1 × 0) OU (1 × 1) = 0 + 1 = 1. À droite : 1 × (0 + 1) = 1. Les deux côtés coïncident.</li>
+  <li><b>Simplifier, c'est économiser.</b> La forme de droite ne demande qu'un fil venant de A, au lieu de deux : dans un processeur, où chaque porte coûte de la place et de l'énergie, ce genre de simplification compte.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons A = 1, B = 0, C = 1. À gauche : A ET B = 1 × 0 = 0 ; A ET C = 1 × 1 = 1 ; puis 0 OU 1 = 0 + 1 = 1. À droite : B OU C = 0 + 1 = 1, puis A ET (B OU C) = 1 × 1 = 1. Les deux côtés valent 1 : l'égalité se vérifie sur cette combinaison. L'animation la vérifie sur les huit combinaisons possibles, et elle tient à chaque fois.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« 1 + 1 = 2 ? » Non.</b> Ici, les valeurs possibles sont seulement 0 et 1 : la somme est <b>bornée à 1</b>. Donc 1 OU 1 = 1, jamais 2. Si tu écris 1 + 1 = 2, tu quittes l'algèbre de Boole et plus aucune des règles ci-dessus n'est garantie.</div>
+<div class="note pitfall"><b>« Avec A = 1, la lampe devrait briller un peu. » Non.</b> Un interrupteur ouvert coupe tout le courant : pas de demi-éclairage. Autrement dit, jamais de lampe allumée quand A ET B = 0. Inversement, si la lampe brille, tu peux affirmer que A = 1 <i>et</i> B = 1 : c'est la contraposée du produit nul.</div>
+<div class="note"><b>La distributivité marche dans les deux sens.</b> La version « miroir » est vraie aussi : A OU (B ET C) = (A OU B) ET (A OU C). Elle n'a pas d'équivalent simple en arithmétique : a + b × c n'est pas (a + b) × (a + c). L'algèbre de Boole ressemble à l'arithmétique, mais ce n'est pas elle.</div>
+<div class="note"><b>Le NON traverse aussi les parenthèses.</b> On vérifie par le calcul que NON (A ET B) = (NON A) OU (NON B), et que NON (A OU B) = (NON A) ET (NON B). Ce sont les <b>lois de De Morgan</b>, très utilisées pour réécrire des conditions en programmation : « il est faux que les deux soient finis » veut dire « au moins l'un des deux n'est pas fini ».</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'algèbre de Boole doit son nom au mathématicien britannique <b>George Boole</b> (1815–1864), autodidacte, qui devient professeur à Cork, en Irlande, en 1849. Dans un texte de <b>1847</b>, puis dans son ouvrage de <b>1854</b> sur les lois de la pensée, il propose de traiter la logique comme un calcul : le vrai et le faux deviennent des valeurs que l'on combine avec des opérations, écrites comme des équations. Un siècle plus tard, en <b>1937</b>, <b>Claude Shannon</b> montre dans son mémoire, publié en 1938, que des circuits d'interrupteurs électriques réalisent exactement ces opérations : le ET devient une mise en série, le OU une mise en parallèle. Cette liaison entre algèbre et circuits est l'un des fondements des ordinateurs.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="portes-logiques.html">Les portes logiques</a></li>
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="bascule.html">La mémoire : la bascule</a></li>
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/boole.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

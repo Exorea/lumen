@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Painter's algorithm</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Painter's algorithm</h1>
+<h1 lang="fr">L'algorithme du peintre</h1>
+<p class="lede" lang="en">Sort the surfaces by depth, paint the farthest first, and each new surface covers what is behind — the cheapest hidden-surface trick in 3D, and the one that fails on interlocking shapes.</p>
+<p class="lede" lang="fr">Trier les surfaces par profondeur, peindre la plus lointaine d'abord : chaque nouvelle surface couvre ce qui est derrière — l'astuce la moins chère de la 3D, et celle qui échoue sur les formes entrelacées.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A 3D scene is a pile of triangles at all depths. Before colouring a pixel, a renderer must know which surface is visible there. The painter's algorithm answers with one number per surface: give every triangle a depth, sort the list, paint from the farthest to the nearest — each new surface covers what is behind, like a painter laying the background first and the foreground last.</p>
+<p>On the animation, a larger <code>z</code> means farther (camera along <code>−z</code>). A triangle is usually reduced to a single <code>z</code>, that of its centroid (the average of its vertices); taking the farthest vertex is a common "safe" variant.</p>
+</div>
+<div lang="fr">
+<p>Une scène 3D est un empilement de triangles à toutes les profondeurs. Avant de colorier un pixel, il faut savoir quelle surface y est visible. L'algorithme du peintre répond avec un seul nombre par surface : attribuer à chaque triangle une profondeur, trier la liste, peindre de la plus lointaine à la plus proche — chaque nouvelle surface recouvre ce qui est derrière, comme un peintre qui pose le fond puis le premier plan.</p>
+<p>Sur l'animation, z grand = loin (caméra selon <code>−z</code>). Un triangle est réduit à un seul <code>z</code>, celui de son centre de gravité (moyenne de ses sommets) ; prendre le sommet le plus lointain est une variante « sûre » courante.</p>
+</div>
+<div class="formula"><span class="c3">z<sub>1</sub> ≥ z<sub>2</sub> ≥ … ≥ z<sub>n</sub></span> ⟹ <span lang="en">paint far → near</span><span lang="fr">peindre loin → près</span> &nbsp;·&nbsp; <span lang="en">per pixel: keep if</span><span lang="fr">par pixel : garder si</span> <span class="c3">z</span> &lt; <span class="acc">z<sub>buf</sub></span> &nbsp;·&nbsp; <span class="c3">z</span>(t) = <span class="frac"><span>1−t</span><span>2</span></span><span class="c1">z₀</span> + <span class="frac"><span>1+t</span><span>2</span></span><span class="c2">z₁</span></div>
+<div lang="en">
+<p>It is nearly free — one sort per frame, no extra memory — and it still runs today for transparent objects (glass, smoke, foliage), because blending colours requires the painter's order.</p>
+</div>
+<div lang="fr">
+<p>C'est presque gratuit — un tri par image, aucune mémoire en plus — et cela sert encore pour les objets transparents (verre, fumée, feuillage), car le mélange des couleurs exige l'ordre du peintre.</p>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="painter's algorithm: cyclic bars and sorted depth list">
+  <!-- left frame: three crossing bars -->
+  <rect x="16" y="14" width="404" height="232" rx="10" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="40" y="100" width="352" height="36" rx="6" fill="#ff7a59" fill-opacity=".78" stroke="#ff7a59" stroke-width="2"/>
+  <polygon points="380,40 408,68 100,232 72,204" fill="#4fd1c5" fill-opacity=".78" stroke="#4fd1c5" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="62,54 90,26 356,216 328,244" fill="#ffd166" fill-opacity=".78" stroke="#ffd166" stroke-width="2" stroke-linejoin="round"/>
+  <text x="52" y="32" font-size="17" font-weight="700" fill="#ffd166" paint-order="stroke" stroke="#0d1220" stroke-width="4">C</text>
+  <text x="416" y="60" font-size="17" font-weight="700" fill="#4fd1c5" text-anchor="end" paint-order="stroke" stroke="#0d1220" stroke-width="4">B</text>
+  <text x="412" y="124" font-size="17" font-weight="700" fill="#ff7a59" text-anchor="end" paint-order="stroke" stroke="#0d1220" stroke-width="4">A</text>
+  <circle cx="274" cy="118" r="5.5" fill="#e8ecf6" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="186" cy="118" r="5.5" fill="#e8ecf6" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="224" cy="145" r="5.5" fill="#e8ecf6" stroke="#0d1220" stroke-width="1.5"/>
+  <text lang="en" x="274" y="92" font-size="13" font-weight="700" text-anchor="middle" fill="#ff7a59" paint-order="stroke" stroke="#0d1220" stroke-width="3">A over B</text>
+  <text lang="fr" x="274" y="92" font-size="13" font-weight="700" text-anchor="middle" fill="#ff7a59" paint-order="stroke" stroke="#0d1220" stroke-width="3">A sur B</text>
+  <text lang="en" x="186" y="92" font-size="13" font-weight="700" text-anchor="middle" fill="#ffd166" paint-order="stroke" stroke="#0d1220" stroke-width="3">C over A</text>
+  <text lang="fr" x="186" y="92" font-size="13" font-weight="700" text-anchor="middle" fill="#ffd166" paint-order="stroke" stroke="#0d1220" stroke-width="3">C sur A</text>
+  <text lang="en" x="224" y="170" font-size="13" font-weight="700" text-anchor="middle" fill="#4fd1c5" paint-order="stroke" stroke="#0d1220" stroke-width="3">B over C</text>
+  <text lang="fr" x="224" y="170" font-size="13" font-weight="700" text-anchor="middle" fill="#4fd1c5" paint-order="stroke" stroke="#0d1220" stroke-width="3">B sur C</text>
+  <text lang="en" x="28" y="238" font-size="13" fill="#8a95b3">cyclic overlap · larger z = farther</text>
+  <text lang="fr" x="28" y="238" font-size="13" fill="#8a95b3">chevauchement cyclique · z grand = loin</text>
+  <!-- right panel: sorted depth list -->
+  <rect x="436" y="14" width="188" height="232" rx="10" fill="#151c2f" fill-opacity=".55" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="448" y="38" font-size="12.5" fill="#8a95b3">sort by z, far first</text>
+  <text lang="fr" x="448" y="38" font-size="12.5" fill="#8a95b3">tri par z, loin d'abord</text>
+  <g font-size="16" font-weight="700">
+    <rect x="448" y="50" width="152" height="34" rx="8" fill="#ff7a59" fill-opacity=".12" stroke="#ff7a59" stroke-width="2"/>
+    <text x="460" y="73" fill="#ff7a59">A</text>
+    <rect x="448" y="92" width="152" height="34" rx="8" fill="#ffd166" fill-opacity=".12" stroke="#ffd166" stroke-width="2"/>
+    <text x="460" y="115" fill="#ffd166">C</text>
+    <rect x="448" y="134" width="152" height="34" rx="8" fill="#4fd1c5" fill-opacity=".12" stroke="#4fd1c5" stroke-width="2"/>
+    <text x="460" y="157" fill="#4fd1c5">B</text>
+    <rect x="448" y="176" width="152" height="34" rx="8" fill="#7cc4ff" fill-opacity=".12" stroke="#7cc4ff" stroke-width="2"/>
+    <text x="460" y="199" fill="#7cc4ff">D</text>
+  </g>
+  <g font-size="12.5" fill="#ffd166" font-family="ui-monospace,Menlo,monospace" text-anchor="end">
+    <text x="588" y="72">z = 8</text>
+    <text lang="en" x="588" y="114">z = 6.5</text>
+    <text lang="fr" x="588" y="114">z = 6,5</text>
+    <text x="588" y="156">z = 5</text>
+    <text x="588" y="198">z = 3</text>
+  </g>
+  <line x1="612" y1="56" x2="612" y2="202" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <polygon points="607,200 617,200 612,210" fill="#8a95b3"/>
+  <text lang="en" x="524" y="236" font-size="12" fill="#8a95b3" text-anchor="middle">↓ far → near</text>
+  <text lang="fr" x="524" y="236" font-size="12" fill="#8a95b3" text-anchor="middle">↓ loin → près</text>
+</svg>
+<figcaption lang="en">Left: three bars whose depth varies along their length — at each crossing the nearer bar wins (A over B, B over C, C over A): a cycle no paint order satisfies. Right: the painter's order for the four triangles, farthest first.</figcaption>
+<figcaption lang="fr">À gauche : trois barres dont la profondeur varie le long de la barre — à chaque croisement, la plus proche gagne (A sur B, B sur C, C sur A), un cycle qu'aucun ordre ne satisfait. À droite : l'ordre du peintre pour les quatre triangles, le plus loin d'abord.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Project every vertex onto the screen; each vertex keeps its depth <code>z</code>.</li>
+<li>Give each triangle one depth: the <code>z</code> of its centroid, the average of its three vertices (larger <code>z</code> = farther).</li>
+<li>Sort by decreasing <code>z</code>: about <code>n log n</code> comparisons (n = 10,000 → ≈ 133,000 per frame).</li>
+<li>Paint farthest first; each triangle overwrites the pixels it covers. No cycle → the result is exact.</li>
+</ol>
+<p><b>Worked example.</b> The animation's four triangles sit at z = 8 (A), 6.5 (C), 5 (B), 3 (D): sorted far → near, the order is A, C, B, D, so D ends on top. Now the three bars, with base depths c<sub>A</sub> = 5, c<sub>B</sub> = 5.1, c<sub>C</sub> = 5.2 and a depth that varies along each bar. At the A × B crossing, z<sub>A</sub> ≈ 3.44 vs z<sub>B</sub> ≈ 6.83: A is nearer. At B × C: z<sub>B</sub> ≈ 4.84 vs z<sub>C</sub> ≈ 5.47, B wins. At C × A: z<sub>C</sub> ≈ 3.47 vs z<sub>A</sub> ≈ 6.55, C wins. The winners chain A &gt; B &gt; C &gt; A — a cycle: each of the 6 paint orders fails at some crossing.</p>
+<p>With the four flat triangles there is no cycle, so the sorted order is exact.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Projeter chaque sommet sur l'écran ; chacun garde sa profondeur <code>z</code>.</li>
+<li>Donner à chaque triangle une profondeur : le <code>z</code> de son centre de gravité, moyenne de ses trois sommets (z grand = loin).</li>
+<li>Trier par <code>z</code> décroissant : environ <code>n log n</code> comparaisons (n = 10 000 → ≈ 133 000 par image).</li>
+<li>Peindre la plus lointaine d'abord ; chaque triangle écrase les pixels qu'il couvre. Pas de cycle → le résultat est exact.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Les quatre triangles de l'animation sont à z = 8 (A), 6,5 (C), 5 (B), 3 (D) : triés de loin en proche, l'ordre est A, C, B, D, donc D finit au-dessus. Prenons les trois barres (profondeurs de base c<sub>A</sub> = 5, c<sub>B</sub> = 5,1, c<sub>C</sub> = 5,2, qui varient le long de la barre). Au croisement A × B : z<sub>A</sub> ≈ 3,44 contre z<sub>B</sub> ≈ 6,83, A est plus proche. À B × C : z<sub>B</sub> ≈ 4,84 contre z<sub>C</sub> ≈ 5,47, B gagne. À C × A : z<sub>C</sub> ≈ 3,47 contre z<sub>A</sub> ≈ 6,55, C gagne. Les gagnants forment A &gt; B &gt; C &gt; A : un cycle — chacun des 6 ordres de peinture échoue à un croisement.</p>
+<p>Avec les quatre triangles plats, pas de cycle : l'ordre trié est exact.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>One number per triangle is a compromise.</b> A long or tilted triangle spans many depths; sorted by its centroid it can land on the wrong side of a neighbour, and the farthest vertex is wrong for foreground objects. No single z is always right.</p>
+<p class="note pitfall"><b>A cycle cannot be ordered.</b> A in front of B, B in front of C, C in front of A: no total order exists, so all 6 paint orders fail somewhere, as the three bars show. The classical fix splits one surface along the intersection line; the modern fix decides per pixel, with a z-buffer.</p>
+<p class="note pitfall"><b>Cost and ties.</b> The sort is redone every frame (≈ n log n comparisons), and near-equal z values can flip the order from one frame to the next, making surfaces flicker.</p>
+<p class="note good"><b>Transparency still uses it.</b> A semi-transparent surface must blend with what is behind, not erase it, and blending requires back-to-front order — so transparent objects are still sorted today, while opaque ones are left to the z-buffer.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Un nombre par triangle est un compromis.</b> Un triangle long ou incliné couvre plusieurs profondeurs ; trié par son centre de gravité, il peut passer du mauvais côté d'un voisin. Aucun z unique n'est toujours correct.</p>
+<p class="note pitfall"><b>Un cycle ne s'ordonne pas.</b> A devant B, B devant C, C devant A : aucun ordre total n'existe, les 6 ordres de peinture échouent quelque part. La correction classique découpe une surface selon la ligne d'intersection ; la correction moderne tranche pixel par pixel, au z-buffer.</p>
+<p class="note pitfall"><b>Coût et égalités.</b> Le tri est refait à chaque image (≈ n log n comparaisons), et des z presque égaux peuvent inverser l'ordre d'une image à l'autre : la surface clignote.</p>
+<p class="note good"><b>La transparence l'utilise encore.</b> Une surface semi-transparente doit se mélanger à ce qui est derrière, pas l'écraser, et ce mélange exige l'ordre loin → près : les objets transparents sont encore triés aujourd'hui, les opaques étant laissés au z-buffer.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The name comes from painting: background first, foreground last. Newell, Newell and Sancha formalized the depth sort for hidden-surface removal in 1972, and the 1974 survey by Sutherland, Sproull and Schumacker listed it among the ten classic hidden-surface algorithms. It was the standard of 1970s–80s software rendering; in the 1990s, games with static levels often preferred BSP trees (Fuchs, Kedem and Naylor, 1980). Graphics cards then made Catmull's z-buffer (1974) a hardware primitive for opaque geometry — the painter's sort survives mainly for transparency.</p>
+</div>
+<div lang="fr">
+<p>Le nom vient de la peinture : le fond d'abord, le premier plan ensuite. Newell, Newell et Sancha ont formalisé le tri par profondeur pour l'élimination des surfaces cachées en 1972 ; l'étude de Sutherland, Sproull et Schumacker (1974) le classe parmi les dix algorithmes classiques du domaine. C'était la réponse standard des moteurs logiciels des années 1970-1980 ; dans les années 1990, les jeux à niveaux statiques ont souvent préféré les arbres BSP (Fuchs, Kedem, Naylor, 1980). Les cartes graphiques ont fait du z-buffer de Catmull (1974) une primitive matérielle pour l'opaque — le tri du peintre ne survit que pour la transparence.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="z-buffer.html"><span lang="en">Z-buffer</span><span lang="fr">Tampon de profondeur (z-buffer)</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Back-face culling</span><span lang="fr">Élimination des faces arrière</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Remplissage des triangles</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Pyramide de vue et clipping</span></a></li>
+  <li><a href="perspective.html"><span lang="en">Perspective projection</span><span lang="fr">Projection perspective</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/painters-algorithm.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

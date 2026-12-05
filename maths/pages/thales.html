@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Thalès</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Page de référence : Théorème de Thalès (3e). */
+const P0={A:{x:330,y:70},B:{x:110,y:470},C:{x:590,y:470}};
+let pts=JSON.parse(JSON.stringify(P0));
+const BX=700,BW=250,BY=[150,250,350];
+const BOX={x0:40,y0:40,x1:620,y1:505}, view={z:1,tx:0,ty:0};
+let E={}, kEff=.55;
+
+VM.run({
+  title:'Thalès', level:'3e', hint:'✋ glisse les points',
+  formula:`<span style="color:var(--muted)">(MN) ∥ (BC)</span><span class="eq">⟹</span>
+    ${VM.frac('AM','AB','var(--c1)')}<span class="eq">=</span>${VM.frac('AN','AC','var(--c2)')}<span class="eq">=</span>
+    ${VM.frac('MN','BC','var(--c3)')}<span class="eq">=</span><span id="kval" style="color:var(--accent)">k</span>`,
+  base:{secants:0,parallels:0,labels:0,hl:0,bars:0,wobble:0,ghost:0,formula:0,handles:0,k:.55},
+  steps:[
+    {caption:'Deux droites sécantes en A.',           state:{secants:1}},
+    {caption:'Coupées par deux parallèles.',         state:{parallels:1,labels:1}},
+    {caption:'Petit triangle, grand triangle.',      state:{hl:1}},
+    {caption:'Même rapport, partout.',               state:{bars:1,wobble:1,formula:1}},
+    {caption:'Pourquoi ? Un simple agrandissement.', state:{wobble:0,ghost:1,k:.45}, dur:6000},
+    {caption:'Ça marche aussi en papillon.',         state:{ghost:0,k:-.5,wobble:.5}},
+    {caption:'À toi : glisse les points.',            state:{wobble:0,handles:1,k:.6}, hold:true},
+  ],
+  reset(){ pts=JSON.parse(JSON.stringify(P0)); },
+  setup(c){
+    const {el,col,layer}=c;
+    E.fig=layer('fig'); const g=n=>el(E.fig,'g',{id:n});
+    const Lg=g('ghost'),Ll=g('lines'),Ls=g('seg'),Lm=g('marks'),Lp=g('pts'),Lb=layer('bars');
+    E.ghost=el(Lg,'polygon',{class:'nss',fill:col.acc,'fill-opacity':.14,stroke:col.acc,'stroke-width':2,'stroke-dasharray':'6 6'});
+    E.ghostTxt=el(Lg,'text',{fill:col.acc,'font-size':22,'font-weight':600,'text-anchor':'middle'});
+    ['d1','d2','p1','p2'].forEach(n=>E[n]=el(Ll,'line',{class:'nss',stroke:col.muted,'stroke-width':2,'stroke-linecap':'round'}));
+    [['AB','c1'],['AC','c2'],['BC','c3'],['AM','c1'],['AN','c2'],['MN','c3']].forEach(([n,cc])=>E[n]=el(Ls,'line',{class:'nss',stroke:col[cc],'stroke-linecap':'round'}));
+    E.mk=[0,1].map(()=>el(Lm,'path',{class:'nss',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    E.rows=[['AM','AB','c1'],['AN','AC','c2'],['MN','BC','c3']].map(([a,b,cc],i)=>{
+      const gg=el(Lb,'g'); el(gg,'text',{x:BX,y:BY[i]-14,fill:col[cc],'font-size':20}).textContent=`${a} / ${b}`;
+      el(gg,'rect',{x:BX,y:BY[i],width:BW,height:22,rx:11,fill:col.panel,stroke:col[cc],'stroke-opacity':.5});
+      return {g:gg,fill:el(gg,'rect',{x:BX,y:BY[i],width:0,height:22,rx:11,fill:col[cc]})};
+    });
+    E.kline=el(Lb,'line',{stroke:col.acc,'stroke-width':2,'stroke-dasharray':'4 5'});
+    E.ktxt=el(Lb,'text',{fill:col.acc,'font-size':22,'font-weight':700,'text-anchor':'middle',class:'mono'});
+    E.P={};
+    ['A','B','C','M','N'].forEach(n=>{
+      const gg=el(Lp,'g');
+      const halo=el(gg,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+      const cc=el(gg,'circle',{r:5.5,fill:col.ink,'pointer-events':'none'});
+      const t=el(gg,'text',{fill:col.ink,'font-size':22,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});
+      t.textContent=n; E.P[n]={g:gg,halo,c:cc,t};
+      c.drag(halo,p=>{
+        p.x=c.clamp(p.x,20,610); p.y=c.clamp(p.y,20,520);
+        p={x:(p.x-view.tx)/view.z,y:(p.y-view.ty)/view.z};
+        const {A,B,C}=pts;
+        if(n==='M'||n==='N'){ const Q=n==='M'?B:C,vx=Q.x-A.x,vy=Q.y-A.y;
+          let k=c.clamp(((p.x-A.x)*vx+(p.y-A.y)*vy)/(vx*vx+vy*vy),-1,1.15);
+          if(Math.abs(k)<0.1) k=k<0?-0.1:0.1;   // M ≠ A : jamais de triangle AMN réduit à un point
+          c.state.k=k;
+        } else {
+          const [o1,o2]=['A','B','C'].filter(m=>m!==n).map(m=>pts[m]);
+          const aire2=Math.abs((o1.x-p.x)*(o2.y-p.y)-(o1.y-p.y)*(o2.x-p.x));   // A, B, C jamais alignés
+          if(c.dist(p,o1)>60&&c.dist(p,o2)>60&&aire2>6000) pts[n]=p;
+        }
+      },()=>{ c.state.k=kEff; c.state.wobble=0; c.stop('k','wobble'); });
+    });
+  },
+  render(c,s,t){
+    const {lerp,dist,set,line}=c;
+    kEff=s.k+s.wobble*.22*Math.sin(t*1.5);
+    if(Math.abs(kEff)<.08) kEff=kEff<0?-.08:.08;
+    const {A,B,C}=pts, M=lerp(A,B,kEff), N=lerp(A,C,kEff), G={A,B,C,M,N};
+    // recadrage automatique
+    if(!c.isDragging()){
+      const xs=Object.values(G).map(p=>p.x), ys=Object.values(G).map(p=>p.y);
+      const bx0=Math.min(...xs),bx1=Math.max(...xs),by0=Math.min(...ys),by1=Math.max(...ys);
+      const z=Math.min(1,(BOX.x1-BOX.x0)/(bx1-bx0||1),(BOX.y1-BOX.y0)/(by1-by0||1));
+      const pick=(lo,hi,pr)=>Math.max(lo,Math.min(hi,pr));
+      const v={z,tx:pick(BOX.x0-z*bx0,BOX.x1-z*bx1,z===1?0:(BOX.x0+BOX.x1)/2-z*(bx0+bx1)/2),
+                 ty:pick(BOX.y0-z*by0,BOX.y1-z*by1,z===1?0:(BOX.y0+BOX.y1)/2-z*(by0+by1)/2)};
+      for(const q in view) view[q]+=(v[q]-view[q])*.06;
+    }
+    set(E.fig,{transform:`translate(${view.tx},${view.ty}) scale(${view.z})`});
+    const ext=(P,Q,a,b,r)=>[lerp(P,Q,a),lerp(P,Q,a+(b-a)*r)];
+    const L=(e,[a,b],op)=>{line(e,a,b);set(e,{opacity:op});};
+    L(E.d1,ext(A,B,-.75,1.18,s.secants),s.secants?1:0); L(E.d2,ext(A,C,-.75,1.18,s.secants),s.secants?1:0);
+    L(E.p1,ext(B,C,-.12,1.12,s.parallels),s.parallels?1:0); L(E.p2,ext(M,N,-.25,1.25,s.parallels),s.parallels?1:0);
+    [[B,C],[M,N]].forEach(([a,b],i)=>{ const m=lerp(a,b,.5),l=dist(a,b)||1,ux=(b.x-a.x)/l,uy=(b.y-a.y)/l,nx=-uy,ny=ux,q=8;
+      let d=''; for(const o of[-6,6]){const x=m.x+ux*o,y=m.y+uy*o; d+=`M${x-ux*q+nx*q} ${y-uy*q+ny*q}L${x} ${y}L${x-ux*q-nx*q} ${y-uy*q-ny*q}`;}
+      set(E.mk[i],{d,opacity:Math.max(0,s.parallels*2-1)}); });
+    [['AB',A,B],['AC',A,C],['BC',B,C]].forEach(([n,a,b])=>{line(E[n],a,b);set(E[n],{opacity:.32*s.hl,'stroke-width':12.8});});
+    [['AM',A,M],['AN',A,N],['MN',M,N]].forEach(([n,a,b])=>{line(E[n],a,b);set(E[n],{opacity:s.hl,'stroke-width':6});});
+    const gOp=s.ghost*c.clamp((Math.abs(kEff)-.15)/.15,0,1);
+    if(gOp>.01){ const p=.5-.5*Math.cos(t*1.6),sc=kEff+(1-kEff)*p,Bg=lerp(A,B,sc),Cg=lerp(A,C,sc),m=lerp(Bg,Cg,.5);
+      set(E.ghost,{points:`${A.x},${A.y} ${Bg.x},${Bg.y} ${Cg.x},${Cg.y}`,opacity:gOp});
+      set(E.ghostTxt,{x:m.x,y:m.y+34,opacity:gOp}); E.ghostTxt.textContent='×'+(sc/kEff).toFixed(2).replace('.',',');
+    } else { set(E.ghost,{opacity:0}); set(E.ghostTxt,{opacity:0}); }
+    const ka=Math.abs(kEff), r=[dist(A,M)/dist(A,B),dist(A,N)/dist(A,C),dist(M,N)/dist(B,C)], gr=Math.min(1,s.bars*1.2);
+    E.rows.forEach((row,i)=>{ set(row.g,{opacity:s.bars,transform:`translate(${(1-s.bars)*40},0)`}); set(row.fill,{width:c.clamp(r[i],0,1.15)*BW*gr}); });
+    const kx=BX+Math.min(1.15,ka)*BW*gr;
+    set(E.kline,{x1:kx,x2:kx,y1:BY[0]-40,y2:BY[2]+40,opacity:s.bars});
+    set(E.ktxt,{x:Math.min(930,kx),y:BY[2]+72,opacity:s.bars}); E.ktxt.textContent='k = '+ka.toFixed(2).replace('.',',');
+    const ctr={x:(A.x+B.x+C.x)/3,y:(A.y+B.y+C.y)/3};
+    for(const n in E.P){ const P=G[n],o=E.P[n]; let dx=P.x-ctr.x,dy=P.y-ctr.y;
+      if(n==='M'||n==='N'){ const Q=n==='M'?B:C,ux=Q.x-A.x,uy=Q.y-A.y,l=Math.hypot(ux,uy); dx=-uy/l; dy=ux/l;
+        if((ctr.x-A.x)*dx+(ctr.y-A.y)*dy>0){dx=-dx;dy=-dy;} }
+      const l=Math.hypot(dx,dy)||1;
+      set(o.c,{cx:P.x,cy:P.y}); set(o.halo,{cx:P.x,cy:P.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+      set(o.t,{x:P.x+dx/l*24,y:P.y+dy/l*24});
+      o.g.setAttribute('opacity',Math.max((n==='M'||n==='N')?Math.min(s.parallels,s.labels):s.labels, n==='A'?s.secants:0));
+      o.halo.style.pointerEvents=s.handles>.5?'auto':'none'; }
+    const kv=document.getElementById('kval'); if(kv) kv.textContent='k = '+ka.toFixed(2).replace('.',',');
+  }
+});
+</script>
+</body>
+</html>

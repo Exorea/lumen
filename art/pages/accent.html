@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Dominante et accent</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.35;
+ART.run({T:'Dominante et accent',L:'Couleur',base:{r:0},
+ pics:{re:['vermeer-red-hat',(c,g,P,R)=>ART.ring(c,g,P(.5,.28),R.w*.44,R.h*.16,c.col.c3)],ma:['macke-blue-lake']},
+ S:[
+  ['Une dominante.','règle',{}],
+  ['Un accent : l’œil y va.','règle',{r:28}],
+  ['Trop grand : plus d’accent.','limite',{r:230}],
+  ['Vermeer : le chapeau rouge.','exemple',{sc:0,re:1,reo:1},5200],
+  ['Macke : vif partout.','contre-exemple',{re:0,ma:1},5200],
+  ['Déplace, agrandis.',0,{ma:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ accent et taille',
+ setup(c,m){ const g=c.el(m.sc,'g',{'clip-path':'url(#ac)'}); c.el(c.el(m.defs,'clipPath',{id:'ac'}),'rect',{x:60,y:24,width:880,height:440}); c.el(g,'rect',{x:60,y:24,width:880,height:440,fill:'#5c6b74'});
+  const R=VM.rng(7); for(let i=0;i<26;i++){const a=60+R()*880,b=24+R()*440,w=60+R()*120;c.el(g,'rect',{x:a-w/2,y:b-w/3,width:w,height:w*.66,fill:`hsl(${195+R()*30} ${8+R()*10}% ${32+R()*18}%)`});}
+  m.p={x:640,y:190}; m.d=c.el(g,'circle',{fill:'#ff3b2f'}); c.drag(m.d,q=>{if(c.state.fr>.5)m.p={x:c.clamp(q.x,90,910),y:c.clamp(q.y,55,435)};});
+  ART.text(c,m.ctl,285,506,'petit',{'text-anchor':'end'});ART.text(c,m.ctl,715,506,'grand',{'text-anchor':'start'}); m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
+ reset(m){u=.35;m.p={x:640,y:190};},
+ render(c,s,t,m){ c.set(m.d,{cx:m.p.x,cy:m.p.y,r:Math.max(0,c.lerp(s.r,14+u*300,s.fr))}); m.up(); }});
+</script></body></html>

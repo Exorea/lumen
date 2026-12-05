@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Somme des angles du triangle</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Somme des angles du triangle (6e) — preuve par les angles alternes-internes :
+   la parallèle à (BC) passant par A fait glisser b et c de part et d'autre de a,
+   qui forment ensemble un angle plat de 180°. */
+const P0={A:{x:330,y:105},B:{x:120,y:445},C:{x:560,y:445}};
+let pts=JSON.parse(JSON.stringify(P0));
+const BOX={x0:30,y0:30,x1:660,y1:510};   // zone de la figure
+const LBOX={x0:24,y0:24,x1:668,y1:516};  // zone de la droite parallèle
+const R0=44, R1=82;                       // rayons des secteurs (repos / angle plat)
+let E={};
+
+const nv=v=>{const l=Math.hypot(v.x,v.y)||1e-9;return{x:v.x/l,y:v.y/l};};
+const ang=(P,Q,R)=>{const ux=P.x-Q.x,uy=P.y-Q.y,vx=R.x-Q.x,vy=R.y-Q.y;
+  const d=Math.hypot(ux,uy)*Math.hypot(vx,vy)||1e-9;
+  return Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy)/d)))*180/Math.PI;};
+const nrm=a=>{a%=2*Math.PI;if(a>Math.PI)a-=2*Math.PI;if(a<=-Math.PI)a+=2*Math.PI;return a;};
+const pt=(v,r,a)=>({x:v.x+r*Math.cos(a),y:v.y+r*Math.sin(a)});
+const secD=(v,r,a1,a2)=>{const dl=nrm(a2-a1),N=24;let d=`M${v.x.toFixed(1)} ${v.y.toFixed(1)}`;
+  for(let k=0;k<=N;k++){const p=pt(v,r,a1+dl*k/N);d+=`L${p.x.toFixed(1)} ${p.y.toFixed(1)}`;}return d+'Z';};
+const arcD=(v,r,a1,a2)=>{const dl=nrm(a2-a1),N=24;let d='';
+  for(let k=0;k<=N;k++){const p=pt(v,r,a1+dl*k/N);d+=(k?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);}return d;};
+const edge=v=>Math.min(v.x-BOX.x0,BOX.x1-v.x,v.y-BOX.y0,BOX.y1-v.y);
+const clipLine=(P,u,box)=>{let t0=-1e9,t1=1e9;
+  if(Math.abs(u.x)>1e-9){const a=(box.x0-P.x)/u.x,b=(box.x1-P.x)/u.x;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
+  if(Math.abs(u.y)>1e-9){const a=(box.y0-P.y)/u.y,b=(box.y1-P.y)/u.y;t0=Math.max(t0,Math.min(a,b));t1=Math.min(t1,Math.max(a,b));}
+  if(t0>t1)return null;
+  return [{x:P.x+u.x*t0,y:P.y+u.y*t0},{x:P.x+u.x*t1,y:P.y+u.y*t1}];};
+const chevAt=(P,u)=>{const n={x:-u.y,y:u.x},q=8;let d='';
+  for(const o of[-7,7]){const x=P.x+u.x*o,y=P.y+u.y*o;
+    d+=`M${(x-u.x*q+n.x*q).toFixed(1)} ${(y-u.y*q+n.y*q).toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}L${(x-u.x*q-n.x*q).toFixed(1)} ${(y-u.y*q-n.y*q).toFixed(1)}`;}
+  return d;};
+
+VM.run({
+  split:680,   // téléphone : abscisse où commence le panneau de droite
+  title:'Somme des angles du triangle', level:'6e', hint:'✋ glisse les sommets A, B, C',
+  formula:`<span style="color:var(--c1)">a</span><span class="eq"> + </span><span style="color:var(--c2)">b</span><span class="eq"> + </span><span style="color:var(--c3)">c</span><span class="eq"> = </span><span style="color:var(--good)">180°</span><span class="eq">&#8195;</span><span id="fvals" class="mono" style="color:var(--good);font-size:.7em"></span>`,
+  base:{tri:0,ang:0,par:0,mB:0,mC:0,flat:0,formula:0,handles:0},
+  steps:[
+    {caption:'Triangle ABC, trois angles colorés.',            state:{tri:1,ang:1}, dur:5200},
+    {caption:'La parallèle à (BC) passant par A.',            state:{par:1}, dur:5200},
+    {caption:'L\u2019angle b glisse vers A.',                  state:{mB:1}, tween:2600, dur:6200},
+    {caption:'L\u2019angle c rejoint A de l\u2019autre côté.', state:{mC:1}, tween:2600, dur:6200},
+    {caption:'Les trois angles forment un angle plat.',        state:{flat:1}, tween:1800, dur:6000},
+    {caption:'Donc a + b + c = 180°.',                         state:{formula:1}, dur:6500},
+    {caption:'À toi : déplace les sommets.',                   state:{handles:1}, hold:true},
+  ],
+  reset(){ pts=JSON.parse(JSON.stringify(P0)); },
+  setup(c){
+    const {el,col,layer}=c;
+    const F=layer('fig');
+    E.tri=el(F,'polygon',{class:'nss',fill:col.ink,'fill-opacity':.08,stroke:col.ink,'stroke-opacity':.75,'stroke-width':2.5,'stroke-linejoin':'round'});
+    E.semi=el(F,'path',{class:'nss',fill:col.acc,'fill-opacity':.08,stroke:col.ink,'stroke-opacity':.8,'stroke-width':2,'stroke-dasharray':'2 7','stroke-linecap':'round'});
+    E.par=el(F,'line',{class:'nss',stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'9 8','stroke-linecap':'round'});
+    E.mkBC=el(F,'path',{class:'nss',fill:'none',stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.mkP=el(F,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.secA=el(F,'path',{class:'nss',fill:col.c1});
+    E.secB=el(F,'path',{class:'nss',fill:col.c2});
+    E.secC=el(F,'path',{class:'nss',fill:col.c3});
+    E.gB=el(F,'path',{class:'nss',fill:col.c2});
+    E.gC=el(F,'path',{class:'nss',fill:col.c3});
+    E.arcA=el(F,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.arcB=el(F,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.arcC=el(F,'path',{class:'nss',fill:'none',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.gArcB=el(F,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.gArcC=el(F,'path',{class:'nss',fill:'none',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    const mkLab=fill=>{const t=el(F,'text',{fill,'font-size':23,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'});return t;};
+    E.labA=mkLab(col.c1); E.labA.textContent='a';
+    E.labB=mkLab(col.c2); E.labB.textContent='b';
+    E.labC=mkLab(col.c3); E.labC.textContent='c';
+    E.gLabB=mkLab(col.c2); E.gLabB.textContent='b';
+    E.gLabC=mkLab(col.c3); E.gLabC.textContent='c';
+    E.flat=el(F,'text',{fill:col.ink,'font-size':26,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'});
+    E.flat.textContent='180°';
+    E.P={};
+    ['A','B','C'].forEach(n=>{
+      const g=el(F,'g');
+      const halo=el(g,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+      const cc=el(g,'circle',{r:5.5,fill:col.ink,'pointer-events':'none'});
+      const tx=el(g,'text',{fill:col.ink,'font-size':22,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});
+      tx.textContent=n;
+      E.P[n]={g,halo,c:cc,t:tx};
+      c.drag(halo,p=>{
+        p.x=c.clamp(p.x,BOX.x0,BOX.x1); p.y=c.clamp(p.y,BOX.y0,BOX.y1);
+        const [o1,o2]=['A','B','C'].filter(m=>m!==n).map(m=>pts[m]);
+        const aire2=Math.abs((o1.x-p.x)*(o2.y-p.y)-(o1.y-p.y)*(o2.x-p.x));   // jamais de triangle aplati
+        if(c.dist(p,o1)>60&&c.dist(p,o2)>60&&aire2>6000) pts[n]=p;
+      });
+    });
+    const pb=layer('panel');
+    E.hd=el(pb,'text',{x:690,y:92,fill:col.muted,'font-size':17});
+    E.hd.textContent='Angles en degrés';
+    const Y=[128,203,278];
+    E.rows=[['a','c1'],['b','c2'],['c','c3']].map(([lab,ck],i)=>{
+      const g=el(pb,'g');
+      const lt=el(g,'text',{x:690,y:Y[i]-12,fill:col[ck],'font-size':24,'font-weight':700});
+      lt.textContent=lab;
+      const val=el(g,'text',{x:955,y:Y[i]-12,fill:col.ink,'font-size':20,'text-anchor':'end',class:'mono'});
+      el(g,'rect',{x:690,y:Y[i],width:265,height:16,rx:8,fill:col.panel,stroke:col[ck],'stroke-opacity':.45});
+      const fill=el(g,'rect',{x:690,y:Y[i],width:0,height:16,rx:8,fill:col[ck],'fill-opacity':.85});
+      return {g,val,fill};
+    });
+    E.pg=el(pb,'g');
+    const ls=el(E.pg,'text',{x:690,y:366,fill:col.good,'font-size':24,'font-weight':700});
+    ls.textContent='a + b + c';
+    E.sum=el(E.pg,'text',{x:955,y:366,fill:col.good,'font-size':20,'text-anchor':'end',class:'mono'});
+    el(E.pg,'rect',{x:690,y:378,width:265,height:16,rx:8,fill:col.panel,stroke:col.good,'stroke-opacity':.45});
+    E.sumFill=el(E.pg,'rect',{x:690,y:378,width:0,height:16,rx:8,fill:col.good,'fill-opacity':.85});
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp}=c;
+    const {A,B,C}=pts;
+    const fmt=x=>x.toFixed(1).replace('.',',')+'°';
+    const d=nv({x:C.x-B.x,y:C.y-B.y});
+    const thD=Math.atan2(d.y,d.x);
+    const thAB=Math.atan2(B.y-A.y,B.x-A.x), thAC=Math.atan2(C.y-A.y,C.x-A.x);
+    const thBA=thAB+Math.PI, thCA=thAC+Math.PI, thCB=thD+Math.PI;
+    const aA=ang(B,A,C), aB=ang(A,B,C), aC=ang(A,C,B);
+    const put=(e,x,y,op)=>set(e,{x:clamp(x,BOX.x0+12,BOX.x1-12),y:clamp(y,BOX.y0+12,BOX.y1-12),opacity:op});
+    const cp=v=>({x:clamp(v.x,LBOX.x0+20,LBOX.x1-20),y:clamp(v.y,LBOX.y0+20,LBOX.y1-20)});
+
+    /* triangle */
+    set(E.tri,{points:`${A.x},${A.y} ${B.x},${B.y} ${C.x},${C.y}`,opacity:s.tri});
+
+    /* parallèle à (BC) passant par A + marques de parallélisme */
+    const seg=clipLine(A,d,LBOX);
+    if(seg) line(E.par,seg[0],seg[1]);
+    set(E.par,{opacity:s.par});
+    set(E.mkBC,{d:chevAt({x:(B.x+C.x)/2,y:(B.y+C.y)/2},d),opacity:s.par});
+    set(E.mkP,{d:chevAt(cp({x:A.x-95*d.x,y:A.y-95*d.y}),d)+chevAt(cp({x:A.x+95*d.x,y:A.y+95*d.y}),d),opacity:s.par});
+
+    /* secteurs et arcs des trois angles */
+    const rA=clamp(lerp(R0,R1,s.flat),0,edge(A));
+    const rB=clamp(R0,0,edge(B)), rC=clamp(R0,0,edge(C));
+    set(E.secA,{d:secD(A,rA,thAB,thAC),opacity:s.ang*(.16+.30*s.flat)});
+    set(E.secB,{d:secD(B,rB,thBA,thD),opacity:s.ang*.16});
+    set(E.secC,{d:secD(C,rC,thCA,thCB),opacity:s.ang*.16});
+    set(E.arcA,{d:arcD(A,rA,thAB,thAC),opacity:s.ang});
+    set(E.arcB,{d:arcD(B,rB,thBA,thD),opacity:s.ang});
+    set(E.arcC,{d:arcD(C,rC,thCA,thCB),opacity:s.ang});
+    const pA=pt(A,rA+20,thAB+nrm(thAC-thAB)/2); put(E.labA,pA.x,pA.y,s.ang);
+    const pB=pt(B,rB+20,thBA+nrm(thD-thBA)/2); put(E.labB,pB.x,pB.y,s.ang);
+    const pC=pt(C,rC+20,thCA+nrm(thCB-thCA)/2); put(E.labC,pC.x,pC.y,s.ang);
+
+    /* copie glissante de l'angle b : de B vers A (rotation de 180° + translation) */
+    if(s.mB>.001){
+      const p=s.mB, v=lerp(B,A,p), rG=clamp(lerp(R0,R1,s.flat),0,edge(v));
+      const r1=thBA+Math.PI*p, r2=thD+Math.PI*p;
+      set(E.gB,{d:secD(v,rG,r1,r2),opacity:.5});
+      set(E.gArcB,{d:arcD(v,rG,r1,r2),opacity:1});
+      const pl=pt(v,rG+18,r1+nrm(r2-r1)/2); put(E.gLabB,pl.x,pl.y,1);
+    } else [E.gB,E.gArcB,E.gLabB].forEach(e=>set(e,{opacity:0}));
+
+    /* copie glissante de l'angle c : de C vers A */
+    if(s.mC>.001){
+      const p=s.mC, v=lerp(C,A,p), rG=clamp(lerp(R0,R1,s.flat),0,edge(v));
+      const r1=thCA+Math.PI*p, r2=thCB+Math.PI*p;
+      set(E.gC,{d:secD(v,rG,r1,r2),opacity:.5});
+      set(E.gArcC,{d:arcD(v,rG,r1,r2),opacity:1});
+      const pl=pt(v,rG+18,r1+nrm(r2-r1)/2); put(E.gLabC,pl.x,pl.y,1);
+    } else [E.gC,E.gArcC,E.gLabC].forEach(e=>set(e,{opacity:0}));
+
+    /* demi-disque de 180° formé par a + b + c en A */
+    if(s.flat>.001){
+      const R=rA, sgn=(d.x*(B.y-A.y)-d.y*(B.x-A.x))>=0?1:-1, N=28;
+      let dd='';
+      for(let k=0;k<=N;k++){const p=pt(A,R,thD+sgn*Math.PI*k/N);dd+=(k?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);}
+      set(E.semi,{d:dd+'Z',opacity:s.flat});
+      const mid=nv({x:(B.x+C.x)/2-A.x,y:(B.y+C.y)/2-A.y});
+      put(E.flat,A.x+mid.x*R*.55,A.y+mid.y*R*.55,s.flat);
+    } else { set(E.semi,{opacity:0}); set(E.flat,{opacity:0}); }
+
+    /* sommets A, B, C (poignées) */
+    const ctr={x:(A.x+B.x+C.x)/3,y:(A.y+B.y+C.y)/3};
+    for(const n of ['A','B','C']){
+      const P=pts[n], o=E.P[n], dx=P.x-ctr.x, dy=P.y-ctr.y, l=Math.hypot(dx,dy)||1;
+      set(o.c,{cx:P.x,cy:P.y});
+      set(o.halo,{cx:P.x,cy:P.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+      put(o.t,P.x+dx/l*24,P.y+dy/l*24,s.tri);
+      o.g.setAttribute('opacity',s.tri);
+      o.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    }
+
+    /* panneau des valeurs en degrés */
+    set(E.hd,{opacity:s.ang});
+    const vals=[aA,aB,aC];
+    /* arrondis au dixième dont la somme affichée vaut exactement 180,0 (plus forts restes) */
+    const tot=Math.round((aA+aB+aC)*10), tn=vals.map(v=>v*10), fl=tn.map(Math.floor);
+    let rest=tot-fl.reduce((u,v)=>u+v,0);
+    tn.map((v,i)=>[v-fl[i],i]).sort((u,v)=>v[0]-u[0]).forEach(([,i])=>{ if(rest>0){ fl[i]++; rest--; } });
+    const shown=fl.map(v=>v/10);
+    E.rows.forEach((r,i)=>{
+      set(r.g,{opacity:s.ang});
+      set(r.fill,{width:(clamp(vals[i]/180,0,1)*265).toFixed(1)});
+      r.val.textContent=fmt(shown[i]);
+    });
+    set(E.pg,{opacity:s.formula});
+    E.sum.textContent=fmt(tot/10);
+    set(E.sumFill,{width:(clamp((aA+aB+aC)/180,0,1)*265).toFixed(1)});
+    const fv=document.getElementById('fvals');
+    if(fv) fv.textContent=fmt(shown[0])+' + '+fmt(shown[1])+' + '+fmt(shown[2])+' = '+fmt(tot/10);
+  }
+});
+</script>
+</body>
+</html>

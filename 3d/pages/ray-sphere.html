@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Ray-sphere intersection</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Ray-sphere intersection (Level 7).
+   2D cross-section: the sphere is the circle (C, r), the ray is P(t) = O + t·d from the
+   eye O. A hit satisfies |P(t) − C|² = r², which expands to a t² + b t + c = 0 with
+   a = d·d, b = 2 d·(O − C), c = |O − C|² − r². Δ = b² − 4ac decides: Δ < 0 miss,
+   Δ = 0 tangent (one root), Δ > 0 two hits t1 < t2; a renderer keeps the nearest
+   positive t. All geometry is in scene units (1 unit = 100 px, factor S); screen axes
+   are orthonormal (x right, y down), so the vector algebra is unchanged. */
+const S=100;                                    // px per scene unit
+const O={x:0.9,y:3.5}, R=1.0, C0={x:4.3,y:2.6};
+let pts={C:{x:C0.x,y:C0.y}};
+const BOX={x0:0.4,y0:0.4,x1:6.4,y1:5.0};        // scene box, in units
+const TMAX=6.4, NS=64;                          // plot range in t (units), samples
+const PX0=700,PX1=940,PY0=100,PY1=330,PXC=(PX0+PX1)/2; // right panel plot (px)
+let E={}, fLo=-1, fHi=1, fInit=false, synced=false;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ez=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const fm=(x,d)=>x.toFixed(d).replace('-','−');
+const px=p=>({x:p.x*S,y:p.y*S});               // scene units -> SVG px
+
+/* Scripted ray angle for a sweep in [0,1]: 0 = clearly missing, 0.5 = exactly tangent,
+   1 = hitting (all computed from the current sphere centre, so dragging C stays exact). */
+function angFromSweep(sw){
+  const C=pts.C, dx=C.x-O.x, dy=C.y-O.y, L=Math.hypot(dx,dy)||1;
+  const angOC=Math.atan2(dy,dx), half=Math.asin(clamp(R/L,-1,1));
+  const miss=angOC-half-0.16, tan=angOC-half, hit=angOC-0.10;
+  if(sw<=0) return miss;
+  if(sw>=1) return hit;
+  if(sw<=.5) return miss+(tan-miss)*ez(sw*2);
+  return tan+(hit-tan)*ez((sw-.5)*2);
+}
+
+VM.run({
+  title:'Ray-sphere intersection',
+  level:'Level 7',
+  hint:'✋ drag the ray tip or the sphere',
+  formula:`<span id="fcond">|P(t) − C|² = <span style="color:var(--c4)">r²</span></span><span class="eq" id="eq1">⟹</span><span id="fquad"><span style="color:var(--c2)">a</span> t² + <span style="color:var(--c3)">b</span> t + <span style="color:var(--c1)">c</span> = 0</span><span class="eq" id="eq2">⟹</span><span id="fsol">t = ${VM.frac('−<span style="color:var(--c3)">b</span> ± √<span style="color:var(--accent)">Δ</span>','2<span style="color:var(--c2)">a</span>')}</span><span id="fn" style="color:var(--good)">n = (P − C)/r</span><span class="mono" id="flive" style="font-size:.55em;color:var(--muted)">Δ = <span id="dv" style="color:var(--accent)">0.00</span> · t₁ = <span id="t1v" style="color:var(--good)">—</span> · t₂ = <span id="t2v" style="color:var(--c1)">—</span></span>`,
+  base:{sphere:0,ray:0,cond:0,panel:0,abc:0,quad:0,disc:0,hits:0,near:0,normal:0,sweep:0,ang:0,formula:0,handles:0},
+  steps:[
+    {caption:'A sphere and a ray.',       state:{sphere:1,ray:1}, dur:3600},
+    {caption:'A hit means distance r.',    state:{cond:1,formula:1}, tween:1500, dur:5600},
+    {caption:'A quadratic in t appears.',  state:{panel:1,abc:1,quad:1}, tween:2200, dur:5600},
+    {caption:'Δ < 0: the ray misses.',     state:{disc:1,sweep:.15}, tween:2600, dur:4600},
+    {caption:'Δ = 0: the ray is tangent.', state:{sweep:.5}, tween:3200, dur:4600},
+    {caption:'Δ > 0: two intersections.',  state:{sweep:1,hits:1}, tween:3400, dur:5200},
+    {caption:'Nearest hit t₁, normal n.',  state:{near:1,normal:1}, tween:1400, dur:5200},
+    {caption:'Your turn: drag the ray tip or the sphere, watch Δ.', state:{handles:1}, hold:true}
+  ],
+  reset(){ pts.C={x:C0.x,y:C0.y}; synced=false; fInit=false; fLo=-1; fHi=1; },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lsc=layer('scene'), Lcd=layer('cond'), Lht=layer('hits'), Lpn=layer('panel'), Lhd=layer('handles');
+    /* --- scene --- */
+    E.sphere=el(Lsc,'circle',{fill:col.c4,'fill-opacity':0,stroke:col.c4,'stroke-width':3,opacity:0});
+    E.rline=el(Lsc,'line',{stroke:col.c4,'stroke-width':2,'stroke-dasharray':'3 5',opacity:0});
+    E.rlab=el(Lsc,'text',{fill:col.c4,'font-size':18,'font-style':'italic',opacity:0}); E.rlab.textContent='r';
+    E.Cdot=el(Lsc,'circle',{r:5.5,fill:col.c4,opacity:0});
+    E.Clab=el(Lsc,'text',{fill:col.c4,'font-size':20,'font-weight':600,opacity:0}); E.Clab.textContent='C';
+    E.Odot=el(Lsc,'circle',{r:5.5,fill:col.ink,opacity:0});
+    E.Olab=el(Lsc,'text',{fill:col.ink,'font-size':20,'font-weight':600,opacity:0}); E.Olab.textContent='O';
+    E.ray=el(Lsc,'line',{stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    E.arrow=el(Lsc,'polygon',{fill:col.c3,opacity:0});
+    E.dlab=el(Lsc,'text',{fill:col.c3,'font-size':20,'font-style':'italic',opacity:0}); E.dlab.textContent='d';
+    /* --- condition (step 2): point P travelling on the ray, segment |P − C| --- */
+    E.Pdot=el(Lcd,'circle',{r:6,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.PC=el(Lcd,'line',{stroke:col.muted,'stroke-width':2,'stroke-dasharray':'6 6',opacity:0});
+    E.PClab=el(Lcd,'text',{fill:col.muted,'font-size':15,'font-style':'italic',opacity:0}); E.PClab.textContent='|P − C|';
+    /* --- hits + normal --- */
+    E.hit1=el(Lht,'circle',{r:7,fill:col.good,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.hit1l=el(Lht,'text',{fill:col.good,'font-size':18,'font-weight':700,opacity:0}); E.hit1l.textContent='t₁';
+    E.hit2=el(Lht,'circle',{r:7,fill:col.c1,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.hit2l=el(Lht,'text',{fill:col.c1,'font-size':18,'font-weight':700,opacity:0}); E.hit2l.textContent='t₂';
+    E.ring=el(Lht,'circle',{r:12,fill:'none',stroke:col.good,'stroke-width':2,opacity:0});
+    E.norm=el(Lht,'line',{stroke:col.good,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    E.narr=el(Lht,'polygon',{fill:col.good,opacity:0});
+    E.nlab=el(Lht,'text',{fill:col.good,'font-size':20,'font-style':'italic','font-weight':600,opacity:0}); E.nlab.textContent='n';
+    /* --- right panel --- */
+    E.pg=el(Lpn,'g',{opacity:0});
+    E.pbg=el(E.pg,'rect',{x:680,y:64,width:276,height:456,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.ptitle=el(E.pg,'text',{x:818,y:88,'text-anchor':'middle','font-size':17,fill:col.muted});
+    const ta=document.createElementNS(c.NS,'tspan'); ta.setAttribute('fill',col.c1); ta.setAttribute('font-style','italic'); ta.textContent='f(t)'; E.ptitle.appendChild(ta);
+    const tb=document.createElementNS(c.NS,'tspan'); tb.textContent=' = a t² + b t + c'; E.ptitle.appendChild(tb);
+    E.flab=el(E.pg,'text',{x:PX0+8,y:PY0+18,fill:col.c1,'font-size':16,'font-style':'italic'}); E.flab.textContent='f(t)';
+    E.axisV=el(E.pg,'line',{stroke:col.line,'stroke-width':1.5});
+    E.axisH=el(E.pg,'line',{stroke:col.muted,'stroke-width':1.5});
+    E.taxl=el(E.pg,'text',{fill:col.muted,'font-size':15,'font-style':'italic'}); E.taxl.textContent='t';
+    E.parab=el(E.pg,'path',{fill:'none',stroke:col.c1,'stroke-width':2.5,pathLength:100,'stroke-dasharray':100,'stroke-dashoffset':100});
+    E.pen=el(E.pg,'circle',{r:5,fill:col.c1,opacity:0});
+    E.root1=el(E.pg,'circle',{r:5.5,fill:col.good,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.root1l=el(E.pg,'text',{fill:col.good,'font-size':15,'font-weight':700,'text-anchor':'middle',opacity:0}); E.root1l.textContent='t₁';
+    E.root2=el(E.pg,'circle',{r:5.5,fill:col.c1,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.root2l=el(E.pg,'text',{fill:col.c1,'font-size':15,'font-weight':700,'text-anchor':'middle',opacity:0}); E.root2l.textContent='t₂';
+    E.dEq=el(E.pg,'text',{x:PX0,y:378,fill:col.muted,'font-size':15,opacity:0}); E.dEq.textContent='Δ = b² − 4ac';
+    E.dval=el(E.pg,'text',{x:PX1,y:378,'text-anchor':'end',fill:col.acc,'font-size':15,'class':'mono',opacity:0});
+    E.dtrack=el(E.pg,'line',{x1:PX0,x2:PX1,y1:391,y2:391,stroke:col.line,'stroke-width':2,opacity:0});
+    E.dzero=el(E.pg,'line',{stroke:col.muted,'stroke-width':2,opacity:0});
+    E.dbar=el(E.pg,'rect',{y:386,height:10,rx:5,fill:col.acc,opacity:0});
+    el(E.pg,'line',{x1:PX0,y1:412,x2:PX1,y2:412,stroke:col.line,'stroke-width':1});
+    const rows=[['a = d·d',col.c2],['b = 2 d·(O − C)',col.c3],['c = |O − C|² − r²',col.c1]];
+    E.clab=[]; E.cval=[];
+    rows.forEach((rw,i)=>{ const y=436+i*26;
+      const l=el(E.pg,'text',{x:PX0,y:y,fill:rw[1],'font-size':16,'font-style':'italic',opacity:0}); l.textContent=rw[0]; E.clab.push(l);
+      const v=el(E.pg,'text',{x:PX1,y:y,'text-anchor':'end',fill:col.ink,'font-size':15,'class':'mono',opacity:0}); E.cval.push(v);
+    });
+    E.rt1=el(E.pg,'text',{x:PX0,y:508,fill:col.good,'font-size':15,'class':'mono',opacity:0});
+    E.rt2=el(E.pg,'text',{x:PX0+128,y:508,fill:col.c1,'font-size':15,'class':'mono',opacity:0});
+    E.rnone=el(E.pg,'text',{x:PX0,y:508,fill:col.muted,'font-size':15,'font-style':'italic',opacity:0}); E.rnone.textContent='no real root';
+    /* --- handles --- */
+    E.hTip=el(Lhd,'circle',{r:15,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
+    E.hC=el(Lhd,'circle',{r:20,fill:col.c4,'fill-opacity':0,stroke:col.c4,'stroke-width':2,opacity:0});
+    c.drag(E.hTip,p=>{ c.state.ang=clamp(Math.atan2(p.y-O.y*S,p.x-O.x*S),-1.15,1.15); c.stop('ang'); });
+    c.drag(E.hC,p=>{ pts.C={x:clamp(p.x/S,3.3,5.2),y:clamp(p.y/S,1.9,3.8)}; });
+    /* --- formula spans --- */
+    E.f=['fcond','eq1','fquad','eq2','fsol','fn','flive','dv','t1v','t2v'].map(id=>document.getElementById(id));
+  },
+  render(c,s,t){
+    const {set,col}=c;
+    const C=pts.C, r=R;
+    /* ray angle: scripted sweep, or user-dragged ang on the interactive step */
+    let ang;
+    if(s.handles>0.5){ if(!synced){ s.ang=angFromSweep(s.sweep); synced=true; } ang=s.ang; }
+    else { synced=false; ang=angFromSweep(s.sweep); }
+    const d={x:Math.cos(ang),y:Math.sin(ang)};
+    /* quadratic coefficients (scene units): a t² + b t + c = 0 */
+    const oc={x:O.x-C.x,y:O.y-C.y};
+    const a=d.x*d.x+d.y*d.y, b=2*(d.x*oc.x+d.y*oc.y), q=oc.x*oc.x+oc.y*oc.y-r*r;
+    const A=Math.max(a,1e-9), D=b*b-4*A*q, sq=Math.sqrt(Math.max(D,0));
+    const t1=(-b-sq)/(2*A), t2=(-b+sq)/(2*A);
+    const tol=1e-9*Math.max(1,b*b+Math.abs(4*A*q)); // |Δ| below this = tangent
+    const hasRoot=D>=-tol, twoRoots=D>tol;
+    const hitT=hasRoot?(t1>1e-4?t1:(t2>1e-4?t2:null)):null;
+    /* ray end, clipped to the scene box (units) */
+    let tEnd=6.0;
+    if(Math.abs(d.x)>1e-9) tEnd=Math.min(tEnd,(d.x>0?BOX.x1-O.x:BOX.x0-O.x)/d.x);
+    if(Math.abs(d.y)>1e-9) tEnd=Math.min(tEnd,(d.y>0?BOX.y1-O.y:BOX.y0-O.y)/d.y);
+    tEnd=clamp(tEnd,0.6,6.0);
+    const grow=ez(clamp(s.ray,0,1));
+    const tipU={x:O.x+d.x*tEnd*grow,y:O.y+d.y*tEnd*grow};
+    const tip=px(tipU), Cp=px(C), Op=px(O);
+    /* sphere */
+    const sp=s.sphere;
+    set(E.sphere,{cx:Cp.x,cy:Cp.y,r:r*S,opacity:sp,'fill-opacity':(0.07*sp).toFixed(3)});
+    set(E.rline,{x1:Cp.x,y1:Cp.y,x2:Cp.x+r*S,y2:Cp.y,opacity:sp});
+    set(E.rlab,{x:Cp.x+r*S/2,y:Cp.y-8,opacity:sp});
+    set(E.Cdot,{cx:Cp.x,cy:Cp.y,opacity:sp});
+    set(E.Clab,{x:Cp.x+16,y:Cp.y-14,opacity:sp});
+    set(E.Odot,{cx:Op.x,cy:Op.y,opacity:s.ray});
+    set(E.Olab,{x:Op.x-12,y:Op.y+26,opacity:s.ray});
+    /* ray */
+    const miss=s.disc>0&&D<-tol;
+    const rayCol=miss?col.muted:col.c3;
+    set(E.ray,{x1:Op.x,y1:Op.y,x2:tip.x,y2:tip.y,stroke:rayCol,'stroke-dasharray':miss?'10 8':'none',opacity:s.ray});
+    const ux=d.x,uy=d.y,pxn=-uy,pyn=ux;
+    set(E.arrow,{points:tip.x+','+tip.y+' '+(tip.x-ux*15+pxn*6.5)+','+(tip.y-uy*15+pyn*6.5)+' '+(tip.x-ux*15-pxn*6.5)+','+(tip.y-uy*15-pyn*6.5),fill:rayCol,opacity:s.ray});
+    set(E.dlab,{x:tip.x+pxn*18+ux*8,y:tip.y+pyn*18+uy*8+5,opacity:s.ray});
+    /* condition: point P travelling on the ray, segment |P − C| */
+    const cv=s.cond*(1-clamp(s.abc,0,1));
+    const cp=clamp(((t*1.5)%(tEnd+0.9))-0.45,-0.45,tEnd+0.45);
+    const Pp=px({x:O.x+d.x*cp,y:O.y+d.y*cp});
+    set(E.Pdot,{cx:Pp.x,cy:Pp.y,opacity:cv});
+    set(E.PC,{x1:Pp.x,y1:Pp.y,x2:Cp.x,y2:Cp.y,opacity:(0.85*cv).toFixed(3)});
+    set(E.PClab,{x:(Pp.x+Cp.x)/2+10,y:(Pp.y+Cp.y)/2-10,opacity:(0.9*cv).toFixed(3)});
+    /* panel */
+    const pn=s.panel;
+    set(E.pg,{opacity:pn,transform:'translate('+((1-pn)*36).toFixed(1)+',0)'});
+    /* parabola f(t) = a t² + b t + c, t in [0, TMAX] units, smoothed y-scale */
+    let mn=Infinity,mx=-Infinity;
+    const samp=[];
+    for(let i=0;i<NS;i++){ const tv=TMAX*i/(NS-1), fv=A*tv*tv+b*tv+q; samp.push({t:tv,f:fv}); if(fv<mn)mn=fv; if(fv>mx)mx=fv; }
+    mn=Math.min(mn,0); mx=Math.max(mx,0);
+    const pad=(mx-mn)*0.12+0.5, gLo=mn-pad, gHi=mx+pad;
+    if(!fInit){ fLo=gLo; fHi=gHi; fInit=true; } else { fLo+=(gLo-fLo)*0.1; fHi+=(gHi-fHi)*0.1; }
+    const span=Math.max(fHi-fLo,1e-6);
+    const yOf=f=>PY1-(f-fLo)/span*(PY1-PY0);
+    const xOf=tv=>PX0+tv/TMAX*(PX1-PX0);
+    let pd='';
+    for(let i=0;i<NS;i++) pd+=(i?'L':'M')+xOf(samp[i].t).toFixed(1)+' '+yOf(samp[i].f).toFixed(1);
+    set(E.parab,{d:pd,'stroke-dashoffset':(100*(1-clamp(s.quad,0,1))).toFixed(2)});
+    const qo=clamp(s.quad,0,1);
+    if(qo>0&&qo<1){ const i=clamp(Math.floor(qo*(NS-1)),0,NS-1); set(E.pen,{cx:xOf(samp[i].t),cy:yOf(samp[i].f),opacity:1}); }
+    else set(E.pen,{opacity:0});
+    const y0=yOf(0);
+    set(E.axisH,{x1:PX0,y1:y0,x2:PX1,y2:y0});
+    set(E.axisV,{x1:PX0,y1:PY0,x2:PX0,y2:PY1});
+    set(E.taxl,{x:PX1+6,y:y0+5});
+    /* roots on the plot axis */
+    const rop=s.disc;
+    if(hasRoot&&rop>0){
+      set(E.root1,{cx:xOf(t1),cy:y0,opacity:rop});
+      set(E.root1l,{x:clamp(xOf(t1),PX0+12,PX1-12),y:y0+17,opacity:rop});
+      if(twoRoots){ set(E.root2,{cx:xOf(t2),cy:y0,opacity:rop}); set(E.root2l,{x:clamp(xOf(t2),PX0+12,PX1-12),y:y0+17,opacity:rop}); }
+      else { set(E.root2,{opacity:0}); set(E.root2l,{opacity:0}); }
+    } else { set(E.root1,{opacity:0}); set(E.root1l,{opacity:0}); set(E.root2,{opacity:0}); set(E.root2l,{opacity:0}); }
+    /* Δ signed bar */
+    const dop=s.disc;
+    const distOC=Math.hypot(oc.x,oc.y);
+    const dL=clamp(80*Math.sqrt(Math.abs(D))/(2*Math.max(distOC,r,1)),0,80);
+    set(E.dEq,{opacity:dop});
+    E.dval.textContent=fm(D,2);
+    set(E.dval,{opacity:dop});
+    set(E.dtrack,{opacity:dop});
+    set(E.dzero,{x1:PXC,y1:384,x2:PXC,y2:398,opacity:dop});
+    set(E.dbar,{x:D>=0?PXC:PXC-dL,width:Math.max(dL,0.5),opacity:dop});
+    /* coefficients */
+    const abop=s.abc;
+    E.cval[0].textContent=fm(a,2); E.cval[1].textContent=fm(b,2); E.cval[2].textContent=fm(q,2);
+    for(let i=0;i<3;i++){ set(E.clab[i],{opacity:abop}); set(E.cval[i],{opacity:abop}); }
+    /* roots readout */
+    if(hasRoot&&dop>0){
+      if(twoRoots){ E.rt1.textContent='t₁ = '+fm(t1,2); E.rt2.textContent='t₂ = '+fm(t2,2); set(E.rt1,{opacity:1}); set(E.rt2,{opacity:1}); set(E.rnone,{opacity:0}); }
+      else { E.rt1.textContent='t₁ = t₂ = '+fm(t1,2); set(E.rt1,{opacity:1}); set(E.rt2,{opacity:0}); set(E.rnone,{opacity:0}); }
+    } else { set(E.rt1,{opacity:0}); set(E.rt2,{opacity:0}); set(E.rnone,{opacity:dop}); }
+    /* hits in the scene (same t values as on the plot) */
+    const hop=s.hits;
+    const PhU=hitT!==null?{x:O.x+d.x*hitT,y:O.y+d.y*hitT}:null;
+    if(PhU&&hop>0){
+      const Ph=px(PhU);
+      const n1={x:(PhU.x-C.x)/r,y:(PhU.y-C.y)/r};
+      const perp={x:-n1.y,y:n1.x};
+      set(E.hit1,{cx:Ph.x,cy:Ph.y,opacity:hop});
+      set(E.hit1l,{x:Ph.x+perp.x*26,y:Ph.y+perp.y*26+6,opacity:hop});
+      set(E.ring,{cx:Ph.x,cy:Ph.y,r:12+2*Math.sin(t*3),opacity:hop*s.near});
+      /* normal n = (P − C)/r: arrow of length 70 px outward, label at its tip */
+      const nop=hop*s.normal, ne={x:Ph.x+n1.x*70,y:Ph.y+n1.y*70};
+      set(E.norm,{x1:Ph.x,y1:Ph.y,x2:ne.x,y2:ne.y,opacity:nop});
+      set(E.narr,{points:ne.x+','+ne.y+' '+(ne.x-n1.x*13-n1.y*6)+','+(ne.y-n1.y*13+n1.x*6)+' '+(ne.x-n1.x*13+n1.y*6)+','+(ne.y-n1.y*13-n1.x*6),opacity:nop});
+      set(E.nlab,{x:ne.x+n1.x*14,y:ne.y+n1.y*14+6,opacity:nop});
+    } else { set(E.hit1,{opacity:0}); set(E.hit1l,{opacity:0}); set(E.ring,{opacity:0}); set(E.norm,{opacity:0}); set(E.narr,{opacity:0}); set(E.nlab,{opacity:0}); }
+    if(hasRoot&&twoRoots&&hop>0){
+      const P2U={x:O.x+d.x*t2,y:O.y+d.y*t2}, P2=px(P2U);
+      const n2={x:(P2U.x-C.x)/r,y:(P2U.y-C.y)/r};
+      const o2=hop*(1-clamp(s.near,0,1));
+      set(E.hit2,{cx:P2.x,cy:P2.y,opacity:o2});
+      set(E.hit2l,{x:P2.x-n2.y*26,y:P2.y+n2.x*26+6,opacity:o2});
+    } else { set(E.hit2,{opacity:0}); set(E.hit2l,{opacity:0}); }
+    /* handles */
+    const h=s.handles;
+    set(E.hTip,{cx:tip.x,cy:tip.y,opacity:h,'fill-opacity':(h*(0.18+0.08*Math.sin(t*3))).toFixed(3)});
+    set(E.hC,{cx:Cp.x,cy:Cp.y,opacity:h,'fill-opacity':(h*(0.15+0.07*Math.sin(t*3+1))).toFixed(3)});
+    E.hTip.style.pointerEvents=h>0.5?'auto':'none';
+    E.hC.style.pointerEvents=h>0.5?'auto':'none';
+    /* formula bar live values */
+    const F=E.f;
+    if(F[0]){
+      F[0].style.opacity=s.cond; F[1].style.opacity=s.abc; F[2].style.opacity=s.abc;
+      F[3].style.opacity=s.disc; F[4].style.opacity=s.disc; F[5].style.opacity=s.normal; F[6].style.opacity=s.disc;
+      F[7].textContent=fm(D,2);
+      if(hasRoot&&twoRoots){ F[8].textContent=fm(t1,2); F[9].textContent=fm(t2,2); }
+      else if(hasRoot){ F[8].textContent=fm(t1,2); F[9].textContent='= t₁'; }
+      else { F[8].textContent='—'; F[9].textContent='—'; }
+    }
+  }
+});
+</script>
+</body>
+</html>

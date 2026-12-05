@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Circuit simple et court-circuit</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Circuit simple : la boucle ne débite que si l'interrupteur est fermé.
+   Le fil de dérivation (violet) a une extrémité fixe sur une borne de la lampe ; quand on
+   branche l'autre extrémité sur l'autre borne, le courant change de chemin (il passe par le
+   fil) : la lampe n'est plus traversée, elle s'éteint, et l'intensité devient dangereuse. */
+VM.run({
+  title:'Circuit simple et court-circuit', level:'6e',
+  base:{sw:0, wire:0, hx:440, hy:395, formula:0, handles:0},
+  hint:'✋ glisse l’extrémité du fil vers la borne de la lampe',
+  formula:'<span>boucle fermée : <span style="color:var(--c4)">U = 4,5\u00A0V</span> · <span id="fI" style="color:var(--c1)">I = 0,00\u00A0A</span></span>',
+  steps:[
+    {caption:'Interrupteur ouvert : rien ne circule.', state:{sw:0}, dur:4000},
+    {caption:'On ferme : le courant circule.', state:{sw:1}, tween:1500, dur:4800},
+    {caption:'On branche un fil de dérivation.', state:{wire:1}, tween:1600, dur:4200},
+    {caption:'Court-circuit : la lampe s’éteint, danger !', state:{hx:310, hy:380}, tween:2400, dur:5600},
+    {caption:'Le courant exige une boucle fermée.', state:{hx:440, hy:395, formula:1}, tween:2000, dur:4600},
+    {caption:'À toi : branche le fil violet.', state:{handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const C=c.layer('circuit'), SH=c.layer('shunt'), DT=c.layer('dots'), AR=c.layer('arr'), PA=c.layer('panel');
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',w);e.textContent=str;return e;};
+    // ----- la boucle : x 80–620, y 120–380 -----
+    c.el(C,'path',{d:'M80 120 V225 M80 255 V380 M80 120 H330 M390 120 H620 M620 120 V380 M620 380 H390 M310 380 H80',
+      fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // ----- pile 4,5 V (c4), sur le fil de gauche -----
+    c.el(C,'line',{x1:62,y1:225,x2:98,y2:225,stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(C,'line',{x1:68,y1:255,x2:92,y2:255,stroke:c.col.c4,'stroke-width':9,'stroke-linecap':'round'});
+    txt(C,56,232,'+',c.col.c4,20,'end',700);
+    txt(C,56,262,'−',c.col.c4,22,'end',700);
+    txt(C,88,100,'pile 4,5\u00A0V',c.col.c4,18,'start',700);
+    // ----- interrupteur, sur le fil du haut -----
+    c.el(C,'circle',{cx:330,cy:120,r:6,fill:ink});
+    c.el(C,'circle',{cx:390,cy:120,r:6,fill:ink});
+    this.lever=c.el(C,'line',{stroke:ink,'stroke-width':5,'stroke-linecap':'round'});
+    txt(C,360,162,'interrupteur',mut,16);
+    // ----- lampe (c3), sur le fil du bas ; bornes T1 (gauche) et T2 (droite) -----
+    const T1={x:310,y:380}, T2={x:390,y:380};
+    this.glow=c.el(C,'circle',{cx:350,cy:380,r:48,fill:c.col.c3,opacity:0});
+    this.ring=c.el(C,'circle',{cx:350,cy:380,r:40,fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'4 10',opacity:0});
+    this.bulb=c.el(C,'circle',{cx:350,cy:380,r:30,fill:c.col.c3,'fill-opacity':.12,stroke:ink,'stroke-width':3.5});
+    c.el(C,'line',{x1:331,y1:361,x2:369,y2:399,stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(C,'line',{x1:369,y1:361,x2:331,y2:399,stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(C,'circle',{cx:T1.x,cy:T1.y,r:5.5,fill:ink});
+    c.el(C,'circle',{cx:T2.x,cy:T2.y,r:5.5,fill:ink});
+    txt(C,350,464,'lampe',mut,16);
+    // ----- fil de dérivation (acc) : extrémité fixe en T2, l’autre est la poignée -----
+    this.shuntPath=c.el(SH,'path',{fill:'none',stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.target=c.el(SH,'circle',{cx:T1.x,cy:T1.y,r:16,fill:'none',stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'5 6',opacity:0});
+    this.handle=c.el(SH,'circle',{r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.handle,p=>{ c.stop('hx','hy'); c.state.hx=c.clamp(p.x,300,560); c.state.hy=c.clamp(p.y,300,420); });
+    this.wireLab=txt(SH,0,0,'fil de dérivation',c.col.acc,16,'start');
+    this.wireLab.setAttribute('opacity',0);
+    // ----- courant figuré par des points (c1) -----
+    this.dots=[]; for(let k=0;k<14;k++) this.dots.push(c.el(DT,'circle',{r:5.5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    this.aT=c.arrow(AR,c.col.c1,4); this.aB=c.arrow(AR,c.col.c1,4); this.aS=c.arrow(AR,c.col.c1,4);
+    // ----- chemins du courant : normal (par la lampe) ou par le fil de dérivation -----
+    const sample=(pts,M)=>{
+      const n=pts.length, cum=[0];
+      for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];cum.push(cum[i]+Math.hypot(b[0]-a[0],b[1]-a[1]));}
+      const tot=cum[n], out=[];
+      for(let k=0;k<M;k++){
+        const d=k/M*tot; let i=0;
+        while(i<n-1&&cum[i+1]<d) i++;
+        const a=pts[i], b=pts[(i+1)%n], L=(cum[i+1]-cum[i])||1, f=(d-cum[i])/L;
+        out.push({x:a[0]+(b[0]-a[0])*f, y:a[1]+(b[1]-a[1])*f});
+      }
+      return out;
+    };
+    this.sA=sample([[80,120],[620,120],[620,380],[80,380]],80);
+    this.sB=sample([[80,120],[620,120],[620,380],[390,380],[390,442],[310,442],[310,380],[80,380]],80);
+    // ----- panneau droit : U, ampèremètre, état -----
+    c.el(PA,'rect',{x:680,y:60,width:280,height:420,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(PA,820,98,'U = 4,5\u00A0V',c.col.c4,22,'middle',700);
+    txt(PA,820,124,'ampèremètre',mut,16);
+    const cx=820, cy=245, th=v=>(150-v/2.2*130)*Math.PI/180, pt=(r,v)=>({x:cx+r*Math.cos(th(v)),y:cy+r*Math.sin(th(v))});
+    this.th=th;
+    c.el(PA,'circle',{cx,cy,r:95,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    const p0=pt(82,0), p1=pt(82,2.2);
+    c.el(PA,'path',{d:`M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} A82 82 0 0 0 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,fill:'none',stroke:ln,'stroke-width':3});
+    for(let k=0;k<=22;k++){
+      const v=k/10, maj=k%5===0;
+      const t=c.el(PA,'line',{stroke:maj?ink:mut,'stroke-width':maj?3:1.5,'stroke-linecap':'round'});
+      c.line(t,pt(maj?68:76,v),pt(82,v));
+      if(maj) txt(PA,pt(52,v).x,pt(52,v).y+6,v===0?'0':(v%1===0?String(v):VM.fmt(v,1)),ink,19,'middle',600);
+    }
+    txt(PA,880,278,'A',mut,17,'start');
+    this.needle=c.el(PA,'line',{stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(PA,'circle',{cx,cy,r:7,fill:c.col.c1});
+    this.readI=txt(PA,820,372,'I = 0,00\u00A0A',c.col.c1,28,'middle',700);
+    this.etat=txt(PA,820,404,'interrupteur ouvert',ink,18);
+    this.lampT=txt(PA,820,430,'lampe éteinte',c.col.c3,18);
+    this.warn=txt(PA,820,460,'COURT-CIRCUIT\u00A0: danger\u00A0!',c.col.acc,17,'middle',700);
+    this.warn.setAttribute('opacity',0);
+    this.fI=c.formula.querySelector('#fI');
+    txt(C,48,524,'schéma, pas à l’échelle',mut,16,'start');
+  },
+  render(c,s,t){
+    const T1={x:310,y:380}, T2={x:390,y:380}, H={x:s.hx,y:s.hy};
+    const conn=1-c.smooth(24,30,c.dist(H,T1));   // 1 quand l’extrémité du fil touche la borne T1
+    const I=s.sw*(0.3+1.7*conn);                  // 0,30 A en normal, 2,00 A en court-circuit
+    const lamp=s.sw*(1-conn);                     // la lampe s’éteint : elle n’est plus traversée
+    // interrupteur
+    const a=c.lerp(-55,0,s.sw)*Math.PI/180;
+    c.line(this.lever,{x:330,y:120},{x:330+60*Math.cos(a),y:120+60*Math.sin(a)});
+    // lampe
+    c.set(this.glow,{opacity:.28*lamp});
+    c.set(this.ring,{opacity:lamp,transform:`rotate(${(t*24)%360} 350 380)`});
+    c.set(this.bulb,{'fill-opacity':(.12+.88*lamp).toFixed(3)});
+    // fil de dérivation
+    let hd, hp, lx, ly;
+    if(conn>.5){ hd=`M${T2.x} ${T2.y} V442 H${T1.x} V${T1.y}`; hp=T1; lx=402; ly=448; }
+    else{
+      const qx=T2.x+.2*(H.x-T2.x), qy=462;
+      hd=`M${T2.x} ${T2.y} Q${qx.toFixed(1)} ${qy} ${H.x.toFixed(1)} ${H.y.toFixed(1)}`;
+      hp=H; lx=.25*T2.x+.5*qx+.25*H.x+16; ly=.25*T2.y+.5*qy+.25*H.y+28;
+    }
+    c.set(this.shuntPath,{d:hd,opacity:s.wire});
+    c.set(this.handle,{cx:hp.x,cy:hp.y,opacity:s.wire});
+    this.handle.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.target,{opacity:s.handles*s.wire*(1-conn)});
+    c.set(this.wireLab,{x:lx.toFixed(1),y:ly.toFixed(1),opacity:s.wire});
+    // sens du courant
+    this.aT.set({x:450,y:120},{x:505,y:120},s.sw);
+    this.aB.set({x:505,y:380},{x:450,y:380},s.sw);
+    this.aS.set({x:385,y:442},{x:335,y:442},s.sw*conn);
+    // points du courant, position pure de (s,t)
+    const M=this.sA.length, N=this.dots.length, sp=.05+.175*I;
+    for(let k=0;k<N;k++){
+      const u=((t*sp+k/N)%1+1)%1, idx=u*M, i0=Math.floor(idx)%M, fr=idx-Math.floor(idx);
+      const pA=this.sA[i0], qA=this.sA[(i0+1)%M], pB=this.sB[i0], qB=this.sB[(i0+1)%M];
+      c.set(this.dots[k],{cx:c.lerp(c.lerp(pA.x,qA.x,fr),c.lerp(pB.x,qB.x,fr),conn).toFixed(1),
+                          cy:c.lerp(c.lerp(pA.y,qA.y,fr),c.lerp(pB.y,qB.y,fr),conn).toFixed(1), opacity:s.sw});
+    }
+    // panneau
+    const Iv=c.clamp(I,0,2.2), an=this.th(Iv);
+    c.line(this.needle,{x:820,y:245},{x:820+76*Math.cos(an),y:245+76*Math.sin(an)});
+    this.readI.textContent='I = '+VM.fmt(I,2)+'\u00A0A';
+    this.etat.textContent=s.sw>.5?'interrupteur fermé':'interrupteur ouvert';
+    this.lampT.textContent=lamp>.5?'lampe allumée':'lampe éteinte';
+    c.set(this.lampT,{opacity:.35+.65*lamp});
+    c.set(this.warn,{opacity:s.sw*conn});
+    if(this.fI) this.fI.textContent='I = '+VM.fmt(I,2)+'\u00A0A';
+  },
+});
+</script></body></html>

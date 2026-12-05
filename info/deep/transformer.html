@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le transformer · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le transformer</b></nav><span class="lt-acts"><a href="../pages/transformer.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>Le transformer</h1>
+<p class="lede">Comment un modèle de langage passe-t-il d'un premier signal flou à une prédiction précise du token suivant ? Cette page creuse ce que montre l'animation : la pile de blocs identiques qu'on appelle <i>transformer</i>, étage par étage.</p>
+
+<h2>L'idée</h2>
+<p>Un <b>transformer</b> est une pile de blocs <b>identiques</b>, traversés dans l'ordre, du bas vers le haut. Chaque bloc enchaîne deux opérations. D'abord l'<b>attention</b> : chaque token récupère des informations des autres tokens de la phrase. Ensuite un <b>petit réseau</b> : le vecteur de chaque token est transformé, cette fois sans regarder les voisins. La sortie d'un bloc devient l'entrée du suivant. Tout en haut, une dernière couche convertit le vecteur du dernier token en un score pour chaque entrée du vocabulaire, puis la fonction <b>softmax</b> transforme ces scores en probabilités dont le total vaut 100 %.</p>
+<div class="formula">
+bloc = <b>attention</b> (échanges entre tokens) puis <b>petit réseau</b> (transformation de chaque token)<br>
+sortie du bloc n = entrée du bloc n + 1<br>
+dernière couche : un score par token du vocabulaire, converti en probabilités
+</div>
+<p>Rien d'autre : pas de règle de grammaire écrite à la main, pas de dictionnaire de sens. Seulement ce calcul, répété étage après étage, avec des poids fixés pendant l'entraînement.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="À gauche, une pile de trois blocs, chacun formé d'une couche d'attention puis d'un petit réseau ; à droite, la probabilité du token correct monte avec le nombre de blocs : 18 pour cent à 1 bloc, 31 à 2, 52 à 4, 71 à 12">
+  <rect x="70" y="216" width="200" height="64" rx="10" fill="#151c2f" stroke="#4fd1c5" stroke-width="3"/>
+  <rect x="82" y="223" width="176" height="26" rx="6" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="170" y="241" text-anchor="middle" font-size="14" font-weight="700" fill="#ff7a59">attention</text>
+  <rect x="82" y="252" width="176" height="20" rx="6" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <text x="170" y="267" text-anchor="middle" font-size="12" fill="#ffd166">petit réseau</text>
+  <line x1="170" y1="212" x2="170" y2="198" stroke="#8a95b3" stroke-width="2.5"/>
+  <polygon points="170,192 164,202 176,202" fill="#8a95b3"/>
+  <rect x="70" y="128" width="200" height="64" rx="10" fill="#151c2f" stroke="#4fd1c5" stroke-width="3"/>
+  <rect x="82" y="135" width="176" height="26" rx="6" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="170" y="153" text-anchor="middle" font-size="14" font-weight="700" fill="#ff7a59">attention</text>
+  <rect x="82" y="164" width="176" height="20" rx="6" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <text x="170" y="179" text-anchor="middle" font-size="12" fill="#ffd166">petit réseau</text>
+  <line x1="170" y1="124" x2="170" y2="110" stroke="#8a95b3" stroke-width="2.5"/>
+  <polygon points="170,104 164,114 176,114" fill="#8a95b3"/>
+  <rect x="70" y="40" width="200" height="64" rx="10" fill="#151c2f" stroke="#4fd1c5" stroke-width="3"/>
+  <rect x="82" y="47" width="176" height="26" rx="6" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="170" y="65" text-anchor="middle" font-size="14" font-weight="700" fill="#ff7a59">attention</text>
+  <rect x="82" y="76" width="176" height="20" rx="6" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <text x="170" y="91" text-anchor="middle" font-size="12" fill="#ffd166">petit réseau</text>
+  <text x="170" y="296" text-anchor="middle" font-size="13" fill="#8a95b3">… des dizaines de blocs identiques</text>
+  <text x="490" y="28" text-anchor="middle" font-size="13" fill="#8a95b3">probabilité du token correct</text>
+  <line x1="376" y1="42" x2="376" y2="240" stroke="#3a4566" stroke-width="2"/>
+  <text x="368" y="72" text-anchor="end" font-size="13" fill="#8a95b3">1 bloc</text>
+  <rect x="376" y="55" width="51" height="24" rx="4" fill="#7cc4ff"/>
+  <text x="437" y="72" font-size="15" font-weight="700" fill="#7cc4ff">18 %</text>
+  <text x="368" y="122" text-anchor="end" font-size="13" fill="#8a95b3">2 blocs</text>
+  <rect x="376" y="105" width="87" height="24" rx="4" fill="#7cc4ff"/>
+  <text x="473" y="122" font-size="15" font-weight="700" fill="#7cc4ff">31 %</text>
+  <text x="368" y="172" text-anchor="end" font-size="13" fill="#8a95b3">4 blocs</text>
+  <rect x="376" y="155" width="147" height="24" rx="4" fill="#7cc4ff"/>
+  <text x="533" y="172" font-size="15" font-weight="700" fill="#7cc4ff">52 %</text>
+  <text x="368" y="222" text-anchor="end" font-size="13" fill="#8a95b3">12 blocs</text>
+  <rect x="376" y="205" width="200" height="24" rx="4" fill="#7cc4ff"/>
+  <text x="586" y="222" font-size="15" font-weight="700" fill="#7cc4ff">71 %</text>
+  <text x="490" y="252" text-anchor="middle" font-size="12" fill="#8a95b3">valeurs de démonstration</text>
+</svg>
+<figcaption>À gauche : chaque bloc applique d'abord l'attention (orange), puis un petit réseau (jaune), et le signal monte. À droite : plus la pile est haute, plus la probabilité du token correct augmente (valeurs de démonstration de l'animation).</figcaption>
+</figure>
+<ol>
+  <li>Les tokens entrent dans le modèle sous forme de <b>vecteurs</b> (des listes de nombres, voir la page sur les plongements). Dans le bloc 1, l'attention relie chaque token à tous les autres, puis le petit réseau affine chaque vecteur. À la sortie, la prédiction reste floue : <b>18 %</b> pour le token correct.</li>
+  <li>Le bloc 2 recommence, mais sur des vecteurs déjà enrichis : chaque token récupère des informations qui ont déjà circulé une fois. Les barres penchent : <b>31 %</b>.</li>
+  <li>Au bloc 4, les informations ont voyagé entre davantage d'étages, et chaque token combine des indices de plus en plus variés : <b>52 %</b>. Le signal se précise couche après couche.</li>
+  <li>Au bloc 12, la pile est haute : <b>71 %</b>. La dernière couche calcule un score par token du vocabulaire, et softmax les convertit en pourcentages dont le total vaut 100 %.</li>
+  <li>Les vrais modèles empilent des dizaines de blocs, parfois plus d'une centaine, et tous les tokens traversent chaque étage <b>en parallèle</b>. C'est l'architecture des grands modèles de langage actuels.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Dans l'animation (valeurs de démonstration), la probabilité du token correct vaut 18 % à 1 bloc, 31 % à 2 blocs, 52 % à 4 blocs et 71 % à 12 blocs. Entre 1 et 12 blocs, elle est multipliée par environ 4 (71 ÷ 18 ≈ 3,9). Les 29 % restants à 12 blocs se répartissent entre tous les autres tokens du vocabulaire, qui en compte environ 100 000. Glisse le curseur de 1 à 12 : la pile monte et les barres suivent.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« On peut traverser les blocs dans n'importe quel ordre. » Non.</b> Les blocs se traversent <b>dans l'ordre</b>, du bas vers le haut : la sortie du bloc n est l'entrée du bloc n + 1. Chaque bloc a ses propres poids, appris pendant l'entraînement : changer l'ordre changerait le calcul, et donc les probabilités finales.</div>
+<div class="note pitfall"><b>« Plus de blocs, plus de mots nouveaux. » Non.</b> La profondeur <b>affine</b> le signal, elle n'invente pas le vocabulaire. Le vocabulaire est fixé avant l'entraînement par le découpeur, et le modèle ne produit que des numéros de cette table. Empiler des blocs rend la prédiction plus précise ; cela n'ajoute aucun token à la liste.</div>
+<div class="note"><b>Attention et petit réseau n'ont pas le même rôle.</b> L'attention organise des <b>échanges entre tokens</b> : c'est elle qui permet à « il » de récupérer les informations du mot auquel il renvoie. Le petit réseau transforme <b>chaque token pris séparément</b>, sans regarder les voisins. Les deux étapes se répètent dans chaque bloc, et c'est leur alternance qui fait progresser le signal.</div>
+<div class="note"><b>Chaque étage relit tout le contexte.</b> À chaque bloc, l'attention rapproche encore tous les tokens entre eux. Le coût de calcul croît donc à la fois avec le <b>nombre de blocs</b> (doubler la profondeur double environ le calcul) et avec le <b>carré de la longueur</b> du contexte (voir la page sur l'attention). C'est pourquoi les longues conversations coûtent cher en calcul et en mémoire.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'architecture est décrite en <b>2017</b> dans l'article « Attention is all you need », signé par <b>Ashish Vaswani</b> et sept autres chercheurs de Google, présenté en décembre de la même année à la conférence NeurIPS. Son titre résume l'idée : s'appuyer sur l'attention seule, et abandonner les réseaux <b>récurrents</b>, qui lisaient le texte mot après mot et empêchaient de traiter les tokens en parallèle. Le nom vient du verbe anglais <i>to transform</i> : l'architecture transforme la liste entière des tokens à chaque étage. Depuis, cette structure équipe la quasi-totalité des grands modèles de langage.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="attention.html">L'attention</a></li>
+  <li><a href="tokens.html">Les tokens</a></li>
+  <li><a href="predire-token.html">Prédire le mot suivant</a></li>
+  <li><a href="temperature.html">La température et l'échantillonnage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/transformer.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

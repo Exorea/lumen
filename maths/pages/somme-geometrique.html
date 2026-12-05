@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Somme géométrique</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Somme géométrique (1re spé) : 1/2 + 1/4 + 1/8 + … = 1, puis S = 1 + q + … + qⁿ = (1 − qⁿ⁺¹)/(1 − q). */
+const X0=70, Y0=60, C=320;                          // carré d'aire 1
+const RH=[160,80,40,20], RY=[60,220,300,340], FS=[26,22,20,15]; // rectangles 1/2, 1/4, 1/8, 1/16
+const RESY=360, RESH=20;                            // le reste (aire 1/16)
+const TX=[180,250,320,390,460,530];                 // colonnes des termes (télescopage)
+const YS=435, YQ=478, YR=526;                       // lignes S, qS, résultat
+const PB={x:730,y1:105,y2:185,w:230,h:20};           // barres du panneau droit
+const SL={x0:720,x1:950,yq:285,yn:385};              // pistes des curseurs q et n
+let E={};
+
+VM.run({
+  title:'Somme géométrique', level:'1re spé', hint:'✋ glisse q et n',
+  formula:`<span>S = 1 + q + … + qⁿ =</span>${VM.frac('1 − qⁿ⁺¹','1 − q')}<span>≈</span><span id="sval" style="color:var(--c2)">…</span><span>→</span><span id="slim" style="color:var(--accent)">…</span>`,
+  base:{carre:0,morceaux:0,reste:0,plein:0,eqcarre:0,tele:0,barres:0,resultat:0,formula:0,limite:0,q:.5,n:4,handles:0},
+  steps:[
+    {caption:"Un carré d'aire 1.",               state:{carre:1}},
+    {caption:"On en prend la moitié.",           state:{morceaux:1}},
+    {caption:"Puis le quart, le huitième…",      state:{morceaux:4,reste:1}, dur:5600},
+    {caption:"À l'infini, le carré est plein.", state:{plein:1,eqcarre:1}, dur:5000},
+    {caption:"Généralisons : 1 + q + … + qⁿ.",   state:{tele:1,q:.5}, dur:5200},
+    {caption:"Les termes communs se barrent.",   state:{barres:1}, dur:5000},
+    {caption:"Il reste 1 − qⁿ⁺¹, d'où S.",       state:{resultat:1,formula:1,limite:1}, dur:6000},
+    {caption:"À toi : bouge q et n.",            state:{handles:1,n:12}, hold:true},
+  ],
+  setup(c){
+    const {el,col}=c;
+    const Lf=c.layer('fig'), Lt=c.layer('tele'), Lp=c.layer('panel');
+    const mk=(p,x,y,txt,fs,fill,bold)=>{const t=el(p,'text',{x,y,'font-size':fs,fill,'font-weight':bold?700:400});t.textContent=txt;return t;};
+    // ---- figure : le carré et ses morceaux ----
+    E.carre=el(Lf,'rect',{x:X0,y:Y0,width:C,height:C,pathLength:100,fill:col.panel,stroke:col.ink,'stroke-width':2.5,'stroke-dasharray':100,'stroke-dashoffset':100});
+    E.aire1=mk(Lf,X0+C,Y0-12,'aire = 1',18,col.muted); E.aire1.setAttribute('text-anchor','end');
+    E.rects=[]; E.etiq=[];
+    ['1/2','1/4','1/8','1/16'].forEach((txt,i)=>{
+      E.rects.push(el(Lf,'rect',{x:X0,y:RY[i],width:C,height:0,fill:i%2?col.c4:col.c2,stroke:col.bg,'stroke-opacity':1,'stroke-width':2,opacity:0}));
+      E.etiq.push(mk(Lf,X0+14,RY[i]+RH[i]/2+FS[i]/3,txt,FS[i],col.ink,true));
+    });
+    E.reste=el(Lf,'rect',{x:X0,y:RESY,width:C,height:RESH,fill:col.acc,'fill-opacity':.3,stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'5 4',opacity:0});
+    E.resteFill=el(Lf,'rect',{x:X0,y:RESY,width:C,height:RESH,fill:col.c2,opacity:0});
+    E.etiqR=mk(Lf,X0+C+12,RESY+RESH/2+6,'reste = 1/16',16,col.acc,true);
+    E.eqG=el(Lf,'g',{opacity:0});
+    mk(E.eqG,X0+C+12,210,'1/2 + 1/4 + 1/8 + …',20,col.ink);
+    mk(E.eqG,X0+C+12,242,'= 1',24,col.c2,true);
+    // ---- télescopage : S et qS l'un sous l'autre ----
+    E.teleG=el(Lt,'g',{opacity:0});
+    mk(E.teleG,80,YS,'S',26,col.ink,true);
+    mk(E.teleG,118,YS,'=',24,col.ink);
+    ['1','q','q²','…','qⁿ'].forEach((txt,k)=>mk(E.teleG,TX[k],YS,txt,24,col.ink,k===0));
+    [0,1,2,3].forEach(k=>mk(E.teleG,(TX[k]+TX[k+1])/2,YS,'+',24,col.muted));
+    mk(E.teleG,80,YQ,'qS',26,col.ink,true);
+    mk(E.teleG,118,YQ,'=',24,col.ink);
+    ['q','q²','…','qⁿ','qⁿ⁺¹'].forEach((txt,j)=>mk(E.teleG,TX[j+1],YQ,txt,24,j===4?col.acc:col.ink,j===4));
+    [1,2,3,4].forEach(k=>mk(E.teleG,(TX[k]+TX[k+1])/2,YQ,'+',24,col.muted));
+    E.barresG=el(Lt,'g',{opacity:0,stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    for(let k=1;k<=4;k++){
+      el(E.barresG,'line',{x1:TX[k]-26,y1:YS-8,x2:TX[k]+26,y2:YS-8});
+      el(E.barresG,'line',{x1:TX[k]-26,y1:YQ-8,x2:TX[k]+26,y2:YQ-8});
+    }
+    E.resG=el(Lt,'g',{opacity:0});
+    el(E.resG,'line',{x1:80,y1:496,x2:570,y2:496,stroke:col.muted,'stroke-width':1.5});
+    mk(E.resG,80,YR,'S − qS',24,col.ink,true);
+    mk(E.resG,185,YR,'=',24,col.ink);
+    mk(E.resG,235,YR,'1',24,col.ink,true);
+    mk(E.resG,280,YR,'−',24,col.muted);
+    mk(E.resG,315,YR,'qⁿ⁺¹',24,col.acc,true);
+    // ---- panneau droit : barres + curseurs ----
+    E.panelG=el(Lp,'g',{opacity:0});
+    mk(E.panelG,680,70,'Somme partielle',20,col.muted);
+    const l1=el(E.panelG,'text',{x:680,y:PB.y1+15,fill:col.c2,'font-size':20,'font-weight':600});
+    el(l1,'tspan').textContent='S'; el(l1,'tspan',{dy:5,'font-size':13}).textContent='n';
+    E.barSnBg=el(E.panelG,'rect',{x:PB.x,y:PB.y1,width:PB.w,height:PB.h,rx:10,fill:col.panel,stroke:col.c2,'stroke-opacity':.5});
+    E.barSn=el(E.panelG,'rect',{x:PB.x,y:PB.y1,width:0,height:PB.h,rx:10,fill:col.c2});
+    E.valSn=el(E.panelG,'text',{x:PB.x,y:PB.y1+45,fill:col.c2,'font-size':18});
+    el(E.valSn,'tspan').textContent='S'; el(E.valSn,'tspan',{dy:4,'font-size':12}).textContent='n';
+    E.valSnV=mk(E.panelG,PB.x+40,PB.y1+45,'= …',18,col.c2);
+    mk(E.panelG,680,PB.y2+15,'1/(1−q)',20,col.acc,true);
+    E.barLimBg=el(E.panelG,'rect',{x:PB.x,y:PB.y2,width:PB.w,height:PB.h,rx:10,fill:col.panel,stroke:col.acc,'stroke-dasharray':'6 4'});
+    E.barLim=el(E.panelG,'rect',{x:PB.x,y:PB.y2,width:0,height:PB.h,rx:10,fill:col.acc,'fill-opacity':.35});
+    E.valLim=mk(E.panelG,PB.x,PB.y2+45,'1/(1−q) = …',18,col.acc);
+    mk(E.panelG,PB.x,PB.y1-10,'0',12,col.muted);
+    const e10=mk(E.panelG,PB.x+PB.w,PB.y1-10,'10',12,col.muted); e10.setAttribute('text-anchor','end');
+    mk(E.panelG,680,SL.yq+7,'q',22,col.c1,true);
+    E.pisteq=el(E.panelG,'rect',{x:SL.x0,y:SL.yq-4,width:SL.x1-SL.x0,height:8,rx:4,fill:col.panel,stroke:col.line});
+    const gq=el(E.panelG,'g');
+    E.haloq=el(gq,'circle',{r:16,fill:col.c1,'fill-opacity':0});
+    E.handq=el(gq,'circle',{r:9,fill:col.c1,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    E.valq=mk(E.panelG,(SL.x0+SL.x1)/2,SL.yq+50,'q = 0,50',18,col.c1,true); E.valq.setAttribute('text-anchor','middle');
+    const q0=mk(E.panelG,SL.x0,SL.yq+24,'0,1',12,col.muted); q0.setAttribute('text-anchor','middle');
+    const q9=mk(E.panelG,SL.x1,SL.yq+24,'0,9',12,col.muted); q9.setAttribute('text-anchor','end');
+    mk(E.panelG,680,SL.yn+7,'n',22,col.c4,true);
+    E.pisten=el(E.panelG,'rect',{x:SL.x0,y:SL.yn-4,width:SL.x1-SL.x0,height:8,rx:4,fill:col.panel,stroke:col.line});
+    const gn=el(E.panelG,'g');
+    E.halon=el(gn,'circle',{r:16,fill:col.c4,'fill-opacity':0});
+    E.handn=el(gn,'circle',{r:9,fill:col.c4,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    E.valn=mk(E.panelG,(SL.x0+SL.x1)/2,SL.yn+50,'n = 4',18,col.c4,true); E.valn.setAttribute('text-anchor','middle');
+    const n0=mk(E.panelG,SL.x0,SL.yn+24,'0',12,col.muted); n0.setAttribute('text-anchor','middle');
+    const n20=mk(E.panelG,SL.x1,SL.yn+24,'20',12,col.muted); n20.setAttribute('text-anchor','end');
+    c.drag(E.haloq,p=>{const px=c.clamp(p.x,SL.x0+2,SL.x1-2); c.state.q=Math.round((0.1+(px-SL.x0)/(SL.x1-SL.x0)*0.8)*100)/100;},()=>c.stop('q'));
+    c.drag(E.halon,p=>{const px=c.clamp(p.x,SL.x0+2,SL.x1-2); c.state.n=Math.round(c.clamp((px-SL.x0)/(SL.x1-SL.x0)*20,0,20));},()=>c.stop('n'));
+  },
+  render(c,s,t){
+    const {set,clamp}=c;
+    const fmt=x=>x.toFixed(2).replace('.',',');
+    // ---- carré ----
+    set(E.carre,{'stroke-dashoffset':100*(1-s.carre),'fill-opacity':.5*s.carre});
+    set(E.aire1,{opacity:s.carre});
+    for(let i=0;i<4;i++){
+      const f=clamp(s.morceaux-i,0,1), h=Math.max(.01,RH[i]*f);
+      set(E.rects[i],{height:h,opacity:f});
+      set(E.etiq[i],{opacity:f,y:RY[i]+h/2+FS[i]/3});
+    }
+    set(E.reste,{opacity:s.reste*(1-s.plein)});
+    set(E.resteFill,{opacity:s.plein*s.reste});
+    set(E.etiqR,{opacity:s.reste*(1-s.plein)});
+    set(E.eqG,{opacity:s.eqcarre,transform:`translate(${(1-s.eqcarre)*30},0)`});
+    // ---- télescopage ----
+    set(E.teleG,{opacity:s.tele});
+    set(E.barresG,{opacity:s.tele*s.barres});
+    set(E.resG,{opacity:s.tele*s.resultat});
+    // ---- panneau : sommes et curseurs ----
+    const q=clamp(s.q,.1,.9), nn=Math.round(clamp(s.n,0,20)), den=1-q;
+    const Sn=den>1e-9?(1-Math.pow(q,nn+1))/den:0, lim=den>1e-9?1/den:0;
+    set(E.panelG,{opacity:s.limite});
+    set(E.barSn,{width:clamp(Sn,0,10)/10*PB.w});
+    set(E.barLim,{width:clamp(lim,0,10)/10*PB.w});
+    const eq=v=>Math.abs(v*100-Math.round(v*100))<1e-7?'= ':'≈ ';   /* « = » seulement si la valeur tombe juste au centième */
+    E.valSnV.textContent=eq(Sn)+fmt(Sn);
+    E.valLim.textContent='1/(1−q) '+eq(lim)+fmt(lim);
+    E.valq.textContent='q = '+fmt(q);
+    E.valn.textContent='n = '+nn;
+    const xq=SL.x0+(q-.1)/.8*(SL.x1-SL.x0), xn=SL.x0+nn/20*(SL.x1-SL.x0);
+    set(E.handq,{cx:xq,cy:SL.yq}); set(E.haloq,{cx:xq,cy:SL.yq,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    set(E.handn,{cx:xn,cy:SL.yn}); set(E.halon,{cx:xn,cy:SL.yn,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.haloq.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.halon.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ---- formule HTML ----
+    const sv=document.getElementById('sval'), sl=document.getElementById('slim');
+    if(sv) sv.textContent=fmt(Sn);
+    if(sl) sl.textContent=fmt(lim);
+  }
+});
+</script>
+</body>
+</html>

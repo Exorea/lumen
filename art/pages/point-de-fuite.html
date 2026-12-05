@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le point de fuite</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+/* Sol et poteaux projetés vers (vx,vy) : un point à la profondeur z se place à V + (P − V)/z. */
+const F={x:60,y:24,w:880,h:456};
+const CA={x:339,y:24,w:322,h:451.4}, BY={x:371,y:24,w:258,h:451.6};
+const V=[.399,.519]; // point de fuite relevé (intersection de 4 lignes de la peinture)
+const CL=[[[.827,.05],[.604,.296]],[[.804,.815],[.602,.668]],[[.628,.971],[.483,.681]],[[.108,.281],[.227,.377]]];
+const BL=[[[.042,.531],[.121,.575]],[[.249,.871],[.372,.938]],[[.910,.535],[.960,.563]]];
+let vp={x:500,y:230};
+VM.run({
+  title:'Le point de fuite', level:'Perspective',
+  base:{sc:1,hl:0,hz:0,vy:230,vx:500,pt:0,ca:0,cl:0,by:0,bl:0,fr:0,handles:0},
+  steps:[
+    {caption:'Un sol, des poteaux.',state:{}},
+    {caption:'Les lignes qui s’éloignent…',tag:'règle',state:{hl:.55}},
+    {caption:'…se rejoignent en un point.',tag:'règle',state:{hl:1,pt:1}},
+    {caption:'Ce point est sur l’horizon.',tag:'règle',state:{hz:1}},
+    {caption:'L’œil monte, l’horizon monte.',tag:'règle',state:{vy:130}},
+    {caption:'Fra Carnevale, vers 1450.',tag:'exemple',state:{sc:0,ca:1}},
+    {caption:'Tout converge vers la porte.',tag:'exemple',state:{cl:1},dur:5200},
+    {caption:'Icône : lignes parallèles.',tag:'contre-exemple',state:{ca:0,cl:0,by:1,bl:1},dur:5200},
+    {caption:'Déplace l’œil.',state:{by:0,bl:0,sc:1,fr:1,handles:1},hold:true}
+  ],
+  hint:'✋ glisse le point de fuite',
+  setup(c){
+    const {el,col}=c, defs=el(c.svg,'defs');
+    el(el(defs,'clipPath',{id:'cF'}),'rect',{x:F.x,y:F.y,width:F.w,height:F.h});
+    this.sc=c.layer('sc'); const g=el(this.sc,'g',{'clip-path':'url(#cF)'});
+    el(g,'rect',{x:F.x,y:F.y,width:F.w,height:F.h,fill:'#20365c'});
+    this.gr=el(g,'rect',{x:F.x,width:F.w,fill:'#2a3350'});
+    this.xs=[-3,-2,-1,0,1,2,3].map(i=>i*180); this.zs=[1,1.35,1.9,2.8,4.5,8];
+    this.hor=this.zs.map(()=>el(g,'line',{stroke:'#8a96b8','stroke-width':1.5}));
+    this.ort=this.xs.map(()=>el(g,'line',{stroke:'#8a96b8','stroke-width':1.5}));
+    this.hot=this.xs.map(()=>el(g,'line',{stroke:col.c1,'stroke-width':3}));
+    this.posts=[]; for(const sx of [-1,1]) for(const z of this.zs) this.posts.push({sx,z,e:el(g,'line',{stroke:'#c9d3ec','stroke-linecap':'butt'})});
+    this.tops=[-1,1].map(()=>el(g,'line',{stroke:col.c1,'stroke-width':3}));
+    this.hz=el(g,'line',{stroke:col.c2,'stroke-width':3,'stroke-dasharray':'10 8'});
+    el(this.sc,'rect',{x:F.x,y:F.y,width:F.w,height:F.h,fill:'none',stroke:col.line,'stroke-width':2});
+    this.dot=el(this.sc,'circle',{r:12,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    this.hl=ART.text(c,this.sc,0,0,'horizon',{fill:col.c2,'text-anchor':'end','paint-order':'stroke',stroke:'#20365c','stroke-width':6});
+    c.drag(this.dot,p=>{ if(c.state.fr<.5) return; vp={x:c.clamp(p.x,160,840),y:c.clamp(p.y,90,400)}; });
+    const paint=(n,R,f,lines,t)=>{ const p=c.layer(n); ART.pic(c,p,R,f); ART.credit(c,p,t);
+      const cl=el(el(defs,'clipPath',{id:'c'+n}),'rect',{x:R.x,y:R.y,width:R.w,height:R.h}); const o=el(p,'g',{'clip-path':`url(#c${n})`});
+      return {p,o,R,l:lines.map(()=>el(o,'line',{stroke:col.c1,'stroke-width':3}))}; };
+    this.ca=paint('ca',CA,'carnevale-annunciation.jpg',CL,'Fra Carnevale, The Annunciation, v. 1445/1450. National Gallery of Art, Washington, open access');
+    this.cd=el(this.ca.o,'circle',{cx:CA.x+V[0]*CA.w,cy:CA.y+V[1]*CA.h,r:9,fill:col.c3,stroke:col.bg,'stroke-width':2});
+    this.by=paint('by',BY,'byzantin-enthroned-madonna.jpg',BL,'Byzantin, Enthroned Madonna and Child, v. 1250/1275. National Gallery of Art, Washington, open access');
+  },
+  reset(){vp={x:500,y:230};},
+  render(c,s){
+    ART.op(this.sc,s.sc); ART.op(this.ca.p,s.ca); ART.op(this.by.p,s.by);
+    const vx=c.lerp(s.vx,vp.x,s.fr), vy=c.lerp(s.vy,vp.y,s.fr), G=480;
+    c.set(this.gr,{y:vy,height:F.y+F.h-vy});
+    const P=(X,Y,z)=>({x:vx+(X-vx)/z,y:vy+(Y-vy)/z}), M=500, Z=60;
+    this.zs.forEach((z,i)=>{const y=P(0,G,z).y; c.line(this.hor[i],{x:F.x,y},{x:F.x+F.w,y});});
+    this.xs.forEach((x,i)=>{ const a={x:M+x*1,y:G}, b=P(M+x,G,Z); c.line(this.ort[i],a,b);
+      c.line(this.hot[i],a,c.lerp(a,{x:vx,y:vy},s.hl)); this.hot[i].setAttribute('opacity',s.hl>.01?1:0); });
+    const PX=430, TOP=40;
+    this.posts.forEach(p=>{ const a=P(M+p.sx*PX,G,p.z), b=P(M+p.sx*PX,TOP,p.z); c.line(p.e,a,b); p.e.setAttribute('stroke-width',16/p.z); });
+    this.tops.forEach((e,i)=>{const a={x:M+(i?1:-1)*PX,y:TOP}; c.line(e,a,c.lerp(a,{x:vx,y:vy},s.hl)); e.setAttribute('opacity',s.hl>.01?1:0);});
+    c.line(this.hz,{x:F.x,y:vy},{x:F.x+F.w,y:vy}); ART.op(this.hz,s.hz); ART.op(this.hl,s.hz); c.set(this.hl,{x:F.x+F.w-34,y:vy-10});
+    c.set(this.dot,{cx:vx,cy:vy}); ART.op(this.dot,s.pt);
+    const pt=(R,q)=>({x:R.x+q[0]*R.w,y:R.y+q[1]*R.h});
+    CL.forEach((l,i)=>{const a=pt(CA,l[0]); c.line(this.ca.l[i],a,c.lerp(a,pt(CA,V),s.cl)); this.ca.l[i].setAttribute('opacity',s.cl>.01?1:0);}); ART.op(this.cd,s.cl);
+    BL.forEach((l,i)=>{const a=pt(BY,l[0]),b=pt(BY,l[1]),m=c.lerp(a,b,.5),d=c.dist(a,b),u={x:(b.x-a.x)/d,y:(b.y-a.y)/d},k=d/2+90*s.bl;
+      c.line(this.by.l[i],{x:m.x-u.x*k,y:m.y-u.y*k},{x:m.x+u.x*k,y:m.y+u.y*k}); this.by.l[i].setAttribute('opacity',s.bl);});
+  }
+});
+</script></body></html>

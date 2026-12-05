@@ -1,0 +1,144 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Domestication du blé</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Domestication du blé (Tle spé). Paramètre maître p (0→1), génération g = 5·p (0 → 5).
+   Champ constant de 12 plants ; nombre d'épis domestiqués (grains attachés, c1) :
+   g = 0,1,2,3,4,5 → 2, 4, 6, 9, 11, 12 épis (soit 17, 33, 50, 75, 92, 100 %).
+   Chaque plant a un rang fixe : il passe de l'état sauvage (muted, épi cassant,
+   3 grains c3 tombés) à l'état domestiqué quand g dépasse son rang.
+   La variation existait ; la sélection humaine trie en ressemant les meilleurs épis.
+   Tout est fonction pure de l'état s. */
+const N=[2,4,6,9,11,12];               // épis à grains attachés à g = 0..5
+const nDom=g=>{ const gg=Math.max(0,Math.min(5,g)), i=Math.min(4,Math.floor(gg)), fr=gg-i;
+  return N[i]+(N[i+1]-N[i])*fr; };
+const hex=h=>{h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,2),16),parseInt(h.slice(4,2),16)];};
+const mix=(a,b,t)=>{const A=hex(a),B=hex(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')';};
+// positions champ (2 rangées de 6)
+const BACK=[...Array(6)].map((_,i)=>({x:96+i*92,y:336}));
+const FRONT=[...Array(6)].map((_,i)=>({x:142+i*88,y:470}));
+// panneau : courbe % d'épis à grains attachés selon g
+const GX0=722, GX1=948, GY0=352, GY1=116;                 // gy : 0 % en bas, 100 % en haut
+const gx=g=>GX0+g/5*(GX1-GX0), gy=p=>GY0-p/100*(GY0-GY1);
+// curseur « génération »
+const SLX=788, SLL=160, SLY=482;
+
+VM.run({
+  title:'Domestication du blé', level:'Tle spé',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « génération »',
+  formula:'<span>Sélection artificielle : on ressème les meilleurs.</span>',
+  steps:[
+    {caption:'Un champ de blé sauvage.', state:{p:0}, dur:4200},
+    {caption:'Quelques épis gardent leurs grains.', state:{p:0.2}, tween:1800, dur:4600},
+    {caption:'On ressème les meilleurs épis.', state:{p:0.4}, tween:1800, dur:4600},
+    {caption:'La fréquence des bons épis grimpe.', state:{p:0.6}, tween:1800, dur:4800},
+    {caption:'Le blé domestiqué se généralise.', state:{p:1, formula:1}, tween:2600, dur:5200},
+    {caption:'À toi de jouer.', state:{p:0.5, handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(11);
+    // ---------- figure ----------
+    const FIG=c.layer('fig');
+    c.el(FIG,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,opacity:.5,stroke:c.col.line,'stroke-width':2});
+    c.el(FIG,'line',{x1:56,y1:336,x2:624,y2:336,stroke:c.col.line,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(FIG,'line',{x1:56,y1:470,x2:624,y2:470,stroke:c.col.line,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(FIG,'text',{x:60,y:72,fill:c.col.muted,'font-size':16}).textContent='champ de 12 plants de blé';
+    // légende
+    const ear=(parent,x,y,col,ground)=>{ const g=c.el(parent,'g',{});
+      c.el(g,'line',{x1:x,y1:y+8,x2:x,y2:y-14,stroke:col,'stroke-width':2.5,'stroke-linecap':'round'});
+      [-1,1].forEach(s=>{ for(let k=0;k<2;k++){ const gy2=y-4-k*7, cx=x+s*4.5;
+        c.el(g,'ellipse',{cx,cy:gy2,rx:3,ry:5,fill:col,transform:'rotate('+(s*30)+' '+cx+' '+gy2+')'}); } });
+      if(ground) for(let k=0;k<3;k++) c.el(g,'circle',{cx:x-8+k*8,cy:y+13,r:2.6,fill:c.col.c3});
+      return g; };
+    ear(FIG,66,96,c.col.muted,true);
+    c.el(FIG,'text',{x:92,y:104,fill:c.col.muted,'font-size':16}).textContent='épi sauvage : cassant, grains tombés';
+    ear(FIG,66,132,c.col.c1,false);
+    c.el(FIG,'text',{x:92,y:140,fill:c.col.c1,'font-size':16}).textContent='épi domestiqué : 6 grains attachés';
+    c.el(FIG,'text',{x:56,y:524,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    // ---------- 12 plants ----------
+    const buildEar=(parent,tx,ty,tilt,len,perSide,rxr,ryr,col)=>{ const g=c.el(parent,'g',{});
+      const dx=Math.sin(tilt), dy=-Math.cos(tilt), px=Math.cos(tilt), py=Math.sin(tilt), td=tilt*180/Math.PI;
+      c.el(g,'line',{x1:tx,y1:ty,x2:tx+dx*len,y2:ty+dy*len,stroke:col,'stroke-width':3,'stroke-linecap':'round'});
+      [-1,1].forEach(s=>{ for(let k=0;k<perSide;k++){ const f=(k+.75)/perSide;
+        const gx2=tx+dx*len*f+px*7.5*s, gy2=ty+dy*len*f+py*7.5*s;
+        c.el(g,'ellipse',{cx:gx2,cy:gy2,rx:rxr,ry:ryr,fill:col,stroke:c.col.bg,'stroke-width':1.5,
+          transform:'rotate('+(td+s*38).toFixed(1)+' '+gx2.toFixed(1)+' '+gy2.toFixed(1)+')'}); } });
+      c.el(g,'ellipse',{cx:tx+dx*len,cy:ty+dy*len,rx:rxr*.9,ry:ryr,fill:col,stroke:c.col.bg,'stroke-width':1.5,
+        transform:'rotate('+td.toFixed(1)+' '+(tx+dx*len).toFixed(1)+' '+(ty+dy*len).toFixed(1)+')'});
+      return g; };
+    const slots=BACK.concat(FRONT);
+    const order=[...Array(12).keys()];
+    for(let i=11;i>0;i--){ const j=Math.floor(rnd()*(i+1)), t=order[i]; order[i]=order[j]; order[j]=t; }
+    this.plants=slots.map((sl,i)=>{
+      const h=(sl.y===336?118:104)+(rnd()-.5)*20, lean=(rnd()-.5)*16;
+      const tx=sl.x+lean, ty=sl.y-h, tilt=(rnd()-.5)*.3;
+      const g=c.el(FIG,'g',{});
+      c.el(g,'path',{d:'M'+sl.x+' '+sl.y+' Q'+(sl.x+lean*.5)+' '+((sl.y+ty)/2)+' '+tx+' '+ty,
+        fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+      const wild=buildEar(g,tx,ty,tilt,36,2,4,7.5,c.col.muted);
+      const ground=c.el(g,'g',{});
+      for(let k=0;k<3;k++) c.el(ground,'ellipse',{cx:sl.x+(rnd()-.5)*40,cy:sl.y+7+rnd()*8,rx:4,ry:6,fill:c.col.c3,
+        transform:'rotate('+(rnd()*60-30).toFixed(0)+' 0 0)'});
+      const dom=buildEar(g,tx,ty,tilt,46,3,6.5,10.5,c.col.c1);
+      return {wild,ground,dom,tx,ty,rank:order[i]};
+    });
+    // ---------- panneau ----------
+    const PA=c.layer('panneau');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'text',{x:820,y:72,'text-anchor':'middle',fill:c.col.ink,'font-size':17,'font-weight':700}).textContent='% d’épis à grains attachés';
+    c.el(PA,'text',{x:820,y:94,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='champ de 12 épis semés';
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(PA,'line',{...ax,x1:GX0,y1:GY1-8,x2:GX0,y2:GY0});
+    c.el(PA,'line',{...ax,x1:GX0,y1:GY0,x2:GX1+6,y2:GY0});
+    [['100',100],['50',50],['0',0]].forEach(([lb,p])=>{
+      c.el(PA,'text',{x:GX0-8,y:gy(p)+6,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent=lb+'\u00A0%'; });
+    for(let g=0;g<=5;g++) c.el(PA,'text',{x:gx(g),y:372,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent=g;
+    const pts=N.map((n,g)=>({x:gx(g),y:gy(100*n/12)}));
+    const d='M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L');
+    c.el(PA,'path',{d,fill:'none',stroke:c.col.line,'stroke-width':2.5,opacity:.55,'stroke-linejoin':'round'});
+    this.curve=c.el(PA,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.len=this.curve.getTotalLength();
+    this.cum=[0]; let acc=0; for(let i=1;i<6;i++){acc+=c.dist(pts[i-1],pts[i]);this.cum.push(acc);}
+    pts.forEach(p=>c.el(PA,'circle',{cx:p.x,cy:p.y,r:4.5,fill:c.col.bg,stroke:c.col.c1,'stroke-width':2.5}));
+    this.dot=c.el(PA,'circle',{r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5});
+    c.el(PA,'line',{x1:700,y1:396,x2:940,y2:396,stroke:c.col.line,'stroke-width':2,opacity:.7});
+    this.r1=c.el(PA,'text',{x:820,y:422,'text-anchor':'middle',fill:c.col.ink,'font-size':19,'font-weight':700});
+    this.r2=c.el(PA,'text',{x:820,y:446,'text-anchor':'middle',fill:c.col.c1,'font-size':18,'font-weight':700});
+    // curseur « génération »
+    this.sl=c.el(PA,'g',{opacity:0});
+    c.el(this.sl,'text',{x:700,y:487,'font-size':16,fill:c.col.ink}).textContent='génération';
+    c.el(this.sl,'line',{x1:SLX,y1:SLY,x2:SLX+SLL,y2:SLY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.sl,'line',{x1:SLX,y1:SLY,x2:SLX,y2:SLY,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.hnd=c.el(this.sl,'circle',{cx:SLX,cy:SLY,r:8,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    for(let g=0;g<=5;g++) c.el(this.sl,'text',{x:SLX+g/5*SLL,y:464,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent=g;
+    c.drag(this.hnd,pt=>{ const u=c.clamp((pt.x-SLX)/SLL,0,1); c.stop('p'); c.state.p=Math.round(u*5)/5; });
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1), g=5*p, n=nDom(g);
+    // champ : chaque plant bascule de sauvage à domestiqué selon son rang
+    this.plants.forEach(pl=>{
+      const o=c.clamp(2*(n-pl.rank),0,1); // à n entier : exactement round(n) épis allumés
+      c.set(pl.wild,{opacity:(1-o).toFixed(3)});
+      c.set(pl.ground,{opacity:(1-o).toFixed(3)});
+      c.set(pl.dom,{opacity:o.toFixed(3),
+        transform:'translate('+pl.tx+' '+pl.ty+') scale('+(0.25+0.75*o).toFixed(3)+') translate('+(-pl.tx)+' '+(-pl.ty)+')'});
+    });
+    // courbe : tracé progressif jusqu'à g, point courant
+    const gg=c.clamp(g,0,5), i=Math.min(4,Math.floor(gg)), fr=gg-i;
+    const L=this.cum[i]+(this.cum[i+1]-this.cum[i])*fr;
+    c.set(this.curve,{'stroke-dasharray':L.toFixed(1)+' '+this.len.toFixed(1)});
+    const pc=100*n/12;
+    c.set(this.dot,{cx:gx(gg),cy:gy(pc)});
+    // lecture directe
+    const G=Math.abs(g-Math.round(g))<.04?Math.round(g):VM.fmt(g,1), nn=Math.round(n), pct=Math.round(100*nn/12);
+    this.r1.textContent='g = '+G+' : '+nn+' épi'+(nn>1?'s':'')+' sur 12';
+    this.r2.textContent='soit '+VM.fmt(pct,0)+'\u00A0% à grains attachés';
+    // curseur
+    const hx=SLX+p*SLL;
+    c.set(this.prog,{x2:hx}); c.set(this.hnd,{cx:hx});
+    c.set(this.sl,{opacity:s.handles});
+    this.hnd.style.pointerEvents=s.handles>.5?'auto':'none';
+  },
+});
+</script></body></html>

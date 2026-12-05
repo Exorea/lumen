@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Teinte, valeur, saturation</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+/* Pastille en TSL ; la valeur affichée est la clarté perçue L* (0–100 %), calculée depuis la luminance. */
+let u=[.55,.7,.5];
+const X=470,W=440,YS=[130,250,370];
+VM.run({
+  title:'Teinte, valeur, saturation', level:'Couleur',
+  base:{sw:1,h:25,s:.8,l:.5,b1:0,b2:0,b3:0,two:0,tg:0,fr:0,handles:0},
+  steps:[
+    {caption:'Une couleur.',state:{}},
+    {caption:'La teinte tourne.',tag:'loi',state:{h:205,b1:1}},
+    {caption:'La saturation descend vers le gris.',tag:'loi',state:{s:.15,b2:1}},
+    {caption:'La valeur : du sombre au clair.',tag:'loi',state:{s:.7,l:.82,b3:1}},
+    {caption:'Jaune et bleu, tous deux purs.',tag:'limite',state:{sw:0,b1:0,b2:0,b3:0,two:1}},
+    {caption:'En gris : deux valeurs très différentes.',tag:'limite',state:{tg:1},dur:5200},
+    {caption:'Compose ta couleur.',state:{two:0,tg:0,sw:1,b1:1,b2:1,b3:1,fr:1,handles:1},hold:true}
+  ],
+  hint:'✋ trois curseurs',
+  setup(c){
+    const {el,col}=c, g=this.g=c.layer('sw');
+    this.sw=el(g,'rect',{x:60,y:60,width:340,height:270,rx:18});
+    this.gr=el(g,'rect',{x:60,y:350,width:340,height:100,rx:18});
+    this.gt=ART.text(c,g,230,408,'',{'font-size':22,'font-weight':700});
+    const defs=el(c.svg,'defs'), names=['teinte','saturation','luminosité (réglage)'];
+    this.bar=names.map((n,i)=>{ const p=c.layer('b'+i), gd=el(defs,'linearGradient',{id:'g'+i}), st=Array.from({length:13},(_,k)=>el(gd,'stop',{offset:k/12}));
+      ART.text(c,p,X,YS[i]-28,n,{'font-size':22,'text-anchor':'start'});
+      el(p,'rect',{x:X,y:YS[i]-14,width:W,height:28,rx:14,fill:`url(#g${i})`,stroke:col.line});
+      const up=el(p,'circle',{cy:YS[i],r:18,fill:'none',stroke:'#fff','stroke-width':5});
+      const hit=el(p,'circle',{cy:YS[i],r:24,fill:'#fff','fill-opacity':.01}); c.drag(hit,q=>{ if(c.state.fr>.5) u[i]=c.clamp((q.x-X)/W,0,1); });
+      return {p,st,up,hit}; });
+    this.two=c.layer('two'); this.ty=el(this.two,'rect',{x:120,y:90,width:350,height:330,rx:18}); this.tb=el(this.two,'rect',{x:530,y:90,width:350,height:330,rx:18});
+    this.tl=[295,705].map(x=>ART.text(c,this.two,x,470,'',{'font-size':26,'font-weight':700}));
+  },
+  reset(){u=[.55,.7,.5];},
+  render(c,s){
+    ART.op(this.g,s.sw); ART.op(this.two,s.two); [s.b1,s.b2,s.b3].forEach((o,i)=>ART.op(this.bar[i].p,o));
+    const h=c.lerp(s.h,u[0]*360,s.fr), S=c.lerp(s.s,u[1],s.fr), l=c.lerp(s.l,.04+.92*u[2],s.fr);
+    const rgb=ART.hsl2rgb(h,S,l), gr=ART.gray(rgb), L=ART.Lstar(rgb);
+    this.sw.setAttribute('fill',ART.rgb(rgb)); this.gr.setAttribute('fill',ART.rgb(gr));
+    this.gt.textContent='valeur '+ART.pct(L); this.gt.setAttribute('fill',L>.55?'#0d1220':'#fff');
+    const cols=[k=>ART.hsl2rgb(k*359.9,S,l),k=>ART.hsl2rgb(h,k,l),k=>ART.hsl2rgb(h,S,.04+.92*k)], pos=[h/360,S,(l-.04)/.92];
+    this.bar.forEach((b,i)=>{ b.st.forEach((e,k)=>e.setAttribute('stop-color',ART.rgb(cols[i](k/12)))); const x=X+W*c.clamp(pos[i],0,1); b.up.setAttribute('cx',x); b.hit.setAttribute('cx',x); });
+    [[1,1,0],[0,0,1]].forEach((k,i)=>{ const g=ART.gray(k); (i?this.tb:this.ty).setAttribute('fill',ART.rgb(k.map((v,j)=>c.lerp(v,g[j],s.tg)))); this.tl[i].textContent='valeur '+ART.pct(ART.Lstar(k)); ART.op(this.tl[i],s.tg); });
+  }
+});
+</script></body></html>

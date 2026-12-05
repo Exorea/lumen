@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le sur-apprentissage · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le sur-apprentissage</b></nav><span class="lt-acts"><a href="../pages/sur-apprentissage.html">▶ Animation</a><span class="lvl">Niveau 6</span></span></div></header>
+<article class="deep">
+<h1>Le sur-apprentissage</h1>
+<p class="lede">Un modèle peut être parfait sur les exemples de son entraînement, puis se tromper lourdement dès qu'on lui montre un exemple nouveau. Cette page creuse ce que montre l'animation : pourquoi mémoriser par cœur n'est pas apprendre, et comment détecter ce piège.</p>
+
+<h2>L'idée</h2>
+<p>Entraîner un modèle, c'est régler ses coefficients pour réduire son erreur sur des exemples montrés : les <b>données d'entraînement</b>. Quand le modèle devient très souple — beaucoup de réglages, une courbe qui plie dans tous les sens —, il peut descendre cette erreur à zéro en passant exactement par chaque exemple. Le problème : chaque mesure contient du <b>bruit</b>, un petit écart dû au hasard. En collant aux exemples, le modèle colle au bruit : il mémorise par cœur au lieu de capturer la tendance. Excellent sur les données déjà vues, il s'effondre sur les données neuves : c'est le <b>sur-apprentissage</b> ; on dit qu'il ne <b>généralise</b> pas.</p>
+<div class="formula">erreur affichée = |prédit − vrai|<br>
+sur-apprentissage : erreur vue ≈ 0, mais erreur nouvelle grande</div>
+<p>La règle qui protège : on juge un modèle sur des <b>données qu'il n'a jamais vues</b> pendant l'entraînement. C'est le seul moyen de savoir s'il a capturé la tendance ou récité le bruit.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>L'animation montre sept points autour de la tendance y ≈ x, et deux modèles qui essaient de les décrire : une droite et une courbe très souple.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Sept points autour de la tendance y = x : la droite les traverse avec quelques écarts, la courbe passe exactement par eux puis décolle vers 12,3 au point nouveau">
+  <line x1="70" y1="265" x2="70" y2="35" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="70,27 64,39 76,39" fill="#3a4566"/>
+  <line x1="70" y1="265" x2="612" y2="265" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="620,265 608,259 608,271" fill="#3a4566"/>
+  <text x="52" y="44" text-anchor="middle" font-size="13" fill="#8a95b3">y</text>
+  <text x="618" y="286" text-anchor="middle" font-size="13" fill="#8a95b3">x</text>
+  <text x="540" y="283" text-anchor="middle" font-size="13" fill="#8a95b3">8</text>
+  <path d="M 80 265 C 100 255, 118 238, 138 238 C 158 238, 175 243, 195 235 C 215 225, 225 260, 253 208 C 275 185, 285 215, 310 187 C 330 170, 345 205, 368 174 C 390 160, 400 190, 425 160 C 445 153, 455 177, 483 153 C 515 150, 532 95, 540 57" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <line x1="80" y1="265" x2="540" y2="130" stroke="#4fd1c5" stroke-width="3"/>
+  <circle cx="138" cy="238" r="5" fill="#ff7a59"/>
+  <circle cx="195" cy="235" r="5" fill="#ff7a59"/>
+  <circle cx="253" cy="208" r="5" fill="#ff7a59"/>
+  <circle cx="310" cy="187" r="5" fill="#ff7a59"/>
+  <circle cx="368" cy="174" r="5" fill="#ff7a59"/>
+  <circle cx="425" cy="160" r="5" fill="#ff7a59"/>
+  <circle cx="483" cy="153" r="5" fill="#ff7a59"/>
+  <line x1="540" y1="57" x2="540" y2="128" stroke="#ffd166" stroke-width="2" stroke-dasharray="4 4"/>
+  <circle cx="540" cy="128" r="5" fill="#7cc4ff"/>
+  <text x="300" y="240" text-anchor="middle" font-size="13" fill="#4fd1c5">la droite</text>
+  <text x="450" y="110" text-anchor="middle" font-size="13" fill="#ffd166">la courbe</text>
+  <text x="548" y="58" font-size="12" fill="#ffd166">courbe : 12,3</text>
+  <text x="548" y="95" font-size="12" fill="#8a95b3">erreur 4,2</text>
+  <text x="548" y="118" font-size="12" fill="#4fd1c5">droite : 8,0</text>
+  <text x="548" y="136" font-size="12" fill="#7cc4ff">vrai : 8,1</text>
+  <text x="548" y="154" font-size="12" fill="#8a95b3">erreur 0,1</text>
+</svg>
+<figcaption>Sept points mesurés autour de la tendance y ≈ x (orange). La droite (turquoise) les traverse sans coller ; la courbe (jaune) passe exactement par eux, puis décolle vers 12,3. Au point nouveau (bleu), en x = 8, la vraie valeur vaut 8,1.</figcaption>
+</figure>
+<ol>
+  <li>On montre au modèle sept points mesurés. Ils suivent à peu près la tendance y ≈ x, mais chaque mesure a un petit écart : le bruit.</li>
+  <li>La droite se règle pour traverser le nuage. Elle ne passe pas par les points exactement — erreur moyenne 1,2 — mais elle capture le mouvement général.</li>
+  <li>La courbe, elle, peut plier six fois : elle passe exactement par les sept points, erreur vue 0,0. Pour y arriver, elle a épousé chaque écart, donc le bruit.</li>
+  <li>On teste un point nouveau, en x = 8, dont la vraie valeur est 8,1. La droite prédit 8,0 ; la courbe prédit 12,3. Sa contorsion au bord du nuage vient des bruits mémorisés, pas de la tendance.</li>
+  <li>La règle : on juge un modèle sur des données qu'il n'a jamais vues. La courbe, parfaite sur les points vus, rate le point nouveau : c'est le <b>sur-apprentissage</b>.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Les erreurs affichées valent |prédit − vrai|. Au point nouveau, la vraie valeur est 8,1 : la droite prédit 8,0, soit |8,0 − 8,1| = 0,1 ; la courbe prédit 12,3, soit |12,3 − 8,1| = 4,2, quarante-deux fois plus. Sur les points vus : erreur moyenne 1,2 pour la droite, 0,0 pour la courbe. Glisse le curseur de complexité de 1 (la droite) à 6 (polynôme de degré 6) : l'erreur vue descend vers 0 pendant que l'erreur nouvelle monte à 4,2.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Erreur vue à 0,0 : le meilleur modèle ! » Faux.</b> Une erreur d'entraînement nulle est souvent un signal d'alarme : le modèle a mémorisé chaque exemple, bruit compris. Une petite erreur vue, comme 1,2 pour la droite, peut annoncer une erreur nouvelle bien plus faible. Erreur d'entraînement à zéro n'est pas une victoire.</div>
+<div class="note pitfall"><b>« Plus de réglages, toujours mieux. » Non.</b> Chaque réglage supplémentaire donne au modèle plus de liberté pour coller au bruit. Sept points ne peuvent pas justifier une courbe à six plis : on choisit la complexité la plus simple qui capture la tendance.</div>
+<div class="note"><b>Comment détecter et éviter ?</b> On réserve dès le départ des <b>données de test</b> jamais montrées pendant l'entraînement. Erreur vue faible, erreur de test grande : le modèle sur-apprend, on baisse sa complexité. Donner davantage d'exemples aide aussi : mémoriser par cœur devient plus difficile.</div>
+<div class="note"><b>Le défaut contraire existe : le sous-apprentissage.</b> Un modèle trop simple rate la tendance elle-même : son erreur est élevée sur les données vues <i>et</i> sur les données nouvelles. La droite de l'animation se trompe un peu partout, mais reste proche de la vérité au point nouveau : le bon modèle tient le milieu entre les deux défauts.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le phénomène est ancien. En <b>1901</b>, le mathématicien allemand <b>Carl Runge</b> montre qu'un polynôme de degré élevé qui passe exactement par des points régulièrement espacés oscille énormément entre ces points : exactement la « courbe contorsionniste » de l'animation. Dans les années <b>1960 et 1970</b>, les mathématiciens soviétiques <b>Vladimir Vapnik</b> et <b>Alexeï Tchervonenkis</b> décrivent les conditions sous lesquelles un modèle se généralise plutôt qu'il ne mémorise. Et la <b>validation croisée</b> — mettre des données de côté pour tester — est décrite par le statisticien britannique <b>Mervyn Stone</b> en <b>1974</b> ; elle reste la pratique de référence aujourd'hui.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="regression.html">La régression</a></li>
+  <li><a href="descente-gradient.html">La descente de gradient</a></li>
+  <li><a href="knn.html">Les k plus proches voisins</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/sur-apprentissage.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

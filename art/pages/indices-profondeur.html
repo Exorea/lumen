@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Les indices de profondeur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+ART.run({T:'Les indices de profondeur',L:'Profondeur',base:{o:0,z:0,h:0},
+ pics:{br:['bruegel-harvesters'],ho:['hogarth-false-perspective',(c,g,P,R)=>[[.72,.19,.09,.06],[.25,.75,.13,.1],[.56,.34,.08,.06],[.47,.56,.1,.07]].forEach(p=>ART.ring(c,g,P(p[0],p[1]),R.w*p[2],R.h*p[3],c.col.c1))]},
+ S:[
+  ['Trois disques, à plat.',0,{}],
+  ['Chevauchement : l’un cache l’autre.','loi',{o:1}],
+  ['Taille : le petit semble loin.','loi',{z:1}],
+  ['Hauteur : plus haut, plus loin.','loi',{h:1}],
+  ['Bruegel : les indices s’accordent.','exemple',{sc:0,br:1},5200],
+  ['Hogarth : tous se contredisent !','contre-exemple',{br:0,ho:1,hoo:1},6000],
+  ['Dose la profondeur.',0,{ho:0,hoo:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ deux curseurs',
+ setup(c,m){ c.el(m.sc,'rect',{x:100,y:24,width:800,height:430,fill:'#16203a'}); m.g=c.el(m.sc,'rect',{x:100,width:800,fill:'#25402f'}); m.d=[2,1,0].map(i=>({i,e:c.el(m.sc,'circle',{fill:[c.col.c1,c.col.c3,c.col.c4][i],stroke:c.col.bg,'stroke-width':4})})); m.u=[.7,.7]; ART.text(c,m.ctl,300,482,'taille');ART.text(c,m.ctl,700,482,'hauteur'); m.a=ART.slider(c,m.ctl,200,508,200,()=>m.u[0],v=>{m.u[0]=v;}); m.b=ART.slider(c,m.ctl,600,508,200,()=>m.u[1],v=>{m.u[1]=v;}); },
+ reset(m){m.u=[.7,.7];},
+ render(c,s,t,m){ const z=c.lerp(s.z,m.u[0],s.fr),h=c.lerp(s.h,m.u[1],s.fr); c.set(m.g,{y:c.lerp(454,200,h),height:454-c.lerp(454,200,h)}); m.d.forEach(d=>{const r=[80,c.lerp(80,55,z),c.lerp(80,32,z)][d.i],sp=c.lerp(210,120,s.o); c.set(d.e,{cx:500+(d.i-1)*sp,cy:c.lerp(250,[440-80,330-r,245-r][d.i],h),r});}); m.a();m.b(); }});
+</script></body></html>

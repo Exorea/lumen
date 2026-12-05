@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La température et l'échantillonnage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Trois candidats (canapé, tapis, nuage) vus à deux températures.
+   Transformation appliquée : p′ᵢ = pᵢ^(1/T) / somme des pⱼ^(1/T).
+   Le curseur (T = 0,3 à 2) pilote l'histogramme du haut en direct ; bouton Relancer = nouveau tirage. */
+const LM=360, BX=190, TOKX=i=>195+i*40;
+const P=[0.60,0.25,0.15], NAMES=['canapé','tapis','nuage'], CK=['c1','c3','c4'];
+const RT=[121,163,205], RB=[333,375,417], TOKT=250, TOKB=452;
+const SL={l:710,r:930,y:210,min:0.3,max:2};
+const DRAWS_T=[0,0,0,1,0,0,0,0], DRAWS_B=[0,2,1,0,2,0,1,2], NUAG_B=[1,4,7];
+const pc3=T=>{ const w=P.map(p=>Math.pow(p,1/T)), S=w[0]+w[1]+w[2];
+  const q=w.map(x=>100*x/S), r1=Math.round(q[0]), r2=Math.round(q[1]);
+  return {q, d:[r1, r2, 100-r1-r2]}; };
+const TX=v=>VM.fmt(v,0)+'\u00A0%';
+const EXP='<sup>1/T</sup>';
+
+VM.run({
+  title:'La température et l\'échantillonnage', level:'Niveau 8',
+  base:{Tlow:1, Thigh:1, show2:0, focus:0, drLow:0, drHigh:0, lim:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur, clique Relancer',
+  formula:'<span>p′<sub>i</sub> = </span>'
+    +VM.frac('p<sub>i</sub>'+EXP,'p<sub>1</sub>'+EXP+' + p<sub>2</sub>'+EXP+' + p<sub>3</sub>'+EXP)
+    +'<span>\u00A0; T = <span id="fT"></span> : canapé <span id="fP"></span></span>',
+  steps:[
+    {caption:'Trois candidats : 60\u00A0%, 25\u00A0%, 15\u00A0%.', state:{}, dur:4600},
+    {caption:'La température écrase les probabilités.', tag:'règle', state:{Tlow:.5, show2:1, formula:1}, tween:1600, dur:5400},
+    {caption:'Froid : canapé sort presque toujours.', tag:'exemple', state:{drLow:5}, tween:2800, dur:5200},
+    {caption:'Chaud : les réponses varient.', state:{Thigh:2, focus:1, drHigh:5}, tween:2800, dur:5400},
+    {caption:'Trop chaud : erreurs. Trop froid : répétitions.', tag:'limite', state:{drLow:8, drHigh:8, lim:1}, tween:2400, dur:5600},
+    {caption:'À toi : règle la température.', state:{Tlow:1, focus:0, drLow:0, drHigh:0, lim:0, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const R=this;
+    R.rand=VM.rng(20240501);
+    const F=c.layer('fig');
+    // deux histogrammes identiques (haut : température basse, bas : température haute)
+    R.nm=[[],[]];
+    R.rows=[RT,RB].map((rows,g)=>rows.map((y,i)=>{
+      const nm=c.el(F,'text',{x:175,y:y+8,'font-size':22,'text-anchor':'end',fill:c.col[CK[i]]}); nm.textContent=NAMES[i];
+      R.nm[g].push(nm);
+      const bar=c.el(F,'rect',{x:BX,y:y-13,width:LM*P[i],height:26,rx:6,fill:c.col[CK[i]]});
+      const pc=c.el(F,'text',{x:BX+LM*P[i]+14,y:y+8,'font-size':22,'font-weight':700,fill:c.col[CK[i]]});
+      return {bar,pc};
+    }));
+    R.gl=[88,300].map(y=>{const e=c.el(F,'text',{x:60,y,'font-size':24,'font-weight':700,fill:c.col.c2});return e;});
+    // tirages figés (un point = un tirage)
+    R.tk=[DRAWS_T,DRAWS_B].map((seq,g)=>seq.map((k,i)=>
+      c.el(F,'circle',{cx:TOKX(i),cy:g?TOKB:TOKT,r:10,fill:c.col[CK[k]],stroke:c.col.bg,'stroke-width':2,opacity:0})));
+    R.rings=NUAG_B.map(i=>c.el(F,'circle',{cx:TOKX(i),cy:TOKB,r:16,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0}));
+    const mk=(x,y,fs,fill,txt)=>{const e=c.el(F,'text',{x,y,'font-size':fs,fill,opacity:0});e.textContent=txt;return e;};
+    R.limRep=mk(195,280,18,c.col.muted,'répétitions');
+    R.limErr=mk(195,492,18,c.col.acc,'erreurs');
+    // bouton Relancer + bille du tirage en direct
+    R.btn=c.el(F,'g',{opacity:0});
+    c.el(R.btn,'rect',{x:540,y:233,width:100,height:34,rx:10,fill:c.col.panel,stroke:c.col.c2,'stroke-width':3});
+    const bt=c.el(R.btn,'text',{x:590,y:256,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c2}); bt.textContent='Relancer';
+    R.btn.style.cursor='pointer';
+    R.btn.addEventListener('click',()=>{ if(c.state.handles<.5) return; R.launch(c); });
+    R.ball=c.el(F,'circle',{cx:0,cy:0,r:9,fill:c.col.ink,opacity:0});
+    R.live={n:0, pick:-1, t0:0, x:0, six:[-1,-1,-1,-1,-1,-1], st:[0,0,0,0,0,0]};
+    R.ltk=[...Array(6)].map((_,i)=>c.el(F,'circle',{cx:TOKX(i),cy:TOKT,r:10,fill:c.col.panel,opacity:0}));
+    R.lring=c.el(F,'circle',{cx:0,cy:TOKT,r:16,fill:'none',stroke:c.col.ink,'stroke-width':2,opacity:0});
+    R.prevH=0;
+    R.launch=cv=>{
+      const {q}=pc3(Math.max(cv.state.Tlow,.05));
+      const u=R.rand(); let acc=0, pick=2;
+      for(let i=0;i<3;i++){ acc+=q[i]/100; if(u<=acc){ pick=i; break; } }
+      const k=R.live.n%6;
+      R.live.six[k]=pick; R.live.st[k]=performance.now(); R.live.n++;
+      R.live.pick=pick; R.live.t0=performance.now();
+      R.live.x=BX+q[pick]/100*LM/2;
+    };
+    // panneau droit
+    const Pn=c.layer('panel');
+    c.el(Pn,'rect',{x:680,y:64,width:280,height:424,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const ttl=c.el(Pn,'text',{x:820,y:106,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.ink}); ttl.textContent='Température';
+    R.pT=c.el(Pn,'text',{x:820,y:162,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    R.sl=c.el(Pn,'g',{opacity:0});
+    c.el(R.sl,'line',{x1:SL.l,y1:SL.y,x2:SL.r,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    [[SL.min,'0,3'],[1,'1'],[SL.max,'2']].forEach(([v,s])=>{
+      const x=SL.l+(v-SL.min)/(SL.max-SL.min)*(SL.r-SL.l);
+      const e=c.el(R.sl,'text',{x,y:SL.y+34,'font-size':17,'text-anchor':'middle',fill:c.col.muted}); e.textContent=s; });
+    R.knob=c.el(R.sl,'circle',{cx:820,cy:SL.y,r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    c.drag(R.knob,p=>{ c.stop('Tlow');
+      c.state.Tlow=Math.round(c.clamp(SL.min+(p.x-SL.l)/(SL.r-SL.l)*(SL.max-SL.min),SL.min,SL.max)*100)/100; });
+    R.pp=NAMES.map((n,i)=>{
+      const y=300+i*50;
+      c.el(Pn,'rect',{x:706,y:y-16,width:20,height:20,rx:5,fill:c.col[CK[i]]});
+      const nm=c.el(Pn,'text',{x:738,y,'font-size':24,fill:c.col.ink}); nm.textContent=n;
+      return c.el(Pn,'text',{x:934,y,'font-size':24,'font-weight':700,'text-anchor':'end',fill:c.col[CK[i]]});
+    });
+    R.ptot=c.el(Pn,'text',{x:706,y:446,'font-size':18,fill:c.col.muted}); R.ptot.textContent='total : 100\u00A0%';
+  },
+  render(c,s,t){
+    const R=this;
+    const Tt=Math.max(s.Tlow,.05), Tb=Math.max(s.Thigh,.05);
+    const At=pc3(Tt), Ab=pc3(Tb);
+    // barres et pourcentages des deux histogrammes
+    [[R.rows[0],At,1],[R.rows[1],Ab,s.show2]].forEach(([rows,A,v])=>rows.forEach((r,i)=>{
+      const L=A.q[i]/100*LM;
+      c.set(r.bar,{width:Math.max(L,2),opacity:v});
+      c.set(r.pc,{x:BX+L+14,opacity:v}); r.pc.textContent=TX(A.d[i]);
+    }));
+    R.nm[1].forEach(e=>c.set(e,{opacity:s.show2}));
+    R.gl[0].textContent='T = '+VM.fmt(Tt,1)+(s.show2<.5?' (de départ)':'');
+    R.gl[1].textContent='T = '+VM.fmt(Tb,1); c.set(R.gl[1],{opacity:s.show2});
+    // tirages figés
+    R.tk.forEach((seq,g)=>{ const dr=g?s.drHigh:s.drLow, v=g?s.show2:1;
+      seq.forEach((e,i)=>c.set(e,{opacity:c.clamp(dr-i,0,1)*v})); });
+    R.rings.forEach(r=>c.set(r,{opacity:s.lim*s.show2}));
+    c.set(R.limRep,{opacity:s.lim}); c.set(R.limErr,{opacity:s.lim*s.show2});
+    // tirages en direct : remise à zéro à l'entrée de l'étape interactive
+    if(s.handles>.5 && R.prevH<=.5){ R.live.six=[-1,-1,-1,-1,-1,-1]; R.live.st=[0,0,0,0,0,0]; R.live.n=0; R.live.pick=-1; }
+    R.prevH=s.handles;
+    const now=performance.now();
+    R.ltk.forEach((el,i)=>{ const k=R.live.six[i];
+      if(k<0){ c.set(el,{opacity:0}); return; }
+      const pop=c.clamp((now-R.live.st[i])/250,0,1);
+      c.set(el,{opacity:pop*s.handles, fill:c.col[CK[k]]}); });
+    if(R.live.n>0 && R.live.six[(R.live.n-1)%6]>=0)
+      c.set(R.lring,{cx:TOKX((R.live.n-1)%6),opacity:.8*s.handles});
+    else c.set(R.lring,{opacity:0});
+    if(R.live.pick>=0){
+      const e=(now-R.live.t0)/1000, f=c.ease(c.clamp(e/.6,0,1));
+      const o=e<.95?1:c.clamp(1-(e-.95)/.3,0,1);
+      c.set(R.ball,{cx:R.live.x, cy:c.lerp(60,RT[R.live.pick],f), opacity:o*s.handles});
+    } else c.set(R.ball,{opacity:0});
+    // panneau : température, curseur, pourcentages de l'histogramme de référence
+    const Af=s.focus<.5?At:Ab, Tf=s.focus<.5?Tt:Tb;
+    R.pT.textContent='T = '+VM.fmt(Tf,1);
+    Af.d.forEach((v,i)=>R.pp[i].textContent=TX(v));
+    c.set(R.sl,{opacity:s.handles});
+    R.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(R.knob,{cx:SL.l+c.clamp((Tt-SL.min)/(SL.max-SL.min),0,1)*(SL.r-SL.l)});
+    c.set(R.btn,{opacity:s.handles});
+    R.btn.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule : valeurs en direct
+    const fT=document.getElementById('fT'), fP=document.getElementById('fP');
+    if(fT) fT.textContent=VM.fmt(Tf,1);
+    if(fP) fP.textContent=TX(Af.d[0]);
+  },
+});
+</script></body></html>

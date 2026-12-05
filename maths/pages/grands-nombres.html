@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Loi des grands nombres</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Loi des grands nombres (Tle spé) : lancers d'un dé, p(6) = 1/6, la fréquence f_n des 6 tend vers p. */
+const P=1/6, EPS=0.03, N=10000, M=8, J=280, FMAX=1, SEED0=7;
+const X0=70, X1=620, Y0=80, Y1=440;
+const fmt=(v,d)=>v.toFixed(d).replace('.',',');
+const fmtN=n=>n.toLocaleString('fr-FR');
+const xf=n=>X0+Math.log10(Math.max(1,n))/4*(X1-X0);
+const yf=f=>Y1-Math.min(FMAX,Math.max(0,f))/FMAX*(Y1-Y0);
+const xSeed=s=>700+(s-1)/59*240;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+let seed=SEED0, TRAJ=[];
+function genData(sd){
+  const rnd=mulberry32((sd*0x9E3779B9)>>>0);
+  TRAJ=[];
+  for(let i=0;i<M;i++){
+    const S=new Int32Array(N+1); let acc=0;
+    for(let n=1;n<=N;n++){ if(rnd()<P) acc++; S[n]=acc; }
+    const ns=[],xs=[],ys=[];
+    for(let j=0;j<=J;j++){
+      const n=j===0?1:(j===J?N:Math.max(2,Math.round(Math.pow(10,4*j/J))));
+      if(ns.length&&n===ns[ns.length-1]) continue;
+      ns.push(n); xs.push(xf(n)); ys.push(yf(S[n]/n));
+    }
+    TRAJ.push({ns,xs,ys,S});
+  }
+}
+genData(seed);
+
+const E={};
+VM.run({
+  title:'Loi des grands nombres', level:'Tle spé',
+  hint:'✋ glisse la graine pour une nouvelle série',
+  formula:`<span style="color:var(--c1)">f<sub>n</sub> = ${VM.frac('S<sub>n</sub>','n','var(--c1)')}</span><span class="eq">⟶</span><span style="color:var(--accent)">p = </span>${VM.frac(1,6,'var(--accent)')}<span id="flive" class="mono" style="color:var(--good);font-size:.75em"></span>`,
+  base:{intro:0,p:0,trace:0,band:0,count:0,formula:0,handles:0},
+  steps:[
+    {caption:'On lance un dé équilibré.',              state:{intro:1}},
+    {caption:'La probabilité d’obtenir 6 est 1/6.',   state:{p:1}, dur:4600},
+    {caption:'On mesure la fréquence des 6.',          state:{trace:.35}, dur:5600},
+    {caption:'Voici la bande p ± ε.',                  state:{band:1,count:1,trace:.6}, dur:5600},
+    {caption:'Elles oscillent puis se resserrent.',    state:{trace:.85}, dur:5200},
+    {caption:'La fréquence tend vers p.',              state:{trace:1,formula:1}, dur:6400},
+    {caption:'À toi : nouvelle série !',               state:{handles:1}, hold:true},
+  ],
+  reset(){ seed=SEED0; genData(seed); },
+  setup(c){
+    const {el,col,layer}=c;
+    /* --- repère --- */
+    const Lbg=layer('bg');
+    E.bg=el(Lbg,'g',{opacity:0});
+    el(E.bg,'rect',{x:X0,y:Y0,width:X1-X0,height:Y1-Y0,rx:12,fill:col.panel,'fill-opacity':.55,stroke:col.line,'stroke-width':1.5});
+    for(let k=0;k<=10;k++){ const f=k*.1, y=yf(f);
+      el(E.bg,'line',{class:'nss',x1:X0,y1:y,x2:X1,y2:y,stroke:col.line,'stroke-width':1,opacity:.4});
+      const t=el(E.bg,'text',{x:X0-8,y:y+5,'text-anchor':'end','font-size':14,fill:col.muted});
+      t.textContent=fmt(f,1);
+    }
+    [1,10,100,1000,10000].forEach(n=>{ const x=xf(n);
+      el(E.bg,'line',{class:'nss',x1:x,y1:Y0,x2:x,y2:Y1,stroke:col.line,'stroke-width':1,opacity:.3});
+      el(E.bg,'line',{class:'nss',x1:x,y1:Y1,x2:x,y2:Y1+7,stroke:col.muted,'stroke-width':2});
+      const t=el(E.bg,'text',{x:x,y:Y1+24,'text-anchor':'middle','font-size':14,fill:col.muted});
+      t.textContent=fmtN(n);
+    });
+    el(E.bg,'line',{class:'nss',x1:X0,y1:Y1,x2:X1,y2:Y1,stroke:col.muted,'stroke-width':2});
+    el(E.bg,'line',{class:'nss',x1:X0,y1:yf(FMAX),x2:X0,y2:Y1,stroke:col.muted,'stroke-width':2});
+    const tx=el(E.bg,'text',{x:(X0+X1)/2,y:Y1+46,'text-anchor':'middle','font-size':15,fill:col.muted});
+    tx.textContent='nombre de lancers n (échelle log)';
+    const ty=el(E.bg,'text',{x:30,y:(Y0+Y1)/2,'text-anchor':'middle','font-size':15,fill:col.muted,transform:`rotate(-90 30 ${(Y0+Y1)/2})`});
+    ty.textContent='fréquence des 6';
+    /* --- bande p ± ε --- */
+    const Lband=layer('band');
+    E.band=el(Lband,'rect',{x:X0,y:yf(P+EPS),width:X1-X0,height:yf(P-EPS)-yf(P+EPS),fill:col.c2,opacity:0});
+    E.bH=el(Lband,'line',{class:'nss',x1:X0,y1:yf(P+EPS),x2:X1,y2:yf(P+EPS),stroke:col.c2,'stroke-width':2,'stroke-dasharray':'7 6',opacity:0});
+    E.bL=el(Lband,'line',{class:'nss',x1:X0,y1:yf(P-EPS),x2:X1,y2:yf(P-EPS),stroke:col.c2,'stroke-width':2,'stroke-dasharray':'7 6',opacity:0});
+    E.bLabH=el(Lband,'text',{x:X0+8,y:yf(P+EPS)+16,'font-size':13,fill:col.c2,opacity:0});
+    E.bLabH.textContent='p + ε';
+    E.bLabL=el(Lband,'text',{x:X0+8,y:yf(P-EPS)-6,'font-size':13,fill:col.c2,opacity:0});
+    E.bLabL.textContent='p − ε';
+    /* --- droite p = 1/6 --- */
+    const Lp=layer('pline');
+    E.pl=el(Lp,'line',{class:'nss',x1:X0,y1:yf(P),x2:X1,y2:yf(P),stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'9 6',opacity:0});
+    E.plab=el(Lp,'text',{x:X1-6,y:yf(P)-10,'text-anchor':'end','font-size':17,'font-weight':700,fill:col.acc,opacity:0});
+    E.plab.textContent='p = 1/6';
+    /* --- trajectoires --- */
+    const Ltr=layer('traj');
+    E.paths=[]; for(let i=0;i<M;i++) E.paths.push(el(Ltr,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0}));
+    const Lhd=layer('heads');
+    E.heads=[]; for(let i=0;i<M;i++) E.heads.push(el(Lhd,'circle',{r:4,fill:col.c1,opacity:0}));
+    /* --- panneau de droite --- */
+    const Lpan=layer('panel');
+    E.gP=el(Lpan,'g',{opacity:0});
+    el(E.gP,'rect',{x:680,y:64,width:280,height:416,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const t1=el(E.gP,'text',{x:700,y:102,'font-size':17,'font-weight':600,fill:col.ink});
+    t1.textContent='Lancers d’un dé';
+    const t2=el(E.gP,'text',{x:700,y:140,'font-size':20,class:'mono',fill:col.acc});
+    t2.textContent='p(6) = 1/6 ≈ 0,167';
+    const t3=el(E.gP,'text',{x:700,y:174,'font-size':17,class:'mono',fill:col.muted});
+    t3.textContent='n max = '+fmtN(N);
+    const t4=el(E.gP,'text',{x:700,y:206,'font-size':17,class:'mono',fill:col.c2});
+    t4.textContent='ε = '+fmt(EPS,2);
+    el(E.gP,'line',{class:'nss',x1:700,y1:230,x2:940,y2:230,stroke:col.line,'stroke-width':1.5});
+    E.gC=el(Lpan,'g',{opacity:0});
+    const lc=el(E.gC,'text',{x:700,y:262,'font-size':15,fill:col.muted});
+    lc.textContent='dans la bande p ± ε :';
+    E.tc=el(E.gC,'text',{x:700,y:304,'font-size':32,'font-weight':700,class:'mono',fill:col.good});
+    E.tn=el(E.gC,'text',{x:700,y:332,'font-size':15,class:'mono',fill:col.muted});
+    el(E.gC,'line',{class:'nss',x1:700,y1:354,x2:940,y2:354,stroke:col.line,'stroke-width':1.5});
+    E.gS=el(Lpan,'g',{opacity:0});
+    const ls=el(E.gS,'text',{x:700,y:384,'font-size':15,fill:col.muted});
+    ls.textContent='graine (nouvelle série)';
+    E.tseed=el(E.gS,'text',{x:940,y:384,'text-anchor':'end','font-size':16,class:'mono',fill:col.c3});
+    [1,60].forEach(s=>{ const x=xSeed(s);
+      el(E.gS,'line',{class:'nss',x1:x,y1:418,x2:x,y2:430,stroke:col.line,'stroke-width':2});
+      const t=el(E.gS,'text',{x:x,y:448,'text-anchor':'middle','font-size':11,fill:col.muted});
+      t.textContent=String(s);
+    });
+    el(E.gS,'line',{class:'nss',x1:700,y1:424,x2:940,y2:424,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.sfill=el(E.gS,'line',{class:'nss',x1:700,y1:424,x2:700,y2:424,stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    const hg=el(E.gS,'g');
+    E.halo=el(hg,'circle',{cx:700,cy:424,r:20,fill:col.acc,'fill-opacity':0});
+    E.grip=el(hg,'circle',{cx:700,cy:424,r:11,fill:col.c3,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    c.drag(E.halo,p=>{
+      const x=c.clamp(p.x,700,940);
+      const ns=1+Math.round((x-700)/240*59);
+      if(ns!==seed){ seed=ns; genData(seed); }
+    });
+    E.flive=document.getElementById('flive');
+  },
+  render(c,s,t){
+    const {set,clamp}=c;
+    set(E.bg,{opacity:s.intro});
+    set(E.gP,{opacity:s.intro});
+    set(E.pl,{opacity:.95*s.p}); set(E.plab,{opacity:s.p});
+    set(E.band,{opacity:.13*s.band});
+    set(E.bH,{opacity:.85*s.band}); set(E.bL,{opacity:.85*s.band});
+    set(E.bLabH,{opacity:s.band}); set(E.bLabL,{opacity:s.band});
+    const Jn=TRAJ[0].ns.length-1;
+    const fr0=clamp(s.trace*1.35,0,1);
+    const jStar=Math.round(fr0*Jn);
+    const nStar=TRAJ[0].ns[jStar];
+    let k=0, fHead=0;
+    for(let i=0;i<M;i++){
+      const tr=TRAJ[i];
+      const fr=fr0;   // toutes les trajectoires au même n que le compteur « k / 8 à n = … »
+      const ji=Math.max(0,Math.round(fr*Jn));
+      let d='M'+tr.xs[0].toFixed(1)+' '+tr.ys[0].toFixed(1);
+      for(let q=1;q<=ji;q++) d+='L'+tr.xs[q].toFixed(1)+' '+tr.ys[q].toFixed(1);
+      const inside=Math.abs(tr.S[tr.ns[ji]]/tr.ns[ji]-P)<=EPS;
+      set(E.paths[i],{d,opacity:fr<=0?0:(.55*(1-s.count)+(inside?.95:.15)*s.count)});
+      set(E.heads[i],{cx:tr.xs[ji],cy:tr.ys[ji],opacity:fr>0?.9:0});
+      if(Math.abs(tr.S[nStar]/nStar-P)<=EPS) k++;
+      if(i===0) fHead=tr.S[nStar]/nStar;
+    }
+    set(E.gC,{opacity:s.count});
+    set(E.gS,{opacity:s.handles});
+    E.tc.textContent=k+' / '+M;
+    E.tn.textContent='à n = '+fmtN(nStar);
+    E.tseed.textContent=String(seed);
+    const xh=xSeed(seed);
+    set(E.sfill,{x2:xh}); set(E.grip,{cx:xh});
+    set(E.halo,{cx:xh,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    if(E.flive) E.flive.innerHTML='f<sub>'+fmtN(nStar)+'</sub> = '+fmt(fHead,3);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Équation y′ = ky</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Équation différentielle y′ = ky (Tle spé) — champ de pentes : en chaque point (x ; y)
+   du repère, un petit segment de pente k·y. Une solution y = C·e^(kx) épouse les segments ;
+   la famille des courbes dépend de C, et la condition y(0) = y0 en sélectionne une seule.
+   Dernière étape : poignée y0 sur l’axe des ordonnées et curseur k (négatif à positif). */
+const O={x:340,y:277}, U=70;                  // origine et unité du repère (isométrique)
+const PLOT={x0:50,y0:60,x1:630,y1:495};        // zone de tracé
+const XMAX=4.1;
+const X=v=>O.x+U*v, Y=v=>O.y-U*v;
+const fr=v=>(v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
+const fr1=v=>v===0?'0':(v<0?'−':'')+Math.abs(v).toFixed(1).replace('.',',');
+const FAM=[-2.4,-1.6,-0.8,0.8,1.6,2.4];       // constantes C de la famille (hors y0)
+const TR={x0:704,w:232,kmin:-1.2,kmax:1.2};    // curseur k dans le panneau
+const KX=k=>TR.x0+(k-TR.kmin)/(TR.kmax-TR.kmin)*TR.w;
+const clampY=v=>Math.max(-80,Math.min(80,v));
+let E={};
+
+function curveD(C,kk,p){ // solution tracée depuis x = 0 vers ±XMAX·p
+  const N=140, xe=XMAX*p; let d='';
+  for(let i=0;i<=N;i++){ const x=xe*i/N; d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(clampY(C*Math.exp(kk*x))).toFixed(1); }
+  for(let i=0;i<=N;i++){ const x=-xe*i/N; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(clampY(C*Math.exp(kk*x))).toFixed(1); }
+  return d;
+}
+function curveFull(C,kk){ // solution tracée sur tout le cadre
+  const N=220; let d='';
+  for(let i=0;i<=N;i++){ const x=-XMAX+2*XMAX*i/N; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(clampY(C*Math.exp(kk*x))).toFixed(1); }
+  return d;
+}
+
+VM.run({
+  title:'Équation y′ = ky', level:'Tle spé', hint:'✋ glisse le point y(0) sur l’axe et le curseur k',
+  formula:`<span><span style="color:var(--muted)">y′ = </span><span class="mono" style="color:var(--accent)">k</span><span style="color:var(--muted)">·y</span></span><span class="eq" id="fArrow" style="opacity:0">⟹</span><span id="fSol" style="opacity:0"><span style="color:var(--c1)">y = <span id="fC" style="color:var(--c3)">C</span>·e<sup><span class="mono" style="color:var(--accent)">k</span>x</sup></span></span>`,
+  base:{axes:0,grad:0,field:0,panel:0,k:-.55,trace:0,family:0,init:0,sol:0,formula:0,handles:0,y0:1},
+  steps:[
+    {caption:'Un repère gradué.',                  state:{axes:1,grad:1}, dur:3600},
+    {caption:'y′ = k·y en chaque point.',          state:{field:1,panel:1,formula:1}, dur:5600},
+    {caption:'k change de signe : champ inversé.', state:{k:.6}, tween:2600, dur:5200},
+    {caption:'Une solution épouse les segments.',   state:{trace:1}, tween:3600, dur:5200},
+    {caption:'Chaque constante C, une courbe.',     state:{family:1}, dur:5200},
+    {caption:'y(0) choisit une seule courbe.',     state:{init:1,sol:1}, dur:5600},
+    {caption:'À toi : glisse y(0) et règle k.',     state:{handles:1,y0:1.2}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const clip=el(c.svg,'clipPath',{id:'plotclip'});
+    el(clip,'rect',{x:PLOT.x0,y:PLOT.y0,width:PLOT.x1-PLOT.x0,height:PLOT.y1-PLOT.y0});
+    // --- grille, axes, graduations ---
+    const Lg=layer('grid'), La=layer('axes');
+    E.grid=[];
+    for(let gx=-4;gx<=4;gx++) E.grid.push(el(Lg,'line',{class:'nss',x1:X(gx),y1:PLOT.y0,x2:X(gx),y2:PLOT.y1,stroke:col.line,'stroke-width':1}));
+    for(let gy=-3;gy<=3;gy++) E.grid.push(el(Lg,'line',{class:'nss',x1:PLOT.x0,y1:Y(gy),x2:PLOT.x1,y2:Y(gy),stroke:col.line,'stroke-width':1}));
+    E.axX=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.axY=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.arrX=el(La,'polygon',{fill:col.ink}); E.arrY=el(La,'polygon',{fill:col.ink});
+    E.ticks=[]; E.tkLbl=[];
+    for(let gx=-4;gx<=4;gx++){ if(gx===0) continue; const x=X(gx);
+      E.ticks.push(el(La,'line',{class:'nss',x1:x,y1:O.y-6,x2:x,y2:O.y+6,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(La,'text',{x:x,y:O.y+22,'text-anchor':'middle','font-size':12.5,fill:col.muted}); t.textContent=gx; E.tkLbl.push(t); }
+    for(let gy=-3;gy<=3;gy++){ if(gy===0) continue; const y=Y(gy);
+      E.ticks.push(el(La,'line',{class:'nss',x1:O.x-6,y1:y,x2:O.x+6,y2:y,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(La,'text',{x:O.x-10,y:y+4.5,'text-anchor':'end','font-size':12.5,fill:col.muted}); t.textContent=gy; E.tkLbl.push(t); }
+    const o=el(La,'text',{x:O.x-10,y:O.y+22,'text-anchor':'end','font-size':13,fill:col.muted}); o.textContent='O'; E.tkLbl.push(o);
+    const lx=el(La,'text',{x:PLOT.x1+16,y:O.y+6,'font-size':16,fill:col.muted,'font-style':'italic'}); lx.textContent='x'; E.tkLbl.push(lx);
+    const ly=el(La,'text',{x:O.x+12,y:PLOT.y0-10,'font-size':16,fill:col.muted,'font-style':'italic'}); ly.textContent='y'; E.tkLbl.push(ly);
+    // --- légende ---
+    const Ll=layer('legende');
+    E.lgBg=el(Ll,'rect',{x:56,y:66,width:160,height:56,rx:10,fill:col.bg,opacity:0});
+    E.lgF=el(Ll,'g',{opacity:0});
+    el(E.lgF,'line',{x1:66,y1:84,x2:98,y2:84,stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round'});
+    const tf=el(E.lgF,'text',{x:106,y:89,'font-size':15,fill:col.muted}); tf.textContent='pente k·y';
+    E.lgS=el(Ll,'g',{opacity:0});
+    el(E.lgS,'line',{x1:66,y1:106,x2:98,y2:106,stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    const ts=el(E.lgS,'text',{x:106,y:111,'font-size':15,fill:col.c1});
+    ts.textContent='y = C·e'; el(ts,'tspan',{dy:-6,'font-size':11}).textContent='kx';
+    // --- champ de pentes (clippé au cadre) ---
+    const Lf=el(layer('field'),'g',{'clip-path':'url(#plotclip)'});
+    E.seg=[];
+    for(let gy=-3;gy<=3.001;gy+=.5) for(let j=0;j<17;j++)
+      E.seg.push({j,gy,el:el(Lf,'line',{class:'nss',stroke:col.muted,'stroke-width':2,'stroke-linecap':'round',opacity:0})});
+    // --- courbes (clippées au cadre) ---
+    const Lc=el(layer('curves'),'g',{'clip-path':'url(#plotclip)'});
+    E.fam=FAM.map(()=>el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':2.5,'stroke-linecap':'round',opacity:0}));
+    E.sol=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    E.dotR=el(Lc,'circle',{r:6,fill:col.c1,opacity:0});
+    E.dotL=el(Lc,'circle',{r:6,fill:col.c1,opacity:0});
+    // --- condition initiale y(0) = y0, poignée sur l’axe des ordonnées ---
+    const Lp=layer('points');
+    E.y0seg=el(Lp,'line',{class:'nss',stroke:col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    E.y0g=el(Lp,'g',{opacity:0});
+    E.y0halo=el(E.y0g,'circle',{r:18,fill:col.c3,'fill-opacity':0});
+    E.y0dot=el(E.y0g,'circle',{r:6.5,fill:col.c3,'pointer-events':'none'});
+    E.y0lbl=el(E.y0g,'text',{fill:col.c3,'font-size':20,'font-weight':700,'font-style':'italic','pointer-events':'none'});
+    E.y0lbl.textContent='y'; el(E.y0lbl,'tspan',{dy:4,'font-size':14}).textContent='0';
+    c.drag(E.y0halo,p=>{ c.state.y0=c.clamp((O.y-p.y)/U,-2.6,2.6); },()=>{ c.stop('y0'); });
+    // --- panneau de valeurs + curseur k ---
+    const Lb=layer('panel');
+    E.panelG=el(Lb,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:96,width:280,height:272,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const ti=el(E.panelG,'text',{x:820,y:130,'text-anchor':'middle','font-size':15,fill:col.muted}); ti.textContent='En direct';
+    const lk=el(E.panelG,'text',{x:704,y:172,'font-size':21,'font-weight':700,fill:col.acc}); lk.textContent='k';
+    E.vK=el(E.panelG,'text',{x:936,y:172,'text-anchor':'end','font-size':20,class:'mono',fill:col.acc});
+    const l0=el(E.panelG,'text',{x:704,y:218,'font-size':21,'font-weight':700,fill:col.c3}); l0.textContent='y(0)';
+    E.vY0=el(E.panelG,'text',{x:936,y:218,'text-anchor':'end','font-size':20,class:'mono',fill:col.c3});
+    [192,238].forEach(y=>el(E.panelG,'line',{x1:704,y1:y,x2:936,y2:y,stroke:col.line,'stroke-width':1}));
+    const sl=el(E.panelG,'text',{x:704,y:268,'font-size':13,fill:col.muted,'font-style':'italic'}); sl.textContent='curseur k';
+    el(E.panelG,'line',{class:'nss',x1:TR.x0,y1:296,x2:TR.x0+TR.w,y2:296,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    [-1.2,-.6,0,.6,1.2].forEach(v=>{ const x=KX(v);
+      el(E.panelG,'line',{class:'nss',x1:x,y1:289,x2:x,y2:303,stroke:v===0?col.acc:col.muted,'stroke-width':v===0?2.5:1.6});
+      const t=el(E.panelG,'text',{x:x,y:322,'text-anchor':'middle','font-size':11,fill:col.muted}); t.textContent=fr1(v); });
+    E.khalo=el(E.panelG,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.kdot=el(E.panelG,'circle',{r:9,fill:col.acc,'pointer-events':'none'});
+    c.drag(E.khalo,p=>{ c.state.k=c.clamp(TR.kmin+(p.x-TR.x0)/TR.w*(TR.kmax-TR.kmin),TR.kmin,TR.kmax); },()=>{ c.stop('k'); });
+    // --- formule ---
+    E.fArrow=document.getElementById('fArrow'); E.fSol=document.getElementById('fSol'); E.fC=document.getElementById('fC');
+  },
+  render(c,s,t){
+    const {set,line,clamp}=c;
+    const k=s.k, y0=s.y0;
+    // repère
+    line(E.axX,{x:PLOT.x0,y:O.y},{x:PLOT.x1,y:O.y}); set(E.axX,{opacity:s.axes});
+    line(E.axY,{x:O.x,y:PLOT.y1},{x:O.x,y:PLOT.y0}); set(E.axY,{opacity:s.axes});
+    set(E.arrX,{points:`${PLOT.x1-11},${O.y-5} ${PLOT.x1+9},${O.y} ${PLOT.x1-11},${O.y+5}`,opacity:s.axes});
+    set(E.arrY,{points:`${O.x-5},${PLOT.y0+11} ${O.x},${PLOT.y0-9} ${O.x+5},${PLOT.y0+11}`,opacity:s.axes});
+    E.grid.forEach(g=>set(g,{opacity:.22*s.grad}));
+    E.ticks.forEach(tk=>set(tk,{opacity:s.grad}));
+    E.tkLbl.forEach(tt=>set(tt,{opacity:s.grad}));
+    // légende
+    set(E.lgBg,{opacity:.8*clamp(s.field+s.trace,0,1)});
+    set(E.lgF,{opacity:s.field});
+    set(E.lgS,{opacity:s.trace});
+    // champ de pentes : balayage de gauche à droite, segment de pente k·y en chaque point
+    const sweep=s.field*19;
+    E.seg.forEach(sg=>{
+      const gx=-4+sg.j*.5, m=k*sg.gy, L=Math.hypot(1,m)||1, ux=1/L, uy=-m/L, cx=X(gx), cy=Y(sg.gy), HL=12;
+      line(sg.el,{x:cx-HL*ux,y:cy-HL*uy},{x:cx+HL*ux,y:cy+HL*uy});
+      set(sg.el,{opacity:clamp(sweep-sg.j,0,1)*.85});
+    });
+    // famille de solutions y = C·e^(kx)
+    const famOp=.34*s.family*(1-.75*s.init);
+    E.fam.forEach((p,i)=>set(p,{d:curveFull(FAM[i],k),opacity:famOp}));
+    // solution retenue y = y0·e^(kx), tracée depuis x = 0 en suivant les segments
+    const tr=s.trace;
+    set(E.sol,{d:curveD(y0,k,tr),opacity:Math.min(1,tr*1.15),'stroke-width':4.5+1.5*s.init});
+    const dotOp=(tr>.001&&tr<.999)?1:0, xe=XMAX*tr;
+    set(E.dotR,{cx:X(xe),cy:Y(clampY(y0*Math.exp(k*xe))),opacity:dotOp});
+    set(E.dotL,{cx:X(-xe),cy:Y(clampY(y0*Math.exp(-k*xe))),opacity:dotOp});
+    // condition initiale y(0) = y0 sur l’axe des ordonnées
+    const py=Y(clampY(y0)), mk=Math.max(s.trace,s.init);
+    line(E.y0seg,{x:O.x,y:O.y},{x:O.x,y:py}); set(E.y0seg,{opacity:.9*mk});
+    set(E.y0g,{opacity:mk});
+    set(E.y0dot,{cx:O.x,cy:py});
+    set(E.y0halo,{cx:O.x,cy:py,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    set(E.y0lbl,{x:O.x+16,y:py+7});
+    E.y0halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // panneau de valeurs en direct + curseur k
+    set(E.panelG,{opacity:s.panel,transform:`translate(${(1-s.panel)*30},0)`});
+    E.vK.textContent=fr(k);
+    E.vY0.textContent=fr(y0);
+    const kx=KX(k);
+    set(E.kdot,{cx:kx,cy:296});
+    set(E.khalo,{cx:kx,cy:296,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.khalo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule : la solution apparaît, C devient y0
+    if(E.fSol) E.fSol.style.opacity=s.sol;
+    if(E.fArrow) E.fArrow.style.opacity=s.sol;
+    if(E.fC) E.fC.innerHTML=s.init>.5?'<span>y<sub>0</sub></span>':'C';
+  }
+});
+</script>
+</body>
+</html>

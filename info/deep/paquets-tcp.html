@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCP/IP : paquets, accusés, réassemblage · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Paquets et TCP/IP</b></nav><span class="lt-acts"><a href="../pages/paquets-tcp.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>Paquets et TCP/IP</h1>
+<p class="lede">Quand tu envoies une photo, elle ne voyage pas d'un bloc : elle est découpée en paquets numérotés qui prennent chacun leur route, se mélangent avec d'autres, et sont recollés à l'arrivée. Cette page explique ce découpage, les accusés de réception et la retransmission.</p>
+
+<h2>L'idée</h2>
+<p>Internet ne transporte pas les données comme un camion transporte un colis, d'un trait. Il les découpe en <b>paquets</b> de taille fixe (souvent 1 500 octets), et chaque paquet part indépendamment. Rien ne garantit qu'ils suivent la même route ni qu'ils arrivent dans l'ordre : les routeurs choisissent le chemin libre du moment.</p>
+<div class="formula">nombre de paquets = partie entière supérieure de (taille en octets / 1 500)<br>
+Ici : 18 000 / 1 500 = 12 paquets</div>
+<p>Pour que le récepteur s'y retrouve, chaque paquet porte un <b>numéro</b>. Le récepteur accuse réception de ce qu'il reçoit ; l'émetteur retransmet ce qui reste sans accusé. C'est la règle du protocole TCP : <b>découper, numéroter, accuser, retransmettre</b>. Le protocole IP, lui, indique seulement à chaque paquet où aller : l'adresse du récepteur.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un émetteur découpe une image en paquets numérotés qui prennent trois routes vers un récepteur ; le paquet 7, perdu, est marqué d'une croix ; des accusés de réception reviennent vers l'émetteur">
+  <rect x="25" y="125" width="88" height="50" rx="8" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="69" y="155" text-anchor="middle" font-size="13" fill="#8a95b3">émetteur</text>
+  <rect x="527" y="125" width="88" height="50" rx="8" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="571" y="155" text-anchor="middle" font-size="13" fill="#8a95b3">récepteur</text>
+  <path d="M113 138 C 220 60 420 60 527 138" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M113 150 L 527 150" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M113 162 C 220 240 420 240 527 162" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="185" y="52" width="34" height="16" rx="3" fill="#ff7a59"/>
+  <text x="202" y="64" text-anchor="middle" font-size="11" fill="#3a4566">1</text>
+  <rect x="290" y="52" width="34" height="16" rx="3" fill="#ff7a59"/>
+  <text x="307" y="64" text-anchor="middle" font-size="11" fill="#3a4566">2</text>
+  <rect x="295" y="142" width="34" height="16" rx="3" fill="#7cc4ff"/>
+  <text x="312" y="154" text-anchor="middle" font-size="11" fill="#3a4566">7</text>
+  <line x1="332" y1="138" x2="344" y2="150" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="344" y1="138" x2="332" y2="150" stroke="#7cc4ff" stroke-width="2"/>
+  <rect x="415" y="232" width="34" height="16" rx="3" fill="#ff7a59"/>
+  <text x="432" y="244" text-anchor="middle" font-size="11" fill="#3a4566">11</text>
+  <rect x="460" y="232" width="34" height="16" rx="3" fill="#ff7a59"/>
+  <text x="477" y="244" text-anchor="middle" font-size="11" fill="#3a4566">12</text>
+  <path d="M150 205 L 490 205" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="6 6"/>
+  <polygon points="150,205 162,199 162,211" fill="#ffd166"/>
+  <text x="320" y="225" text-anchor="middle" font-size="12" fill="#ffd166">accusés de réception</text>
+  <text x="320" y="40" text-anchor="middle" font-size="12" fill="#8a95b3">trois routes possibles, un seul ordre final : celui des numéros</text>
+</svg>
+<figcaption>Trois routes relient l'émetteur au récepteur. Les paquets arrivent donc dans le désordre : le réassemblage suit les numéros, pas l'ordre d'arrivée. Le paquet 7, perdu, ne déclenche aucun accusé : l'émetteur le renvoie.</figcaption>
+</figure>
+<ol>
+  <li>L'émetteur découpe les données en paquets de 1 500 octets et les numérote : 1, 2, 3… Ici, 18 000 octets donnent 12 paquets.</li>
+  <li>Chaque paquet prend la route que les routeurs lui indiquent : le même numéro peut passer par des chemins différents.</li>
+  <li>À chaque arrivée, le récepteur renvoie un <b>accusé de réception</b> : « j'ai bien le paquet n ».</li>
+  <li>Si un accusé ne revient pas à temps, l'émetteur considère le paquet perdu et le renvoie.</li>
+  <li>Quand tous les numéros sont réunis, le récepteur recolle les paquets dans l'ordre : l'image est reconstituée à l'identique.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une image de 18 ko pèse 18 000 octets. Découpée en paquets de 1 500 octets : 18 000 / 1 500 = 12 paquets exactement. Si le paquet 7 se perd, 11 accusés reviennent, mais pas le sien : après un délai, l'émetteur renvoie le 7. Dès sa réception, les 12 numéros sont réunis et le réassemblage peut commencer. Rien n'a été modifié : chaque octet est revenu à sa place.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Un paquet qui tarde est perdu. » Non.</b> Un paquet en retard peut encore arriver : le réseau ne le détruit pas parce qu'il est lent. C'est pourquoi l'émetteur attend un <b>délai</b> avant de retransmettre, et pas dès la première seconde. Si le retardataire finit par arriver alors qu'une copie est déjà partie, le récepteur ignore le doublon grâce aux numéros.</div>
+<div class="note"><b>Deux protocoles, deux rôles.</b> IP indique à chaque paquet son adresse et le fait passer de routeur en routeur : il transporte, sans rien promettre. TCP, au-dessus d'IP, ajoute les numéros, les accusés et les retransmissions : il garantit que les données arrivent complètes et dans l'ordre. D'où le nom « TCP/IP » : les deux travaillent ensemble.</div>
+<div class="note"><b>Et si le réseau est saturé ?</b> Quand trop de paquets circulent, des routeurs en jetent. TCP réagit en ralentissant l'émission : il renvoie moins de paquets à la fois, puis accélère progressivement tant que les accusés reviennent. C'est le <b>contrôle de congestion</b>, invisible mais essentiel.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dans les années 1960, Paul Baran, à la RAND Corporation aux États-Unis, et Donald Davies, au National Physical Laboratory au Royaume-Uni, proposent indépendamment de découper les messages en petits blocs : Davies invente le mot « paquet ». En 1974, Vint Cerf et Bob Kahn publient le protocole TCP, qui sera ensuite séparé de IP. Le 1er janvier 1983, le réseau ARPANET bascule entièrement vers TCP/IP : beaucoup y voient la naissance d'Internet tel qu'on le connaît.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="routage.html">Le routage</a></li>
+  <li><a href="web.html">Le web</a></li>
+  <li><a href="chiffrement.html">Le chiffrement</a></li>
+  <li><a href="compression.html">La compression</a></li>
+  <li><a href="octet.html">L'octet</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/paquets-tcp.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

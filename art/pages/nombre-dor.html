@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le nombre d’or : mythe ou outil ?</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+const F=['seurat-parade','constable-wivenhoe-park','kensett-beacon-rock']; let st={x:.5,y:.5,s:.6};
+ART.run({T:'Le nombre d’or : mythe ou outil ?',L:'Regard',base:{k:0,sp:0,d0:0,d1:0,d2:0,di:0,fr2:0},
+ S:[
+  ['Un rectangle, 1,618 fois plus long.',0,{}],
+  ['Des carrés, une spirale.','règle',{k:1},5200],
+  ['Seurat : elle semble tomber juste.','limite',{d0:1,sp:1},5200],
+  ['Constable : aussi !','limite',{d0:0,d1:1},4600],
+  ['Kensett : aussi !','limite',{d1:0,d2:1},4600],
+  ['Place-la où tu veux.',0,{d2:0,d0:1,fr:1,handles:1}]],
+ hint:'✋ glisse la spirale et sa taille',
+ setup(c,m){ const G=c.layer('pn'); m.im=F.map(f=>{const w=OEUVRES[f],h=Math.min(440,880/w.ar),R={w:h*w.ar,h,x:500-h*w.ar/2,y:24},g=c.el(G,'g',{}); ART.pic(c,g,R,f+'.jpg'); ART.credit(c,g,w.cr); return g;});
+  m.s=c.el(c.layer('sp'),'g',{}); const W=685,H=W/1.618034; m.r=c.el(m.s,'rect',{x:-W/2,y:-H/2,width:W,height:H,fill:'#fff','fill-opacity':.02,stroke:'#fff','stroke-width':3});
+  let x=-W/2,y=-H/2,w=W,h=H,d='',sq=''; for(let i=0;i<8;i++){const k=i%4,a=Math.min(w,h); if(k===0){d+=(i?'':`M${x} ${y+h}`)+`A${a} ${a} 0 0 1 ${x+a} ${y}`;sq+=`M${x+a} ${y}V${y+h}`;x+=a;w-=a;}else if(k===1){d+=`A${a} ${a} 0 0 1 ${x+w} ${y+a}`;sq+=`M${x} ${y+a}H${x+w}`;y+=a;h-=a;}else if(k===2){d+=`A${a} ${a} 0 0 1 ${x+w-a} ${y+h}`;sq+=`M${x+w-a} ${y}V${y+h}`;w-=a;}else{d+=`A${a} ${a} 0 0 1 ${x} ${y+h-a}`;sq+=`M${x} ${y+h-a}H${x+w}`;h-=a;}}
+  m.q=c.el(m.s,'path',{d:sq,stroke:'#fff','stroke-width':2,fill:'none'}); m.d=c.el(m.s,'path',{d,fill:'none',stroke:c.col.c3,'stroke-width':5}); let o={x:0,y:0}; c.drag(m.r,p=>{if(c.state.fr>.5){st.x=c.clamp((p.x-o.x)/1000,.15,.85);st.y=c.clamp((p.y-o.y)/540,.15,.8);}},p=>{o={x:p.x-st.x*1000,y:p.y-st.y*540};}); m.up=ART.slider(c,m.ctl,300,488,400,()=>st.s,v=>{st.s=v;}); },
+ reset(){st={x:.5,y:.5,s:.6};},
+ render(c,s,t,m){ ART.op(m.q,s.k);ART.op(m.d,s.k);[s.d0,s.d1,s.d2].forEach((v,i)=>ART.op(m.im[i],v)); const k=c.lerp(1,.35+st.s*.7,s.fr),x=c.lerp(500,st.x*1000,s.fr),y=c.lerp(244,st.y*540,s.fr); m.s.setAttribute('transform',`translate(${x} ${y}) scale(${k})`); m.up(); }});
+</script></body></html>

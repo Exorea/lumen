@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbre de probabilités · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Arbre de probabilités</b></nav><span class="lt-acts"><a href="../pages/arbre-probabilites.html">▶ Animation</a><span class="lvl">3e</span></span></div></header>
+
+<article class="deep">
+  <h1>Arbre de probabilités</h1>
+  <p class="lede">Quand on répète une épreuve aléatoire, un arbre de probabilités dessine tous les chemins possibles étape par étape. Deux règles suffisent pour le lire : on multiplie le long d'un chemin, et on additionne au niveau des feuilles.</p>
+
+  <h2>L'énoncé</h2>
+  <p>On réalise une expérience en plusieurs étapes (deux lancers de pièce, deux tirages dans une urne avec remise…). À chaque étape, chaque choix possible devient une <b>branche</b> de l'arbre, portant sa probabilité. Un chemin complet, de la racine jusqu'à une <b>feuille</b>, s'appelle une <b>issue</b> (par exemple « rouge puis bleue »). Alors :</p>
+  <div class="formula">
+    P(issue) = produit des probabilités des branches du chemin<br>
+    P(R puis B) = <span class="frac c1"><span>r</span><span>5</span></span> × <span class="frac c4"><span>5-r</span><span>5</span></span> = <span class="frac acc"><span>r(5-r)</span><span>25</span></span><br>
+    et, au niveau des feuilles : P(RR) + P(RB) + P(BR) + P(BB) = 1
+  </div>
+  <p>La deuxième égalité vient du fait que les issues sont <b>toutes les possibilités</b>, deux à deux <b>incompatibles</b> (deux chemins différents ne peuvent pas se réaliser en même temps) : leurs probabilités s'additionnent, et comme un chemin aboutit forcément, le total vaut 1.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Arbre de probabilités : deux tirages avec remise dans une urne de 3 boules rouges et 2 bleues">
+      <text x="320" y="14" text-anchor="middle" font-size="13" fill="#8a95b3">urne : 3 rouges, 2 bleues</text>
+      <g transform="translate(320,36) scale(0.65)">
+        <path d="M-32,-14 L32,-14 C32,12 20,26 0,26 C-20,26 -32,12 -32,-14 Z" fill="#3a4566" fill-opacity="0.25" stroke="#8a95b3" stroke-width="3"/>
+        <rect x="-36" y="-23" width="72" height="10" rx="5" fill="#3a4566" fill-opacity="0.25" stroke="#8a95b3" stroke-width="3"/>
+        <circle cx="-16" cy="8" r="4.5" fill="#ff7a59"/>
+        <circle cx="-8" cy="8" r="4.5" fill="#ff7a59"/>
+        <circle cx="0" cy="8" r="4.5" fill="#ff7a59"/>
+        <circle cx="8" cy="8" r="4.5" fill="#7cc4ff"/>
+        <circle cx="16" cy="8" r="4.5" fill="#7cc4ff"/>
+      </g>
+      <line x1="320" y1="54" x2="190" y2="140" stroke="#ff7a59" stroke-width="9" stroke-linecap="round"/>
+      <line x1="320" y1="54" x2="450" y2="140" stroke="#7cc4ff" stroke-width="6" stroke-linecap="round"/>
+      <line x1="190" y1="140" x2="105" y2="250" stroke="#ff7a59" stroke-width="9" stroke-linecap="round"/>
+      <line x1="190" y1="140" x2="275" y2="250" stroke="#7cc4ff" stroke-width="6" stroke-linecap="round"/>
+      <line x1="450" y1="140" x2="365" y2="250" stroke="#ff7a59" stroke-width="9" stroke-linecap="round"/>
+      <line x1="450" y1="140" x2="535" y2="250" stroke="#7cc4ff" stroke-width="6" stroke-linecap="round"/>
+      <text x="250" y="82" text-anchor="middle" font-size="17" font-weight="700" fill="#ff7a59" stroke="#0d1220" stroke-width="4" paint-order="stroke">3/5</text>
+      <text x="392" y="82" text-anchor="middle" font-size="17" font-weight="700" fill="#7cc4ff" stroke="#0d1220" stroke-width="4" paint-order="stroke">2/5</text>
+      <text x="138" y="184" text-anchor="middle" font-size="17" font-weight="700" fill="#ff7a59" stroke="#0d1220" stroke-width="4" paint-order="stroke">3/5</text>
+      <text x="243" y="184" text-anchor="middle" font-size="17" font-weight="700" fill="#7cc4ff" stroke="#0d1220" stroke-width="4" paint-order="stroke">2/5</text>
+      <text x="398" y="184" text-anchor="middle" font-size="17" font-weight="700" fill="#ff7a59" stroke="#0d1220" stroke-width="4" paint-order="stroke">3/5</text>
+      <text x="503" y="184" text-anchor="middle" font-size="17" font-weight="700" fill="#7cc4ff" stroke="#0d1220" stroke-width="4" paint-order="stroke">2/5</text>
+      <circle cx="190" cy="140" r="13" fill="#ff7a59"/>
+      <text x="190" y="141" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="700" fill="#0d1220">R</text>
+      <circle cx="450" cy="140" r="13" fill="#7cc4ff"/>
+      <text x="450" y="141" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="700" fill="#0d1220">B</text>
+      <circle cx="105" cy="250" r="14" fill="#9b8cff"/>
+      <text x="105" y="251" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#0d1220">RR</text>
+      <circle cx="275" cy="250" r="14" fill="#9b8cff"/>
+      <text x="275" y="251" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#0d1220">RB</text>
+      <circle cx="365" cy="250" r="14" fill="#9b8cff"/>
+      <text x="365" y="251" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#0d1220">BR</text>
+      <circle cx="535" cy="250" r="14" fill="#9b8cff"/>
+      <text x="535" y="251" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="#0d1220">BB</text>
+      <text x="105" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#9b8cff" stroke="#0d1220" stroke-width="4" paint-order="stroke">9/25</text>
+      <text x="275" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#9b8cff" stroke="#0d1220" stroke-width="4" paint-order="stroke">6/25</text>
+      <text x="365" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#9b8cff" stroke="#0d1220" stroke-width="4" paint-order="stroke">6/25</text>
+      <text x="535" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#9b8cff" stroke="#0d1220" stroke-width="4" paint-order="stroke">4/25</text>
+    </svg>
+    <figcaption>Urne de 5 boules (3 rouges, 2 bleues), deux tirages avec remise. L'épaisseur d'une branche est proportionnelle à sa probabilité ; la probabilité de chaque issue se lit sous la feuille.</figcaption>
+  </figure>
+  <ol>
+    <li><b>La racine.</b> On part de la situation de départ : l'urne contient 5 boules, dont r rouges (ici r = 3).</li>
+    <li><b>Premier tirage.</b> Deux choix possibles : rouge, avec probabilité r/5 ; bleue, avec probabilité (5-r)/5, soit 2/5 ici. Ces deux probabilités somment à 1 : on est sûr de tirer une boule.</li>
+    <li><b>Deuxième tirage, avec remise.</b> La boule tirée est remise dans l'urne, qui retrouve ses 5 boules : les mêmes probabilités r/5 et (5-r)/5 s'appliquent. Chaque nœud se sépare donc en deux branches identiques aux précédentes.</li>
+    <li><b>Les feuilles.</b> Chaque chemin complet aboutit à une issue : RR, RB, BR ou BB. Sa probabilité est le <b>produit</b> des branches empruntées, parce que l'issue exige que <i>chaque</i> tirage réussisse : P(RB) = (r/5) × ((5-r)/5) = r(5-r)/25.</li>
+    <li><b>La somme des feuilles vaut 1.</b> Les quatre issues couvrent tous les cas possibles sans se recouper, et l'une d'elles se réalise forcément : P(RR) + P(RB) + P(BR) + P(BB) = 1. C'est aussi un moyen de vérifier les calculs.</li>
+  </ol>
+  <div class="note good"><b>Exemple chiffré (r = 3).</b> P(RR) = 3/5 × 3/5 = <b>9/25</b> ; P(RB) = P(BR) = 3/5 × 2/5 = <b>6/25</b> ; P(BB) = 2/5 × 2/5 = <b>4/25</b>. Vérification : 9/25 + 6/25 + 6/25 + 4/25 = 25/25 = 1. Avec une pièce équilibrée, chaque branche vaut 1/2 et chaque issue vaut 1/2 × 1/2 = 1/4.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Multiplier le long d'un chemin, additionner entre les feuilles.</b> On n'écrit jamais 3/5 + 2/5 pour la probabilité d'une issue, ni 9/25 × 6/25 entre deux feuilles. Le produit sert « en suivant un chemin », la somme sert « entre les issues ».</div>
+  <div class="note pitfall"><b>Attention au tirage sans remise.</b> Si la boule n'est pas remise, le deuxième tirage se fait dans une urne modifiée : avec 3 rouges et 2 bleues, P(R puis B) = 3/5 × 2/4 = 3/10, au lieu de 6/25. Les branches du deuxième niveau ne sont alors plus les mêmes que celles du premier.</div>
+  <div class="note"><b>Vérification locale.</b> En chaque nœud, les probabilités des branches qui en partent doivent sommer à 1 : r/5 + (5-r)/5 = 1. C'est un bon moyen de contrôler un arbre.</div>
+  <div class="note"><b>Cas particulier : la pièce équilibrée.</b> Toutes les branches valent 1/2 : l'arbre est symétrique et les quatre issues ont toutes la probabilité 1/4.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Le calcul des probabilités naît en 1654 de la correspondance entre Blaise Pascal et Pierre de Fermat, qui cherchent à répartir équitablement les gains d'une partie de dés interrompue (le « problème des partis »). En 1713, Jacques Bernoulli énonce dans l'<i>Ars Conjectandi</i> les deux règles qui fondent l'arbre : on multiplie les probabilités d'événements indépendants, on additionne celles d'événements incompatibles. La représentation graphique en arbre, elle, est beaucoup plus récente : elle s'est répandue dans les manuels scolaires au XX<sup>e</sup> siècle, parce qu'elle rend visible le déroulement d'une expérience étape par étape.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="proba-conditionnelles.html">Probabilités conditionnelles</a></li>
+    <li><a href="fluctuation.html">Échantillonnage et fluctuation</a></li>
+    <li><a href="binomiale-galton.html">Loi binomiale et planche de Galton</a></li>
+    <li><a href="grands-nombres.html">Loi des grands nombres</a></li>
+    <li><a href="fractions-egales.html">Fractions égales</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/arbre-probabilites.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loi des grands nombres · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Loi des grands nombres</b></nav><span class="lt-acts"><a href="../pages/grands-nombres.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Loi des grands nombres</h1>
+  <p class="lede">Quand on répète un très grand nombre de fois la même expérience aléatoire, la fréquence observée d'un événement se rapproche de sa probabilité. Avec un dé, la fréquence des 6 oscille au début, puis se plaque sur 1/6.</p>
+
+  <h2>L'énoncé</h2>
+  <p>On répète <b>n fois</b> la même épreuve, de façon <b>identique et indépendante</b>. La répétition numéro i fournit une variable aléatoire X<sub>i</sub> ; toutes les X<sub>i</sub> ont la même <b>espérance μ</b> et la même <b>variance σ<sup>2</sup></b>. On appelle <b>moyenne empirique</b> le nombre M<sub>n</sub> = (X<sub>1</sub> + … + X<sub>n</sub>)/n.</p>
+  <div class="formula"><b>Loi des grands nombres</b> — pour tout ε &gt; 0 fixé :<br>
+  P( |M<sub>n</sub> − μ| ≥ ε ) ≤ <span class="frac c2"><span>σ<sup>2</sup></span><span>n ε<sup>2</sup></span></span> <span class="c4">→</span> 0 quand n <span class="c4">→</span> +∞<br>
+  Version « fréquence » : P( |f<sub>n</sub> − p| ≥ ε ) ≤ <span class="frac c1"><span>p(1 − p)</span><span>n ε<sup>2</sup></span></span> <span class="c4">→</span> 0</div>
+  <p><b>Conclusion :</b> pour toute marge ε &gt; 0 fixée à l'avance, la probabilité que M<sub>n</sub> s'écarte de μ de plus de ε tend vers 0 quand n → ∞. On dit que M<sub>n</sub> <b>converge en probabilité</b> vers μ.</p>
+  <p><b>Version « fréquence ».</b> Si l'épreuve n'a que deux issues — succès (probabilité p) ou échec — alors S<sub>n</sub> = X<sub>1</sub> + … + X<sub>n</sub> compte les succès et f<sub>n</sub> = S<sub>n</sub>/n est la <b>fréquence observée</b>. Ici E(X<sub>i</sub>) = p et Var(X<sub>i</sub>) = p(1 − p) : pour un dé, « obtenir 6 » a pour probabilité p = 1/6.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Fréquence des 6 au fil de n lancers, axe horizontal en échelle log de 1 à 10 000. Trois trajectoires oscillent au début puis se plaquent sur la droite p = 1/6, à l'intérieur de la bande p ± ε.">
+      <rect x="70" y="50" width="540" height="200" rx="10" fill="#3a4566" fill-opacity=".10" stroke="#3a4566"/>
+      <line x1="70" y1="230" x2="610" y2="230" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="210" x2="610" y2="210" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="190" x2="610" y2="190" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="170" x2="610" y2="170" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="150" x2="610" y2="150" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="130" x2="610" y2="130" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="110" x2="610" y2="110" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="90" x2="610" y2="90" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="70" x2="610" y2="70" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <line x1="70" y1="50" x2="610" y2="50" stroke="#3a4566" stroke-width="1" opacity=".45"/>
+      <text x="62" y="254" text-anchor="end" font-size="12" fill="#8a95b3">0</text>
+      <text x="62" y="234" text-anchor="end" font-size="12" fill="#8a95b3">0,1</text>
+      <text x="62" y="214" text-anchor="end" font-size="12" fill="#8a95b3">0,2</text>
+      <text x="62" y="194" text-anchor="end" font-size="12" fill="#8a95b3">0,3</text>
+      <text x="62" y="174" text-anchor="end" font-size="12" fill="#8a95b3">0,4</text>
+      <text x="62" y="154" text-anchor="end" font-size="12" fill="#8a95b3">0,5</text>
+      <text x="62" y="134" text-anchor="end" font-size="12" fill="#8a95b3">0,6</text>
+      <text x="62" y="114" text-anchor="end" font-size="12" fill="#8a95b3">0,7</text>
+      <text x="62" y="94" text-anchor="end" font-size="12" fill="#8a95b3">0,8</text>
+      <text x="62" y="74" text-anchor="end" font-size="12" fill="#8a95b3">0,9</text>
+      <text x="62" y="54" text-anchor="end" font-size="12" fill="#8a95b3">1,0</text>
+      <line x1="70" y1="250" x2="70" y2="257" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="205" y1="250" x2="205" y2="257" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="340" y1="250" x2="340" y2="257" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="475" y1="250" x2="475" y2="257" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="610" y1="250" x2="610" y2="257" stroke="#8a95b3" stroke-width="2"/>
+      <text x="70" y="273" text-anchor="middle" font-size="12" fill="#8a95b3">1</text>
+      <text x="205" y="273" text-anchor="middle" font-size="12" fill="#8a95b3">10</text>
+      <text x="340" y="273" text-anchor="middle" font-size="12" fill="#8a95b3">100</text>
+      <text x="475" y="273" text-anchor="middle" font-size="12" fill="#8a95b3">1&#8239;000</text>
+      <text x="610" y="273" text-anchor="middle" font-size="12" fill="#8a95b3">10&#8239;000</text>
+      <text x="340" y="293" text-anchor="middle" font-size="13" fill="#8a95b3">nombre de lancers n (échelle log)</text>
+      <text x="26" y="150" text-anchor="middle" font-size="13" fill="#8a95b3" transform="rotate(-90 26 150)">fréquence des 6</text>
+      <rect x="70" y="210.5" width="540" height="12" fill="#4fd1c5" opacity=".14"/>
+      <line x1="70" y1="210.5" x2="610" y2="210.5" stroke="#4fd1c5" stroke-width="2" stroke-dasharray="7 6"/>
+      <line x1="70" y1="222.5" x2="610" y2="222.5" stroke="#4fd1c5" stroke-width="2" stroke-dasharray="7 6"/>
+      <text x="78" y="208.5" font-size="12" fill="#4fd1c5">p + ε</text>
+      <text x="78" y="229.5" font-size="12" fill="#4fd1c5">p − ε</text>
+      <line x1="70" y1="216.5" x2="610" y2="216.5" stroke="#9b8cff" stroke-width="2.5" stroke-dasharray="9 6"/>
+      <text x="604" y="213.5" text-anchor="end" font-size="14" font-weight="600" fill="#9b8cff">p = 1/6</text>
+      <path d="M70 50 L134 50 L205 190 L299 222 L381 216 L475 216 L610 216.5" fill="none" stroke="#ff7a59" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity=".3"/>
+      <path d="M70 250 L111 250 L151 200 L205 230 L269 210 L340 220 L404 215.5 L475 218 L539 216.5 L610 217" fill="none" stroke="#ff7a59" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" opacity=".5"/>
+      <path d="M70 250 L111 250 L134 183.5 L164 170 L205 210 L246 220 L299 218 L340 216 L404 217.5 L475 216.5 L539 216.5 L610 216.5" fill="none" stroke="#ff7a59" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="610" cy="216.5" r="3.5" fill="#ff7a59" opacity=".3"/>
+      <circle cx="610" cy="217" r="3.5" fill="#ff7a59" opacity=".5"/>
+      <circle cx="610" cy="216.5" r="3.5" fill="#ff7a59"/>
+    </svg>
+    <figcaption>Fréquence des 6 au fil des lancers (échelle log). Trois séries de 10&#8239;000 lancers oscillent au début, puis se plaquent sur p = 1/6, dans la bande p ± ε.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Modéliser un lancer.</b> Chaque lancer est une épreuve de Bernoulli : X<sub>i</sub> vaut 1 si on obtient 6 (probabilité p = 1/6), 0 sinon. S<sub>n</sub> = X<sub>1</sub> + … + X<sub>n</sub> est le nombre de 6 obtenus, et f<sub>n</sub> = S<sub>n</sub>/n la fréquence des 6.</li>
+    <li><b>Espérance et variance.</b> E(X<sub>i</sub>) = p = 1/6 et Var(X<sub>i</sub>) = p(1 − p) = 5/36. Par indépendance des lancers, E(S<sub>n</sub>) = np et Var(S<sub>n</sub>) = 5n/36, donc Var(f<sub>n</sub>) = 5/(36n) : plus n est grand, plus f<sub>n</sub> oscille étroitement autour de p.</li>
+    <li><b>Bienaymé-Tchebychev.</b> Pour toute variable Y d'espérance m et de variance v : P( |Y − m| ≥ ε ) ≤ v/ε<sup>2</sup>. Appliquée à f<sub>n</sub> : P( |f<sub>n</sub> − p| ≥ ε ) ≤ 5/(36 n ε<sup>2</sup>) → 0 quand n → ∞.</li>
+    <li><b>Ce que montre l'animation.</b> Pour toute bande [p − ε ; p + ε], aussi étroite soit-elle, la probabilité que f<sub>n</sub> y soit tend vers 1 : P( |f<sub>n</sub> − p| &lt; ε ) → 1. Sur le graphique, les courbes oscillent au début, puis se plaquent sur p = 1/6 : à un même rang n, de plus en plus de séries sont dans la bande (le compteur les compte toutes au même n). Ce théorème (loi faible) ne dit pas qu'une série, une fois entrée dans la bande, n'en ressort jamais.</li>
+  </ol>
+  <div class="note good"><b>Exemple chiffré.</b> Pour le dé, Var(f<sub>n</sub>) = 5/(36n). Avec n = 10&#8239;000 et ε = 0,03 (la bande de l'animation) : P( |f<sub>10&#8239;000</sub> − 1/6| ≥ 0,03 ) ≤ 5/(36 × 10&#8239;000 × 0,03<sup>2</sup>) = 5/324 ≈ 0,015. Donc P( f<sub>10&#8239;000</sub> ∈ [0,137 ; 0,197] ) ≥ 1 − 5/324 ≈ 0,985 : environ 98,5 % des séries de 10&#8239;000 lancers terminent dans la bande (1/6 ± 0,03 ≈ [0,137 ; 0,197]).</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>f<sub>n</sub> n'est presque jamais égale à p.</b> Même après 10&#8239;000 lancers, la fréquence vaut rarement exactement 1/6 : l'écart |f<sub>n</sub> − p| devient petit, pas nul.</div>
+  <div class="note pitfall"><b>Ce n'est pas une certitude.</b> La convergence est « en probabilité » : il reste une probabilité, petite mais non nulle, de sortir de la bande — obtenir 10&#8239;000 fois le 6 n'est pas impossible, seulement de probabilité (1/6)<sup>10&#8239;000</sup>.</div>
+  <div class="note pitfall"><b>Avec peu de lancers, tout est possible.</b> Pour n = 10, f<sub>n</sub> ne vaut que 0 ; 0,1 ; … ; 1 (écart-type ≈ 0,118, contre ≈ 0,0037 pour n = 10&#8239;000) : d'où les grandes oscillations du début de l'animation.</div>
+  <div class="note"><b>Ne pas confondre avec l'intervalle de fluctuation</b> (vu en 2nde) : pour un n fixé, il contient f dans environ 95 % des échantillons. La loi des grands nombres dit ce qui se passe quand n → ∞ : la bande peut être choisie arbitrairement étroite.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Le premier énoncé rigoureux est dû à <b>Jacques Bernoulli</b> (1654-1705) : dans l'<i>Ars Conjectandi</i> (1713, publié après sa mort), il montre que la fréquence des succès se rapproche de p et parle de « théorème d'or ». Des versions plus fortes, dites « lois fortes », viennent d'<b>Émile Borel</b> (1909) puis d'<b>Andreï Kolmogorov</b> (1930), qui donna aussi en 1933 le cadre axiomatique de la théorie moderne. Dans l'animation, les lancers viennent d'un <b>générateur pseudo-aléatoire</b> : à graine fixée, la série est reproductible ; changer la graine en produit une nouvelle.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="fluctuation.html">Intervalle de fluctuation</a></li>
+    <li><a href="binomiale-galton.html">Loi binomiale</a></li>
+    <li><a href="proba-conditionnelles.html">Probabilités conditionnelles</a></li>
+    <li><a href="arbre-probabilites.html">Arbre de probabilités</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/grands-nombres.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

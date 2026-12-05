@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Translate, rotate, scale</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Translate, rotate, scale (Level 2). An orbit camera looks at a coloured cube resting on a
+   floor grid (y = 0, y up, right-handed). A dashed ghost wireframe keeps the starting pose.
+   The cube is transformed about its own centre by p' = T · R · S · p (scale first, then rotate
+   about y, then translate): T = (2, 0, 1) shown as an orange arrow, R = 45° about y shown as a
+   teal arc, S shown as yellow corner arrows. The combined 4x4 matrix M = T·R·S is written live
+   in the formula. Last step: three sliders (translate x, rotate y, uniform scale) + drag the
+   background to orbit. */
+const V=VM.v3;
+const C0={x:0,y:1,z:0};                 // cube centre at the origin pose (half-size 1, rests on y = 0)
+const CUBE=V.cube(1);
+const YAW0=-0.3, PITCH0=0.42;           // scripted camera
+const cam={yaw:YAW0,pitch:PITCH0,dist:14,f:780,cx:320,cy:300};
+let userCam=false;
+const LIGHT=V.norm({x:.35,y:.85,z:.5}); // fixed light for flat shading
+const E={};
+
+// ---- formula: p' = T·R·S·p = M·p, with the live 4x4 matrix M (every cell its own <span>) ----
+const cell=(id,cc,tx)=>`<span id="${id}" style="color:${cc};text-align:center">${tx}</span>`;
+const MU='var(--muted)';
+const mat4=cells=>`<span class="mono" style="display:inline-grid;grid-template-columns:repeat(4,auto);gap:1px 9px;border-left:2px solid;border-right:2px solid;padding:0 8px;font-size:.58em;line-height:1.25;white-space:nowrap">${cells.join('')}</span>`;
+const vec4=cells=>`<span class="mono" style="display:inline-grid;grid-template-columns:auto;gap:1px 9px;border-left:2px solid;border-right:2px solid;padding:0 7px;font-size:.58em;line-height:1.25;white-space:nowrap">${cells.join('')}</span>`;
+const FORMULA=
+  `<span class="mono" style="color:var(--c4)">p′</span><span class="eq">=</span>`+
+  `<b style="color:var(--c1)">T</b><span class="eq">·</span><b style="color:var(--c2)">R</b><span class="eq">·</span><b style="color:var(--c3)">S</b><span class="eq">·</span><span class="mono">p</span>`+
+  `<span class="eq">=</span>`+
+  mat4([
+    cell('m00','var(--c3)','0.00'), cell('m01',MU,'0.00'),        cell('m02','var(--c2)','0.00'), cell('m03','var(--c1)','0.00'),
+    cell('m10',MU,'0.00'),         cell('m11','var(--c3)','0.00'), cell('m12',MU,'0.00'),        cell('m13','var(--c1)','0.00'),
+    cell('m20','var(--c2)','0.00'), cell('m21',MU,'0.00'),        cell('m22','var(--c3)','0.00'), cell('m23','var(--c1)','0.00'),
+    cell('m30',MU,'0.00'),         cell('m31',MU,'0.00'),         cell('m32',MU,'0.00'),         cell('m33',MU,'1.00'),
+  ])+
+  `<span class="eq">·</span>`+
+  vec4([`<span style="color:var(--ink);text-align:center">x</span>`,
+        `<span style="color:var(--ink);text-align:center">y</span>`,
+        `<span style="color:var(--ink);text-align:center">z</span>`,
+        `<span style="color:var(--c4);text-align:center">1</span>`])+
+  `<span class="mono" style="font-size:.55em;color:var(--muted)">M = T·R·S — scale first, then rotate, then translate</span>`;
+
+VM.run({
+  title:'Translate, rotate, scale', level:'Level 2',
+  hint:'✋ drag the sliders, or orbit the scene',
+  formula:FORMULA,
+  base:{scene:0, ghost:0, tr:0, tx:0, tz:0, rot:0, ry:0, scl:0, su:1, sx:1, sy:1, sz:1, formula:0, handles:0},
+  steps:[
+    {caption:'A cube above a floor grid.',   state:{scene:1}, dur:4600},
+    {caption:'Translate by (2, 0, 1).',      state:{ghost:1, tr:1, tx:2, tz:1}, tween:2400, dur:5400},
+    {caption:'Rotate 45° about its centre.', state:{rot:1, ry:45}, tween:2400, dur:5400},
+    {caption:'Scale everything by 1.5.',     state:{scl:1, su:1.5}, tween:2000, dur:5200},
+    {caption:'Non-uniform scale (1, 2, 1).', state:{su:1, sy:2}, tween:2200, dur:5600},
+    {caption:'One matrix: M = T·R·S.',       state:{formula:1}, dur:6200},
+    {caption:'Your turn: drag the three sliders or orbit the scene.', state:{handles:1}, hold:true},
+  ],
+  reset(){ userCam=false; cam.yaw=YAW0; cam.pitch=PITCH0; },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lbg=layer('bg'), Lfl=layer('floor'), Lgh=layer('ghost'), Lcb=layer('cube'),
+          Lar=layer('arrows'), Llb=layer('labels'), Lpn=layer('panel');
+    E.faceCol=[col.c1, col.c4, col.muted, col.c3, col.c2, col.acc]; // x-, x+, y-, y+, z-, z+
+    // orbit catcher: drag the empty background (active on the last step only)
+    E.bg=el(Lbg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,p=>{ if(last){ cam.yaw=c.clamp(cam.yaw-(p.x-last.x)*.008,-.55,-.05);
+                               cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,.27,.57);} last=p; userCam=true; },
+      p=>{last=p;}, ()=>{last=null;});
+    // floor grid (y = 0, one line per world unit from -4 to 4) + x / z axes
+    E.fGrid=[];
+    for(let i=0;i<9;i++){ E.fGrid.push(el(Lfl,'line',{class:'nss',stroke:col.line,'stroke-width':1.1}));
+                           E.fGrid.push(el(Lfl,'line',{class:'nss',stroke:col.line,'stroke-width':1.1})); }
+    E.axX=el(Lfl,'line',{class:'nss',stroke:col.muted,'stroke-width':1.6,'stroke-dasharray':'6 5'});
+    E.axZ=el(Lfl,'line',{class:'nss',stroke:col.muted,'stroke-width':1.6,'stroke-dasharray':'6 5'});
+    E.axXT=el(Llb,'text',{fill:col.muted,'font-size':17,'font-style':'italic'}); E.axXT.textContent='x';
+    E.axZT=el(Llb,'text',{fill:col.muted,'font-size':17,'font-style':'italic'}); E.axZT.textContent='z';
+    // ghost wireframe: the starting pose at the origin
+    E.ghost=CUBE.edges.map(()=>el(Lgh,'line',{class:'nss',stroke:col.muted,'stroke-width':2,'stroke-dasharray':'7 6'}));
+    E.ghostC=el(Lgh,'circle',{r:4,fill:'none',stroke:col.muted,'stroke-width':2});
+    // cube faces (painter-sorted in render)
+    E.faces=CUBE.faces.map(()=>el(Lcb,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'}));
+    // translation arrow T (c1), drawn above the cube: ghost centre -> current centre
+    E.tLine=el(Lar,'line',{stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.tHead=el(Lar,'polygon',{fill:col.c1});
+    E.tLab=el(Llb,'text',{fill:col.c1,'font-size':20,'font-weight':700,'font-style':'italic'}); E.tLab.textContent='T';
+    // rotation arc R (c2) around the y axis through the cube centre
+    E.arc=el(Lar,'path',{fill:'none',stroke:col.c2,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.arcHead=el(Lar,'polygon',{fill:col.c2});
+    E.rotLab=el(Llb,'text',{fill:col.c2,'font-size':17,'font-weight':600,'text-anchor':'middle',class:'mono'});
+    // scale arrows S (c3): from each unscaled corner to the scaled corner
+    E.sLine=CUBE.verts.map(()=>el(Lar,'line',{stroke:col.c3,'stroke-width':2.4,'stroke-linecap':'round'}));
+    E.sHead=CUBE.verts.map(()=>el(Lar,'polygon',{fill:col.c3}));
+    E.sLab=el(Llb,'text',{fill:col.c3,'font-size':20,'font-weight':700,'font-style':'italic'}); E.sLab.textContent='S';
+    // right panel: three sliders (visible on the last step only)
+    E.pg=el(Lpn,'g');
+    el(E.pg,'rect',{x:680,y:84,width:280,height:316,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const hd=el(E.pg,'text',{x:700,y:120,fill:col.muted,'font-size':16,'letter-spacing':'2'}); hd.textContent='CONTROLS';
+    E.sliders=[
+      {key:'tx', lab:'translate x', col:col.c1, min:-3, max:3,   y:172, fmt:v=>v.toFixed(2)},
+      {key:'ry', lab:'rotate y',    col:col.c2, min:0,  max:360, y:262, fmt:v=>Math.round(v)+'°'},
+      {key:'su', lab:'scale',       col:col.c3, min:.5, max:2,   y:352, fmt:v=>'×'+v.toFixed(2)},
+    ].map(sl=>{
+      const g=el(E.pg,'g');
+      const lab=el(g,'text',{x:700,y:sl.y-16,fill:sl.col,'font-size':16,'font-weight':600}); lab.textContent=sl.lab;
+      el(g,'line',{x1:700,y1:sl.y,x2:920,y2:sl.y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+      [700,920].forEach(x=>el(g,'line',{x1:x,y1:sl.y-8,x2:x,y2:sl.y+8,stroke:col.muted,'stroke-width':2}));
+      const hit=el(g,'line',{x1:700,y1:sl.y,x2:920,y2:sl.y,stroke:'#000','stroke-opacity':0,'stroke-width':30,'pointer-events':'stroke'});
+      const halo=el(g,'circle',{r:16,fill:sl.col,'fill-opacity':0});
+      const knob=el(g,'circle',{r:9,fill:sl.col,stroke:col.panel,'stroke-width':2.5});
+      const val=el(g,'text',{x:952,y:sl.y+6,'text-anchor':'end',fill:sl.col,'font-size':17,'font-weight':600,class:'mono'});
+      const onM=p=>{ const f=c.clamp((p.x-700)/220,0,1); c.state[sl.key]=sl.min+f*(sl.max-sl.min); };
+      c.drag(halo,onM,()=>c.stop(sl.key));
+      c.drag(knob,onM,()=>c.stop(sl.key));
+      c.drag(hit, onM,()=>c.stop(sl.key));
+      return Object.assign(sl,{g,halo,knob,hit,val});
+    });
+    // cache the formula matrix spans (the formula HTML is already in the DOM when setup runs)
+    E.m={};
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++) E.m['m'+i+j]=document.getElementById('m'+i+j);
+  },
+  render(c,s,t){
+    const {set,line,clamp,col}=c;
+    if(s.handles<.5){ userCam=false; cam.yaw=YAW0; cam.pitch=PITCH0; }  // going back restores the scripted camera
+    E.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    const ex=s.su*s.sx, ey=s.su*s.sy, ez=s.su*s.sz;      // effective scale (uniform × per-axis)
+    const th=s.ry*Math.PI/180, co=Math.cos(th), sn=Math.sin(th);
+    const ctr={x:s.tx, y:C0.y, z:C0.z+s.tz};            // cube centre after translation
+    const rot=v=>({x:v.x*co+v.z*sn, y:v.y, z:-v.x*sn+v.z*co});   // R about y
+    const xf=v=>{ const q=rot({x:v.x*ex, y:v.y*ey, z:v.z*ez});   // p' = centre + R·S·p
+                  return {x:ctr.x+q.x, y:ctr.y+q.y, z:ctr.z+q.z}; };
+    const P=p=>V.toScreen(p,cam);
+    const pts=a=>a.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+    const head=(e,a,b,sz)=>{ const dx=b.x-a.x, dy=b.y-a.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l, nx=-uy, ny=ux;
+      set(e,{points:`${b.x.toFixed(1)},${b.y.toFixed(1)} ${(b.x-sz*ux+sz*.45*nx).toFixed(1)},${(b.y-sz*uy+sz*.45*ny).toFixed(1)} ${(b.x-sz*ux-sz*.45*nx).toFixed(1)},${(b.y-sz*uy-sz*.45*ny).toFixed(1)}`}); };
+    // floor grid + axes
+    for(let i=0;i<9;i++){ const g=-4+i;
+      line(E.fGrid[2*i],  P({x:g,y:0,z:-4}), P({x:g,y:0,z:4}));
+      line(E.fGrid[2*i+1],P({x:-4,y:0,z:g}), P({x:4,y:0,z:g}));
+      set(E.fGrid[2*i],{opacity:.5*s.scene}); set(E.fGrid[2*i+1],{opacity:.5*s.scene});
+    }
+    line(E.axX,P({x:-4,y:0,z:0}),P({x:4.4,y:0,z:0})); set(E.axX,{opacity:.8*s.scene});
+    line(E.axZ,P({x:0,y:0,z:-4}),P({x:0,y:0,z:4.4})); set(E.axZ,{opacity:.8*s.scene});
+    const xl=P({x:4.55,y:0,z:0}), zl=P({x:0,y:0,z:4.55});
+    set(E.axXT,{x:xl.x, y:xl.y+6, opacity:s.scene});
+    set(E.axZT,{x:zl.x+5, y:zl.y+6, opacity:s.scene});
+    // ghost wireframe at the starting pose
+    CUBE.edges.forEach((ed,i)=>{ const a=CUBE.verts[ed[0]], b=CUBE.verts[ed[1]];
+      line(E.ghost[i], P({x:a.x,y:1+a.y,z:a.z}), P({x:b.x,y:1+b.y,z:b.z}));
+      set(E.ghost[i],{opacity:.85*s.ghost}); });
+    const gc=P(C0); set(E.ghostC,{cx:gc.x,cy:gc.y,opacity:.85*s.ghost});
+    // cube faces, painter-sorted (far first), flat shaded
+    const world=CUBE.verts.map(xf), scr=world.map(P);
+    const order=CUBE.faces.map((f,i)=>({i,z:f.reduce((a,j)=>a+scr[j].depth,0)/4})).sort((a,b)=>b.z-a.z);
+    order.forEach(o=>{
+      const f=CUBE.faces[o.i], el=E.faces[o.i];
+      const n=V.norm(V.cross(V.sub(world[f[1]],world[f[0]]),V.sub(world[f[2]],world[f[0]])));
+      const lit=.32+.78*Math.max(0,V.dot(n,LIGHT));
+      set(el,{points:pts(f.map(j=>scr[j])), fill:VM.shade(E.faceCol[o.i],lit), opacity:s.scene});
+      el.parentNode.insertBefore(el, el.parentNode.firstChild);
+    });
+    // translation arrow T (c1), above the cube
+    const ay=C0.y+ey+0.9;
+    const ta=P({x:C0.x,y:ay,z:C0.z}), tb=P({x:ctr.x,y:ay,z:ctr.z});
+    line(E.tLine,ta,tb); set(E.tLine,{opacity:s.tr});
+    head(E.tHead,ta,tb,15); set(E.tHead,{opacity:s.tr});
+    set(E.tLab,{x:(ta.x+tb.x)/2-16, y:(ta.y+tb.y)/2-10, opacity:s.tr});
+    // rotation arc R (c2) around the y axis through the cube centre (positive ry sweeps clockwise in xz)
+    const r=1.2*Math.max(ex,ez,1)+0.3, N=28;
+    if(s.rot>0.01 && th>0.005){
+      let d='';
+      for(let k=0;k<=N;k++){ const ph=-th*k/N;
+        const p=P({x:ctr.x+r*Math.cos(ph), y:ctr.y, z:ctr.z+r*Math.sin(ph)});
+        d+=(k?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);
+      }
+      set(E.arc,{d,opacity:s.rot});
+      const tip=P({x:ctr.x+r*Math.cos(-th), y:ctr.y, z:ctr.z+r*Math.sin(-th)});
+      const prv=P({x:ctr.x+r*Math.cos(-th+0.12), y:ctr.y, z:ctr.z+r*Math.sin(-th+0.12)});
+      head(E.arcHead,prv,tip,13); set(E.arcHead,{opacity:s.rot});
+      const lp=P({x:ctr.x+(r+0.85)*Math.cos(-th/2), y:ctr.y, z:ctr.z+(r+0.85)*Math.sin(-th/2)});
+      set(E.rotLab,{x:lp.x, y:lp.y+6, opacity:s.rot});
+      E.rotLab.textContent='θ = '+Math.round(s.ry)+'°';
+    } else { set(E.arc,{opacity:0}); set(E.arcHead,{opacity:0}); set(E.rotLab,{opacity:0}); }
+    // scale arrows S (c3), one per corner: unscaled -> scaled
+    CUBE.verts.forEach((v,i)=>{
+      const q=rot(v);
+      const bp=P({x:ctr.x+q.x, y:ctr.y+q.y, z:ctr.z+q.z}), tp=scr[i];
+      if(Math.hypot(tp.x-bp.x,tp.y-bp.y)>2){ line(E.sLine[i],bp,tp); head(E.sHead[i],bp,tp,10);
+        set(E.sLine[i],{opacity:s.scl}); set(E.sHead[i],{opacity:s.scl}); }
+      else { set(E.sLine[i],{opacity:0}); set(E.sHead[i],{opacity:0}); }
+    });
+    const stop=scr[CUBE.verts.findIndex(v=>v.x===1&&v.y===1&&v.z===1)];
+    set(E.sLab,{x:stop.x-26, y:stop.y-12, opacity:s.scl});
+    // right panel + sliders
+    set(E.pg,{opacity:s.handles});
+    E.sliders.forEach(sl=>{
+      const f=(s[sl.key]-sl.min)/(sl.max-sl.min), kx=700+clamp(f,0,1)*220;
+      set(sl.knob,{cx:kx, cy:sl.y});
+      set(sl.halo,{cx:kx, cy:sl.y, 'fill-opacity':s.handles*(.16+.08*Math.sin(t*3))});
+      sl.val.textContent=sl.fmt(s[sl.key]);
+      const pe=s.handles>.5?'auto':'none';
+      sl.halo.style.pointerEvents=pe; sl.knob.style.pointerEvents=pe;
+      sl.hit.style.pointerEvents=s.handles>.5?'stroke':'none';
+    });
+    // live 4x4 matrix M = T·R·S in the formula
+    const M=[[co*ex,0,sn*ez,s.tx],[0,ey,0,0],[-sn*ex,0,co*ez,s.tz],[0,0,0,1]];
+    const fmt=v=>(Math.abs(v)<0.005?0:v).toFixed(2);
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){ const e=E.m['m'+i+j]; if(e) e.textContent=fmt(M[i][j]); }
+  }
+});
+</script></body></html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La mémoire : la bascule</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La bascule SR : deux portes croisées retiennent 1 bit ; la grille de 64 cases retient une image.
+   Toutes les valeurs visuelles dérivent de l'état s (S, R, Q, img, power) ; l'étape finale rend
+   les boutons S et R cliquables (mémoire mise à jour en direct). */
+const IMG=['01100110','11111111','11111111','11111111','01111110','00111100','00011000','00000000'];
+let q=0, mem=0, inS=0, inR=0, dirty=false;    // état vivant de la bascule (étape interactive)
+let vq=0, vqb=0, vm=0, vpS=0, vpR=0, vw=0;    // valeurs lissées pour l'affichage
+
+VM.run({
+  title:'La mémoire : la bascule', level:'Niveau 2',
+  base:{S:0, R:0, Q:0, img:0, power:1, formula:0, handles:0},
+  hint:'✋ clique les boutons S et R',
+  formula:'<span>S = 1 → Q = 1 ; R = 1 → Q = 0 ; sinon Q inchangé</span>',
+  steps:[
+    {caption:'Au repos : la lampe est éteinte.', dur:3800},
+    {caption:'S appuyé : la lampe s’allume.', state:{S:1, Q:1, img:1}, dur:5200},
+    {caption:'Deux portes croisées retiennent 1 bit.', tag:'règle', state:{S:0, formula:1}, dur:5600},
+    {caption:'R appuyé : la lampe s’éteint.', state:{R:1, Q:0, img:0}, dur:4800},
+    {caption:'On rappuie S : l’image revient.', state:{R:0, S:1, Q:1, img:1}, dur:4800},
+    {caption:'S relâché : l’image reste affichée.', tag:'exemple', state:{S:0}, dur:5600},
+    {caption:'Courant coupé : tout s’efface.', tag:'limite', state:{power:0, Q:0, img:0}, dur:5200},
+    {caption:'À toi : allume ou efface.', state:{power:1, Q:1, img:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('fig');
+    const poly=pts=>'M'+pts.map(p=>p.join(' ')).join('L');
+    const wire=(pts,col)=>{
+      c.el(L,'path',{d:poly(pts),fill:'none',stroke:col,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:.28});
+      return c.el(L,'path',{d:poly(pts),fill:'none',stroke:col,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    };
+    this.wR =wire([[126,112],[250,112]],c.col.c4);
+    this.wS =wire([[126,368],[250,368]],c.col.c1);
+    this.wQ =wire([[401,140],[513,140]],c.col.c2);
+    this.wQf=wire([[455,140],[455,255],[215,255],[215,312],[250,312]],c.col.c2);
+    this.wQb=wire([[401,340],[425,340],[425,225],[225,225],[225,168],[250,168]],c.col.c2);
+    c.el(L,'circle',{cx:455,cy:140,r:4.5,fill:c.col.c2,opacity:.6});
+    // les deux portes croisées
+    const gate=y=>{
+      c.el(L,'path',{d:`M250 ${y}H330A55 55 0 0 1 330 ${y+110}H250Z`,fill:c.col.panel,stroke:c.col.line,'stroke-width':3.5});
+      c.el(L,'circle',{cx:393,cy:y+55,r:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    };
+    gate(85); gate(285);
+    // lampe Q
+    this.glow=c.el(L,'circle',{cx:545,cy:140,r:46,fill:c.col.c2,opacity:0});
+    c.el(L,'circle',{cx:545,cy:140,r:32,fill:c.col.panel,stroke:c.col.line,'stroke-width':4});
+    this.bulb=c.el(L,'circle',{cx:545,cy:140,r:32,fill:c.col.c2,opacity:0});
+    this.tQ=c.el(L,'text',{x:545,y:210,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    // boutons S et R (momentanés : appuyé tant qu'on clique)
+    const btn=(x,y,col,lab)=>{
+      c.el(L,'rect',{x:x+3,y:y+5,width:68,height:48,rx:10,fill:col,opacity:.25});
+      const g=c.el(L,'g',{});
+      c.el(g,'rect',{x,y,width:68,height:48,rx:10,fill:col});
+      const t=c.el(g,'text',{x:x+34,y:y+33,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+      t.textContent=lab;
+      return g;
+    };
+    this.gR=btn(58,88,c.col.c4,'R');
+    this.gS=btn(58,344,c.col.c1,'S');
+    this.dR=c.el(L,'text',{x:92,y:172,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.dS=c.el(L,'text',{x:92,y:428,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    // anneaux d'appel (étape interactive)
+    this.ringR=c.el(L,'circle',{cx:92,cy:112,r:44,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+    this.ringS=c.el(L,'circle',{cx:92,cy:368,r:44,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0});
+    // avertissement S et R ensemble
+    this.tWarn=c.el(L,'text',{x:400,y:62,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.tWarn.textContent='S et R ensemble : interdit';
+    // notes de lecture
+    const note=c.el(L,'text',{x:60,y:470,'font-size':16,fill:c.col.muted});
+    note.textContent='schéma de principe';
+    const lab=c.el(L,'text',{x:360,y:470,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    lab.textContent='2 portes croisées';
+    // panneau droit : la grille mémoire
+    const P=c.layer('grid');
+    c.el(P,'rect',{x:680,y:56,width:280,height:420,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const ti=c.el(P,'text',{x:820,y:86,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    ti.textContent='Grille mémoire';
+    this.cells=[];
+    for(let i=0;i<64;i++){
+      const row=i>>3, col=i&7, x=698+col*31, y=100+row*31;
+      c.el(P,'rect',{x,y,width:28,height:28,rx:4,fill:c.col.panel,stroke:c.col.line,'stroke-width':1.5});
+      const lit=c.el(P,'rect',{x,y,width:28,height:28,rx:4,fill:c.col.c3,opacity:0});
+      this.cells.push({el:lit, on:IMG[row][col]==='1'});
+    }
+    this.NLIT=this.cells.reduce((a,cell)=>a+cell.on,0);
+    this.tN=c.el(P,'text',{x:820,y:382,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    const sub=c.el(P,'text',{x:820,y:412,'font-size':16,'text-anchor':'middle',fill:c.col.muted});
+    sub.textContent='chaque case retient 1 bit';
+    // voile « courant coupé »
+    this.veil=c.el(c.layer('veil'),'rect',{x:0,y:0,width:1000,height:540,fill:c.col.bg,opacity:0,'pointer-events':'none'});
+    // interactions : appuyer S écrit, appuyer R efface, le relâchement ne change rien
+    c.drag(this.gS, ()=>{}, ()=>{
+      if(c.state.handles<.5) return;
+      dirty=true; inS=1; if(!inR){ q=1; mem=1; }
+    }, ()=>{
+      inS=0; if(inR){ q=0; mem=0; }
+    });
+    c.drag(this.gR, ()=>{}, ()=>{
+      if(c.state.handles<.5) return;
+      dirty=true; inR=1; if(!inS){ q=0; mem=0; }
+    }, ()=>{
+      inR=0; if(inS){ q=1; mem=1; }
+    });
+  },
+  render(c,s,t){
+    const inter=s.handles>.5;
+    if(inter&&!dirty){ q=Math.round(c.clamp(s.Q,0,1)); mem=Math.round(c.clamp(s.img,0,1)); inS=0; inR=0; }
+    if(!inter) dirty=false;
+    const pw=c.clamp(s.power,0,1);
+    const forb=inter&&inS&&inR;
+    const qT =inter?(forb?0:q):c.clamp(s.Q,0,1);
+    const qbT=inter?(forb?0:1-q):1-c.clamp(s.Q,0,1);
+    const mT =inter?mem:c.clamp(s.img,0,1);
+    const pS =inter?inS:c.clamp(s.S,0,1);
+    const pR =inter?inR:c.clamp(s.R,0,1);
+    const k=.25;
+    vq+=(qT-vq)*k; vqb+=(qbT-vqb)*k; vm+=(mT-vm)*k;
+    vpS+=(pS-vpS)*k; vpR+=(pR-vpR)*k; vw+=((forb?1:0)-vw)*k;
+    // boutons et valeurs d'entrée
+    c.set(this.gS,{transform:`translate(0 ${4*vpS})`});
+    c.set(this.gR,{transform:`translate(0 ${4*vpR})`});
+    this.dS.textContent=Math.round(vpS); c.set(this.dS,{fill:vpS>.5?c.col.c1:c.col.muted});
+    this.dR.textContent=Math.round(vpR); c.set(this.dR,{fill:vpR>.5?c.col.c4:c.col.muted});
+    // fils : le trait s'illumine quand le fil porte un 1
+    c.set(this.wS,{opacity:vpS});
+    c.set(this.wR,{opacity:vpR});
+    c.set(this.wQ,{opacity:vq});
+    c.set(this.wQf,{opacity:vq});
+    c.set(this.wQb,{opacity:vqb});
+    // lampe Q
+    c.set(this.glow,{opacity:vq*(.16+.06*Math.sin(t*2.6))});
+    c.set(this.bulb,{opacity:vq});
+    this.tQ.textContent='Q = '+Math.round(vq);
+    c.set(this.tQ,{fill:vq>.5?c.col.c2:c.col.muted});
+    // anneaux d'appel
+    const ring=s.handles*(.28+.14*Math.sin(t*3));
+    c.set(this.ringS,{opacity:ring});
+    c.set(this.ringR,{opacity:ring});
+    // avertissement
+    c.set(this.tWarn,{opacity:vw});
+    // grille : une seule image fixe, toutes les cases allumées ensemble
+    this.cells.forEach(cell=>c.set(cell.el,{opacity:cell.on?vm:0}));
+    this.tN.textContent=(vm>.5?this.NLIT:0)+' cases allumées sur 64';
+    c.set(this.tN,{fill:vm>.5?c.col.c3:c.col.muted});
+    // courant coupé : tout pâlit
+    c.set(this.veil,{opacity:(1-pw)*.8});
+    // interactivité
+    const pe=inter?'auto':'none';
+    this.gS.style.pointerEvents=pe; this.gR.style.pointerEvents=pe;
+    this.gS.style.cursor=inter?'pointer':'default';
+    this.gR.style.cursor=inter?'pointer':'default';
+  },
+});
+</script></body></html>

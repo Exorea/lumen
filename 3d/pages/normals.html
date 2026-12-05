@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Face normals</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Face normals (Level 1). Orbit camera on a hexagonal prism (20 triangular faces), flat shaded
+   (painter-sorted, VM.shade). Right-handed world, y up; the camera looks down -z in camera space.
+   Each face is a triangle A, B, C wound so that AB x AC points OUTWARD (enforced in setup:
+   if dot(AB x AC, faceCentre - solidCentre) < 0, the last two vertices are swapped), so the
+   right-hand rule gives the outward unit normal n = (AB x AC) / |AB x AC|. Reversing the winding
+   (A, C, B) flips the normal inward. Face brightness = max(0, n . L) with L the direction
+   towards the light. Last step: drag the background to orbit the camera, drag the sun on its
+   circle (radius 1.6 x the solid) to move the light; the faces relight live. */
+const V=VM.v3;
+const RP=1.6, HP=1.2, NH=6;                 // hexagonal prism: circumradius RP, half-height HP
+const RL=1.6*RP, LH=0.75;                   // light circle: radius 1.6 x the solid, at height LH
+const lightPos=a=>({x:RL*Math.cos(a), y:LH, z:RL*Math.sin(a)});
+const cam={yaw:1.05, pitch:0.33, dist:37, f:4400, cx:320, cy:285};
+const RED='#ff5a5a';
+const hx=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255, n>>8&255, n&255];};
+const mix=(h1,h2,t)=>{const a=hx(h1),b=hx(h2);
+  return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;};
+let VERTS=[], FACES=[], E={};
+
+VM.run({
+  title:'Face normals', level:'Level 1', hint:'✋ drag to orbit · drag the light',
+  formula:`<span style="color:var(--c3);font-style:italic;font-weight:700">n</span><span class="eq">=</span>${VM.frac('<span style="color:var(--c1)">AB</span> <span class="eq">×</span> <span style="color:var(--c2)">AC</span>','|<span style="color:var(--c1)">AB</span> <span class="eq">×</span> <span style="color:var(--c2)">AC</span>|','var(--c3)')}<span class="mono" style="font-size:.62em;color:var(--muted);margin-left:16px">|AB×AC| = <span id="mv" style="color:var(--c3)">0.00</span></span><span id="flam" style="opacity:0"><span class="eq" style="margin:0 12px">·</span><span style="color:var(--muted)">brightness</span><span class="eq">=</span><span>max(0, <span style="color:var(--c3)">n</span><span class="eq">·</span><span style="color:var(--accent)">L</span>)</span><span class="eq">=</span><span id="nlv" style="color:var(--accent)">0.00</span></span>`,
+  base:{shape:0, turn:0, pick:0, edges:0, cross:0, unit:0, all:0, winding:0, light:0, formula:0, handles:0, lightA:1.0},
+  steps:[
+    {caption:'A solid, turning slowly.',            state:{shape:1, turn:1}, tween:6500, dur:8500},
+    {caption:'One triangle: A, B, C.',              state:{pick:1}, dur:4800},
+    {caption:'Two edge vectors from A.',            state:{edges:1}, dur:4600},
+    {caption:'AB × AC is perpendicular.',           state:{cross:1}, dur:5200},
+    {caption:'Normalise: the unit normal n.',       state:{unit:1, formula:1}, tween:1600, dur:5600},
+    {caption:'Every face has a normal.',            state:{all:1}, dur:5200},
+    {caption:'Flip the winding, it points inward.', state:{winding:1}, tween:1600, dur:6200},
+    {caption:'Orbit the camera, move the light.',   state:{winding:0, light:1, handles:1}, tween:1600, hold:true},
+  ],
+  reset(){ cam.yaw=1.05; cam.pitch=0.33; },
+  setup(c){
+    const {el,col,layer}=c;
+    // --- the solid: hexagonal prism, every face a triangle wound outward ---
+    VERTS=[]; FACES=[];
+    for(let k=0;k<NH;k++){ const a=k/NH*2*Math.PI;
+      VERTS.push({x:RP*Math.cos(a), y:-HP, z:RP*Math.sin(a)}); }
+    for(let k=0;k<NH;k++){ const a=k/NH*2*Math.PI;
+      VERTS.push({x:RP*Math.cos(a), y: HP, z:RP*Math.sin(a)}); }
+    const b=k=>k, t=k=>NH+k, nx=k=>(k+1)%NH;
+    for(let k=0;k<NH;k++){                                   // 6 side quads -> 12 triangles
+      FACES.push([b(k), b(nx(k)), t(nx(k))]);
+      FACES.push([b(k), t(nx(k)), t(k)]);
+    }
+    for(let k=1;k<NH-1;k++) FACES.push([t(0), t(k), t(k+1)]); // top cap fan -> 4 triangles
+    for(let k=1;k<NH-1;k++) FACES.push([b(0), b(k+1), b(k)]); // bottom cap fan -> 4 triangles
+    FACES=FACES.map(f=>{                                      // outward winding (right-hand rule)
+      const A=VERTS[f[0]], B=VERTS[f[1]], C=VERTS[f[2]];
+      const n=V.cross(V.sub(B,A), V.sub(C,A));
+      const ctr=V.mul(V.add(V.add(A,B),C), 1/3);
+      return V.dot(n, V.sub(ctr,{x:0,y:0,z:0}))<0 ? [f[0],f[2],f[1]] : f;
+    });
+    const Lbg=layer('bg'), Lnb=layer('nback'), Lf=layer('faces'), Lnf=layer('nfront'),
+          Lx=layer('fx'), Lp=layer('panel'), Lh=layer('handles');
+    [Lnb,Lf,Lnf,Lx,Lp].forEach(l=>l.setAttribute('pointer-events','none'));
+    // orbit: drag the empty background of the scene
+    E.bg=el(Lbg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,p=>{ if(last){ cam.yaw-=(p.x-last.x)*.008; cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,-.45,.55); } last=p; },
+      p=>{ last=p; }, ()=>{ last=null; });
+    // faces (painter-sorted in render)
+    E.faces=FACES.map(()=>el(Lf,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round',opacity:0}));
+    // small normal arrow on every face: a BACK copy (below the faces, faded) and a FRONT copy
+    const mkArr=parent=>FACES.map(()=>{ const g=el(parent,'g',{opacity:0});
+      const l=el(g,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:col.c3}); return {g,l,h}; });
+    E.smB=mkArr(Lnb); E.smF=mkArr(Lnf);
+    // picked-face overlay: highlight, vertices, edge arrows, normal arrow, labels
+    E.hl=el(Lx,'polygon',{fill:col.ink,'fill-opacity':.08,stroke:col.ink,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0});
+    E.vd=[0,1,2].map(()=>el(Lx,'circle',{r:6,fill:col.ink,stroke:col.bg,'stroke-width':2,opacity:0}));
+    E.vt=[0,1,2].map(i=>{ const t=el(Lx,'text',{fill:col.ink,'font-size':21,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central',opacity:0}); t.textContent='ABC'[i]; return t; });
+    const mk=(cc)=>{ const g=el(Lx,'g',{opacity:0});
+      const l=el(g,'line',{stroke:cc,'stroke-width':4,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:cc});
+      const t=el(g,'text',{fill:cc,'font-size':20,'font-weight':700,'font-style':'italic','text-anchor':'middle'});
+      return {g,l,h,t}; };
+    E.ab=mk(col.c1); E.ab.t.textContent='AB';
+    E.ac=mk(col.c2); E.ac.t.textContent='AC';
+    E.cd=el(Lx,'circle',{r:4.5,fill:col.c3,opacity:0});
+    E.nG=el(Lx,'g',{opacity:0});
+    E.nL=el(E.nG,'line',{'stroke-width':5,'stroke-linecap':'round'});
+    E.nH=el(E.nG,'polygon',{});
+    E.labX=el(Lx,'text',{fill:col.c3,'font-size':21,'font-weight':700,'font-style':'italic','text-anchor':'middle',opacity:0}); E.labX.textContent='AB × AC';
+    E.labN=el(Lx,'text',{fill:col.c3,'font-size':24,'font-weight':700,'font-style':'italic','text-anchor':'middle',opacity:0}); E.labN.textContent='n';
+    // light: dashed circle, arrow L from the origin, sun handle on the circle
+    E.lc=el(Lx,'polygon',{fill:'none',stroke:col.acc,'stroke-width':1.8,'stroke-dasharray':'5 6',opacity:0});
+    E.Lg=el(Lx,'g',{opacity:0});
+    E.Ll=el(E.Lg,'line',{stroke:col.acc,'stroke-width':4,'stroke-linecap':'round'});
+    E.Lh=el(E.Lg,'polygon',{fill:col.acc});
+    E.Lt=el(Lx,'text',{fill:col.acc,'font-size':22,'font-weight':700,'font-style':'italic','text-anchor':'middle',opacity:0}); E.Lt.textContent='L';
+    E.warn=el(Lx,'text',{x:48,y:522,fill:RED,'font-size':19,'font-weight':700,opacity:0}); E.warn.textContent='winding order matters!';
+    // sun handle on the light circle
+    E.sun=el(Lh,'g',{opacity:0});
+    el(E.sun,'circle',{r:16,fill:'none',stroke:col.acc,'stroke-width':2});
+    el(E.sun,'circle',{r:10,fill:col.c3});
+    for(let k=0;k<8;k++){ const a=k/8*2*Math.PI;
+      el(E.sun,'line',{x1:13*Math.cos(a),y1:13*Math.sin(a),x2:20*Math.cos(a),y2:20*Math.sin(a),
+        stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'}); }
+    c.drag(E.sun,p=>{ let best=c.state.lightA, bd=1e18;
+      for(let k=0;k<96;k++){ const a=k/96*2*Math.PI, q=V.toScreen(lightPos(a),cam);
+        const d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y); if(d<bd){bd=d;best=a;} }
+      c.state.lightA=best; c.stop('lightA');
+    });
+    // right panel: values of the picked face
+    E.pG=el(Lp,'g',{opacity:0});
+    el(E.pG,'rect',{x:682,y:64,width:276,height:296,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const pt=el(E.pG,'text',{x:820,y:101,'text-anchor':'middle',fill:col.muted,'font-size':16}); pt.textContent='picked face';
+    E.row=[['|AB × AC|','c3','cross'],['|n|','c3','unit'],['n · L','acc','light'],['winding','muted','pick']].map(([lab,cc,st],i)=>{
+      const g=el(E.pG,'g',{opacity:0}), y=150+i*52;
+      const l=el(g,'text',{x:706,y:y,fill:cc==='muted'?col.muted:col[cc],'font-size':16}); l.textContent=lab;
+      const v=el(g,'text',{x:940,y:y,'text-anchor':'end',fill:cc==='muted'?col.muted:col[cc],'font-size':17,class:'mono'});
+      return {g,v,st};
+    });
+  },
+  render(c,s,t){
+    const {set,col}=c, V=c.v3;
+    const ang=2.3*s.turn;
+    const w=VERTS.map(v=>V.rotY(v,ang));
+    const scr=w.map(p=>V.toScreen(p,cam));
+    const camPos={x:cam.dist*Math.cos(cam.pitch)*Math.sin(cam.yaw),
+                  y:-cam.dist*Math.sin(cam.pitch),
+                  z:cam.dist*Math.cos(cam.pitch)*Math.cos(cam.yaw)};
+    const lp=lightPos(s.lightA), L=V.norm(lp);
+    // face data (rotated world)
+    const F=FACES.map((f,i)=>{ const A=w[f[0]],B=w[f[1]],C=w[f[2]];
+      return {i, f, n:V.norm(V.cross(V.sub(B,A),V.sub(C,A))),
+              ctr:V.mul(V.add(V.add(A,B),C),1/3),
+              d:(scr[f[0]].depth+scr[f[1]].depth+scr[f[2]].depth)/3}; });
+    // pick the face most facing the camera
+    let pick=0, bd=-1e9;
+    for(const fc of F){ const d=V.dot(fc.n,V.norm(V.sub(camPos,fc.ctr))); if(d>bd){bd=d;pick=fc.i;} }
+    const nOf=i=>(i===pick&&s.winding>.5)?V.mul(F[i].n,-1):F[i].n;
+    // faces: painter-sorted (far first, appended in order => near on top), flat shaded
+    F.slice().sort((a,b)=>b.d-a.d).forEach(fc=>{
+      const lit=Math.max(0,V.dot(nOf(fc.i),L)), k=.22+.92*lit;
+      set(E.faces[fc.i],{points:fc.f.map(j=>`${scr[j].x.toFixed(1)},${scr[j].y.toFixed(1)}`).join(' '),
+        fill:VM.shade(col.c4,k), opacity:s.shape});
+      E.faces[fc.i].parentNode.appendChild(E.faces[fc.i]);
+    });
+    // picked triangle, displayed in winding order (flipped at the winding step)
+    const fc=F[pick];
+    const ord=s.winding>.5?[fc.f[0],fc.f[2],fc.f[1]]:fc.f;
+    const A=w[ord[0]], B=w[ord[1]], C=w[ord[2]];
+    const sA=scr[ord[0]], sB=scr[ord[1]], sC=scr[ord[2]];
+    const sCtr=V.toScreen(fc.ctr,cam);
+    const AB=V.sub(B,A), AC=V.sub(C,A), cr=V.cross(AB,AC), crL=V.len(cr), n=V.norm(cr);
+    const nl=V.dot(n,L);
+    set(E.hl,{points:`${sA.x.toFixed(1)},${sA.y.toFixed(1)} ${sB.x.toFixed(1)},${sB.y.toFixed(1)} ${sC.x.toFixed(1)},${sC.y.toFixed(1)}`,opacity:s.pick});
+    [sA,sB,sC].forEach((p,i)=>{ set(E.vd[i],{cx:p.x,cy:p.y,opacity:s.pick});
+      let dx=p.x-sCtr.x, dy=p.y-sCtr.y; const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+      set(E.vt[i],{x:c.clamp(p.x+dx*26,30,648), y:c.clamp(p.y+dy*26,25,522), opacity:s.pick}); });
+    // screen-space arrow helper
+    const arr=(o,a,b,w,hl,op)=>{ const dx=b.x-a.x, dy=b.y-a.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l;
+      set(o.g,{opacity:op});
+      set(o.l,{x1:a.x,y1:a.y,x2:b.x-ux*hl,y2:b.y-uy*hl,'stroke-width':w});
+      set(o.h,{points:`${b.x},${b.y} ${b.x-ux*hl-uy*hl*.5},${b.y-uy*hl+ux*hl*.5} ${b.x-ux*hl+uy*hl*.5},${b.y-uy*hl-ux*hl*.5}`});
+      return {ux,uy}; };
+    // edge vectors AB (c1) and AC (c2) from A
+    const e1=arr(E.ab,sA,sB,4,15,s.edges), e2=arr(E.ac,sA,sC,4,15,s.edges);
+    const lab=(o,a,b,u)=>{ const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+      let px=-u.uy, py=u.ux; if((mx-sCtr.x)*px+(my-sCtr.y)*py<0){px=-px;py=-py;}
+      set(o.t,{x:c.clamp(mx+px*22,30,648), y:c.clamp(my+py*22+7,25,522), opacity:s.edges}); };
+    lab(E.ab,sA,sB,e1); lab(E.ac,sA,sC,e2);
+    // cross-product arrow from the face centre, then normalised to length 0.9 (unit vector n)
+    const nCol=mix(col.c3,RED,c.smooth(0,.6,s.winding));
+    const lenW=(1.25-.35*s.unit)*c.clamp(s.cross*1.5,0,1);
+    const sTip=V.toScreen(V.add(fc.ctr,V.mul(n,lenW)),cam);
+    const du=arr({g:E.nG,l:E.nL,h:E.nH},sCtr,sTip,5,18,s.cross);
+    set(E.nL,{stroke:nCol}); set(E.nH,{fill:nCol});
+    set(E.cd,{cx:sCtr.x,cy:sCtr.y,opacity:s.cross});
+    set(E.labX,{x:c.clamp(sTip.x+du.ux*30,30,648), y:c.clamp(sTip.y+du.uy*30+7,25,522), fill:nCol, opacity:s.cross*(1-s.unit)});
+    set(E.labN,{x:c.clamp(sTip.x+du.ux*30,30,648), y:c.clamp(sTip.y+du.uy*30+7,25,522), fill:nCol, opacity:s.unit});
+    // short normal arrows on all faces: back faces faded AND behind the faces, front faces on top
+    F.forEach((f2,i)=>{
+      const oB=E.smB[i], oF=E.smF[i];
+      if(i===pick){ set(oB.g,{opacity:0}); set(oF.g,{opacity:0}); return; }
+      const front=V.dot(f2.n,V.norm(V.sub(camPos,f2.ctr)))>0;
+      const s0=V.toScreen(f2.ctr,cam), s1=V.toScreen(V.add(f2.ctr,V.mul(f2.n,.55)),cam);
+      const dx=s1.x-s0.x, dy=s1.y-s0.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l;
+      const setA=(o,op)=>{ set(o.g,{opacity:op});
+        set(o.l,{x1:s0.x,y1:s0.y,x2:s1.x-ux*11,y2:s1.y-uy*11});
+        set(o.h,{points:`${s1.x},${s1.y} ${s1.x-ux*12-uy*6},${s1.y-uy*12+ux*6} ${s1.x-ux*12+uy*6},${s1.y-uy*12-ux*6}`}); };
+      setA(oB, s.all*(front?0:.25));
+      setA(oF, s.all*(front?1:0));
+    });
+    // light: dashed orbit circle, arrow L from the origin, sun handle on the circle
+    const circ=[]; for(let k=0;k<=48;k++){ const q=V.toScreen(lightPos(k/48*2*Math.PI),cam); circ.push(`${q.x.toFixed(1)},${q.y.toFixed(1)}`); }
+    set(E.lc,{points:circ.join(' '),opacity:.55*s.light});
+    const sO=V.toScreen({x:0,y:0,z:0},cam), sLP=V.toScreen(lp,cam), sLT=V.toScreen(V.mul(lp,.92),cam);
+    const dL=arr({g:E.Lg,l:E.Ll,h:E.Lh},sO,sLT,4,18,s.light);
+    set(E.Lt,{x:c.clamp(sLT.x+dL.ux*26,30,648), y:c.clamp(sLT.y+dL.uy*26+7,25,522), opacity:s.light});
+    set(E.sun,{transform:`translate(${sLP.x.toFixed(1)},${sLP.y.toFixed(1)})`,opacity:s.light});
+    E.sun.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    // winding warning
+    set(E.warn,{opacity:s.winding});
+    // panel of values
+    set(E.pG,{opacity:s.cross, transform:`translate(${(1-s.cross)*30},0)`});
+    E.row[0].g.setAttribute('opacity',s.cross);  E.row[0].v.textContent=crL.toFixed(2);
+    E.row[1].g.setAttribute('opacity',s.unit);   E.row[1].v.textContent=V.len(n).toFixed(2);
+    E.row[2].g.setAttribute('opacity',s.light);  E.row[2].v.textContent=nl.toFixed(2);
+    set(E.row[2].v,{fill:nl<-1e-9?RED:col.acc});
+    E.row[3].g.setAttribute('opacity',s.pick);
+    E.row[3].v.textContent=s.winding>.5?'inward!':'outward';
+    set(E.row[3].v,{fill:s.winding>.5?RED:col.good});
+    // live values in the formula
+    if(!E.mv){ E.mv=document.getElementById('mv'); E.nlv=document.getElementById('nlv'); E.flam=document.getElementById('flam'); }
+    if(E.mv){ E.mv.textContent=crL.toFixed(2); E.nlv.textContent=Math.max(0,nl).toFixed(2); E.flam.style.opacity=s.light; }
+  }
+});
+</script>
+</body>
+</html>

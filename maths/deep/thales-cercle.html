@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangle inscrit dans un demi-cercle · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Triangle inscrit dans un demi-cercle</b></nav><span class="lt-acts"><a href="../pages/thales-cercle.html">▶ Animation</a><span class="lvl">4e</span></span></div></header>
+
+<article class="deep">
+  <h1>Triangle inscrit dans un demi-cercle</h1>
+  <p class="lede">Quand un côté d'un triangle est le diamètre d'un cercle et que le troisième sommet est sur le cercle, ce triangle est toujours rectangle. Voici la démonstration pas à pas, et comment on s'en sert pour calculer des longueurs.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit un cercle de centre O et de diamètre [AB] : le segment [AB] passe par le centre O et ses extrémités A et B sont sur le cercle. Soit M un point quelconque du cercle, différent de A et de B.</p>
+  <div class="formula">Si M est sur le cercle de diamètre [AB], alors <b class="good">∠AMB = 90°</b></div>
+  <p>Le triangle AMB est donc <b>rectangle en M</b>. On dit que l'angle ∠AMB est un <b>angle inscrit</b> dans le cercle : son sommet M est sur le cercle et ses deux côtés rejoignent A et B. Ici, il « intercepte » le demi-cercle d'extrémités A et B, et il vaut toujours 90°, quel que soit le point M choisi.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Cercle de centre O et de diamètre [AB] ; un point M sur le cercle ; le triangle AMB est rectangle en M">
+      <text x="320" y="30" text-anchor="middle" font-size="15" fill="#8a95b3">cercle de centre O et de diamètre [AB]</text>
+      <circle cx="320" cy="235" r="175" fill="none" stroke="#8a95b3" stroke-width="2.5"/>
+      <!-- deuxième point N, en pointillés -->
+      <line x1="145" y1="235" x2="207.5" y2="100.9" stroke="#8a95b3" stroke-width="2" stroke-dasharray="5 5" opacity=".7"/>
+      <line x1="207.5" y1="100.9" x2="495" y2="235" stroke="#8a95b3" stroke-width="2" stroke-dasharray="5 5" opacity=".7"/>
+      <path d="M203.3 110 L212.4 114.2 L216.6 105.1" fill="none" stroke="#7ee787" stroke-width="2" opacity=".55"/>
+      <!-- triangle AMB -->
+      <polygon points="145,235 408,83 495,235" fill="#e8ecf6" fill-opacity=".07"/>
+      <line x1="145" y1="235" x2="408" y2="83" stroke="#e8ecf6" stroke-width="3" stroke-linecap="round"/>
+      <line x1="408" y1="83" x2="495" y2="235" stroke="#e8ecf6" stroke-width="3" stroke-linecap="round"/>
+      <!-- rayons OA, OM, OB : même couleur, mêmes tirets -->
+      <line x1="145" y1="235" x2="320" y2="235" stroke="#ffd166" stroke-width="3.5"/>
+      <line x1="320" y1="235" x2="495" y2="235" stroke="#ffd166" stroke-width="3.5"/>
+      <line x1="320" y1="235" x2="408" y2="83" stroke="#ffd166" stroke-width="3.5"/>
+      <line x1="232.5" y1="229" x2="232.5" y2="241" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+      <line x1="407.5" y1="229" x2="407.5" y2="241" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+      <line x1="358.8" y1="156" x2="369.2" y2="162" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+      <text x="232.5" y="221" text-anchor="middle" font-size="17" font-style="italic" fill="#ffd166">r</text>
+      <text x="407.5" y="221" text-anchor="middle" font-size="17" font-style="italic" fill="#ffd166">r</text>
+      <text x="379" y="177" text-anchor="middle" font-size="17" font-style="italic" fill="#ffd166">r</text>
+      <!-- angles α et β -->
+      <g fill="none" stroke-width="2.5" stroke-linecap="round">
+        <path d="M179 235 A34 34 0 0 0 174.4 218" stroke="#ff7a59"/>
+        <path d="M461 235 A34 34 0 0 1 478 205.6" stroke="#4fd1c5"/>
+        <path d="M382 98 A30 30 0 0 0 393 109" stroke="#ff7a59"/>
+        <path d="M393 109 A30 30 0 0 0 423 109" stroke="#4fd1c5"/>
+      </g>
+      <text x="195" y="228" text-anchor="middle" font-size="20" font-style="italic" font-weight="700" fill="#ff7a59">α</text>
+      <text x="458" y="212" text-anchor="middle" font-size="20" font-style="italic" font-weight="700" fill="#4fd1c5">β</text>
+      <text x="376" y="122" text-anchor="middle" font-size="20" font-style="italic" font-weight="700" fill="#ff7a59">α</text>
+      <text x="408" y="137" text-anchor="middle" font-size="20" font-style="italic" font-weight="700" fill="#4fd1c5">β</text>
+      <!-- codage de l'angle droit en M -->
+      <path d="M394.1 91 L402.1 104.9 L415.9 96.9" fill="#7ee787" fill-opacity=".15" stroke="#7ee787" stroke-width="2.5" stroke-linejoin="round"/>
+      <!-- points -->
+      <circle cx="145" cy="235" r="5.5" fill="#e8ecf6"/>
+      <circle cx="495" cy="235" r="5.5" fill="#e8ecf6"/>
+      <circle cx="320" cy="235" r="5" fill="#e8ecf6"/>
+      <circle cx="408" cy="83" r="7" fill="#9b8cff"/>
+      <circle cx="207.5" cy="100.9" r="4.5" fill="#8a95b3"/>
+      <text x="127" y="242" text-anchor="end" font-size="22" font-weight="600">A</text>
+      <text x="513" y="242" text-anchor="start" font-size="22" font-weight="600">B</text>
+      <text x="320" y="264" text-anchor="middle" font-size="22" font-weight="600">O</text>
+      <text x="422" y="62" text-anchor="middle" font-size="22" font-weight="600">M</text>
+      <text x="198" y="90" text-anchor="middle" font-size="20" font-weight="600" fill="#8a95b3">N</text>
+    </svg>
+    <figcaption>OA = OM = OB (rayons) : les triangles AOM et BOM sont isocèles en O, donc α + α + β + β = 180° et α + β = 90°. Le point N montre que le résultat vaut pour tout point du cercle.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Trois rayons, donc trois longueurs égales.</b> OA, OM et OB sont des rayons du même cercle : OA = OM = OB. Appelons r cette longueur commune.</li>
+    <li><b>Deux triangles isocèles.</b> Dans le triangle AOM, les côtés OA et OM sont égaux : le triangle est isocèle en O, donc ses deux angles à la base sont égaux ; notons α leur mesure. De même, le triangle BOM est isocèle en O (OM = OB) : notons β ses deux angles à la base.</li>
+    <li><b>La somme des angles.</b> Dans le triangle AMB, la somme des trois angles vaut 180°. L'angle en A vaut α, l'angle en B vaut β et l'angle en M vaut α + β : on obtient α + α + β + β = 180°, donc 2α + 2β = 180°, d'où α + β = 90°.</li>
+    <li><b>Conclusion.</b> L'angle en M du triangle AMB mesure α + β = 90° : le triangle AMB est rectangle en M, quel que soit le point M choisi sur le cercle.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Prenons AB = 10 cm et AM = 6 cm. Puisque le triangle AMB est rectangle en M, le théorème de Pythagore donne BM<sup>2</sup> = AB<sup>2</sup> − AM<sup>2</sup> = 10<sup>2</sup> − 6<sup>2</sup> = 100 − 36 = 64, donc BM = 8 cm : c'est le « triangle 6-8-10 ».</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>[AB] doit être un diamètre.</b> Si A et B sont deux points du cercle mais que [AB] ne passe pas par le centre O, l'angle ∠AMB n'est pas droit en général : il vaut la moitié de l'angle au centre qui intercepte le même arc (voir « Angle inscrit et angle au centre »).</div>
+  <div class="note pitfall"><b>Ni en A, ni en B.</b> Quand M se rapproche de A, le triangle AMB s'aplatit de plus en plus. En A ou en B exactement, il n'y a plus de triangle : l'angle ∠AMB n'existe pas. Partout ailleurs sur le cercle, il vaut 90°.</div>
+  <div class="note"><b>Les deux demi-cercles.</b> M peut se trouver sur le demi-cercle du dessus comme sur celui du dessous : le raisonnement avec les rayons OA, OM et OB est le même, et l'angle ∠AMB vaut encore 90°.</div>
+  <div class="note"><b>La réciproque est vraie.</b> Si un triangle AMB est rectangle en M, alors M appartient forcément au cercle de diamètre [AB]. Autrement dit, le cercle de diamètre [AB] est exactement l'ensemble des points M tels que ∠AMB = 90°. Cette réciproque sert à prouver qu'un point appartient à un cercle.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Ce résultat est écrit dans les <i>Éléments</i> d'Euclide, vers 300 av. J.-C. (livre III, proposition 31) : dans un cercle, l'angle inscrit dans un demi-cercle est droit. La démonstration par les deux triangles isocèles est essentiellement celle d'Euclide. Dans plusieurs pays, c'est d'ailleurs ce théorème qui porte le nom de « théorème de Thalès », attribué par tradition à Thalès de Milet (VI<sup>e</sup> siècle av. J.-C.) ; en France, le nom de Thalès désigne plutôt le théorème sur les rapports de longueurs. L'attribution à Thalès reste légendaire : la plus ancienne démonstration écrite que l'on connaisse est celle d'Euclide.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="thales.html">Théorème de Thalès</a></li>
+    <li><a href="pythagore.html">Théorème de Pythagore</a></li>
+    <li><a href="angle-inscrit.html">Angle inscrit et angle au centre</a></li>
+    <li><a href="angles-triangle.html">Somme des angles d'un triangle</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/thales-cercle.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

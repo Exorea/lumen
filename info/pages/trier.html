@@ -1,0 +1,267 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Trier</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Trier : deux jeux de cartes identiques, même désordre de départ. À gauche, tri par échanges
+   (voisine contre voisine, la plus grande remonte) ; à droite, tri fusion (paquets de 1,
+   fusions deux à deux). Panneau droit : deux chronos, compteurs, curseur n.
+   b (0→1) : progression du tri par échanges ; m (0→1) : du tri fusion ; n : nombre de cartes ;
+   fmode : variante de la formule ; handles : activation du curseur.
+   Les deux tris sont réellement exécutés ci-dessous : la page rejoue leurs états successifs. */
+const NBSP='\u00A0';
+const fr=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,NBSP);
+const totB=n=>n*(n-1)/2;
+const totM=n=>n<=1?0:n*Math.ceil(Math.log2(n))-Math.pow(2,Math.ceil(Math.log2(n)))+1;
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mixCol=(a,b,tt)=>{const A=hex2rgb(a),B=hex2rgb(b);
+  return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*tt).toString(16).padStart(2,'0')).join('');};
+// ordre de départ : 5, 2, 8, 1, 7, 3, 6, 4 — pire cas de la fusion : 8·log₂(8) − 8 + 1 = 17 comparaisons
+const A0=[5,2,8,1,7,3,6,4].map(v=>v-1);
+const NSZ=[8,16,32,64];
+const shuffle=n=>{ if(n===8) return A0.slice();          // même deal que les étapes 1 à 3
+  const r=VM.rng(42+13*n), a=[...Array(n)].map((_,i)=>i);
+  for(let i=n-1;i>0;i--){ const j=Math.floor(r()*(i+1)); const tmp=a[i]; a[i]=a[j]; a[j]=tmp; } return a; };
+// tri par échanges, exécuté pour de vrai : un état par comparaison (sw = échanges cumulés)
+const bubble=a=>{ const arr=a.slice(),n=arr.length,ev=[]; let sc=0;
+  for(let p=0;p<n-1;p++) for(let i=0;i<n-1-p;i++){
+    const pos={}; arr.forEach((c,s2)=>pos[c]=s2);
+    const x=arr[i],y=arr[i+1],swap=x>y; if(swap) sc++;
+    ev.push({i:i,a:x,b:y,swap:swap,pos:pos,sw:sc});
+    if(swap){ arr[i]=y; arr[i+1]=x; } }
+  return {ev:ev}; };
+// tri fusion itératif, exécuté pour de vrai : un état par placement (cp = comparaisons cumulées)
+const fusion=a=>{ const n=a.length,arr=a.slice(),slotOf={}; arr.forEach((c,s2)=>slotOf[c]=s2);
+  const ev=[]; const full=()=>{const o={}; arr.forEach((c,s2)=>o[c]=s2); return o;};
+  let cc=0, pc=0, lo=0, hi=n, k=0, iL=0, iR=0, L=[], R=[];
+  const snap=()=>{ // cartes placées à leur nouvelle case, pas encore fusionnées à leur case de départ
+    const o={};
+    for(let s2=0;s2<n;s2++) if(s2<lo||s2>=hi) o[arr[s2]]=s2;
+    for(let s3=lo;s3<k;s3++) o[arr[s3]]=s3;
+    for(let s4=iL;s4<L.length;s4++) o[L[s4]]=lo+s4;
+    for(let s5=iR;s5<R.length;s5++) o[R[s5]]=mid0+s5;
+    return o; };
+  ev.push({pos:full(),cp:0,pl:0},{pos:full(),cp:0,pl:0});        // coupe en paquets de 1
+  let mid0=0;
+  for(let w=1;w<n;w*=2) for(lo=0;lo<n;lo+=2*w){
+    hi=Math.min(lo+2*w,n); mid0=Math.min(lo+w,hi);
+    L=arr.slice(lo,mid0); R=arr.slice(mid0,hi); let i=0, j=0; k=lo; iL=0; iR=0;
+    const put=(id,cmp)=>{ if(cmp) cc++; pc++;
+      const disp=[];                                  // cartes à écarter : leur case est déjà reprise
+      for(let s4=iL;s4<L.length;s4++) if(lo+s4<=k) disp.push(L[s4]);
+      for(let s5=iR;s5<R.length;s5++) if(mid0+s5<=k) disp.push(R[s5]);
+      ev.push({move:{id:id,from:slotOf[id],to:k},cmp:cmp||null,range:[lo,hi],pos:snap(),cp:cc,pl:pc,disp:disp});
+      slotOf[id]=k; arr[k]=id; k++; };
+    while(i<L.length&&j<R.length){
+      if(L[i]<=R[j]){ put(L[i],[L[i],R[j]]); i++; iL=i; } else { put(R[j],[L[i],R[j]]); j++; iR=j; } }
+    while(i<L.length){ put(L[i],false); i++; iL=i; }
+    while(j<R.length){ put(R[j],false); j++; iR=j; } }
+  return {ev:ev}; };
+const DATA={}; NSZ.forEach(n=>{ const a=shuffle(n); DATA[n]={B:bubble(a),M:fusion(a)}; });
+
+let fx1=null, fx2=null, eFa=null, eFb=null;
+
+function mkDial(c,P,cx,cy){
+  const g=c.el(P,'g',{});
+  c.el(g,'circle',{cx:cx,cy:cy,r:44,fill:'none',stroke:c.col.line,'stroke-width':2});
+  const prog=c.el(g,'path',{fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+  const hand=c.el(g,'line',{stroke:c.col.c4,'stroke-width':4,'stroke-linecap':'round'});
+  c.el(g,'circle',{cx:cx,cy:cy,r:4.5,fill:c.col.c4});
+  return {prog:prog,hand:hand,cx:cx,cy:cy,
+    set(f){ f=c.clamp(f,0,1);
+      if(f<0.004){ this.prog.setAttribute('opacity',0); }
+      else{ this.prog.setAttribute('opacity',1);
+        if(f>0.996){ this.prog.setAttribute('d','M'+cx+' '+(cy-44)+'a44 44 0 1 1 -0.1 0Z'); }
+        else{ const a=-Math.PI/2+2*Math.PI*f, la=f>0.5?1:0;
+          this.prog.setAttribute('d','M'+cx+' '+(cy-44)+'A44 44 0 '+la+' 1 '
+            +(cx+44*Math.cos(a)).toFixed(2)+' '+(cy+44*Math.sin(a)).toFixed(2)); } }
+      const a2=-Math.PI/2+2*Math.PI*f;
+      this.hand.setAttribute('x1',cx); this.hand.setAttribute('y1',cy);
+      this.hand.setAttribute('x2',(cx+31*Math.cos(a2)).toFixed(2));
+      this.hand.setAttribute('y2',(cy+31*Math.sin(a2)).toFixed(2)); } };
+}
+
+VM.run({
+  title:'Trier', level:'Niveau 4',
+  base:{b:0, m:0, formula:0, fmode:0, n:8, handles:0},
+  hint:'✋ glisse le curseur n',
+  formula:'<span id="fxa"></span><span id="fxb"></span>',
+  steps:[
+    {caption:'Les mêmes 8 cartes en désordre.', dur:4200},
+    {caption:'Voisine contre voisine : la plus grande remonte.', state:{b:1}, tween:11800, dur:13200},
+    {caption:'Paquets de 1, fusionnés deux à deux.', state:{m:1}, tween:11000, dur:12400},
+    {caption:'Au plus 28 comparaisons contre 17.', tag:'exemple', state:{formula:1}, dur:5400},
+    {caption:'Environ n²/2 contre n·log₂(n) : tout change.', tag:'règle', state:{fmode:1}, tween:900, dur:5800},
+    {caption:'À n = 1\u00A0000 : environ 10\u00A0000 contre 500\u00A0000.', tag:'limite', state:{fmode:2}, tween:900, dur:6000},
+    {caption:'À toi : glisse le curseur n.', state:{fmode:1, handles:1, n:16}, tween:1400, hold:true},
+  ],
+  reset(){ this.lastN=null; this.rp0=-1e9; },
+  setup(c){
+    fx1=document.getElementById('fxa'); fx2=document.getElementById('fxb');
+    this.lastN=null; this.rp0=-1e9;
+    const F=c.layer('fig');
+    const txt=(p,x,y,str,o={})=>{ const e=c.el(p,'text',Object.assign({x:x,y:y,'font-size':o.size||16,fill:o.fill||c.col.ink},
+      o.weight?{'font-weight':o.weight}:{}, o.anchor?{'text-anchor':o.anchor}:{}));
+      e.textContent=str; return e; };
+    txt(F,145,46,'par échanges',{size:19,weight:700,anchor:'middle'});
+    txt(F,510,46,'par fusions',{size:19,weight:700,anchor:'middle'});
+    this.nlab=txt(F,312,46,'',{size:18,weight:700,anchor:'middle'});
+    this.sch=txt(F,312,516,"schéma, pas à l'échelle",{size:16,fill:c.col.muted,anchor:'middle'});
+    c.set(this.sch,{opacity:0});
+    // 64 cartes par jeu (8 servent aux étapes 1 à 6, jusqu'à 64 à la dernière étape)
+    this.CL=[]; this.CR=[];
+    for(let j=0;j<64;j++){
+      const gl=c.el(F,'g',{opacity:0});
+      const rl=c.el(gl,'rect',{x:50,width:190,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':1.5});
+      const tl=c.el(gl,'text',{x:145,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      tl.textContent=j+1;
+      this.CL.push({g:gl,r:rl,t:tl});
+      const gr=c.el(F,'g',{opacity:0});
+      const rr=c.el(gr,'rect',{x:415,width:190,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':1.5});
+      const tr=c.el(gr,'text',{x:510,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      tr.textContent=j+1;
+      this.CR.push({g:gr,r:rr,t:tr});
+    }
+    // couleur de chaque carte, proportionnelle à sa valeur
+    this.FILL={};
+    NSZ.forEach(n2=>{ const o={}; for(let j=0;j<n2;j++){ const tt=n2>1?j/(n2-1):0;
+      o[j]={fill:mixCol(c.col.panel,c.col.c1,tt), txt:tt>0.35?c.col.bg:c.col.ink}; }
+      this.FILL[n2]=o; });
+    // marques : accolade de comparaison + flèche (échanges), coupes et accolade de fusion
+    this.brB=c.el(F,'path',{fill:'none',stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round',opacity:0});
+    this.arUp=c.arrow(F,c.col.c2);
+    this.brCut=c.el(F,'g',{opacity:0}); this.cuts=[];
+    for(let s2=0;s2<63;s2++) this.cuts.push(c.el(this.brCut,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'}));
+    this.brM=c.el(F,'path',{fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    // panneau droit : deux chronos (c4) et compteurs (comparaisons c2)
+    const P=c.layer('panel');
+    txt(P,820,52,'1 comparaison = 1 cran',{size:16,fill:c.col.muted,anchor:'middle'});
+    c.el(P,'rect',{x:680,y:62,width:280,height:208,rx:14,fill:c.col.panel});
+    c.el(P,'rect',{x:680,y:284,width:280,height:208,rx:14,fill:c.col.panel});
+    txt(P,820,92,'par échanges',{size:18,weight:700,anchor:'middle'});
+    txt(P,800,150,'comparaisons',{size:16,fill:c.col.muted});
+    this.cBv=txt(P,800,182,'0',{size:24,weight:700,fill:c.col.c2});
+    txt(P,800,222,'échanges',{size:16,fill:c.col.muted});
+    this.sBv=txt(P,800,250,'0',{size:20});
+    this.d1=mkDial(c,P,739,170);
+    txt(P,820,314,'par fusions',{size:18,weight:700,anchor:'middle'});
+    txt(P,800,372,'comparaisons',{size:16,fill:c.col.muted});
+    this.cMv=txt(P,800,404,'0',{size:24,weight:700,fill:c.col.c2});
+    txt(P,800,444,'placements',{size:16,fill:c.col.muted});
+    this.sMv=txt(P,800,472,'0',{size:20});
+    this.d2=mkDial(c,P,739,392);
+    // curseur n : paliers 8, 16, 32, 64
+    const SG=this.SG=c.el(P,'g',{opacity:0});
+    c.el(SG,'line',{x1:694,y1:522,x2:946,y2:522,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    [8,16,32,64].forEach((n2,i)=>{ const x=694+i*84;
+      c.el(SG,'line',{x1:x,y1:515,x2:x,y2:529,stroke:c.col.muted,'stroke-width':3});
+      txt(SG,x,504,String(n2),{size:16,fill:c.col.muted,anchor:'middle'}); });
+    this.knob=c.el(SG,'circle',{r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,cy:522});
+    c.drag(this.knob,p=>{ const u=c.clamp((p.x-694)/252,0,1); c.stop('n'); c.state.n=8*Math.pow(2,Math.round(u*3)); });
+  },
+  render(c,s,t){
+    const col=c.col;
+    const rf=Math.round(s.fmode);
+    if(rf!==this.fm){
+      this.fm=rf;
+      if(rf===0){
+        fx1.innerHTML='par échanges : <b id="fA" style="color:'+col.c2+'"></b> comparaisons';
+        fx2.innerHTML='par fusions : <b id="fB" style="color:'+col.c2+'"></b> comparaisons';
+        eFa=document.getElementById('fA'); eFb=document.getElementById('fB');
+      }else if(rf===1){
+        fx1.innerHTML='comparaisons ≤ '+VM.frac('n(n−1)','2',col.c2)+' = <b id="fA" style="color:'+col.c2+'"></b>';
+        fx2.innerHTML='ou ≤ n·log<sub>2</sub>(n) − n + 1 = <b id="fB" style="color:'+col.c2+'"></b>';
+        eFa=document.getElementById('fA'); eFb=document.getElementById('fB');
+      }else{
+        fx1.innerHTML=VM.frac('n²','2',col.c2)+' ≈ 500'+NBSP+'000';
+        fx2.innerHTML='n·log<sub>2</sub>(n) ≈ 10'+NBSP+'000';
+        eFa=null; eFb=null;
+      }
+    }
+    const interactive=s.handles>0.5;
+    const nq=8*Math.pow(2,Math.round(c.clamp(Math.log2(c.clamp(Math.round(s.n),8,64)),3,6))-3);
+    if(interactive&&s.handles>0.9&&this.lastN!==nq){ this.lastN=nq; this.rp0=t; }
+    let bp=s.b, mp=s.m;
+    if(interactive){
+      const rp=c.clamp((t-this.rp0)/4.2,0,1);           // rejeu : échanges d'abord, fusions ensuite
+      bp=c.ease(c.clamp(rp/0.55,0,1));
+      mp=c.ease(c.clamp((rp-0.45)/0.55,0,1));
+    }
+    const NN=rf===2?1000:nq, figN=rf<2?nq:8;
+    const TB=totB(NN), TM=totM(NN);
+    const D=DATA[figN], NBk=D.B.ev.length, NMk=D.M.ev.length;
+    const ub=bp*NBk, kb=Math.min(NBk-1,Math.floor(ub)), fbu=Math.min(1,ub-kb);
+    const um=mp*NMk, km=Math.min(NMk-1,Math.floor(um)), fmu=Math.min(1,um-km);
+    const cmpB=rf===2?500000:Math.min(NBk,Math.ceil(ub-1e-9));
+    const cmpM=rf===2?10000:(mp<=0?0:D.M.ev[km].cp);
+    const swpB=rf===2?null:(bp<=0?0:D.B.ev[kb].sw);
+    const plcM=rf===2?null:(mp<=0?0:D.M.ev[km].pl);
+    this.cBv.textContent=(rf===2?'≈ ':'')+fr(cmpB);
+    this.cMv.textContent=(rf===2?'≈ ':'')+fr(cmpM);
+    this.sBv.textContent=swpB==null?'—':fr(swpB);
+    this.sMv.textContent=plcM==null?'—':fr(plcM);
+    this.d1.set(c.clamp(cmpB/(rf===2?500000:TB),0,1));
+    this.d2.set(c.clamp(cmpM/(rf===2?10000:TM),0,1));
+    this.nlab.textContent='n = '+fr(NN);
+    c.set(this.sch,{opacity:rf===2?1:0});
+    if(eFa) eFa.textContent=rf===1?fr(TB):fr(cmpB);
+    if(eFb) eFb.textContent=rf===1?fr(TM):fr(cmpM);
+    // cartes : positions rejouées depuis les états enregistrés
+    const pitch=414/figN, h=figN===8?48:pitch*0.86;
+    const yC=sl2=>478-(sl2+0.5)*pitch;
+    const eB=D.B.ev[kb], eM=D.M.ev[km];
+    for(let j=0;j<64;j++){
+      const A=this.CL[j], B=this.CR[j];
+      const vis=c.clamp(s.n-j,0,1);
+      if(vis<=0||j>=figN){ c.set(A.g,{opacity:0}); c.set(B.g,{opacity:0}); continue; }
+      let sl=eB.pos[j], hl=col.line, wl=1.5;
+      if(eB.swap&&(j===eB.a||j===eB.b)){
+        const p2=c.ease(c.clamp((fbu-.3)/.7,0,1)); sl+=(j===eB.a?p2:-p2);
+        if(bp>0&&bp<1&&fbu<0.95){ hl=col.c2; wl=5; }
+      }else if(bp>0&&bp<1&&(j===eB.a||j===eB.b)&&fbu<0.5){ hl=col.c2; wl=5; }
+      let sr=eM.pos[j], hr=col.line, wr=1.5, dx=0;
+      if(eM.move&&eM.move.id===j){
+        const p3=c.ease(c.clamp((fmu-.25)/.75,0,1)); sr=c.lerp(eM.move.from,eM.move.to,p3);
+        if(mp>0&&mp<1&&fmu>0.25){ hr=col.c3; wr=5; }
+      }else if(mp>0&&mp<1&&eM.cmp&&(eM.cmp[0]===j||eM.cmp[1]===j)&&fmu<0.5){ hr=col.c2; wr=5; }
+      if(eM.disp&&eM.disp.indexOf(j)>=0) dx=18;
+      const F=this.FILL[figN][j], yL=yC(sl), yR=yC(sr);
+      c.set(A.g,{opacity:vis}); c.set(B.g,{opacity:vis});
+      c.set(A.r,{y:yL-h/2,height:h,rx:Math.min(8,h/2.5),fill:F.fill,stroke:hl,'stroke-width':wl});
+      c.set(B.r,{x:415+dx,y:yR-h/2,height:h,rx:Math.min(8,h/2.5),fill:F.fill,stroke:hr,'stroke-width':wr});
+      const fs=figN===8?30:(figN===16?16:0);
+      if(fs){
+        c.set(A.t,{y:yL+fs*0.35,'font-size':fs,fill:F.txt,opacity:1});
+        c.set(B.t,{x:510+dx,y:yR+fs*0.35,'font-size':fs,fill:F.txt,opacity:1});
+      }else{ c.set(A.t,{opacity:0}); c.set(B.t,{opacity:0}); }
+    }
+    // accolade de comparaison + flèche « la plus grande remonte »
+    { let op=0;
+      if(bp>0&&bp<1&&fbu<0.95) op=1-c.smooth(0.5,0.75,fbu);
+      if(op>0.01){ const yt=yC(eB.i+1)-h/2-5, yb2=yC(eB.i)+h/2+5;
+        c.set(this.brB,{opacity:op,d:'M258 '+yt.toFixed(1)+'L246 '+yt.toFixed(1)+'L246 '+yb2.toFixed(1)+'L258 '+yb2.toFixed(1)});
+      }else c.set(this.brB,{opacity:0});
+      let oa=0;
+      if(bp>0&&bp<1&&eB.swap) oa=c.smooth(0.4,0.55,fbu)*(1-c.smooth(0.85,1,fbu));
+      const ym2=(yC(eB.i)+yC(eB.i+1))/2;
+      this.arUp.set({x:272,y:ym2+18},{x:272,y:ym2-18},oa); }
+    // coupes en paquets de 1, puis accolade du paquet en cours de fusion
+    { const opC=c.clamp(c.smooth(0,0.4,um)*(1-c.smooth(1.9,2.4,um)),0,1);
+      c.set(this.brCut,{opacity:1});
+      for(let s2=0;s2<63;s2++){
+        if(opC>0.01&&figN<=16&&s2<figN-1){
+          const y2=(yC(s2)+yC(s2+1))/2;
+          c.set(this.cuts[s2],{d:'M415 '+y2.toFixed(1)+'L407 '+y2.toFixed(1),opacity:1});
+        }else c.set(this.cuts[s2],{opacity:0}); } }
+    { let op=0;
+      if(eM.range&&mp>0) op=Math.min(c.smooth(0,0.06,fmu),c.smooth(1,0.9,fmu));
+      if(op>0.01){ const lo=eM.range[0], hi=eM.range[1];
+        const yt=yC(hi-1)-h/2-5, yb2=yC(lo)+h/2+5;
+        c.set(this.brM,{opacity:op,d:'M391 '+yt.toFixed(1)+'L403 '+yt.toFixed(1)+'L403 '+yb2.toFixed(1)+'L391 '+yb2.toFixed(1)});
+      }else c.set(this.brM,{opacity:0}); }
+    // curseur n
+    c.set(this.SG,{opacity:s.handles});
+    const kn=interactive?nq:8;
+    c.set(this.knob,{cx:694+(Math.log2(kn)-3)*84, cy:522});
+  },
+});
+</script></body></html>

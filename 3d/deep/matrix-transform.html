@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Matrix as a transformation</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 2" data-level-fr="Niveau 2">
+<article class="deep">
+
+<h1 lang="en">Matrix as a transformation</h1>
+<h1 lang="fr">La matrice comme transformation</h1>
+<p class="lede" lang="en">A 2 × 2 matrix is not just a table of four numbers: it is a machine that moves every point of the plane, and its two columns are enough to know where the whole grid goes.</p>
+<p class="lede" lang="fr">Une matrice 2 × 2 n’est pas qu’un tableau de quatre nombres : c’est une machine qui déplace chaque point du plan, et ses deux colonnes suffisent à savoir où va toute la grille.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A 2 × 2 matrix <code>M = [a b ; c d]</code> is a machine: feed it a point <code>p = (x, y)</code> of the plane, get a new point <code>p′ = M·p</code> out. What makes it special is what it preserves: it is <b>linear</b>, so lines stay straight, parallels stay parallel, midpoints stay midpoints, and the origin never moves.</p>
+<p>Why does it matter? Because rotations, scalings, shears and mirrors — every “nice” move of the plane — are exactly the 2 × 2 matrices: one small table of four numbers describes a whole transformation, and two moves in a row are just two tables multiplied. This is the engine inside every 3D animation, game and CAD program.</p>
+<p>The key is the two <b>columns</b>: <code>(a, c)</code> is where the unit arrow <code>i = (1, 0)</code> lands, <code>(b, d)</code> is where <code>j = (0, 1)</code> lands. Any point is a recipe, <code>(x, y) = x·i + y·j</code>, so its image is the same recipe applied to the images: <code>M·p = x·i′ + y·j′</code>. That is why the animation lets you drag only two arrow tips — they decide where the whole grid goes.</p>
+</div>
+<div lang="fr">
+<p>Une matrice 2 × 2 <code>M = [a b ; c d]</code> est une machine : donnez-lui un point <code>p = (x ; y)</code> du plan, elle ressort un nouveau point <code>p′ = M·p</code>. Ce qui la rend spéciale, c’est ce qu’elle conserve : elle est <b>linéaire</b>, donc les droites restent droites, les parallèles restent parallèles, les milieux restent des milieux, et l’origine ne bouge jamais.</p>
+<p>Pourquoi est-ce important ? Parce que rotations, échelles, cisaillements et réflexions — tous les « jolis » mouvements du plan — sont exactement les matrices 2 × 2 : un petit tableau de quatre nombres décrit une transformation entière, et deux mouvements enchaînés ne sont que deux tableaux multipliés. C’est le moteur de chaque animation 3D, de chaque jeu et logiciel de CAO.</p>
+<p>La clé, ce sont les deux <b>colonnes</b> : <code>(a ; c)</code> est l’arrivée de la flèche unité <code>i = (1 ; 0)</code>, <code>(b ; d)</code> celle de <code>j = (0 ; 1)</code>. Tout point est une recette, <code>(x ; y) = x·i + y·j</code>, donc son image est la même recette appliquée aux images : <code>M·p = x·i′ + y·j′</code>. Voilà pourquoi l’animation ne vous laisse tirer que deux pointes de flèches : elles décident où va toute la grille.</p>
+</div>
+<div class="formula">
+[ x′ y′ ] = [ <span class="c1">a</span>&nbsp; <span class="c2">b</span> ; <span class="c1">c</span>&nbsp; <span class="c2">d</span> ] · [ x y ]
+&nbsp;=&nbsp; x·<span class="c1">i′</span> + y·<span class="c2">j′</span><br>
+det M = <span class="c1">a</span><span class="c2">d</span> − <span class="c2">b</span><span class="c1">c</span>
+<span lang="en">&nbsp;= <span class="acc">signed area</span> of the image of the unit square</span>
+<span lang="fr">&nbsp;= <span class="acc">aire signée</span> de l’image du carré unité</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="matrix M with columns (1.5, 0.5) and (-0.5, 1): the dashed unit square becomes a violet parallelogram and the point p = (2, 1) is sent to (2.5, 2)">
+  <!-- axes -->
+  <line x1="60" y1="200" x2="605" y2="200" stroke="#7f8aa8" stroke-width="1.5"/>
+  <polygon points="605,200 596,195.5 596,204.5" fill="#7f8aa8"/>
+  <line x1="215" y1="200" x2="215" y2="38" stroke="#7f8aa8" stroke-width="1.5"/>
+  <polygon points="215,38 210.5,47 219.5,47" fill="#7f8aa8"/>
+  <text x="596" y="220" font-size="15" font-style="italic" fill="#7f8aa8">x</text>
+  <text x="226" y="44" font-size="15" font-style="italic" fill="#7f8aa8">y</text>
+  <!-- original unit square and i, j (c3) -->
+  <polygon points="215,200 270,200 270,145 215,145" fill="none" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="5 5" opacity=".85"/>
+  <line x1="215" y1="200" x2="262" y2="200" stroke="#ffd166" stroke-width="2"/>
+  <polygon points="268,200 260,195.5 260,204.5" fill="#ffd166"/>
+  <line x1="215" y1="200" x2="215" y2="156" stroke="#ffd166" stroke-width="2"/>
+  <polygon points="215,150 210.5,158 219.5,158" fill="#ffd166"/>
+  <text x="243" y="193" font-size="15" font-style="italic" fill="#ffd166">i</text>
+  <text x="208" y="172" font-size="15" font-style="italic" text-anchor="end" fill="#ffd166">j</text>
+  <!-- image of the unit square: parallelogram spanned by i' and j' (acc) -->
+  <polygon points="215,200 297.5,172.5 270,117.5 187.5,145" fill="#9b8cff" fill-opacity=".16" stroke="#9b8cff" stroke-width="2" stroke-dasharray="7 6"/>
+  <!-- i' = (1.5, 0.5) (c1) -->
+  <line x1="215" y1="200" x2="297.5" y2="172.5" stroke="#ff7a59" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="297.5,172.5 286.4,183.6 282,170.3" fill="#ff7a59"/>
+  <text x="256" y="181" font-size="18" font-weight="700" font-style="italic" fill="#ff7a59">i′</text>
+  <text lang="en" x="306" y="181" font-size="14" fill="#ff7a59">(1.5, 0.5)</text>
+  <text lang="fr" x="306" y="181" font-size="14" fill="#ff7a59">(1,5 ; 0,5)</text>
+  <!-- j' = (-0.5, 1) (c2) -->
+  <line x1="215" y1="200" x2="187.5" y2="145" stroke="#4fd1c5" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="187.5,145 200,154.4 187.5,160.6" fill="#4fd1c5"/>
+  <text x="199" y="177" font-size="18" font-weight="700" font-style="italic" fill="#4fd1c5">j′</text>
+  <text lang="en" x="179" y="136" font-size="14" text-anchor="end" fill="#4fd1c5">(−0.5, 1)</text>
+  <text lang="fr" x="179" y="136" font-size="14" text-anchor="end" fill="#4fd1c5">(−0,5 ; 1)</text>
+  <!-- p = (2, 1) and its image p' = M·p = (2.5, 2) (c4) -->
+  <line x1="325" y1="145" x2="352.5" y2="90" stroke="#7cc4ff" stroke-width="1.6" stroke-dasharray="4 5"/>
+  <circle cx="325" cy="145" r="5" fill="none" stroke="#7cc4ff" stroke-width="2"/>
+  <circle cx="352.5" cy="90" r="6" fill="#7cc4ff"/>
+  <text lang="en" x="333" y="164" font-size="14" fill="#7cc4ff">p = (2, 1)</text>
+  <text lang="fr" x="333" y="164" font-size="14" fill="#7cc4ff">p = (2 ; 1)</text>
+  <text lang="en" x="362" y="88" font-size="14" fill="#7cc4ff">p′ = M·p = (2.5, 2)</text>
+  <text lang="fr" x="362" y="88" font-size="14" fill="#7cc4ff">p′ = M·p = (2,5 ; 2)</text>
+  <!-- origin -->
+  <circle cx="215" cy="200" r="4" fill="#e8ecf6"/>
+  <text x="206" y="217" font-size="15" font-style="italic" text-anchor="end" fill="#e8ecf6">O</text>
+  <!-- titles -->
+  <text lang="en" x="24" y="246" font-size="14" fill="#8a95b3">M = [ 1.5  −0.5 ; 0.5  1 ]</text>
+  <text lang="fr" x="24" y="246" font-size="14" fill="#8a95b3">M = [ 1,5  −0,5 ; 0,5  1 ]</text>
+  <text lang="en" x="616" y="246" font-size="14" text-anchor="end" fill="#9b8cff">area = det M = 1.75</text>
+  <text lang="fr" x="616" y="246" font-size="14" text-anchor="end" fill="#9b8cff">aire = det M = 1,75</text>
+</svg>
+<figcaption lang="en">M sends i to (1.5, 0.5) and j to (−0.5, 1): the dashed unit square becomes the violet parallelogram, and p = (2, 1) lands at p′ = M·p = (2.5, 2). Drag the tips of i′ and j′ in the animation to see it live.</figcaption>
+<figcaption lang="fr">M envoie i sur (1,5 ; 0,5) et j sur (−0,5 ; 1) : le carré unité en pointillés devient le parallélogramme violet, et p = (2 ; 1) atterrit en p′ = M·p = (2,5 ; 2). Tirez les pointes de i′ et j′ dans l’animation pour le voir en direct.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Read the columns: column 1 is <code>M·i = i′</code>, column 2 is <code>M·j = j′</code> — here <code>i′ = (1.5, 0.5)</code> and <code>j′ = (−0.5, 1)</code>.</li>
+<li>Write the point as a recipe: <code>p = (x, y) = x·i + y·j</code> — x steps along i, y steps along j.</li>
+<li>Push it through M: linearity gives <code>M·p = x·(M·i) + y·(M·j) = x·i′ + y·j′</code>. Two arrows place every point.</li>
+<li>Draw the image of the unit square: the parallelogram spanned by i′ and j′, whose signed area is <code>det M = ad − bc</code>.</li>
+<li>Do this for every vertex and join the images: lines stay straight, so the whole shape follows.</li>
+</ol>
+<p><b>Worked example.</b> With <code>i′ = (1.5, 0.5)</code>, <code>j′ = (−0.5, 1)</code> and <code>p = (2, 1)</code>: by the recipe rule, <code>p′ = 2·i′ + 1·j′ = 2·(1.5, 0.5) + (−0.5, 1) = (3 − 0.5, 1 + 1) = (2.5, 2)</code>. Check directly: <code>x′ = 1.5 × 2 + (−0.5) × 1 = 2.5</code> and <code>y′ = 0.5 × 2 + 1 × 1 = 2</code> — same point. And <code>det M = 1.5 × 1 − (−0.5) × 0.5 = 1.75</code>: the unit square’s area grows from 1 to 1.75, orientation kept since det &gt; 0.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Lisez les colonnes : colonne 1 = <code>M·i = i′</code>, colonne 2 = <code>M·j = j′</code> — ici <code>i′ = (1,5 ; 0,5)</code> et <code>j′ = (−0,5 ; 1)</code>.</li>
+<li>Écrivez le point comme une recette : <code>p = (x ; y) = x·i + y·j</code> — x pas selon i, y pas selon j.</li>
+<li>Passez-la dans M : la linéarité donne <code>M·p = x·(M·i) + y·(M·j) = x·i′ + y·j′</code>. Deux flèches placent tout le plan.</li>
+<li>Dessinez l’image du carré unité : le parallélogramme engendré par i′ et j′, d’aire signée <code>det M = ad − bc</code>.</li>
+<li>Recommencez pour chaque sommet et reliez : les droites restent droites, toute la forme suit.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Avec <code>i′ = (1,5 ; 0,5)</code>, <code>j′ = (−0,5 ; 1)</code> et <code>p = (2 ; 1)</code> : par la recette, <code>p′ = 2·i′ + 1·j′ = 2·(1,5 ; 0,5) + (−0,5 ; 1) = (3 − 0,5 ; 1 + 1) = (2,5 ; 2)</code>. Vérification directe : <code>x′ = 1,5 × 2 + (−0,5) × 1 = 2,5</code> et <code>y′ = 0,5 × 2 + 1 × 1 = 2</code> — même point. Et <code>det M = 1,5 × 1 − (−0,5) × 0,5 = 1,75</code> : l’aire du carré unité passe de 1 à 1,75, l’orientation étant conservée puisque det &gt; 0.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>det = 0: the plane collapses.</b> If <code>ad − bc = 0</code>, the columns are parallel and the whole plane is squashed onto a single line: <code>M = [1 2 ; 2 4]</code> has det = 0, and every point lands on the line y = 2x. No inverse exists: the move cannot be undone.</p>
+<p class="note pitfall"><b>det &lt; 0: the plane is mirrored.</b> <code>M = [1 0 ; 0 −1]</code> reflects across the x-axis with det = −1: areas are preserved, but left and right swap, like in a mirror — in the animation, the F comes back flipped.</p>
+<p class="note pitfall"><b>Undoing a matrix means dividing by det.</b> For det ≠ 0, <code>M⁻¹ =</code> <span class="frac"><span>1</span><span class="acc">ad − bc</span></span> · [ d  −b ; −c  a ]. The closer det is to 0, the larger the entries of M⁻¹: a nearly collapsed matrix is numerically dangerous — small input errors explode after the inverse.</p>
+<p class="note good"><b>Ratios survive.</b> If P divides a segment [AB] in the ratio t : (1 − t), then M·P divides [M·A, M·B] in the same ratio, since M((1 − t)A + tB) = (1 − t)M·A + tM·B — a matrix version of Thales’ theorem. Grids stay grids; textures stick to surfaces.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>det = 0 : le plan s’aplatit.</b> Si <code>ad − bc = 0</code>, les colonnes sont parallèles et tout le plan est écrasé sur une seule droite : <code>M = [1 2 ; 2 4]</code> a pour det 0, et tout point atterrit sur la droite y = 2x. Aucune matrice inverse n’existe : le mouvement est irréversible.</p>
+<p class="note pitfall"><b>det &lt; 0 : le plan est réfléchi.</b> <code>M = [1 0 ; 0 −1]</code> est la réflexion d’axe (Ox), de det −1 : les aires sont conservées, mais la gauche et la droite sont échangées, comme dans un miroir — dans l’animation, le F revient retourné.</p>
+<p class="note pitfall"><b>Annuler une matrice, c’est diviser par det.</b> Pour det ≠ 0, <code>M⁻¹ =</code> <span class="frac"><span>1</span><span class="acc">ad − bc</span></span> · [ d  −b ; −c  a ]. Plus det est proche de 0, plus les coefficients de M⁻¹ sont grands : une matrice presque aplatie est numériquement dangereuse — de petites erreurs explosent après l’inverse.</p>
+<p class="note good"><b>Les rapports se conservent.</b> Si P divise un segment [AB] dans le rapport t : (1 − t), alors M·P divise [M·A ; M·B] dans le même rapport, car M((1 − t)A + tB) = (1 − t)M·A + tM·B — une version matricielle du théorème de Thalès. Les grilles restent des grilles ; les textures collent aux surfaces.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Matrices grew out of 18th–19th century problems: solving linear systems and classifying quadratic forms. Leibniz used determinant-like eliminations around 1693; Cramer published his rule in 1750, and Cauchy fixed the word “determinant” in the 1810s. In 1850 Sylvester coined “matrix” — Latin for “womb”, the array that gives birth to determinants — and in 1858 Cayley’s memoir defined matrix multiplication and the inverse. Hamilton’s quaternions (1843) and Grassmann’s extension theory (1844) had pointed the way. In the 20th century matrices became the language of quantum mechanics (Heisenberg, 1925) and, from the 1960s, of computer graphics.</p>
+</div>
+<div lang="fr">
+<p>Les matrices naissent de deux problèmes des XVIIIe et XIXe siècles : résoudre les systèmes linéaires et classer les formes quadratiques. Leibniz manie des éliminations de type déterminant vers 1693 ; Cramer publie sa règle en 1750, et Cauchy fixe le mot « déterminant » dans les années 1810. En 1850, Sylvester forge le mot « matrix » — le latin de « matrice », le tableau qui engendre les déterminants — et en 1858 le mémoire de Cayley définit le produit matriciel et l’inverse. Les quaternions de Hamilton (1843) et la théorie de Grassmann (1844) avaient déjà entrouvert les espaces linéaires. Au XXe siècle, les matrices deviennent le langage de la mécanique quantique (Heisenberg, 1925) puis, dès les années 1960, de l’informatique graphique.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="transform-order.html"><span lang="en">Transform order matters</span><span lang="fr">L’ordre des transformations compte</span></a></li>
+  <li><a href="homogeneous-coords.html"><span lang="en">Homogeneous coordinates</span><span lang="fr">Coordonnées homogènes</span></a></li>
+  <li><a href="trs.html"><span lang="en">Translate, rotate, scale</span><span lang="fr">Translation, rotation, échelle</span></a></li>
+  <li><a href="scene-graph.html"><span lang="en">Scene graph</span><span lang="fr">Graphe de scène</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/matrix-transform.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La mitose, copie conforme</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Tout dépend d'un seul paramètre p (0→1), le temps du cycle cellulaire :
+   positions, formes et opacités sont des fonctions pures de p. */
+/* --- géométrie (testable) --- */
+const CX=330, CY=275, PLX=160, PRX=500, TH=0.5, BETA=0.55;
+const CH=[ // 4 chromosomes : grande paire + petite paire, orange (c1) / turquoise (c2)
+  {col:'c1', l:100, yN:187, yPl:145, yPo:186, off:-42}, // grand orange
+  {col:'c2', l:100, yN:253, yPl:235, yPo:253, off:-15}, // grand turquoise
+  {col:'c1', l:66,  yN:313, yPl:318, yPo:313, off: 15}, // petit orange
+  {col:'c2', l:66,  yN:363, yPl:392, yPo:364, off: 42}, // petit turquoise
+];
+const GX={l:700,r:950,t:90,b:320};
+const sm01=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const d2=a=>({x:Math.cos(a),y:Math.sin(a)});
+const adn=p=> p<=0.15 ? 1 : p<=0.35 ? 1+(p-0.15)/0.20 : p<=0.88 ? 2 : p<=0.92 ? 2-(p-0.88)/0.04 : 1;
+const gx=p=>GX.l+p*(GX.r-GX.l);
+const gy=v=>GX.b-(v-1)*(GX.b-GX.t);
+function memParams(p){ // la membrane = réunion de deux cercles (R, centres CX±d) : jamais de contours croisés
+  if(p<=0.78) return {R:200, d:76*sm01((p-0.6)/0.18)};
+  if(p<=0.90){ const u=sm01((p-0.78)/0.12); return {R:lerp(200,140,u), d:lerp(76,140,u)}; } // sillon : 185 px → 0
+  const v=sm01((p-0.90)/0.10); return {R:lerp(140,124,v), d:lerp(140,150,v)}; // deux cellules disjointes
+}
+function membraneD(p){
+  const {R,d}=memParams(p);
+  if(d<R-0.5){ // un seul contour fermé (enveloppe de la réunion), symétrique haut/bas
+    const x0=CX-(R+d), x1=CX+(R+d), N=160, top=[], pin=sm01((p-0.78)/0.12);
+    for(let i=0;i<=N;i++){ const x=CX-(R+d)*Math.cos(Math.PI*i/N);
+      const h=Math.sqrt(Math.max(0,Math.max(R*R-(x-(CX-d))*(x-(CX-d)), R*R-(x-(CX+d))*(x-(CX+d)))));
+      top.push({x, y:CY-(Math.abs(x-CX)<d?lerp(R,h,pin):h)}); }
+    let dd='M'+top.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L');
+    for(let i=N;i>=0;i--) dd+='L'+top[i].x.toFixed(1)+' '+(2*CY-top[i].y).toFixed(1);
+    return dd+'Z';
+  }
+  const c1=CX-d, c2=CX+d, a=R.toFixed(1);
+  return `M${(c1-R).toFixed(1)} ${CY}A${a} ${a} 0 1 1 ${(c1+R).toFixed(1)} ${CY}A${a} ${a} 0 1 1 ${(c1-R).toFixed(1)} ${CY}Z`
+       + `M${(c2-R).toFixed(1)} ${CY}A${a} ${a} 0 1 1 ${(c2+R).toFixed(1)} ${CY}A${a} ${a} 0 1 1 ${(c2-R).toFixed(1)} ${CY}Z`;
+}
+function chromGeom(p){
+  const dup=sm01((p-0.15)/0.20), cond=sm01((p-0.35)/0.15);   // duplication, condensation
+  const mv=sm01((p-0.5)/0.04), rt=sm01((p-0.535)/0.035);        // déplacement vers la plaque, rotation verticale
+  const sep=sm01((p-0.6)/0.18), msep=sm01((p-0.6)/0.10), split=sm01((p-0.6)/0.03), m2=sm01((p-0.86)/0.10);
+  const dM=memParams(p).d;
+  const w=lerp(lerp(10,18,cond),10,sm01((p-0.9)/0.1));        // épaisseur 10 → 18
+  const grow=Math.min(1,dup/0.55), open=Math.max(0,Math.min(1,(dup-0.55)/0.45));
+  const phi=rt*Math.PI/2;
+  return CH.map(ch=>{
+    const a=lerp(ch.l*(1-0.25*cond)/2, ch.l*0.7/2, sm01((p-0.85)/0.15)); // longueur : 100/66, condensée à 75 %, 70 % en fin
+    let CA,CB;
+    if(p<=0.6){ CA=CB={x:CX, y:lerp(ch.yN, ch.yPl, mv)}; }
+    else{
+      const pA={x:lerp(CX,PLX+45,sep), y:lerp(ch.yPl,ch.yPo,sep)};  // s'arrête 45 px avant l'axe du pôle
+      const pB={x:lerp(CX,PRX-45,sep), y:lerp(ch.yPl,ch.yPo,sep)};
+      const dA={x:CX-dM, y:CY+ch.off}, dB={x:CX+dM, y:CY+ch.off};   // noyaux fils (rayon 80)
+      CA={x:lerp(pA.x,dA.x,m2), y:lerp(pA.y,dA.y,m2)};
+      CB={x:lerp(pB.x,dB.x,m2), y:lerp(pB.y,dB.y,m2)};
+    }
+    let tA1,tA2,tB1,tB2;
+    if(p<=0.6){ // bâtonnet souple, puis chromatide sœur qui grandit à 12 px le long de la première, puis X
+      const th=TH*open, u=d2(phi+th);
+      tA1={x:CA.x+a*u.x, y:CA.y+a*u.y}; tA2={x:CA.x-a*u.x, y:CA.y-a*u.y};
+      const aB=a*grow, off=12*grow*(1-open), n=d2(phi+Math.PI/2), v=d2(phi-TH*open);
+      tB1={x:CB.x+aB*v.x+off*n.x, y:CB.y+aB*v.y+off*n.y};
+      tB2={x:CB.x-aB*v.x+off*n.x, y:CB.y-aB*v.y+off*n.y};
+    }else{     // chaque chromatide part vers son pôle en V (centromère en avant), V conservé jusqu'à p=0,86
+      const A1=d2(Math.PI/2+TH), A2=d2(3*Math.PI/2-TH), V1=d2(BETA), V2=d2(-BETA);
+      const B1=d2(Math.PI/2-TH), B2=d2(3*Math.PI/2+TH), W1=d2(Math.PI-BETA), W2=d2(Math.PI+BETA);
+      const vA1={x:lerp(lerp(a*A1.x,a*V1.x,msep), a,m2), y:lerp(lerp(a*A1.y,a*V1.y,msep), 0,m2)};
+      const vA2={x:lerp(lerp(a*A2.x,a*V2.x,msep),-a,m2), y:lerp(lerp(a*A2.y,a*V2.y,msep), 0,m2)};
+      const vB1={x:lerp(lerp(a*B1.x,a*W1.x,msep),-a,m2), y:lerp(lerp(a*B1.y,a*W1.y,msep), 0,m2)};
+      const vB2={x:lerp(lerp(a*B2.x,a*W2.x,msep), a,m2), y:lerp(lerp(a*B2.y,a*W2.y,msep), 0,m2)};
+      tA1={x:CA.x+vA1.x, y:CA.y+vA1.y}; tA2={x:CA.x+vA2.x, y:CA.y+vA2.y};
+      tB1={x:CB.x+vB1.x, y:CB.y+vB1.y}; tB2={x:CB.x+vB2.x, y:CB.y+vB2.y};
+    }
+    return {ch,CA,CB,tA1,tA2,tB1,tB2,w,a,dup,split,bend:6*(1-open)*(1-0.6*cond)};
+  });
+}
+/* --- fin géométrie --- */
+
+VM.run({
+  title:'La mitose, copie conforme', level:'4e',
+  base:{p:0.05, formula:0, handles:0},
+  hint:'✋ glisse le point sur la courbe',
+  formula:'<span>1 cellule (4 chromosomes) → 2 cellules (4 chromosomes chacune)</span>',
+  steps:[
+    {caption:'Une cellule, 4 chromosomes.', state:{p:0.05}, dur:4200},
+    {caption:'Chaque chromosome est copié.', state:{p:0.35}, tween:2800, dur:4600},
+    {caption:'Les chromosomes s’épaississent.', state:{p:0.48}, tween:2200, dur:4200},
+    {caption:'Ils s’alignent au milieu.', state:{p:0.585}, tween:2200, dur:4200},
+    {caption:'Les copies se séparent.', state:{p:0.77}, tween:3000, dur:5200},
+    {caption:'Deux cellules identiques.', state:{p:1, formula:1}, tween:3200, dur:5600},
+    {caption:'À toi de jouer.', state:{p:0.66, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    // ---------- cellule : un seul contour, pincé au milieu ----------
+    const L=c.layer('cell');
+    this.mf=c.el(L,'path',{fill:c.col.c4,'fill-opacity':0.10});
+    // ---------- noyaux ----------
+    const N=c.layer('nuc');
+    this.nuc1=c.el(N,'circle',{cx:CX,cy:CY,r:130,fill:c.col.c4,'fill-opacity':0.12,stroke:c.col.c4,'stroke-width':3,'stroke-dasharray':'8 8'});
+    this.nucL=c.el(N,'circle',{r:80,fill:c.col.c4,'fill-opacity':0.12,stroke:c.col.c4,'stroke-width':3,'stroke-dasharray':'8 8',opacity:0});
+    this.nucR=c.el(N,'circle',{r:80,fill:c.col.c4,'fill-opacity':0.12,stroke:c.col.c4,'stroke-width':3,'stroke-dasharray':'8 8',opacity:0});
+    // ---------- fuseau ----------
+    const S=c.layer('spin');
+    this.fib=[];
+    for(let i=0;i<8;i++) this.fib.push(c.el(S,'line',{stroke:c.col.muted,'stroke-width':1.5}));
+    this.poleL=c.el(S,'circle',{r:7,fill:c.col.muted});
+    this.poleR=c.el(S,'circle',{r:7,fill:c.col.muted});
+    // ---------- chromosomes ----------
+    const G0=c.layer('chrom');
+    this.chEls=CH.map(def=>{
+      const g=c.el(G0,'g',{});
+      return {def,
+        pA:c.el(g,'path',{fill:'none','stroke-linecap':'round'}),
+        pB:c.el(g,'path',{fill:'none','stroke-linecap':'round'}),
+        dC:c.el(g,'circle',{fill:c.col.c3}),
+        dA:c.el(g,'circle',{fill:c.col.c3}),
+        dB:c.el(g,'circle',{fill:c.col.c3})};
+    });
+    // ---------- membrane (contour au-dessus de tout) ----------
+    const M=c.layer('mem');
+    this.m=c.el(M,'path',{fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linejoin':'round'});
+    c.el(M,'text',{x:60,y:522,fill:c.col.muted,'font-size':16}).textContent='schéma : 4 chromosomes (46 chez l’humain), pas à l’échelle';
+    // ---------- panneau courbe ----------
+    const G=c.layer('graph');
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(G,'line',{...ax,x1:GX.l,y1:GX.t-14,x2:GX.l,y2:GX.b});
+    c.el(G,'line',{...ax,x1:GX.l,y1:GX.b,x2:GX.r+8,y2:GX.b});
+    c.el(G,'text',{x:(GX.l+GX.r)/2,y:62,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='ADN par cellule (u. a.)';
+    c.el(G,'text',{x:GX.r,y:GX.b+26,fill:c.col.muted,'font-size':16,'text-anchor':'end'}).textContent='temps du cycle →';
+    [1,2].forEach(v=>{
+      c.el(G,'line',{x1:GX.l,y1:gy(v),x2:GX.r,y2:gy(v),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      c.el(G,'text',{x:GX.l-12,y:gy(v)+6,fill:c.col.ink,'font-size':18,'text-anchor':'end'}).textContent=String(v);
+    });
+    const NP=240, pts=[];
+    for(let i=0;i<=NP;i++){ const pp=i/NP; pts.push({x:gx(pp), y:gy(adn(pp))}); }
+    const dd='M'+pts.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L');
+    c.el(G,'path',{d:dd,fill:'none',stroke:c.col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    this.curveP=c.el(G,'path',{d:dd,fill:'none',stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.curveLen=this.curveP.getTotalLength();
+    this.cum=[0];
+    for(let i=1;i<=NP;i++) this.cum.push(this.cum[i-1]+c.dist(pts[i-1],pts[i]));
+    this.dot=c.el(G,'circle',{r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.el(G,'text',{x:GX.l,y:378,fill:c.col.muted,'font-size':16}).textContent='chromosomes par cellule :';
+    this.vChrom=c.el(G,'text',{x:GX.l,y:408,fill:c.col.c3,'font-size':26,'font-weight':700});
+    c.el(G,'text',{x:GX.l,y:448,fill:c.col.muted,'font-size':16}).textContent='chromatides par chromosome :';
+    this.vChromat=c.el(G,'text',{x:GX.l,y:478,fill:c.col.c3,'font-size':26,'font-weight':700});
+    // ---------- poignée interactive : le point sur la courbe ----------
+    c.drag(this.dot,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-GX.l)/(GX.r-GX.l),0,1); });
+  },
+  render(c,s){
+    const p=s.p, G=chromGeom(p);
+    // ----- membrane -----
+    const d=membraneD(p);
+    c.set(this.mf,{d}); c.set(this.m,{d});
+    // ----- noyaux -----
+    c.set(this.nuc1,{opacity:1-sm01((p-0.35)/0.15)});
+    const mp=memParams(p), nO=sm01((p-0.92)/0.06);
+    c.set(this.nucL,{cx:CX-mp.d, cy:CY, opacity:nO});
+    c.set(this.nucR,{cx:CX+mp.d, cy:CY, opacity:nO});
+    // ----- fuseau -----
+    c.set(c.layer('spin'),{opacity:sm01((p-0.35)/0.15)*(1-sm01((p-0.78)/0.12))});
+    c.set(this.poleL,{cx:PLX,cy:CY}); c.set(this.poleR,{cx:PRX,cy:CY});
+    // ----- chromosomes -----
+    G.forEach((g,i)=>{
+      const el=this.chEls[i], col=c.col[g.ch.col];
+      let dA;
+      if(g.bend>0.3 && p<=0.6){ // bâtonnet souple avant copie
+        const mx=(g.tA1.x+g.tA2.x)/2, my=(g.tA1.y+g.tA2.y)/2;
+        const dx=g.tA2.x-g.tA1.x, dy=g.tA2.y-g.tA1.y, m=Math.hypot(dx,dy)||1;
+        dA='M'+g.tA1.x.toFixed(1)+' '+g.tA1.y.toFixed(1)
+          +'Q'+(mx-dy/m*g.bend).toFixed(1)+' '+(my+dx/m*g.bend).toFixed(1)
+          +' '+g.tA2.x.toFixed(1)+' '+g.tA2.y.toFixed(1);
+      }else{
+        dA='M'+g.tA1.x.toFixed(1)+' '+g.tA1.y.toFixed(1)
+          +'L'+g.CA.x.toFixed(1)+' '+g.CA.y.toFixed(1)
+          +'L'+g.tA2.x.toFixed(1)+' '+g.tA2.y.toFixed(1);
+      }
+      const dB='M'+g.tB1.x.toFixed(1)+' '+g.tB1.y.toFixed(1)
+        +'L'+g.CB.x.toFixed(1)+' '+g.CB.y.toFixed(1)
+        +'L'+g.tB2.x.toFixed(1)+' '+g.tB2.y.toFixed(1);
+      c.set(el.pA,{d:dA,stroke:col,'stroke-width':g.w});
+      c.set(el.pB,{d:dB,stroke:col,'stroke-width':g.w,opacity:(p>0.6||g.dup>0.02)?1:0});
+      const dr=Math.max(3.5,g.w*0.42);
+      c.set(el.dC,{cx:(g.CA.x+g.CB.x)/2, cy:(g.CA.y+g.CB.y)/2, r:dr, opacity:1-g.split});
+      c.set(el.dA,{cx:g.CA.x, cy:g.CA.y, r:dr, opacity:g.split});
+      c.set(el.dB,{cx:g.CB.x, cy:g.CB.y, r:dr, opacity:g.split});
+      // chaque chromatide (chaque X tant qu'ils sont accolés) reliée à son pôle
+      c.line(this.fib[2*i],{x:PLX,y:CY},g.CA);
+      c.line(this.fib[2*i+1],{x:PRX,y:CY},g.CB);
+    });
+    // ----- panneau courbe -----
+    const NP=240, pi=Math.max(0,Math.min(1,p))*NP, i0=Math.min(NP-1,Math.floor(pi)), fr=pi-i0;
+    const Lc=this.cum[i0]+(this.cum[i0+1]-this.cum[i0])*fr;
+    c.set(this.curveP,{'stroke-dasharray':Lc.toFixed(1)+' '+this.curveLen.toFixed(1)});
+    c.set(this.dot,{cx:gx(p), cy:gy(adn(p))});
+    this.dot.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.vChrom.textContent=(p>=0.62&&p<=0.90)?'4 + 4':'4';
+    this.vChromat.textContent=(p>=0.35&&p<0.62)?'2':'1';
+  },
+});
+</script></body></html>

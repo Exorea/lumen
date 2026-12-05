@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le contraste simultané</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+/* Deux fonds, deux carrés de MÊME couleur (Q), reliés par un pont de cette couleur. */
+const B=[{x:60,y:40,w:440,h:420},{x:500,y:40,w:440,h:420}], S=130, CY=250, CX=[280,720];
+const D={x:335,y:24,w:350,h:450};
+let hue=[10,140];
+VM.run({
+  title:'Le contraste simultané', level:'Couleur',
+  base:{fig:1,l0:32,l1:32,s:0,br:0,de:0,q:50,ctl:0,handles:0,formula:0},
+  steps:[
+    {caption:'Deux carrés identiques.',state:{}},
+    {caption:'Les fonds changent.',tag:'loi',state:{l0:12,l1:88}},
+    {caption:'Un pont : c’est le même gris.',tag:'loi',state:{br:1}},
+    {caption:'Avec la couleur aussi.',tag:'loi',state:{br:0,s:60,l0:50,l1:50}},
+    {caption:'Le même gris, encore.',tag:'loi',state:{br:1}},
+    {caption:'Delaunay : les couleurs se répondent.',tag:'exemple',state:{fig:0,br:0,de:1},dur:5200},
+    {caption:'Le fond teinte le gris.',state:{fig:1,de:0,br:0,ctl:1,handles:1,formula:1},hold:true}
+  ],
+  formula:'<span>carré gauche = carré droit = <b>gris 50&nbsp;%</b></span>',
+  hint:'✋ glisse les teintes et le pont',
+  setup(c){
+    const {el,col}=c, f=this.f=c.layer('fig');
+    this.bg=B.map(b=>el(f,'rect',{x:b.x,y:b.y,width:b.w,height:b.h}));
+    this.q=CX.map(x=>el(f,'rect',{x:x-S/2,y:CY-S/2,width:S,height:S}));
+    this.bridge=el(f,'rect',{y:CY-S/2+30,height:S-60});
+    this.ctl=c.layer('ctl'); this.kn=[]; this.pull=0;
+    const grad=el(el(c.svg,'defs'),'linearGradient',{id:'hg'}); for(let i=0;i<=12;i++) el(grad,'stop',{offset:i/12,'stop-color':`hsl(${i*30} 60% 50%)`});
+    B.forEach((b,i)=>{ el(this.ctl,'rect',{x:b.x+40,y:478,width:b.w-80,height:16,rx:8,fill:'url(#hg)'});
+      const k=el(this.ctl,'circle',{cy:486,r:14,fill:'#fff',stroke:col.bg,'stroke-width':3}); this.kn.push(k);
+      c.drag(k,p=>{hue[i]=c.clamp((p.x-b.x-40)/(b.w-80),0,1)*360;}); });
+    this.pk=el(this.ctl,'circle',{cy:CY,r:16,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    c.drag(this.pk,p=>{this.pull=c.clamp((p.x-(CX[0]+S/2))/(CX[1]-CX[0]-S),0,1);});
+    this.d=c.layer('de'); ART.pic(c,this.d,D,'delaunay-political-drama.jpg');
+    ART.credit(c,this.d,'Robert Delaunay, Political Drama, 1914. National Gallery of Art, Washington, open access');
+  },
+  reset(){hue=[10,140];this.pull=0;},
+  render(c,s){
+    ART.op(this.f,s.fig); ART.op(this.d,s.de); ART.op(this.ctl,s.ctl);
+    [s.l0,s.l1].forEach((l,i)=>this.bg[i].setAttribute('fill',ART.hsl(hue[i],s.s,l)));
+    this.q.forEach(e=>e.setAttribute('fill','hsl(0 0% 50%)'));
+    const w=(CX[1]-CX[0]-S)*Math.max(s.br,s.ctl>.5?this.pull:0);
+    c.set(this.bridge,{x:CX[0]+S/2-.5,width:w+(w>1?1:0),fill:'hsl(0 0% 50%)'});
+    this.kn.forEach((k,i)=>k.setAttribute('cx',B[i].x+40+(B[i].w-80)*hue[i]/360));
+    this.pk.setAttribute('cx',CX[0]+S/2+(CX[1]-CX[0]-S)*this.pull);
+  }
+});
+</script></body></html>

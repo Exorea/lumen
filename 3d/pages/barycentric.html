@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Barycentric coordinates</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Barycentric coordinates (Level 4).
+   Triangle ABC (A = c1 orange, B = c2 teal, C = c4 blue) and a point P (violet).
+   Signed areas give the weights: α = area(PBC)/area(ABC), β = area(APC)/area(ABC),
+   γ = area(ABP)/area(ABC), so that P = αA + βB + γC and α + β + γ = 1.
+   Outside the triangle one weight becomes negative. Pure 2D SVG page. */
+const A0={x:340,y:95}, B0={x:115,y:455}, C0={x:575,y:455};
+let pts={A:{...A0}, B:{...B0}, C:{...C0}};
+const G={x:(A0.x+B0.x+C0.x)/3, y:(A0.y+B0.y+C0.y)/3};
+/* Automatic path of P, given as barycentric weights (α,β,γ) at parameter u. */
+const WPS=[
+  {u:0.00, w:[1/3,1/3,1/3]},      // centroid
+  {u:0.22, w:[0.65,0.30,0.05]},   // inside
+  {u:0.45, w:[0.08,0.17,0.75]},   // inside
+  {u:0.75, w:[1,0,0]},            // vertex A
+  {u:0.90, w:[0.15,0.425,0.425]}, // inside, near BC
+  {u:1.00, w:[0,0.5,0.5]},        // edge BC (midpoint)
+  {u:1.30, w:[-1/6,7/12,7/12]}    // outside, across BC (α < 0)
+];
+const wpPt=w=>({x:w[0]*A0.x+w[1]*B0.x+w[2]*C0.x, y:w[0]*A0.y+w[1]*B0.y+w[2]*C0.y});
+const OUT=wpPt(WPS[WPS.length-1].w);
+function curvePt(u){
+  u=Math.max(WPS[0].u, Math.min(WPS[WPS.length-1].u, u));
+  let i=0; while(i<WPS.length-2 && u>WPS[i+1].u) i++;
+  const u0=WPS[i].u, u1=WPS[i+1].u, tt=u1>u0?(u-u0)/(u1-u0):0, e=tt*tt*(3-2*tt);
+  const p0=wpPt(WPS[i].w), p1=wpPt(WPS[i+1].w);
+  return {x:p0.x+(p1.x-p0.x)*e, y:p0.y+(p1.y-p0.y)*e};
+}
+/* right panel geometry: bar domain [-0.5, 1] mapped on [PX, PX+PW], zero at ZERO */
+const PX=720, PW=180, SPAN=PW/1.5, ZERO=PX+0.5*SPAN, BY=[100,160,220], SUMY=290;
+const X0=50, Y0=65, CS=16, COLS=36, ROWS=28;   // colour grid, 36×28 cells
+const RED='#ff5a5a';
+const CI=['c1','c2','c4'], GLYPH=['α','β','γ'];
+const hexRGB=h=>{const n=parseInt(h.replace('#',''),16); return [n>>16&255, n>>8&255, n&255];};
+let E={}, C1, C2, C4;
+
+VM.run({
+  title:'Barycentric coordinates',
+  level:'Level 4',
+  hint:'✋ drag P or a vertex',
+  formula:`<span style="color:var(--accent)">P</span><span class="eq">=</span><span style="color:var(--c1)">αA</span><span class="eq">+</span><span style="color:var(--c2)">βB</span><span class="eq">+</span><span style="color:var(--c4)">γC</span><span class="eq" style="margin:0 16px">·</span><span style="color:var(--c1)">α</span><span class="eq">+</span><span style="color:var(--c2)">β</span><span class="eq">+</span><span style="color:var(--c4)">γ</span><span class="eq">=</span>1<span class="eq" style="margin:0 16px">·</span><span style="color:var(--c1)">α</span><span class="eq">=</span>${VM.frac('area(PBC)','area(ABC)','var(--c1)')}<span class="mono" style="font-size:.66em;color:var(--muted);margin-left:20px">α=<span id="av" style="color:var(--c1)">0.33</span> β=<span id="bv" style="color:var(--c2)">0.33</span> γ=<span id="cv" style="color:var(--c4)">0.33</span></span>`,
+  base:{tri:0, sub:0, p:0, bars:0, grad:0, formula:0, handles:0, mode:0, path:0, px:G.x, py:G.y},
+  steps:[
+    {caption:'Three vertices, one triangle.',   state:{tri:1}, dur:3600},
+    {caption:'P splits it in three.',           state:{sub:1, p:1}, dur:5200},
+    {caption:'Each area gives a weight.',       state:{bars:1, formula:1, mode:1, path:0.45}, tween:2600, dur:6800},
+    {caption:'At vertex A: α = 1.',             state:{path:0.75}, tween:2200, dur:4200},
+    {caption:'On edge BC: α = 0.',              state:{path:1.0}, tween:2200, dur:4200},
+    {caption:'Colours mix the same way.',       state:{grad:1, path:0.9}, tween:2600, dur:6800},
+    {caption:'Outside: a weight is negative.',  state:{path:1.3, px:OUT.x, py:OUT.y}, tween:2200, dur:5200},
+    {caption:'Drag P or a vertex.',             state:{mode:0, handles:1}, hold:true},
+  ],
+  reset(){ pts={A:{...A0}, B:{...B0}, C:{...C0}}; },
+  setup(c){
+    const {el,col,layer}=c;
+    C1=hexRGB(col.c1); C2=hexRGB(col.c2); C4=hexRGB(col.c4);
+    const Lf=layer('frame'), Lt=layer('tri'), Ls=layer('sub'), Lp=layer('panel'), Ld=layer('dots'), Lh=layer('handles');
+    E.div=el(Lf,'line',{x1:665,y1:45,x2:665,y2:490,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.pt=el(Lf,'text',{x:PX,y:62,fill:col.muted,'font-size':15,opacity:0}); E.pt.textContent='weights';
+    E.tri=el(Lt,'polygon',{fill:col.panel,opacity:0});
+    E.clip=el(Lt,'clipPath',{id:'tclip'});
+    E.clipP=el(E.clip,'polygon',{points:''});
+    const cg=el(Lt,'g',{'clip-path':'url(#tclip)'});
+    E.cells=[];
+    for(let r=0;r<ROWS;r++) for(let q=0;q<COLS;q++)
+      E.cells.push(el(cg,'rect',{x:X0+q*CS, y:Y0+r*CS, width:CS+1, height:CS+1, opacity:0}));
+    E.lastHi=-1;
+    /* sub-triangles PBC (α, c1), PCA (β, c2), PAB (γ, c4) + links from P */
+    E.sub=CI.map(ci=>el(Ls,'polygon',{fill:col[ci],stroke:col[ci],'stroke-width':1.5,'stroke-opacity':.55,'fill-opacity':.2,opacity:0}));
+    E.subT=CI.map((ci,i)=>{ const t=el(Ls,'text',{fill:col[ci],'font-size':21,'font-style':'italic','font-weight':600,'text-anchor':'middle','dominant-baseline':'central',opacity:0}); t.textContent=GLYPH[i]; return t; });
+    E.link=CI.map(()=>el(Ls,'line',{stroke:col.acc,'stroke-width':2,'stroke-linecap':'round',opacity:0}));
+    /* panel: three weight bars */
+    E.barG=[]; E.barF=[]; E.barV=[];
+    CI.forEach((ci,i)=>{
+      const g=el(Lp,'g',{opacity:0});
+      const lab=el(g,'text',{x:696,y:BY[i]+14,'text-anchor':'middle',fill:col[ci],'font-size':22,'font-style':'italic'}); lab.textContent=GLYPH[i];
+      el(g,'rect',{x:PX,y:BY[i],width:PW,height:16,rx:8,fill:col.panel,stroke:col[ci],'stroke-opacity':.45,'stroke-width':1.5});
+      E.barF.push(el(g,'rect',{x:ZERO,y:BY[i],width:0,height:16,rx:8,fill:col[ci]}));
+      E.barV.push(el(g,'text',{x:908,y:BY[i]+13,fill:col[ci],'font-size':16,class:'mono'}));
+      E.barG.push(g);
+    });
+    E.zero=el(Lp,'line',{x1:ZERO,y1:86,x2:ZERO,y2:246,stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 4',opacity:0});
+    E.t0=el(Lp,'text',{x:ZERO,y:80,'text-anchor':'middle',fill:col.muted,'font-size':13,opacity:0}); E.t0.textContent='0';
+    E.t1=el(Lp,'text',{x:PX+PW,y:80,'text-anchor':'middle',fill:col.muted,'font-size':13,opacity:0}); E.t1.textContent='1';
+    /* sum bar */
+    E.sumG=el(Lp,'g',{opacity:0});
+    const slab=el(E.sumG,'text',{x:PX-8,y:SUMY+14,'text-anchor':'end',fill:col.muted,'font-size':17});
+    [['α',col.c1],['+',col.muted],['β',col.c2],['+',col.muted],['γ',col.c4]].forEach(([ch,cc])=>{ const ts=el(slab,'tspan',{fill:cc}); ts.textContent=ch; });
+    el(E.sumG,'rect',{x:PX,y:SUMY,width:PW,height:16,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.sumF=el(E.sumG,'rect',{x:PX,y:SUMY,width:0,height:16,rx:8,fill:col.good});
+    E.sumV=el(E.sumG,'text',{x:908,y:SUMY+13,fill:col.good,'font-size':16,class:'mono'});
+    /* large swatch of P's colour */
+    E.swG=el(Lp,'g',{opacity:0});
+    const pl=el(E.swG,'text',{x:696,y:385,'text-anchor':'middle',fill:col.acc,'font-size':22,'font-style':'italic'}); pl.textContent='P';
+    E.sw=el(E.swG,'rect',{x:PX,y:345,width:PW,height:78,rx:10,fill:col.acc,stroke:col.acc,'stroke-width':2.5});
+    const cap=el(E.swG,'text',{x:PX,y:448,fill:col.muted,'font-size':15}); cap.textContent='colour of P';
+    /* vertex dots + P dot */
+    E.out=el(Ld,'polygon',{fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0});
+    E.v=[];
+    [['A','c1'],['B','c2'],['C','c4']].forEach(([n,ci])=>{
+      const g=el(Ld,'g',{opacity:0});
+      const d=el(g,'circle',{r:7,fill:col[ci],stroke:col.bg,'stroke-width':2});
+      const t=el(g,'text',{fill:col.ink,'font-size':21,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'});
+      t.textContent=n;
+      E.v.push({g,d,t});
+    });
+    E.pG=el(Ld,'g',{opacity:0});
+    E.pD=el(E.pG,'circle',{r:7,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    E.pT=el(E.pG,'text',{fill:col.acc,'font-size':21,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'}); E.pT.textContent='P';
+    /* drag handles */
+    E.hP=el(Lh,'circle',{r:19,fill:col.acc,'fill-opacity':0,stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'4 4'});
+    E.hV=CI.map(ci=>el(Lh,'circle',{r:17,fill:col[ci],'fill-opacity':0,stroke:col[ci],'stroke-width':1.5,'stroke-dasharray':'4 4'}));
+    c.drag(E.hP,
+      p=>{ c.state.px=c.clamp(p.x,55,618); c.state.py=c.clamp(p.y,70,510); c.stop('px','py'); },
+      ()=>{ c.stop('px','py','mode','path'); c.state.mode=0; });
+    E.hV.forEach((h,i)=>{
+      const nm='ABC'[i];
+      c.drag(h, p=>{
+        p={x:c.clamp(p.x,55,618), y:c.clamp(p.y,70,505)};
+        const ok=['A','B','C'].filter(m=>m!==nm).every(m=>c.dist(p,pts[m])>80);
+        if(ok) pts[nm]=p;
+      });
+    });
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp,col}=c;
+    const A=pts.A, B=pts.B, C=pts.C, V=[A,B,C];
+    const auto=curvePt(s.path);
+    const P={x:lerp(s.px,auto.x,s.mode), y:lerp(s.py,auto.y,s.mode)};
+    /* barycentric weights from signed areas (guard degenerate triangle) */
+    const den=(B.x-A.x)*(C.y-A.y)-(B.y-A.y)*(C.x-A.x);
+    const ok=Math.abs(den)>1e-6;
+    let w=[1/3,1/3,1/3];
+    if(ok) w=[
+      ((B.x-P.x)*(C.y-P.y)-(B.y-P.y)*(C.x-P.x))/den,
+      ((P.x-A.x)*(C.y-A.y)-(P.y-A.y)*(C.x-A.x))/den,
+      ((B.x-A.x)*(P.y-A.y)-(B.y-A.y)*(P.x-A.x))/den
+    ];
+    const a=w[0], b=w[1], g=w[2];
+    const mix=(u,v,z)=>{ const f=(p,q,r)=>clamp(Math.round(u*p+v*q+z*r),0,255);
+      return `rgb(${f(C1[0],C2[0],C4[0])},${f(C1[1],C2[1],C4[1])},${f(C1[2],C2[2],C4[2])})`; };
+    const pts3=(p,q,r)=>p.x+','+p.y+' '+q.x+','+q.y+' '+r.x+','+r.y;
+    set(E.tri,{points:pts3(A,B,C),opacity:s.tri});
+    set(E.out,{points:pts3(A,B,C),opacity:s.tri});
+    set(E.clipP,{points:pts3(A,B,C)});
+    /* colour grid: scanline reveal driven by s.grad, current cell highlighted */
+    const N=E.cells.length, lim=s.grad*N;
+    const hi=(s.grad>0&&s.grad<1)?clamp(Math.floor(lim),0,N-1):-1;
+    if(hi!==E.lastHi){
+      if(E.lastHi>=0) E.cells[E.lastHi].setAttribute('stroke','none');
+      if(hi>=0){ E.cells[hi].setAttribute('stroke',col.ink); E.cells[hi].setAttribute('stroke-width',1.5); }
+      E.lastHi=hi;
+    }
+    for(let i=0;i<N;i++){
+      const cell=E.cells[i];
+      if(i<lim && ok){
+        const cx=X0+(i%COLS)*CS+CS/2, cy=Y0+((i/COLS)|0)*CS+CS/2;
+        const f=mix(
+          ((B.x-cx)*(C.y-cy)-(B.y-cy)*(C.x-cx))/den,
+          ((cx-A.x)*(C.y-A.y)-(cy-A.y)*(C.x-A.x))/den,
+          ((B.x-A.x)*(cy-A.y)-(B.y-A.y)*(cx-A.x))/den);
+        if(cell.f!==f){ cell.f=f; cell.setAttribute('fill',f); }
+        if(!cell.v){ cell.v=1; cell.setAttribute('opacity',1); }
+      } else if(cell.v){ cell.v=0; cell.setAttribute('opacity',0); }
+    }
+    /* sub-triangles + links */
+    const subOp=s.sub*(1-s.grad);
+    for(let i=0;i<3;i++){
+      const p2=V[(i+1)%3], p3=V[(i+2)%3];
+      set(E.sub[i],{points:pts3(P,p2,p3),opacity:subOp});
+      set(E.subT[i],{x:(P.x+p2.x+p3.x)/3, y:(P.y+p2.y+p3.y)/3, opacity:subOp});
+      line(E.link[i],P,V[i]);
+      set(E.link[i],{opacity:s.sub*(1-0.55*s.grad)*0.8});
+    }
+    /* right panel */
+    const po=s.bars;
+    E.barG.forEach(g=>set(g,{opacity:po}));
+    set(E.div,{opacity:po*0.9}); set(E.pt,{opacity:po});
+    set(E.zero,{opacity:po}); set(E.t0,{opacity:po}); set(E.t1,{opacity:po});
+    set(E.sumG,{opacity:po});
+    for(let i=0;i<3;i++){
+      const wi=w[i], f=E.barF[i];
+      if(wi>=0) set(f,{x:ZERO,width:clamp(wi,0,1)*SPAN,fill:col[CI[i]]});
+      else { const x1=clamp(ZERO+wi*SPAN,PX,ZERO); set(f,{x:x1,width:ZERO-x1,fill:RED}); }
+      E.barV[i].textContent=wi.toFixed(2);
+      set(E.barV[i],{fill:wi<-1e-9?RED:col[CI[i]]});
+    }
+    const sum=a+b+g;
+    set(E.sumF,{width:clamp(sum,0,1)*PW});
+    E.sumV.textContent=sum.toFixed(2);
+    set(E.swG,{opacity:s.grad});
+    set(E.sw,{fill:mix(a,b,g)});
+    /* dots + labels */
+    const dir=(p,q)=>{ const dx=p.x-q.x, dy=p.y-q.y, l=Math.hypot(dx,dy)||1; return {x:dx/l,y:dy/l}; };
+    E.v.forEach((o,i)=>{ const v=V[i], d=dir(v,G);
+      set(o.g,{opacity:s.tri}); set(o.d,{cx:v.x,cy:v.y});
+      set(o.t,{x:clamp(v.x+d.x*26,30,632), y:clamp(v.y+d.y*26,25,525)});
+    });
+    set(E.pG,{opacity:s.p}); set(E.pD,{cx:P.x,cy:P.y});
+    { const d=dir(P,G); let lx=P.x+d.x*26, ly=P.y+d.y*26;
+      if(ly>520){ lx=P.x+30; ly=P.y; }
+      set(E.pT,{x:clamp(lx,30,632), y:clamp(ly,25,525)}); }
+    /* handles */
+    const hp=s.handles*(0.16+0.08*Math.sin(t*3));
+    set(E.hP,{cx:P.x,cy:P.y,'fill-opacity':hp});
+    E.hV.forEach((h,i)=>set(h,{cx:V[i].x,cy:V[i].y,'fill-opacity':hp*0.9}));
+    const pe=s.handles>0.5?'auto':'none';
+    E.hP.style.pointerEvents=pe;
+    E.hV.forEach(h=>h.style.pointerEvents=pe);
+    /* live values in the formula */
+    if(!E.av){ E.av=document.getElementById('av'); E.bv=document.getElementById('bv'); E.cv=document.getElementById('cv'); }
+    if(E.av){ E.av.textContent=a.toFixed(2); E.bv.textContent=b.toFixed(2); E.cv.textContent=g.toFixed(2); }
+  }
+});
+</script>
+</body>
+</html>

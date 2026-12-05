@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Dispersion par un prisme</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Dispersion par un prisme (2nde).
+   Prisme en verre, sommet A = 60°, indice n(λ) = 1,50 + 9,0×10⁻¹⁵/λ² (λ en m).
+   Faisceau blanc incident sous i₁ = 50° ; Snell-Descartes aux deux faces (r₁ + r₂ = A),
+   déviation δ = i₁ + i₂′ − A. Le violet (λ court) a l’indice le plus grand : il est le plus dévié.
+   Le faisceau entre au milieu de la face AB et sort au milieu de la face AC (intersections calculées).
+   Géométrie exacte pour les calculs ; écarts angulaires dessinés exagérés (schéma, pas à l’échelle). */
+const D2R=Math.PI/180, R2D=180/Math.PI;
+const A={x:300,y:170}, B={x:150,y:430}, C={x:450,y:430};   // prisme (équilatéral, A = 60°)
+const P1={x:(A.x+B.x)/2, y:(A.y+B.y)/2};                     // milieu de la face gauche AB : point d’incidence
+const N1={x:-0.8660254,y:-0.5}, N2={x:0.8660254,y:-0.5};     // normales sortantes (unitaires)
+const I1=50*D2R, AS=60*D2R;                                  // angle d’incidence, angle au sommet
+const KIN={x:Math.cos(-20*D2R),y:Math.sin(-20*D2R)};         // faisceau incident (i₁ = 50° avec la normale)
+const P0={x:P1.x-190*KIN.x,y:P1.y-190*KIN.y};                // départ du faisceau, à gauche
+const BARX=826;                                              // axe de la barre spectrale sur l’écran
+const PHI_R=4*D2R, PHI_V=16*D2R;                             // angles dessinés, du rouge au violet (exagérés)
+
+const nOf=lam=>{const l=lam*1e-9; return 1.50+9.0e-15/(l*l);};        // λ en nm → indice du verre
+function refract(k,N,n1,n2){                                          // réfraction vectorielle, N opposée à k
+  const c=-(k.x*N.x+k.y*N.y), e=n1/n2, s=1-e*e*(1-c*c);
+  if(s<0) return null;
+  const t=Math.sqrt(s);
+  return {x:e*k.x+(e*c-t)*N.x, y:e*k.y+(e*c-t)*N.y};
+}
+function geo(lam){                                                    // optique exacte pour λ (nm)
+  const n=nOf(lam), r1=Math.asin(Math.sin(I1)/n), r2=AS-r1;           // r₁ + r₂ = A
+  const i2=Math.asin(Math.min(1,n*Math.sin(r2)));                     // Snell-Descartes, 2e face
+  const kg=refract(KIN,N1,1,n), ko=refract(kg,{x:-N2.x,y:-N2.y},n,1);
+  const d={x:C.x-A.x,y:C.y-A.y}, den=kg.x*d.y-kg.y*d.x;                // intersection avec la 2e face
+  const t=((A.x-P1.x)*d.y-(A.y-P1.y)*d.x)/den;
+  return {n:n, i2:i2, p2:{x:P1.x+t*kg.x,y:P1.y+t*kg.y}, ko:ko,
+          delta:(I1+i2-AS)*R2D};                                     // δ = i₁ + i₂′ − A, en degrés
+}
+const phiDisp=lam=>PHI_R+(PHI_V-PHI_R)*(700-lam)/300;                 // angle émergent dessiné
+const P2M=geo(550).p2, Y0=P2M.y, LX=BARX-P2M.x;
+const yOfLam=lam=>Y0+LX*Math.tan(phiDisp(lam));                       // position sur l’écran
+const lamOfY=y=>700-(Math.atan((y-Y0)/LX)-PHI_R)/(PHI_V-PHI_R)*300;   // inverse exact
+function wlColor(lam){                                                // couleur du spectre, 400 → 700 nm
+  let h;
+  if(lam<440) h=275; else if(lam<460) h=275-(lam-440)*1.75;
+  else if(lam<490) h=240-(lam-460)/30*50; else if(lam<510) h=190-(lam-490)/20*70;
+  else if(lam<580) h=120-(lam-510)/70*60; else h=60-(lam-580)/70*60;
+  if(h<0) h=0;
+  return 'hsl('+h.toFixed(0)+',100%,55%)';
+}
+
+VM.run({
+  title:'Dispersion par un prisme', level:'2nde',
+  base:{beam:0, in:0, fan:0, screen:0, formula:0, handles:0, lam:550},
+  hint:'✋ glisse le curseur le long du spectre',
+  formula:'<span><span style="color:var(--c4)">n(</span><span style="color:var(--c3)">λ</span><span style="color:var(--c4)">)</span><span class="eq"> = 1,50 + </span>'
+    +VM.frac('<span>9,0×10<sup>−15</sup></span>','<span style="color:var(--c3)">λ<sup>2</sup></span>')
+    +'</span><span><span class="eq"> · </span><span style="color:var(--c3)">λ</span><span class="eq"> = </span><span id="fLam" style="color:var(--c3)">550\u00A0nm</span><span class="eq"> : </span><span style="color:var(--c4)">n</span><span class="eq"> = </span><span id="fN" style="color:var(--c4)">1,530</span><span class="eq"> · </span><span style="color:var(--c3)">λ↑</span><span class="eq">⇒</span><span style="color:var(--c4)">n↓</span></span>',
+  steps:[
+    {caption:'Un faisceau de lumière blanche arrive.', state:{beam:1}, dur:4000},
+    {caption:'Chaque λ est réfracté selon n(λ).', state:{in:1}, tween:1500, dur:4600},
+    {caption:'Le violet est le plus dévié.', state:{fan:1}, tween:2200, dur:5200},
+    {caption:'Sur l’écran, le spectre s’étale.', state:{screen:1}, tween:1600, dur:4600},
+    {caption:'Glisse le curseur le long du spectre.', state:{handles:1, formula:1}, tween:900, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+
+    // ---------- prisme ----------
+    const PR=c.layer('prisme');
+    c.el(PR,'path',{d:'M'+A.x+' '+A.y+'L'+B.x+' '+B.y+'L'+C.x+' '+C.y+'Z',
+      fill:c.col.c4,opacity:.14,stroke:ink,'stroke-width':3.5,'stroke-linejoin':'round'});
+    c.el(PR,'path',{d:'M'+(A.x+42*Math.cos(60*D2R))+' '+(A.y+42*Math.sin(60*D2R))+'A42 42 0 0 1 '+(A.x+42*Math.cos(120*D2R))+' '+(A.y+42*Math.sin(120*D2R)),
+      fill:'none',stroke:mut,'stroke-width':2});
+    txt(PR,A.x,A.y-16,'A',ink,20,'middle',700);
+    txt(PR,A.x,A.y+72,'60°',mut,16);
+    txt(PR,300,385,'verre',mut,18);
+    // normale à la 1re face + angle d’incidence i₁ = 50°
+    c.el(PR,'line',{x1:P1.x-30*N1.x,y1:P1.y-30*N1.y,x2:P1.x+70*N1.x,y2:P1.y+70*N1.y,
+      stroke:mut,'stroke-width':2,'stroke-dasharray':'6 6'});
+    c.el(PR,'path',{d:'M'+(P1.x+32*Math.cos(160*D2R))+' '+(P1.y+32*Math.sin(160*D2R))+'A32 32 0 0 1 '+(P1.x+32*Math.cos(210*D2R))+' '+(P1.y+32*Math.sin(210*D2R)),
+      fill:'none',stroke:ink,'stroke-width':2});
+    txt(PR,188,262,'i₁ = 50°',ink,17,'end');
+    txt(PR,158,240,'normale',mut,16,'end');
+    // normale à la 2e face (au point d’émergence moyen)
+    c.el(PR,'line',{x1:P2M.x-20*N2.x,y1:P2M.y-20*N2.y,x2:P2M.x+55*N2.x,y2:P2M.y+55*N2.y,
+      stroke:mut,'stroke-width':2,'stroke-dasharray':'6 6'});
+    txt(PR,430,268,'normale',mut,16,'start');
+
+    // ---------- écran (à droite) + spectre ----------
+    const SC=c.layer('ecran');
+    this.screenG=c.el(SC,'g',{opacity:0});
+    c.el(this.screenG,'rect',{x:788,y:50,width:162,height:450,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(this.screenG,869,82,'écran',mut,17);
+    this.specG=c.el(SC,'g',{opacity:0});
+    const gr=c.el(this.specG,'linearGradient',{id:'specGrad',x1:0,y1:0,x2:0,y2:1});
+    [700,650,600,550,500,450,400].forEach(l=>c.el(gr,'stop',{offset:((700-l)/300*100).toFixed(1)+'%','stop-color':wlColor(l)}));
+    const yT=yOfLam(700), yB=yOfLam(400);
+    c.el(this.specG,'rect',{x:806,y:yT-8,width:40,height:yB-yT+16,rx:8,fill:'url(#specGrad)',stroke:ln,'stroke-width':1.5});
+    txt(this.specG,856,yT+5,'700\u00A0nm',c.col.c3,16,'start',700);
+    txt(this.specG,856,yT+24,'rouge',mut,16,'start');
+    txt(this.specG,856,yB-19,'violet',mut,16,'start');
+    txt(this.specG,856,yB+5,'400\u00A0nm',c.col.c3,16,'start',700);
+
+    // ---------- faisceau incident ----------
+    const BM=c.layer('faisceau');
+    this.beamArr=c.arrow(BM,ink,7);
+    txt(BM,56,310,'lumière blanche',mut,17,'start');
+
+    // ---------- rayons ----------
+    const RI=c.layer('rayons-in');
+    this.inRay=c.el(RI,'line',{stroke:ink,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    const RO=c.layer('rayons-out');
+    this.fan=[];
+    for(let k=0;k<9;k++){
+      const lam=400+k*(300/8), g=geo(lam), end={x:BARX,y:yOfLam(lam)};
+      this.fan.push({g:g, end:end, len:c.dist(g.p2,end),
+        e:c.el(RO,'line',{stroke:wlColor(lam),'stroke-width':3.5,'stroke-linecap':'round',opacity:0})});
+    }
+    const HL=c.layer('highlight');
+    this.hlIn=c.el(HL,'line',{stroke:'#fff','stroke-width':6,'stroke-linecap':'round',opacity:0});
+    this.hlOut=c.el(HL,'line',{stroke:'#fff','stroke-width':6,'stroke-linecap':'round',opacity:0});
+
+    // ---------- curseur sur le spectre (étape interactive) ----------
+    const UI=c.layer('ui');
+    this.cursor=c.el(UI,'circle',{r:13,fill:'#fff',stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.cursor,p=>{ c.stop('lam'); c.state.lam=c.clamp(lamOfY(p.y),400,700); });
+
+    // ---------- étiquettes fixes + relevés ----------
+    const LB=c.layer('labels');
+    txt(LB,60,66,'schéma, pas à l’échelle · écarts angulaires exagérés',mut,16,'start');
+    const g4=geo(400), g7=geo(700), g5=geo(550);
+    this.readRng=c.el(LB,'text',{x:60,y:512,'font-size':19,'text-anchor':'start',fill:ink,opacity:0});
+    let p=c.el(this.readRng,'tspan',{}); p.textContent='λ\u00A0: ';
+    p=c.el(this.readRng,'tspan',{fill:c.col.c3}); p.textContent='400–700\u00A0nm';
+    p=c.el(this.readRng,'tspan',{}); p.textContent=' · n\u00A0: ';
+    p=c.el(this.readRng,'tspan',{fill:c.col.c4}); p.textContent=VM.fmt(g7.n,3)+'–'+VM.fmt(g4.n,3);
+    p=c.el(this.readRng,'tspan',{}); p.textContent=' · δ\u00A0: ';
+    p=c.el(this.readRng,'tspan',{fill:c.col.c1}); p.textContent=VM.fmt(g7.delta,1)+'°–'+VM.fmt(g4.delta,1)+'°';
+    this.readLive=c.el(LB,'text',{x:60,y:512,'font-size':22,'text-anchor':'start',fill:ink,opacity:0});
+    p=c.el(this.readLive,'tspan',{}); p.textContent='λ\u00A0= ';
+    this.lvLam=c.el(this.readLive,'tspan',{fill:c.col.c3}); this.lvLam.textContent=VM.fmt(550,0)+'\u00A0nm';
+    p=c.el(this.readLive,'tspan',{}); p.textContent=' · n\u00A0= ';
+    this.lvN=c.el(this.readLive,'tspan',{fill:c.col.c4}); this.lvN.textContent=VM.fmt(g5.n,3);
+    p=c.el(this.readLive,'tspan',{}); p.textContent=' · δ\u00A0= ';
+    this.lvD=c.el(this.readLive,'tspan',{fill:c.col.c1}); this.lvD.textContent=VM.fmt(g5.delta,1)+'°';
+
+    this.fLam=c.formula.querySelector('#fLam');
+    this.fN=c.formula.querySelector('#fN');
+  },
+  render(c,s,t){
+    // faisceau incident (arrive de la gauche)
+    this.beamArr.set(P0,c.lerp(P0,P1,c.ease(s.beam)),s.beam);
+    // rayon réfracté dans le verre (1re face)
+    const li=c.dist(P1,P2M);
+    c.set(this.inRay,{x1:P1.x,y1:P1.y,x2:P2M.x,y2:P2M.y,opacity:s.in,
+      'stroke-dasharray':(li*c.ease(s.in)).toFixed(1)+' '+(li+4)});
+    // éventail émergent (2e face), déploiement progressif
+    const fo=c.ease(s.fan), dim=1-.45*c.clamp(s.handles,0,1);
+    for(const f of this.fan){
+      c.set(f.e,{x1:f.g.p2.x,y1:f.g.p2.y,x2:f.end.x,y2:f.end.y,opacity:s.fan*dim,
+        'stroke-dasharray':(f.len*fo).toFixed(1)+' '+(f.len+4)});
+    }
+    // écran et spectre
+    c.set(this.screenG,{opacity:c.clamp(s.fan+s.screen,0,1)});
+    c.set(this.specG,{opacity:s.screen});
+    // curseur λ et rayons surlignés (étape interactive)
+    const lam=c.clamp(s.lam,400,700), g=geo(lam), col=wlColor(lam), ho=c.clamp(2*s.handles,0,1);
+    c.set(this.cursor,{cx:BARX,cy:yOfLam(lam),fill:col,opacity:ho});
+    this.cursor.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.hlIn,{x1:P1.x,y1:P1.y,x2:g.p2.x,y2:g.p2.y,stroke:col,opacity:ho});
+    c.set(this.hlOut,{x1:g.p2.x,y1:g.p2.y,x2:BARX,y2:yOfLam(lam),stroke:col,opacity:ho});
+    // relevés : plage du spectre, puis valeur en direct au curseur
+    c.set(this.readRng,{opacity:s.in*(1-ho)});
+    c.set(this.readLive,{opacity:ho});
+    this.lvLam.textContent=VM.fmt(lam,0)+'\u00A0nm';
+    this.lvN.textContent=VM.fmt(g.n,3);
+    this.lvD.textContent=VM.fmt(g.delta,1)+'°';
+    if(this.fLam){
+      this.fLam.textContent=VM.fmt(lam,0)+'\u00A0nm';
+      this.fN.textContent=VM.fmt(g.n,3);
+    }
+  },
+});
+</script></body></html>

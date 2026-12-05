@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispersion par un prisme · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Dispersion par un prisme</b></nav><span class="lt-acts"><a href="../pages/dispersion-prisme.html">▶ Animation</a><span class="lvl">2nde</span></span></div></header>
+<article class="deep">
+<h1>Dispersion par un prisme</h1>
+<p class="lede">Pourquoi un prisme transforme-t-il un rayon de soleil en arc-en-ciel ? La lumière blanche est un mélange de longueurs d'onde, que le verre ne dévie pas toutes pareil.</p>
+
+<h2>La loi</h2>
+<p>La « lumière blanche » (Soleil, lampe) est un <b>mélange</b> de toutes les <b>longueurs d'onde</b> visibles λ, d'environ <b>400 nm</b> (violet) à <b>700 nm</b> (rouge) ; 1 nm = 10<sup>−9</sup> m. Dans l'air et le vide, toutes ces radiations vont à la même vitesse : le faisceau reste blanc.</p>
+<p>Dans le verre, la vitesse de chaque radiation dépend de λ ; on résume cela par l'<b>indice de réfraction</b> n(λ) du milieu. Pour le verre de l'animation :</p>
+<div class="formula">n(λ) = 1,50 + <span class="frac"><span>9,0×10<sup>−15</sup></span><span>λ<sup>2</sup></span></span> &nbsp;(λ en m) : n diminue quand λ augmente<br>
+n<sub>1</sub>·sin i<sub>1</sub> = n<sub>2</sub>·sin i<sub>2</sub> à chaque face &nbsp;·&nbsp; r<sub>1</sub> + r<sub>2</sub> = A &nbsp;·&nbsp; δ = i<sub>1</sub> + i<sub>2</sub>′ − A</div>
+<p>À chaque face, la <b>loi de Snell-Descartes</b> s'applique, les angles se mesurant par rapport à la <b>normale</b> (en pointillés). Dans le prisme, r<sub>1</sub> + r<sub>2</sub> = A et la <b>déviation totale</b> vaut δ = i<sub>1</sub> + i<sub>2</sub>′ − A.</p>
+<p><b>Validité :</b> milieu transparent et homogène (le verre) ; n(λ) est un modèle valable dans le visible ; à la deuxième face, n·sin r<sub>2</sub> &lt; 1 (pas de <b>réflexion totale</b> ici) ; chaque λ se traite <b>indépendamment</b>, la blanche étant une superposition de radiations monochromatiques.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Voici le trajet d'un faisceau blanc dans le prisme :</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Schéma d'un prisme en verre dispersant un faisceau de lumière blanche en un spectre allant du rouge au violet sur un écran">
+  <defs>
+    <linearGradient id="specGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="hsl(0,100%,55%)"/>
+      <stop offset="17%" stop-color="hsl(16,100%,55%)"/>
+      <stop offset="33%" stop-color="hsl(36,100%,55%)"/>
+      <stop offset="50%" stop-color="hsl(90,85%,50%)"/>
+      <stop offset="67%" stop-color="hsl(185,100%,50%)"/>
+      <stop offset="83%" stop-color="hsl(225,100%,62%)"/>
+      <stop offset="100%" stop-color="hsl(270,100%,68%)"/>
+    </linearGradient>
+  </defs>
+  <!-- prisme -->
+  <path d="M255 48 L160 248 L350 248 Z" fill="#7cc4ff" opacity="0.14" stroke="#e8ecf6" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M267.9 75.1 A30 30 0 0 1 242.2 75.1" fill="none" stroke="#8a95b3" stroke-width="2"/>
+  <text x="255" y="40" text-anchor="middle" font-size="16" font-weight="700">A</text>
+  <text x="255" y="100" text-anchor="middle" font-size="13" fill="#8a95b3">60°</text>
+  <text x="255" y="232" text-anchor="middle" font-size="15" fill="#8a95b3">verre</text>
+  <!-- faisceau incident -->
+  <line x1="36" y1="148" x2="200" y2="148" stroke="#e8ecf6" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="208,148 193,140.5 193,155.5" fill="#e8ecf6"/>
+  <text x="36" y="126" font-size="14" fill="#8a95b3">lumière blanche</text>
+  <!-- normale à la 1re face + angle i1 -->
+  <line x1="191.3" y1="140.3" x2="238.2" y2="162.6" stroke="#3a4566" stroke-width="2" stroke-dasharray="4 5"/>
+  <text x="189" y="136" text-anchor="end" font-size="12" fill="#8a95b3">normale</text>
+  <path d="M231.5 148 A24 24 0 0 1 229.2 158.3" fill="none" stroke="#e8ecf6" stroke-width="1.5"/>
+  <text x="240" y="168" font-size="13">i<tspan dy="3" font-size="9">1</tspan> = 50°</text>
+  <!-- rayon dans le verre -->
+  <line x1="207.5" y1="148" x2="302.5" y2="152" stroke="#e8ecf6" stroke-width="4" stroke-linecap="round"/>
+  <text x="255" y="140" text-anchor="middle" font-size="13" fill="#7cc4ff">n(λ)</text>
+  <!-- normale à la 2e face -->
+  <line x1="309.7" y1="144.6" x2="329.6" y2="135.1" stroke="#3a4566" stroke-width="2" stroke-dasharray="4 5"/>
+  <text x="333" y="132" font-size="11.5" fill="#8a95b3">normale</text>
+  <!-- éventail dispersé -->
+  <line x1="302.5" y1="152" x2="520" y2="176" stroke="hsl(0,100%,55%)" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="302.5" y1="152" x2="520" y2="189" stroke="hsl(16,100%,55%)" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="302.5" y1="152" x2="520" y2="202" stroke="hsl(36,100%,55%)" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="302.5" y1="152" x2="520" y2="214" stroke="hsl(90,85%,50%)" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="302.5" y1="152" x2="520" y2="227" stroke="hsl(185,100%,50%)" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="302.5" y1="152" x2="520" y2="240" stroke="hsl(225,100%,62%)" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="302.5" y1="152" x2="520" y2="252" stroke="hsl(270,100%,68%)" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- écran et spectre -->
+  <rect x="520" y="60" width="32" height="200" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="524" y="172" width="24" height="84" rx="6" fill="url(#specGrad)" opacity="0.9"/>
+  <text x="536" y="48" text-anchor="middle" font-size="14" fill="#8a95b3">écran</text>
+  <text x="560" y="182" font-size="13" font-weight="700" fill="hsl(0,100%,65%)">rouge</text>
+  <text x="560" y="197" font-size="12.5" fill="#8a95b3">700 nm</text>
+  <text x="560" y="246" font-size="13" font-weight="700" fill="hsl(270,100%,72%)">violet</text>
+  <text x="560" y="261" font-size="12.5" fill="#8a95b3">400 nm</text>
+  <text x="320" y="290" text-anchor="middle" font-size="12.5" fill="#8a95b3">schéma, pas à l'échelle : écarts angulaires exagérés (écart réel rouge–violet ≈ 3,4°)</text>
+</svg>
+<figcaption>Faisceau blanc traversant un prisme (A = 60°) : chaque λ est réfractée selon n(λ), le violet (400 nm) plus dévié que le rouge (700 nm). Schéma pas à l'échelle : l'écart angulaire réel (≈ 3,4°) est exagéré ici.</figcaption>
+</figure>
+<ol>
+  <li>Le faisceau <b>blanc</b> arrive sur la première face sous i<sub>1</sub> = 50° (angle avec la normale).</li>
+  <li>Air → verre : n<sub>air</sub>·sin i<sub>1</sub> = n(λ)·sin r<sub>1</sub>. n(λ) étant plus grand pour le violet, <b>le violet est plus rapproché de la normale</b> : les couleurs se séparent dès l'entrée.</li>
+  <li>Dans le verre, chaque couleur suit sa propre direction, légèrement différente : c'est la <b>dispersion</b>.</li>
+  <li>Verre → air, à la deuxième face : n(λ)·sin r<sub>2</sub> = n<sub>air</sub>·sin i<sub>2</sub>′, avec r<sub>1</sub> + r<sub>2</sub> = A. L'écart s'amplifie encore : le violet sort avec l'angle le plus grand.</li>
+  <li>Bilan : δ = i<sub>1</sub> + i<sub>2</sub>′ − A est <b>plus grande pour le violet</b> que pour le rouge : sur l'écran, le spectre va du rouge (700 nm, moins dévié) au violet (400 nm, plus dévié).</li>
+</ol>
+<div class="note good"><b>Exemple chiffré</b> (λ = 550 nm, i<sub>1</sub> = 50°, A = 60°). (1) n = 1,50 + 9,0×10<sup>−15</sup>/(5,5×10<sup>−7</sup>)<sup>2</sup> = 1,50 + 0,0298 = 1,530. (2) sin r<sub>1</sub> = sin 50°/1,530 = 0,5008, donc r<sub>1</sub> = 30,05°. (3) r<sub>2</sub> = A − r<sub>1</sub> = 60° − 30,05° = 29,95°. (4) sin i<sub>2</sub>′ = 1,530 × sin 29,95° = 0,7637, donc i<sub>2</sub>′ = 49,79°. (5) δ = 50° + 49,79° − 60° = <b>39,8°</b>. Rouge (700 nm) : n = 1,518, δ = 38,8° ; violet (400 nm) : n = 1,556, δ = 42,2° ; écart ≈ 3,4°.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>Ne pas inverser le spectre.</b> Dans le verre, c'est le <b>violet</b> (λ court) qui a l'indice le plus grand, donc le plus dévié : il arrive en bas de l'écran, le rouge en haut. « n diminue quand λ augmente » ne veut pas dire « le rouge est plus dévié ».</div>
+<div class="note pitfall"><b>Angles avec la normale.</b> i<sub>1</sub>, r<sub>1</sub>, r<sub>2</sub>, i<sub>2</sub>′ se mesurent entre le rayon et la <b>normale</b> à la face (en pointillés sur le schéma), jamais par rapport à la surface du prisme.</div>
+<div class="note"><b>Une seule longueur d'onde : pas d'éventail.</b> Un laser (une seule λ) donne un seul rayon, dévié mais non dispersé : le prisme ne « colore » pas la lumière, il sépare un mélange déjà présent.</div>
+<div class="note"><b>Réciproque : recomposer le blanc.</b> Un second prisme, identique et retourné, redresse l'éventail et recompose la lumière blanche (expérience de Newton). Dans le vide, aucune dispersion : toutes les λ y vont à c = 3,0×10<sup>8</sup> m/s.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Les expériences les plus célèbres sont celles d'<b>Isaac Newton</b> : il raconte lui-même avoir commencé en <b>1666</b>, et publie sa théorie des couleurs en <b>1672</b> (<i>Philosophical Transactions</i>) puis dans l'<i>Opticks</i> en <b>1704</b>. Il y recompose le spectre en blanc avec un second prisme : le blanc est un mélange dont les couleurs du spectre sont les constituants. La loi de réfraction est la <b>loi de Snell-Descartes</b> (Snellius vers 1621, publiée par Descartes en 1637) ; la formule n(λ) = A + B/λ<sup>2</sup> + … est empirique, proposée par <b>Cauchy</b> en <b>1836</b>.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="../deep/refraction-snell.html">Réfraction de la lumière (Snell-Descartes)</a></li>
+  <li><a href="../deep/lentille-convergente.html">Lentille convergente</a></li>
+  <li><a href="../deep/onde-vitesse.html">Onde périodique : v = λ·f</a></li>
+  <li><a href="../deep/synthese-couleurs.html">Synthèse des couleurs</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/dispersion-prisme.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

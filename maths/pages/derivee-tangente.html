@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Nombre dérivé</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Nombre dérivé (1re spé) — courbe de f(x) = 0,3x³ − x + 1, point A d'abscisse a,
+   point M d'abscisse a + h, sécante (AM) de coefficient directeur (f(a+h) − f(a))/h
+   (triangle h / Δy) ; h diminue vers 0, M glisse vers A, la sécante pivote et devient
+   la tangente de pente f'(a). Dernière étape : A est déplaçable sur la courbe. */
+const O={x:330,y:379}, U=100;                 // origine et unité du repère (px, isométrique)
+const PLOT={x0:40,y0:60,x1:640,y1:500};       // zone de tracé
+const XMAX=2.45;                              // demi-largeur tracée de la courbe
+const X=v=>O.x+U*v, Y=v=>O.y-U*v;
+const f=x=>0.3*x*x*x-x+1;
+const df=x=>0.9*x*x-1;
+const fr=v=>(v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
+/* valeur exacte, 2 à 3 décimales (h, a, f′(a) quand a est au dixième) */
+const fx=v=>{ let t=Math.abs(Math.round(v*1000)/1000).toFixed(3); if(t.endsWith('0')) t=t.slice(0,-1); return (v<-5e-4?'−':'')+t.replace('.',','); };
+/* valeur approchée à 3 chiffres significatifs (Δy et m ne tombent pas juste) */
+const fapx=v=>{ if(Math.abs(v)<1e-12) return '0'; const t=String(Number(Math.abs(v).toPrecision(3))); return '≈ '+(v<0?'−':'')+t.replace('.',','); };
+let E={};
+
+function curvePath(p){ // courbe tracée de -XMAX jusqu'à -XMAX+2*XMAX*p
+  let d=''; const N=140, xe=-XMAX+2*XMAX*p;
+  for(let i=0;i<=N;i++){ const q=i/N, x=-XMAX+2*XMAX*q;
+    if(x>xe+1e-9) break;
+    d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(f(x)).toFixed(1); }
+  return d;
+}
+
+VM.run({
+  title:'Nombre dérivé', level:'1re spé', hint:'✋ glisse le point A sur la courbe',
+  formula:`<span style="color:var(--good)">f′(a)</span><span class="eq">=</span><span style="color:var(--muted)">lim<sub>h → 0</sub></span>${VM.frac('f(a+h) − f(a)','h','var(--c2)')}<span class="eq">=</span><span id="fprime" class="mono" style="color:var(--good)">f′(a) = …</span>`,
+  base:{axes:0,grad:0,curve:0,a:-2.1,h:1.5,ptA:0,lblA:0,ptM:0,panel:0,sec:0,tri:0,slope:0,tan:0,formula:0,handles:0},
+  steps:[
+    {caption:'Repère, axes gradués, courbe de f.',   state:{axes:1,grad:1,curve:1}, tween:3000, dur:5600},
+    {caption:'Un point A d’abscisse a, fixé.',       state:{a:-1.2,ptA:1,lblA:1}, tween:1600, dur:3800},
+    {caption:'Un point M d’abscisse a + h.',         state:{h:0.9,ptM:1,panel:1}, tween:1600, dur:4000},
+    {caption:'La sécante (AM), le triangle h, Δy.',  state:{sec:1,tri:1,slope:1}, dur:4600},
+    {caption:'h diminue : M glisse vers A.',         state:{h:0.14}, tween:3400, dur:5800},
+    {caption:'h tend vers 0 : la tangente !',        state:{h:0.015,sec:0,tan:1,formula:1}, tween:2600, dur:5200},
+    {caption:'À toi : glisse A sur la courbe.',      state:{a:0.7,handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const clip=el(c.svg,'clipPath',{id:'plotclip'});
+    el(clip,'rect',{x:PLOT.x0,y:PLOT.y0,width:PLOT.x1-PLOT.x0,height:PLOT.y1-PLOT.y0});
+    // --- grille et axes ---
+    const Lg=layer('grid'), La=layer('axes');
+    E.grid=[];
+    [-2,-1,1,2,3].forEach(k=>E.grid.push(el(Lg,'line',{class:'nss',x1:X(k),y1:PLOT.y0,x2:X(k),y2:PLOT.y1,stroke:col.line,'stroke-width':1})));
+    [-1,1,2,3].forEach(k=>E.grid.push(el(Lg,'line',{class:'nss',x1:PLOT.x0,y1:Y(k),x2:PLOT.x1,y2:Y(k),stroke:col.line,'stroke-width':1})));
+    E.axX=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.axY=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.arrX=el(La,'polygon',{fill:col.ink}); E.arrY=el(La,'polygon',{fill:col.ink});
+    E.ticks=[]; E.tkLbl=[];
+    [-2,-1,1,2,3].forEach(k=>{ const x=X(k);
+      E.ticks.push(el(La,'line',{class:'nss',x1:x,y1:O.y-6,x2:x,y2:O.y+6,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(La,'text',{x:x,y:O.y+22,'text-anchor':'middle','font-size':12.5,fill:col.muted}); t.textContent=k; E.tkLbl.push(t); });
+    [-1,1,2,3].forEach(k=>{ const y=Y(k);
+      E.ticks.push(el(La,'line',{class:'nss',x1:O.x-6,y1:y,x2:O.x+6,y2:y,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(La,'text',{x:O.x-10,y:y+4.5,'text-anchor':'end','font-size':12.5,fill:col.muted}); t.textContent=k; E.tkLbl.push(t); });
+    const o=el(La,'text',{x:O.x-10,y:O.y+22,'text-anchor':'end','font-size':13,fill:col.muted}); o.textContent='O'; E.tkLbl.push(o);
+    const lx=el(La,'text',{x:PLOT.x1+12,y:O.y+6,'font-size':16,fill:col.muted,'font-style':'italic'}); lx.textContent='x'; E.tkLbl.push(lx);
+    const ly=el(La,'text',{x:O.x+10,y:PLOT.y0-8,'font-size':16,fill:col.muted,'font-style':'italic'}); ly.textContent='y'; E.tkLbl.push(ly);
+    // --- courbe, sécante, tangente (limités à la zone de tracé) ---
+    const Lc=el(layer('curves'),'g',{'clip-path':'url(#plotclip)'});
+    E.curve=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.sec=el(Lc,'line',{class:'nss',stroke:col.c2,'stroke-width':3,'stroke-linecap':'round'});
+    E.tan=el(Lc,'line',{class:'nss',stroke:col.good,'stroke-width':3.5,'stroke-linecap':'round'});
+    // --- étiquettes ---
+    const Ll=layer('labels');
+    E.curveLbl=el(Ll,'text',{x:56,y:88,'font-size':19,'font-weight':600,fill:col.c1,opacity:0});
+    E.curveLbl.textContent='f(x) = 0,3x³ − x + 1';
+    E.tanLbl=el(Ll,'text',{x:612,y:100,'text-anchor':'end','font-size':16,'font-style':'italic',fill:col.good,opacity:0});
+    E.tanLbl.textContent='tangente en A';
+    // --- triangle h / Δy et coefficient directeur de la sécante ---
+    const Lt=layer('tri');
+    E.legH=el(Lt,'line',{class:'nss',stroke:col.c3,'stroke-width':2.5,'stroke-dasharray':'6 5'});
+    E.legY=el(Lt,'line',{class:'nss',stroke:col.c4,'stroke-width':2.5,'stroke-dasharray':'6 5'});
+    E.ra=el(Lt,'path',{class:'nss',fill:'none',stroke:col.muted,'stroke-width':2});
+    E.hTxt=el(Lt,'text',{'text-anchor':'middle','font-size':17,'font-weight':600,fill:col.c3}); E.hTxt.textContent='h';
+    E.dyTxt=el(Lt,'text',{'text-anchor':'start','font-size':17,'font-weight':600,fill:col.c4}); E.dyTxt.textContent='Δy';
+    E.axA=el(Lt,'text',{'text-anchor':'middle','font-size':14.5,'font-style':'italic',fill:col.acc}); E.axA.textContent='a';
+    E.axM=el(Lt,'text',{'text-anchor':'middle','font-size':14.5,'font-style':'italic',fill:col.c2}); E.axM.textContent='a+h';
+    E.slopeTxt=el(Lt,'text',{'text-anchor':'middle','font-size':17,'font-weight':600,fill:col.c2,class:'mono'});
+    // --- points A (déplaçable) et M ---
+    const Lp=layer('points');
+    E.M=el(Lp,'g',{opacity:0});
+    E.Mdot=el(E.M,'circle',{r:6,fill:col.c2,'pointer-events':'none'});
+    E.Mlbl=el(E.M,'text',{fill:col.c2,'font-size':21,'font-weight':700,'text-anchor':'middle','pointer-events':'none'});
+    E.Mlbl.textContent='M';
+    E.A=el(Lp,'g',{opacity:0});
+    E.Ahalo=el(E.A,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.Adot=el(E.A,'circle',{r:6.5,fill:col.acc,'pointer-events':'none'});
+    E.Albl=el(E.A,'text',{fill:col.acc,'font-size':22,'font-weight':700,'text-anchor':'middle','pointer-events':'none'});
+    E.Albl.textContent='A';
+    c.drag(E.Ahalo,p=>{ c.state.a=Math.round(c.clamp((p.x-O.x)/U,-2.3,2.3)*10)/10; /* a au dixième : f′(a) = 0,9a² − 1 exact */ },()=>{ c.stop('a'); });
+    // --- panneau de valeurs ---
+    const Lb=layer('panel');
+    E.panelG=el(Lb,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:96,width:280,height:290,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const ti=el(E.panelG,'text',{x:820,y:130,'text-anchor':'middle','font-size':15,fill:col.muted}); ti.textContent='Valeurs en direct';
+    const mkRow=(y,label,cc)=>{
+      const l=el(E.panelG,'text',{x:704,y:y,'font-size':21,'font-weight':700,fill:col[cc]}); l.textContent=label;
+      return el(E.panelG,'text',{x:936,y:y,'text-anchor':'end','font-size':20,class:'mono',fill:col[cc]});
+    };
+    E.vA=mkRow(172,'a','acc');
+    E.vH=mkRow(218,'h','c3');
+    E.vDy=mkRow(264,'Δy','c4');
+    E.vM=mkRow(310,'m = Δy/h','c2');
+    E.fpRow=el(E.panelG,'g');
+    const fl=el(E.fpRow,'text',{x:704,y:356,'font-size':21,'font-weight':700,fill:col.good}); fl.textContent='f′(a)';
+    E.vFp=el(E.fpRow,'text',{x:936,y:356,'text-anchor':'end','font-size':20,class:'mono',fill:col.good});
+    [195,241,287,333].forEach(y=>el(E.panelG,'line',{x1:704,y1:y,x2:936,y2:y,stroke:col.line,'stroke-width':1}));
+    E.fprime=document.getElementById('fprime');
+  },
+  render(c,s,t){
+    const {set,line,clamp}=c;
+    const a=clamp(s.a,-2.3,2.3);
+    const h=Math.abs(s.h)<1e-6?1e-6:s.h;
+    const fa=f(a), fah=f(a+h), dy=fah-fa, m=dy/h, d=df(a);
+    const A={x:X(a),y:Y(fa)}, M={x:X(a+h),y:Y(fah)}, H={x:X(a+h),y:Y(fa)};
+    // repère
+    line(E.axX,{x:PLOT.x0,y:O.y},{x:PLOT.x1,y:O.y}); set(E.axX,{opacity:s.axes});
+    line(E.axY,{x:O.x,y:PLOT.y1},{x:O.x,y:PLOT.y0}); set(E.axY,{opacity:s.axes});
+    set(E.arrX,{points:`${PLOT.x1-11},${O.y-5} ${PLOT.x1+9},${O.y} ${PLOT.x1-11},${O.y+5}`,opacity:s.axes});
+    set(E.arrY,{points:`${O.x-5},${PLOT.y0+11} ${O.x},${PLOT.y0-9} ${O.x+5},${PLOT.y0+11}`,opacity:s.axes});
+    E.grid.forEach(g=>set(g,{opacity:.22*s.grad}));
+    E.ticks.forEach(tk=>set(tk,{opacity:s.grad}));
+    E.tkLbl.forEach(tt=>set(tt,{opacity:s.grad}));
+    // courbe
+    set(E.curve,{d:curvePath(s.curve),opacity:Math.min(1,s.curve*1.15)});
+    set(E.curveLbl,{opacity:s.curve});
+    // sécante (AM) prolongée
+    const dx=M.x-A.x, dyp=M.y-A.y, L=Math.hypot(dx,dyp)||1, ux=dx/L, uy=dyp/L;
+    line(E.sec,{x:A.x-ux*520,y:A.y-uy*520},{x:M.x+ux*520,y:M.y+uy*520});
+    set(E.sec,{opacity:s.sec});
+    // tangente en A, de pente f'(a)
+    const tl=Math.hypot(1,d), tux=1/tl, tuy=-d/tl;
+    line(E.tan,{x:A.x-tux*620,y:A.y-tuy*620},{x:A.x+tux*620,y:A.y+tuy*620});
+    set(E.tan,{opacity:s.tan});
+    set(E.tanLbl,{y:clamp(Y(fa+d*(2.8-a)),PLOT.y0+18,PLOT.y1-14),opacity:s.tan});
+    // triangle h / Δy (disparaît quand la sécante est devenue tangente)
+    const triOp=s.tri*(1-s.tan);
+    line(E.legH,A,H); line(E.legY,H,M);
+    set(E.legH,{opacity:triOp}); set(E.legY,{opacity:triOp});
+    const q=9, sp=fah>fa?-1:1;
+    set(E.ra,{d:`M${H.x} ${H.y}L${H.x-q} ${H.y}L${H.x-q} ${H.y+q*sp}L${H.x} ${H.y+q*sp}`,opacity:triOp});
+    set(E.hTxt,{x:(A.x+H.x)/2,y:(A.y+H.y)/2+20,opacity:triOp});
+    set(E.dyTxt,{x:H.x+10,y:(H.y+M.y)/2+6,opacity:triOp});
+    set(E.axA,{x:A.x,y:O.y+20,opacity:triOp});
+    set(E.axM,{x:M.x,y:O.y+20,opacity:triOp});
+    // étiquette de pente au-dessus de la sécante (h > 0, donc ux > 0)
+    set(E.slopeTxt,{x:(A.x+M.x)/2+uy*26,y:(A.y+M.y)/2-ux*26,opacity:s.slope*(1-s.tan)});
+    E.slopeTxt.textContent='Δy/h '+fapx(m);
+    // points
+    set(E.M,{opacity:s.ptM*(1-s.tan)});
+    set(E.Mdot,{cx:M.x,cy:M.y});
+    set(E.Mlbl,{x:M.x+ux*26,y:M.y+uy*26-8});
+    set(E.A,{opacity:s.ptA});
+    set(E.Adot,{cx:A.x,cy:A.y});
+    set(E.Ahalo,{cx:A.x,cy:A.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.Ahalo.style.pointerEvents=s.handles>.5?'auto':'none';
+    set(E.Albl,{x:A.x-ux*28,y:A.y-uy*28-10,opacity:s.lblA});
+    // panneau et formule : valeurs en direct
+    set(E.panelG,{opacity:s.panel,transform:`translate(${(1-s.panel)*30},0)`});
+    set(E.fpRow,{opacity:s.tan});
+    E.vA.textContent=fx(a);
+    E.vH.textContent=fx(h);
+    E.vDy.textContent=fapx(dy);
+    E.vM.textContent=fapx(m);
+    E.vFp.textContent=fx(d);
+    if(E.fprime) E.fprime.textContent=fx(d);
+  }
+});
+</script>
+</body>
+</html>

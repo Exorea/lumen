@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Flat, Gouraud and Phong shading</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Flat, Gouraud and Phong shading (Level 5).
+   Three spheres side by side (centres x = 170, 500, 830, y = 280, radius 130), the SAME
+   low-poly lat/long mesh (12 x 8, split in triangles), the SAME directional light, orthographic
+   view along -z (screen = (cx + R*dx, cy - R*dy), depth = z). Back faces (normal z <= 0) are
+   never drawn, so only the front triangles are instantiated.
+   ONE light direction L (world space) is computed once per frame from the light angle θ and used
+   for all three spheres, with the same view direction V = (0, 0, 1):
+     L = normalize(cos θ, -sin θ, 0.6)   (θ read on the small light ring at top right)
+     R = 2(N·L)N - L,  I = base*(k_a + k_d*max(0,N·L)) + k_s*max(0,R·V)^32,  base = --c4, n = 32.
+   - flat  : one normal per face,  colour = lighting(face normal).
+   - Gouraud: lighting computed at the mesh VERTICES, colours interpolated barycentrically
+     across each triangle (emulated by subdividing every triangle into a 4x4 grid of
+     sub-triangles, each painted with the interpolated vertex colour).
+   - Phong : normals interpolated barycentrically and renormalised per sub-triangle,
+     lighting recomputed there ("per pixel").
+   Last step: drag the light handle on its small ring (top right); all three spheres relight live. */
+const V=VM.v3;
+const NLON=12, NLAT=8, S=4, R=130;          // mesh: 12x8 lat/long, sub-grid 4x4
+const CX=[170,500,830], CY=280;              // sphere centres (screen)
+const LC={x:908,y:88}, LR=44, LZ=0.6;        // light control ring (top right), light z
+const SPEC=32;                               // specular exponent n
+const BASE=[124,196,255];                    // --c4 rgb(124,196,255)
+
+/* ---------- mesh geometry (shared by the three spheres, precomputed once) ---------- */
+const verts=[];                              // unit directions on the sphere
+for(let i=0;i<=NLAT;i++){ const la=-Math.PI/2+Math.PI*i/NLAT;
+  for(let j=0;j<NLON;j++){ const lo=2*Math.PI*j/NLON;
+    verts.push({d:{x:Math.cos(la)*Math.cos(lo), y:Math.sin(la), z:Math.cos(la)*Math.sin(lo)}});
+  }
+}
+const vid=(i,j)=>i*NLON+((j%NLON)+NLON)%NLON;
+const triIdx=[];                             // vertex-index triangles
+for(let i=0;i<NLAT;i++) for(let j=0;j<NLON;j++){
+  if(i===0) triIdx.push([vid(0,j), vid(1,j+1), vid(1,j)]);
+  else if(i===NLAT-1) triIdx.push([vid(NLAT-1,j), vid(NLAT,j), vid(NLAT,j+1)]);
+  else { triIdx.push([vid(i,j), vid(i,j+1), vid(i+1,j+1)]);
+         triIdx.push([vid(i,j), vid(i+1,j+1), vid(i+1,j)]); }
+}
+const tris=triIdx.map(t=>{                   // face normal (outward), centroid dir, local screen pts
+  const A=verts[t[0]].d, B=verts[t[1]].d, C=verts[t[2]].d;
+  let n=V.norm(V.cross(V.sub(B,A), V.sub(C,A)));
+  const cdir=V.norm(V.add(V.add(A,B), C));
+  if(V.dot(n,cdir)<0) n=V.mul(n,-1);
+  const pts=[A,B,C].map(d=>[R*d.x, -R*d.y]); // local screen coords (y down)
+  return {a:t[0], b:t[1], c:t[2], n, cdir, vis:n.z>0.03, pts, cy:(pts[0][1]+pts[1][1]+pts[2][1])/3};
+});
+const edgeMap=new Map();                     // unique mesh edges (for the wireframe)
+for(const t of tris){ const idx=[t.a,t.b,t.c];
+  for(let k=0;k<3;k++){
+    const a=idx[k], b=idx[(k+1)%3], key=a<b?a+'_'+b:b+'_'+a;
+    if(!edgeMap.has(key)) edgeMap.set(key,{a, b, front:(verts[a].d.z+verts[b].d.z)/2>0.03});
+  }
+}
+/* subdivide one visible triangle into an S x S grid of sub-triangles (barycentric) */
+function buildSubs(t){
+  const A=verts[t.a].d, B=verts[t.b].d, C=verts[t.c].d;
+  const gp=[];
+  for(let u=0;u<=S;u++){ gp[u]=[];
+    for(let v=0;v<=S-u;v++){ const w=S-u-v;
+      const pd=V.norm({x:(w*A.x+u*B.x+v*C.x)/S, y:(w*A.y+u*B.y+v*C.y)/S, z:(w*A.z+u*B.z+v*C.z)/S});
+      gp[u][v]={pd, lA:w/S, lB:u/S, lC:v/S};
+    }
+  }
+  const scr=g=>[R*g.pd.x, -R*g.pd.y];
+  const mk=(g1,g2,g3)=>{
+    const lA=(g1.lA+g2.lA+g3.lA)/3, lB=(g1.lB+g2.lB+g3.lB)/3, lC=(g1.lC+g2.lC+g3.lC)/3;
+    const pd=V.norm({x:(g1.pd.x+g2.pd.x+g3.pd.x)/3, y:(g1.pd.y+g2.pd.y+g3.pd.y)/3, z:(g1.pd.z+g2.pd.z+g3.pd.z)/3});
+    const n=V.norm({x:lA*A.x+lB*B.x+lC*C.x, y:lA*A.y+lB*B.y+lC*C.y, z:lA*A.z+lB*B.z+lC*C.z});
+    return {iA:t.a, iB:t.b, iC:t.c, lA, lB, lC, pd, n, pts:[scr(g1), scr(g2), scr(g3)]};
+  };
+  const out=[];
+  for(let u=0;u<S;u++) for(let v=0;v<S-u;v++){
+    out.push(mk(gp[u+1][v], gp[u][v+1], gp[u][v]));
+    if(u+v<=S-2) out.push(mk(gp[u+1][v+1], gp[u][v+1], gp[u+1][v]));
+  }
+  return out;
+}
+const visTris=tris.filter(t=>t.vis).sort((a,b)=>a.cy-b.cy);       // top-to-bottom reveal order
+const subGeom=[];
+for(const t of visTris) for(const s of buildSubs(t)) subGeom.push(s);
+subGeom.sort((a,b)=>(a.pts[0][1]+a.pts[1][1]+a.pts[2][1]) - (b.pts[0][1]+b.pts[1][1]+b.pts[2][1]));
+
+/* ---------- lighting with the shared directional light L, viewer V = (0,0,1) ---------- */
+function shadeRGB(n, L){
+  const ndl=n.x*L.x+n.y*L.y+n.z*L.z;
+  const diff=ndl>0?ndl:0;
+  const rz=2*ndl*n.z-L.z;                       // R·V with V = (0,0,1)
+  const sp=rz>0?Math.pow(rz,SPEC):0;
+  const k=0.16+0.84*diff, add=0.95*sp;
+  return {c:[Math.min(255,Math.round(BASE[0]*k+255*add)),
+             Math.min(255,Math.round(BASE[1]*k+255*add)),
+             Math.min(255,Math.round(BASE[2]*k+255*add))], i:diff+sp};
+}
+const rgb=c=>'rgb('+c[0]+','+c[1]+','+c[2]+')';
+
+let E={};
+VM.run({
+  title:'Flat, Gouraud and Phong shading', level:'Level 5', hint:'✋ drag the light',
+  formula:`<span style="color:var(--c1);font-weight:700">flat</span><span class="eq">:</span><span>1 normal per face</span>
+    <span class="eq" style="margin:0 12px">·</span>
+    <span style="color:var(--c2);font-weight:700">Gouraud</span><span class="eq">:</span><span>interpolate <span style="color:var(--c4)">colours</span></span>
+    <span class="eq" style="margin:0 12px">·</span>
+    <span style="color:var(--accent);font-weight:700">Phong</span><span class="eq">:</span><span>interpolate <span style="color:var(--accent);font-style:italic">normals</span></span>
+    <span id="lv" style="display:none">0</span>`,
+  base:{wire:0, light:0, flat:0, gouraud:0, phong:0, formula:0, handles:0, lightA:-0.9},
+  steps:[
+    {caption:'The same mesh, three times.',        state:{wire:1}},
+    {caption:'Flat shading: one normal per face.', state:{light:1, flat:1}},
+    {caption:'Gouraud: lighting at the vertices.', state:{gouraud:1}},
+    {caption:'Phong: lighting at every pixel.',    state:{phong:1, formula:1}},
+    {caption:'Gouraud jumps, Phong glides.',       state:{lightA:2.6}, tween:3400, dur:7200},
+    {caption:'Drag the light around.',             state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const Ld=layer('disc'), Lwb=layer('wireback'), Lf=layer('fill'), Lwf=layer('wirefront'),
+          Lm=layer('mark'), Llt=layer('light'), Llab=layer('labels'), Lh=layer('handles');
+    const abs=(pts,cx)=>pts.map(p=>(cx+p[0]).toFixed(1)+','+(CY+p[1]).toFixed(1)).join(' ');
+    // sphere discs + silhouettes
+    E.disc=[]; E.sil=[];
+    for(let k=0;k<3;k++){
+      E.disc.push(el(Ld,'circle',{cx:CX[k],cy:CY,r:R,fill:col.panel,opacity:0}));
+      E.sil.push(el(Ld,'circle',{cx:CX[k],cy:CY,r:R,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:0}));
+    }
+    // wireframe edges (static geometry, opacity on the group)
+    E.wireB=[]; E.wireF=[];
+    for(let k=0;k<3;k++){ E.wireB.push(el(Lwb,'g',{opacity:0})); E.wireF.push(el(Lwf,'g',{opacity:0})); }
+    for(const e of edgeMap.values()){
+      const A=verts[e.a].d, B=verts[e.b].d;
+      for(let k=0;k<3;k++){
+        el(e.front?E.wireF[k]:E.wireB[k],'line',{
+          x1:CX[k]+R*A.x, y1:CY-R*A.y, x2:CX[k]+R*B.x, y2:CY-R*B.y,
+          stroke:col.ink,'stroke-width':1,'stroke-linecap':'round'});
+      }
+    }
+    // flat sphere: one polygon per front-facing base triangle
+    E.flat=visTris.map(t=>({el:el(Lf,'polygon',{points:abs(t.pts,CX[0]),'stroke-width':1,'stroke-linejoin':'round',opacity:0}), t}));
+    // Gouraud + Phong spheres: sub-triangle polygons (same geometry, two element sets)
+    E.subs=[[],[]];
+    for(const s of subGeom) for(let k=0;k<2;k++)
+      E.subs[k].push({el:el(Lf,'polygon',{points:abs(s.pts,CX[k+1]),'stroke-width':0.6,'stroke-linejoin':'round',opacity:0}), s});
+    // markers: flat -> highlighted face + its normal arrow; Gouraud -> vertex dots + ring at brightest vertex; Phong -> dot at brightest sub-triangle
+    E.hlFace=el(Lm,'polygon',{fill:'none',stroke:col.acc,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0});
+    E.nArr=el(Lm,'g',{opacity:0});
+    E.nArrL=el(E.nArr,'line',{stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.nArrH=el(E.nArr,'polygon',{fill:col.acc});
+    E.nArrT=el(E.nArr,'text',{fill:col.acc,'font-size':17,'font-style':'italic','font-weight':700,'text-anchor':'middle'}); E.nArrT.textContent='n';
+    E.vdotG=el(Lm,'g',{opacity:0});
+    for(const v of verts) if(v.d.z>0.03)
+      el(E.vdotG,'circle',{cx:CX[1]+R*v.d.x, cy:CY-R*v.d.y, r:2.6, fill:col.acc});
+    E.vRing=el(Lm,'circle',{r:9, fill:'none',stroke:col.ink,'stroke-width':2.5,opacity:0});
+    E.pDot=el(Lm,'circle',{r:6, fill:col.ink, stroke:col.acc,'stroke-width':2, opacity:0});
+    // light direction arrow above each sphere
+    E.arr=[];
+    for(let k=0;k<3;k++){
+      const g=el(Llt,'g',{opacity:0});
+      const l=el(g,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:col.c3});
+      const t=el(g,'text',{fill:col.c3,'font-size':16,'font-style':'italic','font-weight':700,'text-anchor':'middle'});
+      t.textContent='L';
+      E.arr.push({g,l,h,t});
+    }
+    // light control: small ring at top right with the draggable handle on it
+    E.cRing=el(Llt,'circle',{cx:LC.x,cy:LC.y,r:LR,fill:'none',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'4 7',opacity:0});
+    E.cLab=el(Llt,'text',{x:LC.x,y:LC.y-LR-14,'text-anchor':'middle','font-size':16,fill:col.muted,opacity:0}); E.cLab.textContent='light';
+    E.lDot=el(Llt,'circle',{r:8,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.halo=el(Lh,'circle',{r:16,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2.5,opacity:0});
+    c.drag(E.halo,p=>{ c.state.lightA=Math.atan2(p.y-LC.y, p.x-LC.x); c.stop('lightA'); });
+    // labels under each sphere
+    E.lab=[['flat','per face',col.c1],['Gouraud','per vertex',col.c2],['Phong','per pixel',col.acc]].map(([n,sub,cc],k)=>{
+      const g=el(Llab,'g',{opacity:0});
+      const t=el(g,'text',{x:CX[k],y:445,'text-anchor':'middle','font-size':19,'font-weight':700,fill:cc}); t.textContent=n;
+      const t2=el(g,'text',{x:CX[k],y:468,'text-anchor':'middle','font-size':16,fill:col.muted}); t2.textContent=sub;
+      return g;
+    });
+    E.lv=document.getElementById('lv');
+  },
+  render(c,s,t){
+    const {set,col}=c, V=c.v3;
+    const paint=(el,f,op)=>{ if(el._f!==f||el._o!==op){ set(el,{fill:f,stroke:f,opacity:op}); el._f=f; el._o=op; } };
+    const hide=(el)=>{ if(el._o!==0){ set(el,{opacity:0}); el._o=0; } };
+    /* ---- ONE light direction for all three spheres, V = (0,0,1) ---- */
+    const a=s.lightA;
+    const L=V.norm({x:Math.cos(a), y:-Math.sin(a), z:LZ});
+    const hx=LC.x+LR*Math.cos(a), hy=LC.y+LR*Math.sin(a);
+    set(E.cRing,{opacity:s.handles*0.8});
+    set(E.cLab,{opacity:s.handles});
+    set(E.lDot,{cx:hx,cy:hy,opacity:s.handles});
+    set(E.halo,{cx:hx,cy:hy,opacity:s.handles,'fill-opacity':s.handles*(0.16+0.08*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // small L arrow above each sphere (2D projection of L)
+    const l2=Math.hypot(L.x,L.y)||1, ux=L.x/l2, uy=-L.y/l2;
+    for(let k=0;k<3;k++){
+      const bx=CX[k], by=CY-R-34, tx=bx+ux*28, ty=by+uy*28, A=E.arr[k];
+      set(A.l,{x1:bx,y1:by,x2:tx-ux*9,y2:ty-uy*9});
+      set(A.h,{points:`${tx},${ty} ${tx-ux*13-uy*5.5},${ty-uy*13+ux*5.5} ${tx-ux*13+uy*5.5},${ty-uy*13-ux*5.5}`});
+      set(A.t,{x:bx, y:by+18});
+      set(A.g,{opacity:s.light*0.9});
+    }
+    /* ---- discs, wireframe (full in step 0, faded to 0.15 afterwards), labels ---- */
+    const fm=Math.max(s.flat,s.gouraud,s.phong);
+    const wop=s.wire*(0.15+0.85*(1-fm));
+    for(let k=0;k<3;k++){
+      set(E.disc[k],{opacity:0.5*s.wire});
+      set(E.sil[k],{opacity:0.9*s.wire});
+      set(E.wireB[k],{opacity:0.08*s.wire});
+      set(E.wireF[k],{opacity:wop});
+    }
+    set(E.lab[0],{opacity:s.flat}); set(E.lab[1],{opacity:s.gouraud}); set(E.lab[2],{opacity:s.phong});
+    set(E.vdotG,{opacity:0.85*s.gouraud});
+    /* ---- flat sphere: one colour per face ---- */
+    const Nf=E.flat.length; let bestF=-1, bestFI=-1;
+    E.flat.forEach((o,i)=>{
+      const op=c.clamp(s.flat*(Nf+8)-i,0,1);
+      if(op<=0){ hide(o.el); return; }
+      const sh=shadeRGB(o.t.n,L);
+      paint(o.el, rgb(sh.c), op);
+      if(sh.i>bestFI){ bestFI=sh.i; bestF=i; }
+    });
+    if(bestF>=0 && s.flat>0){
+      const ft=E.flat[bestF].t, abs2=(pts)=>pts.map(p=>(CX[0]+p[0]).toFixed(1)+','+(CY+p[1]).toFixed(1)).join(' ');
+      set(E.hlFace,{points:abs2(ft.pts),opacity:s.flat});
+      const bx=CX[0]+R*ft.cdir.x, by=CY-R*ft.cdir.y, nx=ft.n.x*34, ny=-ft.n.y*34;
+      set(E.nArrL,{x1:bx,y1:by,x2:bx+nx*0.78,y2:by+ny*0.78});
+      set(E.nArrH,{points:`${bx+nx},${by+ny} ${bx+nx*0.68-ny*0.13},${by+ny*0.68+nx*0.13} ${bx+nx*0.68+ny*0.13},${by+ny*0.68-nx*0.13}`});
+      set(E.nArrT,{x:bx-ft.n.x*15, y:by+ft.n.y*15+6});
+      set(E.nArr,{opacity:s.flat});
+    } else { set(E.hlFace,{opacity:0}); set(E.nArr,{opacity:0}); }
+    /* ---- Gouraud sphere: lighting at vertices, colours interpolated ---- */
+    const Ic=verts.map(v=>shadeRGB(v.d,L));
+    let bestV=-1, bestVI=-1;
+    verts.forEach((v,i)=>{ if(v.d.z>0.03 && Ic[i].i>bestVI){ bestVI=Ic[i].i; bestV=i; } });
+    const Ng=E.subs[0].length;
+    E.subs[0].forEach((o,i)=>{
+      const op=c.clamp(s.gouraud*(Ng+8)-i,0,1);
+      if(op<=0){ hide(o.el); return; }
+      const q=o.s, A=Ic[q.iA].c, B=Ic[q.iB].c, C=Ic[q.iC].c;
+      const cc=[Math.round(q.lA*A[0]+q.lB*B[0]+q.lC*C[0]),
+                Math.round(q.lA*A[1]+q.lB*B[1]+q.lC*C[1]),
+                Math.round(q.lA*A[2]+q.lB*B[2]+q.lC*C[2])];
+      paint(o.el, rgb(cc), op);
+    });
+    if(bestV>=0){ const d=verts[bestV].d;
+      set(E.vRing,{cx:CX[1]+R*d.x, cy:CY-R*d.y, opacity:s.gouraud});
+    } else set(E.vRing,{opacity:0});
+    /* ---- Phong sphere: normals interpolated + renormalised, lighting per sub-triangle ---- */
+    const Np=E.subs[1].length; let bestP=-1, bestPI=-1;
+    E.subs[1].forEach((o,i)=>{
+      const op=c.clamp(s.phong*(Np+8)-i,0,1);
+      if(op<=0){ hide(o.el); return; }
+      const sh=shadeRGB(o.s.n,L);
+      paint(o.el, rgb(sh.c), op);
+      if(sh.i>bestPI){ bestPI=sh.i; bestP=i; }
+    });
+    if(bestP>=0){ const pd=E.subs[1][bestP].s.pd;
+      set(E.pDot,{cx:CX[2]+R*pd.x, cy:CY-R*pd.y, opacity:s.phong});
+    } else set(E.pDot,{opacity:0});
+    /* ---- live value in the formula ---- */
+    if(E.lv){ let d=a*180/Math.PI; d=((d%360)+360)%360; if(d>180)d-=360; E.lv.textContent=Math.round(d); }
+  }
+});
+</script>
+</body>
+</html>

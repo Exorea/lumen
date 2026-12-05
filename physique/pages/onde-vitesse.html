@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Ondes périodiques</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Ondes périodiques sur une corde (1re spé). y(x,t) = A·sin(2π(x/λ − f·t)), A = 0,20 m.
+   La célérité v = λ·f ne dépend que du milieu, pas de la source : dernière étape, on règle
+   v (milieu) et f (source) et λ = v/f est recalculée. Exemple : λ = 1,2 m, f = 2,0 Hz → v = 2,4 m/s. */
+const X0=40, X1=960, Y0=270, AMP=55;   // corde en px (schéma, pas à l'échelle) et amplitude dessinée
+const PX=150;                          // échelle horizontale (px/m) ; λ_px plafonné pour garder 2 crêtes à l'écran
+
+VM.run({
+  title:'Ondes périodiques', level:'1re spé',
+  base:{v:2.4, f:2.0, wave:0, draw:0, lam:0, chrono:0, calc:0, comp:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs v et f',
+  formula:'<span><span style="color:var(--c4);font-weight:700">v</span><span class="eq"> = </span>'
+    +'<span style="color:var(--c3);font-weight:700">λ</span><span class="eq"> · </span>'
+    +'<span style="color:var(--c1);font-weight:700">f</span><span class="eq"> = </span>'
+    +'<span id="fv" style="color:var(--c4);font-weight:700">2,4\u00A0m·s⁻¹</span></span>',
+  steps:[
+    {caption:'L’onde avance, sans se déformer.', state:{wave:1, draw:1}, tween:2200, dur:5600},
+    {caption:'λ se mesure de crête à crête.', state:{lam:1}, dur:5600},
+    {caption:'Un point oscille : T = 0,50\u00A0s.', state:{chrono:1}, dur:6000},
+    {caption:'v = λ·f = 2,4\u00A0m·s⁻¹.', state:{calc:1, formula:1}, dur:6000},
+    {caption:'Comparaison : son, lumière.', state:{comp:1}, dur:6000},
+    {caption:'À toi : règle v et f.', state:{handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ink=c.col.ink, ln=c.col.line;
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'start'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    const defs=c.el(c.svg,'defs');
+    const cp=c.el(defs,'clipPath',{id:'wclip'}); this.wclip=c.el(cp,'rect',{x:X0,y:200,width:0,height:140});
+
+    /* ---------- bandeau haut gauche : équation ---------- */
+    const TOP=c.layer('top');
+    txt(TOP,48,42,'schéma, pas à l’échelle',mut,16);
+    txt(TOP,48,84,'y(x,t) = A·sin(2π(x/λ − f·t))',ink,22,null,700);
+    txt(TOP,48,114,'corde horizontale',mut,16);
+
+    /* ---------- axe, extrémités fixées, amplitude ---------- */
+    const AX=c.layer('axis');
+    c.el(AX,'line',{x1:X0,y1:Y0,x2:X1,y2:Y0,stroke:mut,'stroke-width':2,'stroke-dasharray':'5 9'});
+    c.el(AX,'rect',{x:33,y:263,width:13,height:14,rx:3,fill:ln});
+    c.el(AX,'rect',{x:954,y:263,width:13,height:14,rx:3,fill:ln});
+    this.ag=c.el(AX,'g',{opacity:0});
+    c.el(this.ag,'line',{x1:48,y1:Y0,x2:48,y2:224,stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(this.ag,'path',{fill:c.col.c2,d:'M48 215 L41 228 L55 228 Z'});
+    txt(this.ag,40,206,'A = 0,20\u00A0m',c.col.c2,16);
+
+    /* ---------- onde (tracé progressif par clip) ---------- */
+    const WV=c.layer('wave');
+    const WG=c.el(WV,'g',{'clip-path':'url(#wclip)'});
+    this.wave=c.el(WG,'path',{fill:'none',stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+
+    /* ---------- mesure de λ entre deux crêtes ---------- */
+    const LM=c.layer('lambda');
+    this.cd1=c.el(LM,'circle',{r:6,fill:c.col.c3,opacity:0});
+    this.cd2=c.el(LM,'circle',{r:6,fill:c.col.c3,opacity:0});
+    this.dv1=c.el(LM,'line',{stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'4 5',opacity:0});
+    this.dv2=c.el(LM,'line',{stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'4 5',opacity:0});
+    this.lL=c.el(LM,'line',{stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    this.lH1=c.el(LM,'path',{fill:c.col.c3,opacity:0});
+    this.lH2=c.el(LM,'path',{fill:c.col.c3,opacity:0});
+    this.lT=txt(LM,0,0,'',c.col.c3,18,'middle',700); c.set(this.lT,{opacity:0});
+
+    /* ---------- point suivi au chrono + oscillogramme y(t) ---------- */
+    const CH=c.layer('chrono');
+    this.pt=c.el(CH,'circle',{r:9,fill:'none',stroke:c.col.c1,'stroke-width':3.5,opacity:0});
+    const SC=this.sc=c.el(CH,'g',{opacity:0});
+    c.el(SC,'rect',{x:40,y:392,width:380,height:144,rx:12,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(SC,56,414,'un point de la corde : y(t)',mut,16);
+    c.el(SC,'line',{x1:60,y1:450,x2:384,y2:450,stroke:mut,'stroke-width':1.5});
+    c.el(SC,'path',{fill:mut,d:'M392 450 L381 445.5 L381 454.5 Z'});
+    txt(SC,396,456,'t',mut,16);
+    this.scp=c.el(SC,'path',{fill:'none',stroke:c.col.c1,'stroke-width':3,'stroke-linecap':'round'});
+    this.mx1=c.el(SC,'circle',{r:5,fill:c.col.c1,opacity:0});
+    this.mx2=c.el(SC,'circle',{r:5,fill:c.col.c1,opacity:0});
+    this.tL=c.el(SC,'line',{stroke:c.col.c1,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    this.tH1=c.el(SC,'path',{fill:c.col.c1,opacity:0});
+    this.tH2=c.el(SC,'path',{fill:c.col.c1,opacity:0});
+    this.tT=txt(SC,0,0,'',c.col.c1,16,'middle',700); c.set(this.tT,{opacity:0});
+
+    /* ---------- panneau de mesures (haut droite, décollé de la corde) ---------- */
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:32,width:280,height:164,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(PA,820,58,'mesures',mut,16,'middle');
+    this.rL=c.el(PA,'g',{opacity:0});
+    txt(this.rL,700,86,'λ, de crête à crête',c.col.c3,16);
+    this.vL=txt(this.rL,940,86,'',c.col.c3,19,'end',700);
+    this.rT=c.el(PA,'g',{opacity:0});
+    txt(this.rT,700,114,'T, une période',c.col.c1,16);
+    this.vT=txt(this.rT,940,114,'',c.col.c1,19,'end',700);
+    this.rF=c.el(PA,'g',{opacity:0});
+    txt(this.rF,700,142,'f = 1/T',c.col.c1,16);
+    this.vF=txt(this.rF,940,142,'',c.col.c1,19,'end',700);
+    this.rV=c.el(PA,'g',{opacity:0});
+    txt(this.rV,700,170,'v = λ·f',c.col.c4,16);
+    this.vV=txt(this.rV,940,170,'',c.col.c4,19,'end',700);
+
+    /* ---------- comparaison de célérités (bas centre), une ligne par valeur ---------- */
+    const CP=c.layer('comp');
+    this.cpG=c.el(CP,'g',{opacity:0});
+    c.el(this.cpG,'rect',{x:432,y:392,width:232,height:144,rx:12,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(this.cpG,548,414,'célérités',mut,16,'middle');
+    txt(this.cpG,448,444,'cette corde',c.col.c4,16,null,700);
+    this.cv1=txt(this.cpG,648,444,'',c.col.c4,16,'end',700);
+    txt(this.cpG,448,472,'son dans l’air',ink,16);
+    txt(this.cpG,648,472,'340\u00A0m·s⁻¹',c.col.c4,16,'end',700);
+    txt(this.cpG,448,500,'lumière',ink,16);
+    txt(this.cpG,648,500,'3,0×10⁸\u00A0m·s⁻¹',c.col.c4,16,'end',700);
+
+    /* ---------- curseurs v (milieu) et f (source) (bas droite) ---------- */
+    const SL=c.layer('sliders');
+    this.slG=c.el(SL,'g',{opacity:0});
+    c.el(this.slG,'rect',{x:676,y:392,width:284,height:144,rx:12,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(this.slG,692,416,'v (milieu) en m·s⁻¹',c.col.c4,16,'start',700);
+    this.svV=txt(this.slG,944,416,'',c.col.c4,16,'end',700);
+    c.el(this.slG,'line',{x1:764,y1:438,x2:928,y2:438,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillV=c.el(this.slG,'line',{x1:764,y1:438,x2:764,y2:438,stroke:c.col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    this.hV=c.el(this.slG,'circle',{cx:764,cy:438,r:10,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.hVfat=c.el(this.slG,'circle',{cx:764,cy:438,r:16,fill:c.col.c4,'fill-opacity':.18});
+    txt(this.slG,692,486,'f (source) en Hz',c.col.c1,16,'start',700);
+    this.svF=txt(this.slG,944,486,'',c.col.c1,16,'end',700);
+    c.el(this.slG,'line',{x1:764,y1:508,x2:928,y2:508,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillF=c.el(this.slG,'line',{x1:764,y1:508,x2:764,y2:508,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.hF=c.el(this.slG,'circle',{cx:764,cy:508,r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.hFfat=c.el(this.slG,'circle',{cx:764,cy:508,r:16,fill:c.col.c1,'fill-opacity':.18});
+
+    const mapV=p=>{c.stop('v'); c.state.v=Math.round(c.clamp(1+(p.x-764)/164*3,1,4)*10)/10;};
+    const mapF=p=>{c.stop('f'); c.state.f=Math.round(c.clamp(0.8+(p.x-764)/164*3.2,0.8,4)*10)/10;};
+    c.drag(this.hV,mapV); c.drag(this.hVfat,mapV);
+    c.drag(this.hF,mapF); c.drag(this.hFfat,mapF);
+
+    this.fFv=c.formula.querySelector('#fv');
+  },
+  render(c,s,t){
+    const f=Math.max(s.f,0.05), v=Math.max(s.v,0.05);
+    const lam=v/f, lamPx=Math.min(PX*lam,418);
+    const dl=lam<1?2:1;
+    const env=x=>c.smooth(X0,X0+55,x)*(1-c.smooth(X1-55,X1,x));
+    const wY=x=>Y0-AMP*env(x)*Math.sin(2*Math.PI*((x-X0)/lamPx-f*t));
+    /* onde progressive, translation vers la droite */
+    let d='M'+X0+' '+Y0;
+    for(let x=X0+4;x<=X1;x+=4) d+='L'+x+' '+wY(x).toFixed(1);
+    c.set(this.wave,{d:d,opacity:s.wave});
+    c.set(this.wclip,{width:(s.draw*(X1-X0)).toFixed(1)});
+    c.set(this.ag,{opacity:s.wave});
+    /* λ entre deux crêtes successives (même état), double flèche jaune */
+    let k=Math.round((300-X0)/lamPx-f*t-0.25);
+    let x1=X0+lamPx*(f*t+0.25+k);
+    while(x1<X0+70){k++;x1=X0+lamPx*(f*t+0.25+k);}
+    while(x1+lamPx>X1-55){k--;x1=X0+lamPx*(f*t+0.25+k);}
+    const x2=x1+lamPx, o=s.lam;
+    c.set(this.cd1,{cx:x1.toFixed(1),cy:wY(x1).toFixed(1),opacity:o});
+    c.set(this.cd2,{cx:x2.toFixed(1),cy:wY(x2).toFixed(1),opacity:o});
+    c.set(this.dv1,{x1:x1.toFixed(1),y1:(wY(x1)+9).toFixed(1),x2:x1.toFixed(1),y2:348,opacity:o*.7});
+    c.set(this.dv2,{x1:x2.toFixed(1),y1:(wY(x2)+9).toFixed(1),x2:x2.toFixed(1),y2:348,opacity:o*.7});
+    c.set(this.lL,{x1:x1.toFixed(1),y1:356,x2:x2.toFixed(1),y2:356,opacity:o});
+    this.lH1.setAttribute('d','M'+x1.toFixed(1)+' 356 L'+(x1+13).toFixed(1)+' 350.5 L'+(x1+13).toFixed(1)+' 361.5 Z');
+    this.lH2.setAttribute('d','M'+x2.toFixed(1)+' 356 L'+(x2-13).toFixed(1)+' 350.5 L'+(x2-13).toFixed(1)+' 361.5 Z');
+    c.set(this.lH1,{opacity:o}); c.set(this.lH2,{opacity:o});
+    this.lT.textContent='λ = '+VM.fmt(lam,dl)+'\u00A0m';
+    c.set(this.lT,{x:c.clamp((x1+x2)/2,90,910).toFixed(1),y:378,opacity:o});
+    /* point suivi et son y(t) ; T entre deux maxima */
+    c.set(this.pt,{cx:150,cy:wY(150).toFixed(1),opacity:s.chrono});
+    c.set(this.sc,{opacity:s.chrono});
+    const W=Math.max(2,2.5/f), t0=t-W;
+    let sd='M60 450';
+    for(let i=1;i<=80;i++){const tp=t0+W*i/80;
+      sd+='L'+(60+320*i/80).toFixed(1)+' '+(450-22*Math.sin(2*Math.PI*((150-X0)/lamPx-f*tp))).toFixed(1);}
+    c.set(this.scp,{d:sd});
+    const bp=(150-X0)/lamPx-0.25, kLo=Math.ceil(f*(bp-t)), kHi=Math.floor(f*(bp-t+W));
+    if(kHi>=kLo+1){
+      const ta=60+320*((bp-kHi)/f-t0)/W, tb=60+320*((bp-(kHi-1))/f-t0)/W;
+      c.set(this.mx1,{cx:ta.toFixed(1),cy:428,opacity:1});
+      c.set(this.mx2,{cx:tb.toFixed(1),cy:428,opacity:1});
+      c.set(this.tL,{x1:ta.toFixed(1),y1:494,x2:tb.toFixed(1),y2:494,opacity:1});
+      this.tH1.setAttribute('d','M'+ta.toFixed(1)+' 494 L'+(ta+11).toFixed(1)+' 489 L'+(ta+11).toFixed(1)+' 499 Z');
+      this.tH2.setAttribute('d','M'+tb.toFixed(1)+' 494 L'+(tb-11).toFixed(1)+' 489 L'+(tb-11).toFixed(1)+' 499 Z');
+      c.set(this.tH1,{opacity:1}); c.set(this.tH2,{opacity:1});
+      this.tT.textContent='T = '+VM.fmt(1/f,1/f<1?2:1)+'\u00A0s';
+      c.set(this.tT,{x:c.clamp((ta+tb)/2,100,340).toFixed(1),y:516,opacity:1});
+    } else {
+      [this.mx1,this.mx2,this.tL,this.tH1,this.tH2,this.tT].forEach(e=>c.set(e,{opacity:0}));
+    }
+    /* panneau de mesures : valeurs en direct */
+    c.set(this.rL,{opacity:s.lam}); c.set(this.rT,{opacity:s.chrono});
+    c.set(this.rF,{opacity:s.chrono}); c.set(this.rV,{opacity:s.calc});
+    this.vL.textContent=VM.fmt(lam,dl)+'\u00A0m';
+    this.vT.textContent=VM.fmt(1/f,1/f<1?2:1)+'\u00A0s';
+    this.vF.textContent=VM.fmt(f,1)+'\u00A0Hz';
+    this.vV.textContent=VM.fmt(v,1)+'\u00A0m·s⁻¹';
+    /* comparaison */
+    c.set(this.cpG,{opacity:s.comp});
+    this.cv1.textContent=VM.fmt(v,1)+'\u00A0m·s⁻¹';
+    /* curseurs : λ = v/f recalculée, onde et valeurs suivent */
+    c.set(this.slG,{opacity:s.handles});
+    const hx=764+(c.clamp(v,1,4)-1)/3*164, fx=764+(c.clamp(f,0.8,4)-0.8)/3.2*164;
+    c.set(this.fillV,{x2:hx.toFixed(1)}); c.set(this.hV,{cx:hx.toFixed(1)}); c.set(this.hVfat,{cx:hx.toFixed(1)});
+    this.svV.textContent=VM.fmt(v,1)+'\u00A0m·s⁻¹';
+    c.set(this.fillF,{x2:fx.toFixed(1)}); c.set(this.hF,{cx:fx.toFixed(1)}); c.set(this.hFfat,{cx:fx.toFixed(1)});
+    this.svF.textContent=VM.fmt(f,1)+'\u00A0Hz';
+    const pe=s.handles>.5?'auto':'none';
+    [this.hV,this.hVfat,this.hF,this.hFfat].forEach(e=>{e.style.pointerEvents=pe;});
+    /* formule */
+    if(this.fFv) this.fFv.textContent=VM.fmt(v,1)+'\u00A0m·s⁻¹';
+  },
+});
+</script></body></html>

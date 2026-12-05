@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'attention · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>L'attention</b></nav><span class="lt-acts"><a href="../pages/attention.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>L'attention</h1>
+<p class="lede">Dans « Le renard gîte dans le bois, et il… », à quoi renvoie le mot « il » ? L'attention est le calcul qui permet à chaque token de tenir compte de tous les autres. Cette page creuse ce que montre l'animation : d'où viennent les poids, comment on les calcule, et ce qu'ils coûtent.</p>
+
+<h2>L'idée</h2>
+<p>Un modèle de langage découpe le texte en <b>tokens</b> : des mots, des morceaux de mots ou des signes (voir la page sur les tokens). Mais un token seul ne suffit pas : le sens de « il » dépend du reste de la phrase. Chaque token est donc représenté par un <b>vecteur</b>, une liste de nombres calculée par le réseau (voir la page sur les plongements).</p>
+<p>Pour un token donné, le modèle compare son vecteur à celui de chaque autre token. Chaque comparaison donne un <b>score</b>, calculé uniquement avec des multiplications et des additions, fixées par les poids du réseau. Ces scores sont ensuite convertis en <b>poids</b> : des pourcentages qui <b>totalisent toujours 100 %</b>. La nouvelle représentation du token devient une moyenne pondérée de celles des autres.</p>
+<div class="formula">Poids émis par le token « il » :<br>
+le renard 62 % &nbsp;·&nbsp; gîte 21 % &nbsp;·&nbsp; dans 9 % &nbsp;·&nbsp; les 4 autres 8 %<br>
+62 + 21 + 9 + 8 = 100 %</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Le token il émet des rayons vers les autres tokens de la phrase Le renard gîte dans le bois et il : le renard reçoit 62 %, gîte 21 %, dans 9 %, les quatre autres tokens 8 % au total">
+  <text x="24" y="28" font-size="13" fill="#8a95b3">poids émis par le token « il »</text>
+  <path d="M562 200 Q340 -80 118 200" fill="none" stroke="#4fd1c5" stroke-width="7" stroke-linecap="round"/>
+  <path d="M562 200 Q377 -46 192 200" fill="none" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <path d="M562 200 Q414 -10 266 200" fill="none" stroke="#4fd1c5" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="100" y="188" text-anchor="middle" font-size="14" fill="#ffd166">62 %</text>
+  <text x="170" y="188" text-anchor="middle" font-size="14" fill="#ffd166">21 %</text>
+  <text x="244" y="188" text-anchor="middle" font-size="14" fill="#ffd166">9 %</text>
+  <path d="M562 238 Q525 286 488 238" fill="none" stroke="#4fd1c5" stroke-width="1.2"/>
+  <path d="M562 238 Q488 298 414 238" fill="none" stroke="#4fd1c5" stroke-width="1.2"/>
+  <path d="M562 238 Q451 312 340 238" fill="none" stroke="#4fd1c5" stroke-width="1.2"/>
+  <path d="M562 238 Q303 338 44 238" fill="none" stroke="#4fd1c5" stroke-width="1.2"/>
+  <text x="110" y="297" text-anchor="middle" font-size="12" fill="#ffd166">reste : 8 %</text>
+  <rect x="12" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="86" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="160" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="234" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="308" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="382" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="456" y="200" width="64" height="38" rx="6" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="530" y="200" width="64" height="38" rx="6" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="44" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">Le</text>
+  <text x="118" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">renard</text>
+  <text x="192" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">gîte</text>
+  <text x="266" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">dans</text>
+  <text x="340" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">le</text>
+  <text x="414" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">bois</text>
+  <text x="488" y="224" text-anchor="middle" font-size="15" fill="#7cc4ff">et</text>
+  <text x="562" y="224" text-anchor="middle" font-size="15" font-weight="bold" fill="#ff7a59">il</text>
+</svg>
+<figcaption>Les rayons émis par le token « il » : plus un rayon est épais, plus le poids est grand. Le poids de chaque rayon est indiqué au-dessus du token visé ; les quatre traits fins du bas, vers Le, le, bois et et, totalisent 8 %.</figcaption>
+</figure>
+<ol>
+  <li>Chaque token de la phrase est représenté par un vecteur, une liste de nombres produite par le réseau.</li>
+  <li>Pour le token « il », le modèle compare son vecteur à celui de chaque autre token. Chaque comparaison donne un score : un nombre obtenu par des multiplications et des additions. Un score élevé signale que les deux vecteurs sont liés, ici parce que « il » cherche un nom auquel se rapporter et que « renard » en est le plus proche.</li>
+  <li>Les scores sont transformés en poids : des pourcentages qui totalisent 100 %. Un score plus grand que les autres reçoit une part bien plus grande, pas simplement proportionnelle.</li>
+  <li>Le modèle calcule une <b>moyenne pondérée</b> : la nouvelle représentation de « il » vaut 0,62 fois celle de « renard », plus 0,21 fois celle de « gîte », et ainsi de suite. « il » ressort de ce calcul chargé surtout du renard : la suite de la phrase peut alors le désigner.</li>
+  <li>Tout se rejoue pour chaque token, en même temps : chaque token émet ses propres rayons vers tous les autres, en parallèle.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Imaginons, pour simplifier, que chaque token soit réduit à un seul nombre : renard 5, gîte 2, dans 1, les autres 0. La nouvelle valeur de « il » vaut alors : 0,62 × 5 + 0,21 × 2 + 0,09 × 1 + 0,08 × 0 = 3,1 + 0,42 + 0,09 + 0 = 3,61. Dans un vrai modèle, les vecteurs ont des centaines de nombres et le calcul se fait sur chacun d'eux, mais le principe est exactement celui-là.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Les rayons épais montrent ce que le modèle a voulu dire. » Non.</b> L'épaisseur d'un rayon est un <b>poids calculé</b>, le résultat d'un calcul de scores entre vecteurs. Ce n'est ni une intention, ni une preuve que le modèle comprend la phrase : le même mécanisme s'applique à une suite de nombres dépourvue de sens.</div>
+<div class="note pitfall"><b>« Le poids le plus fort va toujours au voisin. » Non.</b> Chaque token pondère <b>tous</b> les autres, même très éloignés. Ici, le poids le plus fort de « il » va vers « renard », situé six tokens plus tôt. Un mot lointain mais lié peut donc dominer, alors qu'un voisin comme « et » reçoit presque rien.</div>
+<div class="note"><b>Dans un modèle qui écrit du texte, on ne regarde jamais en avant.</b> Un tel modèle produit les tokens un par un : quand il traite « il », les tokens suivants n'existent pas encore. Chaque token ne pondère donc que ceux situés <b>avant</b> lui. D'autres modèles, qui analysent un texte déjà complet, laissent chaque token pondérer ceux d'avant et d'après à la fois.</div>
+<div class="note"><b>Le coût croît comme le carré de la longueur.</b> Chaque token calcule un poids vers chaque token : 100 tokens donnent 100 × 100 = 10 000 poids, 1 000 tokens donnent 1 000 000 de poids. Doubler la longueur du texte <b>multiplie le calcul par 4</b>. C'est la limite principale de ce mécanisme pour les très longs documents.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'attention apparaît vers <b>2014</b> dans des travaux de traduction automatique : pour traduire un mot, le modèle calcule des poids sur les mots de la phrase source, au lieu de résumer toute la phrase en une seule mémoire. En <b>2017</b>, des chercheurs de Google publient l'article « Attention is all you need », qui décrit le <b>transformer</b> : une architecture bâtie presque uniquement sur ce mécanisme, empilé en de nombreux blocs. C'est elle qui sert de base aux grands modèles de langage actuels.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="tokens.html">Les tokens</a></li>
+  <li><a href="embeddings.html">Les plongements (embeddings)</a></li>
+  <li><a href="predire-token.html">Prédire le mot suivant</a></li>
+  <li><a href="transformer.html">Le transformer</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/attention.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

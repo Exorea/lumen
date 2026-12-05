@@ -1,0 +1,253 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Normal mapping</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Normal mapping (Level 6).
+   Left: a flat square wall (2 triangles, plane z = 0, facing +z) under a fixed orbit camera
+   (pitch < 0: camera above, looking down). A light orbits in front of the wall on a circle,
+   starting front-left and slightly grazing, so the relief is obvious.
+   Right panel: the wall's normal map, 16 x 16 texels, brick pattern: 4 rows of bricks, brick pitch
+   8 x 4 texels, odd rows offset by half a brick (running bond). Brick faces keep the flat normal
+   (0,0,1) -> rgb (128,128,255). Only the 1-texel mortar lines between bricks are tilted: a vertical
+   groove n = (0.6, 0, 0.8), a horizontal groove n = (0, 0.6, 0.8). Cell colour = ((n.x+1)/2,
+   (n.y+1)/2, (n.z+1)/2) * 255, so the map is mostly light blue with pinkish/greenish lines along
+   the grooves.
+   Steps: flat wall -> plain Lambert (one uniform colour) -> the normal map appears -> one texel's
+   colour decoded as a direction (arrow above the wall) -> per-texel lighting I = max(0, n_map . L)
+   on a 32 x 32 quad grid, scanned row-major (the geometry stays one flat quad, shown in a grazing
+   side-view inset) -> the light moves, groove highlights shift.
+   Last step: drag the sun on its circle, tap the switch to toggle the normal map on/off.
+   Decoding: n_map = 2*rgb - 1 with rgb in [0,1] (channels 0-255 divided by 255). */
+const V=VM.v3;
+const W=1.7, H=1.15;                     // wall half-extents (plane z=0, facing +z)
+const NM=16, NQ=32;                      // normal-map texels per edge, wall sub-quads per edge
+const cam={yaw:0.55, pitch:-0.42, dist:6.2, f:760, cx:320, cy:290};
+const RL=1.8, LH=1.1, AMIN=-1.15, AMAX=1.15;   // light circle in front of the wall (z = RL cos a > 0)
+const lightPos=a=>({x:RL*Math.sin(a), y:LH, z:RL*Math.cos(a)});
+const PI=5, PJ=4;                        // highlighted texel (i, j from bottom-left): a groove wall
+const PX=680, PY=56, PW=280, PH=448;     // right panel frame (x 680..960, y 56..504)
+const GX=708, GY=104, CS=14.5;           // normal-map grid in the right panel (x 708..940, y 104..336)
+const iz=z=>64+(z+0.7)/1.9*164;          // side-view inset: world (z, y) -> svg
+const iy=y=>502-(y+1.3)/2.6*92;
+// brick normal map: 4 rows of bricks, brick pitch 8 x 4 texels, odd rows offset half a brick.
+// Brick faces: flat normal (0,0,1) -> rgb (128,128,255). Only the 1-texel mortar lines between
+// bricks are tilted: a vertical groove tilts in x, n = (0.6, 0, 0.8); a horizontal groove tilts
+// in y, n = (0, 0.6, 0.8); groove crossings get both tilts.
+const nmap=[], rgbmap=[];
+for(let j=0;j<NM;j++){ nmap.push([]); rgbmap.push([]);
+  const row=(j/4)|0, off=(row%2)*4;                 // running bond: odd rows shifted half a brick (4 texels)
+  for(let i=0;i<NM;i++){
+    const w=(i+off)%8, r=j%4;                        // position inside the 8 x 4 brick pitch
+    let nx=0, ny=0;
+    if(w===0) nx= 0.6;                               // 1-texel vertical mortar line between bricks
+    if(r===0) ny= 0.6;                               // 1-texel horizontal mortar line between rows
+    const nz=Math.sqrt(Math.max(0, 1-nx*nx-ny*ny));  // unit normal (n.z = 0.8 on single-tilt lines)
+    const n={x:nx, y:ny, z:nz};
+    nmap[j].push(n);
+    rgbmap[j].push({r:Math.round((n.x+1)/2*255), g:Math.round((n.y+1)/2*255), b:Math.round((n.z+1)/2*255)});
+  }
+}
+// (NQ+1)^2 wall grid vertices, all at z = 0 (the geometry is flat)
+const GW=[];
+for(let j=0;j<=NQ;j++){ const row=[]; for(let i=0;i<=NQ;i++) row.push({x:-W+2*W*i/NQ, y:-H+2*H*j/NQ, z:0}); GW.push(row); }
+let C2=[79,209,197];
+const hex2rgb=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255];};
+const shadeC2=k=>{const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return 'rgb('+f(C2[0])+','+f(C2[1])+','+f(C2[2])+')';};
+function drawArr(c,o,a,b,hl,op){         // screen-space arrow a->b, head length hl
+  const dx=b.x-a.x, dy=b.y-a.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l;
+  c.set(o.g,{opacity:op});
+  c.set(o.l,{x1:a.x,y1:a.y,x2:b.x-ux*hl,y2:b.y-uy*hl});
+  c.set(o.h,{points:b.x+','+b.y+' '+(b.x-ux*hl-uy*hl*.5)+','+(b.y-uy*hl+ux*hl*.5)+' '+(b.x-ux*hl+uy*hl*.5)+','+(b.y-uy*hl-ux*hl*.5)});
+  return {ux,uy};
+}
+let E={};
+
+VM.run({
+  title:'Normal mapping', level:'Level 6', hint:'✋ drag the light · tap the switch',
+  formula:`<span style="font-style:italic">I</span><span class="eq">=</span><span>max(0, <span style="color:var(--c4);font-style:italic;font-weight:700">n<sub>map</sub></span><span class="eq">·</span><span style="color:var(--c1);font-style:italic;font-weight:700">L</span>)</span><span class="eq">=</span><span id="iv" class="mono" style="color:var(--c3)">0.00</span>
+<span style="margin-left:26px"><span style="color:var(--c4);font-style:italic;font-weight:700">n<sub>map</sub></span><span class="eq">=</span><span style="color:var(--muted)">2·</span><span id="rgbchip" style="display:inline-block;width:13px;height:13px;border-radius:3px;background:rgb(128,128,255);vertical-align:-1px"></span><span style="color:var(--muted)">rgb − 1</span></span>
+<span class="mono" style="font-size:.6em;color:var(--muted);margin-left:26px">n<sub>map</sub>=(<span id="nx">0.00</span>, <span id="ny">0.00</span>, <span id="nz">1.00</span>) · L=(<span id="lx">0.00</span>, <span id="ly">0.00</span>, <span id="lz">0.00</span>) · rgb=(<span id="rr">0.50</span>, <span id="rg">0.50</span>, <span id="rb">1.00</span>)</span>`,
+  base:{wall:0, light:0, map:0, cell:0, tex:0, proc:0, side:0, formula:0, handles:0, lightA:-0.5, nmap:1},
+  steps:[
+    {caption:'A flat wall in 3D.',                    state:{wall:1}},
+    {caption:'Plain Lambert shading: one colour.',     state:{light:1}, tween:1600, dur:5200},
+    {caption:'A normal map: 16 × 16 texels.',          state:{map:1}, tween:1600, dur:5600},
+    {caption:'Each colour encodes a direction.',       state:{cell:1, formula:1}, tween:1600, dur:6200},
+    {caption:'Per-texel lighting: fake relief appears.', state:{tex:1, proc:1, side:1}, tween:9500, dur:11500},
+    {caption:'Move the light, shadows shift.',         state:{lightA:0.75}, tween:3000, dur:6200},
+    {caption:'Drag the light around.',                 state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    C2=hex2rgb(col.c2);
+    const Lsc=layer('scene'), Lfx=layer('fx'), Lsd=layer('side'), Lpn=layer('panel'), Lhd=layer('handles');
+    const mkArr=(parent,cc,w)=>{ const g=el(parent,'g',{opacity:0});
+      const l=el(g,'line',{stroke:cc,'stroke-width':w,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:cc}); return {g,l,h}; };
+    // ---- wall: 2 triangles, then the 32x32 quad grid on top, then the outline ----
+    E.tri1=el(Lsc,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'});
+    E.tri2=el(Lsc,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'});
+    E.qg=el(Lsc,'g');
+    E.quads=[]; for(let k=0;k<NQ*NQ;k++) E.quads.push(el(E.qg,'polygon',{'stroke-width':0.6,'stroke-linejoin':'round'}));
+    E.outline=el(Lsc,'polygon',{fill:'none',stroke:col.ink,'stroke-width':2,'stroke-linejoin':'round'});
+    // ---- fx: highlighted texel on the wall, L and n_map arrows, light circle ----
+    E.texOut=el(Lfx,'polygon',{fill:col.acc,'fill-opacity':0.12,stroke:col.acc,'stroke-width':2,'stroke-linejoin':'round'});
+    E.hlDot=el(Lfx,'circle',{r:5,fill:col.acc});
+    E.Larr=mkArr(Lfx,col.c1,4);
+    E.Llab=el(Lfx,'text',{fill:col.c1,'font-size':20,'font-weight':700,'font-style':'italic','text-anchor':'middle'}); E.Llab.textContent='L';
+    E.nArr=mkArr(Lfx,col.c4,4.5);
+    E.nLab=el(Lfx,'text',{fill:col.c4,'font-size':18,'font-weight':700,'font-style':'italic','text-anchor':'middle'}); E.nLab.textContent='n_map';
+    E.lcirc=el(Lfx,'polyline',{fill:'none',stroke:col.acc,'stroke-width':1.8,'stroke-dasharray':'5 6','stroke-linejoin':'round'});
+    // ---- side-view inset (grazing view: the wall is still one flat quad) ----
+    E.sideG=el(Lsd,'g');
+    el(E.sideG,'rect',{x:44,y:386,width:200,height:138,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const st=el(E.sideG,'text',{x:52,y:404,fill:col.muted,'font-size':15}); st.textContent='side view (grazing)';
+    E.sWall=el(E.sideG,'line',{stroke:col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    const sw=el(E.sideG,'text',{x:134,y:424,fill:col.c2,'font-size':15}); sw.textContent='one flat quad';
+    E.sDot=el(E.sideG,'circle',{r:4,fill:col.ink});
+    E.sF=mkArr(E.sideG,col.muted,2); E.sF.l.setAttribute('stroke-dasharray','4 4');
+    E.sN=mkArr(E.sideG,col.c4,3.5);
+    E.sL=mkArr(E.sideG,col.c1,3.5);
+    const sf=el(E.sideG,'text',{x:128,y:516,fill:col.muted,'font-size':15}); sf.textContent='n = (0,0,1)';
+    const sn=el(E.sideG,'text',{x:174,y:468,fill:col.c4,'font-size':15,'font-weight':700}); sn.textContent='n_map';
+    const sl=el(E.sideG,'text',{x:174,y:428,fill:col.c1,'font-size':16,'font-weight':700}); sl.textContent='L';
+    // ---- right panel: the normal map ----
+    E.panG=el(Lpn,'g');
+    el(E.panG,'rect',{x:PX,y:PY,width:PW,height:PH,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const pt=el(E.panG,'text',{x:696,y:84,fill:col.ink,'font-size':17,'font-weight':600}); pt.textContent='normal map · 16 × 16 texels';
+    E.gridG=el(E.panG,'g');
+    for(let j=0;j<NM;j++)for(let i=0;i<NM;i++){
+      const r=rgbmap[j][i];
+      el(E.gridG,'rect',{x:GX+i*CS, y:GY+(NM-1-j)*CS, width:CS+0.5, height:CS+0.5, fill:'rgb('+r.r+','+r.g+','+r.b+')'});
+    }
+    el(E.gridG,'rect',{x:GX,y:GY,width:NM*CS,height:NM*CS,fill:'none',stroke:col.line,'stroke-width':1.5});
+    E.hlCell=el(E.panG,'rect',{x:GX+PI*CS,y:GY+(NM-1-PJ)*CS,width:CS,height:CS,fill:'none',stroke:col.acc,'stroke-width':2.5});
+    E.curCell=el(E.panG,'rect',{width:CS,height:CS,fill:'none',stroke:col.c3,'stroke-width':2});
+    E.encG=el(E.panG,'g');
+    const e1=el(E.encG,'text',{x:696,y:362,fill:col.muted,'font-size':15}); e1.textContent='RGB = (n + 1)/2, channels 0–255';
+    const e2=el(E.encG,'text',{x:696,y:380,fill:col.muted,'font-size':15}); e2.textContent='flat normal → rgb (128, 128, 255)';
+    E.roG=el(E.panG,'g');
+    E.ro1=el(E.roG,'text',{x:696,y:402,fill:col.acc,'font-size':16,'font-weight':600});
+    E.chip=el(E.roG,'rect',{x:696,y:413,width:13,height:13,rx:3});
+    E.ro2=el(E.roG,'text',{x:715,y:424,fill:col.ink,'font-size':16,'class':'mono'});
+    E.ro3=el(E.roG,'text',{x:696,y:446,fill:col.c4,'font-size':16,'class':'mono'});
+    E.ro4=el(E.roG,'text',{x:696,y:468,fill:col.ink,'font-size':16,'class':'mono'});
+    // ---- sun handle on the light circle (draggable on the last step) ----
+    E.sunG=el(Lhd,'g');
+    E.sunBody=el(E.sunG,'g');
+    el(E.sunBody,'circle',{r:11,fill:col.c3});
+    for(let k=0;k<8;k++){ const a=k/8*2*Math.PI;
+      el(E.sunBody,'line',{x1:14*Math.cos(a),y1:14*Math.sin(a),x2:21*Math.cos(a),y2:21*Math.sin(a),stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'}); }
+    E.halo=el(E.sunG,'circle',{r:22,fill:col.c3,'fill-opacity':0});
+    c.drag(E.sunG,p=>{
+      let bd=1e18, best=AMIN;
+      for(let k=0;k<=120;k++){ const a=AMIN+(AMAX-AMIN)*k/120, q=V.toScreen(lightPos(a),cam);
+        const d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y); if(d<bd){bd=d;best=a;} }
+      c.state.lightA=best; c.stop('lightA');
+    });
+    // ---- toggle switch: normal map on/off ----
+    E.togG=el(Lhd,'g');
+    E.pill=el(E.togG,'rect',{x:696,y:480,width:74,height:22,rx:11,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.knob=el(E.togG,'circle',{cx:703,cy:491,r:8,fill:col.ink});
+    const tl=el(E.togG,'text',{x:780,y:496,fill:col.ink,'font-size':15}); tl.textContent='normal map';
+    E.togState=el(E.togG,'text',{x:948,y:496,'text-anchor':'end','font-size':15,'font-weight':700});
+    c.drag(E.togG,()=>{},()=>{ c.state.nmap=c.state.nmap>0.5?0:1; c.stop('nmap'); });
+    // ---- live formula values ----
+    E.f={}; ['iv','nx','ny','nz','lx','ly','lz','rr','rg','rb','rgbchip'].forEach(id=>E.f[id]=document.getElementById(id));
+  },
+  render(c,s,t){
+    const {set,col}=c, V=c.v3;
+    const lp=lightPos(s.lightA), L=V.norm(lp);            // direction to the light (directional L)
+    const flatI=Math.max(0,L.z);                          // flat normal (0,0,1): I = L.z
+    const flatK=c.lerp(0.42, 0.16+0.95*flatI, s.light);   // step 1 unlit -> plain Lambert
+    const flatFill=shadeC2(flatK);
+    const A={x:-W,y:-H,z:0}, B={x:W,y:-H,z:0}, C={x:W,y:H,z:0}, D={x:-W,y:H,z:0};
+    const sA=V.toScreen(A,cam), sB=V.toScreen(B,cam), sC=V.toScreen(C,cam), sD=V.toScreen(D,cam);
+    const pts=(...p)=>p.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+    set(E.tri1,{points:pts(sA,sB,sC), fill:flatFill, opacity:s.wall*(1-s.tex)});
+    set(E.tri2,{points:pts(sA,sC,sD), fill:flatFill, opacity:s.wall*(1-s.tex)});
+    set(E.outline,{points:pts(sA,sB,sC,sD), opacity:s.wall});
+    // ---- 32x32 quads, each lit by its texel's normal; scan progress = proc ----
+    set(E.qg,{opacity:s.tex});
+    const N2=NQ*NQ, kProc=Math.round(s.proc*N2);
+    const scanning=s.tex>0.001 && s.proc>0.001 && s.proc<0.999;
+    const curQ=scanning?c.clamp(kProc-1,0,N2-1):-1;
+    if(s.tex>0.001){
+      const GP=[];
+      for(let j=0;j<=NQ;j++){ const row=[]; for(let i=0;i<=NQ;i++) row.push(V.toScreen(GW[j][i],cam)); GP.push(row); }
+      const litOn=s.nmap>0.5;
+      let qi=0;
+      for(let j=0;j<NQ;j++)for(let i=0;i<NQ;i++,qi++){
+        const n=nmap[Math.min(NM-1,j>>1)][Math.min(NM-1,i>>1)];
+        const lit=litOn && qi<kProc;
+        const k=lit ? 0.16+0.95*Math.max(0,V.dot(n,L)) : flatK;
+        const f=shadeC2(k);
+        set(E.quads[qi],{points:pts(GP[j][i],GP[j][i+1],GP[j+1][i+1],GP[j+1][i]),
+          fill:f, stroke:qi===curQ?col.acc:f, 'stroke-width':qi===curQ?2:0.6});
+      }
+    }
+    // ---- right panel ----
+    set(E.panG,{opacity:s.map, transform:'translate('+((1-s.map)*36).toFixed(1)+',0)'});
+    set(E.gridG,{opacity:0.35+0.65*s.nmap});
+    set(E.encG,{opacity:s.map});
+    set(E.roG,{opacity:s.cell});
+    const ti=scanning?Math.min(NM-1,(curQ%NQ)>>1):PI, tj=scanning?Math.min(NM-1,((curQ/NQ)|0)>>1):PJ;
+    const nA=nmap[tj][ti], rA=rgbmap[tj][ti], dA=V.dot(nA,L), IA=Math.max(0,dA);
+    E.ro1.textContent='texel ('+ti+', '+tj+')';
+    set(E.chip,{fill:'rgb('+rA.r+','+rA.g+','+rA.b+')'});
+    E.ro2.textContent='rgb ('+rA.r+', '+rA.g+', '+rA.b+')';
+    E.ro3.textContent='n_map = ('+nA.x.toFixed(2)+', '+nA.y.toFixed(2)+', '+nA.z.toFixed(2)+')';
+    E.ro4.textContent='n·L = '+dA.toFixed(2)+' → I = '+IA.toFixed(2);
+    set(E.hlCell,{x:GX+PI*CS, y:GY+(NM-1-PJ)*CS, opacity:s.cell});
+    set(E.curCell,{x:GX+ti*CS, y:GY+(NM-1-tj)*CS, opacity:scanning?1:0});
+    // ---- live values in the formula ----
+    const F=E.f;
+    F.iv.textContent=IA.toFixed(2);
+    F.nx.textContent=nA.x.toFixed(2); F.ny.textContent=nA.y.toFixed(2); F.nz.textContent=nA.z.toFixed(2);
+    F.lx.textContent=L.x.toFixed(2); F.ly.textContent=L.y.toFixed(2); F.lz.textContent=L.z.toFixed(2);
+    F.rr.textContent=(rA.r/255).toFixed(2); F.rg.textContent=(rA.g/255).toFixed(2); F.rb.textContent=(rA.b/255).toFixed(2);
+    F.rgbchip.style.background='rgb('+rA.r+','+rA.g+','+rA.b+')';
+    // ---- L arrow from the wall centre ----
+    const sO=V.toScreen({x:0,y:0,z:0},cam), tipL=V.toScreen(V.mul(L,2.0),cam);
+    const uL=drawArr(c,E.Larr,sO,tipL,16,s.light);
+    set(E.Llab,{x:c.clamp(tipL.x+uL.ux*24,30,648), y:c.clamp(tipL.y+uL.uy*24+6,25,522), opacity:s.light});
+    // ---- n_map arrow above the highlighted texel ----
+    const pHl={x:-W+(PI+0.5)/NM*2*W, y:-H+(PJ+0.5)/NM*2*H, z:0};
+    const nHl=nmap[PJ][PI];
+    const sHl=V.toScreen(pHl,cam), tipN=V.toScreen(V.add(pHl,V.mul(nHl,1.6)),cam);
+    const uN=drawArr(c,E.nArr,sHl,tipN,18,s.cell);
+    set(E.nLab,{x:c.clamp(tipN.x+uN.ux*28,30,648), y:c.clamp(tipN.y+uN.uy*28+6,25,522), opacity:s.cell});
+    set(E.hlDot,{cx:sHl.x, cy:sHl.y, opacity:s.cell});
+    set(E.texOut,{points:pts(
+      V.toScreen({x:-W+PI/NM*2*W,    y:-H+PJ/NM*2*H,    z:0},cam),
+      V.toScreen({x:-W+(PI+1)/NM*2*W, y:-H+PJ/NM*2*H,   z:0},cam),
+      V.toScreen({x:-W+(PI+1)/NM*2*W, y:-H+(PJ+1)/NM*2*H,z:0},cam),
+      V.toScreen({x:-W+PI/NM*2*W,    y:-H+(PJ+1)/NM*2*H,z:0},cam)), opacity:s.cell});
+    // ---- light circle + sun ----
+    let circ='';
+    for(let k=0;k<=64;k++){ const a=AMIN+(AMAX-AMIN)*k/64, q=V.toScreen(lightPos(a),cam);
+      circ+=(k?' ':'')+q.x.toFixed(1)+','+q.y.toFixed(1); }
+    set(E.lcirc,{points:circ, opacity:s.light*0.55});
+    const sLp=V.toScreen(lp,cam);
+    set(E.sunG,{transform:'translate('+sLp.x.toFixed(1)+','+sLp.y.toFixed(1)+')'});
+    set(E.sunBody,{opacity:s.light});
+    set(E.halo,{opacity:s.handles*(0.16+0.08*Math.sin(t*3))});
+    E.sunG.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // ---- side-view inset ----
+    set(E.sideG,{opacity:s.side});
+    const yhl=-H+(PJ+0.5)/NM*2*H, bx=iz(0), by=iy(yhl);
+    set(E.sWall,{x1:iz(0), y1:iy(-H), x2:iz(0), y2:iy(H)});
+    set(E.sDot,{cx:bx, cy:by, opacity:s.side});
+    drawArr(c,E.sF,{x:bx,y:by},{x:iz(0.85), y:iy(yhl)},10,s.side);
+    drawArr(c,E.sN,{x:bx,y:by},{x:iz(nHl.z), y:iy(yhl+nHl.y)},12,s.side);
+    drawArr(c,E.sL,{x:iz(0),y:iy(0)},{x:iz(L.z*0.95), y:iy(L.y*0.95)},12,s.side);
+    // ---- toggle switch ----
+    set(E.togG,{opacity:s.handles});
+    set(E.pill,{fill:col.good,'fill-opacity':(s.nmap*0.14).toFixed(2), stroke:s.nmap>0.5?col.good:col.line});
+    set(E.knob,{cx:696+11+s.nmap*(74-22), cy:491});
+    E.togState.textContent=s.nmap>0.5?'on':'off';
+    set(E.togState,{fill:s.nmap>0.5?col.good:col.muted});
+    E.togG.style.pointerEvents=s.handles>0.5?'auto':'none';
+  }
+});
+</script></body></html>

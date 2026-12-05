@@ -1,0 +1,164 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Image : pixels et RVB</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Image : pixels et RVB. Une image 12×8 de gros pixels (ciel bleu, soleil jaune, colline verte) zoome
+   sur un pixel qui devient le carré « 1 pixel », éclaté en 3 lampes R, V, B ; panneau droit :
+   3 curseurs 0–255 et la couleur obtenue. Tout est recalculé dans render à partir de zoom, pix, r, g, b :
+   revenir en arrière reste juste. */
+const CS=42, GX=88, GY=90, COLS=12, ROWS=8;  // grille de gros pixels de la photo
+const P={x:GX+2.5*CS, y:GY+4.5*CS};          // pixel zoomé : cellule (2,4), dans le ciel
+const TL=740, TR=882;                        // curseurs du panneau (0 → 255)
+const ROWY=[160,238,316];
+const A={x:44,y:442}, BX=636, BY=78, NSTEP=7;// contour diagonal (vue pixellisation)
+const RUN=(BX-A.x)/NSTEP, DROP=(BY-A.y)/NSTEP, SLOPE=(BY-A.y)/(BX-A.x);
+const COMP=[['r','c1','R'],['g','good','V'],['b','c4','B']];
+const LX=[350,450,550];
+
+VM.run({
+  title:'Image : pixels et RVB', level:'Niveau 1',
+  base:{zoom:0, pix:0, r:124, g:196, b:255, formula:0, handles:0},
+  hint:'✋ glisse les curseurs R, V, B',
+  formula:'<span>pixel = (<span style="color:var(--c1)">R</span>, <span style="color:var(--good)">V</span>, <span style="color:var(--c4)">B</span>) = (<span id="fR">124</span>, <span id="fV">196</span>, <span id="fB">255</span>)</span>',
+  steps:[
+    {caption:'Une image : une grille de pixels.', tag:'règle', dur:5200},
+    {caption:'Zoom : un pixel, 3 nombres.', tag:'règle', state:{zoom:1, formula:1}, tween:4500, dur:6500},
+    {caption:'R à fond : rouge pur.', state:{r:255, g:0, b:0}, dur:4800},
+    {caption:'Rouge + vert : jaune.', state:{r:255, g:255, b:0}, dur:4800},
+    {caption:'Un bleu du ciel.', tag:'exemple', state:{r:52, g:152, b:219}, dur:4800},
+    {caption:'Zoom excessif : contours en escaliers.', tag:'contre-exemple', state:{pix:1}, tween:2200, dur:5800},
+    {caption:'À toi : crée ta couleur.', state:{pix:0, r:214, g:93, b:177, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    // zone de figure clippée : la photo zoomée ne doit jamais déborder sur le panneau
+    const defs=c.el(c.svg,'defs',{});
+    const cp=c.el(defs,'clipPath',{id:'zone'});
+    c.el(cp,'rect',{x:40,y:40,width:600,height:460,rx:14});
+
+    // ---- photo : grille 12×8 de gros pixels (ciel bleu, soleil jaune, colline verte) ----
+    const PH=c.layer('photo'); PH.setAttribute('clip-path','url(#zone)');
+    this.cellsG=c.el(PH,'g',{});
+    const colOf=(i,j)=>{
+      if(j>=(i>=6?5:6)) return c.col.good;                // colline
+      if(Math.abs(i-4)+Math.abs(j-2)<=1) return c.col.c3; // soleil
+      return c.col.c4;                                    // ciel
+    };
+    for(let j=0;j<ROWS;j++) for(let i=0;i<COLS;i++)
+      c.el(this.cellsG,'rect',{x:GX+i*CS,y:GY+j*CS,width:CS,height:CS,fill:colOf(i,j),
+        stroke:c.col.line,'stroke-width':1.5,class:'nss'});
+    // repère du pixel zoomé + étiquette
+    this.pout=c.el(PH,'rect',{x:P.x-CS/2-2,y:P.y-CS/2-2,width:CS+4,height:CS+4,fill:'none',
+      stroke:c.col.acc,'stroke-width':3,class:'nss'});
+    this.plab=c.el(PH,'text',{x:P.x+CS/2+12,y:P.y+7,'font-size':18,'font-weight':700,fill:c.col.ink,
+      'paint-order':'stroke',stroke:c.col.bg,'stroke-width':5,'stroke-linejoin':'round'});
+    this.plab.textContent='1\u00A0pixel';
+    // taille d'une vraie photo (calcul exact)
+    this.meta=c.el(PH,'g',{});
+    c.el(this.meta,'text',{x:340,y:470,'font-size':16,'text-anchor':'middle',fill:c.col.muted})
+      .textContent='1920 × 1080 = 2\u00A0073\u00A0600 pixels';
+    c.el(this.meta,'text',{x:340,y:494,'font-size':16,'text-anchor':'middle',fill:c.col.muted})
+      .textContent='× 3 octets = 6\u00A0220\u00A0800 octets ≈ 6\u00A0Mo';
+    this.note=c.el(PH,'text',{x:636,y:452,'font-size':16,'font-style':'italic','text-anchor':'end',fill:c.col.muted});
+    this.note.textContent='schéma, pas à l\u2019échelle';
+
+    // ---- pixellisation : le contour devient un escalier + diagonale voulue en pointillé ----
+    const ST=this.stairsL=c.layer('stairs'); ST.setAttribute('clip-path','url(#zone)');
+    this.stairRegion=c.el(ST,'path',{fill:c.col.c4,opacity:.85});
+    const sg=c.el(ST,'g',{opacity:.4});
+    for(let i=0;i<=NSTEP;i++) c.el(sg,'line',{x1:A.x+i*RUN,y1:44,x2:A.x+i*RUN,y2:460,stroke:c.col.ink,'stroke-width':1.5});
+    for(let i=0;i<=NSTEP;i++) c.el(sg,'line',{x1:44,y1:A.y+i*DROP,x2:636,y2:A.y+i*DROP,stroke:c.col.ink,'stroke-width':1.5});
+    this.stairEdge=c.el(ST,'path',{fill:'none',stroke:c.col.acc,'stroke-width':4,'stroke-linejoin':'round'});
+    this.diag=c.el(ST,'path',{fill:'none',stroke:c.col.ink,'stroke-width':3,
+      'stroke-dasharray':'12 10','stroke-linecap':'round',d:`M${A.x} ${A.y}L${BX} ${BY}`});
+    this.diagLab=c.el(ST,'text',{x:250,y:240,'font-size':17,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    this.diagLab.textContent='contour voulu';
+
+    // ---- vue pixel : 1 pixel + 3 lampes R, V, B ----
+    const PX=this.pixL=c.layer('pixel');
+    this.plab2=c.el(PX,'text',{x:193,y:138,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    this.plab2.textContent='1\u00A0pixel';
+    this.big=c.el(PX,'rect',{x:P.x-CS*3,y:P.y-CS*3,width:CS*6,height:CS*6,rx:14,fill:'#000000',stroke:c.col.line,'stroke-width':3});
+    this.lamps=[];
+    COMP.forEach(([key,ck,label],i)=>{
+      const g=c.el(PX,'g',{});
+      c.el(g,'rect',{x:LX[i],y:P.y-CS*3,width:60,height:CS*6,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      const glow=c.el(g,'rect',{x:LX[i],y:P.y-CS*3,width:60,height:CS*6,rx:12,fill:c.col[ck],opacity:0});
+      c.el(g,'text',{x:LX[i]+30,y:436,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col[ck]}).textContent=label;
+      const val=c.el(g,'text',{x:LX[i]+30,y:466,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col[ck]});
+      this.lamps.push({glow,val,key});
+    });
+
+    // ---- panneau droit : 3 curseurs 0–255 + couleur obtenue ----
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:676,y:56,width:284,height:444,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'text',{x:818,y:98,'font-size':18,'text-anchor':'middle',fill:c.col.muted}).textContent='RVB';
+    this.rows=[];
+    COMP.forEach(([key,ck,label],i)=>{
+      const y=ROWY[i], g=c.el(PA,'g',{});
+      c.el(g,'text',{x:702,y:y+9,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col[ck]}).textContent=label;
+      c.el(g,'line',{x1:TL,y1:y,x2:TR,y2:y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+      const bar=c.el(g,'rect',{x:TL,y:y-3,width:0,height:6,rx:3,fill:c.col[ck],opacity:.45});
+      c.el(g,'text',{x:TL,y:y+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='0';
+      c.el(g,'text',{x:TR,y:y+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='255';
+      const val=c.el(g,'text',{x:944,y:y+8,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col[ck]});
+      const knob=c.el(g,'circle',{cy:y,r:12,fill:c.col[ck],stroke:c.col.bg,'stroke-width':3});
+      c.drag(knob,p=>{ c.stop(key); c.state[key]=Math.round(c.clamp((p.x-TL)/(TR-TL),0,1)*255); });
+      this.rows.push({key,bar,val,knob});
+    });
+    this.swatch=c.el(PA,'rect',{x:700,y:352,width:236,height:96,rx:12,fill:'#000000',stroke:c.col.c3,'stroke-width':2.5});
+    this.trip=c.el(PA,'text',{x:818,y:486,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+  },
+  render(c,s,t){
+    const R=Math.round(c.clamp(s.r,0,255)), G=Math.round(c.clamp(s.g,0,255)), Bl=Math.round(c.clamp(s.b,0,255));
+    const fill=`rgb(${R},${G},${Bl})`;
+    // zoom de la photo vers le pixel agrandi
+    const z=c.clamp(s.zoom,0,1), k=1+z*5;
+    const po=1-c.smooth(.72,.92,z);
+    c.set(this.cellsG,{opacity:po, transform:`translate(${(P.x*(1-k)).toFixed(2)} ${(P.y*(1-k)).toFixed(2)}) scale(${k.toFixed(4)})`});
+    const mark=1-c.smooth(.2,.5,z);
+    c.set(this.pout,{opacity:mark});
+    c.set(this.plab,{opacity:mark});
+    c.set(this.meta,{opacity:po});
+    c.set(this.note,{opacity:po});
+    // pixellisation (escaliers) : morphing bord droit → marches
+    const pix=c.clamp(s.pix,0,1);
+    let d=`M${A.x} ${A.y}`;
+    for(let i=1;i<=NSTEP;i++){
+      const x=A.x+i*RUN;
+      [A.y+(i-1)*DROP, A.y+i*DROP].forEach(yc=>{
+        const ys=A.y+SLOPE*(x-A.x);
+        d+=` L${x.toFixed(1)} ${(ys+(yc-ys)*pix).toFixed(1)}`;
+      });
+    }
+    c.set(this.stairEdge,{d});
+    c.set(this.stairRegion,{d:d+` L${BX} 500 L${A.x} 500 Z`, fill});
+    c.set(this.stairsL,{opacity:c.smooth(.2,.7,pix)});
+    c.set(this.diag,{opacity:c.smooth(.45,.85,pix)});
+    c.set(this.diagLab,{opacity:c.smooth(.45,.85,pix)});
+    // vue pixel
+    c.set(this.pixL,{opacity:c.smooth(.75,.95,z)*(1-c.smooth(.15,.6,pix))});
+    c.set(this.big,{fill});
+    this.lamps.forEach(L=>{
+      const v=Math.round(c.clamp(s[L.key],0,255));
+      c.set(L.glow,{opacity:v/255});
+      L.val.textContent=String(v);
+    });
+    // panneau : curseurs, valeurs, couleur obtenue
+    this.rows.forEach(rw=>{
+      const v=Math.round(c.clamp(s[rw.key],0,255));
+      const x=TL+v/255*(TR-TL);
+      c.set(rw.knob,{cx:x});
+      c.set(rw.bar,{width:Math.max(0,x-TL)});
+      rw.val.textContent=String(v);
+      rw.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+    c.set(this.swatch,{fill});
+    this.trip.textContent=`(${R}, ${G}, ${Bl})`;
+    // valeurs en direct dans la formule
+    document.getElementById('fR').textContent=R;
+    document.getElementById('fV').textContent=G;
+    document.getElementById('fB').textContent=Bl;
+  },
+});
+</script></body></html>

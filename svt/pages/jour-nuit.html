@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Jour et nuit</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître p (0→1) : heure = 24p h. La Terre est vue du pôle Nord :
+   le pôle est au centre du disque, l'équateur est le cercle extérieur. Le point
+   orange est un lieu de l'équateur, qui fait un tour en 24 h dans le sens direct
+   (anti-horaire vu du pôle Nord). Jour et nuit restent fixes ; les continents
+   tournent avec la Terre, au même angle que le point. Tout est fonction pure de p. */
+const CX=360, CY=270, R=195;            // Terre vue du pôle Nord (disque)
+const SX=80, SY=270, SR=40;             // Soleil, fixe à gauche
+const BAR={x:700, w:230, y:434, h:16};  // barre 0–24 h dans le panneau
+const fmtH=x=>{ let s=VM.fmt(x,2); if(s.indexOf(',')>=0) s=s.replace(/0+$/,'').replace(/,$/,''); return s; };
+
+VM.run({
+  title:'Jour et nuit', level:'6e',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse le point ou le curseur',
+  formula:'<span>360° en 24\u00A0h, donc 15° par heure.</span>',
+  steps:[
+    {caption:'Minuit : le lieu est dans l’ombre.', state:{p:0}, dur:4200},
+    {caption:'La moitié fait face au Soleil.', state:{p:0.1}, tween:1400, dur:4200},
+    {caption:'6 h : lever du Soleil.', state:{p:0.25}, tween:1600, dur:4200},
+    {caption:'Midi, face au Soleil.', state:{p:0.5}, tween:1800, dur:4600},
+    {caption:'18 h : coucher du Soleil.', state:{p:0.75}, tween:1800, dur:4600},
+    {caption:'24 h : un tour complet.', state:{p:1, formula:1}, tween:2000, dur:5200},
+    {caption:'À toi de régler l’heure.', state:{p:0.5, handles:1}, tween:2400, hold:true},
+  ],
+  setup(c){
+    // ---------- Soleil (fixe, à gauche) ----------
+    const L=c.layer('ciel');
+    c.el(L,'circle',{cx:SX,cy:SY,r:SR,fill:c.col.c3});
+    this.rays=[];
+    for(let k=0;k<8;k++) this.rays.push(c.el(L,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'}));
+    c.el(L,'text',{x:SX,y:362,fill:c.col.c3,'font-size':18,'font-weight':700,'text-anchor':'middle'}).textContent='Soleil';
+    this.light=c.arrow(L,c.col.c3,6); // lumière Soleil → Terre
+    // ---------- Terre vue du pôle Nord ----------
+    const E=c.layer('terre');
+    c.el(E,'circle',{cx:CX,cy:CY,r:R,fill:c.col.c4,'fill-opacity':0.25});
+    c.el(E,'path',{d:`M${CX} ${CY-R} A${R} ${R} 0 0 1 ${CX} ${CY+R} Z`,fill:c.col.muted,'fill-opacity':0.55}); // nuit (à droite)
+    c.el(E,'path',{d:`M${CX} ${CY-R} A${R} ${R} 0 0 0 ${CX} ${CY+R} Z`,fill:c.col.c3,'fill-opacity':0.85});   // jour (à gauche, vers le Soleil)
+    // continents schématiques : ils tournent avec la Terre (groupe pivoté dans render)
+    const rnd=VM.rng(11);
+    const blob=(bx,by,r)=>{ const n=9, pts=[];
+      for(let i=0;i<n;i++){ const a=i/n*2*Math.PI, rr=r*(0.72+rnd()*0.5); pts.push({x:bx+rr*Math.cos(a), y:by+rr*Math.sin(a)}); }
+      let d=`M${((pts[0].x+pts[n-1].x)/2).toFixed(1)} ${((pts[0].y+pts[n-1].y)/2).toFixed(1)}`;
+      for(let i=0;i<n;i++){ const p0=pts[(i-1+n)%n], p1=pts[i], p2=pts[(i+1)%n], p3=pts[(i+2)%n];
+        d+=`C${(p1.x+(p2.x-p0.x)/6).toFixed(1)} ${(p1.y+(p2.y-p0.y)/6).toFixed(1)} ${(p2.x-(p3.x-p1.x)/6).toFixed(1)} ${(p2.y-(p3.y-p1.y)/6).toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`; }
+      return d+'Z'; };
+    this.cont=c.el(E,'g',{fill:c.col.good,'fill-opacity':0.9});
+    [[210,95,42],[320,130,38],[60,120,34],[140,55,26]].forEach(v=>{
+      const a=v[0]*Math.PI/180;
+      c.el(this.cont,'path',{d:blob(CX+v[1]*Math.cos(a), CY+v[1]*Math.sin(a), v[2])});
+    });
+    c.el(E,'line',{x1:CX,y1:CY-R,x2:CX,y2:CY+R,stroke:c.col.bg,'stroke-width':3}); // ligne jour/nuit, fixe
+    c.el(E,'circle',{cx:CX,cy:CY,r:R,fill:'none',stroke:c.col.c4,'stroke-width':4});
+    c.el(E,'text',{x:250,y:62,fill:c.col.c3,'font-size':17,'font-weight':700,'text-anchor':'middle'}).textContent='jour';
+    c.el(E,'text',{x:470,y:62,fill:c.col.muted,'font-size':17,'font-weight':700,'text-anchor':'middle'}).textContent='nuit';
+    c.el(E,'text',{x:CX,y:496,fill:c.col.muted,'font-size':17,'text-anchor':'middle'}).textContent='équateur';
+    c.el(E,'text',{x:48,y:526,fill:c.col.muted,'font-size':16}).textContent='schéma vu du pôle Nord, pas à l’échelle';
+    // ---------- au-dessus : pôle, flèche de rotation, le lieu ----------
+    const D=c.layer('dessus');
+    c.el(D,'circle',{cx:CX,cy:CY,r:5,fill:c.col.c3});
+    c.el(D,'text',{x:CX-14,y:CY+6,fill:c.col.ink,'font-size':17,'text-anchor':'end'}).textContent='pôle Nord';
+    // flèche courbe autour du pôle, dans le sens direct (anti-horaire)
+    const rr=85, a1=-5*Math.PI/180, a2=-85*Math.PI/180;
+    const q1={x:CX+rr*Math.cos(a1),y:CY+rr*Math.sin(a1)}, q2={x:CX+rr*Math.cos(a2),y:CY+rr*Math.sin(a2)};
+    this.arc=c.el(D,'path',{d:`M${q1.x.toFixed(1)} ${q1.y.toFixed(1)} A${rr} ${rr} 0 0 0 ${q2.x.toFixed(1)} ${q2.y.toFixed(1)}`,
+      fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round','stroke-dasharray':'26 16'});
+    const phi=Math.atan2(Math.sin(a2),-Math.cos(a2))*180/Math.PI; // tangente au bout, sens direct
+    c.el(D,'polygon',{points:'16,0 0,-8 0,8',fill:c.col.c1,transform:`translate(${q2.x.toFixed(1)} ${q2.y.toFixed(1)}) rotate(${phi.toFixed(1)})`});
+    // le lieu (point c1 sur l'équateur)
+    this.hitPt=c.el(D,'circle',{r:26,fill:c.col.c1,'fill-opacity':0.001});
+    this.pt=c.el(D,'circle',{r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    // ---------- panneau (x 680–960) ----------
+    const G=c.layer('panneau');
+    c.el(G,'rect',{x:680,y:48,width:280,height:452,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const T=(x,y,s,f,k)=>{ const e=c.el(G,'text',{x,y,fill:f,'font-size':16,...k}); e.textContent=s; return e; };
+    T(700,88,'Rotation de la Terre',c.col.ink,{'font-size':19,'font-weight':700});
+    T(700,126,'heure',c.col.muted,{});
+    T(700,164,'angle parcouru',c.col.muted,{});
+    this.vH=c.el(G,'text',{x:940,y:130,fill:c.col.c1,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    this.vA=c.el(G,'text',{x:940,y:168,fill:c.col.c1,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    c.el(G,'line',{x1:700,y1:190,x2:940,y2:190,stroke:c.col.line,'stroke-width':2});
+    T(700,222,'360° ÷ 24\u00A0h = 15°/h',c.col.ink,{'font-size':17});
+    T(700,254,'jour 12\u00A0h + nuit 12\u00A0h = 24\u00A0h',c.col.ink,{});
+    T(700,286,'jour de 12\u00A0h :',c.col.ink,{});
+    T(700,314,'à l’équateur ou le 21 mars',c.col.ink,{});
+    T(700,346,'équateur : 40\u00A0075\u00A0km ÷ 24\u00A0h',c.col.ink,{});
+    T(700,380,'≈ 1\u00A0670\u00A0km/h',c.col.c4,{'font-size':22,'font-weight':700});
+    c.el(G,'line',{x1:700,y1:402,x2:940,y2:402,stroke:c.col.line,'stroke-width':2});
+    T(728,424,'nuit',c.col.muted,{'text-anchor':'middle','font-weight':700});
+    T(815,424,'jour',c.col.c3,{'text-anchor':'middle','font-weight':700});
+    // barre 0–24 h : jour en c3 de 6 h à 18 h, nuit en muted
+    c.el(G,'rect',{x:BAR.x,y:BAR.y,width:BAR.w,height:BAR.h,rx:8,fill:c.col.muted,'fill-opacity':0.35});
+    c.el(G,'rect',{x:BAR.x+BAR.w*0.25,y:BAR.y+2,width:BAR.w*0.5,height:BAR.h-4,rx:6,fill:c.col.c3});
+    this.hitCur=c.el(G,'circle',{r:22,fill:c.col.c1,'fill-opacity':0.001});
+    this.cur=c.el(G,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    T(700,474,'0\u00A0h',c.col.muted,{'text-anchor':'start'});
+    T(BAR.x+BAR.w*0.25,474,'6\u00A0h',c.col.muted,{'text-anchor':'middle'});
+    T(BAR.x+BAR.w*0.5,474,'12\u00A0h',c.col.muted,{'text-anchor':'middle'});
+    T(BAR.x+BAR.w*0.75,474,'18\u00A0h',c.col.muted,{'text-anchor':'middle'});
+    T(BAR.x+BAR.w,474,'24\u00A0h',c.col.muted,{'text-anchor':'end'});
+    // ---------- poignées interactives ----------
+    c.drag(this.hitPt,pt=>{ // le point sur l'équateur : p déduit de l'angle autour du pôle
+      const a=Math.atan2(pt.y-CY,pt.x-CX);
+      let q=-a/(2*Math.PI)%1; if(q<0) q+=1;
+      c.stop('p'); c.state.p=c.clamp(q,0,1);
+    });
+    c.drag(this.hitCur,pt=>{ // le curseur de la barre 0–24 h
+      c.stop('p'); c.state.p=c.clamp((pt.x-BAR.x)/BAR.w,0,1);
+    });
+  },
+  render(c,s,t){
+    const p=s.p, th=-360*p; // angle du lieu, sens direct (anti-horaire vu du pôle Nord)
+    const a=th*Math.PI/180;
+    const px=CX+R*Math.cos(a), py=CY+R*Math.sin(a);
+    c.set(this.pt,{cx:px.toFixed(1),cy:py.toFixed(1)});
+    c.set(this.hitPt,{cx:px.toFixed(1),cy:py.toFixed(1)});
+    c.set(this.cont,{transform:`rotate(${th.toFixed(2)} ${CX} ${CY})`}); // continents : même rotation
+    const bx=BAR.x+BAR.w*p, by=BAR.y+BAR.h/2;
+    c.set(this.cur,{cx:bx.toFixed(1),cy:by.toFixed(1)});
+    c.set(this.hitCur,{cx:bx.toFixed(1),cy:by.toFixed(1)});
+    this.vH.textContent=fmtH(24*p)+'\u00A0h';
+    this.vA.textContent=VM.fmt(360*p,0)+'°';
+    const pe=s.handles>0.5?'auto':'none';
+    this.hitPt.style.pointerEvents=pe;
+    this.hitCur.style.pointerEvents=pe;
+    // rayons du Soleil (légère pulsation, fonction pure de t)
+    for(let k=0;k<8;k++){
+      const an=(k+0.5)*Math.PI/4, r2=64+4*Math.sin(t*2.2+k*1.3);
+      c.line(this.rays[k],{x:SX+50*Math.cos(an),y:SY+50*Math.sin(an)},{x:SX+r2*Math.cos(an),y:SY+r2*Math.sin(an)});
+    }
+    this.light.set({x:SX+SR+2,y:SY},{x:CX-R-16,y:SY},0.95);
+    // la flèche de rotation « coule » dans le sens direct
+    c.set(this.arc,{'stroke-dashoffset':((-t*46)%42).toFixed(2)});
+  },
+});
+</script></body></html>

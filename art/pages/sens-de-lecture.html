@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Sens de lecture et miroir</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=0.2;
+const R={x:164,y:24,w:672,h:450};
+ART.run({T:'Sens de lecture et miroir',L:'Regard',base:{li:1,ar:0,im:0,fl:0},
+ S:[
+  ['Une diagonale.',0,{}],
+  ['Lue de gauche à droite : elle monte.','règle',{ar:1}],
+  ['Hokusai se lit de droite à gauche.','contre-exemple',{li:0,ar:0,im:1},5600],
+  ['Retournée, l’effet change.','contre-exemple',{fl:1},5600],
+  ['Retourne l’image.',0,{fl:0,fr:1,handles:1}]],
+ hint:'✋ glisse pour retourner',
+ setup(c,m){ m.a=c.el(m.sc,'g',{}); c.el(m.a,'rect',{x:120,y:40,width:760,height:420,fill:'#1c2740'}); ART.ln(c,m.a,{x:170,y:410},{x:830,y:90},c.col.c1,10); m.d=c.el(m.a,'circle',{r:24,fill:c.col.c3}); m.ar=c.arrow(m.a,c.col.c2,6); m.ar.set({x:300,y:440},{x:700,y:440});
+  m.b=c.el(m.sc,'g',{}); m.fl=c.el(m.b,'g',{}); ART.pic(c,m.fl,R,'hokusai-wave.jpg'); ART.credit(c,m.b,OEUVRES['hokusai-wave'].cr); m.up=ART.slider(c,m.ctl,400,487,200,()=>u,v=>{u=v;}); },
+ reset(){u=.2;},
+ render(c,s,t,m){ ART.op(m.a,s.li);ART.op(m.b,s.im);ART.op(m.ar.g,s.ar); const q=s.ar*(t*.25%1); c.set(m.d,{cx:170+660*q,cy:410-320*q}); const k=c.lerp(s.fl,u,s.fr); m.fl.setAttribute('transform',`translate(500 0) scale(${Math.abs(1-2*k)<.02?.02:1-2*k} 1) translate(-500 0)`); m.up(); }});
+</script></body></html>

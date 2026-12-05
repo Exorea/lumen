@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'architecture von Neumann · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>L'architecture von Neumann</b></nav><span class="lt-acts"><a href="../pages/von-neumann.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>L'architecture von Neumann</h1>
+<p class="lede">Depuis 1945, la quasi-totalité des ordinateurs repose sur une même idée : un programme n'est rien d'autre qu'une suite de nombres, rangés dans la mémoire au milieu des données. Cette page explique ce que cette idée change, et pourquoi elle a tout rendu possible.</p>
+
+<h2>L'idée</h2>
+<p>Avant 1945, on « programmait » certaines machines en les recâblant ou en perçant des cartes. L'architecture dite <b>von Neumann</b> propose autre chose : placer le programme lui-même dans la mémoire, comme des nombres ordinaires, à côté des données.</p>
+<div class="formula">Une mémoire unique contient <b>programme</b> et <b>données</b>, tous deux écrits sous forme de nombres.<br>
+Pour changer de programme : on écrit de nouveaux nombres dans les cases.</div>
+<p>La conséquence est énorme : reprogrammer la machine ne demande ni outils ni intervention humaine, seulement un transfert dans la mémoire. C'est cette souplesse qui distingue un ordinateur d'une simple machine à calculer.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Mémoire centrale contenant instructions et données, reliée par le bus à l'unité de calcul, avec le support externe à gauche">
+  <rect x="25" y="105" width="115" height="90" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="82" y="145" text-anchor="middle" font-size="14" fill="#7cc4ff">programme</text>
+  <text x="82" y="165" text-anchor="middle" font-size="14" fill="#7cc4ff">(support)</text>
+  <text x="82" y="215" text-anchor="middle" font-size="13" fill="#8a95b3">support externe</text>
+  <line x1="140" y1="150" x2="230" y2="150" stroke="#ffd166" stroke-width="5"/>
+  <polygon points="230,150 220,145 220,155" fill="#ffd166"/>
+  <rect x="240" y="30" width="160" height="240" rx="8" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="240" y1="60" x2="400" y2="60" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="240" y1="90" x2="400" y2="90" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="240" y1="120" x2="400" y2="120" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="240" y1="150" x2="400" y2="150" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="320" y="52" text-anchor="middle" font-size="14" fill="#ff7a59">instr. 1</text>
+  <text x="320" y="82" text-anchor="middle" font-size="14" fill="#ff7a59">instr. 2</text>
+  <text x="320" y="112" text-anchor="middle" font-size="14" fill="#ff7a59">instr. 3</text>
+  <text x="320" y="142" text-anchor="middle" font-size="16" fill="#4fd1c5">12</text>
+  <text x="320" y="192" text-anchor="middle" font-size="14" fill="#8a95b3">cases vides</text>
+  <text x="320" y="235" text-anchor="middle" font-size="14" fill="#8a95b3">mémoire</text>
+  <line x1="400" y1="150" x2="465" y2="150" stroke="#ffd166" stroke-width="6"/>
+  <polygon points="465,150 455,145 455,155" fill="#ffd166"/>
+  <polygon points="400,145 410,150 400,155" fill="#ffd166"/>
+  <rect x="470" y="95" width="145" height="110" rx="8" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <text x="542" y="145" text-anchor="middle" font-size="14" fill="#9b8cff">unité de</text>
+  <text x="542" y="165" text-anchor="middle" font-size="14" fill="#9b8cff">calcul</text>
+  <text x="432" y="135" text-anchor="middle" font-size="13" fill="#8a95b3">bus</text>
+</svg>
+<figcaption>Le même bus relie la mémoire à l'unité de calcul et transporte aussi bien les instructions que les données : tout passe par le même chemin.</figcaption>
+</figure>
+<ol>
+  <li>Le programme, encore sur le support externe, est <b>copié</b> dans la mémoire : chaque instruction devient un nombre dans une case.</li>
+  <li>L'unité de calcul lit l'instruction de la case suivante : instruction 1, puis instruction 2, etc. Chaque lecture fait un aller-retour sur le bus.</li>
+  <li>Quand une instruction en a besoin, une donnée circule sur le même bus, dans le même sens ou dans l'autre.</li>
+  <li>Une instruction peut aussi <b>écrire</b> en mémoire : ici, une donnée 12 s'inscrit juste après les instructions, dans une case vide.</li>
+  <li>Rien ne distingue, dans les cases, une instruction d'une donnée : ce sont des nombres. Seul l'usage que l'unité en fait les sépare.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Le programme de l'animation tient en 5 cases : « lire 5 » (codé 105), « + [5] » (205 : ajouter le contenu de la case 5), « × 2 » (302), « affiche » (400) et « stop » (000) ; la donnée 12 est rangée dans la case 5. L'unité de calcul lit les instructions une à une : 5, puis 5 + 12 = 17, puis 17 × 2 = 34, et affiche 34. Pour y arriver, il faut d'abord écrire 6 cases dans la mémoire (6 allers-retours du bus), puis relire chaque instruction et la donnée : chaque voyage passe par le même chemin.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Instructions et données vivent dans deux mémoires séparées. » Faux, ici.</b> C'est même le cœur de l'idée : une seule mémoire, où programme et données sont des nombres indiscernables. Certaines machines modernes séparent toutefois deux petites mémoires rapides internes au processeur, l'une pour les instructions, l'autre pour les données ; la mémoire centrale, elle, reste unique.</div>
+<div class="note pitfall"><b>« Copier, c'est déplacer. » Non.</b> Charger un programme le copie : l'original reste sur le support. Effacer la mémoire ne l'efface donc pas du support, et couper le courant efface la copie, pas l'original. C'est pour cela qu'on recharge le même programme à chaque démarrage.</div>
+<div class="note"><b>Le revers de la médaille.</b> Si une donnée est un nombre et une instruction aussi, la machine peut traiter une donnée comme une instruction, par erreur ou à dessein. Les processeurs actuels vérifient les instructions avant de les exécuter, justement à cause de cette ambiguïté héritée de 1945.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>En <b>1945</b>, l'idée du « programme enregistré » naît dans l'équipe du projet EDVAC, aux États-Unis. Le rapport <i>First Draft of a Report on the EDVAC</i>, signé par le mathématicien John von Neumann, décrit pour la première fois cette mémoire unique. L'idée mûrit pourtant à plusieurs : les ingénieurs John Eckert et John Mauchly, constructeurs de l'ENIAC, en discutaient avant l'arrivée de von Neumann. L'architecture porte son nom, ce qui rend mal compte de ce travail collectif.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="octet.html">L'octet</a></li>
+  <li><a href="bascule.html">La bascule, la mémoire d'un bit</a></li>
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="machine-turing.html">La machine de Turing</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/von-neumann.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Coordinate spaces</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Coordinate spaces (Level 3).
+   One house travels through the four spaces of the rendering pipeline, one panel per space:
+   object space --Model--> world space --View--> view space --Projection, /w--> screen space.
+   Right-handed world, y up. The View matrix puts the camera at the origin of view space,
+   looking down -z, so w = -z > 0 there:  p_view = View . (p_world - LOOK),
+   View = Rx(-pitch) . Ry(-yaw) then z -= dist (VM.v3.view).
+   Projection: clip = (f*x, f*y, -z, w=-z); after the perspective divide, ndc = (f*x/w, f*y/w)
+   in [-1,1]^2; the Viewport maps ndc to the screen resolution SCR_W x SCR_H = 320 x 240 px:
+   u = (ndc.x+1)/2*320, v = (1-ndc.y)/2*240  (v grows downward, like pixel rows). */
+const V=VM.v3;
+const PX=[40,275,510,745], PW=215, PY=90, PH=310;              // strip of 4 panels (y 90..400)
+const SCR_W=320, SCR_H=240;                                    // screen resolution in pixels
+const VX=768, VY=152, VW=172, VH=129;                          // viewport rect inside panel 4 (4:3)
+const W0={x:1.9,y:0,z:0.9}, MODEL_YAW=0.55;                    // Model = T(W0) . Ry(0.55)
+const LOOK={x:W0.x,y:0.45,z:W0.z};                             // point the camera looks at
+const CAM_PITCH=-0.42, CAM_DIST=7.2, FPROJ=7.88;               // View matrix + projection focal
+const SCENE_C={x:1.0,y:0,z:0.1};                               // panel-2 observer centre
+const cam1={yaw:-0.55,pitch:-0.40,dist:5.0,f:520,cx:147.5,cy:252};
+const cam2={yaw:-0.55,pitch:-0.35,dist:10,f:305,cx:382.5,cy:280};
+const cam3={yaw:0.12,pitch:-0.18,dist:8,f:545,cx:617.5,cy:258};
+const TREES=[{x:-1.6,z:-1.4,s:1.0},{x:3.2,z:1.6,s:0.85}];      // trunk 1.5*s, canopy at 1.95*s
+const SL={x0:300,x1:460,y:497,lo:-0.9,hi:0.9};                 // camera-yaw slider
+const VERTS=[                                                  // house: cube body + roof prism
+  {x:-0.5,y:0,z:-0.5},{x:0.5,y:0,z:-0.5},{x:0.5,y:0,z:0.5},{x:-0.5,y:0,z:0.5},
+  {x:-0.5,y:0.6,z:-0.5},{x:0.5,y:0.6,z:-0.5},{x:0.5,y:0.6,z:0.5},{x:-0.5,y:0.6,z:0.5},
+  {x:-0.62,y:0.6,z:-0.55},{x:0.62,y:0.6,z:-0.55},{x:0.62,y:0.6,z:0.55},{x:-0.62,y:0.6,z:0.55},
+  {x:-0.62,y:1.05,z:0},{x:0.62,y:1.05,z:0},
+];
+const FACES=[
+  {v:[0,3,2,1],roof:0},{v:[0,1,5,4],roof:0},{v:[3,7,6,2],roof:0},{v:[0,4,7,3],roof:0},
+  {v:[1,2,6,5],roof:0},{v:[4,5,6,7],roof:0},
+  {v:[8,9,13,12],roof:1},{v:[11,10,13,12],roof:1},{v:[9,10,13],roof:1},{v:[8,11,12],roof:1},
+];
+const TIP=13;                                                  // roof tip vertex
+const E={};
+const f2=v=>(Math.abs(v)<0.005?0:v).toFixed(2);
+
+// painter-sorted flat-shaded faces; sc = projected points, dep = depth per point
+function drawFaces(c,faces,sc,dep,op,fill){
+  const order=FACES.map((f,i)=>({i,d:f.v.reduce((a,j)=>a+dep[j],0)/f.v.length})).sort((a,b)=>b.d-a.d);
+  for(const o of order){ const f=FACES[o.i],e=faces[o.i];
+    c.set(e,{points:f.v.map(j=>sc[j].x.toFixed(1)+','+sc[j].y.toFixed(1)).join(' '),fill:fill[o.i],opacity:op});
+    e.parentNode.appendChild(e); }
+}
+// svg point -> point on the y=0 plane (for the yaw ring drag)
+function screenToY0(p,cam){
+  const u=(p.x-cam.cx)/cam.f, v=(cam.cy-p.y)/cam.f;
+  const C=V.rotY(V.rotX({x:0,y:0,z:cam.dist},cam.pitch),cam.yaw);
+  const d=V.rotY(V.rotX({x:u,y:v,z:-1},cam.pitch),cam.yaw);
+  if(Math.abs(d.y)<1e-6) return null;
+  const t=-C.y/d.y; if(t<0) return null;
+  return V.add(C,V.mul(d,t));
+}
+VM.run({
+  title:'Coordinate spaces', level:'Level 3',
+  hint:'✋ drag the yaw ring in panel 1, or the camera slider',
+  formula:
+    '<span class="mono" style="color:var(--c3)">p_screen</span><span class="eq">=</span>'
+    +'<span style="color:var(--muted)">Viewport</span><span class="eq">·</span>('
+    +'<span style="color:var(--c4)">Projection</span><span class="eq">·</span>'
+    +'<span style="color:var(--c2)">View</span><span class="eq">·</span>'
+    +'<span style="color:var(--accent)">Model</span><span class="eq">·</span>'
+    +'<span class="mono" style="color:var(--c3)">p</span>)<span class="eq">÷</span><span class="mono" style="color:var(--muted)">w</span>'
+    +'<span class="mono" style="font-size:.62em;color:var(--muted);margin-left:12px">camera looks down −z · w = −z = <span id="wv" style="color:var(--c3)">–</span> · p_screen = (<span id="sx" style="color:var(--c3)">–</span>, <span id="sy" style="color:var(--c3)">–</span>) px · screen 320 × 240 px</span>',
+  base:{p1:0,p2:0,p3:0,p4:0,a1:0,a2:0,a3:0,fly:0,coords:0,formula:0,handles:0,yawObj:0.35,camYaw:0.6},
+  steps:[
+    {caption:'The house in object space.',        state:{p1:1}, dur:4600},
+    {caption:'The Model matrix places it.',        state:{p2:1,a1:1,fly:1}, tween:2600, dur:5600},
+    {caption:'View: camera at the origin.',        state:{p3:1,a2:1}, dur:5600},
+    {caption:'Projection and ÷w give pixels.',     state:{p4:1,a3:1}, dur:5600},
+    {caption:'One vertex, four spaces.',           state:{coords:1}, dur:5600},
+    {caption:'The full transform chain.',          state:{formula:1}, dur:6000},
+    {caption:'Drag the two yaw controls.',         state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const defs=el(c.svg,'defs',{});
+    const cp=[];
+    for(let i=0;i<4;i++){ const p=el(defs,'clipPath',{id:'cp'+i}); el(p,'rect',{x:PX[i],y:PY,width:PW,height:PH}); cp.push('url(#cp'+i+')'); }
+    const cpv=el(defs,'clipPath',{id:'cpv'}); el(cpv,'rect',{x:VX,y:VY,width:VW,height:VH});
+    // frames
+    const Lfr=layer('frames');
+    E.fr=[]; E.ttl=[];
+    for(let i=0;i<4;i++){
+      E.fr[i]=el(Lfr,'rect',{x:PX[i],y:PY,width:PW,height:PH,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5,opacity:0});
+    }
+    // arrows + matrix labels between panels (in the gaps, above the panels)
+    const Lar=layer('arrows');
+    E.ar=[];
+    const mnames=['Model','View','Projection + ÷w'], mcol=[col.acc,col.c2,col.c4];
+    for(let k=0;k<3;k++){
+      const gx=PX[k]+PW+10;                                    // gap centre
+      const g=el(Lar,'g',{opacity:0});
+      const tx=el(g,'text',{x:gx,y:58,'text-anchor':'middle',fill:mcol[k],'font-size':16,'font-weight':700});
+      tx.textContent=mnames[k];
+      const l=el(g,'line',{x1:gx-8,y1:78,x2:gx+2,y2:78,stroke:mcol[k],'stroke-width':3,'stroke-linecap':'round'});
+      el(g,'polygon',{points:`${gx+8},78 ${gx},72.5 ${gx},83.5`,fill:mcol[k]});
+      E.ar.push(g);
+    }
+    // panel scene groups (clipped to their panel)
+    const L1=layer('p1'), L2=layer('p2'), L3=layer('p3'), L4=layer('p4');
+    L1.setAttribute('clip-path',cp[0]); L2.setAttribute('clip-path',cp[1]);
+    L3.setAttribute('clip-path',cp[2]); L4.setAttribute('clip-path',cp[3]);
+    const mkArrow=(parent,color)=>{ const g=el(parent,'g');
+      const l=el(g,'line',{class:'nss',stroke:color,'stroke-width':2.5,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:color});
+      const t=el(g,'text',{fill:color,'font-size':16,'font-style':'italic','text-anchor':'middle'});
+      return {g,l,h,t}; };
+    // ---- panel 1: object space ----
+    E.g1=[]; for(let i=0;i<14;i++) E.g1.push(el(L1,'line',{class:'nss',stroke:col.line,'stroke-width':1.2}));
+    E.ax1=['x','y','z'].map(()=>mkArrow(L1,col.muted));
+    E.f=[[],[],[],[]];
+    for(let k=0;k<10;k++) E.f[0].push(el(L1,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'}));
+    E.tip=[]; E.ring=[];
+    E.ring[0]=el(L1,'circle',{r:9,fill:'none',stroke:col.c3,'stroke-width':2,opacity:0});
+    E.tip[0]=el(L1,'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    // ---- panel 2: world space ----
+    E.g2=[]; for(let i=0;i<16;i++) E.g2.push(el(L2,'line',{class:'nss',stroke:col.line,'stroke-width':1.2}));
+    E.ax2=['x','y','z'].map(()=>mkArrow(L2,col.muted));
+    E.trunk=[]; E.canopy=[];
+    for(let i=0;i<TREES.length;i++){
+      E.trunk.push(el(L2,'line',{class:'nss',stroke:col.muted,'stroke-width':3.5,'stroke-linecap':'round'}));
+      E.canopy.push(el(L2,'circle',{fill:col.good,'fill-opacity':.85,stroke:VM.shade(col.good,.7),'stroke-width':2}));
+    }
+    for(let k=0;k<10;k++) E.f[1].push(el(L2,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'}));
+    E.ring[1]=el(L2,'circle',{r:9,fill:'none',stroke:col.c3,'stroke-width':2,opacity:0});
+    E.tip[1]=el(L2,'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    // ---- panel 3: view space ----
+    E.g3=[]; for(let i=0;i<16;i++) E.g3.push(el(L3,'line',{class:'nss',stroke:col.line,'stroke-width':1.2}));
+    E.ax3=['x','y','z'].map(()=>mkArrow(L3,col.muted));
+    E.az=mkArrow(L3,col.ink); E.az.t.textContent='−z';
+    E.camI=el(L3,'g',{opacity:0});
+    el(E.camI,'ellipse',{rx:13,ry:8.5,fill:col.panel,stroke:col.ink,'stroke-width':2});
+    el(E.camI,'circle',{r:4,fill:col.ink});
+    E.camT=el(L3,'text',{x:PX[2]+PW/2,y:294,'text-anchor':'middle',fill:col.muted,'font-size':15,opacity:0}); E.camT.textContent='camera';
+    E.dirT=el(L3,'text',{x:PX[2]+PW/2,y:PY+PH-14,'text-anchor':'middle',fill:col.muted,'font-size':15,opacity:0}); E.dirT.textContent='camera looks down −z';
+    E.trunk3=[]; E.canopy3=[];
+    for(let i=0;i<TREES.length;i++){
+      E.trunk3.push(el(L3,'line',{class:'nss',stroke:col.muted,'stroke-width':3.5,'stroke-linecap':'round'}));
+      E.canopy3.push(el(L3,'circle',{fill:col.good,'fill-opacity':.85,stroke:VM.shade(col.good,.7),'stroke-width':2}));
+    }
+    for(let k=0;k<10;k++) E.f[2].push(el(L3,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'}));
+    E.ring[2]=el(L3,'circle',{r:9,fill:'none',stroke:col.c3,'stroke-width':2,opacity:0});
+    E.tip[2]=el(L3,'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    // ---- panel 4: screen space (viewport = 320 x 240 px rectangle) ----
+    E.vp=el(L4,'rect',{x:VX,y:VY,width:VW,height:VH,rx:4,fill:col.bg,stroke:col.c4,'stroke-width':2,opacity:0});
+    E.ticks=[]; E.tlab=[];
+    [0,1,2].forEach(i=>{ const x=VX+VW*i/2;                       // u = 0, 160, 320 px across
+      E.ticks.push(el(L4,'line',{x1:x,y1:VY+VH,x2:x,y2:VY+VH+6,stroke:col.muted,'stroke-width':1.5,opacity:0}));
+      const t=el(L4,'text',{x:x,y:VY+VH+22,'text-anchor':'middle',fill:col.muted,'font-size':15,class:'mono',opacity:0});
+      t.textContent=['0','160','320'][i]; E.tlab.push(t); });
+    [0,1,2].forEach(i=>{ const y=VY+VH*i/2;                       // v = 0, 120, 240 px down
+      E.ticks.push(el(L4,'line',{x1:VX-6,y1:y,x2:VX,y2:y,stroke:col.muted,'stroke-width':1.5,opacity:0}));
+      const t=el(L4,'text',{x:VX-10,y:y+5,'text-anchor':'end',fill:col.muted,'font-size':15,class:'mono',opacity:0});
+      t.textContent=['0','120','240'][i]; E.tlab.push(t); });
+    const pxt=el(L4,'text',{x:VX+VW,y:VY-10,'text-anchor':'end',fill:col.muted,'font-size':15,opacity:0}); pxt.textContent='px';
+    E.tlab.push(pxt);
+    const L4v=el(L4,'g'); L4v.setAttribute('clip-path','url(#cpv)');
+    for(let k=0;k<10;k++) E.f[3].push(el(L4v,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round'}));
+    E.ring[3]=el(L4v,'circle',{r:9,fill:'none',stroke:col.c3,'stroke-width':2,opacity:0});
+    E.tip[3]=el(L4v,'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    // panel titles (above the scene layers, so grids never cross them)
+    const Ltt=layer('titles');
+    const names=['object space','world space','view space','screen space'];
+    for(let i=0;i<4;i++){
+      E.ttl[i]=el(Ltt,'text',{x:PX[i]+PW/2,y:PY+27,'text-anchor':'middle',fill:col.muted,'font-size':17,'letter-spacing':1.5,opacity:0});
+      E.ttl[i].textContent=names[i];
+    }
+    // readouts under each panel
+    const Lro=layer('readouts');
+    E.rlab=[]; E.rval=[];
+    for(let i=0;i<4;i++){
+      const l=el(Lro,'text',{x:PX[i]+PW/2,y:424,'text-anchor':'middle',fill:col.muted,'font-size':15,'font-style':'italic',opacity:0});
+      l.textContent='roof tip p'; E.rlab.push(l);
+      const v=el(Lro,'text',{x:PX[i]+PW/2,y:451,'text-anchor':'middle',fill:col.c3,'font-size':17,class:'mono',opacity:0});
+      E.rval.push(v);
+    }
+    // flying copy (Model step)
+    const Lfly=layer('fly');
+    E.ghost=[]; for(let k=0;k<10;k++) E.ghost.push(el(Lfly,'polygon',{fill:col.acc,stroke:col.acc,'stroke-width':1.5,'stroke-linejoin':'round',opacity:0}));
+    // handles
+    const Lhd=layer('handles');
+    E.yawRing=el(Lhd,'polygon',{fill:'none',stroke:col.acc,'stroke-width':1.6,'stroke-dasharray':'5 5',opacity:0});
+    E.hYaw=el(Lhd,'circle',{r:16,fill:col.acc,opacity:0});
+    E.gYaw=el(Lhd,'circle',{r:7,fill:col.acc,stroke:col.bg,'stroke-width':2.5,'pointer-events':'none',opacity:0});
+    E.yawT=el(Lhd,'text',{fill:col.acc,'font-size':15,'font-weight':700,opacity:0}); E.yawT.textContent='yaw';
+    c.drag(E.hYaw,p=>{
+      const q=screenToY0(p,cam1);
+      if(q && Math.hypot(q.x,q.z)>0.2) c.state.yawObj=Math.atan2(q.z,q.x);
+    },()=>c.stop('yawObj'));
+    E.sl=el(Lhd,'g',{opacity:0});
+    el(E.sl,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
+    [SL.x0,SL.x1].forEach(x=>el(E.sl,'line',{x1:x,y1:SL.y-6,x2:x,y2:SL.y+6,stroke:col.muted,'stroke-width':2}));
+    E.slLab=el(E.sl,'text',{x:SL.x0-10,y:SL.y+5,'text-anchor':'end',fill:col.muted,'font-size':15}); E.slLab.textContent='camera yaw';
+    E.slVal=el(E.sl,'text',{x:SL.x1+10,y:SL.y+5,'text-anchor':'start',fill:col.ink,'font-size':16,class:'mono'});
+    E.hSl=el(E.sl,'circle',{r:15,fill:col.acc});
+    E.gSl=el(E.sl,'circle',{r:7,fill:col.c2,stroke:col.bg,'stroke-width':2.5,'pointer-events':'none'});
+    c.drag(E.hSl,p=>{
+      c.state.camYaw=c.clamp(SL.lo+(p.x-SL.x0)/(SL.x1-SL.x0)*(SL.hi-SL.lo),SL.lo,SL.hi);
+    },()=>c.stop('camYaw'));
+  },
+  render(c,s,t){
+    const {set,line,clamp,col}=c;
+    const yawO=s.yawObj;
+    // the chain
+    const obj=VERTS.map(v=>V.rotY(v,yawO));                       // object space
+    const world=obj.map(p=>V.add(V.rotY(p,MODEL_YAW),W0));        // Model
+    const camW={yaw:s.camYaw,pitch:CAM_PITCH,dist:CAM_DIST};
+    const view=world.map(p=>V.view(V.sub(p,LOOK),camW));          // View
+    const scr=view.map(q=>{const w=Math.max(-q.z,1e-3);            // Projection + ÷w + Viewport
+      const u=(FPROJ*q.x/w*0.5+0.5)*SCR_W, v=(1-(FPROJ*q.y/w*0.5+0.5))*SCR_H;
+      return {x:VX+u/SCR_W*VW, y:VY+v/SCR_H*VH, u, v, w};});
+    // flat shading from world-space normals (light fixed in world)
+    const LW=V.norm({x:-0.45,y:0.85,z:0.35});
+    const shades=(pts,L,cen)=>FACES.map(f=>{
+      let n=V.norm(V.cross(V.sub(pts[f.v[1]],pts[f.v[0]]),V.sub(pts[f.v[2]],pts[f.v[0]])));
+      const fc=V.mul(f.v.reduce((a,j)=>V.add(a,pts[j]),{x:0,y:0,z:0}),1/f.v.length);
+      if(V.dot(n,V.sub(fc,cen))<0) n=V.mul(n,-1);
+      return VM.shade(f.roof?col.c1:col.ink, .38+.62*Math.max(0,V.dot(n,L))); });
+    const sh1=shades(obj,V.rotY(LW,-yawO),{x:0,y:0.5,z:0});
+    const shW=shades(world,LW,V.add(W0,{x:0,y:0.5,z:0}));
+    // projections per panel
+    const sc1=obj.map(p=>V.toScreen(p,cam1));
+    const sc2=world.map(p=>V.toScreen(V.sub(p,SCENE_C),cam2));
+    const sc3=view.map(p=>V.toScreen(p,cam3));
+    drawFaces(c,E.f[0],sc1,sc1.map(p=>p.depth),s.p1,sh1);
+    drawFaces(c,E.f[1],sc2,sc2.map(p=>p.depth),s.p2,shW);
+    drawFaces(c,E.f[2],sc3,sc3.map(p=>p.depth),s.p3,shW);
+    drawFaces(c,E.f[3],scr,scr.map(p=>p.w),s.p4,shW);
+    // frames, titles, arrows
+    for(let i=0;i<4;i++){ set(E.fr[i],{opacity:s['p'+(i+1)]}); set(E.ttl[i],{opacity:s['p'+(i+1)]}); }
+    for(let k=0;k<3;k++) set(E.ar[k],{opacity:s['a'+(k+1)]});
+    // helper: draw one axis arrow + label
+    const axis=(a,p0,p1,op,cl)=>{
+      const b=V.toScreen(p1,cl), o=V.toScreen(p0,cl);
+      line(a.l,o,b); set(a.l,{opacity:.9*op});
+      const dx=b.x-o.x,dy=b.y-o.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,nx=-uy,ny=ux;
+      set(a.h,{points:`${b.x},${b.y} ${b.x-10*ux+5.5*nx},${b.y-10*uy+5.5*ny} ${b.x-10*ux-5.5*nx},${b.y-10*uy-5.5*ny}`,opacity:.9*op});
+      return {b,ux,uy};
+    };
+    // panel 1 grid + axes (object space)
+    const gp1=[];
+    for(let i=0;i<7;i++){ const v=-1.05+i*0.35; gp1.push([{x:v,y:0,z:-1.05},{x:v,y:0,z:1.05}],[{x:-1.05,y:0,z:v},{x:1.05,y:0,z:v}]); }
+    E.g1.forEach((l,i)=>{ const pr=gp1[i]; line(l,V.toScreen(pr[0],cam1),V.toScreen(pr[1],cam1)); set(l,{opacity:.45*s.p1}); });
+    const ax1=[{p:{x:0.95,y:0,z:0},n:'x'},{p:{x:0,y:0.95,z:0},n:'y'},{p:{x:0,y:0,z:0.95},n:'z'}];
+    E.ax1.forEach((a,i)=>{ const {b,ux,uy}=axis(a,{x:0,y:0,z:0},ax1[i].p,s.p1,cam1);
+      set(a.t,{x:clamp(b.x+ux*16,PX[0]+12,PX[0]+PW-12),y:clamp(b.y+uy*16+5,PY+34,PY+PH-10),opacity:.9*s.p1}); a.t.textContent=ax1[i].n; });
+    // panel 2 grid + world axes + trees
+    const gp2=[];
+    for(let i=0;i<8;i++){ const v=-3.5+i; gp2.push([{x:v,y:0,z:-3.5},{x:v,y:0,z:3.5}],[{x:-3.5,y:0,z:v},{x:3.5,y:0,z:v}]); }
+    E.g2.forEach((l,i)=>{ const pr=gp2[i]; line(l,V.toScreen(V.sub(pr[0],SCENE_C),cam2),V.toScreen(V.sub(pr[1],SCENE_C),cam2)); set(l,{opacity:.4*s.p2}); });
+    const ax2=[{p:{x:1.8,y:0,z:0},n:'x'},{p:{x:0,y:1.8,z:0},n:'y'},{p:{x:0,y:0,z:1.8},n:'z'}];
+    E.ax2.forEach((a,i)=>{ const {b,ux,uy}=axis(a,V.sub({x:0,y:0,z:0},SCENE_C),V.sub(ax2[i].p,SCENE_C),s.p2,cam2);
+      set(a.t,{x:clamp(b.x+ux*16,PX[1]+12,PX[1]+PW-12),y:clamp(b.y+uy*16+5,PY+34,PY+PH-10),opacity:.9*s.p2}); a.t.textContent=ax2[i].n; });
+    TREES.forEach((tr,i)=>{
+      const b=V.toScreen(V.sub({x:tr.x,y:0,z:tr.z},SCENE_C),cam2), tp=V.toScreen(V.sub({x:tr.x,y:1.5*tr.s,z:tr.z},SCENE_C),cam2),
+            cn=V.toScreen(V.sub({x:tr.x,y:1.95*tr.s,z:tr.z},SCENE_C),cam2);
+      line(E.trunk[i],b,tp); set(E.trunk[i],{opacity:.9*s.p2});
+      set(E.canopy[i],{cx:cn.x,cy:cn.y,r:clamp(305*0.85*tr.s/Math.max(cn.depth,1),8,46),opacity:.9*s.p2});
+    });
+    // panel 3 grid + view axes + camera icon + trees (scene in view space)
+    E.g3.forEach((l,i)=>{ const pr=gp2[i];
+      line(l,V.toScreen(V.view(V.sub(pr[0],LOOK),camW),cam3),V.toScreen(V.view(V.sub(pr[1],LOOK),camW),cam3));
+      set(l,{opacity:.4*s.p3}); });
+    const ax3=[{p:{x:1.5,y:0,z:0},n:'x'},{p:{x:0,y:1.5,z:0},n:'y'},{p:{x:0,y:0,z:1.5},n:'z'}];
+    E.ax3.forEach((a,i)=>{ const {b,ux,uy}=axis(a,{x:0,y:0,z:0},ax3[i].p,s.p3,cam3);
+      set(a.t,{x:clamp(b.x+ux*16,PX[2]+12,PX[2]+PW-12),y:clamp(b.y+uy*16+5,PY+34,PY+PH-10),opacity:.9*s.p3}); a.t.textContent=ax3[i].n; });
+    { const {b,ux,uy}=axis(E.az,{x:0,y:0,z:0},{x:0,y:0,z:-3.4},s.p3,cam3);
+      set(E.az.t,{x:clamp(b.x+ux*16,PX[2]+12,PX[2]+PW-12),y:clamp(b.y+uy*16+5,PY+34,PY+PH-10),opacity:.9*s.p3}); }
+    const ic=V.toScreen({x:0,y:0,z:0},cam3);
+    set(E.camI,{transform:`translate(${ic.x.toFixed(1)},${ic.y.toFixed(1)})`,opacity:s.p3});
+    set(E.camT,{opacity:s.p3}); set(E.dirT,{opacity:s.p3});
+    TREES.forEach((tr,i)=>{
+      const to3=q=>V.toScreen(V.view(V.sub(q,LOOK),camW),cam3);
+      const b=to3({x:tr.x,y:0,z:tr.z}), tp=to3({x:tr.x,y:1.5*tr.s,z:tr.z}), cn=to3({x:tr.x,y:1.95*tr.s,z:tr.z});
+      line(E.trunk3[i],b,tp); set(E.trunk3[i],{opacity:.9*s.p3});
+      set(E.canopy3[i],{cx:cn.x,cy:cn.y,r:clamp(545*0.85*tr.s/Math.max(cn.depth,1),8,46),opacity:.9*s.p3});
+    });
+    // panel 4 viewport + ticks (320 x 240 px)
+    set(E.vp,{opacity:s.p4}); E.ticks.forEach(e=>set(e,{opacity:s.p4})); E.tlab.forEach(e=>set(e,{opacity:s.p4}));
+    // roof tip dots
+    const tips=[sc1[TIP],sc2[TIP],sc3[TIP],scr[TIP]];
+    for(let i=0;i<4;i++){
+      set(E.tip[i],{cx:tips[i].x.toFixed(1),cy:tips[i].y.toFixed(1),opacity:s.coords});
+      set(E.ring[i],{cx:tips[i].x.toFixed(1),cy:tips[i].y.toFixed(1),opacity:s.coords});
+    }
+    // readouts
+    E.rlab.forEach(e=>set(e,{opacity:s.coords}));
+    E.rval[0].textContent=`(${f2(obj[TIP].x)}, ${f2(obj[TIP].y)}, ${f2(obj[TIP].z)})`;
+    E.rval[1].textContent=`(${f2(world[TIP].x)}, ${f2(world[TIP].y)}, ${f2(world[TIP].z)})`;
+    E.rval[2].textContent=`(${f2(view[TIP].x)}, ${f2(view[TIP].y)}, ${f2(view[TIP].z)})`;
+    E.rval[3].textContent=`(${Math.round(scr[TIP].u)}, ${Math.round(scr[TIP].v)}) px`;
+    E.rval.forEach(e=>set(e,{opacity:s.coords}));
+    // flying copy (Model step)
+    const vis=Math.sin(Math.PI*clamp(s.fly,0,1));
+    if(vis>0.01){
+      const cen1=V.mul(obj.reduce((a,p)=>V.add(a,p),{x:0,y:0,z:0}),1/obj.length);
+      const cen2=V.mul(world.reduce((a,p)=>V.add(a,p),{x:0,y:0,z:0}),1/world.length);
+      const a=V.toScreen(cen1,cam1), b=V.toScreen(V.sub(cen2,SCENE_C),cam2);
+      const f=c.ease(clamp(s.fly,0,1));
+      const gx=c.lerp(a.x,b.x,f), gy=c.lerp(a.y,b.y,f)-Math.sin(Math.PI*f)*46;
+      const k1=cam1.f/Math.max(a.depth,1), k2=cam2.f/Math.max(b.depth,1);
+      const k=c.lerp(1,k2/k1,f);
+      const gsc=obj.map(p=>{ const q=V.toScreen(p,cam1); return {x:gx+(q.x-a.x)*k, y:gy+(q.y-a.y)*k, depth:q.depth}; });
+      const order=FACES.map((f,i)=>({i,d:f.v.reduce((q,j)=>q+gsc[j].depth,0)/f.v.length})).sort((p,q)=>q.d-p.d);
+      for(const o of order){ const f=FACES[o.i],e=E.ghost[o.i];
+        set(e,{points:f.v.map(j=>gsc[j].x.toFixed(1)+','+gsc[j].y.toFixed(1)).join(' '),
+          'fill-opacity':(0.4*vis).toFixed(3),opacity:vis});
+        e.parentNode.appendChild(e); }
+    } else E.ghost.forEach(e=>set(e,{opacity:0}));
+    // handles
+    const hp=V.toScreen(V.rotY({x:0.78,y:0,z:0},yawO),cam1);
+    const ring=[]; for(let i=0;i<24;i++){ const a=i/24*2*Math.PI, q=V.toScreen(V.rotY({x:0.78,y:0,z:0},a),cam1); ring.push(q.x.toFixed(1)+','+q.y.toFixed(1)); }
+    set(E.yawRing,{points:ring.join(' '),opacity:s.handles});
+    set(E.hYaw,{cx:hp.x,cy:hp.y,opacity:s.handles,'fill-opacity':(s.handles*(.18+.08*Math.sin(t*3))).toFixed(3)});
+    set(E.gYaw,{cx:hp.x,cy:hp.y,opacity:s.handles});
+    set(E.yawT,{x:clamp(hp.x+16,PX[0]+12,PX[0]+PW-12),y:clamp(hp.y+5,PY+34,PY+PH-10),opacity:s.handles});
+    const hx=SL.x0+(s.camYaw-SL.lo)/(SL.hi-SL.lo)*(SL.x1-SL.x0);
+    set(E.sl,{opacity:s.handles});
+    set(E.hSl,{cx:hx,cy:SL.y,opacity:s.handles,'fill-opacity':(s.handles*(.18+.08*Math.sin(t*3+2))).toFixed(3)});
+    set(E.gSl,{cx:hx,cy:SL.y,opacity:s.handles});
+    E.slVal.textContent=`camYaw = ${s.camYaw.toFixed(2)} rad`;
+    const pe=s.handles>.5?'auto':'none';
+    E.hYaw.style.pointerEvents=pe; E.hSl.style.pointerEvents=pe;
+    // live formula values (same pixel system as the screen panel ticks and dot)
+    const q=id=>document.getElementById(id);
+    if(q('wv')){ q('wv').textContent=scr[TIP].w.toFixed(2);
+      q('sx').textContent=String(Math.round(scr[TIP].u));
+      q('sy').textContent=String(Math.round(scr[TIP].v)); }
+  }
+});
+</script></body></html>

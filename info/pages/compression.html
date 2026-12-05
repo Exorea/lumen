@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La compression</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La compression — sans perte (4A4B4C, ZIP) et avec pertes (JPEG).
+   Tout le dessin est une fonction pure de l'état s : revenir en arrière reste exact. */
+const D = {}; // éléments SVG créés une seule fois dans setup
+
+VM.run({
+  title:'La compression', level:'Niveau 5',
+  base:{spot:0, short:0, back:0, photo:0, sm:0, zoom:0, long:0, mode:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de lissage, change de mode',
+  formula:'<span>taux = ' + VM.frac('taille après','taille avant') +
+    ' = ' + VM.frac('<span id="f-num">6</span><small id="f-nu">\u00A0caractères</small>',
+                    '<span id="f-den">12</span><small id="f-du">\u00A0caractères</small>','var(--c4)') +
+    ' = <span id="f-pct" style="color:var(--c4)">50\u00A0%</span></span>',
+  steps:[
+    {caption:'Trois motifs répétés quatre fois.', state:{spot:1}, tween:1800, dur:4200},
+    {caption:'Douze caractères deviennent six.', tag:'exemple', state:{short:1, formula:1}, tween:1600, dur:5200},
+    {caption:'Décompression : l’original revient à l’identique.', tag:'règle', state:{short:0, back:1}, tween:1800, dur:5200},
+    {caption:'Avec pertes : les détails s’effacent.', tag:'règle', state:{photo:1, mode:1, sm:.5}, tween:2400, dur:5600},
+    {caption:'Le contour a disparu pour de bon.', state:{zoom:1, sm:.9}, tween:2000, dur:5200},
+    {caption:'Sans répétition : deux fois plus long.', tag:'limite', state:{long:1, photo:0, zoom:0, mode:0, sm:0}, tween:1800, dur:5600},
+    {caption:'À toi : lisse l’image.', state:{long:0, photo:1, mode:1, sm:.4, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    // ---------- zone texte (x 48–607, y 62–260) ----------
+    const T=c.layer('texte');
+    D.slots=[]; D.x4=[];
+    for(let i=0;i<12;i++){
+      const x=48+i*47, g=c.el(T,'g',{});
+      c.el(g,'rect',{x,y:78,width:42,height:54,rx:9,fill:col.panel,stroke:col.line,'stroke-width':2});
+      const hi=c.el(g,'rect',{x,y:78,width:42,height:54,rx:9,fill:col.c1,opacity:0});
+      const tx=c.el(g,'text',{x:x+21,y:116,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+      D.slots.push({g,hi,tx});
+    }
+    [139.5,327.5,515.5].forEach(x=>{
+      const e=c.el(T,'text',{x,y:62,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:col.c1,opacity:0});
+      e.textContent='×4'; D.x4.push(e);
+    });
+    D.tokS=c.el(T,'g',{opacity:0});
+    ['4A','4B','4C'].forEach((s2,i)=>{
+      const x=177+i*106;
+      c.el(D.tokS,'rect',{x,y:168,width:90,height:50,rx:10,fill:col.c2});
+      const e=c.el(D.tokS,'text',{x:x+45,y:202,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+      e.textContent=s2;
+    });
+    D.tokL=c.el(T,'g',{opacity:0});
+    'ABCDEF'.split('').forEach((ch,i)=>{
+      const x=93+i*80;
+      c.el(D.tokL,'rect',{x,y:168,width:70,height:50,rx:10,fill:col.c2});
+      const e=c.el(D.tokL,'text',{x:x+35,y:202,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+      e.textContent='1'+ch;
+    });
+    D.aDown=c.arrow(T,col.c2,3);
+    D.aUp=c.arrow(T,col.good,3);
+    D.zip=c.el(T,'g',{opacity:0});
+    c.el(D.zip,'rect',{x:540,y:224,width:66,height:36,rx:9,fill:col.good});
+    const zt=c.el(D.zip,'text',{x:573,y:248,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+    zt.textContent='ZIP';
+    // ---------- photo (x 48–632, y 268–498) ----------
+    const P=c.layer('photo');
+    const cp=c.el(c.svg,'clipPath',{id:'pc'});
+    c.el(cp,'rect',{x:50,y:270,width:580,height:226,rx:12});
+    const fl=c.el(c.svg,'filter',{id:'pb',x:'-10%',y:'-10%',width:'120%',height:'120%'});
+    D.blur=c.el(fl,'feGaussianBlur',{stdDeviation:0});
+    const fl2=c.el(c.svg,'filter',{id:'pb2',x:'-60%',y:'-60%',width:'220%',height:'220%'});
+    D.blur2=c.el(fl2,'feGaussianBlur',{stdDeviation:0});
+    c.el(P,'rect',{x:48,y:268,width:584,height:230,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const sc=c.el(P,'g',{'clip-path':'url(#pc)',filter:'url(#pb)'});
+    c.el(sc,'rect',{x:36,y:256,width:608,height:254,fill:col.panel});             // fond opaque : le flou ne s'assombrit pas aux bords
+    c.el(sc,'rect',{x:48,y:268,width:584,height:230,fill:col.c4,opacity:.12});      // ciel
+    c.el(sc,'circle',{cx:120,cy:318,r:22,fill:col.c3});                              // soleil
+    c.el(sc,'ellipse',{cx:205,cy:300,rx:30,ry:13,fill:col.c4,opacity:.16});          // nuages
+    c.el(sc,'ellipse',{cx:233,cy:292,rx:22,ry:11,fill:col.c4,opacity:.16});
+    c.el(sc,'ellipse',{cx:253,cy:302,rx:20,ry:10,fill:col.c4,opacity:.16});
+    c.el(sc,'ellipse',{cx:340,cy:282,rx:24,ry:11,fill:col.c4,opacity:.16});
+    c.el(sc,'ellipse',{cx:362,cy:288,rx:16,ry:8,fill:col.c4,opacity:.16});
+    c.el(sc,'polygon',{points:'70,438 230,318 390,438',fill:col.c4,opacity:.3});     // montagnes
+    c.el(sc,'polygon',{points:'250,438 410,330 570,438',fill:col.acc,opacity:.45});
+    c.el(sc,'rect',{x:48,y:438,width:584,height:60,fill:col.good,opacity:.25});      // sol
+    c.el(sc,'rect',{x:470,y:388,width:110,height:92,fill:col.line});                 // maison
+    c.el(sc,'polygon',{points:'455,388 525,332 595,388',fill:col.c1});               // toit
+    D.blocks=c.el(sc,'g',{opacity:1});                                               // blocs : disparaissent au-delà de 50 %
+    c.el(D.blocks,'rect',{x:492,y:410,width:26,height:26,fill:col.c3,opacity:.9});   // fenêtre
+    c.el(D.blocks,'rect',{x:540,y:428,width:26,height:52,fill:col.bg});              // porte
+    D.det=c.el(sc,'g',{opacity:1});                                                  // détails (disparaissent)
+    c.el(D.det,'line',{x1:455,y1:388,x2:525,y2:332,stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(D.det,'line',{x1:525,y1:332,x2:595,y2:388,stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(D.det,'rect',{x:548,y:336,width:14,height:30,fill:col.c1});
+    c.el(D.det,'line',{x1:505,y1:410,x2:505,y2:436,stroke:col.bg,'stroke-width':2});
+    c.el(D.det,'line',{x1:492,y1:423,x2:518,y2:423,stroke:col.bg,'stroke-width':2});
+    c.el(D.det,'circle',{cx:546,cy:456,r:3,fill:col.c3});
+    [80,140,200,300,360,440,610].forEach(x=>c.el(D.blocks,'line',{x1:x,y1:486,x2:x+5,y2:474,stroke:col.good,'stroke-width':2.5,'stroke-linecap':'round'}));
+    c.el(D.det,'path',{d:'M295 302 q7 -9 14 0 q7 -9 14 0',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(D.det,'path',{d:'M342 284 q6 -8 12 0 q6 -8 12 0',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(D.det,'polygon',{points:'396,342 410,330 424,342',fill:col.c4,opacity:.8});
+    for(let a=0;a<8;a++){
+      const an=a*Math.PI/4, ca=Math.cos(an), sa=Math.sin(an);
+      c.el(D.det,'line',{x1:120+ca*29,y1:318+sa*29,x2:120+ca*39,y2:318+sa*39,stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    }
+    D.zone=c.el(P,'rect',{x:440,y:322,width:180,height:172,rx:12,fill:'none',stroke:col.c3,'stroke-width':3,opacity:0});
+    D.dim=c.el(P,'rect',{x:48,y:268,width:584,height:230,rx:14,fill:col.bg,opacity:0});
+    D.jpeg=c.el(P,'g',{opacity:0});
+    c.el(D.jpeg,'rect',{x:520,y:278,width:76,height:34,rx:9,fill:col.c3});
+    const jt=c.el(D.jpeg,'text',{x:558,y:301,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+    jt.textContent='JPEG';
+    // ---------- loupe (zoom sur la zone lissée) : avant net à gauche, après flou à droite ----------
+    const V=c.layer('lens');
+    const lc=c.el(c.svg,'clipPath',{id:'lc'});
+    c.el(lc,'circle',{cx:490,cy:368,r:78});
+    const lcl=c.el(c.svg,'clipPath',{id:'lcl'});
+    c.el(lcl,'rect',{x:412,y:286,width:78,height:164});
+    const lcr=c.el(c.svg,'clipPath',{id:'lcr'});
+    c.el(lcr,'rect',{x:490,y:286,width:78,height:164});
+    D.lens=c.el(V,'g',{opacity:0});
+    const inner=c.el(D.lens,'g',{'clip-path':'url(#lc)'});
+    c.el(inner,'circle',{cx:490,cy:368,r:78,fill:col.c4,opacity:.16});
+    c.el(inner,'rect',{x:412,y:430,width:156,height:60,fill:col.good,opacity:.3});
+    const gL=c.el(inner,'g',{'clip-path':'url(#lcl)'});                               // avant : net
+    D.band=c.el(gL,'line',{x1:451,y1:395,x2:529,y2:333,stroke:col.c1,'stroke-width':26,'stroke-linecap':'round',opacity:0});
+    D.contour=c.el(gL,'line',{x1:451,y1:395,x2:529,y2:333,stroke:col.ink,'stroke-width':6,'stroke-linecap':'round',opacity:1});
+    const gR=c.el(inner,'g',{'clip-path':'url(#lcr)',filter:'url(#pb2)'});            // après : flou
+    D.bandR=c.el(gR,'line',{x1:451,y1:395,x2:529,y2:333,stroke:col.c1,'stroke-width':26,'stroke-linecap':'round',opacity:0});
+    D.contourR=c.el(gR,'line',{x1:451,y1:395,x2:529,y2:333,stroke:col.ink,'stroke-width':6,'stroke-linecap':'round',opacity:1});
+    c.el(inner,'line',{x1:490,y1:290,x2:490,y2:446,stroke:col.bg,'stroke-width':2,opacity:.9});
+    const lA=c.el(inner,'text',{x:464,y:306,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    lA.textContent='avant';
+    const lB=c.el(inner,'text',{x:524,y:308,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    lB.textContent='après';
+    c.el(D.lens,'circle',{cx:490,cy:368,r:78,fill:'none',stroke:col.c3,'stroke-width':5});
+    c.el(D.lens,'line',{x1:545,y1:423,x2:588,y2:466,stroke:col.c3,'stroke-width':10,'stroke-linecap':'round'});
+    // ---------- panneau droit (x 680–960) ----------
+    const R2=c.layer('panel');
+    c.el(R2,'rect',{x:680,y:44,width:280,height:456,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    D.b1g=c.el(R2,'g',{});
+    D.b1r=c.el(D.b1g,'rect',{x:694,y:64,width:120,height:40,rx:10,fill:col.panel,stroke:col.good,'stroke-width':3});
+    D.b1t=c.el(D.b1g,'text',{x:754,y:89,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.good});
+    D.b1t.textContent='sans perte';
+    D.b2g=c.el(R2,'g',{});
+    D.b2r=c.el(D.b2g,'rect',{x:826,y:64,width:120,height:40,rx:10,fill:col.panel,stroke:col.line,'stroke-width':2});
+    D.b2t=c.el(D.b2g,'text',{x:886,y:89,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.muted});
+    D.b2t.textContent='avec pertes';
+    D.b1g.addEventListener('click',()=>{ if(c.state.handles<.5) return; c.stop('mode'); c.state.mode=0; });
+    D.b2g.addEventListener('click',()=>{ if(c.state.handles<.5) return; c.stop('mode'); c.state.mode=1; });
+    const lab=(txt,x,y)=>{const e=c.el(R2,'text',{x,y,'font-size':16,fill:col.muted});e.textContent=txt;return e;};
+    c.el(R2,'line',{x1:694,y1:124,x2:946,y2:124,stroke:col.line,'stroke-width':1,opacity:.7});
+    lab('taille avant',694,152);
+    D.vB=c.el(R2,'text',{x:694,y:188,'font-size':34,'font-weight':700,fill:col.c4});
+    D.vBn=c.el(D.vB,'tspan',{});
+    D.uB=c.el(D.vB,'tspan',{'font-size':16,'font-weight':400,fill:col.muted,dx:8});
+    c.el(R2,'rect',{x:694,y:200,width:252,height:12,rx:6,fill:col.line,opacity:.3});
+    D.barB=c.el(R2,'rect',{x:694,y:200,width:252,height:12,rx:6,fill:col.muted,opacity:.8});
+    lab('taille après',694,244);
+    D.vA=c.el(R2,'text',{x:694,y:280,'font-size':34,'font-weight':700,fill:col.c4});
+    D.vAn=c.el(D.vA,'tspan',{});
+    D.uA=c.el(D.vA,'tspan',{'font-size':16,'font-weight':400,fill:col.muted,dx:8});
+    c.el(R2,'rect',{x:694,y:294,width:252,height:12,rx:6,fill:col.line,opacity:.3});
+    D.barA=c.el(R2,'rect',{x:694,y:294,width:252,height:12,rx:6,fill:col.c4});
+    c.el(R2,'line',{x1:694,y1:326,x2:946,y2:326,stroke:col.line,'stroke-width':1,opacity:.7});
+    lab('taux',694,352);
+    D.pct=c.el(R2,'text',{x:694,y:398,'font-size':44,'font-weight':700,fill:col.c4});
+    c.el(R2,'line',{x1:694,y1:424,x2:946,y2:424,stroke:col.line,'stroke-width':1,opacity:.7});
+    D.slid=c.el(R2,'g',{});
+    const sl1=c.el(D.slid,'text',{x:694,y:450,'font-size':16,fill:col.muted}); sl1.textContent='lissage';
+    D.slidV=c.el(D.slid,'text',{x:946,y:450,'font-size':16,'font-weight':700,'text-anchor':'end',fill:col.c3});
+    c.el(D.slid,'line',{x1:694,y1:468,x2:946,y2:468,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    D.knob=c.el(D.slid,'circle',{cx:694,cy:468,r:13,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    c.drag(D.knob,p=>{ if(c.state.handles<.5) return; c.stop('sm'); c.state.sm=c.clamp((p.x-694)/252,0,1); });
+  },
+  render(c,s,t){
+    const col=c.col;
+    const replaced=c.clamp(s.short-s.back,0,1);
+    const longC=c.clamp(s.long,0,1);
+    const photoC=c.clamp(s.photo,0,1);
+    const zoomC=c.clamp(s.zoom,0,1);
+    const smEff=c.clamp(s.mode,0,1)*c.clamp(s.sm,0,1);
+    // ---- texte : coloration, remplacement, décompression, limite
+    const rowOp=1-.85*Math.max(replaced,longC);
+    D.slots.forEach((o,i)=>{
+      const g=Math.floor(i/4), gc=c.clamp(s.spot*3-g,0,1);
+      c.set(o.g,{opacity:rowOp*(1-longC*(i<6?0:1))});
+      c.set(o.hi,{opacity:gc*(1-longC)});
+      const ch=longC>.5?(i<6?'ABCDEF'[i]:''):'AAAABBBBCCCC'[i];
+      if(o.tx.textContent!==ch) o.tx.textContent=ch;
+      c.set(o.tx,{fill:(gc>.55&&longC<.5)?col.bg:col.ink});
+    });
+    D.x4.forEach((e,g)=>c.set(e,{opacity:c.clamp(s.spot*3-g,0,1)*(1-longC)}));
+    c.set(D.tokS,{opacity:replaced});
+    c.set(D.tokL,{opacity:longC});
+    D.aDown.set({x:328,y:140},{x:328,y:160},replaced*(1-longC));
+    D.aUp.set({x:328,y:160},{x:328,y:140},c.clamp(s.back,0,1)*(1-replaced)*(1-longC)*(1-photoC));
+    c.set(D.zip,{opacity:c.clamp(s.back*2-1,0,1)*(1-longC)*(1-photoC)});
+    c.set(D.jpeg,{opacity:photoC*c.clamp(smEff*3,0,1)});
+    // ---- photo : flou réel + disparition des blocs au-delà de 50 %
+    c.set(D.det,{opacity:1-smEff});
+    c.set(D.blocks,{opacity:c.clamp(1-(smEff-.5)/.15,0,1)});
+    D.blur.setAttribute('stdDeviation',(smEff*6).toFixed(2));
+    D.blur2.setAttribute('stdDeviation',(smEff*6).toFixed(2));
+    c.set(D.bandR,{opacity:.35*c.clamp(smEff*2,0,1)});
+    c.set(D.contourR,{opacity:c.clamp(1-1.25*smEff,0,1)});
+    c.set(D.zone,{opacity:photoC*c.clamp(smEff*2.5,0,1)*(1-.7*zoomC)});
+    c.set(D.dim,{opacity:.38*zoomC});
+    const k=.55+.45*zoomC;
+    c.set(D.lens,{opacity:zoomC,transform:'translate('+(490*(1-k))+' '+(368*(1-k))+') scale('+k+')'});
+    c.set(D.contour,{opacity:c.clamp(1-1.25*smEff,0,1)});
+    c.set(D.band,{opacity:.35*c.clamp(smEff*2,0,1)});
+    // ---- panneau : tailles, taux, mode, curseur
+    const photoV=photoC>.5&&longC<.5, longV=longC>.5;
+    const b4=photoV?100:(longV?6:12);
+    const a4=photoV?Math.round(100*(1-.8*smEff)):(longV?Math.round(6+6*longC):Math.round(12-6*replaced));
+    const unit=photoV?'Ko':'caractères';
+    const mx=Math.max(b4,a4)||1;
+    D.vBn.textContent=b4; D.uB.textContent='\u00A0'+unit;
+    D.vAn.textContent=a4; D.uA.textContent='\u00A0'+unit;
+    c.set(D.barB,{width:252*b4/mx});
+    c.set(D.barA,{width:252*a4/mx});
+    const taux=a4/b4, pctTxt=VM.fmt(taux*100,0)+'\u00A0%';
+    D.pct.textContent=pctTxt;
+    const m=c.clamp(s.mode,0,1);
+    c.set(D.b1r,{stroke:m<.5?col.good:col.line,'stroke-width':m<.5?3:2});
+    c.set(D.b1t,{fill:m<.5?col.good:col.muted});
+    c.set(D.b2r,{stroke:m>=.5?col.c3:col.line,'stroke-width':m>=.5?3:2});
+    c.set(D.b2t,{fill:m>=.5?col.c3:col.muted});
+    const cur=s.handles>.5?'pointer':'default';
+    D.b1g.style.cursor=cur; D.b2g.style.cursor=cur;
+    const hg=c.clamp(s.handles,0,1);
+    c.set(D.slid,{opacity:.45+.55*hg});
+    D.knob.style.pointerEvents=hg>.5?'auto':'none';
+    c.set(D.knob,{cx:694+c.clamp(s.sm,0,1)*252});
+    D.slidV.textContent=VM.fmt(c.clamp(s.sm,0,1)*100,0)+'\u00A0%';
+    // ---- formule
+    document.getElementById('f-num').textContent=a4;
+    document.getElementById('f-den').textContent=b4;
+    document.getElementById('f-nu').textContent='\u00A0'+unit;
+    document.getElementById('f-du').textContent='\u00A0'+unit;
+    document.getElementById('f-pct').textContent=pctTxt;
+  },
+});
+</script></body></html>

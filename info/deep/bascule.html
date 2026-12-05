@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La mémoire : la bascule · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La mémoire : la bascule</b></nav><span class="lt-acts"><a href="../pages/bascule.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>La mémoire : la bascule</h1>
+<p class="lede">Dans l'animation, deux portes croisées allument une lampe, et la lampe reste allumée même quand on relâche l'interrupteur. Ce petit circuit s'appelle une <b>bascule</b> : c'est la brique de mémoire la plus simple de l'informatique, celle qui retient un bit. Cette page explique pourquoi deux portes suffisent.</p>
+
+<h2>L'idée</h2>
+<p>Une porte logique seule n'a aucune mémoire : sa sortie ne dépend que de ses entrées du moment. L'astuce de la bascule consiste à <b>croiser deux portes</b> : la sortie de chacune rentre dans l'entrée de l'autre. Chaque porte entretient alors l'état de l'autre, et le circuit peut garder une valeur tout seul. On utilise en pratique deux portes <b>NON-OU</b>, qui sortent 1 seulement quand leurs deux entrées valent 0. La bascule porte deux entrées, <b>S</b> (pour « set », mettre à 1) et <b>R</b> (pour « reset », remettre à 0), et une sortie <b>Q</b>, qui vaut 0 ou 1.</p>
+<div class="formula">
+S = 1 → Q = 1 &nbsp;(mise à 1)<br>
+R = 1 → Q = 0 &nbsp;(mise à 0)<br>
+S = R = 0 → Q garde la valeur qu'il avait &nbsp;(mémoire)<br>
+S = R = 1 → <b>interdit</b>
+</div>
+<p>Le bit n'est stocké nulle part : c'est la <b>boucle</b>, qui recalcule sans arrêt, qui maintient la valeur tant que le circuit est alimenté.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Bascule à deux portes NON-OU croisées : S et R à 0, la sortie Q vaut 1 et la boucle la maintient">
+  <text x="85" y="48" font-size="17" font-weight="bold" fill="#7cc4ff">R = 0</text>
+  <line x1="85" y1="60" x2="260" y2="60" stroke="#7cc4ff" stroke-width="3"/>
+  <text x="85" y="198" font-size="17" font-weight="bold" fill="#ff7a59">S = 0</text>
+  <line x1="85" y1="210" x2="260" y2="210" stroke="#ff7a59" stroke-width="3"/>
+  <rect x="260" y="45" width="130" height="60" rx="8" fill="#3a4566"/>
+  <text x="325" y="82" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffd166">NON-OU</text>
+  <rect x="260" y="165" width="130" height="60" rx="8" fill="#3a4566"/>
+  <text x="325" y="202" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffd166">NON-OU</text>
+  <line x1="390" y1="75" x2="525" y2="75" stroke="#4fd1c5" stroke-width="3"/>
+  <circle cx="548" cy="75" r="16" fill="#4fd1c5"/>
+  <line x1="548" y1="49" x2="548" y2="41" stroke="#4fd1c5" stroke-width="2.5"/>
+  <line x1="548" y1="101" x2="548" y2="109" stroke="#4fd1c5" stroke-width="2.5"/>
+  <line x1="526" y1="60" x2="519" y2="55" stroke="#4fd1c5" stroke-width="2.5"/>
+  <line x1="570" y1="60" x2="577" y2="55" stroke="#4fd1c5" stroke-width="2.5"/>
+  <line x1="526" y1="90" x2="519" y2="95" stroke="#4fd1c5" stroke-width="2.5"/>
+  <line x1="570" y1="90" x2="577" y2="95" stroke="#4fd1c5" stroke-width="2.5"/>
+  <text x="548" y="135" text-anchor="middle" font-size="17" font-weight="bold" fill="#4fd1c5">Q = 1</text>
+  <polyline points="450,75 450,180 260,180" fill="none" stroke="#4fd1c5" stroke-width="2.5"/>
+  <polyline points="390,195 500,195 500,90 260,90" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <text x="512" y="188" font-size="14" fill="#8a95b3">Q' = 0</text>
+  <text x="200" y="150" text-anchor="end" font-size="13" fill="#8a95b3">sorties renvoyées</text>
+  <text x="200" y="168" text-anchor="end" font-size="13" fill="#8a95b3">vers l'autre porte</text>
+</svg>
+<figcaption>La bascule dans l'état « mémorisé à 1 » : S et R sont relâchés, la porte du haut reçoit 0 et 0 donc sort Q = 1, la porte du bas reçoit 0 et 1 donc sort Q' = 0. Chaque sortie nourrit l'entrée de l'autre : l'équilibre s'entretient tout seul.</figcaption>
+</figure>
+<ol>
+  <li>Chaque porte NON-OU recalcule sa sortie en permanence : elle sort 1 <b>seulement</b> quand ses deux entrées valent 0. Il suffit d'une entrée à 1 pour que sa sortie tombe à 0.</li>
+  <li>On met <b>S à 1</b> : la porte du bas, qui reçoit S, est forcée de sortir 0. Son autre sortie, notée Q', vaut donc 0.</li>
+  <li>La porte du haut reçoit R = 0 et Q' = 0 : elle sort 1. La sortie <b>Q passe à 1</b> et la lampe s'allume.</li>
+  <li>On relâche S. La porte du bas reçoit maintenant S = 0 et Q = 1, renvoyé par la porte du haut : elle sort <b>encore 0</b>. La porte du haut ne voit donc aucun changement et continue de sortir 1. La boucle se maintient toute seule : c'est la mémoire.</li>
+  <li>Pour effacer, on met <b>R à 1</b> : la porte du haut est forcée de sortir 0, Q retombe à 0. La porte du bas, qui reçoit S = 0 et Q = 0, sort 1 ; quand on relâche R, la boucle maintient Q = 0 de la même façon.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Avec Q = NON-OU(R, Q') et Q' = NON-OU(S, Q), départ Q = 0, Q' = 1. On met S = 1 : Q' = NON-OU(1, 0) = 0, puis Q = NON-OU(0, 0) = 1. On relâche S (S = 0, R = 0) : Q' = NON-OU(0, 1) = 0 et Q = NON-OU(0, 0) = 1 : <b>rien ne bouge</b>. On met R = 1 : Q = NON-OU(1, 0) = 0, puis Q' = NON-OU(0, 0) = 1. On relâche R : Q = NON-OU(0, 1) = 0 et Q' = NON-OU(0, 0) = 1 : encore stable.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Quelque part, une petite case stocke le bit. » Non.</b> Chaque porte ne fait que recalculer sa sortie d'après ses entrées : le « souvenir » est un <b>équilibre entre les deux portes</b>, qui se maintient tant que le courant alimente le circuit.</div>
+<div class="note pitfall"><b>Mettre S et R à 1 ensemble n'a pas de sens.</b> Chaque porte est alors forcée à 0 : Q et Q' valent 0 en même temps, ce qui contredit le fonctionnement normal de la bascule. Pire, si on relâche S et R en même temps, l'état final dépend de micro-différences de temps entre les portes : il est <b>imprévisible</b>.</div>
+<div class="note"><b>Courant coupé, mémoire vide.</b> La bascule a besoin d'être alimentée : c'est le cas de la <b>mémoire vive</b>, dont le contenu disparaît à l'extinction. La mémoire principale utilise d'ailleurs plutôt des condensateurs minuscules, à recharger régulièrement sans quoi l'information s'efface ; les mémoires très rapides du processeur emploient, elles, des cellules du type de la bascule. À l'inverse, les disques durs et les SSD gardent leurs données sans courant, par d'autres procédés.</div>
+<div class="note"><b>Des bascules plus pratiques existent.</b> La bascule présentée ici réagit à chaque instant, ce qui est délicat quand on en assemble beaucoup. On utilise souvent la <b>bascule D</b> : elle recopie son entrée D sur Q uniquement au moment où une <b>horloge</b> donne le signal. En empilant des bascules D qui écoutent la même horloge, on fabrique des <b>registres</b>, qui retiennent un octet ou un mot entier.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dès <b>1919</b>, les physiciens britanniques <b>William Eccles</b> et <b>Frank Jordan</b> décrivent un circuit à tubes électroniques qui bascule entre deux états et y reste : l'ancêtre de la bascule. Le circuit a ensuite été réalisé avec des transistors, plus petits et plus fiables. Aujourd'hui, les mémoires rapides et les registres des processeurs logent chaque bit dans des circuits de ce type, descendants directs du montage à deux portes croisées.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="portes-logiques.html">Les portes logiques</a></li>
+  <li><a href="boole.html">L'algèbre de Boole</a></li>
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="octet.html">L'octet</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/bascule.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

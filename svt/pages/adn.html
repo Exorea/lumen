@@ -1,0 +1,151 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · L’ADN, un message</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître : p (0→1), position de lecture le long de l’ADN (molécule fixe, lecture de gauche à droite).
+   Positions, opacités et valeurs affichées sont des fonctions pures de l’état s : retour arrière possible. */
+const SEQ='GACTTAATCGATCGATTCGAC';                 // brin 1 sur les 21 barreaux ; le gène (barreaux 6 à 11) lit « ATCGAT »
+const CM={A:'T',T:'A',C:'G',G:'C'};                 // complémentarité des bases
+const BC={A:'c1',T:'c2',C:'c3',G:'acc'};             // couleur de chaque base
+const X0=60, X1=620, YC=300, AMP=26, DX=28, NR=21;  // hélice horizontale : x 60→620, centrée y=300, barreaux tous les 28 px
+const GX0=220, GX1=420;                             // gène surligné
+function txt(c,parent,x,y,s,a){const e=c.el(parent,'text',Object.assign({x:x,y:y,fill:c.col.muted,'font-size':16},a||{}));e.textContent=s;return e;}
+
+VM.run({
+  title:'L’ADN, un message', level:'4e',
+  base:{p:0.05, nuc:0, helix:0, letters:0, gene:0, alleles:0, pairs:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur le long de l’hélice',
+  formula:'<span><b style="color:var(--c1)">A</b> s’apparie à <b style="color:var(--c2)">T</b>&#160;; <b style="color:var(--c3)">C</b> s’apparie à <b style="color:var(--accent)">G</b>.</span>',
+  steps:[
+    {caption:'L’ADN est dans le noyau.', state:{p:0.05, nuc:1}, dur:4200},
+    {caption:'Déroulé en double hélice.', state:{p:0.25, helix:1}, tween:2600, dur:4600},
+    {caption:'Quatre lettres : A, T, C, G.', state:{p:0.45, letters:1}, tween:2200, dur:4600},
+    {caption:'Un gène est surligné.', state:{p:0.65, gene:1}, tween:2200, dur:4600},
+    {caption:'Deux allèles, une base change.', state:{p:0.85, alleles:1}, tween:2400, dur:5200},
+    {caption:'A avec T, C avec G.', state:{p:1, pairs:1, formula:1}, tween:2600, dur:5600},
+    {caption:'À toi de jouer.', state:{p:0.5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    // ---------- panneau droit (x 684–956) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:684,y:60,width:272,height:420,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(c,P,820,98,'Une cellule humaine',{fill:c.col.ink,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    c.el(P,'line',{x1:704,y1:118,x2:936,y2:118,stroke:c.col.line,'stroke-width':1.5});
+    txt(c,P,704,154,'bases lues');
+    this.vBases=txt(c,P,936,158,'',{fill:c.col.ink,'font-size':24,'font-weight':700,'text-anchor':'end'});
+    txt(c,P,704,180,'sur 3,2×10⁹ paires de bases');
+    txt(c,P,704,222,'longueur d’ADN lue');
+    this.vLen=txt(c,P,936,226,'',{fill:c.col.c4,'font-size':24,'font-weight':700,'text-anchor':'end'});
+    txt(c,P,704,248,'ADN total : 2\u00a0m déroulé');
+    txt(c,P,704,290,'chromosomes');
+    txt(c,P,936,294,'46',{fill:c.col.c1,'font-size':24,'font-weight':700,'text-anchor':'end'});
+    txt(c,P,704,316,'dans le noyau');
+    c.el(P,'line',{x1:704,y1:340,x2:936,y2:340,stroke:c.col.line,'stroke-width':1.5});
+    txt(c,P,704,370,'position de lecture');
+    this.vPct=txt(c,P,936,372,'',{fill:c.col.acc,'font-size':20,'font-weight':700,'text-anchor':'end'});
+    c.el(P,'rect',{x:704,y:384,width:232,height:12,rx:6,fill:'none',stroke:c.col.line,'stroke-width':2});
+    this.barF=c.el(P,'rect',{x:704,y:384,width:0,height:12,rx:6,fill:c.col.acc});
+    this.legend=c.el(P,'g',{opacity:0});
+    txt(c,this.legend,704,428,'les quatre bases :');
+    [['A','c1',716],['T','c2',776],['C','c3',836],['G','acc',896]].forEach(b=>txt(c,this.legend,b[2],458,b[0],{fill:c.col[b[1]],'font-size':24,'font-weight':700}));
+    txt(c,P,60,522,'schéma, pas à l’échelle (4 chromosomes dessinés sur 46)');
+    // ---------- gène surligné (drawn sous l’hélice) ----------
+    const G0=c.layer('gene');
+    this.geneR=c.el(G0,'rect',{x:GX0,y:268,width:GX1-GX0,height:62,rx:10,fill:c.col.acc,'fill-opacity':0.12,stroke:c.col.acc,'stroke-width':2.5,opacity:0});
+    this.geneT=txt(c,G0,320,246,'gène',{fill:c.col.acc,'font-size':17,'font-weight':700,'text-anchor':'middle',opacity:0});
+    // ---------- noyau ----------
+    const N=c.layer('nuc');
+    this.nucG=c.el(N,'g',{opacity:0});
+    c.el(this.nucG,'circle',{cx:340,cy:120,r:60,fill:c.col.c4,'fill-opacity':0.10,stroke:c.col.c4,'stroke-width':3});
+    [[322,104,'c1'],[358,104,'c2'],[322,136,'c1'],[358,136,'c2']].forEach(q=>{
+      c.el(this.nucG,'line',{x1:q[0]-9,y1:q[1]-9,x2:q[0]+9,y2:q[1]+9,stroke:c.col[q[2]],'stroke-width':5,'stroke-linecap':'round'});
+      c.el(this.nucG,'line',{x1:q[0]-9,y1:q[1]+9,x2:q[0]+9,y2:q[1]-9,stroke:c.col[q[2]],'stroke-width':5,'stroke-linecap':'round'});
+    });
+    this.nucLab=c.el(N,'g',{opacity:0});
+    txt(c,this.nucLab,418,112,'noyau',{fill:c.col.ink,'font-size':17,'font-weight':700});
+    txt(c,this.nucLab,418,138,'≈\u00a010\u00a0µm');
+    this.arr=c.arrow(N,c.col.muted,3);
+    // ---------- double hélice ----------
+    const H=c.layer('helix');
+    let d1='M',d2='M';
+    for(let i=0;i<=70;i++){const x=X0+8*i,w=AMP*Math.cos(2*Math.PI*(x-X0)/(2*DX));
+      d1+=(i?'L':'')+x.toFixed(1)+' '+(YC-w).toFixed(1);
+      d2+=(i?'L':'')+x.toFixed(1)+' '+(YC+w).toFixed(1);}
+    this.st1=c.el(H,'path',{d:d1,fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    this.st2=c.el(H,'path',{d:d2,fill:'none',stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    this.len1=this.st1.getTotalLength(); this.len2=this.st2.getTotalLength();
+    this.helT=txt(c,H,60,246,'double hélice d’ADN',{fill:c.col.ink,'font-size':17,'font-weight':700,opacity:0});
+    this.rungs=[];this.l1=[];this.l2=[];
+    for(let i=0;i<NR;i++){
+      const x=X0+DX*i, up=(i%2===0), y1=YC-(up?AMP:-AMP), y2=YC+(up?AMP:-AMP), b1=SEQ[i], b2=CM[b1];
+      this.rungs.push(c.el(H,'line',{x1:x,y1:y1,x2:x,y2:y2,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round',opacity:0}));
+      this.l1.push(txt(c,H,x,y1+(up?-8:20),b1,{fill:c.col[BC[b1]],'font-size':16,'font-weight':700,'text-anchor':'middle',opacity:0}));
+      this.l2.push(txt(c,H,x,y2+(up?-8:20),b2,{fill:c.col[BC[b2]],'font-size':16,'font-weight':700,'text-anchor':'middle',opacity:0}));
+    }
+    // ---------- curseur de lecture (poignée) ----------
+    const C=c.layer('cursor');
+    this.cur=c.el(C,'rect',{x:X0-6,y:270,width:12,height:60,rx:6,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2,opacity:0});
+    c.drag(this.cur,pt=>{c.stop('p');c.state.p=c.clamp((pt.x-X0)/(X1-X0),0,1);});
+    // ---------- allèles ----------
+    const A=c.layer('all');
+    this.alHead=txt(c,A,345,366,'deux allèles du même gène',{'text-anchor':'middle',opacity:0});
+    const AL1='ATCGAT', AL2='ATGGAT', xs=j=>180+68*j;
+    this.al1g=c.el(A,'g',{opacity:0}); this.al2g=c.el(A,'g',{opacity:0});
+    txt(c,this.al1g,64,404,'allèle 1'); txt(c,this.al2g,64,460,'allèle 2');
+    for(let j=0;j<6;j++){
+      txt(c,this.al1g,xs(j),400,AL1[j],{fill:c.col[BC[AL1[j]]],'font-size':22,'font-weight':700,'text-anchor':'middle'});
+      txt(c,this.al2g,xs(j),456,AL2[j],{fill:c.col[BC[AL2[j]]],'font-size':22,'font-weight':700,'text-anchor':'middle'});
+    }
+    c.el(this.al1g,'rect',{x:300,y:381,width:32,height:25,rx:7,fill:c.col.c3,'fill-opacity':0.15,stroke:c.col.c3,'stroke-width':2.5});
+    c.el(this.al2g,'rect',{x:300,y:437,width:32,height:25,rx:7,fill:c.col.acc,'fill-opacity':0.15,stroke:c.col.acc,'stroke-width':2.5});
+    this.cpLab=c.el(A,'g',{opacity:0});
+    txt(c,this.cpLab,64,430,'brin apparié'); txt(c,this.cpLab,64,486,'brin apparié');
+    this.pairEls=[];
+    for(let j=0;j<6;j++){
+      const g=c.el(A,'g',{opacity:0});
+      c.el(g,'line',{x1:xs(j),y1:408,x2:xs(j),y2:414,stroke:c.col.line,'stroke-width':2});
+      txt(c,g,xs(j),426,CM[AL1[j]],{fill:c.col[BC[CM[AL1[j]]]],'font-size':16,'font-weight':700,'text-anchor':'middle'});
+      c.el(g,'line',{x1:xs(j),y1:464,x2:xs(j),y2:470,stroke:c.col.line,'stroke-width':2});
+      txt(c,g,xs(j),482,CM[AL2[j]],{fill:c.col[BC[CM[AL2[j]]]],'font-size':16,'font-weight':700,'text-anchor':'middle'});
+      this.pairEls.push(g);
+    }
+  },
+  render(c,s,t){
+    const p=s.p;
+    // noyau
+    const k=0.75+0.25*c.ease(s.nuc);
+    c.set(this.nucG,{opacity:s.nuc, transform:'translate(340 120) scale('+k.toFixed(3)+') translate(-340 -120)'});
+    c.set(this.nucLab,{opacity:s.nuc});
+    this.arr.set({x:394,y:174},{x:262,y:232}, s.helix*0.9);
+    // brins : tracé progressif de gauche à droite
+    const so=s.helix>0.01?1:0;
+    c.set(this.st1,{opacity:so,'stroke-dasharray':(this.len1*s.helix).toFixed(1)+' '+this.len1.toFixed(1)});
+    c.set(this.st2,{opacity:so,'stroke-dasharray':(this.len2*s.helix).toFixed(1)+' '+this.len2.toFixed(1)});
+    c.set(this.helT,{opacity:s.helix});
+    c.set(this.geneR,{opacity:s.gene}); c.set(this.geneT,{opacity:s.gene});
+    // barreaux et lettres
+    const xc=X0+(X1-X0)*p;
+    for(let i=0;i<NR;i++){
+      const hot=Math.abs(X0+DX*i-xc)<14;
+      c.set(this.rungs[i],{opacity:c.clamp((s.helix*(NR+3)-i)/3,0,1), stroke:hot?c.col.acc:c.col.line, 'stroke-width':hot?6:4});
+      const lo=c.clamp((s.letters*(NR+4)-i)/4,0,1);
+      c.set(this.l1[i],{opacity:lo}); c.set(this.l2[i],{opacity:lo});
+    }
+    // curseur de lecture
+    c.set(this.cur,{x:(xc-6).toFixed(1), opacity:s.helix});
+    this.cur.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // allèles et appariements
+    c.set(this.alHead,{opacity:s.alleles});
+    c.set(this.al1g,{opacity:c.clamp(s.alleles*2,0,1)});
+    c.set(this.al2g,{opacity:c.clamp(s.alleles*2-1,0,1)});
+    c.set(this.cpLab,{opacity:s.pairs});
+    for(let j=0;j<6;j++) c.set(this.pairEls[j],{opacity:c.clamp((s.pairs*8-j)/2,0,1)});
+    c.set(this.legend,{opacity:s.letters});
+    // panneau : valeurs en direct
+    this.vBases.textContent=VM.fmt(p*3.2,2)+'×10⁹';
+    this.vLen.textContent=VM.fmt(p*2,2)+'\u00a0m';
+    this.vPct.textContent=VM.fmt(p*100,0)+'\u00a0%';
+    c.set(this.barF,{width:(232*p).toFixed(1)});
+  },
+});
+</script></body></html>

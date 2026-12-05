@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Orthographic vs perspective</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 3" data-level-fr="Niveau 3">
+<article class="deep">
+
+<h1 lang="en">Orthographic vs perspective</h1>
+<h1 lang="fr">Orthographique ou perspective</h1>
+<p class="lede" lang="en">Two ways to flatten a 3D scene onto a picture: aim all rays at one eye (perspective), or keep them parallel (orthographic) — only the eye’s distance changes.</p>
+<p class="lede" lang="fr">Deux façons d’aplatir une scène 3D sur une image : viser tous les rayons vers un seul œil (perspective) ou les garder parallèles (orthographique) — seule la distance à cet œil change.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Every renderer must answer one question: a point P = (x, y, z) is in front of the camera — where does it land on the picture? Both draw the straight ray from the eye to P and read where it crosses the screen. They differ only in the rays: in <b>perspective</b> they all meet at one eye, at finite distance <span class="c1">D</span>; in <b>orthographic</b> they are parallel — the eye at infinity.</p>
+<p>That difference changes what you can do with the picture. Perspective mimics one eye in a photograph: far objects shrink, parallel lines meet at a vanishing point — a strong feeling of depth, used by games and films. Orthographic keeps lengths proportional and parallel lines parallel: you can measure directly on the picture — technical drawing, CAD and maps use it.</p>
+<p>Mathematically, pull the eye back by D and grow the focal length in proportion, f = s·D, so the nearest object keeps its size: a point at depth z + D lands at x′ = s·D·x / (z + D), which tends to s·x as D → ∞. One projection is the limit of the other. The two rules, with the colours of the animation:</p>
+</div>
+<div lang="fr">
+<p>Tout moteur doit répondre à une question : un point P = (x ; y ; z) est devant la caméra — où arrive-t-il sur l’image ? Les deux projections tracent le rayon rectiligne de l’œil jusqu’à P et lisent où il traverse l’écran. Elles ne diffèrent que par les rayons : en <b>perspective</b>, ils se rejoignent tous en un œil, à une distance finie <span class="c1">D</span> ; en <b>orthographique</b>, ils sont parallèles — l’œil à l’infini.</p>
+<p>Cette différence change ce qu’on peut faire de l’image. La perspective imite un œil sur une photo : les objets lointains rétrécissent, les parallèles se rencontrent en un point de fuite — une forte impression de profondeur, utilisée par les jeux et les films. L’orthographique garde les longueurs proportionnelles et les parallèles parallèles : on mesure directement sur l’image — dessin technique, CAO et cartes l’utilisent.</p>
+<p>Mathématiquement, reculons l’œil de D en agrandissant la focale en proportion, f = s·D, si bien que l’objet le plus proche garde sa taille : un point de profondeur z + D arrive en x′ = s·D·x / (z + D), qui tend vers s·x quand D → ∞. L’une des projections est la limite de l’autre. Les deux règles, avec les couleurs de l’animation :</p>
+</div>
+<div class="formula">
+<span lang="en">perspective</span><span lang="fr">perspective</span>, <span lang="en">eye at</span><span lang="fr">œil à</span> <span class="c1">D</span> :
+<span class="c3">x′</span> = <span class="frac"><span><span class="c2">f</span> · <span class="c4">x</span></span><span class="c1">z</span></span>,
+<span class="c3">y′</span> = <span class="frac"><span><span class="c2">f</span> · <span class="c4">y</span></span><span class="c1">z</span></span><br>
+<span lang="en">orthographic</span><span lang="fr">orthographique</span>, <span class="c1">D</span> → ∞ :
+<span class="c3">x′</span> = <span class="c2">s</span> · <span class="c4">x</span>,
+<span class="c3">y′</span> = <span class="c2">s</span> · <span class="c4">y</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="top view: in perspective the rays converge at the eye and the far cube is smaller on the screen; in orthographic the rays are parallel and both cubes have the same size on the screen">
+  <!-- shared screen -->
+  <line x1="140" y1="26" x2="140" y2="240" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <text lang="en" x="140" y="18" font-size="13" text-anchor="middle" fill="#4fd1c5">screen</text>
+  <text lang="fr" x="140" y="18" font-size="13" text-anchor="middle" fill="#4fd1c5">écran</text>
+
+  <!-- ===== strip 1: perspective ===== -->
+  <text lang="en" x="24" y="40" font-size="15" font-weight="700" fill="#ff7a59">PERSPECTIVE</text>
+  <text lang="fr" x="24" y="40" font-size="15" font-weight="700" fill="#ff7a59">PERSPECTIVE</text>
+  <text lang="en" x="24" y="58" font-size="13" fill="#ff7a59">eye at D = 3</text>
+  <text lang="fr" x="24" y="58" font-size="13" fill="#ff7a59">œil à D = 3</text>
+  <line x1="48" y1="70" x2="624" y2="70" stroke="#7f8aa8" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="628" y="75" font-size="15" font-style="italic" fill="#7f8aa8">z</text>
+  <line x1="48" y1="70" x2="440" y2="46" stroke="#ffd166" stroke-width="2"/>
+  <line x1="48" y1="70" x2="440" y2="94" stroke="#ffd166" stroke-width="2"/>
+  <line x1="48" y1="70" x2="540" y2="59" stroke="#ffd166" stroke-width="2"/>
+  <line x1="48" y1="70" x2="540" y2="81" stroke="#ffd166" stroke-width="2"/>
+  <rect x="440" y="46" width="26" height="48" fill="#7cc4ff" fill-opacity=".92" stroke="#0d1220" stroke-width="1.5"/>
+  <rect x="540" y="59" width="26" height="22" fill="#7cc4ff" fill-opacity=".75" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="453" y="112" font-size="13" text-anchor="middle" fill="#7cc4ff">z = 3</text>
+  <text x="553" y="112" font-size="13" text-anchor="middle" fill="#7cc4ff">z = 7</text>
+  <circle cx="48" cy="70" r="6" fill="#e8ecf6"/>
+  <text lang="en" x="48" y="94" font-size="13" text-anchor="middle" fill="#e8ecf6">eye</text>
+  <text lang="fr" x="48" y="94" font-size="13" text-anchor="middle" fill="#e8ecf6">œil</text>
+  <!-- image segments on the screen: near face tall, far face short -->
+  <line x1="137" y1="64.4" x2="137" y2="75.6" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>
+  <line x1="143" y1="67.9" x2="143" y2="72.1" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- ===== strip 2: orthographic ===== -->
+  <text lang="en" x="24" y="150" font-size="15" font-weight="700" fill="#4fd1c5">ORTHOGRAPHIC</text>
+  <text lang="fr" x="24" y="150" font-size="15" font-weight="700" fill="#4fd1c5">ORTHOGRAPHIQUE</text>
+  <text lang="en" x="24" y="168" font-size="13" fill="#4fd1c5">eye at D = ∞</text>
+  <text lang="fr" x="24" y="168" font-size="13" fill="#4fd1c5">œil à D = ∞</text>
+  <line x1="70" y1="172" x2="610" y2="172" stroke="#ffd166" stroke-width="2"/>
+  <line x1="70" y1="196" x2="610" y2="196" stroke="#ffd166" stroke-width="2"/>
+  <line x1="70" y1="220" x2="610" y2="220" stroke="#ffd166" stroke-width="2"/>
+  <rect x="440" y="172" width="26" height="48" fill="#7cc4ff" fill-opacity=".92" stroke="#0d1220" stroke-width="1.5"/>
+  <rect x="540" y="172" width="26" height="48" fill="#7cc4ff" fill-opacity=".92" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="453" y="238" font-size="13" text-anchor="middle" fill="#7cc4ff">z = 3</text>
+  <text x="553" y="238" font-size="13" text-anchor="middle" fill="#7cc4ff">z = 7</text>
+  <text x="48" y="205" font-size="28" font-weight="700" text-anchor="middle" fill="#9b8cff">∞</text>
+  <!-- image segment on the screen: both faces give the same segment -->
+  <line x1="140" y1="172" x2="140" y2="220" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+</svg>
+<figcaption lang="en">Top view. Top: the rays pass through the eye, so the cube at z = 7 is shorter on the screen than the one at z = 3. Bottom: the eye is at infinity, the rays are parallel, both cubes give the same segment.</figcaption>
+<figcaption lang="fr">Vue de dessus. Haut : les rayons passent par l’œil, donc le cube à z = 7 est plus petit sur l’écran que celui à z = 3. Bas : l’œil est à l’infini, les rayons sont parallèles, les deux cubes donnent le même segment.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Place the eye on the view axis, looking along +z, and the screen at focal distance f in front of it.</li>
+<li>For each point P = (x, y, z), draw the ray eye → P: the picture point is where it crosses the screen.</li>
+<li>Eye, screen and point form two similar triangles, so by Thales’ theorem x′ / f = x / z, that is x′ = f·x / z — the larger z, the smaller the image.</li>
+<li>Pull the eye back and scale f in proportion (f = s·D), so the nearest object keeps its size: the rays flatten out.</li>
+<li>At the limit D = ∞ the rays are parallel and x′ = s·x everywhere: sizes no longer depend on depth — orthographic, and cheaper, since the division by z disappears.</li>
+</ol>
+<p><b>Worked example.</b> In the animation the nearest face is at depth z = 3 with f = 4.6. Perspective gives it an image width 4.6 × 1 / 3 ≈ 1.53; the faces at z = 5, 7, 9 measure 0.92, 0.66, 0.51 — the farthest is three times smaller. Pull the eye to infinity: s = f / D = 4.6 / 3 ≈ 1.53 and all four faces measure exactly 1.53. Same scene, same screen: only the eye’s distance changed.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On place l’œil sur l’axe de vue, regardant selon +z, et l’écran à la distance focale f devant lui.</li>
+<li>Pour chaque point P = (x ; y ; z), on trace le rayon œil → P : le point image est où il traverse l’écran.</li>
+<li>L’œil, l’écran et le point forment deux triangles semblables : d’après Thalès, x′ / f = x / z, donc x′ = f·x / z — plus la profondeur z est grande, plus l’image est petite.</li>
+<li>On recule l’œil et on met la focale à l’échelle (f = s·D), si bien que l’objet le plus proche garde sa taille : les rayons s’aplatissent.</li>
+<li>À la limite D = ∞, les rayons sont parallèles et x′ = s·x partout : les tailles ne dépendent plus de la profondeur — c’est l’orthographique, aussi moins chère à calculer, puisque la division par z disparaît.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Dans l’animation, la face la plus proche est à la profondeur z = 3 et la focale vaut f = 4,6. En perspective, sa largeur image vaut 4,6 × 1 / 3 ≈ 1,53 ; les faces à z = 5, 7 et 9 mesurent 0,92, 0,66 et 0,51 — la plus éloignée est trois fois plus petite. Reculons l’œil à l’infini : s = f / D = 4,6 / 3 ≈ 1,53 et les quatre faces mesurent exactement 1,53. Même scène, même écran : seule la distance de l’œil a changé.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Orthographic still hides what is behind.</b> Without the division by z, depth does not disappear: a near cube still covers a far one. Renderers still need a z-buffer or far-to-near painting in both.</p>
+<p class="note pitfall"><b>You cannot measure on a perspective picture.</b> In a photo, a 2 m post at 10 m and a 1 m post at 5 m have the same image size. Plans, maps and CAD views are orthographic so that lengths can be read directly.</p>
+<p class="note pitfall"><b>A long lens flattens perspective.</b> With a large f and a far eye, z varies little next to D, so f / z is almost constant and the picture looks almost orthographic — telephoto shots look “flat” for this reason.</p>
+<p class="note good"><b>Rule of thumb.</b> Measure on the picture → orthographic (or several views: top, front, side). Feel the space → perspective. Many games offer both cameras.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>L’orthographique ne fait pas disparaître la profondeur.</b> Sans la division par z, la profondeur reste : un cube proche cache toujours un cube lointain. Les moteurs gardent un test de profondeur (z-buffer) ou peignent de l’arrière vers l’avant, dans les deux projections.</p>
+<p class="note pitfall"><b>On ne mesure pas sur une image en perspective.</b> Sur une photo, un poteau de 2 m à 10 m et un de 1 m à 5 m ont la même taille image. Plans, cartes et vues de CAO sont orthographiques pour qu’on puisse y lire les longueurs directement.</p>
+<p class="note pitfall"><b>Un téléobjectif aplatit la perspective.</b> Avec une grande focale f et un œil lointain, z varie peu devant D, donc f / z est presque constant et l’image ressemble à une orthographique — les photos au téléobjectif paraissent « plates » pour cette raison.</p>
+<p class="note good"><b>Règle pratique.</b> Mesurer sur l’image → orthographique (ou plusieurs vues : dessus, face, côté). Rendre l’espace → perspective. Beaucoup de jeux offrent les deux caméras.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Orthographic drawing is old: plan, elevation and section views have been used for centuries, and Monge formalized the method in his <i>Géométrie descriptive</i> of 1795, the standard of 19th-century technical drawing. Perspective was codified much earlier — Brunelleschi around 1415, Alberti’s <i>De pictura</i> in 1435 — because a single-eye picture needs no measurement, only looking. Photography, from the 1820s onward, naturally gives perspective. In computing, both appeared with 1960s CAD systems, and standards have kept them side by side since: OpenGL has had glOrtho and glFrustum together since 1992.</p>
+</div>
+<div lang="fr">
+<p>Le dessin orthographique est ancien : on utilise depuis des siècles les vues de plan, d’élévation et de coupe, et Monge a formalisé la méthode dans sa <i>Géométrie descriptive</i> de 1795, norme du dessin technique au XIXe siècle. La perspective a été codifiée plus tôt — Brunelleschi vers 1415, le <i>De pictura</i> d’Alberti en 1435 — parce qu’une image vue d’un seul œil ne demande aucune mesure, seulement le regard. La photographie, à partir des années 1820, donne naturellement la perspective. En informatique, les deux projections apparaissent avec les premiers systèmes de CAO des années 1960, et les standards graphiques les gardent côte à côte depuis : OpenGL propose glOrtho et glFrustum ensemble dès 1992.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="perspective.html"><span lang="en">Perspective projection</span><span lang="fr">Projection perspective</span></a></li>
+  <li><a href="perspective-divide.html"><span lang="en">The perspective divide</span><span lang="fr">La division perspective</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Pyramide de vue et clipping</span></a></li>
+  <li><a href="coordinate-spaces.html"><span lang="en">Coordinate spaces</span><span lang="fr">Espaces de coordonnées</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/ortho-vs-perspective.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les tokens</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les tokens : une phrase se coupe en morceaux, chaque morceau reçoit un numéro.
+   cut (découpe), num (attribution des numéros), mChat/mLong/mGer (phrase affichée),
+   only (les lettres disparaissent), cnt (panneau + suite donnée au modèle), formula, handles. */
+const NUM = {'Le':502,'chat':8341,'dort':15997,'.':13,'anti':2187,'constitutionnel':44792,
+  'lement':6320,'Die':1841,'Kat':9273,'ze':412,'schl':21530,'ä':786,'ft':389};
+const MODES = {
+  chat:{tok:['Le','chat','dort','.'],            key:'mChat', colr:'c1', phrase:'« Le chat dort. »'},
+  long:{tok:['anti','constitutionnel','lement'], key:'mLong', colr:'c3', phrase:'« anticonstitutionnellement »'},
+  ger:{tok:['Die','Kat','ze','schl','ä','ft','.'], key:'mGer', colr:'c1', phrase:'« Die Katze schläft. »'}
+};
+const ORDER=['chat','long','ger'];
+const fmtTok=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+const EASE=u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;
+const cl01=x=>Math.max(0,Math.min(1,x));
+let MODE=null, RC={t0:-9}, lastT=0, lastStep=-2, lastFx='', CUR={mChat:1,mLong:0,mGer:0};
+
+function setMode(m){ // changement de phrase à l'étape interactive : fondu + re-découpe
+  const from={}, to={};
+  ORDER.forEach(k=>{ const key=MODES[k].key;
+    let v=CUR[key];
+    if(MODE) v=MODE.from[key]+(MODE.to[key]-MODE.from[key])*EASE(cl01((lastT-MODE.t0)/0.7));
+    from[key]=(typeof v==='number'&&isFinite(v))?v:0; to[key]=(k===m)?1:0; });
+  MODE={from,to,t0:lastT}; RC.t0=lastT;
+}
+
+VM.run({
+  title:'Les tokens', level:'Niveau 8',
+  base:{cut:0, num:0, mChat:1, mLong:0, mGer:0, only:0, cnt:0, formula:0, handles:0},
+  hint:'✋ choisis français, allemand ou mot long',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'La phrase se coupe en morceaux.', state:{cut:1}, dur:4600},
+    {caption:'Chaque morceau devient un numéro.', state:{num:1, cnt:1, formula:1}, dur:5600},
+    {caption:'Un mot long : trois morceaux.', tag:'exemple', state:{mChat:0, mLong:1}, dur:5000},
+    {caption:'Le modèle ne voit que des numéros.', tag:'règle', state:{mLong:0, mChat:1, only:1}, dur:5200},
+    {caption:'En allemand, sept morceaux.', tag:'limite', state:{mChat:0, mGer:1, only:0}, dur:5600},
+    {caption:'À toi : choisis un exemple.', state:{mGer:0, mChat:1, handles:1}, tween:800, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('fig');
+    // boutons de choix (dernière étape)
+    this.btns=[];
+    [['chat','français',40,180],['ger','allemand',250,170],['long','mot long',450,190]].forEach(b=>{
+      const m=b[0], x=b[2], w=b[3];
+      const g=c.el(L,'g',{opacity:0});
+      const r=c.el(g,'rect',{x:x,y:48,width:w,height:46,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      const tx=c.el(g,'text',{x:x+w/2,y:79,'font-size':20,'text-anchor':'middle',fill:c.col.muted});
+      tx.textContent=b[1];
+      c.drag(g,()=>{},()=>{ if(c.state.handles<.5) return; setMode(m); });
+      this.btns.push({m:m,g:g,r:r,t:tx});
+    });
+    // les morceaux de chaque phrase
+    this.chips={};
+    for(const m of ORDER){
+      const M=MODES[m], n=M.tok.length, colr=c.col[M.colr];
+      const grp=c.el(L,'g',{});
+      const items=M.tok.map(w=>{
+        const g=c.el(grp,'g',{});
+        const rect=c.el(g,'rect',{x:0,y:150,height:72,rx:12,fill:colr,'fill-opacity':.16,stroke:colr,'stroke-width':2.5,opacity:0});
+        const word=c.el(g,'text',{'font-size':26,'text-anchor':'middle',fill:c.col.ink});
+        word.textContent=w;
+        const num=c.el(g,'text',{'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+        num.textContent=fmtTok(NUM[w]);
+        let ww=word.getComputedTextLength()||60, nw=num.getComputedTextLength()||40;
+        return {g:g,rect:rect,word:word,num:num,w:Math.max(ww,nw+10)+26,dot:w==='.'};
+      });
+      let total=items.reduce((a,it)=>a+it.w,0);
+      let gap=c.clamp((590-total)/Math.max(1,n-1),8,18);
+      if(total+(n-1)*gap>590){ // on resserre si la phrase est trop large
+        const k=(590-(n-1)*8)/total;
+        items.forEach(it=>{ it.w*=k; c.set(it.word,{'font-size':26*k}); c.set(it.num,{'font-size':22*k}); });
+        total*=k; gap=8;
+      }
+      let x=340-(total+(n-1)*gap)/2;
+      items.forEach((it,i)=>{ it.x1=x; it.gap=gap; x+=it.w+gap; });
+      this.chips[m]={grp:grp,items:items,n:n};
+      items.forEach(it=>c.drag(it.g,()=>{},()=>{ if(c.state.handles<.5) return; RC.t0=lastT; }));
+    }
+    // flèche et boîte : la suite de numéros reçue par le modèle
+    this.ar=c.arrow(L,c.col.muted,3.5);
+    this.BX=c.layer('box');
+    c.el(this.BX,'rect',{x:60,y:350,width:560,height:112,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const bl=c.el(this.BX,'text',{x:84,y:384,'font-size':16,fill:c.col.muted}); bl.textContent='modèle';
+    this.seq=c.el(this.BX,'text',{x:340,y:432,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    c.set(this.BX,{opacity:0});
+    // panneau droit : liste des tokens, numéros, compteur
+    this.P=c.layer('panel');
+    c.el(this.P,'rect',{x:680,y:80,width:280,height:380,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.cntEl=c.el(this.P,'text',{x:820,y:134,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.c4});
+    this.rows={};
+    for(const m of ORDER){
+      const g=c.el(this.P,'g',{opacity:0});
+      MODES[m].tok.forEach((w,i)=>{
+        const t1=c.el(g,'text',{x:704,y:186+i*42,'font-size':20,fill:c.col.c1}); t1.textContent=w;
+        const t2=c.el(g,'text',{x:936,y:186+i*42,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c2}); t2.textContent=fmtTok(NUM[w]);
+      });
+      this.rows[m]={g:g};
+    }
+    const note=c.el(this.P,'text',{x:820,y:490,'font-size':15,'text-anchor':'middle',fill:c.col.muted});
+    note.textContent='numéros d\u2019exemple';
+    c.set(this.P,{opacity:0});
+  },
+  render(c,s,t){
+    lastT=t; CUR=s;
+    if(c.step()!==lastStep){ MODE=null; RC.t0=-9; lastStep=c.step(); }
+    const raw={};
+    for(const m of ORDER){ const key=MODES[m].key;
+      raw[m]=MODE ? MODE.from[key]+(MODE.to[key]-MODE.from[key])*EASE(cl01((t-MODE.t0)/0.7)) : s[key]; }
+    let dom='chat'; for(const m of ORDER) if(raw[m]>raw[dom]) dom=m;
+    const MM=MODES[dom], n=MM.tok.length;
+    // morceaux de la figure
+    for(const m of ORDER){
+      const CH=this.chips[m], op=c.clamp((raw[m]-.5)*3,0,1);
+      c.set(CH.grp,{opacity:op});
+      CH.grp.style.pointerEvents=(s.handles>.5&&op>.5)?'auto':'none';
+      CH.grp.style.cursor=(s.handles>.5&&op>.5)?'pointer':'default';
+      CH.items.forEach((it,i)=>{
+        const cd=s.cut*c.ease(c.clamp((t-RC.t0-i*0.06)/0.55,0,1));
+        const x=it.x1+it.gap*(1-cd)*((CH.n-1)/2-i)+(it.dot?-16*(1-cd):0);
+        const y=200-50*s.cnt;
+        c.set(it.g,{transform:`translate(${x} 0)`});
+        c.set(it.rect,{x:0,y:y,width:it.w,opacity:cd});
+        const p=c.clamp(s.num*(CH.n+1)-i,0,1);
+        c.set(it.word,{x:it.w/2,y:y+30,opacity:(1-p)*(1-s.only)});
+        c.set(it.num,{x:it.w/2,y:y+62-17*s.only,'font-size':22+5*s.only,opacity:p*(1-.6*(1-cd))});
+      });
+    }
+    // flèche vers la boîte « modèle »
+    this.ar.set({x:340,y:236},{x:340,y:342}, s.cnt*cl01((s.cnt-.7)*4));
+    c.set(this.BX,{opacity:s.cnt});
+    this.seq.textContent=MM.tok.map(w=>fmtTok(NUM[w])).join(' · ');
+    // panneau droit
+    c.set(this.P,{opacity:s.cnt});
+    this.cntEl.textContent=n+'\u00A0tokens';
+    for(const m of ORDER) c.set(this.rows[m].g,{opacity:c.clamp((raw[m]-.5)*3,0,1)});
+    // boutons
+    this.btns.forEach(b=>{
+      const on=b.m===dom&&s.handles>.5;
+      c.set(b.g,{opacity:s.handles});
+      c.set(b.r,{stroke:on?c.col.c4:c.col.line,'stroke-width':on?3:2});
+      c.set(b.t,{fill:on?c.col.c4:c.col.muted});
+    });
+    // formule
+    const fx=`${MM.phrase} → <b style="color:${c.col.c1}">${n}\u00A0tokens</b> → <b style="color:${c.col.c2}">${n}\u00A0numéros</b>`;
+    if(fx!==lastFx){ document.getElementById('fx').innerHTML=fx; lastFx=fx; }
+  },
+});
+</script></body></html>

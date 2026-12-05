@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Homogeneous coordinates</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 2" data-level-fr="Niveau 2">
+<article class="deep">
+
+<h1 lang="en">Homogeneous coordinates</h1>
+<h1 lang="fr">Coordonnées homogènes</h1>
+<p class="lede" lang="en">Adding a single coordinate, w, turns translations into matrix products — and, later, perspective into one division: the small trick on which the whole 3D pipeline rests.</p>
+<p class="lede" lang="fr">Ajouter une seule coordonnée, w, transforme les translations en produits matriciels — et, plus tard, la perspective en une seule division : l’astuce sur laquelle repose tout le pipeline 3D.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A 2 × 2 matrix can rotate, scale, shear or mirror the plane, but never translate it: a matrix always maps (0, 0) to (0, 0), so the origin never moves. Homogeneous coordinates remove this exception with one extra coordinate, <code>w</code>.</p>
+<p>Write the 2D point (x, y) as the 3D vector (x, y, 1), and picture the 2D world as the plane <code>w = 1</code> floating above the floor <code>w = 0</code>, as in the animation. A 3 × 3 matrix can then slide that plane sideways like a rigid sheet — seen from inside the plane, exactly a translation by (<code>tx</code>, <code>ty</code>).</p>
+<p>That is why 3D engines use 4 × 4 matrices on points (x, y, z, 1): rotation, scaling, translation and perspective all become one matrix product per vertex. The only non-matrix step is the final division by <code>w</code> — the one that creates perspective.</p>
+</div>
+<div lang="fr">
+<p>Une matrice 2 × 2 peut tourner, mettre à l’échelle, cisailler ou réfléter le plan, mais jamais le translater : une matrice envoie toujours (0, 0) sur (0, 0), l’origine ne bouge pas. Les coordonnées homogènes lèvent l’exception avec une coordonnée de plus, <code>w</code>.</p>
+<p>Écrivons le point 2D (x, y) comme le vecteur 3D (x ; y ; 1), et le monde 2D comme le plan <code>w = 1</code> flottant au-dessus du sol <code>w = 0</code>, comme dans l’animation. Une matrice 3 × 3 peut alors faire glisser ce plan latéralement, comme une plaque rigide — vu de l’intérieur, exactement une translation de (<code>tx</code> ; <code>ty</code>).</p>
+<p>C’est pourquoi les moteurs 3D utilisent des matrices 4 × 4 sur les points (x ; y ; z ; 1) : rotation, échelle, translation et perspective deviennent un seul produit par sommet. Seule la division finale par <code>w</code> n’est pas une matrice — c’est elle qui crée la perspective.</p>
+</div>
+<div class="formula">
+[ <span class="c3">x′</span> <span class="c3">y′</span> <span class="c4">1</span> ]<sup>T</sup> = [ 1&nbsp; 0&nbsp; <span class="c1">tx</span> ; 0&nbsp; 1&nbsp; <span class="c2">ty</span> ; 0&nbsp; 0&nbsp; 1 ] · [ x&nbsp; y&nbsp; <span class="c4">1</span> ]<sup>T</sup><br>
+<span lang="en">any</span><span lang="fr">tout</span> (<span lang="en">x, y,</span><span lang="fr">x ; y ;</span> <span class="c4">w</span>) <span class="acc">≡</span> <span class="frac"><span>(<span class="c3">x</span>, <span class="c3">y</span>)</span><span class="c4">w</span></span> <span lang="en">if</span><span lang="fr">si</span> <span class="c4">w</span> ≠ 0 &nbsp;·&nbsp; <span class="c4">(2x, 2y, 2)</span> <span class="acc">÷ 2</span> → (<span class="c3">x</span>, <span class="c3">y</span>)
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="side view: the 2D world as the plane w = 1, the ray from the origin through (x, y, 1) reaching (2x, 2y, 2) at w = 2, and the divide by w back to the plane">
+  <text lang="en" x="24" y="48" font-size="14" fill="#8a95b3">side view: the 2D world is the plane w = 1</text>
+  <text lang="fr" x="24" y="48" font-size="14" fill="#8a95b3">vue de côté : le monde 2D est le plan w = 1</text>
+  <!-- floor w = 0 -->
+  <line x1="40" y1="220" x2="620" y2="220" stroke="#7f8aa8" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="612" y="243" font-size="15" font-style="italic" text-anchor="end" fill="#8a95b3">w = 0</text>
+  <!-- plane w = 1 -->
+  <line x1="40" y1="120" x2="620" y2="120" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="612" y="111" font-size="15" font-style="italic" text-anchor="end" fill="#7cc4ff">w = 1</text>
+  <!-- w axis -->
+  <line x1="90" y1="220" x2="90" y2="32" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="3 6"/>
+  <polygon points="90,22 84,36 96,36" fill="#7cc4ff"/>
+  <text x="102" y="32" font-size="17" font-style="italic" fill="#7cc4ff">w</text>
+  <line x1="82" y1="120" x2="98" y2="120" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="82" y1="20" x2="98" y2="20" stroke="#7cc4ff" stroke-width="2"/>
+  <text x="104" y="125" font-size="14" font-style="italic" fill="#7cc4ff">1</text>
+  <text x="104" y="25" font-size="14" font-style="italic" fill="#7cc4ff">2</text>
+  <!-- origin O -->
+  <circle cx="90" cy="220" r="5" fill="#e8ecf6"/>
+  <text x="76" y="217" font-size="16" font-style="italic" text-anchor="end" fill="#e8ecf6">O</text>
+  <!-- ghost point and translation arrow tx inside the plane w = 1 -->
+  <circle cx="250" cy="120" r="6" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="4 3"/>
+  <line x1="258" y1="120" x2="316" y2="120" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="330,120 314,112 314,128" fill="#ff7a59"/>
+  <text x="288" y="105" font-size="17" font-weight="700" font-style="italic" fill="#ff7a59">tx</text>
+  <!-- ray from O through P = (x, y, 1) up to (2x, 2y, 2) at w = 2 -->
+  <line x1="90" y1="220" x2="316" y2="126" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="330,120 319.1,132.7 313.3,118.9" fill="#7cc4ff"/>
+  <line x1="342" y1="116" x2="564" y2="24" stroke="#7cc4ff" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <circle cx="330" cy="120" r="11" fill="none" stroke="#7cc4ff" stroke-width="2"/>
+  <circle cx="330" cy="120" r="7" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <text x="346" y="144" font-size="15" font-style="italic" fill="#ffd166">(x, y, 1)</text>
+  <circle cx="570" cy="20" r="6" fill="#7cc4ff" stroke="#0d1220" stroke-width="2"/>
+  <text x="628" y="60" font-size="15" font-style="italic" text-anchor="end" fill="#7cc4ff">(2x, 2y, 2)</text>
+  <!-- divide-by-w arrow back to the plane -->
+  <line x1="562" y1="27" x2="354" y2="109" stroke="#9b8cff" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="340,114 351.2,101.5 356.6,115.5" fill="#9b8cff"/>
+  <text x="408" y="86" font-size="17" font-weight="700" font-style="italic" text-anchor="end" fill="#9b8cff">÷ w</text>
+</svg>
+<figcaption lang="en">Side view: the 2D world is the plane w = 1 above the floor w = 0. The ray from O through (x, y, 1) meets w = 2 at (2x, 2y, 2); dividing by w (purple) brings it back to the plane. Orange: the translation (tx).</figcaption>
+<figcaption lang="fr">Vue de côté : le monde 2D est le plan w = 1 au-dessus du sol w = 0. Le rayon de O par (x ; y ; 1) coupe w = 2 en (2x ; 2y ; 2) ; diviser par w (violet) le ramène au plan. Orange : la translation (tx).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Start from (x, y). Every 2 × 2 matrix fixes the origin — [a b; c d]·(0, 0) = (0, 0) — so none can translate; the animation’s red cross marks this dead end.</li>
+<li>Lift the point to (x, y, 1): the 2D world becomes the plane w = 1, each point a ray from the origin O on the floor w = 0.</li>
+<li>Act with a 3 × 3 matrix: the shear above gives x′ = x + tx, y′ = y + ty, w′ = 1 — the plane slides as a whole, a translation seen from inside it.</li>
+<li>Compose freely: rotations, scalings, translations are all 3 × 3 matrices, so any sequence of moves collapses into one matrix product, applied once per vertex.</li>
+<li>Read the result back: (x, y, w) stands for (x/w, y/w). All points of one ray are the same 2D point — (2x, 2y, 2) and (x, y, 1) alike — hence the final divide by w.</li>
+</ol>
+<p><b>Worked example.</b> Take P = (2, 3): scale by 2, then translate by (4, −1). Each move is a 3 × 3 matrix — S = [2 0 0; 0 2 0; 0 0 1], T = [1 0 4; 0 1 −1; 0 0 1] — and both together are one product, M = T·S = [2 0 4; 0 2 −1; 0 0 1]. One multiplication: M·(2, 3, 1)ᵀ = (8, 5, 1)ᵀ. By hand: (2, 3) × 2 = (4, 6), plus (4, −1) = (8, 5). And Q = (16, 10, 2) lies on the same ray as (8, 5, 1); dividing by w = 2 gives (8, 5) — the same 2D point.</p>
+<p>In 3D graphics, points become (x, y, z, 1) and 4 × 4 matrices chain model, view and projection; the GPU then divides by w — the perspective divide.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Partons de (x, y). Toute matrice 2 × 2 fixe l’origine — [a b ; c d]·(0 ; 0) = (0 ; 0) — aucune ne translate ; la croix rouge de l’animation marque l’impasse.</li>
+<li>Soulevons le point en (x ; y ; 1) : le monde 2D devient le plan w = 1, chaque point un rayon partant de l’origine O sur le sol w = 0.</li>
+<li>Agissons par une matrice 3 × 3 : le cisaillement donne x′ = x + tx, y′ = y + ty, w′ = 1 — le plan glisse d’un bloc, une translation vue de l’intérieur.</li>
+<li>Composons : rotations, échelles et translations sont des matrices 3 × 3, toute séquence se réduit à un seul produit, appliqué une fois par sommet.</li>
+<li>Relisons : (x ; y ; w) représente (x/w ; y/w). Tous les points d’un même rayon sont le même point 2D — (2x ; 2y ; 2) comme (x ; y ; 1) — d’où la division finale par w.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons P = (2 ; 3) : mise à l’échelle de rapport 2, puis translation de (4 ; −1). Chaque mouvement est une matrice 3 × 3 — S = [2 0 0 ; 0 2 0 ; 0 0 1], T = [1 0 4 ; 0 1 −1 ; 0 0 1] — et les deux tiennent en un produit, M = T·S = [2 0 4 ; 0 2 −1 ; 0 0 1]. Une seule multiplication : M·(2 ; 3 ; 1)ᵀ = (8 ; 5 ; 1)ᵀ. À la main : (2 ; 3) × 2 = (4 ; 6), plus (4 ; −1) = (8 ; 5). Et Q = (16 ; 10 ; 2) est sur le même rayon que (8 ; 5 ; 1) ; diviser par w = 2 redonne (8 ; 5), le même point.</p>
+<p>En infographie 3D, les points deviennent (x ; y ; z ; 1) et des matrices 4 × 4 enchaînent modèle, vue et projection ; le GPU divise ensuite par w — la division perspective.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>w = 0 is the line at infinity.</b> (x, y, 0) has no finite image, and parallel lines meet there in projective geometry. In a renderer, points behind the camera get w ≤ 0; clipping against the near plane removes them before the divide.</p>
+<p class="note pitfall"><b>Points are defined up to scale.</b> (x, y, w) and (λx, λy, λw) are the same point for any λ ≠ 0: always divide by w before reading or comparing coordinates.</p>
+<p class="note pitfall"><b>The divide is not a matrix.</b> Matrix products are linear, division by w is not, so one division must remain after the last product — dividing too early warps the whole scene.</p>
+<p class="note good"><b>One extra dimension buys everything.</b> In 3D, points are (x, y, z, 1): one 4 × 4 matrix per stage moves every vertex, and the GPU ends with a single hardware divide by w. Matrix, divide — the pipeline is done.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>w = 0 est la droite de l’infini.</b> (x ; y ; 0) n’a pas d’image finie, et c’est là que les parallèles se rencontrent en géométrie projective. Dans un moteur, les points derrière la caméra ont w ≤ 0 ; le découpage au plan proche les élimine avant la division.</p>
+<p class="note pitfall"><b>Les points sont définis à un facteur près.</b> (x ; y ; w) et (λx ; λy ; λw) sont le même point pour tout λ ≠ 0 : divisez toujours par w avant de lire ou comparer des coordonnées.</p>
+<p class="note pitfall"><b>La division n’est pas une matrice.</b> Les produits matriciels sont linéaires, pas la division par w : une division doit rester après le dernier produit — diviser trop tôt déforme toute la scène.</p>
+<p class="note good"><b>Une dimension de plus achète tout.</b> En 3D, les points sont (x ; y ; z ; 1) : une matrice 4 × 4 par étape déplace chaque sommet, et le GPU termine par une seule division par w en matériel. Matrice, division — le pipeline est bouclé.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Projective geometry — Poncelet’s 1822 treatise, Möbius’s 1827 barycentric calculus — already used extra coordinates to make incidence properties linear; that is where homogeneous coordinates come from. In graphics, Sutherland’s Sketchpad (1963) drew 3D scenes with matrices, and Roberts’ 1965 MIT thesis used four-component coordinates so that translation, rotation and perspective became matrix products plus one division. OpenGL baked the 4 × 4 matrix and the divide by w into its standard pipeline in 1992; every GPU still ends its vertex stage with that division today.</p>
+</div>
+<div lang="fr">
+<p>La géométrie projective — traité de Poncelet (1822), calcul barycentrique de Möbius (1827) — utilisait déjà des coordonnées supplémentaires pour rendre linéaires les propriétés d’incidence : c’est de là que viennent les coordonnées homogènes. En infographie, le Sketchpad de Sutherland (1963) dessine en 3D par matrices, et la thèse de Roberts au MIT (1965) adopte des coordonnées à quatre composantes : translation, rotation et perspective deviennent un produit matriciel plus une division. OpenGL intègre la matrice 4 × 4 et la division par w au pipeline standard en 1992 ; chaque GPU termine encore son étage de sommets par cette division.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="matrix-transform.html"><span lang="en">Matrix as a transformation</span><span lang="fr">La matrice comme transformation</span></a></li>
+  <li><a href="trs.html"><span lang="en">Translate, rotate, scale</span><span lang="fr">Translation, rotation, échelle</span></a></li>
+  <li><a href="transform-order.html"><span lang="en">Transform order matters</span><span lang="fr">L’ordre des transformations compte</span></a></li>
+  <li><a href="perspective-divide.html"><span lang="en">The perspective divide</span><span lang="fr">La division perspective</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/homogeneous-coords.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Quotient de réaction</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* CH3COOH + H2O = CH3COO- + H3O+, K = 1,8e-5. Y = concentration initiale des deux ions (mmol/L), tt = temps (en unités de tau).
+   La concentration des ions relaxe de y0 vers y_eq, solution exacte de y^2/(S - y) = K avec S = [acide]0 + y0. */
+const K=1.8e-5, A0=0.50, TM=5, QM=8e-5, YM=6, U=' ';
+const yeq=y0=>(-K+Math.sqrt(K*K+4*K*(A0+y0)))/2;
+const y=(y0,t)=>{const e=yeq(y0); return e+(y0-e)*Math.exp(-t);};
+const Qr=(y0,t)=>{const v=y(y0,t); return v*v/(A0+y0-v);};
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const sci=(x,d=1)=>{ if(x<1e-9) return '0'; let e=Math.floor(Math.log10(x)), m=x/10**e; if(+m.toFixed(d)>=10){m/=10;e++;} return VM.fmt(m,d)+'×10'+(e<0?'⁻':'')+String(Math.abs(e)).split('').map(k=>SUP[+k]).join(''); };
+const G={l:500,r:950,t:60,b:330}, gx=t=>G.l+t/TM*(G.r-G.l), gy=q=>G.b-q/QM*(G.b-G.t);
+const SL={x0:560,x1:800,y:482};
+
+VM.run({
+  title:'Quotient de réaction', level:'Tle spé',
+  base:{Y:0, tt:0, curve:0, formula:0, handles:0},
+  hint:'✋ glisse les ions de départ ou le point',
+  formula:'<span><span style="color:var(--c1)">Q<sub>r</sub></span><span class="eq"> = </span>'+VM.frac('<span style="color:var(--c2)">[CH₃COO⁻]·[H₃O⁺]</span>','<span style="color:var(--c4)">[CH₃COOH]</span>')+'<span class="eq"> = </span><span id="fq" style="color:var(--c1)"></span></span>',
+  steps:[
+    {caption:'Au départ, aucun ion.', state:{}, dur:3800},
+    {caption:'Quotient < K : sens direct.', state:{tt:.6,curve:1,formula:1}, tween:2600, dur:5200},
+    {caption:'À l’équilibre, le quotient vaut K.', state:{tt:5}, tween:3600, dur:5600},
+    {caption:'Autre départ : trop d’ions.', state:{Y:5,tt:0}, tween:2400, dur:4600},
+    {caption:'Quotient > K : sens inverse.', state:{tt:.6}, tween:2600, dur:5200},
+    {caption:'Même équilibre : le quotient vaut K.', state:{tt:5}, tween:3600, dur:5600},
+    {caption:'À toi : choisis le départ.', state:{Y:1.5,tt:.8,handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const col=c.col, L=c.layer('l');
+    const T=(x,y,s,f,fs,o={})=>{const e=c.el(L,'text',{x,y,fill:f,'font-size':fs,...o}); e.textContent=s; return e;};
+    const Q=(x,y,fs,o={})=>{const e=c.el(L,'text',{x,y,fill:col.c1,'font-size':fs,'font-weight':700,...o}); c.el(e,'tspan').textContent='Q'; c.el(e,'tspan',{dy:fs*.22,'font-size':fs*.68}).textContent='r'; const r=c.el(e,'tspan',{dy:-fs*.22}); return {e,r};};
+    // équation
+    const eq=c.el(L,'text',{x:250,y:62,'font-size':23,'text-anchor':'middle'});
+    [['CH₃COOH',col.c4],[' + H₂O',col.muted],['  ⇌  ',col.ink],['CH₃COO⁻',col.c2],[' + ',col.muted],['H₃O⁺',col.c2]].forEach(([s,f])=>{c.el(eq,'tspan',{fill:f}).textContent=s;});
+    this.dir=c.arrow(L,col.acc,6); this.dirT=T(250,122,'',col.acc,19,{'text-anchor':'middle','font-weight':700});
+    // bécher : billes
+    c.el(L,'path',{d:'M60 145V395H440V145',fill:col.panel,stroke:col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    c.el(L,'rect',{x:62,y:165,width:376,height:228,fill:col.c4,'fill-opacity':.08});
+    const rnd=VM.rng(5); this.ac=[]; this.io=[];
+    const cells=[]; for(let j=0;j<5;j++) for(let i=0;i<8;i++) cells.push({x:88+i*46,y:192+j*44,a:rnd()*6.28,b:rnd()*6.28,k:rnd()});
+    cells.sort((p,q)=>p.k-q.k);
+    for(let i=0;i<6;i++) ['−','+'].forEach((s,j)=>{ const p=cells[i*2+j]; const g=c.el(L,'g',{}); c.el(g,'circle',{r:14,fill:j?col.c2:'#2fa79b'}); const t=c.el(g,'text',{y:6,'font-size':18,'text-anchor':'middle',fill:col.bg,'font-weight':700}); t.textContent=s; this.io.push({g,p,i}); });
+    for(let i=12;i<36;i++){ const g=c.el(L,'g',{}); c.el(g,'circle',{r:16,fill:col.c4}); this.ac.push({g,p:cells[i]}); }
+    T(60,420,'bleu : CH₃COOH · turquoise : ions (eau non dessinée)',col.muted,16);
+    T(60,442,'schéma, pas à l’échelle',col.muted,16);
+    this.cA=T(60,474,'',col.c4,18,{'font-weight':700}); this.cI=T(60,502,'',col.c2,18,{'font-weight':700});
+    // graphique
+    const ax={stroke:col.line,'stroke-width':2.5};
+    c.el(L,'line',{...ax,x1:G.l,y1:G.t-16,x2:G.l,y2:G.b}); c.el(L,'line',{...ax,x1:G.l,y1:G.b,x2:G.r,y2:G.b});
+    Q(G.l-8,G.t-26,20); T(G.r,G.b+24,'temps (pas à l’échelle)',col.muted,16,{'text-anchor':'end'}); T(G.l-10,G.b+6,'0',col.muted,16,{'text-anchor':'end'});
+    c.el(L,'line',{x1:G.l,y1:gy(K),x2:G.r,y2:gy(K),stroke:col.c3,'stroke-width':2.5,'stroke-dasharray':'8 6'});
+    T(G.r,gy(K)+26,'K = 1,8×10⁻⁵',col.c3,18,{'text-anchor':'end','font-weight':700});
+    this.cv=c.el(L,'path',{fill:'none',stroke:col.c1,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.gh=c.el(L,'path',{fill:'none',stroke:col.c1,'stroke-width':2,'stroke-dasharray':'3 7',opacity:.5});
+    this.dot=c.el(L,'circle',{r:10,fill:col.ink,stroke:col.bg,'stroke-width':3});
+    this.vq=Q(500,392,24); this.cmp=T(690,392,'',col.ink,24,{'font-weight':700});
+    // curseur
+    this.sg=c.el(L,'g',{}); const S=(tag,a)=>c.el(this.sg,tag,a);
+    const st=S('text',{x:500,y:446,fill:col.c2,'font-size':18}); st.textContent='ions au départ : '; this.sv=c.el(st,'tspan',{'font-weight':700});
+    S('line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    const a=S('text',{x:SL.x0-16,y:SL.y+6,fill:col.muted,'font-size':16,'text-anchor':'end'}); a.textContent='0';
+    const b=S('text',{x:SL.x1+16,y:SL.y+6,fill:col.muted,'font-size':16}); b.textContent='6'+U+'mmol/L';
+    this.k=S('circle',{cy:SL.y,r:12,fill:col.c2,stroke:col.bg,'stroke-width':3});
+    c.drag(this.k,p=>{c.stop('Y'); c.state.Y=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1)*YM;});
+    c.drag(this.dot,p=>{c.stop('tt'); c.state.tt=c.clamp((p.x-G.l)/(G.r-G.l),0,1)*TM;});
+  },
+  render(c,s,t){
+    const y0=s.Y/1000, v=y(y0,s.tt), q=Qr(y0,s.tt), n=v*1000;
+    const path=(m)=>{let d='';for(let i=0;i<=100;i++){const u=m*i/100;d+=(i?'L':'M')+gx(u).toFixed(1)+' '+gy(Qr(y0,u)).toFixed(1);}return d;};
+    c.set(this.cv,{d:path(Math.max(s.tt,.001)),opacity:s.curve}); c.set(this.gh,{d:path(TM),opacity:.5*s.curve});
+    c.set(this.dot,{cx:gx(s.tt),cy:gy(q)}); this.dot.style.pointerEvents=this.k.style.pointerEvents=s.handles>.5?'auto':'none';
+    const eqb=Math.abs(q/K-1)<.03, less=q<K;
+    this.dirT.textContent=eqb?'équilibre : plus d’évolution':less?'sens direct':'sens inverse';
+    this.dir.set(less?{x:200,y:92}:{x:300,y:92},less?{x:300,y:92}:{x:200,y:92},eqb?0:1);
+    this.vq.r.textContent=' = '+sci(q); this.cmp.textContent=eqb?'= K':less?'< K':'> K'; c.set(this.cmp,{fill:eqb?c.col.good:c.col.acc});
+    document.getElementById('fq').textContent=eqb?'K = 1,8×10⁻⁵':sci(q);
+    this.cA.textContent='[CH₃COOH] = '+VM.fmt(A0+y0-v,3)+U+'mol/L'; this.cI.textContent='[CH₃COO⁻] = [H₃O⁺] = '+(n<.0005?'0':sci(v))+U+'mol/L';
+    const mv=(o,r)=>`translate(${(o.x+r*Math.sin(1.7*t+o.a)).toFixed(1)} ${(o.y+r*Math.cos(1.4*t+o.b)).toFixed(1)})`;
+    this.io.forEach(o=>c.set(o.g,{transform:mv(o.p,4),opacity:c.clamp(n-o.i,0,1)}));
+    this.ac.forEach(o=>c.set(o.g,{transform:mv(o.p,4)}));
+    c.set(this.k,{cx:SL.x0+s.Y/YM*(SL.x1-SL.x0)}); this.sv.textContent=VM.fmt(s.Y,1)+U+'mmol/L'; c.set(this.sg,{opacity:s.handles});
+  },
+});
+</script></body></html>

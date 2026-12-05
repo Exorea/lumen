@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Reflection and refraction</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 7" data-level-fr="Niveau 7">
+<article class="deep">
+
+<h1 lang="en">Reflection and refraction</h1>
+<h1 lang="fr">Réflexion et réfraction</h1>
+<p class="lede" lang="en">What a ray of light does when it meets a mirror or a block of glass: it bounces, it bends, and sometimes it gets trapped.</p>
+<p class="lede" lang="fr">Ce que fait un rayon de lumière à la rencontre d'un miroir ou d'un bloc de verre : il rebondit, il se courbe, parfois il reste piégé.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>Light travels in straight lines — until it meets a change of medium. On a <b>mirror</b> it bounces back; on <b>glass</b> or water, part of it bounces and part crosses, bending as it does. These two rules, <b>reflection</b> and <b>refraction</b>, are all a ray tracer needs for a realistic image — and all your eye needs to see a bent straw in a glass of water.</p>
+<p>Both rules use angles measured from the <b>normal</b>, the line perpendicular to the surface at the point of impact. Reflection preserves the angle: the ray leaves as far from the normal as it arrived. Refraction changes it according to the <b>refractive indices</b> <code>n₁</code> and <code>n₂</code> (<code>n = c/v</code> measures how much light slows down): the denser the medium, the more the ray bends towards the normal. Lenses, prisms and rainbows are pure refraction; mirrors and internet fibres rely on reflection.</p>
+</div>
+<div lang="fr">
+<p>La lumière se propage en ligne droite — jusqu'à un changement de milieu. Sur un <b>miroir</b>, elle rebondit ; sur le <b>verre</b> ou l'eau, une partie rebondit et une autre traverse en se courbant. Ces deux règles, la <b>réflexion</b> et la <b>réfraction</b>, suffisent au lancer de rayons — et expliquent la paille «&nbsp;cassée&nbsp;» d'un verre d'eau.</p>
+<p>Les deux règles utilisent les angles mesurés depuis la <b>normale</b>, perpendiculaire à la surface au point d'impact. La réflexion conserve l'angle : le rayon repart aussi loin de la normale qu'il est arrivé. La réfraction le change selon les <b>indices</b> <code>n₁</code> et <code>n₂</code> (<code>n = c/v</code>) : plus le milieu est dense, plus le rayon se rapproche de la normale. Lentilles, prismes, arcs-en-ciel : de la réfraction pure ; miroirs et fibres d'Internet : de la réflexion.</p>
+</div>
+<div class="formula"><span class="c1">R</span> = <span class="c3">D</span> − 2(<span class="c3">D</span>·<span class="c4">N</span>)<span class="c4">N</span> &nbsp;&nbsp;·&nbsp;&nbsp; <span class="c2">n<sub>1</sub></span> sin <span class="acc">θ<sub>1</sub></span> = <span class="c2">n<sub>2</sub></span> sin <span class="acc">θ<sub>2</sub></span> &nbsp;&nbsp;·&nbsp;&nbsp; <span class="acc">θ<sub>c</sub></span> = arcsin <span class="frac"><span class="c2">n<sub>1</sub></span><span class="c2">n<sub>2</sub></span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="reflection and refraction at an air-glass surface">
+  <!-- glass block -->
+  <rect x="40" y="150" width="560" height="108" fill="#7cc4ff" fill-opacity=".08"/>
+  <line x1="40" y1="150" x2="600" y2="150" stroke="#7cc4ff" stroke-width="2.5"/>
+  <!-- normal N at the hit point P = (320,150) -->
+  <line x1="320" y1="50" x2="320" y2="250" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="331" y="54" font-size="16" font-style="italic" fill="#7cc4ff">N</text>
+  <!-- incident ray D, θ₁ = 40° from the normal -->
+  <line x1="246" y1="62" x2="320" y2="150" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="320,150 307.6,144.7 316.8,136.9" fill="#ffd166"/>
+  <!-- reflected ray R, same angle on the other side of N -->
+  <line x1="320" y1="150" x2="394" y2="62" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="394,62 390.8,75.1 381.6,67.3" fill="#ff7a59"/>
+  <!-- refracted ray T, θ₂ ≈ 25.4° (n₂ = 1.5), bent towards N -->
+  <line x1="320" y1="150" x2="365" y2="245" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="365,245 354.5,236.8 365.3,231.6" fill="#4fd1c5"/>
+  <!-- critical-angle ray θc ≈ 41.8° inside the glass (dashed) -->
+  <line x1="320" y1="150" x2="370" y2="206" stroke="#7ee787" stroke-width="2.5" stroke-dasharray="5 5"/>
+  <!-- angle arcs (language-neutral symbols) -->
+  <path d="M287.8 111.7 A50 50 0 0 1 320 100" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <path d="M320 100 A50 50 0 0 1 352.1 111.7" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <path d="M338.9 189.7 A44 44 0 0 1 320 194" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <path d="M369.4 205.1 A74 74 0 0 1 320 224" fill="none" stroke="#7ee787" stroke-width="2" stroke-dasharray="5 5"/>
+  <text x="297" y="94" font-size="17" font-style="italic" text-anchor="middle" fill="#9b8cff">θ₁</text>
+  <text x="343" y="94" font-size="17" font-style="italic" text-anchor="middle" fill="#9b8cff">θ₁</text>
+  <text x="331" y="212" font-size="17" font-style="italic" text-anchor="middle" fill="#9b8cff">θ₂</text>
+  <text x="376" y="224" font-size="17" font-style="italic" fill="#7ee787">θc</text>
+  <!-- hit point -->
+  <circle cx="320" cy="150" r="5" fill="#e8ecf6"/>
+  <!-- worded labels: each written twice at the same position, only one language shows -->
+  <text lang="en" x="56" y="32" font-size="15">air (n₁ = 1.0)</text><text lang="fr" x="56" y="32" font-size="15">air (n₁ = 1,0)</text>
+  <text lang="en" x="236" y="66" font-size="15" text-anchor="end">incident</text><text lang="fr" x="236" y="66" font-size="15" text-anchor="end">incident</text>
+  <text lang="en" x="404" y="66" font-size="15">reflected</text><text lang="fr" x="404" y="66" font-size="15">réfléchi</text>
+  <text lang="en" x="372" y="190" font-size="15">refracted</text><text lang="fr" x="372" y="190" font-size="15">réfracté</text>
+  <text lang="en" x="56" y="244" font-size="15">glass (n₂ = 1.5)</text><text lang="fr" x="56" y="244" font-size="15">verre (n₂ = 1,5)</text>
+</svg>
+<figcaption lang="en">A ray hits the air–glass surface: part bounces back at the same angle, part enters and bends towards the normal. Inside the glass, the dashed ray shows the critical angle θc.</figcaption>
+<figcaption lang="fr">Un rayon frappe la surface air–verre : une partie rebondit sous le même angle, l'autre entre en se rapprochant de la normale. Le pointillé montre l'angle critique θc.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>A ray leaves the eye and goes straight until it hits a surface — here the top face of a glass block (direction <code>D</code>).</li>
+<li>At the hit point P, draw the <b>normal</b> <code>N</code>, perpendicular to the surface; all angles are measured from <code>N</code>, never from the surface.</li>
+<li>Part bounces: the reflected ray <code>R</code> leaves at the same angle on the other side of <code>N</code> — in vector form, <code>R = D − 2(D·N)N</code>.</li>
+<li>The rest enters the glass, bending towards the normal because glass is denser (<code>n₂ &gt; n₁</code>): Snell's law <code>n₁ sin θ₁ = n₂ sin θ₂</code> gives the new direction.</li>
+<li>At the next face it splits again into reflected and refracted parts; a renderer repeats this at every hit, building a tree of rays, and stops at a fixed depth.</li>
+</ol>
+<p><b>Worked example.</b> In air (<code>n₁ = 1.0</code>) a ray hits glass (<code>n₂ = 1.5</code>) at <code>θ₁ = 40°</code>: sin θ₂ = sin 40° / 1.5 ≈ 0.429, so <code>θ₂ ≈ 25.4°</code> — closer to the normal inside the glass. The critical angle there is <code>θc = arcsin(1 / 1.5) ≈ 41.8°</code>. A ray hitting the far face at 50° would need sin θ = 1.5 × sin 50° ≈ 1.15 &gt; 1 to escape: impossible, so it is totally reflected.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Un rayon quitte l'œil et va tout droit jusqu'à une surface — ici la face supérieure d'un bloc de verre (direction <code>D</code>).</li>
+<li>Au point d'impact P, on trace la <b>normale</b> <code>N</code>, perpendiculaire à la surface ; tous les angles se mesurent depuis <code>N</code>, jamais depuis la surface.</li>
+<li>Une partie rebondit : le rayon réfléchi <code>R</code> repart sous le même angle de l'autre côté de <code>N</code> — en vecteurs, <code>R = D − 2(D·N)N</code>.</li>
+<li>Le reste entre dans le verre et se rapproche de la normale, le verre étant plus dense (<code>n₂ &gt; n₁</code>) : la loi de Snell <code>n₁ sin θ₁ = n₂ sin θ₂</code> donne la nouvelle direction.</li>
+<li>À la face suivante, il se scinde de nouveau en parties réfléchie et réfractée ; un moteur de rendu répète cela à chaque impact, construisant un arbre de rayons, jusqu'à une profondeur fixée.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Dans l'air (<code>n₁ = 1,0</code>), un rayon frappe le verre (<code>n₂ = 1,5</code>) sous <code>θ₁ = 40°</code> : sin θ₂ = sin 40° / 1,5 ≈ 0,429, donc <code>θ₂ ≈ 25,4°</code> — plus près de la normale dans le verre. L'angle critique y vaut <code>θc = arcsin(1 / 1,5) ≈ 41,8°</code>. Un rayon frappant la face de sortie à 50° aurait besoin de sin θ = 1,5 × sin 50° ≈ 1,15 &gt; 1 pour sortir : impossible, il est totalement réfléchi.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Angles are measured from the normal, not from the surface.</b> A ray that seems to arrive at 30° to the surface actually arrives at 60° to the normal — and Snell's law uses 60°.</p>
+<p class="note pitfall"><b>Total internal reflection only happens from a denser to a less dense medium</b> (glass to air, never air to glass). In glass with n = 1.5 the critical angle is θc = arcsin(1/1.5) ≈ 41.8°; beyond it sin θ₂ &gt; 1: no refracted ray exists, the ray is reflected, as in the animation.</p>
+<p class="note pitfall"><b>Head-on (θ₁ = 0) the ray does not bend — but it does not all pass through either.</b> A glass surface (n = 1.5) reflects about 4% of the light — reflectance ((n₂−n₁)/(n₂+n₁))² = (0.5/2.5)² = 0.04 — which is why a window shows your face at night.</p>
+<p class="note good"><b>Diamonds sparkle because their index is high, n ≈ 2.42:</b> their critical angle is only θc ≈ 24.4°, so rays entering the stone bounce around inside many times before escaping, as flashes of colour.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>L'angle se mesure depuis la normale, pas depuis la surface.</b> Un rayon qui semble arriver à 30° de la surface arrive en réalité à 60° de la normale, et c'est 60° que Snell utilise.</p>
+<p class="note pitfall"><b>La réflexion totale n'a lieu que d'un milieu dense vers un milieu moins dense</b> (verre vers air, jamais air vers verre). Dans du verre d'indice n = 1,5, l'angle critique vaut θc = arcsin(1 / 1,5) ≈ 41,8° ; au-delà, sin θ₂ &gt; 1 : aucun rayon réfracté n'existe, le rayon est réfléchi comme dans l'animation.</p>
+<p class="note pitfall"><b>En incidence normale (θ₁ = 0), le rayon ne dévie pas — mais il ne passe pas intégralement non plus.</b> Une surface de verre (n = 1,5) réfléchit environ 4 % de la lumière : ((n₂ − n₁)/(n₂ + n₁))² = (0,5/2,5)² = 0,04 — d'où le reflet de la vitre la nuit.</p>
+<p class="note good"><b>Le diamant scintille parce que son indice est élevé, n ≈ 2,42 :</b> son angle critique n'est que de θc ≈ 24,4°, donc les rayons entrés dans la pierre y rebondissent plusieurs fois avant d'en ressortir, en éclats colorés.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Ptolemy tabulated refraction angles around 140 AD, but the sine law was only stated in 1621 by Willebrord Snellius and published by Descartes in his <i>Dioptrique</i> (1637) — hence the name Descartes' law in French textbooks. A manuscript by the Persian scholar Ibn Sahl, written around 984, already contained it. In the 1660s Fermat showed that reflection and refraction both follow from one principle: light takes the path of least time. In 1870 John Tyndall guided light along a jet of water, demonstrating total internal reflection — the principle of optical fibres, developed for medicine in the 1950s and for telecom after Charles Kao's 1966 low-loss fibres (Nobel 2009).</p>
+</div>
+<div lang="fr">
+<p>Dès l'Antiquité, Ptolémée dressait vers 140 apr. J.-C. des tables de réfraction, mais la loi des sinus n'est énoncée qu'en 1621 par Willebrord Snellius et publiée par Descartes (<i>Dioptrique</i>, 1637) — d'où le nom de loi de Descartes en France. Un manuscrit du Persan Ibn Sahl, rédigé vers 984, la contenait déjà. Dans les années 1660, Fermat montre que réflexion et réfraction découlent d'un seul principe : la lumière suit le chemin le plus rapide. En 1870, John Tyndall guide la lumière le long d'un jet d'eau — la réflexion totale, principe des fibres optiques (médecine dans les années 1950, télécom après Charles Kao, prix Nobel 2009).</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-sphere.html"><span lang="en">Ray–sphere intersection</span><span lang="fr">Intersection rayon–sphère</span></a></li>
+  <li><a href="bvh.html"><span lang="en">Bounding volume hierarchy (BVH)</span><span lang="fr">Hiérarchie de volumes (BVH)</span></a></li>
+  <li><a href="path-tracing.html"><span lang="en">Path tracing</span><span lang="fr">Tracé de chemins</span></a></li>
+  <li><a href="pbr.html"><span lang="en">Physically based materials (PBR)</span><span lang="fr">Matériaux physiques (PBR)</span></a></li>
+  <li><a href="../../maths/pages/trigonometrie.html"><span lang="en">Trigonometry (maths)</span><span lang="fr">Trigonométrie (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/reflection-refraction.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Niveau sonore en dB</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Niveau sonore (Tle spé) : L = 10·log₁₀(I/I₀) avec I₀ = 1,0×10⁻¹² W·m⁻² (seuil d'audibilité).
+   Axe des I en échelle log de 10⁻¹² à 10⁰ W·m⁻² : la droite L(I) monte de 10 dB par décade.
+   Dernière étape : on glisse I (curseur log), le point sur la droite, I et L se mettent à jour en direct. */
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sci=x=>{ if(!(x>0)) return '0'; let e=Math.floor(Math.log10(x)), m=x/Math.pow(10,e);
+  if(VM.fmt(m,1)==='10,0'){ e++; m/=10; }
+  return VM.fmt(m,1)+'×10'+String(e).split('').map(ch=>SUP[ch]||ch).join(''); };
+const sciH=x=>{ if(!(x>0)) return '0'; let e=Math.floor(Math.log10(x)), m=x/Math.pow(10,e);
+  if(VM.fmt(m,1)==='10,0'){ e++; m/=10; }
+  return VM.fmt(m,1)+'×10<sup>'+String(e).split('').map(ch=>SUP[ch]||ch).join('')+'</sup>'; };
+const ten=e=>'10'+String(e).split('').map(ch=>SUP[ch]||ch).join('');
+const PL={l:80,r:630,t:70,b:460};                 // zone du graphe L = f(I)
+const xOf=e=>PL.l+(e+12)/12*(PL.r-PL.l);           // e = log₁₀(I), de -12 à 0
+const yOf=v=>PL.b-v/120*(PL.b-PL.t);               // v = L en dB, de 0 à 120
+const SL={x0:700,x1:940,y:424};                    // curseur log dans le panneau
+const gxOf=e=>SL.x0+(e+12)/12*(SL.x1-SL.x0);
+
+VM.run({
+  title:'Niveau sonore en dB', level:'Tle spé',
+  base:{line:0, p0:0, p1:0, p2:0, slope:0, marks:0, formula:0, iLog:-12, cur:0, handles:0},
+  hint:'✋ glisse le curseur I ou le point',
+  formula:'<span><span style="color:var(--c1)">L</span><span class="eq"> = </span><span>10·log<sub>10</sub>(</span>'
+    +VM.frac('<span style="color:var(--c2)">I</span>','<span style="color:var(--c3)">I<sub>0</sub></span>')
+    +'<span>)</span></span>'
+    +'<span id="fNum"><span class="eq"> · </span><span style="color:var(--c2)">I = <span id="fI">1,0×10<sup>⁻¹²</sup>\u00A0W·m<sup>⁻²</sup></span></span>'
+    +'<span class="eq"> ⇒ </span><span style="color:var(--c1)">L = <span id="fL">0,0\u00A0dB</span></span></span>',
+  steps:[
+    {caption:'Seuil d’audibilité : L = 0 dB.', state:{p0:1}, dur:4200},
+    {caption:'10⁻¹⁰ W/m² ⇒ L = 20 dB.', state:{p1:1, line:2/12}, tween:1800, dur:4400},
+    {caption:'10⁻⁶ W/m² ⇒ L = 60 dB.', state:{p2:1, line:6/12}, tween:1800, dur:4400},
+    {caption:'Repères : du chuchotement à la douleur.', state:{marks:1}, dur:5200},
+    {caption:'I ×10 ⇒ L + 10 dB.', state:{slope:1}, dur:4400},
+    {caption:'La droite : +10 dB par décade.', state:{line:1, formula:1}, tween:2600, dur:5000},
+    {caption:'À toi : glisse I, échelle log.', state:{iLog:-6, cur:1, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ln=c.col.line;
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+
+    // ---------- graphe L = f(I), x 40–640 ----------
+    const G=c.layer('graph');
+    for(let v=0;v<=120;v+=20) c.el(G,'line',{x1:PL.l,y1:yOf(v),x2:PL.r,y2:yOf(v),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7',opacity:.5});
+    c.el(G,'line',{x1:PL.l,y1:PL.t-4,x2:PL.l,y2:PL.b,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(G,'path',{d:`M${PL.l} ${PL.t-16}L${PL.l-7} ${PL.t-3}L${PL.l+7} ${PL.t-3}Z`,fill:ln});
+    c.el(G,'line',{x1:PL.l,y1:PL.b,x2:PL.r+2,y2:PL.b,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(G,'path',{d:`M${PL.r+20} ${PL.b}L${PL.r+2} ${PL.b-7}L${PL.r+2} ${PL.b+7}Z`,fill:ln});
+    txt(G,PL.l+12,PL.t-10,'L (dB)',c.col.c1,18,'start',700);
+    for(let v=0;v<=120;v+=20){ const y=yOf(v);
+      c.el(G,'line',{x1:PL.l-6,y1:y,x2:PL.l,y2:y,stroke:ln,'stroke-width':2});
+      txt(G,PL.l-10,y+5,String(v),c.col.c1,16,'end'); }
+    for(let e=-12;e<=0;e++){ const x=xOf(e), maj=(e%2===0);
+      c.el(G,'line',{x1:x,y1:PL.b,x2:x,y2:PL.b+(maj?10:6),stroke:ln,'stroke-width':2});
+      if(maj) txt(G,x,PL.b+28,ten(e), e===-12?c.col.c3:c.col.c2,16,'middle',e===0?700:0); }
+    this.slopeT=txt(G,PL.l,PL.b+52,'+10 dB par décade',c.col.c4,17,'start',700); c.set(this.slopeT,{opacity:0});
+    this.src3=txt(G,265,PL.b+52,'2 sources ⇒ +3\u00A0dB',mut,16,'start'); c.set(this.src3,{opacity:0});
+    txt(G,PL.r,PL.b+52,'I (W·m⁻²), échelle log',c.col.c2,17,'end');
+    // légende I₀ dans la bande haute du graphe (au-dessus de la droite et des projections)
+    this.p0leg=c.el(G,'g',{opacity:0});
+    c.el(this.p0leg,'circle',{cx:250,cy:56,r:6,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    txt(this.p0leg,264,62,'I₀ = 1,0×10⁻¹²\u00A0W·m⁻² · L = 0\u00A0dB',c.col.c3,16,'start');
+
+    // ---------- droite L(I), tracée par décades ----------
+    const D=c.layer('droite');
+    this.len=Math.hypot(PL.r-PL.l,PL.b-PL.t);
+    this.drt=c.el(D,'path',{d:`M${PL.l} ${PL.b}L${PL.r} ${PL.t}`,fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round','stroke-dasharray':`0 ${this.len+2}`});
+
+    // ---------- points sur la droite ----------
+    const P=c.layer('pts');
+    this.p0d=c.el(P,'circle',{cx:PL.l,cy:PL.b,r:8,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.p1d=c.el(P,'circle',{cx:xOf(-10),cy:yOf(20),r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.p2d=c.el(P,'circle',{cx:xOf(-6),cy:yOf(60),r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.mrk=[100,120].map(v=>c.el(P,'circle',{cx:xOf(v/10-12),cy:yOf(v),r:6,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2,opacity:0}));
+    this.i1t=txt(G,618,62,'I = 1\u00A0W·m⁻²',c.col.c2,16,'end',700); c.set(this.i1t,{opacity:0});
+
+    // ---------- projections du point mobile + poignée sur la droite ----------
+    const R=c.layer('proj');
+    this.vP=c.el(R,'line',{x1:0,y1:0,x2:0,y2:0,stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'7 6',opacity:0});
+    this.hP=c.el(R,'line',{x1:0,y1:0,x2:0,y2:0,stroke:c.col.c1,'stroke-width':2.5,'stroke-dasharray':'7 6',opacity:0});
+    const C=c.layer('cur');
+    this.dot=c.el(C,'circle',{r:9,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.hit=c.el(C,'circle',{r:24,fill:'#fff','fill-opacity':0});
+    c.drag(this.hit,p=>{ c.stop('iLog'); c.state.iLog=c.clamp(-12+(p.x-PL.l)/(PL.r-PL.l)*12,-12,0); });
+
+    // ---------- panneau droit x 680–960 : repères puis curseur ----------
+    const Q=c.layer('panel');
+    c.el(Q,'rect',{x:680,y:44,width:280,height:456,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(Q,820,72,'repères usuels · L (dB)',mut,16);
+    c.el(Q,'line',{x1:736,y1:100,x2:736,y2:330,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(Q,'path',{d:'M736 86L729 100L743 100Z',fill:ln});
+    const py=v=>330-v*230/120;                    // axe L du panneau : 0 dB → 330, 120 dB → 100
+    for(let v=0;v<=120;v+=20){ const y=py(v);
+      c.el(Q,'line',{x1:728,y1:y,x2:736,y2:y,stroke:ln,'stroke-width':2});
+      txt(Q,724,y+5,String(v),c.col.c1,16,'end'); }
+    this.rowsG=c.el(Q,'g',{opacity:0});
+    [[20,'chuchotement'],[60,'conversation'],[100,'marteau-piqueur'],[120,'seuil de douleur']].forEach(([v,name])=>{
+      const y=py(v), hot=(v===120), col=hot?c.col.acc:c.col.c1;
+      c.el(this.rowsG,'circle',{cx:736,cy:y,r:5,fill:col});
+      c.el(this.rowsG,'line',{x1:736,y1:y,x2:748,y2:y,stroke:col,'stroke-width':2.5});
+      txt(this.rowsG,754,y+5,name,hot?c.col.acc:c.col.ink,16,'start');
+      txt(this.rowsG,946,y+5,v+'\u00A0dB',col,16,'end',700); });
+    txt(this.rowsG,700,358,'seuil de douleur : I = 1\u00A0W·m⁻²',c.col.c2,16,'start');
+    c.el(Q,'line',{x1:700,y1:374,x2:946,y2:374,stroke:ln,'stroke-width':1.5});
+    // curseur log sur I
+    this.curG=c.el(Q,'g',{opacity:0});
+    txt(this.curG,700,396,'I (W·m⁻²) — échelle log',mut,16,'start');
+    c.el(this.curG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:ln,'stroke-width':10,'stroke-linecap':'round'});
+    this.trk=c.el(this.curG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x0,y2:SL.y,stroke:c.col.c2,'stroke-width':10,'stroke-linecap':'round'});
+    this.grip=c.el(this.curG,'circle',{cx:SL.x0,cy:SL.y,r:12,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    this.gripHit=c.el(this.curG,'rect',{x:SL.x0-14,y:SL.y-30,width:SL.x1-SL.x0+28,height:60,fill:'#fff','fill-opacity':0});
+    txt(this.curG,SL.x0,SL.y+28,ten(-12),c.col.c3,16,'start');
+    txt(this.curG,(SL.x0+SL.x1)/2,SL.y+28,ten(-6),c.col.c2,16);
+    txt(this.curG,SL.x1,SL.y+28,ten(0),c.col.c2,16,'end',700);
+    this.rI=txt(this.curG,700,480,'',c.col.c2,16,'start');
+    this.rL=txt(this.curG,946,480,'',c.col.c1,17,'end',700);
+    c.drag(this.gripHit,p=>{ c.stop('iLog'); c.state.iLog=c.clamp(-12+(p.x-SL.x0)/(SL.x1-SL.x0)*12,-12,0); });
+    // spans de la formule (valeurs en direct)
+    this.fNum=c.formula.querySelector('#fNum');
+    this.fI=c.formula.querySelector('#fI');
+    this.fL=c.formula.querySelector('#fL');
+  },
+  render(c,s,t){
+    // droite tracée progressivement (10 dB par décade)
+    c.set(this.drt,{'stroke-dasharray':(s.line*this.len).toFixed(1)+' '+(this.len+2).toFixed(1)});
+    c.set(this.p0d,{opacity:s.p0}); c.set(this.p0leg,{opacity:s.p0});
+    c.set(this.p1d,{opacity:s.p1}); c.set(this.p2d,{opacity:s.p2});
+    this.mrk.forEach(d=>c.set(d,{opacity:s.marks}));
+    c.set(this.i1t,{opacity:s.marks});
+    c.set(this.src3,{opacity:s.marks});
+    c.set(this.rowsG,{opacity:s.marks});
+    c.set(this.slopeT,{opacity:s.slope});
+    // point mobile : I = 10^e W/m², L = 10·(e+12) dB
+    const e=c.clamp(s.iLog,-12,0), Lv=10*(e+12), I=Math.pow(10,e);
+    const px=xOf(e), py=yOf(Lv);
+    c.set(this.curG,{opacity:s.cur});
+    c.set(this.dot,{cx:px,cy:py,opacity:s.cur});
+    c.set(this.hit,{cx:px,cy:py});
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.gripHit.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.line(this.vP,{x:px,y:py},{x:px,y:PL.b}); c.set(this.vP,{opacity:s.cur});
+    c.line(this.hP,{x:PL.l,y:py},{x:px,y:py}); c.set(this.hP,{opacity:s.cur});
+    const gx=gxOf(e);
+    c.line(this.trk,{x:SL.x0,y:SL.y},{x:gx,y:SL.y});
+    c.set(this.grip,{cx:gx});
+    // valeurs en direct (panneau + formule)
+    const sI=sci(I)+'\u00A0W·m⁻²', sL=VM.fmt(Lv,1)+'\u00A0dB';
+    this.rI.textContent=sI;
+    this.rL.textContent='L = '+sL;
+    if(this.fNum){ this.fI.innerHTML=sciH(I)+'\u00A0W·m<sup>⁻²</sup>'; this.fL.textContent=sL; this.fNum.style.opacity=s.cur; }
+  },
+});
+</script></body></html>

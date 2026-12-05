@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Texture filtering: nearest vs bilinear</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Texture filtering: nearest vs bilinear (Level 6).
+   Right panel: an 8x8 procedural smiley texture (texel = one cell). A square outline marks the
+   magnified 4x4 region. Left: that region rendered onto a 48x48 grid of screen cells (zoom x12),
+   each cell sampling the texture at its centre. Nearest: the cell takes the colour of the closest
+   texel centre -> big blocks. Bilinear: the sample point falls between 4 texel centres; the
+   fractional parts fu, fv give the weights and c = lerp(lerp(c00,c10,fu), lerp(c01,c11,fu), fv).
+   Convention: texel (i, j) centre sits at (i+0.5, j+0.5) in texel units; indices clamp to the
+   magnified region (clamp-to-edge). Last step: drag the sample point, tap nearest / bilinear. */
+const N=8;
+const TEX=[                                   // 0 = background, 1 = face, 2 = feature
+ [0,0,1,1,1,1,0,0],
+ [0,1,1,1,1,1,1,0],
+ [1,1,1,1,1,1,1,1],
+ [1,2,1,1,1,1,2,1],
+ [1,1,1,1,1,1,1,1],
+ [1,2,1,1,1,1,2,1],
+ [0,1,2,2,2,2,1,0],
+ [0,0,1,1,1,1,0,0]];
+const U0=0, V0=0;                             // magnified region: top-left 4x4 = background corner + face edge + eye
+const GN=48, CELL=10, GX0=70, GY0=40;         // magnified view: 48x48 screen cells
+const TX0=700, TY0=76, TS=28, TW=224;         // texture display on the right panel
+const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
+let PAL=[], PALR=[];
+function rgbOf(s){ if(s[0]==='#'){ const n=parseInt(s.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+  const m=s.match(/\d+/g); return [+m[0],+m[1],+m[2]]; }
+function texR(i,j){ return PALR[TEX[clampN(j,0,N-1)][clampN(i,0,N-1)]]; }
+function nearestAt(x,y){                      // x, y in texel units, clamped to the region
+  const i=clampN(Math.floor(x),U0,U0+3), j=clampN(Math.floor(y),V0,V0+3);
+  return {i:i, j:j, c:texR(i,j)};
+}
+function bilinAt(x,y){
+  const i0=clampN(Math.floor(x-.5),U0,U0+3), j0=clampN(Math.floor(y-.5),V0,V0+3);
+  const fu=clampN(x-.5-i0,0,1), fv=clampN(y-.5-j0,0,1);      // fractional parts = weights
+  const i1=Math.min(i0+1,U0+3), j1=Math.min(j0+1,V0+3);
+  const c00=texR(i0,j0), c10=texR(i1,j0), c01=texR(i0,j1), c11=texR(i1,j1);
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+  const c=mix(mix(c00,c10,fu), mix(c01,c11,fu), fv);
+  return {i0:i0,j0:j0,i1:i1,j1:j1,fu:fu,fv:fv,c00:c00,c10:c10,c01:c01,c11:c11,c:c};
+}
+const rgbStr=c=>'rgb('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+')';
+const hexStr=c=>'#'+c.map(v=>clampN(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
+const chipInk=c=>((.299*c[0]+.587*c[1]+.114*c[2])>150)?'#10162b':'#e8ecf6';
+const CHIP='display:inline-block;min-width:46px;text-align:center;padding:3px 7px;border-radius:6px;background:#222;color:#eee;font-family:ui-monospace,Menlo,monospace;font-size:.62em;vertical-align:middle';
+const ANCH=['end','start','end','start'], DX=[-11,11,-11,11], DY=[-9,-9,18,18]; // label offsets outside each dot
+let E={};
+
+VM.run({
+  title:'Texture filtering: nearest vs bilinear', level:'Level 6',
+  hint:'✋ drag the sample point · tap nearest / bilinear',
+  formula:`<span class="mono" style="color:var(--accent);font-style:italic">c</span><span class="eq">=</span>`+
+    `<span class="mono">lerp(</span>`+
+    `<span class="mono">lerp(</span><span id="ch0" style="${CHIP}">c00</span><span class="eq">,</span> <span id="ch1" style="${CHIP}">c10</span><span class="eq">,</span> <span style="color:var(--c1);font-style:italic">fu</span><span class="mono">)</span><span class="eq">,</span> `+
+    `<span class="mono">lerp(</span><span id="ch2" style="${CHIP}">c01</span><span class="eq">,</span> <span id="ch3" style="${CHIP}">c11</span><span class="eq">,</span> <span style="color:var(--c1);font-style:italic">fu</span><span class="mono">)</span><span class="eq">,</span> `+
+    `<span style="color:var(--c2);font-style:italic">fv</span><span class="mono">)</span>`+
+    `<span class="eq">=</span><span id="chC" style="${CHIP}">c</span>`,
+  base:{tex:0, mag:0, sample:0, bili:0, bars:0, sweep:0, split:0, formula:0, handles:0, filt:0, sx:1.2, sy:1.2},
+  steps:[
+    {caption:'Meet the 8×8 texture.',       state:{tex:1}, dur:4200},
+    {caption:'Zoom into a 4×4 region.',      state:{mag:1}, dur:4600},
+    {caption:'Nearest: closest texel wins.', state:{sample:1}, dur:5600},
+    {caption:'Bilinear: blend four texels.', state:{bili:1, filt:1, bars:1, formula:1}, tween:1800, dur:6400},
+    {caption:'Bilinear fills the view.',     state:{sweep:1}, tween:3400, dur:7200},
+    {caption:'Nearest vs bilinear.',         state:{split:1}, tween:2800, dur:5600},
+    {caption:'Drag the sample point.',       state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    PAL=[VM.shade(col.c4,.34), col.c3, VM.shade(col.c4,.10)];   // bg blue, face yellow, feature near-black
+    PALR=PAL.map(rgbOf);
+    const Lp=layer('panel'), Lc=layer('cells'), Lf=layer('frame'), Ls=layer('sample'), Lh=layer('handles');
+    // ---- right panel ----
+    E.pan=el(Lp,'rect',{x:668,y:36,width:296,height:492,rx:12,fill:col.panel,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.panT=el(Lp,'text',{x:686,y:62,fill:col.muted,'font-size':16,opacity:0}); E.panT.textContent='texture · 8×8 texels';
+    E.texG=el(Lp,'g',{opacity:0});
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++)
+      el(E.texG,'rect',{x:TX0+i*TS,y:TY0+j*TS,width:TS+.5,height:TS+.5,fill:rgbStr(texR(i,j))});
+    el(E.texG,'rect',{x:TX0,y:TY0,width:TW,height:TW,fill:'none',stroke:col.line,'stroke-width':1.5});
+    E.out=el(Lp,'rect',{x:TX0+U0*TS,y:TY0+V0*TS,width:4*TS,height:4*TS,fill:'none',stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.outL=el(Lp,'text',{x:TX0+4*TS+10,y:TY0+18,fill:col.acc,'font-size':15,opacity:0}); E.outL.textContent='zoom ×12';
+    E.texD=el(Lp,'circle',{r:4.5,fill:col.acc,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    // fu / fv bars
+    E.barsG=el(Lp,'g',{opacity:0});
+    const bar=(y,cc,lab)=>{
+      const g=el(E.barsG,'g');
+      const t=el(g,'text',{x:702,y:y+12,fill:col[cc],'font-size':17,'font-style':'italic'}); t.textContent=lab;
+      el(g,'rect',{x:724,y:y,width:170,height:13,rx:6.5,fill:col.bg,stroke:col[cc],'stroke-opacity':.6,'stroke-width':1.5});
+      const f=el(g,'rect',{x:724,y:y,width:0,height:13,rx:6.5,fill:col[cc]});
+      const v=el(g,'text',{x:902,y:y+12,fill:col[cc],'font-size':15,'class':'mono'}); v.textContent='0.00';
+      return {f:f,v:v};
+    };
+    const fuB=bar(333,'c1','fu'), fvB=bar(365,'c2','fv');
+    E.fuF=fuB.f; E.fuV=fuB.v; E.fvF=fvB.f; E.fvV=fvB.v;
+    // result swatches
+    E.swNG=el(Lp,'g',{opacity:0});
+    const lt=el(E.swNG,'text',{x:745,y:407,'text-anchor':'middle',fill:col.muted,'font-size':15}); lt.textContent='nearest';
+    E.swN=el(E.swNG,'rect',{x:700,y:417,width:90,height:46,rx:8,fill:'#000',stroke:col.line,'stroke-width':1.5});
+    E.swBG=el(Lp,'g',{opacity:0});
+    const lb=el(E.swBG,'text',{x:875,y:407,'text-anchor':'middle',fill:col.muted,'font-size':15}); lb.textContent='bilinear';
+    E.swB=el(E.swBG,'rect',{x:830,y:417,width:90,height:46,rx:8,fill:'#000',stroke:col.line,'stroke-width':1.5});
+    E.hexV=el(E.swBG,'text',{x:875,y:481,'text-anchor':'middle',fill:col.ink,'font-size':15,'class':'mono'}); E.hexV.textContent='#000000';
+    // filter toggle (two segments)
+    E.togG=el(Lp,'g',{opacity:0});
+    E.tL=el(E.togG,'rect',{x:700,y:490,width:110,height:26,rx:8,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    E.tR=el(E.togG,'rect',{x:810,y:490,width:110,height:26,rx:8,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    const tl=el(E.togG,'text',{x:755,y:508,'text-anchor':'middle',fill:col.ink,'font-size':15,'pointer-events':'none'}); tl.textContent='nearest';
+    const tr=el(E.togG,'text',{x:865,y:508,'text-anchor':'middle',fill:col.ink,'font-size':15,'pointer-events':'none'}); tr.textContent='bilinear';
+    c.drag(E.tL,()=>{},()=>{ if(c.state.handles>.5){ c.state.filt=0; c.stop('filt'); } });
+    c.drag(E.tR,()=>{},()=>{ if(c.state.handles>.5){ c.state.filt=1; c.stop('filt'); } });
+    // ---- magnified view: 48x48 cells (both filter results precomputed once) ----
+    E.gridG=el(Lc,'g',{opacity:0});
+    E.cells=[]; E.near=[]; E.bil=[]; E.last=[];
+    for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){
+      E.cells.push(el(E.gridG,'rect',{x:GX0+i*CELL-.25, y:GY0+j*CELL-.25, width:CELL+.5, height:CELL+.5, fill:'#000'}));
+      const x=U0+(i+.5)*4/GN, y=V0+(j+.5)*4/GN;
+      E.near.push(rgbStr(nearestAt(x,y).c));
+      E.bil.push(rgbStr(bilinAt(x,y).c));
+      E.last.push('');
+    }
+    // frame, texel boundaries, labels
+    E.frG=el(Lf,'g',{opacity:0});
+    el(E.frG,'rect',{x:GX0,y:GY0,width:GN*CELL,height:GN*CELL,fill:'none',stroke:col.line,'stroke-width':1.5});
+    for(let k=0;k<=4;k++){
+      const p=GX0+k*12*CELL, q=GY0+k*12*CELL;
+      el(E.frG,'line',{x1:p,y1:GY0,x2:p,y2:GY0+GN*CELL,stroke:col.ink,'stroke-width':2,'stroke-opacity':.3});
+      el(E.frG,'line',{x1:GX0,y1:q,x2:GX0+GN*CELL,y2:q,stroke:col.ink,'stroke-width':2,'stroke-opacity':.3});
+    }
+    E.tTitle=el(Lf,'text',{x:GX0,y:30,fill:col.muted,'font-size':16}); E.tTitle.textContent='magnified view · 48×48 cells';
+    E.labN=el(Lf,'text',{x:GX0+120,y:GY0+26,'text-anchor':'middle',fill:col.ink,'font-size':17,'font-weight':600,stroke:col.bg,'stroke-width':4,style:'paint-order:stroke',opacity:0}); E.labN.textContent='nearest';
+    E.labB=el(Lf,'text',{x:GX0+360,y:GY0+26,'text-anchor':'middle',fill:col.ink,'font-size':17,'font-weight':600,stroke:col.bg,'stroke-width':4,style:'paint-order:stroke',opacity:0}); E.labB.textContent='bilinear';
+    E.div=el(Lf,'line',{x1:GX0+240,y1:GY0,x2:GX0+240,y2:GY0+GN*CELL,stroke:col.acc,'stroke-width':3,opacity:0});
+    // ---- sample point + texel highlights ----
+    E.cellHL=el(Ls,'rect',{width:CELL,height:CELL,fill:'none',stroke:col.acc,'stroke-width':1.5,opacity:0});
+    E.blockHL=el(Ls,'rect',{width:120,height:120,fill:'none',stroke:col.c4,'stroke-width':2.5,opacity:0});
+    E.dotN=el(Ls,'circle',{r:6,fill:col.c4,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.links=[]; E.dots=[]; E.dlabs=[];
+    const names=['c00','c10','c01','c11'];
+    for(let k=0;k<4;k++){
+      E.links.push(el(Ls,'line',{stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 4',opacity:0}));
+      E.dots.push(el(Ls,'circle',{r:6,stroke:col.bg,'stroke-width':1.5,opacity:0}));
+      const t=el(Ls,'text',{fill:col.ink,'font-size':15,'font-weight':600,stroke:col.bg,'stroke-width':3,style:'paint-order:stroke',opacity:0});
+      t.textContent=names[k]; E.dlabs.push(t);
+    }
+    E.dotS=el(Ls,'circle',{r:6,fill:col.acc,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.halo=el(Lh,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    c.drag(E.halo,p=>{
+      c.state.sx=c.clamp((p.x-GX0)/(GN*CELL)*4,0,4);
+      c.state.sy=c.clamp((p.y-GY0)/(GN*CELL)*4,0,4);
+      c.stop('sx','sy');
+    });
+    // formula live refs
+    E.ch=[0,1,2,3].map(i=>document.getElementById('ch'+i));
+    E.chC=document.getElementById('chC');
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    // ---- right panel ----
+    set(E.pan,{opacity:s.tex}); set(E.panT,{opacity:s.tex}); set(E.texG,{opacity:s.tex});
+    set(E.out,{opacity:s.mag}); set(E.outL,{opacity:s.mag});
+    // ---- magnified grid: per-column filter mode (sweep left->right, then split halves) ----
+    set(E.gridG,{opacity:s.mag});
+    const sweepC=s.sweep*GN, nearC=s.split*24;
+    for(let k=0;k<GN*GN;k++){
+      const i=k%GN;
+      const m=(i<nearC)?0:((i<sweepC)?1:0);
+      const f=m?E.bil[k]:E.near[k];
+      if(f!==E.last[k]){ E.last[k]=f; set(E.cells[k],{fill:f}); }
+    }
+    set(E.frG,{opacity:s.mag});
+    set(E.tTitle,{opacity:(1-s.split)*s.mag});
+    set(E.labN,{opacity:s.split}); set(E.labB,{opacity:s.split}); set(E.div,{opacity:s.split});
+    // ---- sample point ----
+    const x=U0+s.sx, y=V0+s.sy;
+    const n=nearestAt(x,y), b=bilinAt(x,y);
+    const sp={x:GX0+s.sx/4*GN*CELL, y:GY0+s.sy/4*GN*CELL};
+    const opS=s.sample;
+    set(E.dotS,{cx:sp.x,cy:sp.y,opacity:opS});
+    const ci=clamp(Math.floor(s.sx/4*GN),0,GN-1), cj=clamp(Math.floor(s.sy/4*GN),0,GN-1);
+    set(E.cellHL,{x:GX0+ci*CELL, y:GY0+cj*CELL, opacity:opS});
+    // nearest texel (highlighted while filt = nearest)
+    const opN=opS*(1-s.filt);
+    set(E.dotN,{cx:GX0+(n.i-U0+.5)*12*CELL, cy:GY0+(n.j-V0+.5)*12*CELL, opacity:opN});
+    set(E.blockHL,{x:GX0+(n.i-U0)*120, y:GY0+(n.j-V0)*120, opacity:opN});
+    // bilinear: the 4 surrounding texel centres
+    const opB=opS*s.filt;
+    const pts=[[b.i0,b.j0,b.c00],[b.i1,b.j0,b.c10],[b.i0,b.j1,b.c01],[b.i1,b.j1,b.c11]];
+    for(let k=0;k<4;k++){
+      const px=GX0+(pts[k][0]-U0+.5)*12*CELL, py=GY0+(pts[k][1]-V0+.5)*12*CELL;
+      set(E.dots[k],{cx:px, cy:py, fill:rgbStr(pts[k][2]), opacity:opB});
+      set(E.dlabs[k],{x:px+DX[k], y:py+DY[k], 'text-anchor':ANCH[k], opacity:opB});
+      c.line(E.links[k],sp,{x:px,y:py}); set(E.links[k],{opacity:opB*.85});
+    }
+    set(E.texD,{cx:TX0+x/N*TW, cy:TY0+y/N*TW, opacity:opS});
+    // ---- bars, swatches, toggle ----
+    set(E.barsG,{opacity:s.bars});
+    set(E.fuF,{width:b.fu*170}); set(E.fvF,{width:b.fv*170});
+    E.fuV.textContent=b.fu.toFixed(2); E.fvV.textContent=b.fv.toFixed(2);
+    set(E.swNG,{opacity:opS});
+    set(E.swN,{fill:rgbStr(n.c), stroke:(s.filt<.5)?col.acc:col.line, 'stroke-width':(s.filt<.5)?3:1.5});
+    set(E.swBG,{opacity:s.bili});
+    set(E.swB,{fill:rgbStr(b.c), stroke:(s.filt>.5)?col.acc:col.line, 'stroke-width':(s.filt>.5)?3:1.5});
+    E.hexV.textContent=hexStr(b.c);
+    set(E.togG,{opacity:s.handles});
+    set(E.tL,{fill:(s.filt<.5)?col.acc:col.bg, stroke:(s.filt<.5)?col.acc:col.line});
+    set(E.tR,{fill:(s.filt>.5)?col.acc:col.bg, stroke:(s.filt>.5)?col.acc:col.line});
+    E.tL.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.tR.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ---- handle ----
+    set(E.halo,{cx:sp.x, cy:sp.y, opacity:s.handles, 'fill-opacity':(s.handles*(.16+.07*Math.sin(t*3))).toFixed(3)});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ---- live formula chips (fu, fv values live in the panel bars) ----
+    const cs=[b.c00,b.c10,b.c01,b.c11];
+    for(let k=0;k<4;k++){ E.ch[k].style.background=rgbStr(cs[k]); E.ch[k].style.color=chipInk(cs[k]); }
+    E.chC.style.background=rgbStr(b.c); E.chC.style.color=chipInk(b.c);
+  }
+});
+</script></body></html>

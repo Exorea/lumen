@@ -1,0 +1,151 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Cancer et expansion clonale</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Cancer et expansion clonale (1re spé). Paramètre maître tm = T/60 (T en mois, 0→60) :
+   tout est fonction pure de tm. N = 2^(T/2) cellules (doublement tous les 2 mois), rayon de
+   l'amas = 8 + 140·(log₂N/30) px, ≥ 8 cercles dès N = 64 et 60 au plus), masse = N × 10⁻⁹ g, 1 mutation tous les
+   12 mois (max 5, compteur c3), vaisseau (angiogenèse) à T ≥ 48, métastases à T ≥ 54. */
+const CX=330, CY=290;                                          // amas tumoral
+const GX0=700, GX1=945, GY0=330, GY1=108;                     // graphe (échelle log)
+const SX0=700, SX1=945, SY=488;                               // piste du curseur « temps »
+const gx=tm=>GX0+tm*(GX1-GX0), gy=tm=>GY0-(GY0-GY1)*tm;        // log10 N = 9,03·tm → droite
+const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const toSup=n=>String(n).split('').map(ch=>ch==='-'?'⁻':SUP[+ch]).join('');
+const fmtN=N=>{ if(N<1000) return VM.fmt(N,0);
+  let e=Math.floor(Math.log10(N)), m=N/Math.pow(10,e); if(m>=9.95){m/=10;e++;}
+  return VM.fmt(m,1)+'×10'+toSup(e); };
+const fmtG=g=>{ if(g>=0.01) return VM.fmt(g,2)+' g';
+  let e=Math.floor(Math.log10(g)), m=g/Math.pow(10,e); if(m>=9.95){m/=10;e++;}
+  return VM.fmt(m,1)+'×10'+toSup(e)+' g'; };
+
+VM.run({
+  title:'Cancer et expansion clonale', level:'1re spé',
+  base:{tm:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « temps »',
+  formula:'<span>À chaque division, N est multiplié par 2 : N = <b id="vm-nv">1</b>.</span>',
+  steps:[
+    {caption:'Une mutation apparaît.', state:{tm:.2}, dur:4200},
+    {caption:'La cellule se divise trop.', state:{tm:.35, formula:1}, tween:2600, dur:4600},
+    {caption:'Les mutations s’accumulent.', state:{tm:.5}, tween:2600, dur:4600},
+    {caption:'La masse double sans cesse.', state:{tm:.65}, tween:2800, dur:4600},
+    {caption:'Un vaisseau nourrit la tumeur.', state:{tm:.8}, tween:2600, dur:5000},
+    {caption:'Des métastases se forment.', state:{tm:1}, tween:3000, dur:5200},
+    {caption:'À toi de régler le temps.', state:{tm:.5, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    // ---------- figure ----------
+    const FIG=c.layer('fig');
+    c.el(FIG,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const leg=(y,mk,txt)=>{ mk(y); const e=c.el(FIG,'text',{x:78,y:y+5,fill:c.col.ink,'font-size':16}); e.textContent=txt; };
+    leg(64,  y=>c.el(FIG,'circle',{cx:58,cy:y,r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2}), 'clone tumoral');
+    leg(88,  y=>c.el(FIG,'circle',{cx:58,cy:y,r:7,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2}), 'mutation (oncogène, suppresseur)');
+    leg(112, y=>c.el(FIG,'line',{x1:48,y1:y,x2:68,y2:y,stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'}), 'vaisseau sanguin (angiogenèse)');
+    leg(136, y=>c.el(FIG,'ellipse',{cx:58,cy:y,rx:10,ry:8,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2}), 'cellule saine de l’épithélium');
+    // épithélium et membrane basale
+    c.el(FIG,'line',{x1:48,y1:444,x2:632,y2:444,stroke:c.col.line,'stroke-width':3});
+    for(let i=0;i<10;i++) c.el(FIG,'ellipse',{cx:76+i*56,cy:468,rx:27,ry:24,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    const note=c.el(FIG,'text',{x:60,y:524,fill:c.col.muted,'font-size':16});
+    note.textContent='schéma, pas à l’échelle · taille non proportionnelle · 1 cellule ≈ 10⁻⁹ g';
+    // compteur de mutations (en haut à droite de la figure)
+    const ml=c.el(FIG,'text',{x:448,y:75,'text-anchor':'end',fill:c.col.muted,'font-size':16});
+    ml.textContent='mutations :';
+    this.marks=[]; for(let k=0;k<5;k++) this.marks.push(c.el(FIG,'circle',{cx:468+k*28,cy:70,r:7,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2}));
+    // ---------- tumeur : amas de cellules ----------
+    const TU=c.layer('tumeur');
+    this.blob=c.el(TU,'circle',{cx:CX,cy:CY,r:10,fill:c.col.c1,opacity:.1});
+    const rnd=VM.rng(42); this.slots=[];
+    for(let k=0;k<60;k++){ const r=Math.sqrt(rnd()), a=rnd()*6.283; this.slots.push({x:Math.cos(a)*r,y:Math.sin(a)*r}); }
+    this.cells=this.slots.map(()=>c.el(TU,'circle',{r:5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2,opacity:0}));
+    // pastilles de mutations : petits points jaunes DANS l'amas
+    this.mdots=this.slots.slice(0,5).map(()=>c.el(TU,'circle',{r:3.5,fill:c.col.c3,opacity:0}));
+    // ---------- vaisseau (angiogenèse, T ≥ 48) ----------
+    this.vess=c.el(c.layer('vaisseau'),'g',{opacity:0});
+    c.el(this.vess,'path',{d:'M636 236 C570 226 440 258 360 282',fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(this.vess,'path',{d:'M470 247 C445 258 420 268 398 276',fill:'none',stroke:c.col.c4,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(this.vess,'path',{d:'M430 262 C410 275 390 285 372 290',fill:'none',stroke:c.col.c4,'stroke-width':3.5,'stroke-linecap':'round'});
+    // ---------- métastases (partent vers le vaisseau, T ≥ 54) ----------
+    const ME=c.layer('metastases');
+    this.mets=[0,1,2,3].map(()=>c.el(ME,'circle',{r:5.5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    this.diam=c.el(ME,'text',{x:478,y:344,'text-anchor':'start',fill:c.col.c1,'font-size':17,'font-weight':700,opacity:0});
+    this.diam.textContent='Ø ≈ 1,2 cm';
+    // ---------- panneau : courbe log N(T) + valeurs ----------
+    const PA=c.layer('panneau');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    let e=c.el(PA,'text',{x:820,y:68,'text-anchor':'middle',fill:c.col.ink,'font-size':18,'font-weight':700}); e.textContent='Effectif du clone N';
+    e=c.el(PA,'text',{x:820,y:90,'text-anchor':'middle',fill:c.col.muted,'font-size':16}); e.textContent='échelle logarithmique';
+    const GR=c.layer('graphe');
+    c.el(GR,'line',{x1:GX0,y1:GY0,x2:GX1,y2:GY0,stroke:c.col.line,'stroke-width':2});
+    c.el(GR,'line',{x1:GX0,y1:GY1,x2:GX0,y2:GY0,stroke:c.col.line,'stroke-width':2});
+    [[9,'10⁹'],[6,'10⁶'],[3,'10³'],[0,'1']].forEach(([lg,lab])=>{
+      const y=GY0-(GY0-GY1)*lg/(30*Math.log10(2));
+      c.el(GR,'line',{x1:GX0,y1:y,x2:GX1,y2:y,stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      const t=c.el(GR,'text',{x:GX0-6,y:y+5,'text-anchor':'end',fill:c.col.muted,'font-size':16}); t.textContent=lab;
+    });
+    [['0',GX0,'middle'],['30',(GX0+GX1)/2,'middle'],['60 mois',GX1,'end']].forEach(([lab,x,a])=>{
+      const t=c.el(GR,'text',{x:x,y:GY0+18,'text-anchor':a,fill:c.col.muted,'font-size':16}); t.textContent=lab;
+    });
+    const d='M'+gx(0)+' '+gy(0)+'L'+gx(1).toFixed(1)+' '+gy(1).toFixed(1);
+    c.el(GR,'path',{d:d,fill:'none',stroke:c.col.line,'stroke-width':2});
+    this.curve=c.el(GR,'path',{d:d,fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    this.len=this.curve.getTotalLength();
+    this.dot=c.el(GR,'circle',{r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.vT=c.el(PA,'text',{x:700,y:386,fill:c.col.ink,'font-size':19,'font-weight':700});
+    this.vN=c.el(PA,'text',{x:700,y:412,fill:c.col.c1,'font-size':18,'font-weight':700});
+    this.vM=c.el(PA,'text',{x:700,y:438,fill:c.col.ink,'font-size':16});
+    this.vMu=c.el(PA,'text',{x:700,y:462,fill:c.col.c3,'font-size':16,'font-weight':700});
+    // ---------- curseur « temps » ----------
+    this.sl=c.el(PA,'g',{opacity:0});
+    c.el(this.sl,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.sl,'line',{x1:SX0,y1:SY,x2:SX0,y2:SY,stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    [0,.5,1].forEach(u=>{ const x=SX0+u*(SX1-SX0);
+      c.el(this.sl,'line',{x1:x,y1:SY-7,x2:x,y2:SY+7,stroke:c.col.line,'stroke-width':2});
+      const t=c.el(this.sl,'text',{x:x,y:SY+24,'text-anchor':u===1?'end':'middle',fill:c.col.muted,'font-size':16});
+      t.textContent=u===0?'0':u===1?'60 mois':''; });
+    this.hnd=c.el(this.sl,'circle',{cx:SX0,cy:SY,r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(this.sl,'rect',{x:SX0-14,y:SY-16,width:(SX1-SX0)+28,height:32,fill:'#000','fill-opacity':0});
+    const setT=p=>{ c.stop('tm'); c.state.tm=c.clamp((p.x-SX0)/(SX1-SX0),0,1); };
+    c.drag(this.hnd,setT); c.drag(this.hit,setT);
+  },
+  render(c,s,t){
+    const tm=c.clamp(s.tm,0,1), T=60*tm, N=Math.pow(2,T/2);
+    const nMut=Math.min(5,Math.floor(T/12+1e-9));
+    const r=8+140*(Math.log2(N)/30);                          // échelle visuelle : r = 8 → 148 px
+    const M=Math.max(1,Math.min(60,Math.round(2*Math.log2(N)))); // ≥ 8 cercles dès N = 64, 60 au plus
+    const rc=Math.max(2,.8*r/Math.sqrt(M)), sc=r-rc;
+    c.set(this.blob,{r:r.toFixed(1)});
+    this.cells.forEach((el,k)=>{
+      c.set(el,{cx:(CX+this.slots[k].x*sc).toFixed(1),cy:(CY+this.slots[k].y*sc).toFixed(1),
+                r:rc.toFixed(1),opacity:c.clamp(M-k,0,1).toFixed(2)});
+    });
+    this.marks.forEach((el,k)=>c.set(el,{opacity:c.clamp(nMut-k,0,1).toFixed(2)}));
+    this.mdots.forEach((el,k)=>{ const sl=this.slots[k];
+      c.set(el,{cx:(CX+sl.x*sc*.55).toFixed(1),cy:(CY+sl.y*sc*.55).toFixed(1),
+                opacity:c.clamp(nMut-k,0,1).toFixed(2)});
+    });
+    c.set(this.vess,{opacity:c.smooth(47,49,T).toFixed(2)});
+    // métastases : 4 cellules partent DANS le vaisseau, vers la droite, entre T = 53 et 60
+    this.mets.forEach((el,k)=>{
+      const a=-.35-k*.3, rr=Math.max(0,r-6);
+      const st={x:CX+rr*Math.cos(a),y:CY+rr*Math.sin(a)}, en={x:588+15*k,y:233-k};
+      const p=c.smooth(53+1.8*k,59,T), o=c.clamp((T-(52+1.8*k))/1.5,0,1);
+      c.set(el,{cx:c.lerp(st.x,en.x,p).toFixed(1),cy:c.lerp(st.y,en.y,p).toFixed(1),opacity:o.toFixed(2)});
+    });
+    c.set(this.diam,{opacity:c.smooth(55,59,T).toFixed(2)});
+    // graphe et valeurs
+    c.set(this.curve,{'stroke-dasharray':(this.len*tm).toFixed(1)+' '+this.len.toFixed(1)});
+    c.set(this.dot,{cx:gx(tm).toFixed(1),cy:gy(tm).toFixed(1)});
+    this.vT.textContent='T = '+Math.round(T)+' mois';
+    this.vN.textContent='N = '+fmtN(N)+' cellules';
+    this.vM.textContent='masse ≈ '+fmtG(N*1e-9);
+    this.vMu.textContent='mutations : '+nMut+'/5';
+    // curseur
+    const hx=SX0+tm*(SX1-SX0);
+    c.set(this.prog,{x2:hx.toFixed(1)}); c.set(this.hnd,{cx:hx.toFixed(1)});
+    c.set(this.sl,{opacity:s.handles});
+    this.hnd.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    const nv=document.getElementById('vm-nv'); if(nv) nv.textContent=fmtN(N);
+  },
+});
+</script></body></html>

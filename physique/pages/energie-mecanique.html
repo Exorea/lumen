@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Conservation de l’énergie mécanique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pendule pesant (1re spé) : fil L = 1,0 m fixé en (300, 80), masse m = 0,50 kg (disque bleu c4),
+   échelle 270 px/m. Jauges à droite : énergie de position (c3), énergie cinétique (c2),
+   énergie mécanique (c1) = somme des deux. Sans frottements, E_m = m·g·h₀ est constante ;
+   h est mesurée depuis le point le plus bas (origine).
+   Trajectoire φ(phase) lue dans une table RK4 d’une période, calculée dans setup puis recalculée
+   à chaque changement de θ₀ : φ est une fonction pure du temps (pas d’accumulateur), donc le
+   recul et les sauts d’étape restent justes. */
+const PX=300, PY=80, S=270;                    // pivot et échelle (px/m)
+const Lm=1.0, MASS=0.5, G=9.81, THMAX=70;       // SI + amplitude max (°)
+const EMAX=3.5, YB=PY+S;                        // pleine échelle des jauges (J), y du point le plus bas
+const hgt=th=>Lm*(1-Math.cos(th));              // hauteur au-dessus du point le plus bas (m)
+const EmOf=th=>MASS*G*hgt(th);                  // énergie mécanique (J)
+
+/* Table RK4 : φ(phase) sur une période, avec φ(0)=θ₀ et φ'(0)=0 (lâcher sans vitesse). */
+function buildTable(thDeg){
+  const th=thDeg*Math.PI/180;
+  if(th<1e-4){ const M=720; return {T:2*Math.PI*Math.sqrt(Lm/G), M:M, tab:new Float64Array(M+1)}; }
+  const Tg=2*Math.PI*Math.sqrt(Lm/G)*(1+th*th/16+11*Math.pow(th,4)/3072);   // période approchée
+  const N=1400, dt=1.15*Tg/N;
+  let p=th, w=0; const ts=[0], ph=[th], ws=[0];
+  for(let i=0;i<N;i++){
+    const k1a=w,           k1b=-(G/Lm)*Math.sin(p);
+    const k2a=w+dt/2*k1b,  k2b=-(G/Lm)*Math.sin(p+dt/2*k1a);
+    const k3a=w+dt/2*k2b,  k3b=-(G/Lm)*Math.sin(p+dt/2*k2a);
+    const k4a=w+dt*k3b,    k4b=-(G/Lm)*Math.sin(p+dt*k3a);
+    p+=dt/6*(k1a+2*k2a+2*k3a+k4a);
+    w+=dt/6*(k1b+2*k2b+2*k3b+k4b);
+    ts.push((i+1)*dt); ph.push(p); ws.push(w);
+  }
+  let ih=2; while(ih<ws.length-1 && !(ws[ih-1]<0 && ws[ih]>=0)) ih++;       // demi-période (φ = −θ₀)
+  const T=2*ts[ih], M=720, tab=new Float64Array(M+1);
+  for(let k=0;k<=M;k++){
+    const tt=k/M*T; let j=0;
+    while(j<ts.length-2 && ts[j+1]<tt) j++;
+    const u=(tt-ts[j])/((ts[j+1]-ts[j])||1);
+    tab[k]=ph[j]+(ph[j+1]-ph[j])*u;
+  }
+  return {T:T, M:M, tab:tab};
+}
+const phiAt=(tb,q)=>{ const x=Math.max(0,Math.min(tb.M-1e-9,q*tb.M)), k=Math.floor(x), u=x-k;
+  return tb.tab[k]+(tb.tab[k+1]-tb.tab[k])*u; };
+const sgnAt=(tb,q)=>{ const k=Math.min(tb.M-1,Math.floor(Math.max(0,q)*tb.M)); return tb.tab[k+1]>=tb.tab[k]?1:-1; };
+
+let TB=null, lastTh=0, lastSw=0, tRel=0, lastQ=0;
+
+VM.run({
+  title:'Conservation de l’énergie mécanique', level:'1re spé',
+  base:{th0:0, swing:0, pose:0, lab:0, gauges:0, emph:0, formula:0, handles:0},
+  hint:'✋ glisse la masse pour changer θ₀',
+  formula:'<span><span style="color:var(--c1);font-weight:700">E<sub>m</sub></span> <span class="eq">=</span> <span style="color:var(--c2);font-weight:700">E<sub>c</sub></span> <span class="eq">+</span> <span style="color:var(--c3);font-weight:700">E<sub>p</sub></span> <span class="eq">=</span> <span id="fmV" style="color:var(--c1);font-weight:700">0,00\u00A0J</span> <span class="eq">— constante sans frottements</span></span>',
+  steps:[
+    {caption:'Un pendule simple.', state:{lab:1, gauges:1}, dur:4200},
+    {caption:'On l’écarte de θ₀ = 40°.', state:{th0:40}, tween:2600, dur:5000},
+    {caption:'Lâchée sans vitesse, elle oscille.', state:{swing:1}, tween:1400, dur:5200},
+    {caption:'En haut : énergie potentielle maximale.', state:{pose:1}, tween:1800, dur:5600},
+    {caption:'En bas : énergie cinétique et vitesse maximales.', state:{pose:2}, tween:2400, dur:5600},
+    {caption:'L’énergie mécanique est constante.', state:{pose:0, emph:1, formula:1}, tween:1600, dur:6200},
+    {caption:'À toi : glisse la masse.', state:{th0:55, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'start'});if(w)e.setAttribute('font-weight',w);e.textContent=str;return e;};
+    /* étiquette avec indice en tspan (font-size réduit, dy compensé) — jamais de « _ » affiché :
+       ex. mk(p,x,y,[{t:'E'},{t:'p',sub:1},{t:' = 0'}],couleur,20,'start',700) */
+    const mk=(parent,x,y,parts,fill,size,anchor,w)=>{
+      const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'start'});
+      if(w)e.setAttribute('font-weight',w);
+      const sh=size*0.24;
+      parts.forEach((p,i)=>{
+        const ts=c.el(e,'tspan',{});
+        let dy=0;
+        if(p.sub){ ts.setAttribute('font-size',(size*0.72).toFixed(1)); dy+=sh; }
+        else if(i>0&&parts[i-1].sub) dy-=sh;
+        if(dy) ts.setAttribute('dy',dy.toFixed(1));
+        if(p.fill) ts.setAttribute('fill',p.fill);
+        ts.textContent=p.t;
+      });
+      return e;
+    };
+
+    /* ---------- pendule (gauche, x 40–640) ---------- */
+    const LB=c.layer('pend');
+    txt(LB,40,56,'schéma, pas à l’échelle',mut,16);
+    const a70=THMAX*Math.PI/180;
+    c.el(LB,'path',{d:`M ${PX-S*Math.sin(a70)} ${PY+S*Math.cos(a70)} A ${S} ${S} 0 0 0 ${PX+S*Math.sin(a70)} ${PY+S*Math.cos(a70)}`,fill:'none',stroke:ln,'stroke-width':2.5,'stroke-dasharray':'3 9','stroke-linecap':'round'});
+    c.el(LB,'line',{x1:150,y1:YB,x2:550,y2:YB,stroke:mut,'stroke-width':2,'stroke-dasharray':'8 8'});
+    txt(LB,560,YB+24,'point le plus bas (h = 0)',mut,16,'end');
+    c.el(LB,'line',{x1:PX-48,y1:PY-18,x2:PX+48,y2:PY-18,stroke:ink,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(LB,'circle',{cx:PX,cy:PY,r:6,fill:ink});
+    /* hauteur h au-dessus du point le plus bas (double flèche verticale en x = 480) */
+    this.hline=c.el(LB,'line',{stroke:ink,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
+    this.hA1=c.arrow(LB,ink,3); this.hA2=c.arrow(LB,ink,3);
+    this.labH=txt(LB,0,0,'h',ink,18,'start',700);
+    /* fil, masse, poignée de drag */
+    this.fil=c.el(LB,'line',{stroke:ink,'stroke-width':3});
+    this.mass=c.el(LB,'circle',{r:20,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(LB,'circle',{r:34,fill:'transparent'});
+    /* arcs d'angle au pivot : φ (instantané), θ₀ (amplitude) */
+    this.arcPhi=c.el(LB,'path',{fill:'none',stroke:ink,'stroke-width':2.5,opacity:0});
+    this.labPhi=txt(LB,0,0,'φ',ink,17,'middle'); this.labPhi.setAttribute('font-style','italic');
+    this.arcTh0=c.el(LB,'path',{fill:'none',stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
+    this.labTh0=txt(LB,0,0,'θ₀',c.col.c4,17,'middle',700);
+    /* vecteur vitesse (tangent au cercle) */
+    this.varr=c.arrow(LB,c.col.c2,5);
+    /* étiquettes L, m, g */
+    this.gLab=c.el(LB,'g',{opacity:0});
+    this.labL=txt(this.gLab,0,0,'L = 1,0\u00A0m',ink,16,'end');
+    this.labM=txt(this.gLab,0,0,'m',c.col.bg,18,'middle',700);
+    this.gArr=c.arrow(this.gLab,mut,4);
+    txt(this.gLab,114,447,'m = 0,50\u00A0kg · g = 9,81\u00A0N·kg⁻¹',mut,16);
+    /* annotations « en haut » / « en bas » */
+    this.gTop=c.el(LB,'g',{opacity:0});
+    txt(this.gTop,560,96,'en haut : v = 0',ink,17,'end');
+    mk(this.gTop,560,120,[{t:'E',fill:c.col.c2},{t:'c',sub:1,fill:c.col.c2},{t:' = 0, '},{t:'E',fill:c.col.c3},{t:'p',sub:1,fill:c.col.c3},{t:' max'}],ink,17,'end');
+    this.gBot=c.el(LB,'g',{opacity:0});
+    mk(this.gBot,300,394,[{t:'en bas : '},{t:'E',fill:c.col.c3},{t:'p',sub:1,fill:c.col.c3},{t:' = 0'}],ink,17,'middle');
+    mk(this.gBot,300,416,[{t:'E',fill:c.col.c2},{t:'c',sub:1,fill:c.col.c2},{t:' et v maximales'}],ink,17,'middle');
+
+    /* ---------- panneau jauges (droite, x 660–960) ---------- */
+    const GP=c.layer('pan');
+    c.el(GP,'rect',{x:660,y:40,width:300,height:460,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    this.gAll=c.el(GP,'g',{opacity:0});
+    txt(this.gAll,690,72,'énergies',mut,17);
+    const gauge=(y,sub,col,desc)=>{
+      const g=c.el(this.gAll,'g',{});
+      mk(g,690,y,[{t:'E'},{t:sub,sub:1}],col,20,'start',700);
+      const v=txt(g,930,y,'',col,20,'end',700);
+      c.el(g,'rect',{x:690,y:y+10,width:240,height:16,rx:8,fill:c.col.bg,stroke:ln,'stroke-width':2});
+      const bar=c.el(g,'rect',{x:690,y:y+10,width:0,height:16,rx:8,fill:col});
+      txt(g,690,y+46,desc,mut,16);
+      return {v:v,bar:bar};
+    };
+    this.gEp=gauge(112,'p',c.col.c3,'énergie potentielle');
+    this.gEc=gauge(198,'c',c.col.c2,'énergie cinétique');
+    this.gEm=gauge(284,'m',c.col.c1,'énergie mécanique');
+    this.emBox=c.el(this.gAll,'rect',{x:682,y:268,width:256,height:72,rx:10,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0});
+    c.el(this.gAll,'line',{x1:690,y1:356,x2:930,y2:356,stroke:ln,'stroke-width':1.5});
+    this.rTh=txt(this.gAll,690,388,'',c.col.c4,20,'start',700);
+    this.rH=txt(this.gAll,690,420,'',ink,18);
+    this.rV=txt(this.gAll,690,452,'',c.col.c2,20,'start',700);
+    this.noteF=mk(GP,810,482,[{t:'avec frottements, '},{t:'E'},{t:'m',sub:1},{t:' diminuerait'}],mut,16,'middle');
+
+    /* poignée : l'angle du pointeur vu du pivot donne θ₀, borné à [0° ; 70°] */
+    c.drag(this.hit,p=>{
+      c.stop('th0');
+      c.state.th0=c.clamp(Math.abs(Math.atan2(p.x-PX,p.y-PY))*180/Math.PI,0,THMAX);
+    });
+
+    /* table RK4 initiale (recalculée dans render à chaque changement de θ₀) */
+    TB=buildTable(0); lastTh=0; lastSw=0;
+  },
+  render(c,s,t){
+    /* table RK4 + origine des temps : dès que θ₀ ou swing change, on recalcule.
+       Au drag, on recale en conservant la position courante (φ continu) ; sinon la masse repart du haut. */
+    if(!TB){ TB=buildTable(s.th0); lastTh=s.th0; lastSw=s.swing; tRel=t; lastQ=0; }
+    if(Math.abs(s.th0-lastTh)>0.05 || Math.abs(s.swing-lastSw)>1e-9){
+      const prevPhi=phiAt(TB,lastQ), prevDir=sgnAt(TB,lastQ), th0r0=s.th0*Math.PI/180;
+      TB=buildTable(s.th0); lastTh=s.th0; lastSw=s.swing;
+      let remap=false;
+      if(c.isDragging() && s.swing>0.999 && th0r0>1e-4 && Math.abs(prevPhi)<th0r0-1e-4){
+        let best=-1, bd=1e9;
+        for(let k=0;k<TB.M;k++){
+          const d=TB.tab[k+1]-TB.tab[k];
+          if((d>=0?1:-1)!==prevDir) continue;
+          const e=Math.abs(TB.tab[k]-prevPhi);
+          if(e<bd){ bd=e; best=k; }
+        }
+        if(best>=0){ tRel=t-(best/TB.M)*TB.T; remap=true; }
+      }
+      if(!remap) tRel=t;
+    }
+    let ph=(t-tRel)/TB.T; ph-=Math.floor(ph);
+    const q=ph*s.swing; lastQ=q;
+    const oscPhi=phiAt(TB,q);
+    const th0r=s.th0*Math.PI/180;
+    /* pose : 0 = oscillation libre, 1 = figé en haut (φ = θ₀, v = 0), 2 = figé en bas (φ = 0, v max) */
+    const phi = s.pose<=1 ? c.lerp(oscPhi, th0r, c.smooth(0,1,Math.max(0,Math.min(1,s.pose))))
+                          : c.lerp(th0r, 0, c.smooth(0,1,s.pose-1));
+    const mx=PX+S*Math.sin(phi), my=PY+S*Math.cos(phi);
+    const Em=EmOf(th0r), Ep=MASS*G*Lm*(1-Math.cos(phi)), Ec=Math.max(0,Em-Ep), v=Math.sqrt(2*Ec/MASS);
+    const r2=x=>Math.round(x*100)/100, dEp=r2(Ep), dEc=r2(Ec), dEm=r2(dEp+dEc);   // arrondis cohérents : E_m = E_p + E_c
+
+    /* fil, masse, poignée */
+    c.line(this.fil,{x:PX,y:PY},{x:mx,y:my});
+    c.set(this.mass,{cx:mx,cy:my});
+    c.set(this.hit,{cx:mx,cy:my});
+    this.hit.style.pointerEvents=s.handles>0.5?'auto':'none';
+
+    /* étiquettes L, m, g */
+    c.set(this.gLab,{opacity:s.lab});
+    c.set(this.labL,{x:PX+S/2*Math.sin(phi)-26*Math.cos(phi), y:PY+S/2*Math.cos(phi)+26*Math.sin(phi)+5});
+    c.set(this.labM,{x:mx, y:my+6});
+    this.gArr.set({x:100,y:414},{x:100,y:456},s.lab);
+
+    /* arcs d'angle */
+    const ap=Math.abs(phi), held=s.swing<0.01 && s.th0>1;
+    const showTh0=th0r>0.06 && (s.handles>0.5 || held);
+    const showPhi=ap>0.25 && !showTh0 && !(s.handles>0.5 && Math.abs(phi-th0r)<0.06);
+    if(showPhi){
+      const r=44;
+      c.set(this.arcPhi,{d:`M ${PX} ${PY+r} A ${r} ${r} 0 0 ${phi>=0?0:1} ${PX+r*Math.sin(phi)} ${PY+r*Math.cos(phi)}`,opacity:1});
+      c.set(this.labPhi,{x:PX+78*Math.sin(phi/2),y:PY+78*Math.cos(phi/2)+6,opacity:1});
+    } else { c.set(this.arcPhi,{opacity:0}); c.set(this.labPhi,{opacity:0}); }
+    if(showTh0){
+      const r=62;
+      c.set(this.arcTh0,{d:`M ${PX} ${PY+r} A ${r} ${r} 0 0 0 ${PX+r*Math.sin(th0r)} ${PY+r*Math.cos(th0r)}`,opacity:1});
+      c.set(this.labTh0,{x:PX+98*Math.sin(th0r/2),y:PY+98*Math.cos(th0r/2)+6,opacity:1});
+    } else { c.set(this.arcTh0,{opacity:0}); c.set(this.labTh0,{opacity:0}); }
+
+    /* hauteur h au-dessus du point le plus bas */
+    const hpx=YB-my;
+    if(hpx>14){
+      const x0=mx<480?mx+26:mx-26;
+      c.set(this.hline,{x1:x0,y1:my,x2:480,y2:my,opacity:0.9});
+      this.hA1.set({x:480,y:YB},{x:480,y:my+10},1);
+      this.hA2.set({x:480,y:my},{x:480,y:YB-10},1);
+      c.set(this.labH,{x:492,y:(my+YB)/2+6,opacity:1});
+    } else {
+      c.set(this.hline,{opacity:0});
+      this.hA1.set({x:480,y:YB},{x:480,y:YB-1},0);
+      this.hA2.set({x:480,y:my},{x:480,y:my-1},0);
+      c.set(this.labH,{opacity:0});
+    }
+
+    /* vecteur vitesse : tangent, même sens que le mouvement */
+    const dir=sgnAt(TB,q), tx=dir*Math.cos(phi), ty=-dir*Math.sin(phi), len=v*32;
+    this.varr.set({x:mx+22*tx,y:my+22*ty},{x:mx+(22+len)*tx,y:my+(22+len)*ty}, v>0.06?1:0);
+
+    /* annotations « en haut » / « en bas », calées sur les étapes figées */
+    const topO = s.pose<=1 ? c.smooth(0.5,0.9,Math.min(1,Math.max(0,s.pose))) : Math.max(0,1-c.smooth(0.1,0.6,s.pose-1));
+    const botO = s.pose>1 ? c.smooth(1.4,1.9,s.pose) : 0;
+    c.set(this.gTop,{opacity:topO});
+    c.set(this.gBot,{opacity:botO});
+
+    /* jauges et valeurs en direct */
+    c.set(this.gAll,{opacity:s.gauges});
+    this.gEp.v.textContent=VM.fmt(dEp,2)+'\u00A0J';
+    c.set(this.gEp.bar,{width:Math.max(0,dEp/EMAX*240)});
+    this.gEc.v.textContent=VM.fmt(dEc,2)+'\u00A0J';
+    c.set(this.gEc.bar,{width:Math.max(0,dEc/EMAX*240)});
+    this.gEm.v.textContent=VM.fmt(dEm,2)+'\u00A0J';
+    c.set(this.gEm.bar,{width:Math.max(0,dEm/EMAX*240)});
+    c.set(this.emBox,{opacity:s.emph});
+    c.set(this.noteF,{opacity:s.emph});
+    this.rTh.textContent='θ₀ = '+VM.fmt(s.th0,0)+'\u00A0°';
+    this.rH.textContent='h₀ = '+VM.fmt(hgt(th0r),3)+'\u00A0m';
+    this.rV.textContent='v = '+VM.fmt(v,2)+'\u00A0m·s⁻¹';
+    const f=document.getElementById('fmV'); if(f) f.textContent=VM.fmt(dEm,2)+'\u00A0J';
+  },
+});
+</script></body></html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Mesh: vertices, edges, faces</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Mesh: vertices, edges, faces — Level 1.
+   A sphere approximated by a mesh, seen by an orbit camera (VM.v3, camera looks down -z).
+   Level 0 is an icosahedron (12 vertices, 30 edges, 20 triangles). Each subdivision splits
+   every triangle into 4 and pushes the new edge-midpoints onto the unit sphere:
+   level 1 = 42 V / 80 F, level 2 = 162 V / 320 F, level 3 = 642 V / 1280 F.
+   Old vertices keep their index (prefix property), so while a subdivision blends in
+   (sub goes from L to L+1) the new vertices slide from the chord midpoint to the sphere
+   and the finer mesh is exactly coplanar with the coarser one at the start of the blend.
+   Faces are flat shaded (fixed world light, Lambert) and painter-sorted far -> near.
+   Euler's formula for a sphere (genus 0): V - E + F = 2 at every level.
+   Last step: drag the scene to orbit, drag the slider for the subdivision level 0..3. */
+const V=VM.v3;
+const LIGHT=V.norm({x:-0.45,y:0.8,z:0.55});       // fixed light direction (world space)
+const orbit={yaw:.55,pitch:.42,user:false};
+let LEVELS=null, E={};
+
+function buildLevels(){                              // precompute the 4 subdivision levels
+  const PHI=(1+Math.sqrt(5))/2;
+  let verts=[[-1,PHI,0],[1,PHI,0],[-1,-PHI,0],[1,-PHI,0],[0,-1,PHI],[0,1,PHI],[0,-1,-PHI],
+             [0,1,-PHI],[PHI,0,-1],[PHI,0,1],[-PHI,0,-1],[-PHI,0,1]]
+             .map(p=>V.norm({x:p[0],y:p[1],z:p[2]}));
+  let raw=verts.map(p=>({x:p.x,y:p.y,z:p.z}));       // raw (pre-normalisation) positions
+  let faces=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],
+             [7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  const levels=[];
+  for(let l=0;l<4;l++){
+    const lv={verts:verts.map(v=>({x:v.x,y:v.y,z:v.z})), raw:raw.map(v=>({x:v.x,y:v.y,z:v.z})), faces:faces.map(f=>f.slice())};
+    const em=new Map();
+    for(const f of lv.faces) for(let k=0;k<3;k++){
+      const a=f[k], b=f[(k+1)%3], key=a<b?a+'_'+b:b+'_'+a;
+      if(!em.has(key)) em.set(key,[a,b]);
+    }
+    lv.edges=[...em.values()];
+    lv.V=lv.verts.length; lv.E=lv.edges.length; lv.F=lv.faces.length;
+    lv.count={V:lv.V,E:lv.E,F:lv.F};
+    levels.push(lv);
+    const edgeMap=new Map();                         // subdivide: each triangle -> 4
+    const mid=(a,b)=>{
+      const key=a<b?a+'_'+b:b+'_'+a;
+      if(edgeMap.has(key)) return edgeMap.get(key);
+      const va=verts[a], vb=verts[b];
+      const m={x:(va.x+vb.x)/2, y:(va.y+vb.y)/2, z:(va.z+vb.z)/2};
+      const idx=verts.length;
+      verts.push(V.norm(m)); raw.push(m);            // new vertex pushed onto the sphere
+      edgeMap.set(key,idx);
+      return idx;
+    };
+    const nf=[];
+    for(const [a,b,c] of faces){
+      const mab=mid(a,b), mbc=mid(b,c), mca=mid(c,a);
+      nf.push([a,mab,mca],[b,mbc,mab],[c,mca,mbc],[mab,mbc,mca]);
+    }
+    faces=nf;
+  }
+  return levels;
+}
+
+VM.run({
+  title:'Mesh: vertices, edges, faces', level:'Level 1', hint:'✋ drag to orbit · slide the level',
+  formula:`<span style="color:var(--muted);font-size:.68em">Euler</span>
+    <span style="color:var(--c3);font-weight:700">V</span><span class="mono" id="fV" style="color:var(--c3)">12</span>
+    <span class="eq">−</span>
+    <span style="color:var(--c4);font-weight:700">E</span><span class="mono" id="fE" style="color:var(--c4)">30</span>
+    <span class="eq">+</span>
+    <span style="color:var(--c2);font-weight:700">F</span><span class="mono" id="fF" style="color:var(--c2)">20</span>
+    <span class="eq">=</span>
+    <span class="mono" id="fR" style="color:var(--good)">2</span>`,
+  base:{verts:0, edges:0, faces:0, panel:0, formula:0, sub:0, hl:0, handles:0},
+  steps:[
+    {caption:'Twelve vertices on a sphere.',            state:{verts:1}},
+    {caption:'Edges connect the vertices.',             state:{edges:1}},
+    {caption:'Faces fill the triangles.',               state:{faces:1}},
+    {caption:'Count them: V, E, F.',                    state:{panel:1, formula:1}},
+    {caption:'Subdivide once: 42 vertices, 80 faces.',  state:{sub:1}, tween:2600, dur:5600},
+    {caption:'Again: 162 vertices, 320 faces.',         state:{sub:2}, tween:2600, dur:5600},
+    {caption:'A face is just [i, j, k].',               state:{hl:1}, dur:6000},
+    {caption:'Drag to orbit, slide the level.',          state:{handles:1}, hold:true},
+  ],
+  reset(){ orbit.yaw=.55; orbit.pitch=.42; orbit.user=false; },
+  setup(c){
+    const {el,col,layer}=c;
+    LEVELS=buildLevels();
+    const bg=layer('bg'), sil=layer('sil'), edg=layer('edges'), fac=layer('faces'),
+          dots=layer('dots'), hl=layer('hl'), pan=layer('panel'), sl=layer('slider');
+    [sil,edg,fac,dots,hl,pan].forEach(g=>g.setAttribute('pointer-events','none'));
+    // orbit: drag anywhere on the empty scene
+    E.bg=el(bg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,
+      p=>{ if(last){ orbit.yaw-=(p.x-last.x)*.008; orbit.pitch=c.clamp(orbit.pitch+(p.y-last.y)*.006,-.15,1.25); } last=p; orbit.user=true; },
+      p=>{ last=p; }, ()=>{ last=null; });
+    E.sil=el(sil,'circle',{cx:320,cy:272,r:146,fill:'none',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 8',opacity:0});
+    // one group of elements per subdivision level (created once, toggled by level)
+    E.gD=[]; E.dots=[]; E.gE=[]; E.lines=[]; E.gF=[]; E.polys=[];
+    for(let l=0;l<4;l++){
+      const lv=LEVELS[l];
+      E.gD[l]=el(dots,'g',{opacity:0}); E.dots[l]=[];
+      for(let i=0;i<lv.V;i++) E.dots[l].push(el(E.gD[l],'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.5}));
+      E.gE[l]=el(edg,'g',{opacity:0}); E.lines[l]=[];
+      for(let k=0;k<lv.E;k++) E.lines[l].push(el(E.gE[l],'line',{stroke:col.c4,'stroke-width':2,'stroke-linecap':'round'}));
+      E.gF[l]=el(fac,'g',{opacity:0}); E.polys[l]=[];
+      for(let k=0;k<lv.F;k++) E.polys[l].push(el(E.gF[l],'polygon',{'stroke-width':1,'stroke-linejoin':'round'}));
+    }
+    // highlight: one face + its 3 vertex indices
+    E.hlPoly=el(hl,'polygon',{fill:col.acc,'fill-opacity':.28,stroke:col.acc,'stroke-width':3,'stroke-linejoin':'round',opacity:0});
+    E.hlRing=[]; E.hlLab=[];
+    for(let k=0;k<3;k++){
+      E.hlRing.push(el(hl,'circle',{r:9,fill:'none',stroke:col.acc,'stroke-width':2.5,opacity:0}));
+      E.hlLab.push(el(hl,'text',{fill:col.acc,'font-size':16,'font-weight':700,'text-anchor':'middle',opacity:0}));
+    }
+    // right panel: counts + Euler + slider
+    E.panG=el(pan,'g',{opacity:0});
+    el(E.panG,'rect',{x:676,y:44,width:284,height:420,rx:12,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const ti=el(E.panG,'text',{x:696,y:82,fill:col.muted,'font-size':14,'letter-spacing':'2'}); ti.textContent='COUNTS';
+    const mkRow=(y,ch,cc,word)=>{
+      const t=el(E.panG,'text',{x:696,y:y,'font-size':20});
+      const a=el(t,'tspan',{fill:col[cc],'font-weight':700}); a.textContent=ch;
+      const b=el(t,'tspan',{fill:col.muted,'font-size':15,dx:8}); b.textContent=word;
+      return el(E.panG,'text',{x:940,y:y,'text-anchor':'end','font-size':20,'class':'mono',fill:col[cc]});
+    };
+    E.pv=mkRow(124,'V','c3','vertices');
+    E.pe=mkRow(164,'E','c4','edges');
+    E.pf=mkRow(204,'F','c2','faces');
+    el(E.panG,'line',{x1:696,y1:230,x2:940,y2:230,stroke:col.line,'stroke-width':1.5});
+    const et=el(E.panG,'text',{x:696,y:266,'font-size':20});
+    const e1=el(et,'tspan',{fill:col.c3,'font-weight':700}); e1.textContent='V';
+    const e2=el(et,'tspan',{fill:col.ink}); e2.textContent=' − ';
+    const e3=el(et,'tspan',{fill:col.c4,'font-weight':700}); e3.textContent='E';
+    const e4=el(et,'tspan',{fill:col.ink}); e4.textContent=' + ';
+    const e5=el(et,'tspan',{fill:col.c2,'font-weight':700}); e5.textContent='F';
+    const e6=el(et,'tspan',{fill:col.ink}); e6.textContent=' =';
+    E.pr=el(E.panG,'text',{x:940,y:266,'text-anchor':'end','font-size':20,'class':'mono',fill:col.good});
+    E.hlG=el(E.panG,'g',{opacity:0});
+    E.hlT=el(E.hlG,'text',{x:696,y:308,'font-size':16,'class':'mono',fill:col.acc});
+    const hn=el(E.hlG,'text',{x:696,y:332,'font-size':13,fill:col.muted}); hn.textContent='a face = 3 vertex indices';
+    E.slG=el(sl,'g',{opacity:0});
+    const s0=el(E.slG,'text',{x:696,y:392,'font-size':14,fill:col.muted}); s0.textContent='subdivide';
+    E.lvT=el(E.slG,'text',{x:940,y:392,'text-anchor':'end','font-size':15,'class':'mono',fill:col.ink});
+    E.track=el(E.slG,'rect',{x:696,y:408,width:244,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    for(let k=0;k<4;k++){
+      const x=696+k*244/3;
+      el(E.slG,'line',{x1:x,y1:404,x2:x,y2:420,stroke:col.line,'stroke-width':1.5});
+      const tt=el(E.slG,'text',{x:x,y:438,'text-anchor':'middle','font-size':12,fill:col.muted}); tt.textContent=k;
+    }
+    E.halo=el(E.slG,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    E.hand=el(E.slG,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2});
+    const slide=p=>{ c.state.sub=c.clamp((p.x-696)/244*3,0,3); c.stop('sub'); };
+    c.drag(E.halo,slide); c.drag(E.track,slide);
+    // live formula values
+    E.fV=document.getElementById('fV'); E.fE=document.getElementById('fE');
+    E.fF=document.getElementById('fF'); E.fR=document.getElementById('fR');
+  },
+  render(c,s,t){
+    const {set,col}=c;
+    const sub=c.clamp(s.sub,0,3);
+    const L=Math.min(3,Math.floor(sub+1e-9));          // displayed (floor) level
+    const b=c.clamp(sub-L,0,1);                         // blend towards level L+1
+    const M=(b>1e-4&&L<3)?L+1:L;                        // mesh actually drawn
+    const lev=LEVELS[M], VL=LEVELS[L].V;
+    const yaw=orbit.yaw+(orbit.user?0:t*.16);           // slow auto-orbit until user drags
+    const pitch=orbit.pitch+(orbit.user?0:.05*Math.sin(t*.21));
+    const cam={yaw:yaw,pitch:pitch,dist:4.5,f:640,cx:320,cy:272};
+    const n=lev.V, W=new Array(n), P=new Array(n);
+    for(let i=0;i<n;i++){
+      const w=(i<VL)?lev.verts[i]:V.lerp(lev.raw[i],lev.verts[i],b);   // new verts slide out to the sphere
+      W[i]=w; P[i]=V.toScreen(w,cam);
+    }
+    set(E.sil,{opacity:.5*Math.max(s.verts,s.edges,s.faces)});
+    // vertices (dots, c3) — hidden once faces are filled
+    for(let l=0;l<4;l++) set(E.gD[l],{opacity:l===M?s.verts*(1-s.faces):0});
+    if(s.verts>.001&&s.faces<.999)
+      for(let i=0;i<n;i++) set(E.dots[M][i],{cx:P[i].x.toFixed(1),cy:P[i].y.toFixed(1),opacity:i<VL?1:b});
+    // edges (c4) — drawn under the faces; mid-subdivision edges fade in with the blend
+    for(let l=0;l<4;l++) set(E.gE[l],{opacity:l===M?s.edges*(1-s.faces):0});
+    if(s.edges>.001&&s.faces<.999){
+      const ed=LEVELS[M].edges;
+      for(let k=0;k<ed.length;k++){
+        const a=ed[k][0], q=ed[k][1];
+        c.line(E.lines[M][k],P[a],P[q]);
+        set(E.lines[M][k],{opacity:(a>=VL&&q>=VL)?b:1});
+      }
+    }
+    // faces: flat shaded with the fixed light, painter-sorted far -> near into fixed slots
+    for(let l=0;l<4;l++) set(E.gF[l],{opacity:l===M?s.faces:0});
+    if(s.faces>.001){
+      const fs=lev.faces, nf=fs.length, dep=new Array(nf);
+      for(let i=0;i<nf;i++){ const f=fs[i]; dep[i]=(P[f[0]].depth+P[f[1]].depth+P[f[2]].depth)/3; }
+      const order=fs.map((_,i)=>i).sort((x,y)=>dep[y]-dep[x]);
+      for(let k=0;k<nf;k++){
+        const f=fs[order[k]], A=W[f[0]], B=W[f[1]], C=W[f[2]];
+        const nn=V.norm(V.cross(V.sub(B,A),V.sub(C,A)));
+        const fill=VM.shade(col.c2,.32+.8*Math.max(0,V.dot(nn,LIGHT)));
+        set(E.polys[M][k],{
+          points:P[f[0]].x.toFixed(1)+','+P[f[0]].y.toFixed(1)+' '+P[f[1]].x.toFixed(1)+','+P[f[1]].y.toFixed(1)+' '+P[f[2]].x.toFixed(1)+','+P[f[2]].y.toFixed(1),
+          fill:fill, stroke:fill});
+      }
+    }
+    // highlight: nearest face of level L, its 3 vertices and their indices
+    if(s.hl>.001){
+      const lf=LEVELS[L].faces;
+      let best=0, bd=Infinity;
+      for(let i=0;i<lf.length;i++){ const f=lf[i], d=(P[f[0]].depth+P[f[1]].depth+P[f[2]].depth)/3; if(d<bd){bd=d;best=i;} }
+      const f=lf[best];
+      set(E.hlPoly,{points:f.map(i=>P[i].x.toFixed(1)+','+P[i].y.toFixed(1)).join(' '),opacity:s.hl});
+      const cx=(P[f[0]].x+P[f[1]].x+P[f[2]].x)/3, cy=(P[f[0]].y+P[f[1]].y+P[f[2]].y)/3;
+      for(let k=0;k<3;k++){
+        const vi=f[k], dx=P[vi].x-cx, dy=P[vi].y-cy, l=Math.hypot(dx,dy)||1;
+        set(E.hlRing[k],{cx:P[vi].x.toFixed(1),cy:P[vi].y.toFixed(1),opacity:s.hl});
+        set(E.hlLab[k],{x:(P[vi].x+dx/l*26).toFixed(1),y:(P[vi].y+dy/l*26+5).toFixed(1),opacity:s.hl});
+        E.hlLab[k].textContent=vi;
+      }
+      E.hlT.textContent='f = ['+f[0]+', '+f[1]+', '+f[2]+']';
+      set(E.hlG,{opacity:s.hl});
+    } else {
+      set(E.hlPoly,{opacity:0}); set(E.hlG,{opacity:0});
+      for(let k=0;k<3;k++){ set(E.hlRing[k],{opacity:0}); set(E.hlLab[k],{opacity:0}); }
+    }
+    // right panel: counts V, E, F and Euler V - E + F = 2
+    set(E.panG,{opacity:s.panel});
+    const cnt=LEVELS[L].count, eul=cnt.V-cnt.E+cnt.F;
+    E.pv.textContent=cnt.V; E.pe.textContent=cnt.E; E.pf.textContent=cnt.F;
+    E.pr.textContent=String(eul);
+    // subdivision slider (level 0..3)
+    set(E.slG,{opacity:s.handles});
+    const hx=696+sub/3*244;
+    set(E.hand,{cx:hx,cy:416});
+    set(E.halo,{cx:hx,cy:416,'fill-opacity':s.handles*(.15+.07*Math.sin(t*3))});
+    E.lvT.textContent='level '+L;
+    E.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    const pe=s.handles>.5?'auto':'none';
+    E.halo.style.pointerEvents=pe; E.track.style.pointerEvents=pe;
+    // live values in the formula
+    E.fV.textContent=cnt.V; E.fE.textContent=cnt.E; E.fF.textContent=cnt.F; E.fR.textContent=String(eul);
+  }
+});
+</script>
+</body>
+</html>

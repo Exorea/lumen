@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · 3D coordinate system</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* 3D coordinate system (Level 1). Right-handed frame, y up: x axis = c1, y axis = c2, z axis = c4.
+   Orbit camera (VM.v3.view + project): yaw around y, then pitch around x, then push back by dist;
+   in camera space the camera looks down -z. Faint floor grid on the x-z plane, -4..4.
+   P = (px,py,pz) with floor shadow (px,0,pz); dashed lines form the coordinate box.
+   Last step: drag the shadow (x,z), drag P (y only), drag the background (orbit). */
+const V=VM.v3;
+const YAW0=-0.7, PITCH0=0.6, ORBIT=Math.PI/2, AX=4.5, GRID=4;
+const UYAW=0.7, UPIT=0.2;                       // clamp for the user orbit drag
+let userYaw=0, userPitch=0, E={};
+function curCam(s){ return {yaw:YAW0+(s?s.orbit:0)*ORBIT+userYaw, pitch:-(PITCH0+userPitch),   /* negative pitch = camera ABOVE the floor (keeps the frame right-handed on screen) */ dist:16, f:740, cx:335, cy:330}; }
+
+VM.run({
+  title:'3D coordinate system', level:'Level 1',
+  hint:'✋ drag the shadow, the point, or the background',
+  formula:`<span style="color:var(--accent)">P</span><span class="eq">=</span><span>(<span style="color:var(--c1)">x</span>, <span style="color:var(--c2)">y</span>, <span style="color:var(--c4)">z</span>)</span><span class="eq">=</span><span>(<span id="fx" style="color:var(--c1)">2.00</span>, <span id="fy" style="color:var(--c2)">3.00</span>, <span id="fz" style="color:var(--c4)">1.50</span>)</span><span id="rhrlab" style="color:var(--c3);font-size:.62em;margin-left:16px">right-handed: x × y = z</span>`,
+  base:{grid:0,axes:0,point:0,drop:0,box:0,coords:0,orbit:0,rhr:0,formula:0,handles:0,px:2,py:3,pz:1.5},
+  steps:[
+    {caption:'A floor grid and three axes.',      state:{grid:1,axes:1}},
+    {caption:'A point P floats in space.',         state:{point:1}},
+    {caption:'Drop a line straight to the floor.', state:{drop:1}, tween:1500},
+    {caption:'Its shadow builds a dashed box.',    state:{box:1}},
+    {caption:'Read x, y, z on the axes.',          state:{coords:1,formula:1}},
+    {caption:'Orbit the camera: a real box.',      state:{orbit:1}, tween:2800, dur:6000},
+    {caption:'The right-hand rule.',               state:{rhr:1}, dur:4600},
+    {caption:'Your turn: drag the shadow, the point, or orbit the camera.', state:{handles:1}, hold:true},
+  ],
+  reset(){ userYaw=0; userPitch=0; },
+  setup(c){
+    const {el,col,layer}=c;
+    const sc=layer('scene'), pn=layer('panel'), hd=layer('handles');
+    // orbit: drag anywhere on the background (top layer, below the two point handles)
+    E.bg=el(hd,'rect',{x:0,y:0,width:1000,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,p=>{ if(last){ userYaw=c.clamp(userYaw-(p.x-last.x)*.008,-UYAW,UYAW);
+                           userPitch=c.clamp(userPitch+(p.y-last.y)*.006,-.1,UPIT); } last=p; },
+      p=>{last=p;}, ()=>{last=null;});
+    // floor + grid
+    E.floor=el(sc,'polygon',{fill:col.panel});
+    E.grid=[];
+    for(let i=-GRID;i<=GRID;i++){ E.grid.push(el(sc,'line',{stroke:col.line,'stroke-width':1})); E.grid.push(el(sc,'line',{stroke:col.line,'stroke-width':1})); }
+    // axes with arrowheads and name labels
+    E.ax=[];
+    [['x',{x:1,y:0,z:0},'c1'],['y',{x:0,y:1,z:0},'c2'],['z',{x:0,y:0,z:1},'c4']].forEach(([n,d,cc])=>{
+      const t=el(sc,'text',{fill:col[cc],'font-size':24,'font-weight':700,'font-style':'italic','text-anchor':'middle','dominant-baseline':'central'});
+      t.textContent=n;
+      E.ax.push({d, line:el(sc,'line',{stroke:col[cc],'stroke-width':4.5,'stroke-linecap':'round'}),
+                 head:el(sc,'polygon',{fill:col[cc]}), t});
+    });
+    // drop line, box edges, point and shadow
+    E.drop=el(sc,'line',{stroke:col.acc,'stroke-width':3,'stroke-dasharray':'8 7','stroke-linecap':'round'});
+    E.boxL=[...Array(8)].map(()=>el(sc,'line',{stroke:col.acc,'stroke-width':2,'stroke-dasharray':'6 6','stroke-linecap':'round'}));
+    E.shadow=el(sc,'circle',{r:6,fill:col.acc});
+    E.Pdot=el(sc,'circle',{r:7.5,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    E.Pt=el(sc,'text',{fill:col.acc,'font-size':22,'font-weight':700,'font-style':'italic'}); E.Pt.textContent='P';
+    // coordinate ticks and value labels (x c1, y c2, z c4), one per axis, offset outward along the axis
+    E.ticks=['c1','c2','c4'].map(cc=>el(sc,'line',{stroke:col[cc],'stroke-width':3,'stroke-linecap':'round'}));
+    E.clab=['c1','c2','c4'].map(cc=>el(sc,'text',{fill:col[cc],'font-size':17,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'}));
+    // right-hand rule: curved arrow from x to y around z (arc in the x-y plane at z = 0), radius ~50 px
+    E.arc=el(sc,'path',{fill:'none',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.arcH=el(sc,'polygon',{fill:col.c3});
+    // right panel: coordinates of P in their axis colours
+    E.pbox=el(pn,'rect',{x:700,y:175,width:240,height:158,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.phead=el(pn,'text',{x:820,y:204,fill:col.muted,'font-size':16,'text-anchor':'middle'}); E.phead.textContent='coordinates of P';
+    E.pdiv=el(pn,'line',{x1:722,y1:218,x2:918,y2:218,stroke:col.line,'stroke-width':1});
+    E.prow=['c1','c2','c4'].map((cc,i)=>{
+      const t=el(pn,'text',{x:730,y:248+i*34,fill:col[cc],'font-size':18,'font-weight':600});
+      return t; });
+    // drag handles: shadow (x,z on the floor plane y=0) and P (y only)
+    E.hShadow=el(hd,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.hP=el(hd,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    // drag handles: solve numerically (Gauss-Newton on the screen position), valid for any camera
+    const scr=(x,y,z)=>V.toScreen({x,y,z},curCam(c.state));
+    c.drag(E.hShadow,p=>{                       // move the floor shadow: solve for (x, z) on y = 0
+      let x=c.state.px, z=c.state.pz;
+      for(let it=0;it<6;it++){
+        const s0=scr(x,0,z), sx=scr(x+1e-3,0,z), sz=scr(x,0,z+1e-3);
+        const a=(sx.x-s0.x)/1e-3, b=(sz.x-s0.x)/1e-3, cc=(sx.y-s0.y)/1e-3, d=(sz.y-s0.y)/1e-3;
+        const det=a*d-b*cc; if(Math.abs(det)<1e-6) break;
+        const ex=p.x-s0.x, ey=p.y-s0.y;
+        x+=( d*ex-b*ey)/det; z+=(-cc*ex+a*ey)/det;
+      }
+      c.state.px=c.clamp(x,-3.4,3.4); c.state.pz=c.clamp(z,-3.4,3.4); c.stop('px','pz');
+    });
+    c.drag(E.hP,p=>{                            // move P vertically: solve for y
+      let y=c.state.py;
+      for(let it=0;it<6;it++){
+        const s0=scr(c.state.px,y,c.state.pz), s1=scr(c.state.px,y+1e-3,c.state.pz);
+        const dy=(s1.y-s0.y)/1e-3; if(Math.abs(dy)<1e-6) break;
+        y+=(p.y-s0.y)/dy;
+      }
+      c.state.py=c.clamp(y,.3,3.6); c.stop('py');
+    });
+    E.fx=document.getElementById('fx'); E.fy=document.getElementById('fy');
+    E.fz=document.getElementById('fz'); E.rhrlab=document.getElementById('rhrlab');
+  },
+  render(c,s,t){
+    const {set,line}=c;
+    const cam=curCam(s);
+    const pr=p=>V.toScreen(p,cam);
+    // floor and grid
+    const g=[[-GRID,-GRID],[GRID,-GRID],[GRID,GRID],[-GRID,GRID]].map(([x,z])=>pr({x,y:0,z}));
+    set(E.floor,{points:g.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '),opacity:.45*s.grid});
+    let gi=0;
+    for(let i=-GRID;i<=GRID;i++){
+      line(E.grid[gi++],pr({x:i,y:0,z:-GRID}),pr({x:i,y:0,z:GRID}));
+      line(E.grid[gi++],pr({x:-GRID,y:0,z:i}),pr({x:GRID,y:0,z:i}));
+    }
+    E.grid.forEach(e=>set(e,{opacity:.55*s.grid}));
+    // axes
+    const O=pr({x:0,y:0,z:0});
+    E.ax.forEach(a=>{
+      const T=pr(V.mul(a.d,AX)), B=pr(V.mul(a.d,AX-.55)), L=pr(V.mul(a.d,AX+.55));
+      line(a.line,O,T); set(a.line,{opacity:s.axes});
+      const dx=T.x-B.x, dy=T.y-B.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l, nx=-uy, ny=ux, k=15;
+      set(a.head,{points:`${T.x},${T.y} ${T.x-ux*k+nx*k*.5},${T.y-uy*k+ny*k*.5} ${T.x-ux*k-nx*k*.5},${T.y-uy*k-ny*k*.5}`,opacity:s.axes});
+      set(a.t,{x:L.x,y:L.y,opacity:s.axes});
+    });
+    // point, shadow, drop line, box
+    const P={x:s.px,y:s.py,z:s.pz}, B={x:s.px,y:0,z:s.pz}, A={x:s.px,y:0,z:0}, C={x:0,y:0,z:s.pz},
+          O2={x:0,y:s.py,z:0}, A2={x:s.px,y:s.py,z:0}, C2={x:0,y:s.py,z:s.pz};
+    const Ps=pr(P), Bs=pr(B);
+    set(E.Pdot,{cx:Ps.x,cy:Ps.y,opacity:s.point});
+    set(E.Pt,{x:Ps.x+16,y:Ps.y-12,opacity:s.point});
+    set(E.shadow,{cx:Bs.x,cy:Bs.y,opacity:s.drop});
+    line(E.drop,Ps,pr(V.lerp(P,B,c.ease(s.drop)))); set(E.drop,{opacity:s.drop});
+    [[B,A],[B,C],[A,A2],[C,C2],[A2,P],[C2,P],[O2,A2],[O2,C2]].forEach((e,i)=>{
+      line(E.boxL[i],pr(e[0]),pr(e[1])); set(E.boxL[i],{opacity:.85*s.box});
+    });
+    // coordinate ticks + value labels, each on its own axis, offset outward along the axis
+    const axD=E.ax.map(a=>{ const T=pr(V.mul(a.d,AX)); const dx=T.x-O.x, dy=T.y-O.y, l=Math.hypot(dx,dy)||1;
+      return {x:dx/l,y:dy/l}; });
+    const tickPts=[A,O2,C];
+    E.ticks.forEach((e,i)=>{
+      const a=pr(tickPts[i]), d=axD[i], nx=-d.y, ny=d.x;
+      line(e,{x:a.x-nx*7,y:a.y-ny*7},{x:a.x+nx*7,y:a.y+ny*7});
+      set(e,{opacity:s.coords});
+      const L={x:a.x+d.x*30,y:a.y+d.y*30};
+      set(E.clab[i],{x:L.x,y:L.y,opacity:s.coords});
+    });
+    E.clab[0].textContent=`x = ${s.px.toFixed(2)}`;
+    E.clab[1].textContent=`y = ${s.py.toFixed(2)}`;
+    E.clab[2].textContent=`z = ${s.pz.toFixed(2)}`;
+    // right-hand arc from x to y around z, drawn with a screen radius of ~50 px
+    const u=pr({x:1,y:0,z:0}), ppu=Math.hypot(u.x-O.x,u.y-O.y)||1, R=50/ppu;
+    const pts=[]; for(let a=8;a<=82;a+=4) pts.push({x:R*Math.cos(a*Math.PI/180),y:R*Math.sin(a*Math.PI/180),z:0});
+    set(E.arc,{d:'M'+pts.map(p=>{const q=pr(p);return `${q.x.toFixed(1)},${q.y.toFixed(1)}`;}).join(' L'),opacity:s.rhr});
+    const pe=pts[pts.length-1], ta=82*Math.PI/180;
+    const e1=pr(pe), e2=pr({x:pe.x-Math.sin(ta)*.4,y:pe.y+Math.cos(ta)*.4,z:0});
+    const dx=e2.x-e1.x, dy=e2.y-e1.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l, nx=-uy, ny=ux, k=13;
+    set(E.arcH,{points:`${e1.x},${e1.y} ${e1.x-ux*k+nx*k*.5},${e1.y-uy*k+ny*k*.5} ${e1.x-ux*k-nx*k*.5},${e1.y-uy*k-ny*k*.5}`,opacity:s.rhr});
+    // right panel with live coordinates
+    set(E.pbox,{opacity:s.coords});
+    set(E.phead,{opacity:s.coords});
+    set(E.pdiv,{opacity:s.coords});
+    E.prow[0].textContent=`x = ${s.px.toFixed(2)}`;
+    E.prow[1].textContent=`y = ${s.py.toFixed(2)}`;
+    E.prow[2].textContent=`z = ${s.pz.toFixed(2)}`;
+    E.prow.forEach(e=>set(e,{opacity:s.coords}));
+    // handles
+    set(E.hShadow,{cx:Bs.x,cy:Bs.y,opacity:s.handles*(.22+.08*Math.sin(t*3))});
+    set(E.hP,{cx:Ps.x,cy:Ps.y,opacity:s.handles*(.22+.08*Math.sin(t*3))});
+    E.hShadow.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.hP.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    // live formula values
+    if(E.fx){ E.fx.textContent=s.px.toFixed(2); E.fy.textContent=s.py.toFixed(2); E.fz.textContent=s.pz.toFixed(2); }
+    if(E.rhrlab) E.rhrlab.style.opacity=s.rhr;
+  }
+});
+</script>
+</body>
+</html>

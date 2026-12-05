@@ -1,0 +1,183 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La régression</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* La régression par les moindres carrés. Quatre mesures (c1), une droite qui se penche (c2),
+   écarts verticaux (c3), équation et valeurs (c4). Tout est recalculé à chaque image depuis
+   l'état (positions des points, la, lb) : la figure reste juste en avant, en arrière et en saut.
+   La droite et les valeurs du panneau viennent toujours du même (la, lb) : jamais d'incohérence. */
+const PX0=90, SX=94, PY0=470, SY=56;            // données → pixels (échelles vraies)
+const PL={l:90,r:600,t:76,b:470};               // cadre du graphique
+const NEWP={x:4.5,y:6.8};                       // la mesure « en courbe » (limite)
+const px=x=>PX0+x*SX, py=y=>PY0-y*SY;
+const fmt1=v=>{const r=Math.round(v*10)/10; return (Number.isInteger(r)?String(r):r.toFixed(1)).replace('.',',').replace('-','−');};
+const ptsOf=s=>[[s.x1,s.y1],[s.x2,s.y2],[s.x3,s.y3],[s.x4,s.y4]];
+/* Moindres carrés exacts ; division protégée si tous les x sont égaux. */
+function fit(P){
+  let mx=0,my=0; for(const q of P){mx+=q[0];my+=q[1];} mx/=P.length; my/=P.length;
+  let sxx=0,sxy=0;
+  for(const q of P){ sxx+=(q[0]-mx)*(q[0]-mx); sxy+=(q[0]-mx)*(q[1]-my); }
+  const a=sxx>1e-9?sxy/sxx:0;
+  return {a,b:my-a*mx};
+}
+/* x̄ et ȳ sans caractère combinant : trait suscrit dessiné par CSS. */
+const ov=u=>`<span style="text-decoration:overline">${u}</span>`;
+
+VM.run({
+  title:'La régression', level:'Niveau 6',
+  base:{pts:0,droite:0,ecarts:0,somme:0,np:0,formula:0,handles:0,la:0,lb:0,
+        x1:1,y1:2,x2:2,y2:3,x3:3,y3:5,x4:4,y4:4},
+  hint:'✋ glisse un point du nuage',
+  formula:`<span>a = ${VM.frac(`Σ(x−${ov('x')})(y−${ov('y')})`,`Σ(x−${ov('x')})²`,'var(--c4)')}</span><span id="feq"></span><span id="fsum"></span>`,
+  steps:[
+    {caption:'Quatre points, quatre mesures.', state:{pts:1}, dur:4200},
+    {caption:'Une droite quelconque passe à côté.', state:{droite:1,ecarts:1,somme:1,la:2,lb:-2}, tween:1600, dur:5400},
+    {caption:'Elle se penche : Σ d² minimal.', tag:'règle', state:{la:.8,lb:1.5}, tween:3000, dur:5800},
+    {caption:'Meilleure droite : y = 0,8x + 1,5.', tag:'exemple', state:{formula:1}, dur:5600},
+    {caption:'La courbe échappe à la droite.', tag:'limite', state:{np:1}, tween:1600, dur:6200},
+    {caption:'À toi : déplace un point.', state:{np:0,handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    // cadre et axes
+    const F=c.layer('graphe');
+    for(let i=1;i<=6;i++) c.el(F,'line',{x1:PL.l,y1:py(i),x2:PL.r,y2:py(i),stroke:c.col.line,'stroke-width':1,opacity:.22});
+    for(let i=1;i<=5;i++) c.el(F,'line',{x1:px(i),y1:PL.t,x2:px(i),y2:PL.b,stroke:c.col.line,'stroke-width':1,opacity:.22});
+    c.el(F,'line',{x1:PL.l-12,y1:PL.b,x2:PL.r+14,y2:PL.b,stroke:c.col.muted,'stroke-width':2});
+    c.el(F,'line',{x1:PL.l,y1:PL.b+12,x2:PL.l,y2:PL.t-8,stroke:c.col.muted,'stroke-width':2});
+    for(let i=1;i<=5;i++){
+      c.el(F,'line',{x1:px(i),y1:PL.b,x2:px(i),y2:PL.b+7,stroke:c.col.muted,'stroke-width':2});
+      c.el(F,'text',{x:px(i),y:PL.b+30,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent=i;
+    }
+    for(let i=1;i<=6;i++){
+      c.el(F,'line',{x1:PL.l-7,y1:py(i),x2:PL.l,y2:py(i),stroke:c.col.muted,'stroke-width':2});
+      c.el(F,'text',{x:PL.l-16,y:py(i)+6,'font-size':17,'text-anchor':'end',fill:c.col.muted}).textContent=i;
+    }
+    c.el(F,'text',{x:PL.r+22,y:PL.b+6,'font-size':18,'font-style':'italic',fill:c.col.muted}).textContent='x';
+    c.el(F,'text',{x:PL.l-16,y:PL.t-16,'font-size':18,'font-style':'italic',fill:c.col.muted}).textContent='y';
+    // droite, clippée au cadre du graphique
+    const defs=c.el(c.svg,'defs',{});
+    const cp=c.el(defs,'clipPath',{id:'plotClip'});
+    c.el(cp,'rect',{x:PL.l,y:PL.t,width:PL.r-PL.l,height:PL.b-PL.t});
+    const D=c.layer('droite');
+    const gD=c.el(D,'g',{'clip-path':'url(#plotClip)'});
+    this.dline=c.el(gD,'line',{stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    // écarts verticaux
+    const G=c.layer('ecarts');
+    this.gaps=[];
+    for(let i=0;i<4;i++) this.gaps.push(c.el(G,'line',{stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'}));
+    this.gap5=c.el(G,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.d5bg=c.el(G,'rect',{x:px(NEWP.x)+13,width:96,height:24,rx:6,fill:c.col.panel,opacity:0});
+    this.d5t=c.el(G,'text',{x:px(NEWP.x)+20,'font-size':16,'font-weight':700,fill:c.col.c3,opacity:0});
+    // tendance courbe (la limite du modèle linéaire)
+    this.curve=c.el(G,'path',{fill:'none',stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'3 9','stroke-linecap':'round',opacity:0});
+    // points et étiquettes de coordonnées (visibles tant qu'il n'y a pas de droite)
+    const P=c.layer('points');
+    this.dots=[]; this.hits=[];
+    for(let i=0;i<4;i++){
+      const g=c.el(P,'g',{opacity:0});
+      const chip=c.el(g,'rect',{x:10,y:-32,width:56,height:22,rx:6,fill:c.col.panel,opacity:0});
+      const lab=c.el(g,'text',{x:16,y:-16,'font-size':16,'font-weight':600,fill:c.col.c1,opacity:0});
+      const halo=c.el(g,'circle',{r:19,fill:'none',stroke:c.col.c1,'stroke-width':2.5,opacity:0});
+      const dot=c.el(g,'circle',{r:11,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+      this.dots.push({g,chip,lab,halo,dot});
+    }
+    // la nouvelle mesure
+    this.npg=c.el(P,'g',{opacity:0});
+    c.el(this.npg,'circle',{r:11,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.npg,'text',{y:-24,'font-size':16,'font-weight':600,'text-anchor':'middle',fill:c.col.acc}).textContent='nouvelle mesure';
+    // poignées invisibles, une par point
+    const H=c.layer('poignees');
+    for(let i=0;i<4;i++){
+      const h=c.el(H,'circle',{r:26,fill:'#000','fill-opacity':0,'pointer-events':'none'});
+      this.hits.push(h);
+      c.drag(h,p=>{
+        if(c.state.handles<.5) return;
+        const k=i+1;
+        c.stop('x'+k,'y'+k,'la','lb');
+        c.state['x'+k]=c.clamp((p.x-PX0)/SX,.4,5.1);
+        c.state['y'+k]=c.clamp((PY0-p.y)/SY,.4,6.7);
+        const f=fit(ptsOf(c.state));
+        c.state.la=f.a; c.state.lb=f.b;
+      });
+    }
+    // panneau droit
+    const R=c.layer('panneau');
+    c.el(R,'rect',{x:680,y:70,width:280,height:410,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(R,'text',{x:820,y:118,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c4}).textContent='y = a x + b';
+    this.lA=c.el(R,'text',{x:704,y:174,'font-size':18,fill:c.col.muted}); this.lA.textContent='pente a';
+    this.vA=c.el(R,'text',{x:936,y:174,'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.c4});
+    this.lB=c.el(R,'text',{x:704,y:214,'font-size':18,fill:c.col.muted}); this.lB.textContent='ordonnée b';
+    this.vB=c.el(R,'text',{x:936,y:214,'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.c4});
+    c.el(R,'line',{x1:704,y1:242,x2:936,y2:242,stroke:c.col.line,'stroke-width':1.5});
+    this.lS=c.el(R,'text',{x:704,y:276,'font-size':18,fill:c.col.c3}); this.lS.textContent='Σ d² (carrés des écarts)';
+    this.vS=c.el(R,'text',{x:820,y:330,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    // un barreau par point : sa part de Σ d²
+    this.bars=[]; this.bv=[]; this.bx=[];
+    for(let i=0;i<4;i++){
+      const x=720+i*54;
+      this.bars.push(c.el(R,'rect',{x,y:444,width:38,height:0,rx:3,fill:c.col.c3,opacity:0}));
+      this.bv.push(c.el(R,'text',{x:x+19,y:436,'font-size':16,'font-weight':600,'text-anchor':'middle',fill:c.col.c3,opacity:0}));
+      this.bx.push(c.el(R,'text',{x:x+19,y:466,'font-size':16,'text-anchor':'middle',fill:c.col.muted,opacity:0}));
+    }
+    const feq=document.getElementById('feq'); if(feq) feq.style.color=c.col.c4;
+    const fsum=document.getElementById('fsum'); if(fsum) fsum.style.color=c.col.c3;
+  },
+  render(c,s,t){
+    const P=ptsOf(s), a=s.la, b=s.lb;
+    // la droite (le clip la tient dans le cadre quelles que soient a et b)
+    c.set(this.dline,{x1:px(-.1),y1:py(a*(-.1)+b),x2:px(5.5),y2:py(a*5.5+b),opacity:s.droite});
+    // écarts verticaux et somme des carrés
+    let S2=0;
+    const seg=(g,x,y0,yp,op)=>{
+      const d=y0-yp;
+      c.set(g,{x1:px(x),y1:py(y0),x2:px(x),y2:c.clamp(py(yp),PL.t,PL.b),opacity:op*(Math.abs(d)>.02?1:0)});
+      return d*d;
+    };
+    this.gaps.forEach((g,i)=>{ S2+=seg(g,P[i][0],P[i][1],a*P[i][0]+b,s.ecarts); });
+    // la nouvelle mesure et son écart
+    const nOp=c.clamp(s.np,0,1), yp5=a*NEWP.x+b, d5=NEWP.y-yp5;
+    c.set(this.gap5,{x1:px(NEWP.x),y1:py(NEWP.y),x2:px(NEWP.x),y2:c.clamp(py(yp5),PL.t,PL.b),opacity:nOp*s.ecarts*(Math.abs(d5)>.02?1:0)});
+    this.d5t.textContent='d² = '+VM.fmt(d5*d5,2);
+    const mid5=(py(NEWP.y)+c.clamp(py(yp5),PL.t,PL.b))/2;
+    c.set(this.d5bg,{y:mid5-12,opacity:nOp*s.ecarts});
+    c.set(this.d5t,{y:mid5+5,opacity:nOp*s.ecarts});
+    c.set(this.npg,{opacity:nOp,transform:`translate(${px(NEWP.x)} ${py(NEWP.y)}) scale(${.5+.5*nOp})`});
+    // tendance courbe : par (1;2), (2;3), (3;5), jusqu'à la nouvelle mesure
+    const C1=[(4*P[1][0]-P[0][0]-P[2][0])/2,(4*P[1][1]-P[0][1]-P[2][1])/2];
+    const C2=[P[2][0]+.5*(P[2][0]-C1[0]),P[2][1]+.5*(P[2][1]-C1[1])];
+    c.set(this.curve,{opacity:nOp*.9,
+      d:`M${px(P[0][0])} ${py(P[0][1])} Q${px(C1[0])} ${py(C1[1])} ${px(P[2][0])} ${py(P[2][1])} Q${px(C2[0])} ${py(C2[1])} ${px(NEWP.x)} ${py(NEWP.y)}`});
+    // points, halos d'invitation, poignées
+    this.dots.forEach((o,i)=>{
+      const v=c.clamp(s.pts*1.7-i*.18,0,1), X=px(P[i][0]), Y=py(P[i][1]);
+      c.set(o.g,{opacity:v,transform:`translate(${X} ${Y}) scale(${.5+.5*c.ease(v)})`});
+      o.lab.textContent=fmt1(P[i][0])+' ; '+fmt1(P[i][1]);
+      const labOp=s.pts*(1-s.droite);
+      c.set(o.chip,{opacity:labOp}); c.set(o.lab,{opacity:labOp});
+      c.set(o.halo,{opacity:s.handles*(.3+.25*Math.sin(t*3+i*1.7))});
+      c.set(this.hits[i],{cx:X,cy:Y,'pointer-events':s.handles>.5?'all':'none'});
+    });
+    // panneau : mêmes a, b que la droite dessinée
+    this.vA.textContent=fmt1(a);
+    this.vB.textContent=fmt1(b);
+    this.vS.textContent=VM.fmt(S2,2);
+    c.set(this.lA,{opacity:s.droite}); c.set(this.vA,{opacity:s.droite});
+    c.set(this.lB,{opacity:s.droite}); c.set(this.vB,{opacity:s.droite});
+    c.set(this.lS,{opacity:s.somme}); c.set(this.vS,{opacity:s.somme});
+    P.forEach((q,i)=>{
+      const d2=(q[1]-(a*q[0]+b))*(q[1]-(a*q[0]+b));
+      const h=d2<1e-4?0:c.clamp(d2*20,2,80);
+      c.set(this.bars[i],{y:444-h,height:h,opacity:s.somme});
+      this.bv[i].textContent=VM.fmt(d2,2);
+      c.set(this.bv[i],{y:444-h-8,opacity:s.somme});
+      this.bx[i].textContent=fmt1(q[0]);
+      c.set(this.bx[i],{opacity:s.somme});
+    });
+    // formule : valeurs en direct
+    const feq=document.getElementById('feq'), fsum=document.getElementById('fsum');
+    if(feq) feq.textContent=`y = ${fmt1(a)} x ${b<0?'−':'+'} ${fmt1(Math.abs(b))}`;
+    if(fsum) fsum.textContent=`Σ d² = ${VM.fmt(S2,2)}`;
+  },
+});
+</script></body></html>

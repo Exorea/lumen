@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · La valeur avant la couleur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+const C={x:206,y:24,w:588,h:450}, G={x:325,y:24,w:350,h:450};
+let cut=.5;
+VM.run({
+  title:'La valeur avant la couleur', level:'Couleur',
+  base:{ca:1,cg:0,ci:0,ga:0,gg:0,sp:0,fr:0,handles:0},
+  steps:[
+    {caption:'Cassatt, en couleur.',tag:'exemple',state:{}},
+    {caption:'Sans la couleur, on lit tout.',tag:'règle',state:{cg:1},dur:5200},
+    {caption:'Sans les valeurs, tout s’aplatit.',tag:'règle',state:{cg:0,ci:1},dur:5200},
+    {caption:'Delaunay : la couleur construit.',tag:'contre-exemple',state:{ca:0,cg:0,ci:0,ga:1},dur:5200},
+    {caption:'En gris, les anneaux s’effacent.',tag:'contre-exemple',state:{gg:1},dur:5200},
+    {caption:'Compare : couleur et gris.',state:{gg:0,sp:1,fr:1,handles:1},hold:true}
+  ],
+  hint:'✋ glisse la barre',
+  setup(c){
+    const {el,col}=c, N='National Gallery of Art, Washington, open access';
+    this.ca=c.layer('ca'); ART.pic(c,this.ca,C,'cassatt-boating-party.jpg'); this.cg=ART.pic(c,this.ca,C,'cassatt-boating-party-gris.jpg'); this.ci=ART.pic(c,this.ca,C,'cassatt-boating-party-iso.jpg');
+    ART.credit(c,this.ca,'Mary Cassatt, The Boating Party, 1893/1894. '+N);
+    this.ga=c.layer('ga'); ART.pic(c,this.ga,G,'delaunay-political-drama.jpg'); this.gg=ART.pic(c,this.ga,G,'delaunay-political-drama-gris.jpg');
+    ART.credit(c,this.ga,'Robert Delaunay, Political Drama, 1914. '+N);
+    this.cl=el(el(el(c.svg,'defs'),'clipPath',{id:'cs'}),'rect',{y:G.y,height:G.h});
+    this.sp=ART.pic(c,el(this.ga,'g',{'clip-path':'url(#cs)'}),G,'delaunay-political-drama-gris.jpg');
+    this.bar=el(this.ga,'line',{y1:G.y,y2:G.y+G.h,stroke:'#fff','stroke-width':4}); this.k=el(this.ga,'circle',{cy:G.y+G.h/2,r:20,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    c.drag(this.k,p=>{cut=c.clamp((p.x-G.x)/G.w,.03,.97);});
+  },
+  reset(){cut=.5;},
+  render(c,s){
+    ART.op(this.ca,s.ca); ART.op(this.ga,s.ga); ART.op(this.cg,s.cg); ART.op(this.ci,s.ci); ART.op(this.gg,s.gg);
+    const x=G.x+G.w*cut; c.set(this.cl,{x,width:G.x+G.w-x}); c.set(this.bar,{x1:x,x2:x}); this.k.setAttribute('cx',x);
+    [this.sp,this.bar,this.k].forEach(e=>ART.op(e,s.sp));
+  }
+});
+</script></body></html>

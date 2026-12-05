@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Dosage par étalonnage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Loi de Beer-Lambert : A = ε·l·C (solution diluée). Dosage par étalonnage : on mesure A pour
+   cinq solutions étalons (C = 0 à 8×10⁻⁵ mol·L⁻¹, ε·l = 2,5×10⁴ L·mol⁻¹, l = 1,0 cm, donc A = 0 à 2,00),
+   on trace la droite A = f(C) — elle passe par l'origine — puis on lit C de l'inconnue sur la droite.
+   Dernière étape : on glisse le point, A ∈ [0 ; 2,00], et C = A/(ε·l) se met à jour en direct. */
+VM.run({
+  title:'Dosage par étalonnage', level:'1re spé',
+  base:{absorb:0, cuves:0, pts:0, line:0, formula:0, unk:0, read:0, aU:1.0, handles:0},
+  hint:'✋ glisse le point sur la droite',
+  formula:'<span><span style="color:var(--c3)">A</span><span class="eq"> = </span><span>ε·l·</span><span style="color:var(--c2)">C</span></span><span id="fNum"><span class="eq"> · </span><span id="fA" style="color:var(--c3)">1,00</span><span class="eq"> = </span><span style="color:var(--muted)">2,5×10<sup>4</sup>\u00A0L·mol<sup>−1</sup> × </span><span id="fC" style="color:var(--c2)">4,0×10<sup>−5</sup>\u00A0mol·L<sup>−1</sup></span></span>',
+  steps:[
+    {caption:'La solution colorée absorbe la lumière.', state:{absorb:1}, dur:4200},
+    {caption:'Cinq étalons, cinq absorbances mesurées.', state:{cuves:1, pts:1}, tween:1600, dur:5200},
+    {caption:'Une droite passant par l’origine.', state:{line:1, formula:1}, tween:1600, dur:4600},
+    {caption:'La cuve inconnue a une absorbance A.', state:{unk:1, aU:1.2}, tween:1400, dur:4800},
+    {caption:'On lit C sur la droite.', state:{read:1}, dur:4400},
+    {caption:'À toi de régler A.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ln=c.col.line, ink=c.col.ink;
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+
+    // ---------- spectrophotomètre (x 60–620, y 76–290) ----------
+    const S=c.layer('spectro');
+    c.el(S,'rect',{x:60,y:76,width:560,height:214,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    c.el(S,'circle',{cx:112,cy:180,r:20,fill:c.col.bg,stroke:ink,'stroke-width':3});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;
+      c.el(S,'line',{x1:112+26*Math.cos(a),y1:180+26*Math.sin(a),x2:112+35*Math.cos(a),y2:180+35*Math.sin(a),stroke:c.col.c4,'stroke-width':3,'stroke-linecap':'round'});}
+    txt(S,112,232,'source',mut,16);
+    this.sol=c.el(S,'rect',{x:306,y:144,width:68,height:72,fill:c.col.c1,opacity:.55});
+    c.el(S,'rect',{x:300,y:138,width:80,height:84,rx:3,fill:'none',stroke:ink,'stroke-width':3});
+    this.hi=c.el(S,'rect',{x:300,y:138,width:80,height:84,rx:3,fill:'none',stroke:c.col.acc,'stroke-width':4,opacity:0});
+    txt(S,340,248,'l = 1,0\u00A0cm',mut,16);
+    this.labU=txt(S,340,272,'solution inconnue',c.col.acc,16,'middle',700); c.set(this.labU,{opacity:0});
+    c.el(S,'circle',{cx:556,cy:180,r:20,fill:c.col.bg,stroke:ink,'stroke-width':3});
+    txt(S,556,232,'détecteur',mut,16);
+    const A=c.layer('beam');
+    this.aIn=c.arrow(A,c.col.c4,5); this.aMid=c.arrow(A,c.col.c4,5); this.aOut=c.arrow(A,c.col.c4,5);
+    this.aMidL=this.aMid.g.children[0]; this.aOutL=this.aOut.g.children[0]; // tiges des faisceaux transmis
+    txt(A,214,162,'I₀',c.col.c4,18,'middle',700);
+    txt(A,459,162,'I',c.col.c4,18,'middle',700);
+    this.labII=txt(A,459,210,'I < I₀',c.col.c4,16); c.set(this.labII,{opacity:0});
+    txt(S,48,524,'schéma, pas à l’échelle',mut,16,'start');
+
+    // ---------- cinq cuves étalons (x 70–630, y 322–470) ----------
+    this.L1=c.layer('etalons'); this.L2=c.layer('valsA');
+    txt(this.L1,70,322,'solutions étalons (C connue)',mut,16,'start');
+    this.labA=[];
+    for(let k=0;k<5;k++){
+      const x=70+k*121, Ak=k*0.5;
+      c.el(this.L1,'rect',{x:x,y:356,width:76,height:64,rx:4,fill:c.col.panel,stroke:ln,'stroke-width':2.5});
+      c.el(this.L1,'rect',{x:x+5,y:361,width:66,height:54,fill:c.col.c1,opacity:Ak/2});
+      txt(this.L1,x+38,444,VM.fmt(k*2,0),c.col.c2,16,'middle',700);
+      this.labA.push(txt(this.L2,x+38,348,'A = '+VM.fmt(Ak,2),c.col.c3,16));
+    }
+    txt(this.L1,350,470,'C (×10⁻⁵\u00A0mol·L⁻¹)',c.col.c2,16);
+    c.set(this.L1,{opacity:0}); c.set(this.L2,{opacity:0});
+
+    // ---------- panneau droit (x 680–960) : droite d’étalonnage A = f(C) ----------
+    const P=c.layer('panel');
+    const L=746,R=940,T=150,B=380; this.g={L,R,T,B};
+    c.el(P,'rect',{x:680,y:44,width:280,height:456,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,74,'droite d’étalonnage A = f(C)',mut,16);
+    txt(P,700,96,'ε·l = 2,5×10⁴\u00A0L·mol⁻¹',mut,16,'start');
+    txt(P,700,116,'valable en solution diluée',mut,16,'start');
+    c.el(P,'line',{x1:L,y1:B,x2:948,y2:B,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(P,'line',{x1:L,y1:B,x2:L,y2:T-8,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    txt(P,L-8,T-12,'A',c.col.c3,17,'end',700);
+    for(let k=0;k<=4;k++){const a=k*0.5, y=B-a/2*(B-T);
+      c.el(P,'line',{x1:L,y1:y,x2:R,y2:y,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,L-8,y+5,VM.fmt(a,2),c.col.c3,16,'end');}
+    for(let k=1;k<=8;k++){const x=L+k/8*(R-L);
+      c.el(P,'line',{x1:x,y1:T,x2:x,y2:B,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,x,B+18,VM.fmt(k,0),c.col.c2,16);}
+    txt(P,R,B+44,'C (×10⁻⁵\u00A0mol·L⁻¹)',c.col.c2,16,'end');
+    this.car=c.el(P,'line',{x1:L,y1:B,x2:R,y2:T,stroke:c.col.c3,'stroke-width':4.5,'stroke-linecap':'round','stroke-dasharray':'0 400'});
+    this.marks=[]; for(let k=0;k<=4;k++){const a=k*0.5;
+      this.marks.push(c.el(P,'circle',{cx:L+a/2*(R-L),cy:B-a/2*(B-T),r:5.5,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2,opacity:0}));}
+    // point de l’inconnue, projections et poignée
+    const U=c.layer('unk');
+    this.hD=c.el(U,'line',{x1:L,y1:B,x2:L,y2:B,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
+    this.vD=c.el(U,'line',{x1:L,y1:B,x2:L,y2:B,stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
+    this.dot=c.el(U,'circle',{r:9,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.hit=c.el(U,'circle',{r:20,fill:'#fff','fill-opacity':0});
+    c.drag(this.hit,p=>{ const a=c.clamp((B-p.y)/((B-T)/2),0,2); c.stop('aU'); c.state.aU=c.clamp(Math.round(a/0.05)*0.05,0,2); });
+    // lectures
+    this.rA=txt(P,700,450,'',c.col.c3,22,'start',700);
+    this.rC=txt(P,700,478,'',c.col.c2,22,'start',700);
+    this.fNum=c.formula.querySelector('#fNum');
+    this.fA=c.formula.querySelector('#fA');
+    this.fC=c.formula.querySelector('#fC');
+  },
+  render(c,s,t){
+    const L=this.g.L,R=this.g.R,T=this.g.T,B=this.g.B;
+    const aU=s.aU, Aeff=c.lerp(1,aU,s.unk);
+    // faisceau transmis : I = I₀·10^(−A), figuré par la largeur (∝ 10^(−A), borne 1 px), toujours visible
+    const att=c.lerp(1,Math.pow(10,-Aeff),s.absorb);
+    const wT=c.clamp(5*att,1,5);
+    this.aIn.set({x:134,y:180},{x:294,y:180},1);
+    this.aMid.set({x:306,y:180},{x:374,y:180},1);
+    this.aOut.set({x:386,y:180},{x:532,y:180},1);
+    c.set(this.aMidL,{'stroke-width':wT.toFixed(2)});
+    c.set(this.aOutL,{'stroke-width':wT.toFixed(2)});
+    c.set(this.labII,{opacity:s.absorb});
+    c.set(this.sol,{opacity:c.clamp(c.lerp(0.55,0.25+0.75*aU/2,s.unk),0,1)});
+    c.set(this.hi,{opacity:s.unk}); c.set(this.labU,{opacity:s.unk});
+    c.set(this.L1,{opacity:s.cuves}); c.set(this.L2,{opacity:s.pts});
+    // droite d’étalonnage tracée progressivement
+    const len=Math.hypot(R-L,B-T);
+    c.set(this.car,{'stroke-dasharray':(s.line*len).toFixed(1)+' '+(len+2).toFixed(1)});
+    for(let k=0;k<5;k++) c.set(this.marks[k],{opacity:c.smooth(k*0.15,k*0.15+0.4,s.pts)});
+    // point de l’inconnue sur la droite : C = A/(ε·l), donc x ∝ A
+    const x=L+aU/2*(R-L), y=B-aU/2*(B-T);
+    c.set(this.dot,{cx:x,cy:y,opacity:s.unk});
+    c.set(this.hit,{cx:x,cy:y});
+    this.hit.style.pointerEvents=s.handles>0.5?'auto':'none';
+    c.line(this.hD,{x:L,y:y},{x:x,y:y}); c.set(this.hD,{opacity:s.read});
+    c.line(this.vD,{x:x,y:y},{x:x,y:B}); c.set(this.vD,{opacity:s.read});
+    // lectures en direct
+    this.rA.textContent='A = '+VM.fmt(aU,2); c.set(this.rA,{opacity:s.unk});
+    this.rC.textContent='C = '+VM.fmt(aU*1e5/2.5e4,1)+'×10⁻⁵\u00A0mol·L⁻¹'; c.set(this.rC,{opacity:s.read});
+    // formule : valeurs en direct (C en unités de 10⁻⁵ mol·L⁻¹ = 4·A)
+    this.fA.textContent=VM.fmt(aU,2);
+    this.fC.innerHTML=VM.fmt(aU*1e5/2.5e4,1)+'×10<sup>−5</sup>\u00A0mol·L<sup>−1</sup>';
+    this.fNum.style.opacity=s.unk;
+  },
+});
+</script></body></html>

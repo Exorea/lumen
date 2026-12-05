@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Température : chaud et froid</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.3;
+ART.run({T:'Température : chaud et froid',L:'Couleur',base:{k:.5},
+ pics:{ro:['monet-rouen-sunlight'],la:['latour-penitent-magdalen']},
+ S:[
+  ['Une colline, une lumière blanche.',0,{}],
+  ['Lumière chaude, ombre froide.','règle',{k:0}],
+  ['Lumière froide, ombre chaude.','règle',{k:1}],
+  ['Monet : pierre dorée, creux bleutés.','exemple',{sc:0,ro:1},5200],
+  ['La Tour : même l’ombre est chaude.','contre-exemple',{ro:0,la:1},5200],
+  ['Règle l’heure.',0,{la:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse l’heure',
+ setup(c,m){ const g=c.el(m.sc,'g',{'clip-path':'url(#tc)'}),e=(t,a)=>c.el(g,t,a); c.el(c.el(m.defs,'clipPath',{id:'tc'}),'rect',{x:60,y:24,width:880,height:440});
+  m.sky=e('rect',{x:60,y:24,width:880,height:440}); m.sun=e('circle',{cx:250,cy:120,r:38}); m.hl=e('path',{d:'M60 330Q300 190 520 300T940 270L940 464L60 464Z'}); m.cs=e('path',{d:'M590 350L860 420L900 400L640 340Z'}); m.li=e('path',{d:'M470 200L550 160L590 350L470 350Z'}); m.sh=e('path',{d:'M550 160L640 200L640 340L590 350Z'});
+  ART.text(c,m.ctl,285,506,'chaude',{'text-anchor':'end'});ART.text(c,m.ctl,715,506,'froide',{'text-anchor':'start'}); m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
+ reset(){u=.3;},
+ render(c,s,t,m){ const k=c.lerp(s.k,u,s.fr),mx=(a,b)=>{const p=k<.5?[a,[232,232,232],k*2]:[[232,232,232],b,(k-.5)*2];return p[0].map((v,i)=>v+(p[1][i]-v)*p[2]);},W=[255,196,120],F=[150,200,255],li=mx(W,F),om=mx([110,130,190],[150,118,100]).map(v=>v*.48),f=(a,q=1)=>`rgb(${a.map(v=>Math.round(v*q))})`;
+  m.sky.setAttribute('fill',f(li,.62));m.sun.setAttribute('fill',f(li));m.hl.setAttribute('fill',f([li[0]*.55,li[1]*.68,li[2]*.45]));m.li.setAttribute('fill',f(li));m.sh.setAttribute('fill',f(om));m.cs.setAttribute('fill',f(om,.75));m.up(); }});
+</script></body></html>

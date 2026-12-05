@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Rythme et répétition</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.4;
+ART.run({T:'Rythme et répétition',L:'Regard',base:{a:0,b:0},
+ pics:{ko:['korin-irises',(c,g,P)=>ART.poly(c,g,[P(.02,.66),P(.2,.66),P(.36,.28),P(.58,.28),P(.69,.03)],c.col.c1,6)],vu:['vuillard-striped-dress']},
+ S:[
+  ['Un motif se répète.','règle',{}],
+  ['Il accélère.','règle',{a:1}],
+  ['Une rupture : l’œil s’arrête.','règle',{a:0,b:1}],
+  ['Kōrin : iris répétés, un pont rompt.','exemple',{sc:0,ko:1,koo:1},5600],
+  ['Vuillard : motifs partout, sans pause.','contre-exemple',{ko:0,koo:0,vu:1},5200],
+  ['Place la rupture.',0,{vu:0,sc:1,b:1,fr:1,handles:1}]],
+ hint:'✋ glisse la rupture',
+ setup(c,m){ c.el(m.sc,'rect',{x:60,y:60,width:880,height:360,fill:'#16203a'}); m.b=Array.from({length:17},()=>c.el(m.sc,'rect',{width:14,rx:7})); m.up=ART.slider(c,m.ctl,300,480,400,()=>u,v=>{u=v;}); },
+ reset(){u=.4;},
+ render(c,s,t,m){ const q=Math.round(c.lerp(11,u*16,s.fr)); m.b.forEach((b,i)=>{const f=i/16,x=90+c.lerp(f,.45*f+.55*(1-Math.pow(1-f,1.7)),s.a)*800,r=i===q?s.b:0; c.set(b,{x,y:130+r*90,height:220-r*150,fill:r>.5?c.col.c1:'#7cc4ff'});}); m.up(); }});
+</script></body></html>

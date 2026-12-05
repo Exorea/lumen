@@ -1,0 +1,168 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Érosion des paysages</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre p (0→1) : fraction des 200 000 ans écoulées, t = 200 000·p (ans).
+   La vitesse d'érosion v (mm/an) abaisse le sommet : h = 800 − 200·v·p (m), soit 800 m → 600 m pour v = 1 mm/an sur 200 000 ans.
+   Toute la figure est fonction pure de p, v et t : rien n'accumule, avancer/reculer est exact. */
+const PROF=[[40,270,.06],[70,252,.18],[100,228,.38],[128,196,.62],[152,158,.85],[180,120,1],[206,132,.92],[232,180,.72],[258,248,.5],[282,318,.3],[304,368,.12],[322,396,0]];
+const FISS=[{x:188,l:24,d:-4},{x:210,l:18,d:5},{x:228,l:28,d:-6},{x:248,l:20,d:4},{x:266,l:22,d:-3},{x:284,l:16,d:6}];
+const FX=[196,212,228,244,260,278];   // fragments posés sur le versant droit, face à la rivière
+const SHAPES=['M-8 -3 Q-6 -9 0 -8 Q7 -9 8 -2 Q9 5 2 7 Q-5 9 -8 2 Z',
+              'M-7 -6 Q-1 -9 5 -5 Q10 0 6 6 Q0 9 -6 5 Q-9 0 -7 -6 Z',
+              'M-6 -7 Q2 -10 7 -3 Q10 3 4 8 Q-3 10 -8 4 Q-9 -2 -6 -7 Z'];
+const fmtInt=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+const X=t=>732+t/200000*206, Y=h=>300-h/800*204;   // repères du panneau : t (ans) et h (m)
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,w)=>{const A=hex2rgb(a),B=hex2rgb(b);
+  return `rgb(${Math.round(A[0]+(B[0]-A[0])*w)},${Math.round(A[1]+(B[1]-A[1])*w)},${Math.round(A[2]+(B[2]-A[2])*w)})`;};
+function smoothPath(pts){
+  let d=`M${pts[0][0]} ${pts[0][1].toFixed(1)}`;
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+    d+=`C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0]} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+const E={};
+
+VM.run({
+  title:'Érosion des paysages', level:'2nde',
+  base:{p:0.05, v:1, formula:0, handles:0},
+  hint:'✋ glisse le curseur de vitesse',
+  formula:'<span>Altération + transport + sédimentation.</span>',
+  steps:[
+    {caption:'La roche affleure.', state:{p:0.05}, dur:4000},
+    {caption:'Le gel l’altère.', state:{p:0.3}, tween:2600, dur:4400},
+    {caption:'Les fragments dévalent.', state:{p:0.5}, tween:2400, dur:4400},
+    {caption:'La rivière les transporte.', state:{p:0.7}, tween:2600, dur:4600},
+    {caption:'Ils sédimentent au bassin.', state:{p:0.85}, tween:2400, dur:4800},
+    {caption:'Le relief s’adoucit.', state:{p:1, formula:1}, tween:3000, dur:5400},
+    {caption:'À toi de régler la vitesse.', state:{p:0.5, v:1, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(23);
+    const ROCK=mix(c.col.c3,c.col.muted,0.62);   // brun-gris, calculé depuis la palette
+    const txt=(parent,x,y,s,fill,k={})=>{const e=c.el(parent,'text',{x,y,fill,'font-size':16,...k});e.textContent=s;return e;};
+    // ---------- figure : coupe du paysage (x 40–640), cadre arrondi ----------
+    const SC=c.layer('scene');
+    c.el(SC,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel});
+    const cp=c.el(SC,'clipPath',{id:'fc'});
+    c.el(cp,'rect',{x:40,y:40,width:600,height:460,rx:16});
+    const CL=c.layer('clip'); c.set(CL,{'clip-path':'url(#fc)'});   // rien ne sort du cadre arrondi
+    E.rock=c.el(CL,'path',{fill:ROCK});
+    E.surf=c.el(CL,'path',{fill:'none',stroke:c.col.bg,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0.4});
+    E.fiss=FISS.map(()=>c.el(CL,'line',{stroke:c.col.muted,'stroke-width':2.5,'stroke-linecap':'round',opacity:0}));
+    E.water=c.el(CL,'path',{fill:c.col.c2,'fill-opacity':0.92});
+    E.sed=c.el(CL,'path',{fill:c.col.c1,opacity:0});
+    E.sedLines=[]; for(let k=0;k<4;k++) E.sedLines.push(c.el(CL,'path',{fill:'none',stroke:c.col.bg,'stroke-width':2,opacity:0}));
+    E.frag=FX.map((x,i)=>c.el(CL,'path',{d:SHAPES[i%3],fill:c.col.c3,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    // ---------- étiquettes (au-dessus du relief) ----------
+    const LAB=c.layer('lab');
+    txt(LAB,100,340,'roche',c.col.bg,{'font-size':18,'font-weight':700});
+    txt(LAB,420,372,'rivière',c.col.c2,{'text-anchor':'middle','font-size':17,'font-weight':600});
+    txt(LAB,592,364,'bassin',c.col.c2,{'text-anchor':'middle','font-size':17,'font-weight':600});
+    E.hLab=txt(LAB,166,112,'',c.col.ink,{'text-anchor':'end','font-size':18,'font-weight':700});
+    txt(LAB,628,62,'schéma, pas à l’échelle',c.col.muted,{'text-anchor':'end'});
+    c.el(LAB,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:'none',stroke:c.col.line,'stroke-width':2});
+    // ---------- flux : pluie, flèches de transport, courant ----------
+    const FL=c.layer('flux');
+    E.rain=[205,240,268,292].map(x=>({x,ph:rnd(),e:c.el(FL,'line',{stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round',opacity:0})}));
+    E.aSlope=c.arrow(FL,c.col.c3,5);
+    E.aRiver=c.arrow(FL,c.col.c3,5);
+    E.chev=[]; for(let i=0;i<4;i++) E.chev.push({i,e:c.el(FL,'path',{d:'M-6 -6 L2 0 L-6 6',fill:'none',stroke:'#ffffff','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0.5})});
+    // ---------- panneau (x 680–960) : h(t), valeurs, curseur de v ----------
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(PA,820,64,'Hauteur du sommet',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(PA,'line',{...ax,x1:732,y1:92,x2:732,y2:300});
+    c.el(PA,'line',{...ax,x1:732,y1:300,x2:944,y2:300});
+    txt(PA,732,82,'h (m)',c.col.muted,{'font-size':16});
+    [800,600,400,200].forEach(h=>{ c.el(PA,'line',{x1:727,y1:Y(h),x2:732,y2:Y(h),stroke:c.col.line,'stroke-width':2});
+      txt(PA,726,Y(h)+5,''+h,c.col.ink,{'text-anchor':'end','font-size':16}); });
+    c.el(PA,'line',{x1:732,y1:300,x2:732,y2:305,...ax}); c.el(PA,'line',{x1:835,y1:300,x2:835,y2:305,...ax}); c.el(PA,'line',{x1:938,y1:300,x2:938,y2:305,...ax});
+    txt(PA,732,318,'0',c.col.muted,{'text-anchor':'middle','font-size':16});
+    txt(PA,835,318,'100\u00A0000',c.col.muted,{'text-anchor':'middle','font-size':16});
+    txt(PA,944,318,'200\u00A0000',c.col.muted,{'text-anchor':'end','font-size':16});
+    txt(PA,944,336,'t (ans)',c.col.muted,{'text-anchor':'end','font-size':16});
+    E.proj=c.el(PA,'line',{stroke:c.col.line,'stroke-width':2.5,'stroke-dasharray':'5 7'});
+    E.trace=c.el(PA,'line',{stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.pt=c.el(PA,'circle',{r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    E.tT=txt(PA,820,366,'',c.col.ink,{'text-anchor':'middle','font-size':18});
+    E.vT=txt(PA,820,392,'',c.col.acc,{'text-anchor':'middle','font-size':18});
+    E.hT=txt(PA,820,420,'',c.col.c1,{'text-anchor':'middle','font-size':20,'font-weight':700});
+    txt(PA,732,448,'régler v (mm/an)',c.col.muted,{'font-size':16});
+    c.el(PA,'line',{x1:732,y1:470,x2:938,y2:470,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.prog=c.el(PA,'line',{x1:732,y1:470,x2:732,y2:470,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    [0.5,1,2,3].forEach(v=>{ const x=732+(v-0.5)/2.5*206;
+      c.el(PA,'line',{x1:x,y1:463,x2:x,y2:477,stroke:c.col.line,'stroke-width':2}); });
+    txt(PA,726,475,'0,5',c.col.muted,{'text-anchor':'end','font-size':16});
+    txt(PA,944,475,'3',c.col.muted,{'text-anchor':'start','font-size':16});
+    E.handle=c.el(PA,'circle',{cx:773,cy:470,r:10,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.drag(E.handle,pt=>{ c.stop('v'); c.state.v=c.clamp(0.5+(pt.x-732)/206*2.5,0.5,3); });
+  },
+  render(c,s,t){
+    const p=s.p, v=s.v, sm=(a,b,x)=>c.smooth(a,b,x);
+    const tA=200000*p, h=800-200*v*p, e=80*v*p;   // t (ans), h (m), baisse du sommet (px)
+    // profil de la roche : le sommet s’abaisse avec l’érosion
+    const pts=PROF.map(q=>[q[0],q[1]+q[2]*e]);
+    const dSurf=smoothPath(pts);
+    c.set(E.rock,{d:dSurf+' L640 500 L40 500 Z'});
+    c.set(E.surf,{d:dSurf});
+    const surfAt=x=>{ for(let i=0;i<pts.length-1;i++){ if(x<=pts[i+1][0]){ const u=(x-pts[i][0])/(pts[i+1][0]-pts[i][0]); return pts[i][1]+u*(pts[i+1][1]-pts[i][1]); } } return pts[pts.length-1][1]; };
+    // fissures (gel) dans la roche, sous la surface
+    FISS.forEach((f,i)=>{ const y0=surfAt(f.x)+3;
+      c.line(E.fiss[i],{x:f.x,y:y0},{x:f.x+f.d,y:y0+f.l}); c.set(E.fiss[i],{opacity:sm(0.18,0.3,p)}); });
+    // rivière et bassin : l’eau s’étend du pied du versant jusqu’au bord droit
+    const w1=2.5*Math.sin(t*1.3), w2=2.5*Math.sin(t*1.7+2);
+    c.set(E.water,{d:`M322 388 Q370 ${(385+w1).toFixed(1)} 430 388 Q540 ${(392+w2).toFixed(1)} 640 380 L640 458 L560 424 Q450 408 322 398 Z`});
+    // sédimentation : strates c1 sous l’eau, au fond du creux du bassin, de plus en plus épaisses
+    const thick=46*sm(0.7,1,p);
+    if(thick>1){
+      c.set(E.sed,{d:`M545 ${(458-thick).toFixed(1)} Q590 ${(454-thick).toFixed(1)} 640 ${(459-thick).toFixed(1)} L640 458 L545 458 Z`,opacity:1});
+      E.sedLines.forEach((l,k)=>{ const y=458-thick*(k+1)/5;
+        c.set(l,{d:`M548 ${y.toFixed(1)} Q592 ${(y-2.5).toFixed(1)} 637 ${(y+1).toFixed(1)}`,opacity:sm(0.72,0.85,p)*0.6}); });
+    } else { c.set(E.sed,{opacity:0}); E.sedLines.forEach(l=>c.set(l,{opacity:0})); }
+    // fragments c3 : absents au départ, détachés par le gel posés SUR la surface,
+    // ils glissent le long de la pente (vers le bas et l’aval), sont pris par la rivière, se posent au bassin
+    E.frag.forEach((el,i)=>{ const x0=FX[i];
+      const u1=sm(0.22,0.34,p), a={x:x0,y:surfAt(x0)-6}, b={x:x0+8,y:surfAt(x0+8)-6};
+      let pos={x:a.x+(b.x-a.x)*u1, y:a.y+(b.y-a.y)*u1};
+      const u2=sm(0.36,0.56,p), q2={x:312,y:surfAt(312)-4};
+      pos={x:pos.x+(q2.x-pos.x)*u2, y:pos.y+(q2.y-pos.y)*u2};
+      const u3=sm(0.55,0.72,p), q3={x:340+(520+i*12-340)*u3, y:400+(i%2)*4};
+      pos={x:pos.x+(q3.x-pos.x)*u3, y:pos.y+(q3.y-pos.y)*u3};
+      const u4=sm(0.72,0.92,p), q4={x:556+i*12, y:458-thick-5};
+      pos={x:pos.x+(q4.x-pos.x)*u4, y:pos.y+(q4.y-pos.y)*u4};
+      c.set(el,{transform:`translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`,
+        opacity:sm(0.2,0.3,p)*(1-sm(0.88,0.98,p))});
+    });
+    // pluie sur le versant
+    const wRain=sm(0.12,0.2,p)*(1-sm(0.48,0.58,p));
+    E.rain.forEach(r=>{ const u=(t*0.45+r.ph)%1, y=70+u*(surfAt(r.x)+8-70);
+      c.line(r.e,{x:r.x,y},{x:r.x+3,y:y+9}); c.set(r.e,{opacity:wRain*(1-u)*0.9}); });
+    // flèches de transport des fragments : vers le bas puis vers l’aval
+    E.aSlope.set({x:262,y:surfAt(262)-12},{x:308,y:384}, sm(0.38,0.5,p)*(1-sm(0.6,0.72,p)));
+    E.aRiver.set({x:350,y:402},{x:505,y:402}, sm(0.55,0.65,p)*(1-sm(0.75,0.85,p)));
+    // courant de la rivière, toujours vers l’aval (droite)
+    E.chev.forEach(cv=>{ const span=cv.i<3?175:55, x0=cv.i<3?345:560, sp=cv.i<3?28:9;
+      const x=x0+((t*sp+cv.i*62)%span);
+      c.set(cv.e,{transform:`translate(${x.toFixed(1)} ${cv.i<3?402:406})`}); });
+    // hauteur du sommet (lecture en direct)
+    const yTop=pts[5][1];
+    c.set(E.hLab,{x:166,y:yTop-8}); E.hLab.textContent=`h = ${fmtInt(h)}\u00A0m`;
+    // ---------- panneau ----------
+    const hEnd=800-200*v;
+    c.line(E.proj,{x:X(0),y:Y(800)},{x:X(200000),y:Y(hEnd)});
+    c.line(E.trace,{x:X(0),y:Y(800)},{x:X(tA),y:Y(h)});
+    c.set(E.pt,{cx:X(tA),cy:Y(h)});
+    E.tT.textContent=`t = ${fmtInt(tA)}\u00A0ans`;
+    E.vT.textContent=`v = ${VM.fmt(v,1)}\u00A0mm/an`;
+    E.hT.textContent=`h = ${fmtInt(h)}\u00A0m`;
+    const hx=732+(v-0.5)/2.5*206;
+    c.set(E.prog,{x2:hx}); c.set(E.handle,{cx:hx,cy:470});
+    E.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

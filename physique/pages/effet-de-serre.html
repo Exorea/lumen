@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Bilan radiatif et effet de serre</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Bilan radiatif de la Terre, modèle à une couche de gaz à effet de serre (GES).
+   100 unités solaires = 340 W·m⁻² (constante solaire ramenée au disque terrestre).
+   Albédo 0,30 : 30 unités réfléchies, 70 absorbées par le sol.
+   Le sol émet S unités d'IR ; la couche GES en absorbe une fraction x et en réémet la moitié
+   vers le haut et la moitié vers le bas : S = 140/(2 − x).  E = σ·T⁴ avec σ = 5,67×10⁻⁸.
+   Dernière étape : curseur x ∈ [0 ; 0,95], S et T recalculées en direct. */
+VM.run({
+  title:'Bilan radiatif et effet de serre', level:'1re ens. sci.',
+  base:{sun:0, refl:0, ir:0, ges:0, x:0, back:0, wien:0, formula:0, handles:0},
+  hint:'✋ règle l’absorption x des GES',
+  formula:'<span><span style="color:var(--c1)">S</span><span class="eq"> = </span>'+VM.frac('140','2 − x','var(--c1)')+'</span>'
+    +'<span class="eq"> · </span>'
+    +'<span><span style="color:var(--c1)">E</span><span class="eq"> = </span><span>σ·</span><span style="color:var(--c4)">T</span><sup>4</sup></span>'
+    +'<span><span id="fS" style="color:var(--c1)">115 unités</span><span class="eq"> · </span><span id="fE" style="color:var(--c1)">390 W·m⁻²</span><span class="eq"> · </span><span id="fT" style="color:var(--c4)">288 K</span></span>',
+  steps:[
+    {caption:'Le Soleil envoie 100 unités d’énergie.', state:{sun:1}, dur:4200},
+    {caption:'L’albédo en renvoie 30 vers l’espace.', state:{refl:1}, tween:1800, dur:4600},
+    {caption:'Sol nu : il émet 70 unités d’IR.', state:{ir:1}, tween:2400, dur:5200},
+    {caption:'Les GES absorbent l’IR : 115 unités émises.', state:{ges:1, x:.78}, tween:3200, dur:5800},
+    {caption:'La moitié repart vers le sol.', state:{back:1}, tween:1200, dur:4600},
+    {caption:'Loi de Wien : 0,50 µm, 10 µm.', state:{wien:1, formula:1}, tween:1600, dur:5600},
+    {caption:'À toi : règle l’absorption x des GES.', state:{x:.5, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const halo={stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'};
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    // flèche maison : épaisseur réglable (proportionnelle au flux)
+    const mkArrow=(p,color)=>{const g=c.el(p,'g',{});
+      const l=c.el(g,'line',{stroke:color,'stroke-linecap':'round'});
+      const h=c.el(g,'path',{fill:color});
+      return {set(a,b,w,o=1){const d=c.dist(a,b);g.setAttribute('opacity',d<6?0:o);if(d<6)return;
+        l.setAttribute('stroke-width',Math.max(1.5,w).toFixed(2));
+        const ux=(b.x-a.x)/d, uy=(b.y-a.y)/d, s=Math.min(15,d*.5), bx=b.x-ux*s, by=b.y-uy*s;
+        c.line(l,a,{x:bx,y:by});
+        h.setAttribute('d','M'+b.x+' '+b.y+'L'+(bx-uy*s*.55)+' '+(by+ux*s*.55)+'L'+(bx+uy*s*.55)+' '+(by-ux*s*.55)+'Z');}};};
+
+    // ---------- ciel : Soleil + spectre de Wien ----------
+    const SK=c.layer('sky');
+    c.el(SK,'circle',{cx:105,cy:92,r:34,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    for(let k=0;k<8;k++){ if(k===1||k===2) continue; const a=k*Math.PI/4; // pas de rayon vers le bas : le texte passe dessous
+      c.el(SK,'line',{x1:105+40*Math.cos(a),y1:92+40*Math.sin(a),x2:105+52*Math.cos(a),y2:92+52*Math.sin(a),stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});}
+    txt(SK,105,156,'Soleil',ink,17,'middle',700);
+    this.sunT=txt(SK,105,178,'T = 5 800 K',c.col.c3,16);
+    const WN=c.layer('wien'); this.wienG=WN;
+    const wl=c.el(WN,'text',{x:435,y:48,fill:mut,'font-size':16,'text-anchor':'middle'});
+    wl.textContent='loi de Wien : λ';
+    c.el(wl,'tspan',{dy:4,'font-size':16}).textContent='max';
+    c.el(wl,'tspan',{dy:-4,'font-size':16}).textContent='·T = 2,898×10⁻³ m·K';
+    c.el(WN,'line',{x1:250,y1:70,x2:435,y2:70,stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(WN,'line',{x1:435,y1:70,x2:620,y2:70,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(WN,'circle',{cx:250,cy:70,r:7,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    c.el(WN,'circle',{cx:620,cy:70,r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    txt(WN,255,96,'Soleil : 0,50 µm',c.col.c3,16,'start',700);
+    txt(WN,615,96,'Terre : 10 µm',c.col.c1,16,'end',700);
+    c.set(WN,{opacity:0});
+
+    // ---------- Terre ----------
+    const E=c.layer('terre');
+    c.el(E,'circle',{cx:430,cy:418,r:64,fill:c.col.c4,stroke:c.col.bg,'stroke-width':4});
+    txt(E,430,498,'Terre',ink,17,'middle',700);
+
+    // ---------- couche de GES ----------
+    const G=c.layer('ges'); this.gesG=c.el(G,'g',{opacity:0});
+    c.el(this.gesG,'rect',{x:340,y:232,width:240,height:24,rx:12,fill:c.col.c2,'fill-opacity':.16,stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'7 6'});
+    txt(this.gesG,356,249,'GES',c.col.c2,16,'start',700);
+
+    // ---------- flèches de flux ----------
+    const A=c.layer('arr');
+    this.aIn=mkArrow(A,c.col.c3);   // solaire incident (visible)
+    this.aRef=mkArrow(A,c.col.c3);  // réfléchi vers l'espace, en haut à gauche, distinct de l'incident
+    this.aEm=mkArrow(A,c.col.c1);   // IR émis par le sol
+    this.aTr=mkArrow(A,c.col.c1);   // IR transmis vers l'espace
+    this.aUp=mkArrow(A,c.col.c2);   // IR réémis par les GES vers le haut
+    this.aBack=mkArrow(A,c.col.c2); // IR réémis par les GES vers le sol
+    this.pulse=c.el(A,'circle',{cx:400,cy:310,r:18,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+
+    // ---------- étiquettes du schéma ----------
+    const F=c.layer('flux');
+    this.lIn=txt(F,278,225,'100 unités',c.col.c3,16,'start',700); c.set(this.lIn,halo);
+    this.lRef=txt(F,247,330,'30 unités',c.col.c3,16,'end',700); c.set(this.lRef,halo);
+    this.lEm=txt(F,469,318,'S',c.col.c1,18,'start',700); c.set(this.lEm,halo);
+    this.lTr=txt(F,445,170,'(1−x)·S',c.col.c1,16,'end',700); c.set(this.lTr,halo);
+    this.lUp=txt(F,517,172,'x·S/2',c.col.c2,16,'start',700); c.set(this.lUp,halo);
+    this.lBack=txt(F,388,302,'x·S/2',c.col.c2,16,'end',700); c.set(this.lBack,halo);
+    txt(F,457,112,'espace',mut,16);
+    txt(F,60,446,'la couche de GES transmet le visible,',c.col.c2,16,'start');
+    txt(F,60,468,'et absorbe l’infrarouge (IR)',c.col.c2,16,'start');
+    txt(F,60,490,'modèle à une couche · pas à l’échelle',mut,16,'start');
+
+    // ---------- panneau bilan (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,70,'bilan radiatif',mut,17,'middle',700);
+    txt(P,820,94,'1 unité = 3,40 W·m⁻²',c.col.c3,16);
+    const mkBar=(y,label,color,dim)=>{const g=c.el(P,'g',{});
+      txt(g,700,y,label,mut,16,'start');
+      const v=txt(g,940,y,'',color,16,'end',700);
+      c.el(g,'rect',{x:700,y:y+8,width:240,height:12,rx:6,fill:'none',stroke:ln,'stroke-width':1.5});
+      const f=c.el(g,'rect',{x:700,y:y+8,width:0,height:12,rx:6,fill:color,opacity:dim||1});
+      return {g,v,f};};
+    this.b1=mkBar(124,'solaire reçu',c.col.c3);
+    this.b2=mkBar(162,'réfléchie',c.col.c3,.55);
+    this.b3=mkBar(200,'absorbée',c.col.c4);
+    this.b4=mkBar(248,'IR émis (sol)',c.col.c1);
+    this.b5=mkBar(286,'IR vers l’espace',c.col.c1);
+    this.b6=mkBar(324,'retour GES',c.col.c2);
+    this.xVal=txt(P,700,370,'x = 0,78',c.col.c2,16,'start',700);
+    txt(P,700,398,'T du sol',mut,16,'start');
+    this.tK=txt(P,940,404,'',c.col.c4,26,'end',700);
+    txt(P,700,430,'soit',mut,16,'start');
+    this.tC=txt(P,940,434,'',c.col.c4,20,'end',700);
+
+    // ---------- curseur interactif x ----------
+    const S=c.layer('slider'); this.slG=c.el(S,'g',{opacity:0});
+    txt(this.slG,700,458,'x (GES)',c.col.c2,16,'start');
+    this.slV=txt(this.slG,940,458,'x = 0,50',c.col.c2,16,'end',700);
+    c.el(this.slG,'line',{x1:700,y1:476,x2:920,y2:476,stroke:ln,'stroke-width':6,'stroke-linecap':'round'});
+    this.slF=c.el(this.slG,'line',{x1:700,y1:476,x2:700,y2:476,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.slH=c.el(this.slG,'circle',{cx:700,cy:476,r:9,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.slH,p=>{ c.stop('x'); c.state.x=c.clamp((p.x-700)/220*0.95,0,0.95); });
+
+    this.fS=c.formula.querySelector('#fS');
+    this.fE=c.formula.querySelector('#fE');
+    this.fT=c.formula.querySelector('#fT');
+  },
+  render(c,s,t){
+    const U=3.40, SIG=5.67e-8;
+    const S=140/(2-s.x);                 // unités émises par le sol (bilan haut : S·(2−x)/2 = 70)
+    const W=U*S;                         // W·m⁻²
+    const T=Math.pow(Math.max(W,1e-9)/SIG,.25); // K
+    const fw=w=>2+.075*w;                // épaisseur ∝ flux
+    // ----- flèches -----
+    const yb=230+28*s.ges;               // sans GES, la flèche IR traverse d'un seul tenant
+    this.aIn.set({x:132,y:119},{x:384,y:371},fw(100),s.sun);
+    this.aRef.set({x:375,y:386},{x:140,y:235},fw(30),s.refl);
+    this.aEm.set({x:457,y:361},{x:457,y:yb},fw(S),s.ir);
+    this.aTr.set({x:457,y:230},{x:457,y:126},fw((1-s.x)*S),s.ir);
+    this.aUp.set({x:505,y:230},{x:505,y:124},fw(s.x*S/2),s.ir*s.ges);
+    this.aBack.set({x:400,y:258},{x:400,y:362},fw(s.x*S/2),s.ir*s.ges);
+    c.set(this.pulse,{r:16+5*Math.sin(t*3),opacity:s.back*s.ir*s.ges});
+    c.set(this.gesG,{opacity:s.ges});
+    c.set(this.wienG,{opacity:s.wien});
+    c.set(this.sunT,{opacity:s.wien});
+    // ----- étiquettes -----
+    c.set(this.lIn,{opacity:s.sun}); c.set(this.lRef,{opacity:s.refl});
+    c.set(this.lEm,{opacity:s.ir}); c.set(this.lTr,{opacity:s.ir});
+    c.set(this.lUp,{opacity:s.ir*s.ges}); c.set(this.lBack,{opacity:s.back});
+    // ----- barres du bilan (échelle : 1 unité = 1,7 px) -----
+    const bars=[
+      [this.b1,s.sun,100,'100 · 340 W·m⁻²'],
+      [this.b2,s.refl,30,'30 · 102 W·m⁻²'],
+      [this.b3,s.refl,70,'70 · 238 W·m⁻²'],
+      [this.b4,s.ir,S,VM.fmt(S,0)+' · '+VM.fmt(W,0)+' W·m⁻²'],
+      [this.b5,s.ir,70,'70 · 238 W·m⁻²'],
+      [this.b6,s.back,s.x*S/2,VM.fmt(s.x*S/2,0)+' · '+VM.fmt(s.x*S/2*U,0)+' W·m⁻²'],
+    ];
+    bars.forEach(b=>{ c.set(b[0].g,{opacity:b[1]}); c.set(b[0].f,{width:Math.max(0,b[2]*1.7)}); b[0].v.textContent=b[3]; });
+    // ----- valeurs -----
+    c.set(this.xVal,{opacity:s.ges}); this.xVal.textContent='x = '+VM.fmt(s.x,2);
+    c.set(this.tK,{opacity:s.ir}); this.tK.textContent=VM.fmt(T,0)+' K';
+    c.set(this.tC,{opacity:s.ir}); this.tC.textContent='≈ '+VM.fmt(T-273.15,0)+' °C';
+    // ----- curseur -----
+    const hx=700+c.clamp(s.x/0.95,0,1)*220;
+    c.set(this.slG,{opacity:s.handles});
+    c.set(this.slF,{x2:hx}); c.set(this.slH,{cx:hx});
+    this.slH.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.slV.textContent='x = '+VM.fmt(s.x,2);
+    // ----- formule en direct -----
+    if(this.fS){ this.fS.textContent=VM.fmt(S,0)+' unités';
+      this.fE.textContent=VM.fmt(W,0)+' W·m⁻²';
+      this.fT.textContent=VM.fmt(T,0)+' K'; }
+  },
+});
+</script></body></html>

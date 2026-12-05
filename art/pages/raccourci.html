@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le raccourci</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.45;
+ART.run({T:'Le raccourci',L:'Profondeur',base:{a:0},formula:'<span>longueur dessinée : <b id="rl"></b></span>',
+ pics:{to:['manet-dead-toreador'],me:['egypte-mentuhotep']},
+ S:[
+  ['Un bras, de profil.',0,{formula:1}],
+  ['Il pivote vers nous : il raccourcit.','loi',{a:.6}],
+  ['Presque face à nous.','loi',{a:1.25}],
+  ['Manet : un corps couché, raccourci.','exemple',{sc:0,formula:0,to:1},5200],
+  ['Égypte : aucun raccourci.','contre-exemple',{to:0,me:1},5200],
+  ['Fais pivoter le bras.',0,{me:0,sc:1,formula:1,fr:1,handles:1}]],
+ hint:'✋ glisse',
+ setup(c,m){ c.el(m.sc,'circle',{cx:230,cy:250,r:70,fill:'#5f74a8'}); m.c=Array.from({length:24},()=>c.el(m.sc,'circle',{fill:'#e0a982'})); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
+ reset(){u=.45;},
+ render(c,s,t,m){ const a=c.lerp(s.a,u*1.45,s.fr),D=2600,L=520; m.c.forEach((e,i)=>{const q=i/23*L,x=q*Math.cos(a),z=-q*Math.sin(a),k=D/(D+z); c.set(e,{cx:230+x*k,cy:250,r:(i>20?62:46-i*.6)*k,fill:`hsl(24 55% ${c.lerp(52,74,i/23)}%)`});}); const k=D/(D-L*Math.sin(a)); document.getElementById('rl').textContent=ART.pct(Math.cos(a)*k); m.up(); }});
+</script></body></html>

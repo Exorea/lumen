@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Effet de serre et climat</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître : la concentration en CO₂, C (280 à 1 120 ppm).
+   Toute la figure est fonction pure de C : nombre de molécules de GES, épaisseur de la flèche
+   de retour, teinte du sol, température T = 15 + 3·log₂(C/280) °C (+3 °C par doublement). */
+const NB='\u00A0';
+const hx=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,k)=>{const A=hx(a),B=hx(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*k)).join(',')+')';};
+const fmtC=x=>VM.fmt(x,0).replace(/\B(?=(\d{3})+(?!\d))/g,NB);
+const Tof=C=>15+3*Math.log2(C/280);
+
+VM.run({
+  title:'Effet de serre et climat', level:'1re ens. sci.',
+  base:{co2:280, solar:0, albedo:0, ir:0, retour:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de CO₂',
+  formula:'<span>T = 15 °C + 3·log₂(C/280) ; +3 °C par doublement du CO₂.</span>',
+  steps:[
+    {caption:'Cent pour cent entrent.', state:{co2:280, solar:1}, dur:4200},
+    {caption:'Trente pour cent repartent.', state:{albedo:1}, dur:4200},
+    {caption:'Le sol émet des infrarouges.', state:{co2:300, ir:1}, tween:1600, dur:4600},
+    {caption:'Les GES en renvoient au sol.', state:{co2:420, retour:1}, tween:2000, dur:5000},
+    {caption:'La planète se réchauffe.', state:{co2:840, formula:1}, tween:3000, dur:5600},
+    {caption:'À toi de régler le CO₂.', state:{co2:560, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    // ---------- ciel : espace, soleil, étoiles ----------
+    const L=c.layer('ciel');
+    c.el(L,'rect',{x:40,y:40,width:600,height:110,rx:12,fill:c.col.panel,opacity:.6});
+    const rnd=VM.rng(11);
+    for(let i=0;i<18;i++){ const x=50+rnd()*580, y=48+rnd()*92;
+      if(Math.hypot(x-84,y-88)<36) continue;
+      c.el(L,'circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:(1.2+rnd()).toFixed(1),fill:c.col.ink,opacity:.35}); }
+    c.el(L,'circle',{cx:84,cy:88,r:26,fill:c.col.c3,opacity:.22});
+    c.el(L,'circle',{cx:84,cy:88,r:16,fill:c.col.c3});
+    let e=c.el(L,'text',{x:620,y:66,fill:c.col.muted,'font-size':16,'text-anchor':'end'}); e.textContent='espace';
+    e=c.el(L,'text',{x:52,y:138,fill:c.col.c4,'font-size':16}); e.textContent='gaz à effet de serre';
+    e=c.el(L,'text',{x:40,y:32,fill:c.col.muted,'font-size':16}); e.textContent='schéma, pas à l’échelle · modèle simplifié';
+    // ---------- couche de GES ----------
+    const G=c.layer('ges');
+    this.band=c.el(G,'rect',{x:40,y:150,width:600,height:80,fill:c.col.c4,opacity:.15});
+    this.mols=[];
+    for(let i=0;i<16;i++){ const j=i%8, row=(i/8)|0;
+      const x=row?125+j*70:90+j*70, y=row?206:174;
+      const g=c.el(G,'g',{transform:'translate('+x+' '+y+')',opacity:0});
+      c.el(g,'circle',{cx:-10,cy:0,r:4,fill:c.col.c4});
+      c.el(g,'circle',{cx:0,cy:0,r:5.5,fill:c.col.c4});
+      c.el(g,'circle',{cx:10,cy:0,r:4,fill:c.col.c4});
+      this.mols.push(g); }
+    // ---------- sol ----------
+    const S=c.layer('sol');
+    this.sol=c.el(S,'path',{d:'M40 500 V440 Q85 430 130 440 Q175 450 220 440 Q265 430 310 440 Q355 450 400 440 Q445 430 490 440 Q535 450 580 440 Q615 432 640 438 V500 Z',fill:c.col.c2});
+    e=c.el(S,'text',{x:58,y:474,fill:c.col.bg,'font-size':18,'font-weight':700}); e.textContent='sol';
+    // ---------- flèches ----------
+    const F=c.layer('fleches');
+    this.aSol=c.arrow(F,c.col.c3,7);
+    this.aRef=c.arrow(F,c.col.c3,5);
+    this.aIR=c.arrow(F,c.col.c1,6);
+    this.aRet=c.arrow(F,c.col.c1,5);
+    this.tSol=c.el(F,'g',{opacity:0});
+    e=c.el(this.tSol,'text',{x:188,y:80,fill:c.col.c3,'font-size':16,'text-anchor':'end'}); e.textContent='solaire';
+    e=c.el(this.tSol,'text',{x:188,y:104,fill:c.col.c3,'font-size':18,'font-weight':700,'text-anchor':'end'}); e.textContent='100'+NB+'%';
+    this.tRef=c.el(F,'g',{opacity:0});
+    e=c.el(this.tRef,'text',{x:312,y:88,fill:c.col.c3,'font-size':18,'font-weight':700}); e.textContent='30'+NB+'%';
+    e=c.el(this.tRef,'text',{x:312,y:110,fill:c.col.c3,'font-size':16}); e.textContent='albédo';
+    this.tAbs=c.el(F,'text',{x:188,y:408,fill:c.col.c3,'font-size':16,'text-anchor':'end',opacity:0}); this.tAbs.textContent='70'+NB+'% absorbé';
+    this.tIR=c.el(F,'text',{x:428,y:300,fill:c.col.c1,'font-size':16,'text-anchor':'end',opacity:0}); this.tIR.textContent='infrarouges';
+    this.tRet=c.el(F,'text',{x:538,y:340,fill:c.col.c1,'font-size':16,'text-anchor':'end',opacity:0}); this.tRet.textContent='renvoi au sol';
+    // ---------- panneau ----------
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const txt=(x,y,s,k)=>{const t=c.el(P,'text',{x,y,fill:c.col.muted,'font-size':16,...k});t.textContent=s;return t;};
+    txt(700,72,'Bilan solaire',{fill:c.col.ink,'font-size':18,'font-weight':700});
+    txt(700,94,'flux solaire : ≈'+NB+'342'+NB+'W/m²');
+    const bar=(y,label,w)=>{
+      txt(700,y,label);
+      c.el(P,'rect',{x:700,y:y+6,width:240,height:10,rx:5,fill:c.col.line,opacity:.55});
+      c.el(P,'rect',{x:700,y:y+6,width:w,height:10,rx:5,fill:c.col.c3}); };
+    bar(122,'solaire entrant : 100'+NB+'%',240);
+    bar(154,'réfléchi (albédo) : 30'+NB+'%',72);
+    bar(186,'absorbé par le sol : 70'+NB+'%',168);
+    c.el(P,'line',{x1:700,y1:214,x2:940,y2:214,stroke:c.col.line,'stroke-width':2});
+    txt(700,242,'Température de surface',{fill:c.col.ink,'font-size':18,'font-weight':700});
+    const lig=(y,label,color,size)=>{
+      const t=c.el(P,'text',{x:700,y});
+      const a=c.el(t,'tspan',{fill:c.col.muted,'font-size':16}); a.textContent=label;
+      const b=c.el(t,'tspan',{fill:color,'font-size':size,'font-weight':700}); b.textContent='';
+      return b; };
+    this.vC=lig(274,'CO₂ : ',c.col.c4,20);
+    this.vT=lig(308,'T : ',c.col.c1,22);
+    this.vD=lig(340,'ΔT : ',c.col.c1,20);
+    c.el(P,'line',{x1:700,y1:358,x2:940,y2:358,stroke:c.col.line,'stroke-width':2});
+    txt(700,382,'280 → '+VM.fmt(Tof(280),1)+NB+'°C ; 420 → '+VM.fmt(Tof(420),1)+NB+'°C');
+    txt(700,404,'1'+NB+'120 → '+VM.fmt(Tof(1120),1)+NB+'°C');
+    txt(700,430,'régler le CO₂');
+    c.el(P,'line',{x1:700,y1:448,x2:940,y2:448,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(P,'line',{x1:700,y1:448,x2:700,y2:448,stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    [700,820,940].forEach(x=>c.el(P,'line',{x1:x,y1:442,x2:x,y2:454,stroke:c.col.line,'stroke-width':2}));
+    txt(700,476,'280'+NB+'ppm',{'text-anchor':'start'});
+    txt(820,476,'700'+NB+'ppm',{'text-anchor':'middle'});
+    txt(940,476,'1'+NB+'120'+NB+'ppm',{'text-anchor':'end'});
+    this.handle=c.el(P,'g',{opacity:.35,transform:'translate(700 448)'});
+    c.el(this.handle,'circle',{cx:0,cy:0,r:20,fill:'transparent'});
+    c.el(this.handle,'circle',{cx:0,cy:0,r:12,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,p=>{ c.stop('co2'); const q=c.clamp((p.x-700)/240,0,1); c.state.co2=280+840*q; });
+  },
+  render(c,s,t){
+    const C=c.clamp(s.co2,280,1120), p=(C-280)/840;
+    const dT=3*Math.log2(C/280), T=15+dT, f=.30+.45*Math.min(1,dT/6);
+    c.set(this.band,{opacity:(.13+.22*p).toFixed(3)});
+    const nF=5+11*p;
+    this.mols.forEach((g,i)=>c.set(g,{opacity:c.clamp(nF-i,0,1).toFixed(2)}));
+    c.set(this.sol,{fill:mix(c.col.c2,c.col.c1,.85*Math.min(1,dT/6))});
+    const off=-((t*46)%26);
+    [this.aSol,this.aRef,this.aIR,this.aRet].forEach(a=>{
+      const l=a.g.firstChild; l.setAttribute('stroke-dasharray','15 11'); l.setAttribute('stroke-dashoffset',off.toFixed(1)); });
+    this.aSol.set({x:200,y:58},{x:200,y:426},s.solar);
+    this.aRef.set({x:300,y:426},{x:300,y:62},s.albedo*.92);
+    this.aIR.set({x:440,y:426},{x:440,y:240},s.ir);
+    this.aRet.g.firstChild.setAttribute('stroke-width',(3+4.5*f).toFixed(1));
+    this.aRet.set({x:550,y:222},{x:550,y:426},s.retour);
+    c.set(this.tSol,{opacity:s.solar});
+    c.set(this.tRef,{opacity:s.albedo});
+    c.set(this.tAbs,{opacity:s.albedo});
+    c.set(this.tIR,{opacity:s.ir});
+    c.set(this.tRet,{opacity:s.retour});
+    this.vC.textContent=fmtC(C)+NB+'ppm';
+    this.vT.textContent=VM.fmt(T,1)+NB+'°C';
+    this.vD.textContent='+'+VM.fmt(dT,1)+NB+'°C';
+    const hx=700+240*p;
+    c.set(this.sFill,{x2:hx.toFixed(1)});
+    const on=s.handles>.5;
+    c.set(this.handle,{transform:'translate('+hx.toFixed(1)+' 448)',opacity:on?1:.35});
+    this.handle.style.pointerEvents=on?'auto':'none';
+  },
+});
+</script></body></html>

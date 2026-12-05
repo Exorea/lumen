@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Perspective divide</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Perspective divide — side view (2D cross-section) of a pinhole camera.
+   The eye sits at the origin and looks along +z (z = depth, axis to the right).
+   The image plane is the vertical line at z = d. Three identical posts of height h
+   stand at depths z1, z2, z3. The ray from the eye to the top of a post crosses the
+   plane at y' = d*h/z — this is the homogeneous divide by w = z.
+   Right panel: the picture the eye sees. Last step: drag posts along z and the plane (d). */
+const EYE={x:70,y:270}, S=70, SY=70, H=2;       // px per z-unit, px per y-unit, post height in units
+const ZMIN=1.6, ZMAX=8, DMIN=0.4, DMAX=1.4;     // drag bounds; the plane always stays left of every post
+const CI=['c1','c2','c3'], PX=[745,825,905], BASE_Y=340;
+const E={};
+
+VM.run({
+  title:'Perspective divide',
+  level:'Level 3',
+  hint:'✋ drag a post or the plane',
+  formula:`<span class="mono" style="font-size:.68em;color:var(--muted)">(x, y, z, w = z)</span><span class="eq">÷ w →</span><span class="mono" style="font-size:.8em">(x/w, y/w, 1)</span><span class="eq">⇒</span><span style="color:var(--c2)">y′</span><span class="eq">=</span>${VM.frac('<span style="color:var(--c4)">d</span><span class="eq">·</span>y','<span style="color:var(--acc)">w = z</span>')}<span class="eq">=</span><span id="fyp" class="mono" style="color:var(--c2)">0.50</span>`,
+  base:{scene:0,posts:0,rays:0,hits:0,panel:0,homo:0,formula:0,handles:0,d:1,z1:2,z2:4,z3:6},
+  steps:[
+    {caption:'Eye, z axis, image plane.',        state:{scene:1}},
+    {caption:'Three identical posts, height h.', state:{posts:1}},
+    {caption:'Rays from eye to each top.',       state:{rays:1}, dur:5200},
+    {caption:'The plane cuts each ray at y′.',   state:{hits:1}, dur:6000},
+    {caption:'The picture: far posts shrink.',   state:{panel:1}, dur:5200},
+    {caption:'Divide by w equals z.',            state:{homo:1, formula:1}, dur:5200},
+    {caption:'Larger d zooms the picture.',      state:{d:1.4}, dur:5200},
+    {caption:'Drag the posts and the plane.',    state:{d:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const Ls=layer('scene'), Lp=layer('posts'), Lr=layer('rays'), Li=layer('imgs'), Ld=layer('dots'), Lpn=layer('panel');
+    const halo={stroke:col.bg,'stroke-width':4,'paint-order':'stroke'};  // text stays legible over lines
+    // scene: z axis + arrow, labels, eye, image plane, d indicator
+    E.axis=el(Ls,'line',{class:'nss',stroke:col.muted,'stroke-width':2,opacity:0});
+    E.arr=el(Ls,'path',{fill:col.muted,opacity:0});
+    E.zLab=el(Ls,'text',{x:634,y:256,'text-anchor':'end',fill:col.muted,'font-size':20,'font-style':'italic',opacity:0,...halo});
+    E.zLab.textContent='z';
+    E.wLab=el(Ls,'text',{x:634,y:322,'text-anchor':'end',fill:col.acc,'font-size':17,'font-style':'italic',opacity:0,...halo});
+    E.wLab.textContent='w = z';                                  // under the axis, clear of the z label
+    E.eyeG=el(Ls,'g',{opacity:0});
+    el(E.eyeG,'circle',{cx:EYE.x,cy:EYE.y,r:7,fill:col.ink});
+    E.eyeLab=el(E.eyeG,'text',{x:EYE.x-11,y:EYE.y-13,'text-anchor':'end',fill:col.ink,'font-size':18});
+    E.eyeLab.textContent='eye';
+    E.plane=el(Ls,'line',{class:'nss',stroke:col.c4,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    E.planeHalo=el(Ls,'rect',{y:38,width:32,height:304,rx:14,fill:col.acc,'fill-opacity':0,stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'5 5','stroke-opacity':0});
+    E.dLine=el(Ls,'path',{class:'nss',fill:'none',stroke:col.c4,'stroke-width':2,opacity:0});
+    E.dLab=el(Ls,'text',{y:294,'text-anchor':'middle',fill:col.c4,'font-size':17,'font-style':'italic',opacity:0,...halo});
+    // posts, rays, image ticks on the plane, hit dots + y′ labels
+    E.post=[];E.ray=[];E.img=[];E.dot=[];E.hitLab=[];E.zlab=[];E.halo=[];
+    for(let i=0;i<3;i++){
+      const g=el(Lp,'g');
+      E.post.push(el(g,'line',{class:'nss',stroke:col[CI[i]],'stroke-width':6,'stroke-linecap':'round',opacity:0}));
+      E.zlab.push(el(g,'text',{y:296,'text-anchor':'middle',fill:col.muted,'font-size':17,'font-style':'italic',opacity:0,...halo}));
+      E.halo.push(el(g,'circle',{r:16,fill:col[CI[i]],'fill-opacity':0}));
+      E.ray.push(el(Lr,'line',{class:'nss',stroke:col[CI[i]],'stroke-width':2.5,'stroke-dasharray':'7 6','stroke-linecap':'round',opacity:0}));
+      E.img.push(el(Li,'line',{class:'nss',stroke:col[CI[i]],'stroke-width':7,'stroke-linecap':'round',opacity:0}));
+      E.dot.push(el(Ld,'circle',{r:5,fill:col[CI[i]],stroke:col.bg,'stroke-width':2,opacity:0}));
+      E.hitLab.push(el(Ld,'text',{'text-anchor':'start',fill:col[CI[i]],'font-size':15,opacity:0,...halo}));
+    }
+    E.hLab=el(Lp,'text',{'text-anchor':'end',fill:col.c1,'font-size':17,'font-style':'italic',opacity:0,...halo});
+    E.hLab.textContent='h = 2.00';
+    // right panel: the rendered picture, then the homogeneous readout below it
+    E.pan=el(Lpn,'g',{opacity:0});
+    el(E.pan,'rect',{x:690,y:64,width:270,height:430,rx:14,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.ptitle=el(E.pan,'text',{x:825,y:98,'text-anchor':'middle',fill:col.muted,'font-size':16,'letter-spacing':'2'});
+    E.ptitle.textContent='PICTURE';
+    el(E.pan,'line',{x1:710,y1:BASE_Y,x2:940,y2:BASE_Y,stroke:col.line,'stroke-width':2});
+    E.ppost=[];E.pval=[];
+    for(let i=0;i<3;i++){
+      E.ppost.push(el(E.pan,'line',{class:'nss',stroke:col[CI[i]],'stroke-width':10,'stroke-linecap':'round'}));
+      E.pval.push(el(E.pan,'text',{x:PX[i],y:364,'text-anchor':'middle','font-size':15,fill:col[CI[i]]}));
+    }
+    E.homoG=el(Lpn,'g',{opacity:0});
+    el(E.homoG,'line',{x1:710,y1:392,x2:940,y2:392,stroke:col.line,'stroke-width':1.5});
+    E.hcap=el(E.homoG,'text',{x:825,y:418,'text-anchor':'middle',fill:col.muted,'font-size':15});
+    E.hcap.textContent='homogeneous, divide by w';
+    E.h1=el(E.homoG,'text',{x:825,y:448,'text-anchor':'middle','font-size':19,class:'mono'});
+    el(E.h1,'tspan',{fill:col.muted}).textContent='(0, ';
+    E.h1y=el(E.h1,'tspan',{fill:col.c2});
+    el(E.h1,'tspan',{fill:col.muted}).textContent=', ';
+    E.h1z=el(E.h1,'tspan',{fill:col.acc});
+    el(E.h1,'tspan',{fill:col.muted}).textContent=', ';
+    E.h1w=el(E.h1,'tspan',{fill:col.acc});
+    el(E.h1,'tspan',{fill:col.muted}).textContent=')';
+    E.h2=el(E.homoG,'text',{x:825,y:478,'text-anchor':'middle','font-size':19,class:'mono'});
+    el(E.h2,'tspan',{fill:col.acc}).textContent='÷ w → ';
+    el(E.h2,'tspan',{fill:col.muted}).textContent='(0, ';
+    E.h2y=el(E.h2,'tspan',{fill:col.c2});
+    el(E.h2,'tspan',{fill:col.muted}).textContent=', 1, 1)';
+    // drags (pointer events enabled only on the last step)
+    c.drag(E.planeHalo, p=>{ c.state.d=c.clamp((p.x-EYE.x)/S,DMIN,DMAX); }, ()=>c.stop('d'));
+    for(let i=0;i<3;i++){ const k='z'+(i+1);
+      c.drag(E.halo[i], p=>{ c.state[k]=c.clamp((p.x-EYE.x)/S,ZMIN,ZMAX); }, ()=>c.stop(k));
+    }
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp}=c, col=c.col;
+    const d=s.d, xp=EYE.x+S*d;
+    const zs=[s.z1,s.z2,s.z3];
+    // axis, arrow, labels, eye
+    const sg=clamp(s.scene*1.2,0,1), ax=EYE.x+570*sg;
+    line(E.axis,{x:EYE.x,y:EYE.y},{x:ax,y:EYE.y});
+    set(E.axis,{opacity:s.scene});
+    set(E.arr,{d:`M${ax} ${EYE.y} L${ax-13} ${EYE.y-7} L${ax-13} ${EYE.y+7} Z`,opacity:s.scene});
+    set(E.zLab,{opacity:s.scene});
+    set(E.wLab,{opacity:s.homo});
+    set(E.eyeG,{opacity:s.scene});
+    // image plane, growing vertically; drag halo for d
+    const pg=clamp(s.scene*1.3,0,1);
+    line(E.plane,{x:xp,y:lerp(EYE.y,44,pg)},{x:xp,y:lerp(EYE.y,336,pg)});
+    set(E.plane,{opacity:clamp(s.scene*1.5,0,1)});
+    set(E.planeHalo,{x:xp-16,'fill-opacity':s.handles*(.10+.05*Math.sin(t*3)),'stroke-opacity':s.handles*.6});
+    E.planeHalo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // d indicator above the axis, its label below the axis
+    const dop=clamp(s.scene*1.7-.4,0,1);
+    set(E.dLine,{d:`M${EYE.x} 250 H${xp} M${EYE.x} 244 V256 M${xp} 244 V256`,opacity:dop});
+    set(E.dLab,{x:(EYE.x+xp)/2,opacity:dop});
+    E.dLab.textContent='d = '+d.toFixed(2);
+    // posts, rays, hits, image ticks, picture
+    const yps=[], hitYs=[];
+    for(let i=0;i<3;i++){
+      const z=Math.max(zs[i],1e-3), x=EYE.x+S*z, topY=EYE.y-H*SY;
+      const yp=H*d/z, hitY=EYE.y-yp*SY;
+      yps.push(yp); hitYs.push(hitY);
+      const grow=clamp(s.posts*1.4-i*.15,0,1);
+      line(E.post[i],{x,y:EYE.y},{x,y:lerp(EYE.y,topY,grow)});
+      set(E.post[i],{opacity:s.posts});
+      set(E.zlab[i],{x,opacity:s.posts});
+      E.zlab[i].textContent='z = '+z.toFixed(2);
+      set(E.halo[i],{cx:x,cy:topY,'fill-opacity':s.handles*(.16+.08*Math.sin(t*3+i*2))});
+      E.halo[i].style.pointerEvents=s.handles>.5?'auto':'none';
+      const re=clamp(s.rays*3-i,0,1);                        // rays play one after another
+      line(E.ray[i],EYE,lerp(EYE,{x,y:topY},re));
+      set(E.ray[i],{opacity:clamp(s.rays*2-.5,0,1)});
+      const g2=clamp(s.hits*3-i,0,1);                         // hits play one after another
+      set(E.dot[i],{cx:xp,cy:hitY,r:2+4*g2,opacity:g2});
+      const tx=xp+(i-1)*9;                                    // image ticks fanned 9 px apart, no overlap
+      line(E.img[i],{x:tx,y:EYE.y},{x:tx,y:lerp(EYE.y,hitY,g2)});
+      set(E.img[i],{opacity:s.hits});
+      line(E.ppost[i],{x:PX[i],y:BASE_Y},{x:PX[i],y:BASE_Y-yp*SY*clamp(s.panel*1.4-i*.15,0,1)});
+      E.pval[i].textContent='y′ = '+yp.toFixed(2);
+    }
+    set(E.hLab,{x:EYE.x+S*Math.max(zs[0],1e-3)-12,y:EYE.y-H*SY+16,opacity:s.posts});
+    // y′ labels next to the image ticks, pushed apart vertically so they never overlap
+    const order=[0,1,2].sort((a,b)=>hitYs[a]-hitYs[b]);
+    let lastY=-1e9;
+    for(const i of order){
+      const ly=clamp(Math.max(hitYs[i]-8,lastY+17),20,318);
+      lastY=ly;
+      set(E.hitLab[i],{x:xp+(i-1)*9+6,y:ly,opacity:s.hits});
+      E.hitLab[i].textContent='y′='+yps[i].toFixed(2);
+    }
+    // panel + homogeneous readout (tracks the teal post), below the picture
+    set(E.pan,{opacity:s.panel,transform:`translate(${(1-s.panel)*36},0)`});
+    set(E.homoG,{opacity:s.homo});
+    const z2=Math.max(zs[1],1e-3);
+    E.h1y.textContent=H.toFixed(2);
+    E.h1z.textContent=z2.toFixed(2);
+    E.h1w.textContent=z2.toFixed(2);
+    E.h2y.textContent=(H/z2).toFixed(2);
+    const fyp=document.getElementById('fyp');
+    if(fyp) fyp.textContent=(d*H/z2).toFixed(2);
+  }
+});
+</script>
+</body>
+</html>

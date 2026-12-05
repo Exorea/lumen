@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le cercle chromatique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+/* Cercle du peintre (RJB) : 12 teintes traditionnelles ; cercle de l'écran (RVB) : teintes TSL tous les 30°. */
+const RJB=['#e3242b','#ea5a1f','#f28c1c','#f6b81c','#fbe122','#a5cf3a','#3aa24a','#1f9a94','#2360b5','#4a4aa5','#6f3592','#a82a66'];
+const N=12, HX=i=>ART.rgb(ART.hsl2rgb(i*30,1,.5)), NR=['rouge','rouge-orangé','orange','jaune-orangé','jaune','jaune-vert','vert','bleu-vert','bleu','bleu-violet','violet','rouge-violet'],
+ NV=['rouge','orange','jaune','jaune-vert','vert','vert-cyan','cyan','bleu ciel','bleu','violet','magenta','rose'];
+let ang=0;
+VM.run({
+  title:'Le cercle chromatique', level:'Couleur',
+  base:{r:0,cx:500,two:0,op:0,fr:0,tri:0,handles:0},
+  steps:[
+    {caption:'Douze teintes en ligne.',state:{}},
+    {caption:'La ligne s’enroule en cercle.',tag:'règle',state:{r:1}},
+    {caption:'Trois primaires : rouge, jaune, bleu.',tag:'règle',state:{tri:1}},
+    {caption:'Opposés : rouge et vert.',tag:'règle',state:{tri:0,op:1}},
+    {caption:'Écran : rouge et cyan !',tag:'contre-exemple',state:{cx:265,two:1},dur:5600},
+    {caption:'Tourne : deux cercles, deux opposés.',state:{fr:1,handles:1},hold:true}
+  ],
+  hint:'✋ glisse une poignée',
+  setup(c){
+    const {el,col}=c; const g=c.layer('A'), h=this.h=c.layer('B');
+    const seg=(p,f)=>Array.from({length:N},(_,i)=>el(p,'path',{fill:f(i),stroke:col.bg,'stroke-width':2}));
+    this.a=seg(g,i=>RJB[i]); this.b=seg(h,HX);
+    this.tri=el(g,'path',{fill:'none',stroke:'#fff','stroke-width':4,'stroke-linejoin':'round'});
+    const ax=p=>({l:el(p,'line',{stroke:'#fff','stroke-width':4}),k:el(p,'circle',{r:15,fill:col.c3,stroke:col.bg,'stroke-width':3}),o:el(p,'circle',{r:12,fill:'#fff',stroke:col.bg,'stroke-width':3})});
+    this.xa=ax(g); this.xb=ax(h);
+    this.na=ART.text(c,g,0,478,'',{'font-size':22,'font-weight':700}); this.nb=ART.text(c,h,735,478,'',{'font-size':22,'font-weight':700});
+    this.ta=ART.text(c,g,0,30,'peintre (RJB)',{'font-size':20,fill:col.muted}); ART.text(c,h,735,30,'écran (RVB)',{'font-size':20,fill:col.muted});
+    const dr=(k,cx)=>c.drag(k,p=>{ if(c.state.fr>.5) ang=Math.atan2(p.x-cx(),-(p.y-250)); }); dr(this.xa.k,()=>c.state.cx); dr(this.xb.k,()=>735);
+  },
+  reset(){ang=0;},
+  render(c,s){
+    const R1=185,R0=105,cy=250, P=(x,r,a)=>({x:x+r*Math.sin(a),y:cy-r*Math.cos(a)});
+    // r=0 : bande droite ; r=1 : bande enroulée en anneau (courbure croissante, sans croisement)
+    const ring=(els,cx,r)=>{ const L=c.lerp(820,2*Math.PI*145,r), k=Math.max(1e-7,r*2*Math.PI/L), h=c.lerp(60,40,r), rot=r*165*Math.PI/180, pv=145*r;
+      const pt=(u,n)=>{ const f=(u-.5)*L*k, X=Math.sin(f)*(1/k+n), Y=1/k-Math.cos(f)*(1/k+n)-pv; return {x:cx+X*Math.cos(rot)-Y*Math.sin(rot), y:cy+X*Math.sin(rot)+Y*Math.cos(rot)}; };
+      const n=8, G=els.map((_,i)=>{ const o=[],q=[]; for(let m=0;m<=n;m++){ const u=(i+m/n)/12; o.push(pt(u,h)); q.push(pt(u,-h)); } return o.concat(q.reverse()); });
+      const A=G.flat(), x0=Math.min(...A.map(p=>p.x)), x1=Math.max(...A.map(p=>p.x)), y0=Math.min(...A.map(p=>p.y)), y1=Math.max(...A.map(p=>p.y)), z=Math.min(1,430/(y1-y0)); // recentrée et tenue dans le cadre
+      els.forEach((e,i)=>e.setAttribute('d','M'+G[i].map(p=>(cx+(p.x-(x0+x1)/2)*z).toFixed(1)+' '+(cy+(p.y-(y0+y1)/2)*z).toFixed(1)).join('L')+'Z')); };
+    ring(this.a,s.cx,s.r); ring(this.b,735,1); ART.op(this.h,s.two);
+    this.tri.setAttribute('d','M'+[0,4,8].map(i=>{const p=P(s.cx,R0-4,i*Math.PI/6);return p.x+' '+p.y;}).join('L')+'Z'); ART.op(this.tri,s.tri);
+    const a=s.fr>.5?ang:0, rot=(x,cx)=>{ const p=P(cx,R1+6,a), q=P(cx,R1+6,a+Math.PI); c.line(x.l,P(cx,R0,a),P(cx,R0,a+Math.PI)); c.set(x.k,{cx:p.x,cy:p.y}); c.set(x.o,{cx:q.x,cy:q.y}); };
+    rot(this.xa,s.cx); rot(this.xb,735); [this.xa,this.xb].forEach(x=>[x.l,x.k,x.o].forEach(e=>ART.op(e,s.op)));
+    const i=((Math.round(a/(Math.PI/6))%N)+N)%N;
+    this.na.setAttribute('x',s.cx); this.na.textContent=NR[i]+' ↔ '+NR[(i+6)%N]; this.nb.textContent=NV[i]+' ↔ '+NV[(i+6)%N]; ART.op(this.na,s.op); ART.op(this.nb,s.op);
+    this.ta.setAttribute('x',s.cx); ART.op(this.ta,s.two);
+  }
+});
+</script></body></html>

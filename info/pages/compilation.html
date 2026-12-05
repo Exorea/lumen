@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La compilation</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La compilation : 5 lignes de code traversent l'entonnoir (compilateur, 1 traduction)
+   ou la roue (interprète, 5 traductions à chaque passage). 30 instructions machine par passage.
+   Tout est fonction de l'état s et du temps t ; dernière étape interactive (mode, nombre de tours).
+   Temps : compilé 0,1 + 0,1×n s ; interprété 0,18×n s. */
+const CODE = ['i = i + 1', 'c = 2 × i', 's = s + c', 'm = s / i', 'afficher m'];
+const E = {};   // éléments SVG
+
+VM.run({
+  title: 'La compilation', level: 'Niveau 3',
+  base: {src:0, fun:0, exec:0, interp:0, tours:1, loop:0, formula:0, handles:0},
+  hint: '✋ choisis le mode, glisse le curseur',
+  formula: '<span><b style="color:var(--c2)">compilé</b>&nbsp;: 0,1 + <span id="fv1">10</span> × 0,1 = <span id="ft1">1,1</span>&nbsp;s</span><span>· <b style="color:var(--c3)">interprété</b>&nbsp;: <span id="fv2">10</span> × 0,18 = <span id="ft2">1,8</span>&nbsp;s</span>',
+  steps: [
+    {caption:'Cinq lignes de code source.', state:{src:1}, tween:1800, dur:4200},
+    {caption:'Traduire une fois, exécuter vite.', tag:'règle', state:{fun:1}, tween:2800, dur:5200},
+    {caption:'Les 30 instructions défilent : 0,2 s.', state:{exec:1}, tween:3200, dur:5200},
+    {caption:'Ici, chaque passage retraduit tout.', tag:'contre-exemple', state:{interp:1}, tween:1400, dur:6500},
+    {caption:'Dix tours : 50 traductions, 1,8 s.', tag:'exemple', state:{tours:10, loop:1}, tween:5200, dur:7000},
+    {caption:'À toi : compilé ou interprété ?', state:{formula:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const mono="'SF Mono',Menlo,Consolas,monospace";
+    // ----- code source -----
+    const C=c.layer('code');
+    E.panel=c.el(C,'rect',{x:60,y:70,width:310,height:222,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    E.slabel=c.el(C,'text',{x:78,y:97,'font-size':16,fill:col.muted,'letter-spacing':'1'});
+    E.slabel.textContent='code source';
+    E.hl=[]; E.lc=[];
+    for(let i=0;i<5;i++){
+      const cy=128+i*35;
+      E.hl.push(c.el(C,'rect',{x:72,y:cy-15,width:286,height:30,rx:6,fill:col.c1,opacity:0}));
+      const g=c.el(C,'g',{opacity:0});
+      const t=c.el(g,'text',{y:7,'font-size':21,'text-anchor':'middle',fill:col.c1,'font-family':mono});
+      t.textContent=CODE[i];
+      E.lc.push({g,cx:85+CODE[i].length*6.3,cy,xe:85+CODE[i].length*12.6+8});
+    }
+    // ----- machine : compilateur (entonnoir) ou interprète (roue) -----
+    const M=c.layer('machine');
+    E.funnel=c.el(M,'path',{d:'M445 85 L595 85 L532 218 L532 282 L488 282 L488 218 Z',fill:col.panel,stroke:col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    E.lcomp=c.el(M,'text',{x:510,y:66,'font-size':16,'text-anchor':'middle',fill:col.muted});
+    E.lcomp.textContent='compilateur';
+    E.wheel=c.el(M,'g',{opacity:0});
+    c.el(E.wheel,'circle',{cx:510,cy:183,r:52,fill:col.panel,stroke:col.c3,'stroke-width':3});
+    E.spokes=[];
+    for(let k=0;k<3;k++) E.spokes.push(c.el(E.wheel,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'}));
+    c.el(E.wheel,'circle',{cx:510,cy:183,r:7,fill:col.c3});
+    E.lint=c.el(M,'text',{x:510,y:66,'font-size':16,'text-anchor':'middle',fill:col.c3});
+    E.lint.textContent='interprète';
+    // ----- instructions machine (6 × 5 = 30) -----
+    const G=c.layer('chips');
+    E.chips=[]; E.ovl=[];
+    for(let i=0;i<30;i++){
+      const r=Math.floor(i/6), cc=i%6, x=80+cc*92, y=340+r*32;
+      const g=c.el(G,'g',{opacity:0});
+      const r1=c.el(g,'rect',{x:x,y:y,width:78,height:20,rx:4,fill:col.c2,'fill-opacity':0.12,stroke:col.c2,'stroke-width':1.5});
+      const r2=c.el(g,'rect',{x:x,y:y,width:78,height:20,rx:4,fill:col.ink,opacity:0});
+      E.chips.push({g,r1,x:x,y:y}); E.ovl.push(r2);
+    }
+    E.glabel=c.el(G,'text',{x:80,y:516,'font-size':16,fill:col.muted,opacity:0});
+    E.glabel.textContent='30 instructions machine';
+    E.note=c.el(G,'text',{x:620,y:516,'font-size':16,'text-anchor':'end',fill:col.muted,'opacity':0.7});
+    E.note.textContent="schéma, pas à l'échelle";
+    // ----- pastille de boucle -----
+    const Lp=c.layer('loop');
+    E.loopG=c.el(Lp,'g',{opacity:0});
+    c.el(E.loopG,'path',{d:'M140 300 A10 10 0 1 1 130 310',fill:'none',stroke:col.c1,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(E.loopG,'path',{d:'M130 301 L125 311 L135 310 Z',fill:col.c1});
+    E.ltxt=c.el(E.loopG,'text',{x:158,y:316,'font-size':18,'font-weight':700,fill:col.c1});
+    E.ltxt.textContent='× 1';
+    // ----- panneau droit -----
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    E.chronoG=c.el(P,'g',{});
+    c.el(E.chronoG,'text',{x:704,y:96,'font-size':16,fill:col.muted,'letter-spacing':'1'}).textContent='chrono';
+    E.time=c.el(E.chronoG,'text',{x:704,y:142,'font-size':40,'font-weight':700,fill:col.c4});
+    E.time.textContent='0,0\u00A0s';
+    c.el(E.chronoG,'rect',{x:704,y:158,width:232,height:8,rx:4,fill:col.line,opacity:0.5});
+    E.bar=c.el(E.chronoG,'rect',{x:704,y:158,width:0,height:8,rx:4,fill:col.c4});
+    // comparaison des deux modes (étape « dix tours »)
+    E.cmp=c.el(P,'g',{opacity:0});
+    c.el(E.cmp,'text',{x:704,y:118,'font-size':16,'font-weight':700,fill:col.c2}).textContent='compilé';
+    E.cv1=c.el(E.cmp,'text',{x:936,y:118,'font-size':18,'font-weight':700,'text-anchor':'end',fill:col.c2});
+    c.el(E.cmp,'rect',{x:704,y:126,width:232,height:8,rx:4,fill:col.line,opacity:0.5});
+    E.cb1=c.el(E.cmp,'rect',{x:704,y:126,width:0,height:8,rx:4,fill:col.c2});
+    c.el(E.cmp,'text',{x:704,y:160,'font-size':16,'font-weight':700,fill:col.c3}).textContent='interprété';
+    E.cv2=c.el(E.cmp,'text',{x:936,y:160,'font-size':18,'font-weight':700,'text-anchor':'end',fill:col.c3});
+    c.el(E.cmp,'rect',{x:704,y:168,width:232,height:8,rx:4,fill:col.line,opacity:0.5});
+    E.cb2=c.el(E.cmp,'rect',{x:704,y:168,width:0,height:8,rx:4,fill:col.c3});
+    c.el(P,'line',{x1:704,y1:186,x2:936,y2:186,stroke:col.line,'stroke-width':1.5});
+    E.val=[];
+    const LY=[226,274,322], names=['lignes','traductions','instructions'], fills=[col.c1,col.c2,col.c2];
+    for(let i=0;i<3;i++){
+      c.el(P,'text',{x:704,y:LY[i],'font-size':17,fill:col.muted}).textContent=names[i];
+      E.val.push(c.el(P,'text',{x:936,y:LY[i],'font-size':24,'font-weight':700,'text-anchor':'end',fill:fills[i]}));
+    }
+    E.gTours=c.el(P,'g',{opacity:0});
+    c.el(E.gTours,'text',{x:704,y:370,'font-size':17,fill:col.muted}).textContent='tours';
+    E.val.push(c.el(E.gTours,'text',{x:936,y:370,'font-size':24,'font-weight':700,'text-anchor':'end',fill:col.ink}));
+    // curseur du nombre de tours (1 à 20)
+    E.sl=c.el(P,'g',{opacity:0});
+    c.el(E.sl,'line',{x1:716,y1:406,x2:924,y2:406,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(E.sl,'text',{x:716,y:436,'font-size':16,'text-anchor':'middle',fill:col.muted}).textContent='1';
+    c.el(E.sl,'text',{x:924,y:436,'font-size':16,'text-anchor':'middle',fill:col.muted}).textContent='20';
+    E.knob=c.el(E.sl,'circle',{cy:406,r:11,fill:col.ink,stroke:col.bg,'stroke-width':3});
+    E.knob.style.cursor='grab';
+    c.drag(E.knob,p=>{ c.stop('tours'); c.state.tours=Math.round(c.clamp(1+(p.x-716)/208*19,1,20)); });
+    // boutons de mode
+    E.bt=c.el(P,'g',{opacity:0});
+    E.b1=c.el(E.bt,'rect',{x:704,y:448,width:110,height:38,rx:8,'stroke-width':2,fill:'none'});
+    E.b2=c.el(E.bt,'rect',{x:826,y:448,width:110,height:38,rx:8,'stroke-width':2,fill:'none'});
+    E.t1=c.el(E.bt,'text',{x:759,y:473,'font-size':16,'text-anchor':'middle',fill:col.muted}); E.t1.textContent='compilé';
+    E.t2=c.el(E.bt,'text',{x:881,y:473,'font-size':16,'text-anchor':'middle',fill:col.muted}); E.t2.textContent='interprété';
+    E.b1.style.cursor='pointer'; E.b2.style.cursor='pointer';
+    E.b1.addEventListener('click',()=>{ if(c.state.handles>0.5){ c.stop('interp'); c.state.interp=0; } });
+    E.b2.addEventListener('click',()=>{ if(c.state.handles>0.5){ c.stop('interp'); c.state.interp=1; } });
+    // valeurs vivantes de la formule
+    E.fv1=document.getElementById('fv1'); E.fv2=document.getElementById('fv2');
+    E.ft1=document.getElementById('ft1'); E.ft2=document.getElementById('ft2');
+  },
+  render(c,s,t){
+    const col=c.col, ease=c.ease;
+    const N=Math.max(1,Math.round(s.tours));
+    const ip=c.clamp(s.interp,0,1), comp=1-ip;
+    const src=c.clamp(s.src,0,1), fun=c.clamp(s.fun,0,1), ex=c.clamp(s.exec,0,1);
+    const loop=c.clamp(s.loop,0,1), hd=c.clamp(s.handles,0,1);
+
+    // ----- code source -----
+    const panelOp=1-0.55*fun*comp;
+    c.set(E.panel,{opacity:panelOp});
+    c.set(E.slabel,{opacity:panelOp});
+    const D=1.05, segI=Math.floor(t/D)%5, dI=t/D-Math.floor(t/D);   // ligne courante (interprété)
+    for(let i=0;i<5;i++){
+      const cy=128+i*35;
+      const app=c.clamp(src*7-i*1.2,0,1);
+      const sw=c.clamp((fun-i*0.06)/0.3,0,1)*(1-ip);
+      const e=ease(sw);
+      const X=E.lc[i].cx;
+      c.set(E.lc[i].g,{opacity:app*(1-sw),
+        transform:'translate('+(X+(510-X)*e)+' '+(cy+(105-cy)*e)+') scale('+(1-0.5*sw)+')'});
+      c.set(E.hl[i],{opacity:0.3*ip*(i===segI?1:0)});
+    }
+    // ----- machine -----
+    const fOp=comp*(0.35+0.65*fun);
+    c.set(E.funnel,{opacity:fOp});
+    c.set(E.lcomp,{opacity:fOp});
+    c.set(E.wheel,{opacity:ip});
+    c.set(E.lint,{opacity:ip});
+    const a=t*2.2;
+    for(let k=0;k<3;k++){
+      const th=a+k*Math.PI/3, dx=52*Math.cos(th), dy=52*Math.sin(th);
+      c.set(E.spokes[k],{x1:510-dx,y1:183-dy,x2:510+dx,y2:183+dy});
+    }
+    // ----- instructions machine -----
+    const progC=c.clamp((fun-0.55)/0.45,0,1);
+    const hC=ex*30-0.5, fadeC=c.clamp((1-ex)*5,0,1);
+    c.set(E.glabel,{opacity:Math.max(fun,ip)});
+    const gl=ip>0.5?'traduction jetée après chaque ligne':'30 instructions machine';
+    if(E.glabel.textContent!==gl) E.glabel.textContent=gl;
+    for(let i=0;i<30;i++){
+      const r=Math.floor(i/6), cc=i%6, sx=80+cc*92, sy=340+r*32;
+      // voie compilée : l'entonnoir déverse les 30 instructions, elles restent
+      const q=c.clamp(progC*40-i*1.3,0,1), e=ease(q);
+      const cxd=471+(sx-471)*e, cyd=286+(sy-286)*e, opC=q;
+      const fillC=0.12+0.78*c.clamp(ex*30-i,0,1)*comp;
+      const hiC=comp*c.clamp(1-Math.abs(i-hC),0,1)*fadeC;
+      // voie interprétée : la ligne surlignée produit ses 6 instructions, puis effacement
+      const act=(r===segI)?1:0;
+      const born=ease(c.clamp((dI-cc*0.02)/0.15,0,1));
+      const die=c.clamp((dI-0.78)/0.22,0,1);
+      const opI=act*(1-die)*c.clamp(born*4,0,1);
+      const qq=1-born, P0x=E.lc[r].xe, P0y=E.lc[r].cy-6, P1x=sx+39, P1y=sy+10;
+      const ixd=qq*qq*P0x+2*qq*born*510+born*born*P1x;
+      const iyd=qq*qq*P0y+2*qq*born*183+born*born*P1y+die*16;
+      const ph2=c.clamp((dI-0.25)/0.5,0,1)*6;
+      const hhI=act*c.clamp(1-Math.abs(cc+0.5-ph2),0,1)
+              *c.smooth(0.25,0.32,dI)*(1-c.smooth(0.68,0.75,dI));
+      const ch=E.chips[i];
+      c.set(ch.g,{opacity:c.clamp(opC*(1-ip)+opI*ip,0,1),
+        transform:'translate('+(c.lerp(cxd,ixd,ip)-ch.x)+' '+(c.lerp(cyd,iyd,ip)-ch.y)+')'});
+      c.set(ch.r1,{'fill-opacity':c.lerp(fillC,0.3+0.55*hhI,ip)});
+      c.set(E.ovl[i],{opacity:0.3*c.clamp(hiC*(1-ip)+hhI*ip,0,1)});
+    }
+    // ----- pastille de boucle -----
+    c.set(E.loopG,{opacity:loop});
+    E.ltxt.textContent='× '+N;
+    // ----- panneau droit -----
+    const chrono=comp*(fun*0.1+ex*0.1*N)+ip*ex*0.18*N;
+    const tc=0.1+0.1*N, ti=0.18*N, cmpOp=loop*(1-hd);
+    c.set(E.chronoG,{opacity:1-cmpOp});
+    E.time.textContent=VM.fmt(chrono,1)+'\u00A0s';
+    c.set(E.bar,{width:232*c.clamp(chrono/4,0,1)});
+    c.set(E.cmp,{opacity:cmpOp});
+    const mx=Math.max(tc,ti);
+    c.set(E.cb1,{width:232*tc/mx});
+    c.set(E.cb2,{width:232*ti/mx});
+    E.cv1.textContent=VM.fmt(tc,1)+'\u00A0s';
+    E.cv2.textContent=VM.fmt(ti,1)+'\u00A0s';
+    E.val[0].textContent=Math.round(src*5);
+    E.val[1].textContent=comp>=0.5?Math.round(fun):Math.round(5*N);
+    c.set(E.val[1],{fill:comp>=0.5?col.c2:col.c3});
+    E.val[2].textContent=Math.round(ex*30*N);
+    E.val[3].textContent=N;
+    c.set(E.gTours,{opacity:loop});
+    c.set(E.sl,{opacity:hd});
+    E.sl.style.pointerEvents=hd>0.5?'auto':'none';
+    c.set(E.knob,{cx:716+(N-1)/19*208});
+    c.set(E.bt,{opacity:hd});
+    E.bt.style.pointerEvents=hd>0.5?'auto':'none';
+    const cm=comp>=0.5;
+    c.set(E.b1,{fill:cm?col.c2:'none',stroke:cm?col.c2:col.line});
+    c.set(E.t1,{fill:cm?col.bg:col.muted});
+    c.set(E.b2,{fill:cm?'none':col.c3,stroke:cm?col.line:col.c3});
+    c.set(E.t2,{fill:cm?col.muted:col.bg});
+    if(E.fv1){ E.fv1.textContent=N; E.fv2.textContent=N; E.ft1.textContent=VM.fmt(tc,1); E.ft2.textContent=VM.fmt(ti,1); }
+  },
+});
+</script></body></html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Fonctions carré et inverse</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Fonctions carré et inverse (2nde) — repère, tracé point par point de x ↦ x² puis de
+   x ↦ 1/x, symétries (axe (Oy) et origine), point déplaçable sur l'axe des x en direct. */
+const O={x:340,y:400}, U=62;                 // origine et unité du repère (px)
+const PLOT={x0:60,y0:60,x1:620,y1:500};       // zone de tracé
+const XMAX=2.3;                               // demi-largeur tracée de la parabole
+const X=v=>O.x+U*v, Y=v=>O.y-U*v;
+const fr=v=>(v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
+let E={};
+
+function paraPath(p){ // parabole tracée de -XMAX jusqu'à -XMAX+2*XMAX*p
+  let d=''; const N=90, xe=-XMAX+2*XMAX*p;
+  for(let i=0;i<=N;i++){ const q=i/N, x=-XMAX+2*XMAX*q;
+    if(x>xe+1e-9) break;
+    d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(x*x).toFixed(1); }
+  return d;
+}
+function hypPath(sgn,p){ // branche sgn=±1, de |x|=0,3 à 4,5 (échantillonnage logarithmique)
+  let d=''; const N=80, a=0.3, b=4.5;
+  for(let i=0;i<=N;i++){ const q=i/N; if(q>p+1e-9) break;
+    const x=sgn*a*Math.pow(b/a,q);
+    d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(1/x).toFixed(1); }
+  return d;
+}
+
+VM.run({
+  split:670,   // téléphone : abscisse où commence le panneau de droite
+  title:'Fonctions carré et inverse', level:'2nde', hint:'✋ glisse le point sur l’axe',
+  formula:`<span style="color:var(--c1)">f(x) = x²</span><span class="eq">et</span><span style="color:var(--c2)">g(x) = ${VM.frac('1','x','var(--c2)')}</span><span class="eq">·</span><span class="mono" style="color:var(--accent)">x = <span id="fX">…</span></span><span class="mono" style="color:var(--c1)">x² = <span id="fX2">…</span></span><span class="mono" style="color:var(--c2)"><span id="fInv">1/x = …</span></span>`,
+  base:{axes:0,grad:0,para:0,pt:0,im1:0,im2:0,lbl1:0,sym:0,hyp:0,symO:0,asym:0,formula:0,handles:0,x:-XMAX},
+  steps:[
+    {caption:'Un repère, deux axes gradués.',      state:{axes:1,grad:1}},
+    {caption:'x ↦ x², tracé point par point.',     state:{para:1,pt:1,im1:1,x:XMAX}, tween:4200, dur:6500},
+    {caption:'Parabole tournée vers le haut.',     state:{lbl1:1}},
+    {caption:'f(−x) = f(x) : symétrie d’axe (Oy).', state:{sym:1,x:1.6}, dur:5200},
+    {caption:'x ↦ 1/x : traçons l’hyperbole.',     state:{hyp:1,sym:0,im1:0,im2:1,x:2.2}, tween:4200, dur:6500},
+    {caption:'Deux branches, symétrie centrale.',  state:{symO:1,x:-1.5}, dur:5200},
+    {caption:'Non définie en 0.',                  state:{asym:1}, dur:3800},
+    {caption:'À toi : glisse le point.',           state:{handles:1,formula:1,im1:1,x:1.4}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const clip=el(c.svg,'clipPath',{id:'plotclip'});
+    el(clip,'rect',{x:PLOT.x0,y:PLOT.y0,width:PLOT.x1-PLOT.x0,height:PLOT.y1-PLOT.y0});
+    // --- grille et axes ---
+    const Lg=layer('grid'), La=layer('axes');
+    E.grid=[];
+    for(let k=-4;k<=4;k++) E.grid.push(el(Lg,'line',{class:'nss',x1:X(k),y1:PLOT.y0,x2:X(k),y2:PLOT.y1,stroke:col.line,'stroke-width':1}));
+    for(let k=-1;k<=5;k++) E.grid.push(el(Lg,'line',{class:'nss',x1:PLOT.x0,y1:Y(k),x2:PLOT.x1,y2:Y(k),stroke:col.line,'stroke-width':1}));
+    E.axX=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.axY=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.yHl=el(La,'line',{class:'nss',x1:O.x,y1:PLOT.y0,x2:O.x,y2:PLOT.y1,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    E.arrX=el(La,'polygon',{fill:col.ink}); E.arrY=el(La,'polygon',{fill:col.ink});
+    E.ticks=[]; E.tkLbl=[];
+    for(let k=-4;k<=4;k++){ const x=X(k);
+      E.ticks.push(el(La,'line',{class:'nss',x1:x,y1:O.y-6,x2:x,y2:O.y+6,stroke:col.muted,'stroke-width':1.6}));
+      if(k!==0){ const t=el(La,'text',{x:x,y:O.y+22,'text-anchor':'middle','font-size':12.5,fill:col.muted}); t.textContent=k; E.tkLbl.push(t); } }
+    for(let k=-1;k<=5;k++){ const y=Y(k);
+      E.ticks.push(el(La,'line',{class:'nss',x1:O.x-6,y1:y,x2:O.x+6,y2:y,stroke:col.muted,'stroke-width':1.6}));
+      if(k!==0){ const t=el(La,'text',{x:O.x-10,y:y+4.5,'text-anchor':'end','font-size':12.5,fill:col.muted}); t.textContent=k; E.tkLbl.push(t); } }
+    const o=el(La,'text',{x:O.x-10,y:O.y+22,'text-anchor':'end','font-size':13,fill:col.muted}); o.textContent='O'; E.tkLbl.push(o);
+    const lx=el(La,'text',{x:PLOT.x1+12,y:O.y+6,'font-size':16,fill:col.muted,'font-style':'italic'}); lx.textContent='x'; E.tkLbl.push(lx);
+    const ly=el(La,'text',{x:O.x+10,y:PLOT.y0+4,'font-size':16,fill:col.muted,'font-style':'italic'}); ly.textContent='y'; E.tkLbl.push(ly);
+    // --- courbes (limitées à la zone de tracé) ---
+    const Lc=el(layer('curves'),'g',{'clip-path':'url(#plotclip)'});
+    E.para=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.hypR=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    E.hypL=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    // --- étiquettes des courbes ---
+    const Ll=layer('labels');
+    E.lbl1G=el(Ll,'g',{opacity:0});
+    const p1=el(E.lbl1G,'text',{x:X(XMAX)+10,y:Y(XMAX*XMAX)+6,'font-size':20,'font-weight':600,fill:col.c1}); p1.textContent='f(x) = x²';
+    E.hypLbl=el(Ll,'text',{x:376,y:252,'font-size':20,'font-weight':600,fill:col.c2,opacity:0}); E.hypLbl.textContent='g(x) = 1/x';
+    // --- symétrie verticale (parabole) ---
+    const Lm=layer('marks');
+    E.symG=el(Lm,'g',{opacity:0});
+    E.symV=[el(E.symG,'line',{class:'nss',stroke:col.c1,'stroke-width':2,'stroke-dasharray':'5 5'}),
+            el(E.symG,'line',{class:'nss',stroke:col.c1,'stroke-width':2,'stroke-dasharray':'5 5'})];
+    E.symH=el(E.symG,'line',{class:'nss',stroke:col.c1,'stroke-width':2,'stroke-dasharray':'5 5'});
+    E.symD=[el(E.symG,'circle',{r:5.5,fill:col.c1}), el(E.symG,'circle',{r:5.5,fill:col.c1})];
+    const st=el(E.symG,'text',{'text-anchor':'middle','font-size':17,'font-weight':600,fill:col.c1}); st.textContent='f(−x) = f(x)'; E.symT=st;
+    // --- symétrie centrale (hyperbole) ---
+    E.symOG=el(Lm,'g',{opacity:0});
+    E.symOL=el(E.symOG,'line',{class:'nss',stroke:col.c2,'stroke-width':2,'stroke-dasharray':'5 5'});
+    E.symOD=[el(E.symOG,'circle',{r:5.5,fill:col.c2}), el(E.symOG,'circle',{r:5.5,fill:col.c2})];
+    E.symOC=el(E.symOG,'circle',{r:5,fill:col.acc});
+    const st2=el(E.symOG,'text',{'font-size':17,'font-weight':600,fill:col.c2}); st2.textContent='g(−x) = −g(x)'; E.symOT=st2;
+    // --- asymptotes / valeur interdite ---
+    E.asymG=el(Lm,'g',{opacity:0});
+    el(E.asymG,'line',{class:'nss',x1:O.x,y1:PLOT.y0,x2:O.x,y2:PLOT.y1,stroke:col.c2,'stroke-width':2.5,'stroke-dasharray':'7 6'});
+    el(E.asymG,'line',{class:'nss',x1:PLOT.x0,y1:O.y,x2:PLOT.x1,y2:O.y,stroke:col.c2,'stroke-width':2.5,'stroke-dasharray':'7 6'});
+    const at=el(E.asymG,'text',{x:O.x+10,y:PLOT.y0+20,'font-size':15,fill:col.c2}); at.textContent='x ≠ 0';
+    // --- point déplaçable et images ---
+    const Lp=layer('points');
+    E.im1G=el(Lp,'g',{opacity:0});
+    E.im1L=el(E.im1G,'line',{class:'nss',stroke:col.c1,'stroke-width':2,'stroke-dasharray':'5 5'});
+    E.im1D=el(E.im1G,'circle',{r:6,fill:col.c1});
+    E.im2G=el(Lp,'g',{opacity:0});
+    E.im2L=el(E.im2G,'line',{class:'nss',stroke:col.c2,'stroke-width':2,'stroke-dasharray':'5 5'});
+    E.im2D=el(E.im2G,'circle',{r:6,fill:col.c2});
+    E.ptG=el(Lp,'g',{opacity:0});
+    E.ptDot=el(E.ptG,'circle',{r:6.5,fill:col.acc});
+    E.halo=el(E.ptG,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    c.drag(E.halo,p=>{ c.state.x=Math.round(c.clamp((p.x-O.x)/U,-XMAX,XMAX)*10)/10; /* accroché au dixième : x² exact */ },()=>{ c.stop('x'); });
+    // --- panneau de valeurs ---
+    const Lb=layer('panel');
+    E.panelG=el(Lb,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:96,width:280,height:300,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const ti=el(E.panelG,'text',{x:820,y:134,'text-anchor':'middle','font-size':15,fill:col.muted}); ti.textContent='Valeurs en direct';
+    const mkRow=(y,label,cc)=>{
+      const l=el(E.panelG,'text',{x:704,y:y,'font-size':23,'font-weight':700,fill:col[cc]}); l.textContent=label;
+      return el(E.panelG,'text',{x:936,y:y,'text-anchor':'end','font-size':22,class:'mono',fill:col[cc]});
+    };
+    E.vX=mkRow(184,'x','acc');
+    E.vX2=mkRow(234,'x²','c1');
+    E.vInv=mkRow(284,'1/x','c2');
+    el(E.panelG,'line',{x1:704,y1:209,x2:936,y2:209,stroke:col.line,'stroke-width':1});
+    el(E.panelG,'line',{x1:704,y1:259,x2:936,y2:259,stroke:col.line,'stroke-width':1});
+    el(E.panelG,'line',{x1:704,y1:308,x2:936,y2:308,stroke:col.line,'stroke-width':1.5});
+    const nt=el(E.panelG,'text',{x:820,y:342,'text-anchor':'middle','font-size':14.5,fill:col.muted}); nt.textContent='f(−x) = f(x) ; g(−x) = −g(x)';
+    E.fX=document.getElementById('fX'); E.fX2=document.getElementById('fX2'); E.fInv=document.getElementById('fInv');
+  },
+  render(c,s,t){
+    const {set,line,clamp,col}=c;
+    const x=clamp(s.x,-XMAX,XMAX);
+    // repère
+    line(E.axX,{x:PLOT.x0,y:O.y},{x:PLOT.x1,y:O.y}); set(E.axX,{opacity:s.axes});
+    line(E.axY,{x:O.x,y:PLOT.y1},{x:O.x,y:PLOT.y0}); set(E.axY,{opacity:s.axes});
+    set(E.arrX,{points:`${PLOT.x1-11},${O.y-5} ${PLOT.x1+9},${O.y} ${PLOT.x1-11},${O.y+5}`,opacity:s.axes});
+    set(E.arrY,{points:`${O.x-5},${PLOT.y0+11} ${O.x},${PLOT.y0-9} ${O.x+5},${PLOT.y0+11}`,opacity:s.axes});
+    set(E.yHl,{opacity:s.sym*.9});
+    E.grid.forEach(g=>set(g,{opacity:.22*s.grad}));
+    E.ticks.forEach(tk=>set(tk,{opacity:s.grad}));
+    E.tkLbl.forEach(t=>set(t,{opacity:s.grad}));
+    // courbes
+    set(E.para,{d:paraPath(s.para),opacity:Math.min(1,s.para*1.15)});
+    set(E.hypR,{d:hypPath(1,s.hyp),opacity:s.hyp});
+    set(E.hypL,{d:hypPath(-1,s.hyp),opacity:s.hyp});
+    set(E.hypLbl,{opacity:s.hyp});
+    set(E.lbl1G,{opacity:s.lbl1});
+    // symétrie verticale : points (a, a²) et (−a, a²)
+    const a=Math.abs(x), ya=Y(a*a);
+    line(E.symV[0],{x:X(a),y:O.y},{x:X(a),y:ya}); line(E.symV[1],{x:X(-a),y:O.y},{x:X(-a),y:ya});
+    line(E.symH,{x:X(-a),y:ya},{x:X(a),y:ya});
+    set(E.symD[0],{cx:X(a),cy:ya}); set(E.symD[1],{cx:X(-a),cy:ya});
+    set(E.symT,{x:O.x,y:ya-14});
+    set(E.symG,{opacity:s.sym});
+    // symétrie centrale : points (a, 1/a) et (−a, −1/a)
+    /* points (a ; 1/a) et (−a ; −1/a) montrés seulement s'ils tiennent dans le cadre (jamais rabattus hors de la courbe) */
+    const inPlot=v=>v>=PLOT.y0+4&&v<=PLOT.y1-4;
+    const okA=a>=0.2&&inPlot(Y(1/a))&&inPlot(Y(-1/a)), ia=a>=0.2?1/a:0;
+    const yq=Y(ia), ymq=Y(-ia);
+    line(E.symOL,{x:X(-a),y:ymq},{x:X(a),y:yq});
+    set(E.symOD[0],{cx:X(a),cy:yq}); set(E.symOD[1],{cx:X(-a),cy:ymq});
+    set(E.symOC,{cx:O.x,cy:O.y});
+    set(E.symOT,{x:X(a)+16,y:O.y-12});
+    set(E.symOG,{opacity:s.symO*(okA?1:0)});
+    // asymptotes
+    set(E.asymG,{opacity:s.asym});
+    // point sur l'axe et ses images
+    const px=X(x);
+    set(E.ptG,{opacity:s.pt});
+    set(E.ptDot,{cx:px,cy:O.y});
+    set(E.halo,{cx:px,cy:O.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    set(E.im1G,{opacity:s.im1});
+    line(E.im1L,{x:px,y:O.y},{x:px,y:Y(x*x)}); set(E.im1D,{cx:px,cy:Y(x*x)});
+    const def=Math.abs(x)>1e-9, inv=def?1/x:0, yv=Y(inv);
+    const okInv=def&&yv>=PLOT.y0+4&&yv<=PLOT.y1-4;   /* image hors cadre : on ne dessine pas de point faux */
+    set(E.im2G,{opacity:s.im2*(okInv?1:0)});
+    line(E.im2L,{x:px,y:O.y},{x:px,y:yv}); set(E.im2D,{cx:px,cy:yv});
+    // panneau et formule : valeurs en direct
+    set(E.panelG,{opacity:s.pt,transform:`translate(${(1-s.pt)*30},0)`});
+    E.vX.textContent=fr(x);
+    E.vX2.textContent=fr(x*x);
+    /* 1/x : « = » si la valeur tombe juste au centième, sinon « ≈ » ; non définie seulement en 0 */
+    const invT=!def?'non définie':(Math.abs(inv*100-Math.round(inv*100))<1e-7?'':'≈ ')+fr(inv);
+    E.vInv.textContent=invT;
+    if(E.fX){ E.fX.textContent=fr(x); E.fX2.textContent=fr(x*x); E.fInv.textContent='1/x '+(!def?'non définie':(invT.startsWith('≈')?invT:'= '+invT)); }
+  }
+});
+</script>
+</body>
+</html>

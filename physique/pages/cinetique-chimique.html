@@ -1,0 +1,143 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Cinétique chimique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Cinétique chimique (Tle spé) — réaction d'ordre 1 : [A](t) = [A]₀·e^(−kt), v = −d[A]/dt = k·[A], t₁/₂ = ln 2 / k.
+   Données : [A]₀ = 0,80 mol·L⁻¹, t₁/₂ = 120 s donc k = ln 2/120 = 5,8×10⁻³ s⁻¹, v₀ = k·[A]₀ = 4,6×10⁻³ mol·L⁻¹·s⁻¹.
+   Avec catalyseur : même [A]₀, courbe plus raide, t₁/₂ = 40 s (k' = ln 2/40).
+   v est la pente de la TANGENTE à la courbe (pas de la corde) ; elle est maximale à t = 0.
+   Dernière étape : on glisse le point sur la courbe, t ∈ [0 ; 600] s, [A](t), la tangente et v(t) suivent en direct. */
+const A0=0.80, TH=120, K=Math.LN2/TH, KC=Math.LN2/40, TMAX=600, DT=100;   // DT = demi-longueur du segment de tangente (s)
+const L=110, R=624, T=80, B=446, AMAX=0.9;                       // cadre du graphe [A] = f(t)
+const X=t=>L+(R-L)*t/TMAX, Y=a=>B-(a/AMAX)*(B-T);
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const supN=n=>String(n).split('').map(ch=>SUP[ch]||ch).join('');
+const sci=x=>{ if(!(x>0)) return '0'; let e=Math.floor(Math.log10(x)), m=x/Math.pow(10,e); if(m>=9.95){m/=10;e++;} return VM.fmt(m,1)+'×10'+supN(e); };
+// segment de la tangente au point de paramètre tau, limité à tau±DT et rogné au cadre [L,R]×[T,B] (Liang–Barsky)
+const tanSeg=(tau,A)=>{ const C={x:X(tau),y:Y(A)}, D={x:(R-L)/TMAX, y:(B-T)/AMAX*K*A};
+  let t0=-DT, t1=DT;
+  const p=[-D.x,D.x,-D.y,D.y], q=[C.x-L, R-C.x, C.y-T, B-C.y];
+  for(let i=0;i<4;i++){ if(Math.abs(p[i])<1e-9){ if(q[i]<0) return null; } else { const r=q[i]/p[i];
+    if(p[i]<0){ if(r>t1) return null; if(r>t0) t0=r; } else { if(r<t0) return null; if(r<t1) t1=r; } } }
+  return [{x:C.x+t0*D.x, y:C.y+t0*D.y},{x:C.x+t1*D.x, y:C.y+t1*D.y},D]; };
+const curveD=k=>{ let d=''; for(let i=0;i<=80;i++){ const t=TMAX*i/80; d+=(i?'L':'M')+X(t).toFixed(1)+' '+Y(A0*Math.exp(-k*t)).toFixed(1); } return d; };
+
+VM.run({
+  title:'Cinétique chimique', level:'Tle spé',
+  base:{curve:0, tan:0, tau:0, vlab:0, half:0, cat:0, cHalf:0, tcur:300, handles:0, formula:0},
+  hint:'✋ glisse le point sur la courbe',
+  formula:
+    '<span><span style="color:var(--c1)">v = −</span>'+VM.frac('d[A]','dt','var(--c1)')+'</span>'+
+    '<span><span class="eq">· </span><span><span style="color:var(--c4)">[A](t) = [A]</span><sub>0</sub><span style="color:var(--c4)">·e</span><sup>−kt</sup></span></span>',
+  steps:[
+    {caption:'Au départ, [A]₀ = 0,80\u00A0mol·L⁻¹.', state:{curve:1}, dur:4200},
+    {caption:'La tangente à l’origine donne v₀.', state:{tan:1, vlab:1, formula:1}, tween:1400, dur:4800},
+    {caption:'La pente diminue avec le temps.', state:{tau:400}, tween:2600, dur:4600},
+    {caption:'Demi-réaction : [A] = 0,40\u00A0mol·L⁻¹.', state:{half:1, tau:120}, tween:1800, dur:5200},
+    {caption:'Avec catalyseur : demi-réaction à 40\u00A0s.', state:{cat:1, cHalf:1, tan:0}, dur:5200},
+    {caption:'À toi de déplacer le curseur.', state:{handles:1, tcur:300, tan:1}, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ln=c.col.line, ink=c.col.ink;
+    const halo={stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'};
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    // libellé avec indice « 1/2 » : t + tspan d'indice (on ne réécrit jamais le textContent du parent ensuite)
+    const txtHalf=(p,x,y,pre,suf,f,size,anchor,w)=>{ const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'start'}); if(w)e.setAttribute('font-weight',700);
+      const a=c.el(e,'tspan',{}); a.textContent=pre+'t';
+      const b=c.el(e,'tspan',{dy:(size*0.32).toFixed(1),'font-size':Math.round(size*0.68)}); b.textContent='1/2';
+      const d=c.el(e,'tspan',{dy:(-size*0.32).toFixed(1)}); d.textContent=suf; return e; };
+    // ---------- cadre du graphe [A] = f(t) ----------
+    const G=c.layer('graph');
+    for(let k=1;k<=6;k++){ const x=X(k*100);
+      if(k<6) c.el(G,'line',{x1:x,y1:T,x2:x,y2:B,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(G,x,B+20,k*100+'',mut,16); }
+    [0.2,0.4,0.6,0.8].forEach(a=>{ c.el(G,'line',{x1:L,y1:Y(a),x2:R,y2:Y(a),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(G,L-10,Y(a)+5,VM.fmt(a,2),ink,16,'end'); });
+    txt(G,L-10,B+5,'0',mut,16,'end');
+    c.el(G,'line',{x1:L,y1:B,x2:R+12,y2:B,stroke:ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(G,'path',{d:'M'+(R+12)+' '+B+' l-12 -6 v12 Z',fill:ink});
+    c.el(G,'line',{x1:L,y1:B,x2:L,y2:T-12,stroke:ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(G,'path',{d:'M'+L+' '+(T-12)+' l-6 12 h12 Z',fill:ink});
+    txt(G,(L+R)/2,B+44,'t (s)',mut,16);
+    const yt=txt(G,54,(T+B)/2,'[A] (mol·L⁻¹)',mut,16); c.set(yt,{transform:'rotate(-90 54 '+((T+B)/2)+')'});
+    // ---------- courbes (catalyseur dessous, sans catalyseur dessus) ----------
+    const C1=c.layer('curves');
+    this.curveCat=c.el(C1,'path',{d:curveD(KC),fill:'none',stroke:c.col.c2,'stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.curve=c.el(C1,'path',{d:curveD(K),fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.lenC=this.curveCat.getTotalLength(); this.len=this.curve.getTotalLength();
+    // point initial [A]₀
+    const I=c.layer('init');
+    this.dot0=c.el(I,'circle',{cx:L,cy:Y(A0),r:6,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2.5});
+    this.lab0=txt(I,L+12,Y(A0)-14,'[A]₀ = 0,80\u00A0mol·L⁻¹',c.col.c4,16,'start',700); c.set(this.lab0,halo);
+    // ---------- tangente (couleur v) : un segment de part et d'autre du point, étiquette « tangente » dessus ----------
+    const TG=c.layer('tangent');
+    this.tanLine=c.el(TG,'line',{stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    this.tanLab=txt(TG,0,0,'tangente',c.col.c1,16,'middle',700); c.set(this.tanLab,halo);
+    this.dot=c.el(TG,'circle',{r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5});
+    this.vline=c.el(TG,'line',{stroke:mut,'stroke-width':2,'stroke-dasharray':'5 6'});
+    this.hit=c.el(TG,'circle',{r:22,fill:'#fff','fill-opacity':0});
+    c.drag(this.hit,p=>{ c.stop('tcur'); c.state.tcur=c.clamp((p.x-L)/(R-L)*TMAX,0,TMAX); });
+    // ---------- repères t₁/₂ (sans puis avec catalyseur) ----------
+    const H=c.layer('half');
+    this.hH=c.el(H,'line',{x1:L,y1:Y(0.4),x2:X(TH),y2:Y(0.4),stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'7 6'});
+    this.hV=c.el(H,'line',{x1:X(TH),y1:Y(0.4),x2:X(TH),y2:B,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'7 6'});
+    this.hDot=c.el(H,'circle',{cx:X(TH),cy:Y(0.4),r:6.5,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5});
+    this.hLab=txtHalf(H,X(TH)+8,B+40,'',' = 120\u00A0s',c.col.c3,16,'start',700);
+    const CH=c.layer('cathalf');
+    this.cV=c.el(CH,'line',{x1:X(40),y1:Y(0.4),x2:X(40),y2:B,stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'7 6'});
+    this.cDot=c.el(CH,'circle',{cx:X(40),cy:Y(0.4),r:5,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    this.cLab=txtHalf(CH,X(40)-8,B+40,'',' = 40\u00A0s',c.col.c3,16,'end',700);
+    // ---------- panneau droit (x 680–960) : chaque libellé n'apparaît qu'avec sa valeur ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:44,width:280,height:456,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,700,76,'Suivi de la réaction',mut,16,'start');
+    c.el(P,'line',{x1:700,y1:94,x2:940,y2:94,stroke:ln,'stroke-width':1.5});
+    this.labV=txt(P,700,124,'vitesse de disparition v',mut,16,'start');
+    this.pv=txt(P,700,154,'',c.col.c1,25,'start',700);
+    this.pvu=txt(P,700,178,'mol·L⁻¹·s⁻¹',c.col.c1,16,'start');
+    this.labHalf=txt(P,700,218,'temps de demi-réaction',mut,16,'start');
+    this.pHalf=txtHalf(P,700,248,'',' = 120\u00A0s',c.col.c3,25,'start',700);
+    this.pCat=txtHalf(P,700,276,'catalyseur : ',' = 40\u00A0s',c.col.c3,16,'start');
+    this.labA=txt(P,700,316,'[A] à ce temps',mut,16,'start');
+    this.pA=txt(P,700,346,'',c.col.c4,25,'start',700);
+    this.labT=txt(P,700,390,'temps choisi',mut,16,'start');
+    this.pT=txt(P,700,422,'',ink,27,'start',700);
+    this.pK=txt(P,700,462,'k = 5,8×10⁻³\u00A0s⁻¹',mut,16,'start');
+  },
+  render(c,s,t){
+    const tau=c.lerp(s.tau,s.tcur,s.handles);          // temps du point de tangence (curseur en dernière étape)
+    const A=A0*Math.exp(-K*tau), v=K*A;                // ordre 1 : v = k·[A]
+    // courbes tracées progressivement depuis l'origine
+    c.set(this.curve,{'stroke-dasharray':(s.curve*this.len).toFixed(1)+' '+(this.len+10).toFixed(1)});
+    c.set(this.curveCat,{'stroke-dasharray':(s.cat*this.lenC).toFixed(1)+' '+(this.lenC+10).toFixed(1)});
+    c.set(this.dot0,{opacity:s.curve}); c.set(this.lab0,{opacity:s.curve});
+    // tangente vraie en (tau, [A](tau)) : segment de tau−DT à tau+DT, rogné au cadre ; étiquette « tangente » le long du segment
+    const seg=tanSeg(tau,A);
+    if(seg){ c.line(this.tanLine,seg[0],seg[1]);
+      const mid={x:(seg[0].x+seg[1].x)/2, y:(seg[0].y+seg[1].y)/2};
+      const dl=Math.hypot(seg[2].x,seg[2].y)||1, ux=seg[2].x/dl, uy=seg[2].y/dl;
+      const ang=Math.atan2(uy,ux)*180/Math.PI;
+      const down=mid.y<=B-48;                          // la courbe est au-dessus de la tangente : on pose l'étiquette dessous, sinon dessus
+      const nx=down?-uy:uy, ny=down?ux:-ux;
+      const lx=mid.x+nx*26, ly=mid.y+ny*26;
+      c.set(this.tanLab,{x:lx.toFixed(1), y:ly.toFixed(1), transform:'rotate('+ang.toFixed(1)+' '+lx.toFixed(1)+' '+ly.toFixed(1)+')'});
+    }
+    c.set(this.tanLine,{opacity:s.tan});
+    c.set(this.tanLab,{opacity:s.tan});
+    c.set(this.dot,{cx:X(tau),cy:Y(A),opacity:s.tan});
+    c.set(this.hit,{cx:X(tau),cy:Y(A)});
+    this.hit.style.pointerEvents=s.handles>0.5?'auto':'none';
+    c.line(this.vline,{x:X(tau),y:Y(A)},{x:X(tau),y:B}); c.set(this.vline,{opacity:s.handles});
+    // repères t₁/₂
+    c.set(this.hH,{opacity:s.half}); c.set(this.hV,{opacity:s.half}); c.set(this.hDot,{opacity:s.half}); c.set(this.hLab,{opacity:s.half});
+    c.set(this.cV,{opacity:s.cHalf}); c.set(this.cDot,{opacity:s.cHalf}); c.set(this.cLab,{opacity:s.cHalf});
+    // panneau : libellés et valeurs apparaissent ensemble ; v = k·[A] et [A] affichés cohérents
+    this.pv.textContent='v = '+sci(v);
+    c.set(this.labV,{opacity:s.vlab}); c.set(this.pv,{opacity:s.vlab}); c.set(this.pvu,{opacity:s.vlab});
+    c.set(this.labHalf,{opacity:s.half}); c.set(this.pHalf,{opacity:s.half}); c.set(this.pCat,{opacity:s.cHalf});
+    this.pA.textContent='[A] = '+VM.fmt(A,2)+'\u00A0mol·L⁻¹'; c.set(this.labA,{opacity:s.curve}); c.set(this.pA,{opacity:s.curve});
+    this.pT.textContent='t = '+VM.fmt(tau,0)+'\u00A0s'; c.set(this.labT,{opacity:s.handles}); c.set(this.pT,{opacity:s.handles});
+    c.set(this.pK,{opacity:s.formula});
+  },
+});
+</script></body></html>

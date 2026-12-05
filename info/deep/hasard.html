@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le hasard · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top">
+<div class="lt-in">
+<nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le hasard</b></nav>
+<span class="lt-acts"><a href="../pages/hasard.html">▶ Animation</a><span class="lvl">Niveau 4</span></span>
+</div>
+</header>
+<article class="deep">
+<h1>Le hasard</h1>
+<p class="lede">Ton ordinateur ne lance jamais de dé : il calcule. Et pourtant, il produit des suites de nombres qui semblent tirées au hasard, utiles pour simuler la pluie, les files d'attente ou les jeux vidéo. Comment un calcul rigoureux peut-il imiter le hasard ? C'est toute l'astuce que cette page explore.</p>
+
+<h2>L'idée</h2>
+<p>Un ordinateur utilise un <b>générateur pseudo-aléatoire</b>. « Pseudo » signifie « faux » : les nombres sont calculés par une formule parfaitement rigoureuse, donc rien n'est vraiment imprévisible. Mais la formule est conçue pour que la suite soit très difficile à deviner sans connaître le <b>germe</b>, le nombre de départ. Le germe est souvent pris dans l'horloge de la machine, à la milliseconde près. Une méthode célèbre, la méthode des carrés milieux de John von Neumann (années 1940), part d'un germe, l'élève au carré, puis garde les chiffres du milieu pour fabriquer le nombre suivant.</p>
+<div class="formula">n<sub>suivant</sub> = une formule fixe appliquée à n<sub>précédent</sub><br>
+même germe ⟹ même suite de nombres, à chaque fois</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Pour estimer π, on jette des points au hasard dans un carré de côté 1, dans le coin duquel se loge un quart de disque de rayon 1. Le quart de disque occupe une proportion π/4 ≈ 0,785 du carré : en comptant les points tombés dans le disque, on retrouve π.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Carré de côté 1 avec quart de disque, points dedans et dehors">
+  <rect x="80" y="30" width="240" height="240" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <path d="M 80 270 L 320 270 A 240 240 0 0 0 80 30 Z" fill="#ffd166" opacity="0.35"/>
+  <path d="M 320 270 A 240 240 0 0 0 80 30" fill="none" stroke="#ffd166" stroke-width="2"/>
+  <circle cx="150" cy="200" r="5" fill="#4fd1c5"/>
+  <circle cx="200" cy="250" r="5" fill="#4fd1c5"/>
+  <circle cx="110" cy="100" r="5" fill="#4fd1c5"/>
+  <circle cx="250" cy="150" r="5" fill="#4fd1c5"/>
+  <circle cx="300" cy="240" r="5" fill="#4fd1c5"/>
+  <circle cx="300" cy="80" r="5" fill="#ff7a59"/>
+  <circle cx="310" cy="60" r="5" fill="#ff7a59"/>
+  <text x="360" y="70" font-size="15" fill="#4fd1c5">● points dans le disque</text>
+  <text x="360" y="100" font-size="15" fill="#ff7a59">● points dehors</text>
+  <text x="360" y="140" font-size="15" fill="#8a95b3">proportion ≈ π/4 ≈ 0,785</text>
+  <text x="360" y="170" font-size="15" fill="#8a95b3">donc π ≈ 4 × proportion</text>
+  <text x="80" y="290" font-size="13" fill="#8a95b3">carré de côté 1</text>
+</svg>
+<figcaption>Des points tombent au hasard dans le carré. Ceux du quart de disque (zone jaune) comptent pour π : la proportion de points dedans vaut environ π/4.</figcaption>
+</figure>
+<ol>
+  <li>Le générateur produit deux nombres entre 0 et 1 : les coordonnées (x, y) du point.</li>
+  <li>On teste si x<sup>2</sup> + y<sup>2</sup> ≤ 1 : le point est alors dans le quart de disque.</li>
+  <li>On recommence avec beaucoup de points, en comptant les « dedans ».</li>
+  <li>π ≈ 4 × (points dedans)/(points totaux), car le quart de disque remplit π/4 du carré.</li>
+</ol>
+<div class="note good"><b>Exemple.</b> Avec 100 points, 78 tombent dans le quart de disque : π ≈ 4 × 78/100 = 3,12. Avec 10 000 points, on obtient souvent 3,14… L'estimation s'améliore, mais n'est jamais exactement π.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Pseudo-aléatoire, c'est du hasard. » Non.</b> Un générateur pseudo-aléatoire est déterministe : avec le même germe, il rend exactement la même suite. C'est même une qualité pour reproduire une simulation.</div>
+<div class="note pitfall"><b>« Plus de points, meilleure estimation, toujours. »</b> La précision progresse en 1/√n : pour gagner un chiffre exact, il faut 100 fois plus de points. Beaucoup de points améliorent l'estimation, sans jamais donner la valeur exacte.</div>
+<div class="note"><b>Chaque point est indépendant.</b> Après dix « pile », la pièce n'a pas de mémoire : la probabilité du prochain lancer reste une sur deux. C'est le piège du joueur. De même, un générateur bien conçu ne « rattrape » jamais ses écarts.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La méthode de <b>Monte-Carlo</b> naît vers 1946 au laboratoire de Los Alamos, où Stanislaw Ulam imagine de répéter des centaines d'essais plutôt que de calculer chaque probabilité à la main. Son collègue Nicholas Metropolis propose le nom, en clin d'œil au casino de Monaco : le hasard y est simulé, comme dans les jeux.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="machine-turing.html">La machine de Turing</a></li>
+  <li><a href="echantillonnage.html">L'échantillonnage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/hasard.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

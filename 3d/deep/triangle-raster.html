@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Triangle rasterization</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Triangle rasterization</h1>
+<h1 lang="fr">Rastérisation de triangles</h1>
+<p class="lede" lang="en">How a renderer decides which pixels a triangle covers: three edge tests per pixel, a bounding box, and the same numbers reused as colour weights.</p>
+<p class="lede" lang="fr">Comment un moteur décide quels pixels un triangle recouvre&nbsp;: trois tests d’arête, une boîte englobante, et les mêmes nombres comme poids de couleur.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A screen image is a rectangular grid of small squares, the pixels. Drawing a filled triangle means answering one question per pixel: does the triangle cover it? Testing every pixel of the screen wastes nearly all the work. The trick is to use the triangle’s edges as fences: each edge cuts the plane in two, and the triangle is the intersection of its three inner half-planes.</p>
+<p>An <b>edge function</b> tells which side of an edge a point is on: E<sub>AB</sub>(P) = (B−A)×(P−A), the 2D cross product — zero on the edge, positive one side, negative the other, and |E<sub>AB</sub>(P)| the area of the parallelogram spanned by B−A and P−A. So the inside test is three sign checks — and the same three numbers, divided by the triangle’s area, are the <b>barycentric weights</b> that colour the pixel.</p>
+</div>
+<div lang="fr">
+<p>Une image d’écran est une grille de petits carrés, les pixels. Dessiner un triangle plein revient à répondre à une question par pixel&nbsp;: le triangle recouvre-t-il ce pixel&nbsp;? Tester tous les pixels de l’écran gaspille presque tout le travail. L’astuce est d’utiliser les bords du triangle comme des clôtures&nbsp;: chaque bord coupe le plan en deux&nbsp;; le triangle est l’intersection des trois demi-plans intérieurs.</p>
+<p>Une <b>fonction d’arête</b> dit de quel côté d’un bord est un point&nbsp;: E<sub>AB</sub>(P) = (B−A)×(P−A), le produit vectoriel 2D — nul sur le bord, positif d’un côté, négatif de l’autre, et |E<sub>AB</sub>(P)| l’aire du parallélogramme engendré par B−A et P−A. Le test d’appartenance tient donc en trois signes — et les mêmes nombres, divisés par l’aire du triangle, sont les <b>poids barycentriques</b> qui colorient le pixel.</p>
+</div>
+<div class="formula"><span class="c1">E_AB</span>(P) = (B−A)×(P−A) = (B.x−A.x)(P.y−A.y) − (B.y−A.y)(P.x−A.x)<br>
+<span class="acc" lang="en">inside ⇔</span><span class="acc" lang="fr">intérieur ⇔</span> <span class="c1">E_AB</span>, <span class="c2">E_BC</span>, <span class="c3">E_CA</span> <span class="acc" lang="en">all ≥ 0</span><span class="acc" lang="fr">tous ≥ 0</span> &nbsp;·&nbsp; <span lang="en">weight of</span><span lang="fr">poids de</span> A = <span class="frac"><span><span class="c2">E_BC</span>(P)</span><span>2 · <span lang="en">area(ABC)</span><span lang="fr">aire(ABC)</span></span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="triangle on a pixel grid with edge tests · triangle sur une grille de pixels avec tests d’arêtes">
+  <!-- pixel centres -->
+  <g fill="#3a4566">
+    <circle cx="70" cy="205" r="2.5"/><circle cx="125" cy="205" r="2.5"/><circle cx="180" cy="205" r="2.5"/><circle cx="235" cy="205" r="2.5"/><circle cx="290" cy="205" r="2.5"/><circle cx="345" cy="205" r="2.5"/><circle cx="400" cy="205" r="2.5"/>
+    <circle cx="70" cy="160" r="2.5"/><circle cx="125" cy="160" r="2.5"/><circle cx="180" cy="160" r="2.5"/><circle cx="235" cy="160" r="2.5"/><circle cx="290" cy="160" r="2.5"/><circle cx="345" cy="160" r="2.5"/><circle cx="400" cy="160" r="2.5"/>
+    <circle cx="70" cy="115" r="2.5"/><circle cx="125" cy="115" r="2.5"/><circle cx="180" cy="115" r="2.5"/><circle cx="235" cy="115" r="2.5"/><circle cx="290" cy="115" r="2.5"/><circle cx="345" cy="115" r="2.5"/><circle cx="400" cy="115" r="2.5"/>
+    <circle cx="70" cy="70" r="2.5"/><circle cx="125" cy="70" r="2.5"/><circle cx="180" cy="70" r="2.5"/><circle cx="235" cy="70" r="2.5"/><circle cx="290" cy="70" r="2.5"/><circle cx="345" cy="70" r="2.5"/><circle cx="400" cy="70" r="2.5"/>
+    <circle cx="70" cy="25" r="2.5"/><circle cx="125" cy="25" r="2.5"/><circle cx="180" cy="25" r="2.5"/><circle cx="235" cy="25" r="2.5"/><circle cx="290" cy="25" r="2.5"/><circle cx="345" cy="25" r="2.5"/><circle cx="400" cy="25" r="2.5"/>
+  </g>
+  <!-- filled pixels: the 11 centres that pass all three tests -->
+  <g fill="#9b8cff" fill-opacity=".85">
+    <rect x="106" y="141" width="38" height="38" rx="4"/><rect x="161" y="141" width="38" height="38" rx="4"/><rect x="216" y="141" width="38" height="38" rx="4"/><rect x="271" y="141" width="38" height="38" rx="4"/><rect x="326" y="141" width="38" height="38" rx="4"/>
+    <rect x="161" y="96" width="38" height="38" rx="4"/><rect x="216" y="96" width="38" height="38" rx="4"/><rect x="271" y="96" width="38" height="38" rx="4"/>
+    <rect x="161" y="51" width="38" height="38" rx="4"/><rect x="216" y="51" width="38" height="38" rx="4"/>
+    <rect x="161" y="6" width="38" height="38" rx="4"/>
+  </g>
+  <!-- triangle edges -->
+  <line x1="125" y1="160" x2="345" y2="160" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <line x1="345" y1="160" x2="180" y2="25" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <line x1="180" y1="25" x2="125" y2="160" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <text x="235" y="182" font-size="15" font-weight="600" text-anchor="middle" fill="#ff7a59">E_AB</text>
+  <text x="274" y="90" font-size="15" font-weight="600" fill="#4fd1c5">E_BC</text>
+  <text x="140" y="90" font-size="15" font-weight="600" fill="#ffd166">E_CA</text>
+  <!-- vertices -->
+  <circle cx="125" cy="160" r="6" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="345" cy="160" r="6" fill="#4fd1c5" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="180" cy="25" r="6" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <text x="110" y="166" font-size="17" font-weight="600" fill="#ff7a59">A</text>
+  <text x="358" y="166" font-size="17" font-weight="600" fill="#4fd1c5">B</text>
+  <text x="180" y="14" font-size="17" font-weight="600" text-anchor="middle" fill="#ffd166">C</text>
+  <!-- tested pixel P inside, Q outside -->
+  <circle cx="235" cy="115" r="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="248" y="110" font-size="17" font-weight="700" fill="#7cc4ff">P</text>
+  <line x1="339" y1="109" x2="351" y2="121" stroke="#8a95b3" stroke-width="2"/>
+  <line x1="351" y1="109" x2="339" y2="121" stroke="#8a95b3" stroke-width="2"/>
+  <text x="358" y="112" font-size="15" fill="#8a95b3">Q</text>
+  <!-- legend -->
+  <text lang="en" x="440" y="36" font-size="14" fill="#8a95b3">edge values at P = (3, 2)</text>
+  <text lang="fr" x="440" y="36" font-size="14" fill="#8a95b3">valeurs d’arête en P = (3, 2)</text>
+  <text x="440" y="64" font-size="17" font-weight="700" fill="#ff7a59">E_AB = 4</text>
+  <text x="440" y="90" font-size="17" font-weight="700" fill="#4fd1c5">E_BC = 3</text>
+  <text x="440" y="116" font-size="17" font-weight="700" fill="#ffd166">E_CA = 5</text>
+  <text lang="en" x="440" y="146" font-size="15" fill="#9b8cff">all ≥ 0 → pixel filled</text>
+  <text lang="fr" x="440" y="146" font-size="15" fill="#9b8cff">toutes ≥ 0 → pixel rempli</text>
+  <text lang="en" x="440" y="170" font-size="14" fill="#8a95b3">at Q = (5, 2):</text>
+  <text lang="fr" x="440" y="170" font-size="14" fill="#8a95b3">en Q = (5, 2)&nbsp;:</text>
+  <text lang="en" x="440" y="190" font-size="14" fill="#8a95b3"><tspan fill="#4fd1c5" font-weight="700">E_BC = −3</tspan> → empty</text>
+  <text lang="fr" x="440" y="190" font-size="14" fill="#8a95b3"><tspan fill="#4fd1c5" font-weight="700">E_BC = −3</tspan> → vide</text>
+</svg>
+<figcaption lang="en">Each edge keeps one half-plane: the 11 violet centres pass all three tests (≥ 0); Q = (5, 2) fails E_BC and stays empty.</figcaption>
+<figcaption lang="fr">Chaque bord garde un demi-plan&nbsp;: les 11 centres violets passent les trois tests (≥ 0)&nbsp;; Q = (5, 2) échoue à E_BC.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Compute the orientation o = (B−A)×(C−A); if negative, swap two vertices so inside means all three values ≥ 0.</li>
+<li>Build the three edge functions E<sub>AB</sub>, E<sub>BC</sub>, E<sub>CA</sub> — each a 2D cross product, linear in P.</li>
+<li>Restrict the scan to the <b>bounding box</b>: only centres between the extreme vertex coordinates can pass.</li>
+<li>Test those centres row by row: fill the pixel if all three values are ≥ 0, skip it otherwise.</li>
+<li>Divide the three values by o = 2·area(ABC): they become the barycentric weights blending colours, depth and texture.</li>
+</ol>
+<p><b>Worked example.</b> Take pixel centres at integer points and A = (1, 1), B = (5, 1), C = (2, 4). The orientation is o = (B−A)×(C−A) = 12 &gt; 0, no flip needed. The edge functions are E<sub>AB</sub>(P) = 4(y−1), E<sub>BC</sub>(P) = 18 − 3x − 3y, E<sub>CA</sub>(P) = 3x − y − 2. The bounding box keeps 1 ≤ x ≤ 5, 1 ≤ y ≤ 4: 20 pixels tested, 11 kept — the row y = 1 (x = 1…5, on AB), then (2, 2), (3, 2), (4, 2), (2, 3), (3, 3), (2, 4). At <span class="c4">P = (3, 2)</span>: E<sub>AB</sub> = 4, E<sub>BC</sub> = 3, E<sub>CA</sub> = 5, all ≥ 0 → filled; divided by 12 = 2·area(ABC), they are the weights of A, B, C — 1/4, 5/12, 1/3 — and (1/4)·A + (5/12)·B + (1/3)·C = (3, 2) = P.</p>
+<p><b>Why it is fast.</b> Each edge function is linear in P, so stepping one pixel right or one row up adds a constant (here E<sub>AB</sub>: +0, +4; E<sub>BC</sub>: −3, −3; E<sub>CA</sub>: +3, −1). The rasterizer computes one starting value per edge per row, then only adds — no multiplication in the pixel loop. A GPU tests a whole block of pixels at once, in hardware.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Calculer l’orientation o = (B−A)×(C−A)&nbsp;; si négative, échanger deux sommets pour que les trois valeurs soient ≥ 0 à l’intérieur.</li>
+<li>Construire les trois fonctions d’arête E<sub>AB</sub>, E<sub>BC</sub>, E<sub>CA</sub> — des produits vectoriels 2D, linéaires en P.</li>
+<li>Restreindre le balayage à la <b>boîte englobante</b>&nbsp;: seuls les centres entre les coordonnées extrêmes des sommets passent.</li>
+<li>Tester ces centres rangée par rangée&nbsp;: remplir le pixel si les trois valeurs sont ≥ 0, sinon le laisser vide.</li>
+<li>Diviser les trois valeurs par o = 2·aire(ABC)&nbsp;: ce sont les poids barycentriques du pixel.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons des centres aux points entiers et A = (1, 1), B = (5, 1), C = (2, 4). L’orientation vaut o = (B−A)×(C−A) = 12 &gt; 0. Les fonctions d’arête sont E<sub>AB</sub>(P) = 4(y−1), E<sub>BC</sub>(P) = 18 − 3x − 3y, E<sub>CA</sub>(P) = 3x − y − 2. La boîte englobante retient 1 ≤ x ≤ 5, 1 ≤ y ≤ 4&nbsp;: 20 pixels testés, 11 gardés — la rangée y = 1 (x = 1…5, sur AB), puis (2, 2), (3, 2), (4, 2), (2, 3), (3, 3), (2, 4). En <span class="c4">P = (3, 2)</span>&nbsp;: E<sub>AB</sub> = 4, E<sub>BC</sub> = 3, E<sub>CA</sub> = 5, toutes ≥ 0 → rempli&nbsp;; divisées par 12 = 2·aire(ABC), ce sont les poids de A, B, C — 1/4, 5/12, 1/3 — et (1/4)·A + (5/12)·B + (1/3)·C = (3, 2) = P.</p>
+<p><b>Pourquoi c’est rapide.</b> Chaque fonction d’arête est linéaire en P&nbsp;: avancer d’un pixel à droite ou d’une rangée ajoute une constante (ici E<sub>AB</sub>&nbsp;: +0, +4&nbsp;; E<sub>BC</sub>&nbsp;: −3, −3&nbsp;; E<sub>CA</sub>&nbsp;: +3, −1). Le rastériseur calcule une valeur de départ par arête et par rangée, puis n’additionne plus. Un GPU teste tout un bloc de pixels à la fois, en matériel.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Degenerate triangle.</b> If A, B and C are aligned, o = 0 and the weights would divide by 2·area = 0: no interior. Renderers discard such triangles before scanning.</p>
+<p class="note pitfall"><b>Shared edges.</b> A centre on a shared edge has E = 0 for both triangles: with ≥ 0 both fill it, with &gt; neither does. GPUs use the <b>top-left rule</b> — fill a pixel on an edge only if that edge is top or left — so every pixel is drawn exactly once.</p>
+<p class="note pitfall"><b>Wrong winding.</b> Clockwise vertices flip all three signs and the naive ≥ 0 test rejects everything; hence the orientation check — or the back-face culling.</p>
+<p class="note good"><b>Why the pixel centre?</b> The convention that makes the top-left rule consistent; anti-aliasing adds several samples per pixel.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Triangle dégénéré.</b> Si A, B et C sont alignés, o = 0 et les poids diviseraient par 2·aire = 0&nbsp;: pas d’intérieur. Les moteurs écartent ces triangles d’emblée.</p>
+<p class="note pitfall"><b>Arêtes partagées.</b> Un centre sur une arête partagée a E = 0 pour les deux triangles&nbsp;: avec ≥ 0, tous deux le remplissent&nbsp;; avec &gt;, aucun. La <b>règle haut-gauche</b> tranche — remplir un pixel d’une arête seulement si elle est haute ou gauche — chaque pixel est dessiné une fois.</p>
+<p class="note pitfall"><b>Mauvais sens de parcours.</b> Des sommets en sens horaire inversent les trois signes&nbsp;: le test ≥ 0 rejette tout — d’où le calcul de l’orientation, ou l’élimination de la face arrière.</p>
+<p class="note good"><b>Pourquoi le centre du pixel&nbsp;?</b> La convention qui rend la règle haut-gauche cohérente&nbsp;; l’anticrénelage ajoute plusieurs échantillons.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>The word <i>raster</i> comes from the Latin <i>rastrum</i>, a rake: a screen is swept line by line like the teeth of a rake — hence <i>scanline</i>. Early computers (around 1950–1960) drew stroke by stroke; the frame buffer, one value per pixel, became practical in the 1970s, and in 1965 Jack Bresenham published a line algorithm using only integer additions — the same incremental spirit as edge functions. By 1996 consumer cards like the 3dfx Voodoo rasterized millions of triangles per second; today a GPU is a massively parallel machine for this one test.</p>
+</div>
+<div lang="fr">
+<p>Le mot <i>raster</i> vient du latin <i>rastrum</i>, un râteau&nbsp;: l’écran est balayé ligne par ligne, comme un râteau — d’où <i>scanline</i>. Les premiers ordinateurs (vers 1950–1960) dessinaient trait par trait&nbsp;; la mémoire d’image, une valeur par pixel, est devenue abordable dans les années 1970. En 1965, Jack Bresenham publie un tracé de ligne à additions entières — le même esprit incrémental. Dès 1996, des cartes grand public comme la 3dfx Voodoo rastérisent des millions de triangles par seconde&nbsp;; aujourd’hui, un GPU n’est qu’une machine parallèle pour ce seul test.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="bresenham.html"><span lang="en">Line drawing (Bresenham)</span><span lang="fr">Tracer une ligne (Bresenham)</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Back-face culling</span><span lang="fr">Élimination des faces arrière</span></a></li>
+  <li><a href="antialiasing.html"><span lang="en">Aliasing and anti-aliasing</span><span lang="fr">Crénelage et anticrénelage</span></a></li>
+  <li><a href="../../maths/pages/aire-parallelogramme.html"><span lang="en">Area of a parallelogram (maths)</span><span lang="fr">Aire d’un parallélogramme (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/triangle-raster.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

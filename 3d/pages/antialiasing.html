@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Aliasing and anti-aliasing</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Aliasing and anti-aliasing (Level 4).
+   A 20x12 pixel grid (cells 28 px, x 40..600) is crossed by a triangle edge at ~25°
+   (ideal line, c4).
+   Rasterizing with one sample per pixel centre gives fully in / out pixels: jaggies.
+   The right panel enlarges one edge pixel and supersamples it with N = 1, 4 (2x2) or
+   16 (4x4) regular sample points (green = inside, grey = outside). The pixel takes
+   coverage = samples inside / N as its shade: pixel colour = coverage x colour.
+   Last step: slider for N and a handle rotating the edge (plus a slow auto wobble):
+   with N = 1 the staircase crawls, with N = 16 it stays stable. */
+const GX=40, GY=120, COLS=20, ROWS=12, CELL=28, NC=COLS*ROWS;
+const GX1=GX+COLS*CELL, GY1=GY+ROWS*CELL;            // grid: 40..600 x 120..456
+const PV={x:(GX+GX1)/2, y:(GY+GY1)/2};              // edge pivot = grid centre
+const R=420, APEX={x:PV.x, y:1400};                  // triangle apex, far below the grid
+const AMIN=0.08, AMAX=0.62;                          // rotation clamp (rad, ~5°..36°)
+const ZX=712, ZY=112, ZS=216;                        // zoom square in the right panel
+const SLX0=690, SLY=456, SLSTEP=130;                 // samples slider: stops 1, 4, 16
+const NSLIST=[1,4,16];
+const OFFS={};
+NSLIST.forEach(N=>{const n=Math.sqrt(N),a=[];for(let k=0;k<N;k++)a.push([(k%n+.5)/n,((k/n|0)+.5)/n]);OFFS[N]=a;});
+const hexRGB=h=>{const n=parseInt(h.replace('#',''),16);return [n>>16&255,n>>8&255,n&255];};
+const cr=(P,Q,X)=>(Q.x-P.x)*(X.y-P.y)-(Q.y-P.y)*(X.x-P.x);   // 2D cross product
+const tri=a=>{const c=Math.cos(a),s=Math.sin(a);
+  return {A:{x:PV.x-R*c,y:PV.y-R*s},B:{x:PV.x+R*c,y:PV.y+R*s},C:{x:APEX.x,y:APEX.y}};};
+let E={}, pal=[];
+
+VM.run({
+  title:'Aliasing and anti-aliasing', level:'Level 4',
+  hint:'✋ drag the slider or the edge',
+  formula:`<span class="mono" style="font-size:.6em;color:var(--muted)">pixel colour</span><span class="eq">=</span><span style="color:var(--accent);font-weight:600">coverage</span><span class="eq">×</span><span style="color:var(--c4);font-weight:600">colour</span><span class="eq" style="margin:0 18px">·</span><span style="color:var(--accent);font-weight:600">coverage</span><span class="eq">=</span>${VM.frac('<span id="fIn" style="color:var(--good)">0</span>','<span id="fN">1</span>')}<span class="eq" style="margin-left:16px">=</span><span id="fPct" style="color:var(--accent);font-weight:700">0%</span>`,
+  base:{grid:0, ideal:0, progress:0, panel:0, samples:0, dots:0, soft:0, formula:0, handles:0, angle:25*Math.PI/180, auto:0},
+  steps:[
+    {caption:'A triangle edge crosses a pixel grid.', state:{grid:1, ideal:1}, dur:4600},
+    {caption:'One sample at each pixel centre.',       state:{progress:1}, tween:8500, dur:10000},
+    {caption:'Zoom into one edge pixel.',              state:{panel:1}, tween:1800, dur:4600},
+    {caption:'Four samples inside that pixel.',        state:{samples:1, dots:1, formula:1}, tween:3400, dur:6400},
+    {caption:'Every edge pixel takes its coverage.',   state:{soft:1}, tween:4200, dur:6600},
+    {caption:'Sixteen samples, even smoother.',        state:{samples:2}, tween:3800, dur:6200},
+    {caption:'Drag the slider or the edge.',           state:{handles:1, auto:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    // coverage palette: mix(panel background -> c4) in sixteenths
+    const pR=hexRGB(col.panel), bR=hexRGB(col.c4);
+    for(let i=0;i<=16;i++){const k=i/16;
+      pal.push('rgb('+Math.round(pR[0]+(bR[0]-pR[0])*k)+','+Math.round(pR[1]+(bR[1]-pR[1])*k)+','+Math.round(pR[2]+(bR[2]-pR[2])*k)+')');
+    }
+    const Lbg=layer('bg'), Lfill=layer('fill'), Lpx=layer('pix'), Lsc=layer('scan'),
+          Ledge=layer('edge'), Lhl=layer('hl'), Lpn=layer('panel'), Lhd=layer('handles');
+
+    // ---- grid ----
+    E.gclip=el(Lbg,'clipPath',{id:'gclip'});
+    el(E.gclip,'rect',{x:GX,y:GY,width:GX1-GX,height:GY1-GY});
+    E.gridG=el(Lbg,'g',{opacity:0});
+    el(E.gridG,'rect',{x:GX,y:GY,width:GX1-GX,height:GY1-GY,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    let d='';
+    for(let i=0;i<=COLS;i++) d+='M'+(GX+i*CELL)+' '+GY+'V'+GY1;
+    for(let j=0;j<=ROWS;j++) d+='M'+GX+' '+(GY+j*CELL)+'H'+GX1;
+    el(E.gridG,'path',{d:d,stroke:col.line,'stroke-width':1,opacity:.5,fill:'none',class:'nss'});
+    const g1=el(E.gridG,'text',{x:GX,y:GY-12,fill:col.muted,'font-size':15});
+    g1.textContent=COLS+' × '+ROWS+' pixels';
+
+    // ---- vector triangle + ideal edge (clipped to the grid) ----
+    E.tfill=el(Lfill,'polygon',{fill:col.c4,'clip-path':'url(#gclip)',opacity:0});
+    E.eline=el(Ledge,'line',{stroke:col.c4,'stroke-width':2.5,'stroke-linecap':'round',
+      'clip-path':'url(#gclip)',pathLength:100,'stroke-dasharray':100,'stroke-dashoffset':100,opacity:0});
+    E.elab=el(Ledge,'text',{x:GX1,y:GY-12,'text-anchor':'end',fill:col.c4,'font-size':15,opacity:0});
+    E.elab.textContent='ideal triangle edge';
+
+    // ---- pixel cells ----
+    E.cells=[];
+    for(let k=0;k<NC;k++){
+      const i=k%COLS, j=(k/COLS)|0;
+      E.cells.push(el(Lpx,'rect',{x:GX+i*CELL+.5,y:GY+j*CELL+.5,width:CELL-1,height:CELL-1,rx:2,
+        fill:'none',stroke:col.line,'stroke-opacity':.45,'stroke-width':1}));
+    }
+    // scan cursor: current pixel + test result
+    E.curR=el(Lsc,'rect',{width:CELL+2,height:CELL+2,rx:3,fill:'none',stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.curD=el(Lsc,'circle',{r:5,opacity:0});
+    E.curT=el(Lsc,'text',{'text-anchor':'middle','font-size':15,'font-weight':700,opacity:0});
+    E.jag=el(Lsc,'text',{x:GX,y:GY1+26,fill:col.c1,'font-size':16,'font-weight':600,opacity:0});
+    E.jag.textContent='jaggies: staircase edge';
+    // zoomed cell highlight + connector
+    E.zhl=el(Lhl,'rect',{width:CELL+2,height:CELL+2,rx:3,fill:'none',stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.zcn=el(Lhl,'line',{stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
+
+    // ---- right panel: one pixel enlarged ----
+    E.pnG=el(Lpn,'g',{opacity:0});
+    el(E.pnG,'line',{x1:664,y1:60,x2:664,y2:500,stroke:col.line,'stroke-width':1.5});
+    const pt=el(E.pnG,'text',{x:690,y:90,fill:col.ink,'font-size':17,'font-weight':600});
+    pt.textContent='one pixel, enlarged';
+    E.legG=el(E.pnG,'g',{opacity:0});
+    el(E.legG,'circle',{cx:868,cy:85,r:5,fill:col.good});
+    const l1=el(E.legG,'text',{x:878,y:90,fill:col.muted,'font-size':15}); l1.textContent='in';
+    el(E.legG,'circle',{cx:906,cy:85,r:5,fill:col.muted});
+    const l2=el(E.legG,'text',{x:916,y:90,fill:col.muted,'font-size':15}); l2.textContent='out';
+    E.zclip=el(E.pnG,'clipPath',{id:'zclip'});
+    el(E.zclip,'rect',{x:ZX,y:ZY,width:ZS,height:ZS,rx:6});
+    E.zsq=el(E.pnG,'rect',{x:ZX,y:ZY,width:ZS,height:ZS,rx:6,fill:col.panel,stroke:col.ink,'stroke-width':2});
+    E.zg=el(E.pnG,'g',{'clip-path':'url(#zclip)'});
+    E.ztri=el(E.zg,'polygon',{fill:col.c4,opacity:0.3});   // inside of the triangle, tinted
+    E.zline=el(E.zg,'line',{stroke:col.c4,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.zdots=[];
+    for(let q=0;q<16;q++) E.zdots.push(el(E.zg,'circle',{r:6,fill:col.muted,stroke:col.bg,'stroke-width':1,opacity:0}));
+    E.zCoord=el(E.pnG,'text',{x:ZX,y:ZY+ZS+26,fill:col.muted,'font-size':15,'class':'mono'});
+    E.zCov=el(E.pnG,'text',{x:ZX,y:ZY+ZS+54,'font-size':17,fill:col.ink});
+    el(E.zCov,'tspan',{id:'fzc',fill:col.good,'font-weight':700}).textContent='0';
+    el(E.zCov,'tspan').textContent=' / ';
+    el(E.zCov,'tspan',{id:'fzn',fill:col.ink}).textContent='1';
+    el(E.zCov,'tspan',{fill:col.muted}).textContent=' samples inside';
+    E.zPct=el(E.pnG,'text',{x:ZX+ZS,y:ZY+ZS+54,'text-anchor':'end',fill:col.acc,'font-size':22,'font-weight':700,'class':'mono'});
+    E.zGrid=el(E.pnG,'text',{x:ZX,y:ZY+ZS+82,fill:col.muted,'font-size':15});
+
+    // ---- samples slider (1, 4, 16) ----
+    E.slG=el(E.pnG,'g',{opacity:0});
+    const sl=el(E.slG,'text',{x:SLX0,y:SLY-20,fill:col.muted,'font-size':15});
+    sl.textContent='samples per pixel';
+    E.sVal=el(E.slG,'text',{x:SLX0+2*SLSTEP,y:SLY-20,'text-anchor':'end',fill:col.acc,'font-size':16,'class':'mono'});
+    el(E.slG,'line',{x1:SLX0,y1:SLY,x2:SLX0+2*SLSTEP,y2:SLY,stroke:col.line,'stroke-width':6,'stroke-linecap':'round',class:'nss'});
+    NSLIST.forEach((N,i)=>{const x=SLX0+i*SLSTEP;
+      el(E.slG,'line',{x1:x,y1:SLY-7,x2:x,y2:SLY+7,stroke:col.muted,'stroke-width':2,class:'nss'});
+      const t=el(E.slG,'text',{x:x,y:SLY+24,'text-anchor':'middle',fill:col.muted,'font-size':15});
+      t.textContent=String(N);
+    });
+    E.shit=el(E.slG,'line',{x1:SLX0-14,y1:SLY,x2:SLX0+2*SLSTEP+14,y2:SLY,stroke:'#000','stroke-opacity':0,'stroke-width':32});
+    E.shit.style.pointerEvents='none';
+    E.shalo=el(E.slG,'circle',{r:16,fill:col.c3,'fill-opacity':0});
+    E.shalo.style.pointerEvents='none';
+    E.sknob=el(E.slG,'circle',{r:10,fill:col.c3,stroke:col.panel,'stroke-width':2.5});
+    E.sknob.style.pointerEvents='none';
+    const onS=p=>{ c.state.samples=c.clamp(Math.round((p.x-SLX0)/SLSTEP),0,2); c.stop('samples'); };
+    c.drag(E.sknob,onS,()=>c.stop('samples'));
+    c.drag(E.shalo,onS,()=>c.stop('samples'));
+    c.drag(E.shit,onS,()=>c.stop('samples'));
+
+    // ---- rotate handle on the edge + pivot marker ----
+    E.piv=el(Lhd,'circle',{r:3,fill:col.muted,opacity:0});
+    E.rotG=el(Lhd,'g',{opacity:0});
+    E.rhalo=el(E.rotG,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    E.rhalo.style.pointerEvents='none';
+    E.rdot=el(E.rotG,'circle',{r:6.5,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    E.rotT=el(E.rotG,'text',{'font-size':15,'class':'mono',fill:col.ink});
+    c.drag(E.rhalo,p=>{
+      c.state.angle=c.clamp(Math.atan2(p.y-PV.y,p.x-PV.x),AMIN,AMAX);
+      c.stop('angle');
+    },()=>c.stop('angle'));
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    const a=s.angle+s.auto*0.05*Math.sin(t*1.1);          // slow wobble on the last step
+    const {A,B,C}=tri(a);
+    const o=cr(A,B,C), flip=Math.abs(o)<1e-9?1:o/Math.abs(o);
+    const inTri=X=>flip*cr(A,B,X)>=0&&flip*cr(B,C,X)>=0&&flip*cr(C,A,X)>=0;
+    const nm=clamp(Math.round(s.samples),0,2), NS=NSLIST[nm], offs=OFFS[NS], nn=Math.sqrt(NS);
+    const prog=clamp(s.progress,0,1), kMax=clamp(Math.floor(prog*NC+1e-6),0,NC);
+
+    // grid, pivot, vector triangle, ideal edge
+    set(E.gridG,{opacity:s.grid});
+    set(E.piv,{cx:PV.x,cy:PV.y,opacity:(0.8*s.grid).toFixed(2)});
+    set(E.tfill,{points:A.x+','+A.y+' '+B.x+','+B.y+' '+C.x+','+C.y,
+      opacity:(0.20*s.ideal*(1-prog)).toFixed(3)});
+    c.line(E.eline,A,B);
+    set(E.eline,{opacity:(0.95*s.ideal).toFixed(2),'stroke-dashoffset':(100*(1-s.ideal)).toFixed(2)});
+    set(E.elab,{opacity:s.ideal});
+
+    // pixel cells: row-major scan driven by progress; once supersampling is on (soft),
+    // edge pixels (the line passes near the centre) switch to N samples, in scan order
+    const lenAB=Math.hypot(B.x-A.x,B.y-A.y)||1;
+    const edgeRank={}; let nE=0;
+    for(let k=0;k<NC;k++){
+      const cxp=GX+(k%COLS)*CELL+CELL/2, cyp=GY+((k/COLS)|0)*CELL+CELL/2;
+      if(Math.abs(cr(A,B,{x:cxp,y:cyp}))/lenAB<=CELL*0.8) edgeRank[k]=nE++;
+    }
+    const lim=Math.floor(clamp(s.soft,0,1)*nE);
+    for(let k=0;k<NC;k++){
+      const i=k%COLS, j=(k/COLS)|0, x0=GX+i*CELL, y0=GY+j*CELL;
+      const soft=edgeRank[k]!==undefined&&edgeRank[k]<lim;
+      const nS=soft?NS:1, off=soft?offs:OFFS[1];
+      let cov=0;
+      for(let q=0;q<nS;q++) if(inTri({x:x0+off[q][0]*CELL,y:y0+off[q][1]*CELL})) cov++;
+      set(E.cells[k],{fill:(k<kMax)?pal[Math.round(cov/nS*16)]:'none'});
+    }
+    set(E.jag,{opacity:(clamp((s.progress-0.85)/0.15,0,1)*(1-clamp(s.soft,0,1))).toFixed(2)});
+
+    // scan cursor on the pixel currently being tested
+    if(prog>0.001&&prog<0.999){
+      const k=Math.min(kMax,NC-1), i=k%COLS, j=(k/COLS)|0, x0=GX+i*CELL, y0=GY+j*CELL;
+      const ins=inTri({x:x0+CELL/2,y:y0+CELL/2});
+      set(E.curR,{x:x0-1,y:y0-1,opacity:1});
+      set(E.curD,{cx:x0+CELL/2,cy:y0+CELL/2,fill:ins?col.good:col.muted,opacity:1});
+      E.curT.textContent=ins?'in':'out';
+      set(E.curT,{x:clamp(x0+CELL/2,60,580),y:clamp(y0-8,GY+14,GY1-6),fill:ins?col.good:col.muted,opacity:1});
+    } else [E.curR,E.curD,E.curT].forEach(e=>set(e,{opacity:0}));
+
+    // pick the zoomed edge pixel: middle columns, coverage at 16 closest to half
+    let zk=-1, best=1e9;
+    for(let j=0;j<ROWS;j++)for(let i=5;i<=14;i++){
+      const x0=GX+i*CELL, y0=GY+j*CELL, off=OFFS[16];
+      let cov=0;
+      for(let q=0;q<16;q++) if(inTri({x:x0+off[q][0]*CELL,y:y0+off[q][1]*CELL})) cov++;
+      if(cov>0&&cov<16){const dd=Math.abs(cov-8); if(dd<best){best=dd;zk=j*COLS+i;}}
+    }
+    if(zk<0){                                   // fallback: centre nearest to the line
+      const tanA=Math.tan(a);
+      for(let j=0;j<ROWS;j++)for(let i=5;i<=14;i++){
+        const cxp=GX+i*CELL+CELL/2, cyp=GY+j*CELL+CELL/2;
+        const dd=Math.abs(PV.y+(cxp-PV.x)*tanA-cyp);
+        if(dd<best){best=dd;zk=j*COLS+i;}
+      }
+    }
+    const zi=zk%COLS, zj=(zk/COLS)|0, zx0=GX+zi*CELL, zy0=GY+zj*CELL;
+    let zc=0;
+    for(let q=0;q<NS;q++) if(inTri({x:zx0+offs[q][0]*CELL,y:zy0+offs[q][1]*CELL})) zc++;
+    const covF=zc/NS;
+
+    // panel
+    set(E.pnG,{opacity:s.panel,transform:'translate('+((1-s.panel)*36).toFixed(1)+',0)'});
+    set(E.legG,{opacity:s.panel});
+    set(E.zhl,{x:zx0-1,y:zy0-1,opacity:s.panel});
+    c.line(E.zcn,{x:zx0+CELL,y:zy0+CELL/2},{x:ZX,y:ZY+ZS/2});
+    set(E.zcn,{opacity:(s.panel*0.8).toFixed(2)});
+    set(E.zsq,{fill:pal[Math.round(covF*16)]});
+    // same geometry scaled into the zoom square: pixel (zx0,zy0)..(zx0+CELL,zy0+CELL) -> (ZX,ZY)..(ZX+ZS,ZY+ZS)
+    const ZP=p=>({x:ZX+(p.x-zx0)*ZS/CELL, y:ZY+(p.y-zy0)*ZS/CELL});
+    const pA=ZP(A), pB=ZP(B), pC=ZP(C);
+    set(E.ztri,{points:pA.x.toFixed(1)+','+pA.y.toFixed(1)+' '+pB.x.toFixed(1)+','+pB.y.toFixed(1)+' '+pC.x.toFixed(1)+','+pC.y.toFixed(1)});
+    c.line(E.zline,ZP({x:PV.x-600*Math.cos(a),y:PV.y-600*Math.sin(a)}),ZP({x:PV.x+600*Math.cos(a),y:PV.y+600*Math.sin(a)}));
+    const reveal=NS===1?1:clamp(Math.floor(s.dots*NS+1e-6),0,NS);
+    const dr=NS===1?9:(NS===4?8:5.5);
+    for(let q=0;q<16;q++){
+      if(q<reveal){
+        const ins=inTri({x:zx0+offs[q][0]*CELL,y:zy0+offs[q][1]*CELL});
+        set(E.zdots[q],{cx:ZX+offs[q][0]*ZS,cy:ZY+offs[q][1]*ZS,r:dr,fill:ins?col.good:col.muted,opacity:1});
+      } else set(E.zdots[q],{opacity:0});
+    }
+    E.zCoord.textContent='pixel ('+zi+', '+zj+')';
+    const fzc=document.getElementById('fzc'), fzn=document.getElementById('fzn');
+    if(fzc) fzc.textContent=zc;
+    if(fzn) fzn.textContent=NS;
+    E.zPct.textContent=Math.round(covF*100)+'%';
+    E.zGrid.textContent=NS===1?'1 sample: the pixel centre':nn+' × '+nn+' = '+NS+' samples';
+
+    // samples slider
+    set(E.slG,{opacity:s.handles});
+    const sx=SLX0+nm*SLSTEP;
+    set(E.sknob,{cx:sx,cy:SLY});
+    set(E.shalo,{cx:sx,cy:SLY,'fill-opacity':(s.handles*(0.16+0.08*Math.sin(t*3))).toFixed(3)});
+    E.sVal.textContent='N = '+NS;
+    const pe=s.handles>0.5?'auto':'none';
+    E.sknob.style.pointerEvents=pe; E.shalo.style.pointerEvents=pe;
+    E.shit.style.pointerEvents=s.handles>0.5?'stroke':'none';
+
+    // rotate handle on the edge
+    const hx=PV.x+190*Math.cos(a), hy=PV.y+190*Math.sin(a);
+    set(E.rotG,{opacity:s.handles});
+    set(E.rhalo,{cx:hx,cy:hy,'fill-opacity':(s.handles*(0.18+0.1*Math.sin(t*3))).toFixed(3)});
+    set(E.rdot,{cx:hx,cy:hy});
+    E.rotT.textContent='θ = '+(a*180/Math.PI).toFixed(1)+'°';
+    set(E.rotT,{x:clamp(hx+16,70,560),y:clamp(hy-14,120,410)});
+    E.rhalo.style.pointerEvents=pe;
+
+    // live values in the formula
+    const q=id=>document.getElementById(id);
+    const fI=q('fIn'), fN=q('fN'), fP=q('fPct');
+    if(fI) fI.textContent=zc;
+    if(fN) fN.textContent=NS;
+    if(fP) fP.textContent=Math.round(covF*100)+'%';
+  }
+});
+</script>
+</body>
+</html>

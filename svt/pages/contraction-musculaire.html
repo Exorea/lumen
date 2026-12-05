@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La contraction musculaire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître p (0→1) : degré de contraction du sarcomère.
+   L(p) = 2,5 − 0,7·p µm ; bande A (myosine) constante = 1,6 µm ; phase des têtes = 10p mod 1 ; ATP = round(10p).
+   Toutes les positions, angles et valeurs affichées sont des fonctions pures de l'état s et du temps t :
+   retour arrière et saut d'étape donnent une figure correcte. */
+const CX=330, CY=300, SC=200;                 // centre du sarcomère, échelle 200 px/µm
+const Lof=p=>2.5-0.7*p;                        // longueur du sarcomère en µm
+const PX0=706, PX1=934, PY0=148, PY1=268;      // graphe L(p) dans le panneau droit
+
+VM.run({
+  title:'La contraction musculaire', level:'Tle spé',
+  base:{p:0, att:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée de contraction',
+  formula:'<span><b style="color:var(--c2)">Actine</b> et <b style="color:var(--c1)">myosine</b> glissent : <b style="color:var(--c3)">1 cycle = 1 ATP</b>.</span>',
+  steps:[
+    {caption:'Un sarcomère au repos.', state:{p:0}, dur:4200},
+    {caption:'Les têtes de myosine se fixent.', state:{p:0.15, att:1}, tween:1800, dur:4200},
+    {caption:'Elles pivotent, l’actine glisse.', state:{p:0.5}, tween:2400, dur:4600},
+    {caption:'Le sarcomère raccourcit.', state:{p:0.8}, tween:2000, dur:4400},
+    {caption:'Chaque cycle consomme un ATP.', state:{p:0.9, formula:1}, tween:1600, dur:4800},
+    {caption:'À toi de jouer.', state:{p:0.4, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const txt=(parent,x,y,s,a)=>{const e=c.el(parent,'text',Object.assign({x:x,y:y,fill:c.col.muted,'font-size':16},a||{}));e.textContent=s;return e;};
+    // ---------- figure principale (x 40–640) ----------
+    const F=c.layer('fig');
+    // lignes Z épaisses aux extrémités (positions mises à jour dans render)
+    this.zl=c.el(F,'line',{stroke:c.col.ink,'stroke-width':9,'stroke-linecap':'round'});
+    this.zr=c.el(F,'line',{stroke:c.col.ink,'stroke-width':9,'stroke-linecap':'round'});
+    this.tzl=txt(F,0,242,'Z',{fill:c.col.ink,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    this.tzr=txt(F,0,242,'Z',{fill:c.col.ink,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    // actine : 4 filaments fins de 0,8 µm (160 px) depuis chaque Z vers le centre
+    this.aUL=c.el(F,'line',{stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.aLL=c.el(F,'line',{stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.aUR=c.el(F,'line',{stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.aLR=c.el(F,'line',{stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    // flèches de glissement de l'actine vers le centre
+    this.ar=[c.arrow(F,c.col.c2,4),c.arrow(F,c.col.c2,4),c.arrow(F,c.col.c2,4),c.arrow(F,c.col.c2,4)];
+    // myosine : bande A constante, 1,6 µm = 320 px centrée sur la ligne M
+    c.el(F,'line',{x1:CX-160,y1:CY,x2:CX+160,y2:CY,stroke:c.col.c1,'stroke-width':12,'stroke-linecap':'round'});
+    c.el(F,'line',{x1:CX,y1:258,x2:CX,y2:342,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'6 5'});
+    txt(F,CX,366,'M',{fill:c.col.muted,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    // têtes de myosine (bras + cercle), 12 de chaque côté de la ligne M
+    this.heads=[];
+    for(let i=0;i<12;i++){
+      const d=22+i*(128/11);
+      [-1,1].forEach(s=>{
+        const up=(i%2===0)?1:-1;
+        const arm=c.el(F,'line',{stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+        const cir=c.el(F,'circle',{r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+        this.heads.push({s:s,d:d,up:up,arm:arm,cir:cir});
+      });
+    }
+    // cote L entre les deux lignes Z
+    this.dimL=c.el(F,'line',{stroke:c.col.muted,'stroke-width':2});
+    this.dimT1=c.el(F,'line',{stroke:c.col.muted,'stroke-width':2});
+    this.dimT2=c.el(F,'line',{stroke:c.col.muted,'stroke-width':2});
+    txt(F,CX,404,'L',{fill:c.col.ink,'font-size':17,'font-weight':700,'text-anchor':'middle'});
+    // ---------- zoom sur une tête (fixation, pivot, détachement) ----------
+    const Z=c.layer('zoom');
+    const ZX=130, ZY=150, ZR=70;
+    txt(Z,ZX,64,'zoom sur une tête',{fill:c.col.ink,'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    c.el(Z,'circle',{cx:ZX,cy:ZY,r:ZR,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(Z,'line',{x1:92,y1:ZY,x2:168,y2:ZY,stroke:c.col.c1,'stroke-width':10,'stroke-linecap':'round'});       // myosine
+    this.zAct=c.el(Z,'line',{x1:80,y1:192,x2:180,y2:192,stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'}); // actine
+    this.zAr=c.arrow(Z,c.col.c2,4);                                                                                // tirage de l'actine
+    this.zArm=c.el(Z,'line',{stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});                          // bras pivotant
+    this.zCir=c.el(Z,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});                              // tête
+    this.zATP=c.el(Z,'g',{opacity:0});
+    c.el(this.zATP,'circle',{cx:163,cy:118,r:8,fill:c.col.c3});
+    txt(this.zATP,150,124,'ATP',{fill:c.col.c3,'font-size':15,'font-weight':700,'text-anchor':'end'});
+    // les trois phases du cycle, surlignées une à une selon la phase courante
+    this.stg=[
+      txt(Z,215,120,'1 · fixation sur l’actine',{'text-anchor':'start'}),
+      txt(Z,215,152,'2 · pivot : l’actine est tirée',{'text-anchor':'start'}),
+      txt(Z,215,184,'3 · détachement (1 ATP)',{fill:c.col.c3,'text-anchor':'start'}),
+    ];
+    // ---------- légende en bas de la figure ----------
+    const LG=c.layer('legend');
+    c.el(LG,'line',{x1:70,y1:452,x2:100,y2:452,stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    txt(LG,108,458,'actine');
+    c.el(LG,'line',{x1:190,y1:452,x2:222,y2:452,stroke:c.col.c1,'stroke-width':9,'stroke-linecap':'round'});
+    txt(LG,230,458,'myosine');
+    c.el(LG,'line',{x1:345,y1:444,x2:345,y2:460,stroke:c.col.ink,'stroke-width':6,'stroke-linecap':'round'});
+    txt(LG,353,458,'ligne Z');
+    c.el(LG,'line',{x1:445,y1:452,x2:475,y2:452,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'6 5'});
+    txt(LG,483,458,'ligne M');
+    c.el(LG,'circle',{cx:565,cy:447,r:7,fill:c.col.c3});
+    txt(LG,578,458,'ATP');
+    txt(F,CX,492,'schéma, pas à l’échelle : chaque tête tire de 10 nm par cycle',{'text-anchor':'middle'});
+    // ---------- panneau droit (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,94,'En direct',{fill:c.col.ink,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    c.el(P,'line',{x1:700,y1:110,x2:940,y2:110,stroke:c.col.line,'stroke-width':1.5});
+    txt(P,820,132,'L en\u00A0µm',{'text-anchor':'middle'});
+    c.el(P,'line',{x1:PX0,y1:140,x2:PX0,y2:PY1,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'line',{x1:PX0,y1:PY1,x2:944,y2:PY1,stroke:c.col.line,'stroke-width':2});
+    txt(P,PX0-8,153,'2,5',{fill:c.col.ink,'text-anchor':'end'});
+    txt(P,PX0-8,273,'1,8',{fill:c.col.ink,'text-anchor':'end'});
+    c.el(P,'line',{x1:PX0,y1:PY0,x2:PX1,y2:PY1,stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.gdot=c.el(P,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    txt(P,PX0,292,'0\u00A0%',{'text-anchor':'middle'});
+    txt(P,PX1,292,'100\u00A0%',{'text-anchor':'middle'});
+    txt(P,820,314,'contraction',{'text-anchor':'middle'});
+    c.el(P,'line',{x1:700,y1:332,x2:940,y2:332,stroke:c.col.line,'stroke-width':1.5});
+    txt(P,706,360,'longueur L');
+    this.vL=txt(P,934,360,'',{fill:c.col.c2,'font-size':20,'font-weight':700,'text-anchor':'end'});
+    txt(P,706,392,'bande A');
+    txt(P,934,392,'1,60\u00A0µm',{fill:c.col.c1,'font-size':20,'font-weight':700,'text-anchor':'end'});
+    txt(P,706,424,'ATP consommés');
+    this.vATP=txt(P,934,424,'',{fill:c.col.c3,'font-size':20,'font-weight':700,'text-anchor':'end'});
+    c.el(P,'line',{x1:700,y1:444,x2:940,y2:444,stroke:c.col.line,'stroke-width':1.5});
+    txt(P,706,470,'contraction');
+    this.vPct=txt(P,934,470,'',{fill:c.col.acc,'font-size':18,'font-weight':700,'text-anchor':'end'});
+    // poignée interactive 0–100 %
+    c.el(P,'rect',{x:PX0,y:480,width:PX1-PX0,height:10,rx:5,fill:'none',stroke:c.col.line,'stroke-width':2});
+    this.sfill=c.el(P,'rect',{x:PX0,y:480,width:0,height:10,rx:5,fill:c.col.c1});
+    [0,.5,1].forEach(f=>c.el(P,'line',{x1:PX0+(PX1-PX0)*f,y1:474,x2:PX0+(PX1-PX0)*f,y2:480,stroke:c.col.line,'stroke-width':1.5}));
+    this.sh=c.el(P,'circle',{r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.sh,pt=>{ const q=c.clamp((pt.x-PX0)/(PX1-PX0),0,1); c.stop('p'); c.state.p=q; });
+  },
+  render(c,s,t){
+    const p=s.p, L=Lof(p), h=SC*L/2, zl=CX-h, zr=CX+h;
+    const att=s.att;
+    // les têtes pivotent en direct uniquement quand la contraction change (tween ou glisser) :
+    // mot = activité lissée, fonction de la vitesse de variation de p
+    const dt=Math.max(1e-3,t-(this.pt===undefined?t:this.pt));
+    const v=Math.abs(p-(this.pp===undefined?p:this.pp))/dt;
+    this.mot=(this.mot===undefined?0:this.mot)+(Math.min(1,v*40)-(this.mot===undefined?0:this.mot))*0.1;
+    this.pp=p; this.pt=t;
+    // phase du cycle des têtes et course du pivot (0 = armée, 1 = tirée)
+    const phase=(10*p)%1;
+    const u=c.smooth(0,1,c.clamp((phase-0.1)/0.55,0,1));
+    const st=phase<0.25?0:(phase<0.7?1:2);
+    // lignes Z : se rapprochent quand p augmente
+    c.line(this.zl,{x:zl,y:250},{x:zl,y:350});
+    c.line(this.zr,{x:zr,y:250},{x:zr,y:350});
+    c.set(this.tzl,{x:zl}); c.set(this.tzr,{x:zr});
+    // cote L
+    c.line(this.dimL,{x:zl,y:382},{x:zr,y:382});
+    c.line(this.dimT1,{x:zl,y:376},{x:zl,y:388});
+    c.line(this.dimT2,{x:zr,y:376},{x:zr,y:388});
+    // actine fixée aux Z : glisse vers le centre avec elles
+    c.line(this.aUL,{x:zl,y:CY-18},{x:zl+160,y:CY-18});
+    c.line(this.aLL,{x:zl,y:CY+18},{x:zl+160,y:CY+18});
+    c.line(this.aUR,{x:zr-160,y:CY-18},{x:zr,y:CY-18});
+    c.line(this.aLR,{x:zr-160,y:CY+18},{x:zr,y:CY+18});
+    const ao=c.clamp((p-0.03)/0.1,0,1);
+    this.ar[0].set({x:zl+40,y:CY-18},{x:zl+90,y:CY-18},ao);
+    this.ar[1].set({x:zl+40,y:CY+18},{x:zl+90,y:CY+18},ao);
+    this.ar[2].set({x:zr-40,y:CY-18},{x:zr-90,y:CY-18},ao);
+    this.ar[3].set({x:zr-40,y:CY+18},{x:zr-90,y:CY+18},ao);
+    // têtes : pivotent vers M (le bout se rapproche du centre), voûtées quand att=0
+    const o=0.35+0.65*att;
+    this.heads.forEach((hd,i)=>{
+      const ax=CX+hd.s*hd.d;
+      const ue=c.clamp(u+this.mot*0.15*Math.sin(t*9+i*1.3),0,1);
+      const tx=ax+hd.s*(24-44*ue);
+      const ty=CY-hd.up*(18-2*ue);
+      c.line(hd.arm,{x:ax,y:CY},{x:tx,y:ty});
+      c.set(hd.arm,{opacity:o});
+      c.set(hd.cir,{cx:tx,cy:ty,opacity:o});
+    });
+    // zoom : même course, grossie ; la phase courante est surlignée
+    const uz=c.clamp(u+this.mot*0.2*Math.sin(t*9+2),0,1);
+    const zx=152-36*uz, zy=168+16*uz;
+    c.line(this.zArm,{x:130,y:150},{x:zx,y:zy});
+    c.set(this.zCir,{cx:zx,cy:zy});
+    this.zAr.set({x:170,y:192},{x:146,y:192},st===1?0.9:0);
+    c.set(this.zATP,{opacity:st===2?1:0});
+    this.stg.forEach((e,k)=>{
+      c.set(e,{opacity:st===k?1:0.25,'font-weight':st===k?700:400,fill:st===k?(k===2?c.col.c3:c.col.ink):c.col.muted});
+    });
+    // panneau : point mobile sur la droite L(p)
+    const gx=PX0+(PX1-PX0)*p, gy=PY0+(PY1-PY0)*p;
+    c.set(this.gdot,{cx:gx,cy:gy});
+    this.vL.textContent=VM.fmt(L,2)+'\u00A0µm';
+    this.vATP.textContent=String(Math.round(10*p));
+    this.vPct.textContent=Math.round(100*p)+'\u00A0%';
+    c.set(this.sfill,{width:(PX1-PX0)*p});
+    c.set(this.sh,{cx:gx,cy:485});
+    this.sh.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

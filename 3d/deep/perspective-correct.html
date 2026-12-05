@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Perspective-correct interpolation</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 6" data-level-fr="Niveau 6">
+<article class="deep">
+
+<h1 lang="en">Perspective-correct interpolation</h1>
+<h1 lang="fr">Interpolation corrigée en perspective</h1>
+<p class="lede" lang="en">Linear blending across a triangle is wrong in perspective; dividing each weight by depth fixes it — one extra division per pixel.</p>
+<p class="lede" lang="fr">Un mélange linéaire dans un triangle est faux en perspective ; diviser chaque poids par la profondeur répare tout — une division de plus par pixel.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>To fill a triangle, the card blends, for every pixel, values carried by the three vertices: texture coordinates <b>(u, v)</b>, colours, normals. The obvious blend is <b>linear on the screen</b>: a pixel halfway between two projected vertices gets the average of their values (<span class="c1">affine mapping</span>). In perspective that is wrong — a pixel halfway on screen is <i>not</i> halfway in 3D, because the vertices sit at different depths. Equal screen steps are unequal world steps — hence the stretching checkerboard.</p>
+<p>What varies linearly on screen is the <b>value divided by depth</b>: projection scales everything by 1/w, so 1/w, u/w, v/w are linear in screen position, while u is not. Blend those, then divide the results at each pixel to recover the true value:</p>
+</div>
+<div lang="fr">
+<p>Pour remplir un triangle, la carte mélange, pour chaque pixel, des valeurs portées par les trois sommets : coordonnées de texture <b>(u, v)</b>, couleurs, normales. Le mélange évident est <b>linéaire à l’écran</b> : un pixel à mi-chemin entre deux sommets projetés reçoit la moyenne de leurs valeurs (mappage <span class="c1">affine</span>). En perspective, c’est faux — un pixel à mi-chemin à l’écran n’est <i>pas</i> à mi-chemin en 3D, car les sommets sont à des profondeurs différentes. Des pas égaux à l’écran sont inégaux dans le monde : d’où le damier qui s’étire.</p>
+<p>Ce qui varie linéairement à l’écran, c’est la <b>valeur divisée par la profondeur</b> : la projection réduit tout d’un facteur 1/w, donc 1/w, u/w et v/w sont linéaires à l’écran, mais pas u. On mélange ces trois-là, puis on divise les résultats au pixel pour retrouver la vraie valeur :</p>
+</div>
+<div class="formula"><span class="c2">u</span> = <span class="frac c2"><span>Σ λ<sub>i</sub> u<sub>i</sub> / w<sub>i</sub></span><span>Σ λ<sub>i</sub> / w<sub>i</sub></span></span> &nbsp;&nbsp; <span lang="en">not</span><span lang="fr">pas</span> <span class="c1">Σ λ<sub>i</sub> u<sub>i</sub></span> &nbsp;·&nbsp; <span class="c4">w<sub>i</sub></span> = <span lang="en">depth</span><span lang="fr">profondeur</span> &nbsp;·&nbsp; <span class="acc">λ<sub>i</sub></span> = <span lang="en">screen weights</span><span lang="fr">poids écran</span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="Side view of a floor line: the screen midpoint is not the floor midpoint · Vue de côté d’une ligne du sol : le milieu de l’écran n’est pas le milieu du sol">
+  <line x1="24" y1="70" x2="616" y2="70" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="616" y="86" font-size="13" text-anchor="end" fill="#8a95b3">horizon</text>
+  <line x1="166" y1="206" x2="620" y2="206" stroke="#e8ecf6" stroke-width="2"/>
+  <line x1="116" y1="80" x2="116" y2="168" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="46" cy="70" r="6" fill="#e8ecf6"/>
+  <line x1="46" y1="70" x2="610" y2="206" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="6 5" opacity=".8"/>
+  <line x1="46" y1="70" x2="166" y2="206" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="6 5" opacity=".8"/>
+  <line x1="46" y1="70" x2="243.9" y2="206" stroke="#4fd1c5" stroke-width="2.5"/>
+  <line x1="166" y1="206" x2="388" y2="206" stroke="#ff7a59" stroke-width="2" stroke-dasharray="5 4"/>
+  <line x1="382" y1="200" x2="394" y2="212" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <line x1="394" y1="200" x2="382" y2="212" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <line x1="166" y1="206" x2="243.9" y2="206" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="166" cy="206" r="4.5" fill="#e8ecf6"/>
+  <circle cx="610" cy="206" r="4.5" fill="#e8ecf6"/>
+  <circle cx="243.9" cy="206" r="5" fill="#4fd1c5"/>
+  <circle cx="116" cy="149.3" r="4" fill="#ffd166"/>
+  <circle cx="116" cy="86.9" r="4" fill="#ffd166"/>
+  <circle cx="116" cy="118.1" r="5" fill="#4fd1c5" stroke="#0d1220" stroke-width="2"/>
+  <text x="130" y="88" font-size="14">v = 1</text>
+  <text x="126" y="154" font-size="14">v = 0</text>
+  <text x="104" y="123" font-size="15" font-weight="600" text-anchor="end" fill="#4fd1c5">m</text>
+  <text lang="en" x="24" y="28" font-size="14" fill="#8a95b3">Side view of one floor line</text>
+  <text lang="fr" x="24" y="28" font-size="14" fill="#8a95b3">Vue de côté d’une ligne du sol</text>
+  <text lang="en" x="46" y="56" font-size="14" text-anchor="middle">eye</text>
+  <text lang="fr" x="46" y="56" font-size="14" text-anchor="middle">œil</text>
+  <text lang="en" x="108" y="186" font-size="14" text-anchor="middle" fill="#4fd1c5">screen</text>
+  <text lang="fr" x="108" y="186" font-size="14" text-anchor="middle" fill="#4fd1c5">écran</text>
+  <text lang="en" x="330" y="198" font-size="14" text-anchor="middle" fill="#8a95b3">floor</text>
+  <text lang="fr" x="330" y="198" font-size="14" text-anchor="middle" fill="#8a95b3">sol</text>
+  <text lang="en" x="166" y="226" font-size="14" text-anchor="middle">near · w₁ = 1</text>
+  <text lang="fr" x="166" y="226" font-size="14" text-anchor="middle">proche · w₁ = 1</text>
+  <text lang="en" x="610" y="226" font-size="14" text-anchor="end">far · w₂ = 4.7</text>
+  <text lang="fr" x="610" y="226" font-size="14" text-anchor="end">loin · w₂ = 4,7</text>
+  <text lang="en" x="244" y="245" font-size="14" text-anchor="middle" fill="#4fd1c5">true point · v = 10/57 ≈ 0.175</text>
+  <text lang="fr" x="244" y="245" font-size="14" text-anchor="middle" fill="#4fd1c5">vrai point · v = 10/57 ≈ 0,175</text>
+  <text lang="en" x="388" y="226" font-size="14" text-anchor="middle" fill="#ff7a59">affine midpoint · v = 0.5</text>
+  <text lang="fr" x="388" y="226" font-size="14" text-anchor="middle" fill="#ff7a59">milieu affine · v = 0,5</text>
+</svg>
+<figcaption lang="en">Side view of one floor line at the animation’s default tilt (w₁ = 1 near, w₂ = 4.7 far): the <span class="c3">dashed rays</span> from the eye hit the screen at the projected edges; pixel m, halfway between them, is not halfway on the floor — affine: v = 0.5, correct: v = 10/57 ≈ 0.175.</figcaption>
+<figcaption lang="fr">Vue de côté d’une ligne du sol au réglage par défaut de l’animation (w₁ = 1 au proche, w₂ = 4,7 au lointain) : les <span class="c3">rayons en pointillés</span> partis de l’œil touchent l’écran aux bords projetés ; le pixel m, à mi-chemin entre eux, n’est pas à mi-chemin sur le sol — affine : v = 0,5, correct : v = 10/57 ≈ 0,175.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>The rasterizer covers the projected triangle with pixels and computes each pixel’s <b>screen barycentric weights</b> λ₁, λ₂, λ₃.</li>
+<li>In 3D the same pixel has other weights μᵢ, with <b>λᵢ ∝ μᵢ·wᵢ</b>: the deeper a vertex, the more screen weight it grabs. Dividing the depths out gives the true weights, μᵢ = (λᵢ/wᵢ)/(Σ λⱼ/wⱼ).</li>
+<li>Hence <b>1/w = Σ λᵢ/wᵢ</b> and <b>u/w = Σ λᵢ uᵢ/wᵢ</b> are linear in the screen weights: the card just ramps u/w, v/w, 1/w linearly across the triangle.</li>
+<li>At each pixel it divides the ramps: <span class="good">u = (u/w) / (1/w)</span>, likewise v — one division per attribute per pixel.</li>
+<li>In hardware this is the homogeneous pipeline: the projection matrix outputs (x·w, y·w, z·w, w), and after the perspective divide the rasterizer interpolates attribute/w and 1/w, then divides.</li>
+</ol>
+<p><b>Worked example.</b> At the animation’s default tilt, the floor’s near edge is at depth w₁ = 1 and its far edge at w₂ = 4.7 (v = 0 near, v = 1 far). For the pixel halfway between the projected edges, λ₁ = λ₂ = 0.5. Affine: v = 0.5·0 + 0.5·1 = 0.5. Correct: v = (0.5·1/4.7) / (0.5 + 0.5/4.7) = (1/4.7) / (1 + 1/4.7) = 10/57 ≈ 0.175 — the halfway pixel on screen is only 17.5% of the way across the floor.</p>
+<p>In the animation the left panel is <span class="c1">affine</span>, the right one <span class="c2">correct</span>: drag the tilt slider and watch the left squares warp.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Le rasteriseur couvre le triangle projeté de pixels et calcule pour chacun ses <b>poids barycentriques écran</b> λ₁, λ₂, λ₃.</li>
+<li>En 3D, le même pixel a d’autres poids μᵢ, avec <b>λᵢ ∝ μᵢ·wᵢ</b> : plus un sommet est profond, plus il prend de poids à l’écran. En éliminant les profondeurs : μᵢ = (λᵢ/wᵢ)/(Σ λⱼ/wⱼ).</li>
+<li>Donc <b>1/w = Σ λᵢ/wᵢ</b> et <b>u/w = Σ λᵢ uᵢ/wᵢ</b> sont linéaires en les poids écran : la carte fait simplement des rampes linéaires de u/w, v/w, 1/w dans le triangle.</li>
+<li>À chaque pixel, elle divise les rampes : <span class="good">u = (u/w) / (1/w)</span>, et de même pour v — une division par attribut et par pixel.</li>
+<li>En matériel, c’est le pipeline homogène : la matrice de projection produit (x·w, y·w, z·w, w) ; après la division perspective, le rasteriseur interpole attribut/w et 1/w, puis divise.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Au réglage par défaut de l’animation, le bord proche du sol est à la profondeur w₁ = 1 et le lointain à w₂ = 4,7 (v = 0 au proche, v = 1 au lointain). Pour le pixel à mi-chemin entre les bords projetés, λ₁ = λ₂ = 0,5. Affine : v = 0,5 · 0 + 0,5 · 1 = 0,5. Corrigé : v = (0,5 · 1/4,7) / (0,5 + 0,5/4,7) = (1/4,7) / (1 + 1/4,7) = 10/57 ≈ 0,175 — le pixel à mi-hauteur de l’écran n’est qu’à 17,5 % du trajet sur le sol.</p>
+<p>Dans l’animation, le panneau de gauche est <span class="c1">affine</span>, celui de droite <span class="c2">correct</span> : faites glisser le curseur et regardez les carreaux de gauche se déformer.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Constant depth.</b> If all three vertices share the same w — a wall facing the camera, or an orthographic view — the w’s cancel and the formula reduces to affine blending: the correction is invisible. Warping appears only when depth varies across the triangle, growing with w<sub>max</sub>/w<sub>min</sub>.</p>
+<p class="note pitfall"><b>The seam.</b> A quad is two triangles with one affine ramp each; off the shared diagonal the ramps disagree — the kink in the animation. With the correct formula both follow a single linear function over the quad: the seam disappears.</p>
+<p class="note pitfall"><b>Depth itself.</b> The same trap applies to z: 1/w is linear on screen, w is not, so z is never interpolated linearly (the z-buffer stores a transformed depth). And w = 0 there is a division by zero — triangles are clipped at the near plane first.</p>
+<p class="note good"><b>One formula for everything.</b> Any attribute linear in 3D — normals, colours, fog — needs the same attribute/w trick; modern hardware applies it automatically, so textures, highlights and fog stay glued to the surface.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Profondeur constante.</b> Si les trois sommets partagent le même w — un mur face à la caméra, ou une vue orthographique — les w se simplifient et la formule redevient affine : la correction est invisible. La déformation n’apparaît que si la profondeur varie dans le triangle, et croît avec w<sub>max</sub>/w<sub>min</sub>.</p>
+<p class="note pitfall"><b>La couture.</b> Un quadrilatère, c’est deux triangles avec chacun sa rampe affine ; hors de la diagonale partagée, les rampes divergent — le coude de l’animation. Avec la bonne formule, les deux suivent une seule fonction linéaire sur le quadrilatère : la couture disparaît.</p>
+<p class="note pitfall"><b>La profondeur elle-même.</b> Le même piège vaut pour z : 1/w est linéaire à l’écran, pas w, donc z ne s’interpole jamais linéairement (d’où le z-buffer transformé). Et w = 0 là est une division par zéro — les triangles sont découpés au plan proche avant.</p>
+<p class="note good"><b>Une formule pour tout.</b> Tout attribut linéaire en 3D — normales, couleurs, brouillard — a besoin de la même astuce attribut/w ; le matériel moderne l’applique automatiquement : textures, reflets et brouillard restent collés à la surface.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Texture mapping was invented by Edwin Catmull in 1974 (PhD thesis, University of Utah). The mathematics — attribute/depth is what is linear on screen — was formalized in the 1980s as projective (hyperbolic) interpolation (Paul Heckbert’s 1989 Berkeley thesis; Jim Blinn’s early-1990s column). The division cost real money: the PlayStation (1994) used affine mapping and its textures wobble on large polygons, while the Nintendo 64 (1996) and PC cards like the 3dfx Voodoo divided in hardware. Since the late 1990s every GPU does it per pixel: the correction is now free.</p>
+</div>
+<div lang="fr">
+<p>Le mappage de texture a été inventé par Edwin Catmull en 1974 (thèse de doctorat, université de l’Utah). Les mathématiques — c’est l’attribut divisé par la profondeur qui est linéaire à l’écran — ont été formalisées dans les années 1980 en interpolation projective, ou hyperbolique (thèse de Paul Heckbert, Berkeley, 1989 ; rubrique de Jim Blinn au début des années 1990). La division coûtait cher : la PlayStation (1994) faisait de l’affine et ses textures ondulent sur les grands polygones, tandis que la Nintendo 64 (1996) et les cartes PC comme le Voodoo de 3dfx divisaient en matériel. Depuis la fin des années 1990, chaque GPU divise par pixel : la correction est devenue gratuite.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="uv-mapping.html"><span lang="en">UV mapping</span><span lang="fr">Mappage UV</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Rasterisation de triangles</span></a></li>
+  <li><a href="perspective-divide.html"><span lang="en">Perspective divide</span><span lang="fr">Division perspective</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/perspective-correct.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

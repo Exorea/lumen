@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le cadre dans le cadre</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.5;
+ART.run({T:'Le cadre dans le cadre',L:'Regard',base:{n:1},
+ pics:{ho:['hooch-bedroom',(c,g,P)=>[[.255,.305,.62,.8],[.385,.31,.475,.71]].forEach(r=>ART.poly(c,g,[P(r[0],r[1]),P(r[2],r[1]),P(r[2],r[3]),P(r[0],r[3]),P(r[0],r[1])],c.col.c1,5))],gi:['gijsbrechts-reverse']},
+ S:[
+  ['Un cadre.',0,{}],
+  ['Un autre dedans : on entre.','règle',{n:2}],
+  ['Encore : la profondeur naît.','règle',{n:4}],
+  ['De Hooch : portes vers le jardin.','exemple',{sc:0,ho:1,hoo:1},5200],
+  ['Gijsbrechts : un cadre, rien dedans.','contre-exemple',{ho:0,hoo:0,gi:1},5200],
+  ['Ajoute des cadres.',0,{gi:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse',
+ setup(c,m){ m.r=Array.from({length:7},()=>c.el(m.sc,'rect',{stroke:'#c9d3ec','stroke-width':5})); m.s=c.el(m.sc,'circle',{r:13,fill:c.col.c1}); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
+ reset(){u=.5;},
+ render(c,s,t,m){ const n=c.lerp(s.n,1+u*6,s.fr); let x=500,y=245; m.r.forEach((r,i)=>{const k=Math.pow(.72,i),w=820*k,h=430*k,cx=500+(1-k)*90,cy=245+(1-k)*30; c.set(r,{x:cx-w/2,y:cy-h/2,width:w,height:h,fill:`hsl(222 45% ${12+i*6}%)`,opacity:c.clamp(n-i,0,1)}); if(n-i>.5){x=cx;y=cy;}}); c.set(m.s,{cx:x,cy:y}); m.up(); }});
+</script></body></html>

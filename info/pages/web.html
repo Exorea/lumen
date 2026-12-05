@@ -1,0 +1,261 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le web</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Le web : un clic sur un lien, une adresse ; une requête part (c1), une réponse revient (c2),
+   la page se construit bloc par bloc (c3), les liens sont en c4.
+   États cumulés : url, mini, req, resp, build, links, others, phase, formula, handles.
+   Requête et réponse restent visibles à mi-course du fil (captures figées comprises) :
+   req 0→1 amène l'enveloppe à mi-chemin, resp 0→1 l'achemine au serveur et amène la pile
+   de blocs à mi-chemin, build 0→1 l'achemine au navigateur pendant la construction.
+   Dernière étape : chaque clic sur un lien relance exactement une requête et une réponse ;
+   le compteur compte les blocs reçus (fonction pure de u = t − t0 du clic). */
+const HH={T:20,P:14,I:30,L:24};                 // hauteurs des blocs (titre, paragraphe, image, lien)
+const PAGES=[
+ {url:'lumen.fr',links:[{slot:3,to:1},{slot:7,to:2},{slot:9,to:3}],
+  blocks:[['T',200],['P',218],['I',96],['L',104,'Leçons',54],['P',190],['T',170],['I',96],['L',104,'Galerie',58],['P',200],['L',104,'Contact',62],['P',218],['P',160]]},
+ {url:'lumen.fr/lecons',links:[{slot:3,to:0}],
+  blocks:[['T',200],['P',218],['P',190],['L',104,'Accueil',62],['I',96],['T',170],['P',210],['P',180],['P',150]]},
+ {url:'lumen.fr/galerie',links:[{slot:4,to:0}],
+  blocks:[['T',200],['I',96],['I',96],['P',218],['L',104,'Accueil',62],['I',96],['T',170],['P',190],['I',96],['P',160]]},
+ {url:'lumen.fr/contact',links:[{slot:2,to:0}],
+  blocks:[['T',200],['P',218],['L',104,'Accueil',62],['P',190],['P',210],['T',170],['P',200],['I',96],['P',160]]},
+];
+let replay=null, lastT=0;
+
+function onLink(k,c){
+  if(c.state.handles<.9) return;
+  if(replay && lastT-replay.t0<4.6) return;      // la requête précédente est terminée
+  const cur=replay?replay.page:0;
+  const L=PAGES[cur].links.find(l=>l.slot===k);
+  if(!L) return;
+  c.stop('req','resp','build','phase');
+  replay={t0:lastT,page:L.to,slot:k,from:cur};   // exactement une requête, une réponse
+}
+function lab(parent,x,y,txt,c){const e=c.el(parent,'text',{x,y,'font-size':16,fill:c.col.muted,'letter-spacing':'2'});e.textContent=txt;return e;}
+
+VM.run({
+  title:'Le web', level:'Niveau 5',
+  base:{url:0,mini:1,req:0,resp:0,build:0,links:0,others:0,phase:-1,formula:0,handles:0},
+  hint:'✋ clique un lien de la page',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'Un clic, une adresse.', state:{url:1,mini:0}, tween:1800, dur:3800},
+    {caption:'La requête part vers le serveur.', state:{req:1,phase:0}, dur:4200},
+    {caption:'La réponse revient : 12 blocs.', state:{resp:1,phase:1}, dur:4800},
+    {caption:'La page se construit, bloc par bloc.', tag:'règle', state:{build:1,phase:2,formula:1}, tween:2600, dur:5600},
+    {caption:'Chaque lien prépare une nouvelle requête.', tag:'exemple', state:{links:1}, dur:4600},
+    {caption:'Le web : un service parmi d’autres.', tag:'limite', state:{others:1}, dur:5400},
+    {caption:'Clique un lien de la page.', state:{handles:1}, tween:1200, hold:true},
+  ],
+  reset(){ replay=null; },
+  setup(c){
+    document.getElementById('fx').innerHTML=
+      '<span style="color:'+c.col.ink+'">1 adresse</span> → '
+     +'<span style="color:'+c.col.c1+'">1 requête</span> → '
+     +'<span style="color:'+c.col.c2+'">1 réponse</span> → '
+     +'<span style="color:'+c.col.c3+'">1 page</span>';
+    // ---- fil entre navigateur et serveur (trait plein) ----
+    const F=c.layer('fil');
+    c.el(F,'line',{x1:330,y1:270,x2:450,y2:270,stroke:c.col.line,'stroke-width':3});
+    c.el(F,'circle',{cx:330,cy:270,r:4,fill:c.col.line});
+    c.el(F,'circle',{cx:450,cy:270,r:4,fill:c.col.line});
+    // ---- navigateur (x 40–330, y 70–480) ----
+    const B=c.layer('nav');
+    c.el(B,'rect',{x:40,y:70,width:290,height:410,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    [58,76,94].forEach(x=>c.el(B,'circle',{cx:x,cy:90,r:5,fill:c.col.line}));
+    c.el(B,'line',{x1:40,y1:106,x2:330,y2:106,stroke:c.col.line,'stroke-width':2});
+    c.el(B,'rect',{x:56,y:116,width:258,height:32,rx:16,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    this.urlB=c.el(B,'text',{x:72,y:138,'font-size':17,'font-family':'ui-monospace, monospace',fill:c.col.ink});
+    c.el(B,'rect',{x:56,y:158,width:258,height:306,rx:8,fill:c.col.bg,'fill-opacity':.45});
+    const nl=c.el(B,'text',{x:185,y:500,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); nl.textContent='Navigateur';
+    // page précédente (mini) : deux rangées et un lien « Accueil »
+    const M=c.layer('mini');
+    this.miniG=c.el(M,'g',{});
+    c.el(this.miniG,'rect',{x:84,y:190,width:180,height:20,rx:3,fill:c.col.c3,'fill-opacity':.95});
+    c.el(this.miniG,'rect',{x:84,y:218,width:210,height:14,rx:3,fill:c.col.c3,'fill-opacity':.45});
+    c.el(this.miniG,'rect',{x:84,y:248,width:104,height:24,rx:12,fill:c.col.c4,'fill-opacity':.14,stroke:c.col.c4,'stroke-width':2});
+    c.el(this.miniG,'text',{x:136,y:265,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c4}).textContent='Accueil';
+    c.el(this.miniG,'line',{x1:110,y1:269,x2:162,y2:269,stroke:c.col.c4,'stroke-width':1.5});
+    // curseur + clic (étape 1), au-dessus de la mini-page
+    const CU=c.layer('cur');
+    this.cur=c.el(CU,'g',{opacity:0});
+    this.rip=c.el(this.cur,'circle',{cx:136,cy:262,r:8,fill:'none',stroke:c.col.c4,'stroke-width':3});
+    c.el(this.cur,'path',{d:'M134 254 l0 20 l4.6 -4.2 l3.2 6.8 l3.4 -1.6 l-3.2 -6.6 l6.4 -0.4 z',fill:c.col.ink,stroke:c.col.bg,'stroke-width':1.5});
+    // ---- serveur : armoire (x 450–620, y 70–480) ----
+    const S=c.layer('srv');
+    c.el(S,'rect',{x:450,y:70,width:170,height:410,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const sl=c.el(S,'text',{x:535,y:102,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); sl.textContent='Serveur';
+    this.led=[0,1,2,3].map(i=>{
+      const y=120+i*88;
+      c.el(S,'rect',{x:466,y,width:138,height:72,rx:8,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+      [0,1,2].forEach(j=>c.el(S,'line',{x1:480,y1:y+20+j*14,x2:516,y2:y+20+j*14,stroke:c.col.line,'stroke-width':3}));
+      return c.el(S,'circle',{cx:584,cy:y+36,r:5,fill:c.col.good,opacity:.3});
+    });
+    // ---- paquets : enveloppe requête (c1) et pile de blocs réponse (c2) ----
+    const PQ=c.layer('paquets');
+    this.pq=c.el(PQ,'g',{opacity:0});
+    c.el(this.pq,'rect',{x:-50,y:-18,width:100,height:36,rx:8,fill:c.col.c1});
+    c.el(this.pq,'path',{d:'M-50 -18 L0 -4 L50 -18',fill:'none',stroke:c.col.bg,'stroke-width':2,opacity:.6});
+    const tq=c.el(this.pq,'text',{x:0,y:10,'font-size':16,'text-anchor':'middle',fill:c.col.bg,textLength:88,lengthAdjust:'spacingAndGlyphs'}); tq.textContent='GET /index.html';
+    this.pr=c.el(PQ,'g',{opacity:0});
+    [[84,-24],[68,-8],[56,8]].forEach(r=>c.el(this.pr,'rect',{x:-r[0]/2,y:r[1],width:r[0],height:12,rx:3,fill:c.col.c2}));
+    this.labH=c.el(PQ,'text',{x:390,y:322,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0}); this.labH.textContent='HTML';
+    // ---- blocs de la page (12 logements) ----
+    const K=c.layer('blocs');
+    this.slots=[];
+    for(let k=0;k<12;k++){
+      const g=c.el(K,'g',{opacity:0});
+      const glow=c.el(g,'rect',{x:-4,y:-2,rx:12,fill:c.col.c4,opacity:0});
+      const r=c.el(g,'rect',{x:0,y:0,rx:4});
+      const gl=c.el(g,'g',{opacity:0});           // pictogramme image
+      c.el(gl,'path',{d:'M10 24 L30 10 L42 18 L54 7 L74 24',fill:'none',stroke:c.col.c3,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'});
+      c.el(gl,'circle',{cx:82,cy:9,r:4,fill:c.col.c3});
+      const lt=c.el(g,'text',{opacity:0});        // texte du lien
+      const ul=c.el(g,'line',{opacity:0});        // soulignement du lien
+      this.slots.push({g,glow,r,gl,lt,ul});
+      c.drag(r,()=>{},()=>onLink(k,c));
+    }
+    this.rip2=c.el(K,'circle',{cx:0,cy:0,r:8,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+    // ---- fils pointillés liens → serveur (étape exemple) ----
+    const D=c.layer('fils');
+    this.dots=[[258,262],[362,270],[408,278]].map(pt=>
+      c.el(D,'line',{x1:302,y1:pt[0],x2:446,y2:pt[1],stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'3 7','stroke-linecap':'round',opacity:0}));
+    // ---- Internet : un réseau qui porte plusieurs services (étape limite) ----
+    const R=c.layer('reseau');
+    this.net=c.el(R,'g',{opacity:0});
+    const il=c.el(this.net,'text',{x:390,y:96,'font-size':16,'letter-spacing':3,'text-anchor':'middle',fill:c.col.muted}); il.textContent='INTERNET';
+    const ND=[[366,175],[414,175],[366,320],[414,320],[366,412],[414,412]];
+    const NE=[[390,147,366,175],[390,147,414,175],[366,175,414,175],[366,175,366,320],[414,175,414,320],
+              [366,320,414,320],[366,320,390,348],[414,320,390,348],[366,320,366,412],[414,320,414,412],
+              [366,412,390,433],[414,412,390,433],[366,412,414,412]];
+    this.netEdges=NE.map(e=>c.el(this.net,'line',{x1:e[0],y1:e[1],x2:e[2],y2:e[3],stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'1 6','stroke-linecap':'round',opacity:.4}));
+    ND.forEach(p=>c.el(this.net,'circle',{cx:p[0],cy:p[1],r:4,fill:c.col.muted,opacity:.8}));
+    const CH=[['courriel',130,0],['web',205,1],['visio',365,0],['jeux',450,0]];
+    CH.forEach(ch=>{
+      c.el(this.net,'rect',{x:338,y:ch[1]-17,width:104,height:34,rx:17,fill:c.col.panel,stroke:ch[2]?c.col.c2:c.col.line,'stroke-width':ch[2]?2.5:2});
+      const e=c.el(this.net,'text',{x:390,y:ch[1]+6,'font-size':16,'text-anchor':'middle',fill:ch[2]?c.col.c2:c.col.muted});
+      e.textContent=ch[0]; if(ch[2])e.setAttribute('font-weight',700);
+    });
+    c.el(this.net,'line',{x1:390,y1:222,x2:390,y2:268,stroke:c.col.c2,'stroke-width':2,'stroke-dasharray':'2 6',opacity:.8}); // branchement du web
+    const FL=[[390,147,366,175,1.6],[390,268,390,222,1.2],[390,348,414,320,1.3],[390,433,414,412,0.9]];
+    this.netDots=FL.map((f,i)=>{const d=c.el(this.net,'circle',{r:4,fill:i===1?c.col.c2:c.col.muted,opacity:0});
+      return {e:d,x1:f[0],y1:f[1],x2:f[2],y2:f[3],per:f[4]};});
+    // ---- panneau droit (x 680–960) ----
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:70,width:280,height:410,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    lab(P,700,106,'ADRESSE',c);
+    this.urlP=c.el(P,'text',{x:700,y:142,'font-size':17,'font-family':'ui-monospace, monospace',fill:c.col.ink});
+    lab(P,700,196,'ÉTAT',c);
+    this.LC=[c.col.c1,c.col.c2,c.col.c3];
+    this.lights=['requête','réponse','rendu'].map((w,i)=>{
+      const y=230+i*34;
+      const dot=c.el(P,'circle',{cx:712,cy:y-6,r:6,fill:this.LC[i],stroke:c.col.line,'stroke-width':2,'fill-opacity':0});
+      const tx=c.el(P,'text',{x:730,y,'font-size':17,fill:c.col.muted}); tx.textContent=w;
+      return {dot,tx};
+    });
+    c.el(P,'line',{x1:700,y1:330,x2:940,y2:330,stroke:c.col.line,'stroke-width':2});
+    lab(P,700,366,'BLOCS REÇUS',c);
+    this.cnt=c.el(P,'text',{x:700,y:440,'font-size':54,'font-weight':700,fill:c.col.c3});
+    this.cntN=c.el(this.cnt,'tspan',{});
+    this.cntT=c.el(this.cnt,'tspan',{'font-size':22,fill:c.col.muted,dx:10});
+  },
+  render(c,s,t){
+    lastT=t;
+    const home=PAGES[0];
+    const rep=(s.handles>.9&&replay)?replay:null;
+    let page=home,N=home.blocks.length,urlProg=s.url,reqV=s.req,respV=s.resp,buildV=s.build,phaseV=s.phase,count;
+    if(rep){
+      const u=t-rep.t0;
+      page=PAGES[rep.page]; N=page.blocks.length;
+      urlProg=c.clamp(u/.6,0,1);
+      reqV=c.clamp(u/.9,0,1);
+      respV=c.clamp((u-1.1)/.9,0,1);
+      buildV=c.clamp((u-2.3)/(N*.16),0,1);
+      phaseV=u<1.1?0:(u<2.3?1:2);
+      c.state.req=reqV; c.state.resp=respV; c.state.build=buildV; c.state.phase=phaseV;
+      count=Math.min(N,Math.floor(N*respV+1e-9));       // blocs reçus pendant l'arrivée de la réponse
+    } else {
+      count=Math.round(home.blocks.length*c.smooth(.12,.98,s.resp));
+    }
+    // adresse (frappe progressive)
+    const shown=page.url.slice(0,Math.ceil(c.clamp(urlProg,0,1)*page.url.length));
+    this.urlB.textContent=shown;
+    this.urlP.textContent=shown;
+    // mini-page et curseur de clic (étape 1 seulement)
+    c.set(this.miniG,{opacity:s.mini});
+    c.set(this.cur,{opacity:s.mini});
+    const re=c.smooth(.05,.6,1-s.mini);
+    c.set(this.rip,{r:8+30*re,opacity:(1-re)*s.mini});
+    // paquets requête / réponse : visibles à mi-course, sans sortir de la bande du fil
+    const env=v=>c.smooth(.02,.14,v);
+    const xq=380+10*reqV+8*respV;                        // émerge du navigateur, se pose à mi-fil, rejoint le serveur
+    const xr=(1-buildV)*(406-16*respV)+buildV*378;       // émerge du serveur, se pose à mi-fil, se déverse
+    const oq=env(reqV)*(1-c.smooth(.1,.35,respV));
+    const orr=c.smooth(.3,.6,respV)*(1-c.smooth(.5,.95,buildV));
+    c.set(this.pq,{opacity:oq,transform:'translate('+xq.toFixed(1)+' 270)'});
+    c.set(this.pr,{opacity:orr,transform:'translate('+xr.toFixed(1)+' 270)'});
+    c.set(this.labH,{opacity:orr});
+    this.led.forEach((d,i)=>c.set(d,{opacity:.25+.55*(.5+.5*Math.sin(t*3+i*1.7))}));
+    // blocs : du haut vers le bas
+    const lay=[]; let yy=170;
+    page.blocks.forEach(b=>{lay.push({t:b[0],w:b[1],lab:b[2],uw:b[3],y:yy,h:HH[b[0]]}); yy+=HH[b[0]]+4;});
+    const pB=buildV*N, pulse=.5+.5*Math.sin(t*4);
+    this.slots.forEach((sl,k)=>{
+      const sp=lay[k];
+      if(!sp){c.set(sl.g,{opacity:0}); sl.r.style.pointerEvents='none'; return;}
+      const e=c.clamp(pB-k,0,1), ee=c.ease(e);
+      c.set(sl.g,{opacity:e,transform:'translate(84 '+(sp.y+(1-ee)*10).toFixed(1)+')'});
+      const r=sl.r;
+      c.set(r,{x:0,y:0,width:sp.w,height:sp.h});
+      if(sp.t==='I'){c.set(r,{fill:'none',stroke:c.col.c3,'stroke-width':2}); c.set(sl.gl,{opacity:e});}
+      else if(sp.t==='L'){
+        c.set(sl.gl,{opacity:0});
+        c.set(r,{fill:c.col.c4,'fill-opacity':.14,stroke:c.col.c4,'stroke-width':2});
+        sl.lt.textContent=sp.lab;
+        c.set(sl.lt,{x:52,y:17,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c4,opacity:e});
+        c.set(sl.ul,{x1:52-sp.uw/2,y1:21,x2:52+sp.uw/2,y2:21,stroke:c.col.c4,'stroke-width':1.5,opacity:e});
+      }
+      else{
+        c.set(sl.gl,{opacity:0}); c.set(sl.lt,{opacity:0}); c.set(sl.ul,{opacity:0});
+        c.set(r,{fill:c.col.c3,'fill-opacity':sp.t==='P'?.45:.95,stroke:'none'});
+      }
+      const linkOn=sp.t==='L'&&(s.links>.5||s.handles>.5);
+      c.set(sl.glow,{x:-4,y:-2,width:sp.w+8,height:sp.h+4,opacity:linkOn?.22+.3*pulse:0});
+      const click=sp.t==='L'&&s.handles>.9&&e>=1;
+      r.style.pointerEvents=click?'auto':'none';
+      r.style.cursor=click?'pointer':'default';
+    });
+    // ripple du clic (étape interactive)
+    if(rep){
+      const u=t-rep.t0;
+      if(u<.6){
+        let ry=170; const bl=PAGES[rep.from].blocks;
+        for(let i=0;i<rep.slot;i++) ry+=HH[bl[i][0]]+4;
+        const ee=u/.6;
+        c.set(this.rip2,{cx:250,cy:ry+HH[bl[rep.slot][0]]/2,r:8+26*ee,opacity:1-ee});
+      } else c.set(this.rip2,{opacity:0});
+    } else c.set(this.rip2,{opacity:0});
+    // fils pointillés liens → serveur (étape exemple seulement)
+    const step5=s.links>.5&&s.others<.5&&s.handles<.5;
+    this.dots.forEach(d=>c.set(d,{opacity:step5?.75:0,'stroke-dashoffset':-((t*30)%10)}));
+    // réseau Internet et flux des services
+    c.set(this.net,{opacity:s.others});
+    this.netDots.forEach((d,i)=>{
+      const u=VM.tri(t/d.per+i*.37,0,1);
+      c.set(d.e,{cx:c.lerp(d.x1,d.x2,u).toFixed(1),cy:c.lerp(d.y1,d.y2,u).toFixed(1),opacity:s.others});
+    });
+    this.netEdges.forEach(e=>e.setAttribute('stroke-dashoffset',-((t*8)%7)));
+    // voyants d'état
+    this.lights.forEach((L,i)=>{
+      const on=c.clamp(1-Math.abs(phaseV-i)*1.6,0,1);
+      c.set(L.dot,{'fill-opacity':on,stroke:on>.05?this.LC[i]:c.col.line});
+      c.set(L.tx,{fill:on>.5?this.LC[i]:c.col.muted});
+    });
+    // compteur de blocs
+    this.cntN.textContent=count;
+    this.cntT.textContent=' / '+N;
+  },
+});
+</script></body></html>

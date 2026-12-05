@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Réfraction de la lumière</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Réfraction de la lumière (loi de Snell-Descartes) : un rayon passe de l’air (n₁ = 1,00)
+   dans l’eau (n₂ = 1,33) et se rapproche de la normale car n₂ > n₁.
+   Un seul paramètre piloté : l’angle d’incidence i₁ (en degrés, 0–80°). L’angle de
+   réfraction i₂ = arcsin(n₁·sin i₁ / n₂) et toute la figure en sont déduits à chaque image. */
+const O={x:320,y:270}, L1=200, L2=190, RA=64, RL=120, D2R=Math.PI/180, N1=1.00, N2=1.33;
+const headD=(P,u)=>{const sz=15,w=6.5,nx=-u.y,ny=u.x;
+  return 'M'+P.x.toFixed(1)+' '+P.y.toFixed(1)
+    +'L'+(P.x-u.x*sz+nx*w).toFixed(1)+' '+(P.y-u.y*sz+ny*w).toFixed(1)
+    +'L'+(P.x-u.x*sz-nx*w).toFixed(1)+' '+(P.y-u.y*sz-ny*w).toFixed(1)+'Z';};
+const arcD=(r,a0,a1)=>{const p0={x:O.x+r*Math.cos(a0),y:O.y+r*Math.sin(a0)},p1={x:O.x+r*Math.cos(a1),y:O.y+r*Math.sin(a1)};
+  return 'M'+p0.x.toFixed(1)+' '+p0.y.toFixed(1)+' A'+r+' '+r+' 0 '+(Math.abs(a1-a0)>Math.PI?1:0)+' '+(a1<a0?0:1)+' '+p1.x.toFixed(1)+' '+p1.y.toFixed(1);};
+
+VM.run({
+  title:'Réfraction de la lumière', level:'2nde',
+  base:{i1:40, inc:0, ref:0, arcs:0, check:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée orange',
+  formula:'<span><span style="color:var(--c1)">n₁</span><span class="eq">·</span><span style="color:var(--c3)">sin i₁</span><span class="eq"> = </span><span style="color:var(--c2)">n₂</span><span class="eq">·</span><span style="color:var(--c4)">sin i₂</span></span><span class="eq">;</span><span><span id="fS1" style="color:var(--c3)">0,643</span><span class="eq"> = </span><span id="fS2" style="color:var(--c4)">0,643</span></span>',
+  steps:[
+    {caption:'Un rayon arrive dans l’air.', state:{inc:1}, dur:4200},
+    {caption:'Rayon réfracté, plus près de la normale.', state:{ref:1}, dur:4600},
+    {caption:'Les angles se mesurent sur la normale.', state:{arcs:1}, dur:4600},
+    {caption:'Voici la loi de Snell-Descartes.', state:{check:1, formula:1}, dur:5600},
+    {caption:'À toi de changer l’angle incident.', state:{handles:1}, tween:800, hold:true},
+  ],
+  setup(c){
+    const halo={stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'};
+    const txt=(par,x,y,str,fill,size,anchor,w)=>{const e=c.el(par,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+
+    // ---------- figure (x 40–640) : milieux, dioptre, normale ----------
+    const M=c.layer('milieux');
+    c.el(M,'rect',{x:40,y:40,width:600,height:230,fill:c.col.c1,opacity:.05});
+    c.el(M,'rect',{x:40,y:270,width:600,height:230,fill:c.col.c2,opacity:.09});
+    c.el(M,'line',{x1:40,y1:270,x2:640,y2:270,stroke:c.col.line,'stroke-width':3});
+    txt(M,628,258,'dioptre air–eau',c.col.muted,16,'end');
+    txt(M,72,98,'air',c.col.c1,22,'start',700);
+    txt(M,72,124,'n₁ = 1,00',c.col.c1,17,'start');
+    txt(M,72,448,'eau',c.col.c2,22,'start',700);
+    txt(M,72,474,'n₂ = 1,33',c.col.c2,17,'start');
+    txt(M,48,524,'schéma, pas à l’échelle',c.col.muted,16,'start');
+    c.el(M,'line',{x1:O.x,y1:58,x2:O.x,y2:496,stroke:c.col.muted,'stroke-width':2.5,'stroke-dasharray':'7 8'});
+    txt(M,O.x+14,74,'normale',c.col.muted,16,'start');
+    // trajectoire de la poignée : arc de rayon L1 autour du point d’incidence
+    this.guide=c.el(M,'path',{d:arcD(L1,-Math.PI/2,-Math.PI/2-80*D2R),fill:'none',stroke:c.col.c1,'stroke-width':2.5,'stroke-dasharray':'3 9',opacity:0});
+
+    // ---------- rayons incident (c1) et réfracté (c2) ----------
+    const R=c.layer('rayons');
+    this.gIn=c.el(R,'g',{opacity:0});
+    this.rIn=c.el(this.gIn,'line',{stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.hIn=c.el(this.gIn,'path',{fill:c.col.c1});
+    this.src=c.el(this.gIn,'circle',{r:5,fill:c.col.c1});
+    this.gRe=c.el(R,'g',{opacity:0});
+    this.rRe=c.el(this.gRe,'line',{stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    this.hRe=c.el(this.gRe,'path',{fill:c.col.c2});
+    c.el(R,'circle',{cx:O.x,cy:O.y,r:5.5,fill:c.col.ink,stroke:c.col.bg,'stroke-width':2});
+
+    // ---------- arcs d'angles i₁ (c3) et i₂ (c4) ----------
+    const A=c.layer('angles');
+    this.arc1=c.el(A,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    this.arc2=c.el(A,'path',{fill:'none',stroke:c.col.c4,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    this.lab1=txt(A,0,0,'',c.col.c3,20,'middle',700); c.set(this.lab1,halo);
+    this.lab2=txt(A,0,0,'',c.col.c4,20,'end',700); c.set(this.lab2,halo);
+
+    // ---------- poignée (étape interactive) ----------
+    const H=c.layer('poignee');
+    this.hg=c.el(H,'g',{opacity:0});
+    this.hit=c.el(this.hg,'circle',{r:20,fill:'transparent'});
+    this.hvis=c.el(this.hg,'circle',{r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.hit,p=>{
+      const a=Math.atan2(-(p.x-O.x),-(p.y-O.y))/D2R;   // angle depuis la verticale (normale)
+      c.stop('i1'); c.state.i1=c.clamp(a,0,80);
+    });
+
+    // ---------- panneau de valeurs (x 680–960) ----------
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:48,width:280,height:452,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,80,'Loi de Snell-Descartes',c.col.muted,16,'middle',700);
+    txt(P,702,124,'n₁ : air',c.col.muted,17,'start');
+    txt(P,938,124,'1,00',c.col.c1,21,'end',700);
+    txt(P,702,160,'n₂ : eau',c.col.muted,17,'start');
+    txt(P,938,160,'1,33',c.col.c2,21,'end',700);
+    c.el(P,'line',{x1:700,y1:182,x2:940,y2:182,stroke:c.col.line,'stroke-width':1.5});
+    this.gI=c.el(P,'g',{opacity:0});
+    txt(this.gI,702,216,'i₁ incident',c.col.muted,16,'start');
+    this.vI1=txt(this.gI,938,216,'40°',c.col.c3,21,'end',700);
+    txt(this.gI,702,252,'i₂ réfracté',c.col.muted,16,'start');
+    this.vI2=txt(this.gI,938,252,'28,9°',c.col.c4,21,'end',700);
+    c.el(P,'line',{x1:700,y1:274,x2:940,y2:274,stroke:c.col.line,'stroke-width':1.5});
+    this.gC=c.el(P,'g',{opacity:0});
+    txt(this.gC,702,308,'n₁·sin i₁',c.col.muted,16,'start');
+    this.vS1=txt(this.gC,938,308,'0,643',c.col.c3,20,'end',700);
+    txt(this.gC,702,344,'n₂·sin i₂',c.col.muted,16,'start');
+    this.vS2=txt(this.gC,938,344,'0,643',c.col.c4,20,'end',700);
+    txt(this.gC,820,382,'loi vérifiée',c.col.good,17,'middle',700);
+    txt(P,820,428,'n₂ > n₁, donc i₂ < i₁',c.col.muted,16,'middle');
+    txt(P,820,452,'pas de réflexion totale',c.col.muted,16,'middle');
+    txt(P,820,476,'en entrant dans l’eau.',c.col.muted,16,'middle');
+
+    this.fS1=c.formula.querySelector('#fS1');
+    this.fS2=c.formula.querySelector('#fS2');
+  },
+  render(c,s,t){
+    const i1=c.clamp(s.i1,0,80), r1=i1*D2R;
+    const i2=Math.asin(c.clamp(N1*Math.sin(r1)/N2,-1,1))/D2R, r2=i2*D2R;  // n₂ > n₁ : sin i₂ < 1, toujours défini
+    const s1=N1*Math.sin(r1), s2=N2*Math.sin(r2);
+    const A={x:O.x-L1*Math.sin(r1), y:O.y-L1*Math.cos(r1)};
+    const B={x:O.x+L2*Math.sin(r2), y:O.y+L2*Math.cos(r2)};
+    // rayon incident, tracé progressif, flèche vers le point d’incidence
+    const u1={x:Math.sin(r1),y:Math.cos(r1)};
+    const t1={x:A.x+(O.x-A.x)*s.inc, y:A.y+(O.y-A.y)*s.inc};
+    c.set(this.gIn,{opacity:s.inc>.001?1:0});
+    c.line(this.rIn,A,t1);
+    c.set(this.src,{cx:A.x.toFixed(1),cy:A.y.toFixed(1)});
+    c.set(this.hIn,{d:headD(t1,u1),opacity:c.dist(A,t1)>10?1:0});
+    // rayon réfracté, plus proche de la normale
+    const u2={x:Math.sin(r2),y:Math.cos(r2)};
+    const t2={x:O.x+(B.x-O.x)*s.ref, y:O.y+(B.y-O.y)*s.ref};
+    c.set(this.gRe,{opacity:s.ref>.001?1:0});
+    c.line(this.rRe,O,t2);
+    c.set(this.hRe,{d:headD(t2,u2),opacity:c.dist(O,t2)>10?1:0});
+    // arcs des angles, mesurés depuis la normale
+    c.set(this.arc1,{d:arcD(RA,-Math.PI/2,-Math.PI/2-r1),opacity:s.arcs});
+    c.set(this.arc2,{d:arcD(RA,Math.PI/2,Math.PI/2-r2),opacity:s.arcs});
+    const am1=-Math.PI/2-r1/2;
+    c.set(this.lab1,{x:(O.x+RL*Math.cos(am1)).toFixed(1),y:(O.y+RL*Math.sin(am1)+7).toFixed(1),opacity:s.arcs});
+    this.lab1.textContent='i₁ = '+VM.fmt(i1,0)+'°';
+    // étiquette i₂ à gauche de la normale : le rayon réfracté passe à droite
+    c.set(this.lab2,{x:O.x-12,y:(O.y+RA*Math.cos(r2/2)+7).toFixed(1),opacity:s.arcs});
+    this.lab2.textContent='i₂ = '+VM.fmt(i2,1)+'°';
+    // poignée sur l’extrémité du rayon incident
+    c.set(this.hg,{opacity:s.handles});
+    c.set(this.hit,{cx:A.x.toFixed(1),cy:A.y.toFixed(1)});
+    c.set(this.hvis,{cx:A.x.toFixed(1),cy:A.y.toFixed(1)});
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.guide,{opacity:s.handles*.4});
+    // panneau : valeurs en direct
+    c.set(this.gI,{opacity:s.arcs});
+    c.set(this.gC,{opacity:s.check});
+    this.vI1.textContent=VM.fmt(i1,0)+'°';
+    this.vI2.textContent=VM.fmt(i2,1)+'°';
+    this.vS1.textContent=VM.fmt(s1,3);
+    this.vS2.textContent=VM.fmt(s2,3);
+    if(this.fS1){ this.fS1.textContent=VM.fmt(s1,3); this.fS2.textContent=VM.fmt(s2,3); }
+  },
+});
+</script></body></html>

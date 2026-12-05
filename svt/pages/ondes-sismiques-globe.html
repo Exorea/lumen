@@ -1,0 +1,239 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Sismique : l'intérieur du globe</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître p (0→1) : angle foyer–station θ = 180·p degrés. Tout est fonction pure de p.
+   Modèle simplifié (trajet rectiligne) : distance corde d = 2R·sin(θ/2), R = 6 370 km ;
+   vP = 11 km/s, vS = 6 km/s. À 90° : d = 9 009 km, tP ≈ 819 s, tS ≈ 1 502 s.
+   P directes jusqu'à 103°, zone d'ombre P de 103° à 143°, P réfractées par le noyau au-delà de 143° ;
+   aucune onde S au-delà de 103° (noyau externe liquide). wav (0→1) : propagation des fronts. */
+const C={x:340,y:270}, R=220, RC=120, RG=42, F={x:120,y:270}, RK=6370, VP=11, VS=6;
+const D103=2*R*Math.sin(103*Math.PI/360);                 // corde max des ondes directes (px)
+const P2=(a,r)=>({x:C.x+r*Math.cos(a), y:C.y+r*Math.sin(a)});
+const star=(cx,cy,Rr,rr)=>{let d='';for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4,rad=i%2?rr:Rr;
+  d+=(i?'L':'M')+(cx+rad*Math.cos(a)).toFixed(1)+' '+(cy+rad*Math.sin(a)).toFixed(1);}return d+'Z';};
+const km=x=>VM.fmt(x,0).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+
+VM.run({
+  title:'Sismique : l’intérieur du globe', level:'1re spé',
+  base:{p:40/180, wav:0, ombre:0, formula:0, handles:0},
+  hint:'✋ glisse la station le long du globe',
+  formula:'<span>v = '+VM.frac('d','t','var(--c1)')+'</span><span>d = <span id="fd">…</span>\u00A0km</span><span style="color:var(--c2)">S bloquées par le liquide.</span>',
+  steps:[
+    {caption:'Un séisme au foyer.', state:{p:40/180}, dur:3800},
+    {caption:'P et S partent ensemble.', state:{p:0.25, wav:1, formula:1}, tween:2800, dur:5000},
+    {caption:'P traversent le noyau.', state:{p:0.4}, tween:2600, dur:4600},
+    {caption:'S s’arrêtent au noyau.', state:{p:0.6}, tween:2600, dur:4600},
+    {caption:'Zone d’ombre au-delà de 103°.', state:{p:0.85, ombre:1}, tween:2800, dur:5400},
+    {caption:'À toi de déplacer la station.', state:{p:0.5, ombre:1, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const halo=e=>{e.setAttribute('stroke',c.col.bg);e.setAttribute('stroke-width',5);
+      e.setAttribute('paint-order','stroke');e.setAttribute('stroke-linejoin','round');return e;};
+    const txt=(parent,x,y,s,fill,size,anchor,bold)=>{const e=halo(c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size||16,'text-anchor':anchor||'start'}));
+      if(bold)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    // ---------- defs : clips et hachures ----------
+    const defs=c.el(c.svg,'defs',{});
+    const cg=c.el(defs,'clipPath',{id:'clip-globe'}); c.el(cg,'circle',{cx:C.x,cy:C.y,r:R});
+    const cm=c.el(defs,'clipPath',{id:'clip-mantle'});
+    c.el(cm,'path',{d:`M${C.x-R} ${C.y} a${R} ${R} 0 1 0 ${2*R} 0 a${R} ${R} 0 1 0 ${-2*R} 0 Z M${C.x-RC} ${C.y} a${RC} ${RC} 0 1 0 ${2*RC} 0 a${RC} ${RC} 0 1 0 ${-2*RC} 0 Z`,'clip-rule':'evenodd'});
+    const pat=c.el(defs,'pattern',{id:'hatch',width:9,height:9,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'});
+    c.el(pat,'line',{x1:0,y1:0,x2:0,y2:9,stroke:c.col.muted,'stroke-width':2});
+    // ---------- coupe du globe ----------
+    const G=c.layer('globe');
+    c.el(G,'circle',{cx:C.x,cy:C.y,r:R,fill:c.col.c4,'fill-opacity':0.16});
+    c.el(G,'circle',{cx:C.x,cy:C.y,r:RC,fill:c.col.c1,'fill-opacity':0.38});
+    c.el(G,'circle',{cx:C.x,cy:C.y,r:RC,fill:'none',stroke:c.col.c1,'stroke-width':2,'stroke-opacity':0.7});
+    c.el(G,'circle',{cx:C.x,cy:C.y,r:RG,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    c.el(G,'circle',{cx:C.x,cy:C.y,r:R,fill:'none',stroke:c.col.c3,'stroke-width':6,'stroke-opacity':0.95});
+    // ---------- zone d'ombre : bande hachurée au-delà de 103° ----------
+    const a103=Math.PI+103*Math.PI/180, a180=2*Math.PI;
+    const o1=P2(a103,218), o2=P2(a180,218), i2=P2(a180,190), i1=P2(a103,190);
+    const H=c.layer('ombre');
+    this.hatch=c.el(H,'path',{d:`M${o1.x} ${o1.y} A218 218 0 0 1 ${o2.x} ${o2.y} L${i2.x} ${i2.y} A190 190 0 0 0 ${i1.x} ${i1.y} Z`,
+      fill:'url(#hatch)',stroke:c.col.muted,'stroke-width':1.5,opacity:0});
+    this.zlab=txt(H,628,88,'zone d’ombre',c.col.muted,16,'end');
+    this.zlead=c.el(H,'line',{x1:524,y1:93,x2:487,y2:123,stroke:c.col.muted,'stroke-width':1.5,opacity:0});
+    // ---------- angle θ au centre, graduations 103° et 143° ----------
+    const A=c.layer('angle');
+    const dash={stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'3 5'};
+    this.g1=c.el(A,'line',dash); this.g2=c.el(A,'line',dash);
+    this.arc=c.el(A,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    this.thLab=txt(A,0,0,'θ',c.col.c3,20,'middle',true);
+    this.ticks=[103,143].map(ang=>{const a=Math.PI+ang*Math.PI/180;
+      const l1=c.el(A,'line',{stroke:c.col.muted,'stroke-width':3});
+      const l2=c.el(A,'line',{stroke:c.col.muted,'stroke-width':1.5});
+      const lab=txt(A,0,0,ang+'\u00A0°',c.col.muted,16,'middle');
+      return {a:a,l1:l1,l2:l2,lab:lab};});
+    // ---------- ondes : fronts centrés sur le foyer ----------
+    const W=c.layer('ondes');
+    const gS=c.el(W,'g',{'clip-path':'url(#clip-mantle)'});   // S bloquées par le noyau liquide
+    this.discS=c.el(gS,'circle',{cx:F.x,cy:F.y,r:0,fill:c.col.c2,opacity:0});
+    this.ringS2=c.el(gS,'circle',{cx:F.x,cy:F.y,r:0,fill:'none',stroke:c.col.c2,'stroke-width':2.5,opacity:0});
+    this.ringS=c.el(gS,'circle',{cx:F.x,cy:F.y,r:0,fill:'none',stroke:c.col.c2,'stroke-width':4,opacity:0});
+    const gP=c.el(W,'g',{'clip-path':'url(#clip-globe)'});     // P traversent tout, noyau compris
+    this.discP=c.el(gP,'circle',{cx:F.x,cy:F.y,r:0,fill:c.col.c1,opacity:0});
+    this.ringP2=c.el(gP,'circle',{cx:F.x,cy:F.y,r:0,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0});
+    this.ringP=c.el(gP,'circle',{cx:F.x,cy:F.y,r:0,fill:'none',stroke:c.col.c1,'stroke-width':5,opacity:0});
+    // ---------- rayons ----------
+    const RY=c.layer('rayons');
+    const gR=c.el(RY,'g',{'clip-path':'url(#clip-mantle)'});   // les rais directs restent dans le manteau
+    this.rayP=c.el(gR,'path',{fill:'none',stroke:c.col.c1,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    this.rayS=c.el(gR,'path',{fill:'none',stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    this.dLab=txt(RY,0,0,'d',c.col.ink,18,'middle',true); this.dLab.setAttribute('font-style','italic');
+    this.refP=c.el(RY,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.refL1=txt(RY,56,88,'P réfractées',c.col.c1,16,'start',true);
+    this.refL2=txt(RY,56,108,'par le noyau',c.col.c1,16,'start',true);
+    // ---------- étiquettes de la coupe ----------
+    const T=c.layer('texte');
+    txt(T,285,435,'manteau',c.col.c4,16,'middle');
+    txt(T,340,342,'noyau externe',c.col.ink,16,'middle',true);
+    txt(T,340,364,'liquide → pas de S',c.col.c2,16,'middle');
+    txt(T,340,276,'graine',c.col.bg,16,'middle',true);
+    txt(T,95,380,'croûte',c.col.c3,16,'middle');
+    c.el(T,'line',{x1:100,y1:368,x2:127,y2:350,stroke:c.col.c3,'stroke-width':1.5});
+    txt(T,48,492,'modèle simplifié',c.col.muted,16);
+    txt(T,632,492,'schéma, pas à l’échelle',c.col.muted,16,'end');
+    // ---------- foyer ----------
+    const FO=c.layer('foyer');
+    this.fFlash=c.el(FO,'circle',{cx:F.x,cy:F.y,r:10,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0});
+    c.el(FO,'path',{d:star(F.x,F.y,13,5.5),fill:c.col.c1,stroke:c.col.bg,'stroke-width':2,'stroke-linejoin':'round'});
+    txt(FO,120,244,'foyer',c.col.c1,16,'middle',true);
+    // ---------- station (poignée) ----------
+    const ST=c.layer('station');
+    this.sFlashP=c.el(ST,'circle',{r:8,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0});
+    this.sFlashS=c.el(ST,'circle',{r:8,fill:'none',stroke:c.col.c2,'stroke-width':3,opacity:0});
+    this.house=c.el(ST,'path',{fill:c.col.c3,stroke:c.col.bg,'stroke-width':2,'stroke-linejoin':'round'});
+    this.sLab=txt(ST,0,0,'station',c.col.c3,16,'middle',true);
+    this.grip=c.el(ST,'circle',{r:26,fill:c.col.c3,'fill-opacity':0});
+    c.drag(this.grip,p=>{ const aa=Math.atan2(p.y-C.y,p.x-C.x);
+      const th=Math.PI-Math.abs(aa);                       // miroir sur le demi-globe supérieur
+      c.stop('p'); c.state.p=c.clamp(th/Math.PI,0,1); });
+    // ---------- panneau : sismogramme et valeurs ----------
+    const PA=c.layer('panneau');
+    c.el(PA,'rect',{x:685,y:48,width:272,height:444,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(PA,705,78,'Sismogramme à la station',c.col.muted,16);
+    c.el(PA,'line',{x1:705,y1:142,x2:935,y2:142,stroke:c.col.line,'stroke-width':2.5});
+    [705,935].forEach(x=>c.el(PA,'line',{x1:x,y1:136,x2:x,y2:148,stroke:c.col.muted,'stroke-width':2}));
+    txt(PA,705,164,'0',c.col.muted,16);
+    txt(PA,935,164,'2\u00A0200 s',c.col.muted,16,'end');
+    this.spikeP=c.el(PA,'path',{fill:c.col.c1,opacity:0});
+    this.spikeS=c.el(PA,'path',{fill:c.col.c2,opacity:0});
+    this.labP=txt(PA,0,0,'P',c.col.c1,16,'end',true);
+    this.labS=txt(PA,0,0,'S',c.col.c2,16,'start',true);
+    c.el(PA,'line',{x1:705,y1:180,x2:935,y2:180,stroke:c.col.line,'stroke-width':1.5});
+    const vrow=(y,label,sub,color)=>{
+      const t=c.el(PA,'text',{x:705,y:y,'font-size':17,fill:c.col.ink});
+      c.el(t,'tspan',{}).textContent=label;
+      if(sub){ c.el(t,'tspan',{dy:4,'font-size':13}).textContent=sub; c.el(t,'tspan',{dy:-4}).textContent=' = '; }
+      else c.el(t,'tspan',{}).textContent=' = ';
+      return c.el(t,'tspan',{'font-size':20,'font-weight':700,fill:color});
+    };
+    this.vTh=vrow(210,'θ','',c.col.c3);
+    this.vD=vrow(242,'d','',c.col.ink);
+    this.vTP=vrow(274,'t','P',c.col.c1);
+    this.vTS=vrow(306,'t','S',c.col.c2);
+    c.el(PA,'line',{x1:705,y1:326,x2:935,y2:326,stroke:c.col.line,'stroke-width':1.5});
+    const vPv=vrow(354,'v','P',c.col.c1); vPv.textContent='11\u00A0km/s';
+    const vSv=vrow(382,'v','S',c.col.c2); vSv.textContent='6\u00A0km/s';
+    c.el(PA,'line',{x1:705,y1:400,x2:935,y2:400,stroke:c.col.line,'stroke-width':1.5});
+    txt(PA,705,424,'R = 6\u00A0370 km',c.col.muted,16);
+    txt(PA,705,446,'ombre P de 103\u00A0° à 143\u00A0°',c.col.muted,16);
+    txt(PA,705,468,'pas de S au-delà de 103\u00A0°',c.col.muted,16);
+    this.fd=document.getElementById('fd');
+  },
+  render(c,s,t){
+    const th=Math.PI*s.p, adeg=180*s.p, aS=Math.PI+th;
+    const ST=P2(aS,R);
+    const dpx=Math.max(2*R*Math.sin(th/2),0.01);
+    const dkm=2*RK*Math.sin(th/2), tP=dkm/VP, tS=dkm/VS;
+    const cap=Math.min(dpx,D103);                 // les ondes directes ne dépassent pas 103°
+    const prP=Math.min(1,s.wav*VP/VS), prS=s.wav;  // P arrive avant S
+    // foyer : flash tant que les ondes ne sont pas parties
+    const fp=(t*40)%30;
+    c.set(this.fFlash,{r:(8+fp).toFixed(1),opacity:(0.9*(1-fp/30)*(1-s.wav)).toFixed(2)});
+    // fronts d'ondes
+    const rP=prP*cap, rS=prS*cap;
+    c.set(this.discP,{r:Math.max(rP,0.01),opacity:(0.07*s.wav).toFixed(3)});
+    c.set(this.ringP,{r:Math.max(rP,0.01),opacity:(0.95*s.wav).toFixed(2)});
+    c.set(this.ringP2,{r:Math.max(rP*0.72,0.01),opacity:(0.35*s.wav).toFixed(2)});
+    c.set(this.discS,{r:Math.max(rS,0.01),opacity:(0.06*s.wav).toFixed(3)});
+    c.set(this.ringS,{r:Math.max(rS,0.01),opacity:(0.9*s.wav).toFixed(2)});
+    c.set(this.ringS2,{r:Math.max(rS*0.72,0.01),opacity:(0.3*s.wav).toFixed(2)});
+    // rayons directs foyer → station : arcs dans le manteau, concaves vers la surface,
+    // jamais à travers le noyau quand θ < 103° (dip borné + clip manteau), visibles jusqu'à 103°
+    const oRay=1-c.smooth(100,103,adeg);
+    const M={x:(F.x+ST.x)/2, y:(F.y+ST.y)/2};
+    const mC=Math.hypot(M.x-C.x,M.y-C.y);
+    const ux=mC>1?(C.x-M.x)/mC:0, uy=mC>1?(C.y-M.y)/mC:0;      // unité vers le centre
+    const dip=Math.min(0.16*dpx, Math.max(0,2*(mC-(RC+8))));       // l'arc reste à ≥ 8 px du noyau
+    const ctrl={x:M.x+ux*dip, y:M.y+uy*dip};
+    const dRay=`M${F.x} ${F.y} Q${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${ST.x.toFixed(1)} ${ST.y.toFixed(1)}`;
+    let rayLen=0, lx=F.x, ly=F.y;
+    for(let i=1;i<=16;i++){ const u=i/16, w1=(1-u)*(1-u), w2=2*(1-u)*u, w3=u*u;
+      const px=w1*F.x+w2*ctrl.x+w3*ST.x, py=w1*F.y+w2*ctrl.y+w3*ST.y;
+      rayLen+=Math.hypot(px-lx,py-ly); lx=px; ly=py; }
+    c.set(this.rayP,{d:dRay,'stroke-dasharray':(prP*rayLen).toFixed(1)+' '+(rayLen+2).toFixed(1),opacity:(0.55*oRay).toFixed(2)});
+    c.set(this.rayS,{d:dRay,'stroke-dasharray':(prS*rayLen).toFixed(1)+' '+(rayLen+2).toFixed(1),opacity:(0.55*oRay).toFixed(2)});
+    const aMx=M.x+ux*dip/2, aMy=M.y+uy*dip/2;                      // sommet de l'arc, côté noyau
+    c.set(this.dLab,{x:(aMx-ux*20).toFixed(1),y:(aMy-uy*20+6).toFixed(1),opacity:oRay.toFixed(2)});
+    // P réfractées par le noyau au-delà de 143°
+    const oRef=c.smooth(142,146,adeg);
+    if(oRef>0){
+      const vx=ST.x-F.x, vy=ST.y-F.y, aq=Math.max(vx*vx+vy*vy,0.01);
+      const bq=2*((F.x-C.x)*vx+(F.y-C.y)*vy), cq=(F.x-C.x)*(F.x-C.x)+(F.y-C.y)*(F.y-C.y)-RC*RC;
+      const disc=bq*bq-4*aq*cq;
+      if(disc>0){
+        const u1=(-bq-Math.sqrt(disc))/(2*aq), u2=(-bq+Math.sqrt(disc))/(2*aq);
+        const E1={x:F.x+u1*vx,y:F.y+u1*vy}, E2={x:F.x+u2*vx,y:F.y+u2*vy};
+        const refLen=c.dist(F,E1)+c.dist(E1,E2)+c.dist(E2,ST);
+        const prog=Math.min(1,s.wav*1.6)*refLen;
+        c.set(this.refP,{d:`M${F.x} ${F.y} L${E1.x.toFixed(1)} ${E1.y.toFixed(1)} L${E2.x.toFixed(1)} ${E2.y.toFixed(1)} L${ST.x.toFixed(1)} ${ST.y.toFixed(1)}`,
+          'stroke-dasharray':prog.toFixed(1)+' '+(refLen+2).toFixed(1),opacity:oRef.toFixed(2)});
+      } else c.set(this.refP,{opacity:0});
+    } else c.set(this.refP,{opacity:0});
+    c.set(this.refL1,{opacity:oRef.toFixed(2)}); c.set(this.refL2,{opacity:oRef.toFixed(2)});
+    // angle θ et graduations
+    const g1a=P2(Math.PI,122), g1b=P2(Math.PI,218), g2a=P2(aS,122), g2b=P2(aS,218);
+    c.set(this.g1,{x1:g1a.x,y1:g1a.y,x2:g1b.x,y2:g1b.y});
+    c.set(this.g2,{x1:g2a.x,y1:g2a.y,x2:g2b.x,y2:g2b.y});
+    const aa=P2(Math.PI,150), ab=P2(aS,150);
+    c.set(this.arc,{d:`M${aa.x.toFixed(1)} ${aa.y.toFixed(1)} A150 150 0 0 1 ${ab.x.toFixed(1)} ${ab.y.toFixed(1)}`});
+    const am=P2(Math.PI+th/2,175);
+    c.set(this.thLab,{x:am.x.toFixed(1),y:am.y.toFixed(1)});
+    this.ticks.forEach(tk=>{const p1=P2(tk.a,199),p2=P2(tk.a,219),p3=P2(tk.a,186),p4=P2(tk.a,197),pl=P2(tk.a,180);
+      c.set(tk.l1,{x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y}); c.set(tk.l2,{x1:p3.x,y1:p3.y,x2:p4.x,y2:p4.y});
+      c.set(tk.lab,{x:pl.x.toFixed(1),y:(pl.y+5).toFixed(1)});});
+    // zone d'ombre hachurée
+    c.set(this.hatch,{opacity:(s.ombre*0.9).toFixed(2)});
+    c.set(this.zlab,{opacity:s.ombre.toFixed(2)});
+    c.set(this.zlead,{opacity:(s.ombre*0.8).toFixed(2)});
+    // station
+    c.set(this.house,{d:`M${(ST.x-12).toFixed(1)} ${(ST.y-2).toFixed(1)} L${ST.x.toFixed(1)} ${(ST.y-15).toFixed(1)} L${(ST.x+12).toFixed(1)} ${(ST.y-2).toFixed(1)} Z M${(ST.x-8).toFixed(1)} ${(ST.y-2).toFixed(1)} H${(ST.x+8).toFixed(1)} V${(ST.y+10).toFixed(1)} H${(ST.x-8).toFixed(1)} Z`});
+    c.set(this.grip,{cx:ST.x.toFixed(1),cy:ST.y.toFixed(1)});
+    let lp;
+    if(adeg<25) lp={x:ST.x,y:ST.y+42};
+    else { const q=P2(aS,192); lp={x:c.clamp(q.x,60,628),y:c.clamp(q.y,48,492)}; }
+    c.set(this.sLab,{x:lp.x.toFixed(1),y:lp.y.toFixed(1)});
+    this.grip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // bip d'arrivée à la station
+    const arrP=prP>=1&&(adeg<=103||adeg>143), arrS=prS>=1&&adeg<=103;
+    const fp2=(t*36)%26;
+    c.set(this.sFlashP,{cx:ST.x.toFixed(1),cy:ST.y.toFixed(1),r:(6+fp2).toFixed(1),opacity:(arrP?0.85*(1-fp2/26):0).toFixed(2)});
+    c.set(this.sFlashS,{cx:ST.x.toFixed(1),cy:ST.y.toFixed(1),r:(6+fp2).toFixed(1),opacity:(arrS?0.85*(1-fp2/26):0).toFixed(2)});
+    // sismogramme
+    const xP=c.clamp(705+c.clamp(tP,0,2200)/2200*230,712,928), xS=c.clamp(705+c.clamp(tS,0,2200)/2200*230,712,928);
+    const oP=(adeg<=103||adeg>143)?1:0, oS=adeg<=103?1:0;
+    c.set(this.spikeP,{d:`M${(xP-7).toFixed(1)} 142 L${xP.toFixed(1)} 112 L${(xP+7).toFixed(1)} 142 Z`,opacity:oP});
+    c.set(this.spikeS,{d:`M${(xS-7).toFixed(1)} 142 L${xS.toFixed(1)} 98 L${(xS+7).toFixed(1)} 142 Z`,opacity:oS});
+    c.set(this.labP,{x:(xP-10).toFixed(1),y:128,opacity:oP});
+    c.set(this.labS,{x:(xS+10).toFixed(1),y:128,opacity:oS});
+    // valeurs en direct
+    this.vTh.textContent=VM.fmt(adeg,0)+'\u00A0°';
+    this.vD.textContent=km(dkm)+'\u00A0km';
+    this.vTP.textContent=adeg<=103?VM.fmt(tP,0)+'\u00A0s':(adeg<=143?'zone d’ombre':'P réfractée');
+    this.vTS.textContent=adeg<=103?VM.fmt(tS,0)+'\u00A0s':'absente';
+    this.fd.textContent=km(dkm);
+  },
+});
+</script></body></html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Angles et droites parallèles</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Angles et droites parallèles (5e) — deux droites parallèles coupées par une sécante :
+   les 8 angles, la translation d'un angle vers son correspondant, puis le demi-tour
+   autour du milieu de [AB] vers son alterne-interne. Sécante pivotante (poignée). */
+const A0={x:330,y:170}, H=240, Y2=410, R=30;
+let E={};
+
+VM.run({
+  title:'Angles et droites parallèles', level:'5e', hint:'✋ fais tourner la sécante',
+  formula:`<span style="color:var(--muted)">(d₁) ∥ (d₂) ⟹</span>
+    <span style="color:var(--c1)">correspondants égaux</span><span class="eq"> · </span>
+    <span style="color:var(--c1)">alternes-internes égaux</span>
+    <span id="fval" class="mono" style="color:var(--good);font-size:.72em"></span>`,
+  base:{l1:0,l2:0,par:0,sec:0,pts:0,arcs:0,labs:0,mv:0,cor:0,alt:0,gop:0,formula:0,handles:0,ang:62},
+  steps:[
+    {caption:'Deux droites parallèles.',                  state:{l1:1,l2:1,par:1}, dur:4200},
+    {caption:'Une sécante coupe en A et B.',              state:{sec:1,pts:1}, dur:4600},
+    {caption:'Huit angles se forment.',                   state:{arcs:1}, dur:5200},
+    {caption:'Voici leurs mesures.',                      state:{labs:1}, dur:4600},
+    {caption:"L'angle glisse le long de la sécante.",     state:{mv:1,cor:1,gop:1}, tween:3000, dur:6200},
+    {caption:'Demi-tour autour du milieu de [AB].',       state:{mv:3,cor:0,alt:1}, tween:4200, dur:6800},
+    {caption:'Correspondants et alternes-internes égaux.', state:{formula:1}, dur:6000},
+    {caption:'À toi : fais tourner la sécante.',          state:{gop:0,handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const cp=el(c.svg,'clipPath',{id:'figclip'});
+    el(cp,'rect',{x:25,y:25,width:625,height:490});
+    E.fig=layer('fig'); c.set(E.fig,{'clip-path':'url(#figclip)'});
+    const g=n=>el(E.fig,'g',{id:n});
+    const Ll=g('lines'), Lq=g('sect'), La=g('arcs'), Lh=g('halos'), Lg=g('ghost'), Lm=g('mid'), Lp=g('pts');
+    E.d1=el(Ll,'line',{class:'nss',stroke:col.muted,'stroke-width':3,'stroke-linecap':'round'});
+    E.d2=el(Ll,'line',{class:'nss',stroke:col.muted,'stroke-width':3,'stroke-linecap':'round'});
+    E.sec=el(Ll,'line',{class:'nss',stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.seg=el(Ll,'line',{class:'nss',stroke:col.acc,'stroke-width':3,'stroke-dasharray':'7 6'});
+    E.mk=[0,1,2,3].map(()=>el(Ll,'path',{class:'nss',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    E.ld1=el(Ll,'text',{x:44,y:157,fill:col.muted,'font-size':19,'font-style':'italic'}); E.ld1.textContent='(d₁)';
+    E.ld2=el(Ll,'text',{x:44,y:397,fill:col.muted,'font-size':19,'font-style':'italic'}); E.ld2.textContent='(d₂)';
+    E.sect=[]; E.arc=[]; E.lab=[];
+    for(let i=0;i<8;i++){
+      E.sect.push(el(Lq,'path',{class:'nss',stroke:'none'}));
+      E.arc.push(el(La,'path',{class:'nss',fill:'none','stroke-width':5.5,'stroke-linecap':'round',pathLength:100}));
+      E.lab.push(el(La,'text',{'font-size':15,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'}));
+    }
+    E.hCor=[0,1].map(()=>el(Lh,'path',{class:'nss',fill:'none',stroke:col.good,'stroke-width':8,'stroke-linecap':'round'}));
+    E.hAlt=[0,1].map(()=>el(Lh,'path',{class:'nss',fill:'none',stroke:col.good,'stroke-width':8,'stroke-linecap':'round'}));
+    E.gFill=el(Lg,'path',{class:'nss',fill:col.c1,'fill-opacity':.16});
+    E.gArc=el(Lg,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    E.gLab=el(Lg,'text',{fill:col.c1,'font-size':14,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'});
+    E.mDot=el(Lm,'circle',{r:5,fill:col.acc});
+    E.mArc=el(Lm,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'5 6','stroke-linecap':'round'});
+    E.mArrow=el(Lm,'polygon',{fill:col.acc});
+    E.P={};
+    [['A',-46],['B',46]].forEach(([n,o])=>{
+      const gg=el(Lp,'g');
+      const cc=el(gg,'circle',{r:6,fill:col.ink});
+      const t=el(gg,'text',{fill:col.ink,'font-size':23,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'});
+      t.textContent=n; E.P[n]={c:cc,t,o};
+    });
+    const hg=el(E.fig,'g');
+    E.halo=el(hg,'circle',{r:18,fill:col.acc,'fill-opacity':0});
+    E.hcore=el(hg,'circle',{r:7,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    c.drag(E.halo,p=>{
+      p.x=c.clamp(p.x,35,640); p.y=c.clamp(p.y,35,150);
+      let a=Math.atan2(A0.y-p.y,A0.x-p.x)*180/Math.PI; if(a<0)a+=180;
+      c.state.ang=Math.round(c.clamp(a,45,135));
+    },()=>{ c.stop('ang'); });
+    const pb=layer('panel');
+    E.pbg=el(pb,'rect',{x:672,y:96,width:284,height:300,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const defs=[
+      {y:150,chip:'c1',  lab:'a',                        mode:0},
+      {y:212,chip:'c2',  lab:'180° − a',                 mode:0},
+      {y:296,chip:'good',lab:'correspondants égaux',      mode:1},
+      {y:360,chip:'good',lab:'alternes-internes égaux',  mode:1},
+    ];
+    E.rows=defs.map(d=>{
+      const gg=el(pb,'g');
+      el(gg,'rect',{x:688,y:d.y-8-(d.mode?4:0),width:16,height:16,rx:5,fill:col[d.chip]});
+      const lt=el(gg,'text',{x:714,y:d.y-(d.mode?4:0),fill:col[d.chip],'font-size':d.mode?19:22,'font-weight':700,'dominant-baseline':'central'});
+      lt.textContent=d.lab;
+      const vt=el(gg,'text',{x:d.mode?714:940,y:d.mode?d.y+18:d.y,fill:d.mode?col.ink:col[d.chip],
+        'font-size':d.mode?17:20,'text-anchor':d.mode?'start':'end','dominant-baseline':'central',class:'mono'});
+      return {g:gg,vt,mode:d.mode};
+    });
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp}=c, col=c.col;
+    const a=clamp(s.ang,45,135), ar=a*Math.PI/180;
+    const A={x:A0.x,y:A0.y};
+    const B={x:A.x+H/Math.tan(ar), y:Y2};
+    const vx=Math.cos(ar), vy=Math.sin(ar);
+    const M={x:(A.x+B.x)/2, y:(A.y+B.y)/2};
+    const dir=th=>({x:Math.cos(th),y:Math.sin(th)});
+    const deg=x=>Math.round(x)+'°';
+
+    line(E.d1,{x:30,y:A.y},{x:645,y:A.y}); set(E.d1,{opacity:s.l1});
+    line(E.d2,{x:30,y:B.y},{x:645,y:B.y}); set(E.d2,{opacity:s.l2});
+    const L=H/Math.sin(ar);
+    line(E.sec,{x:A.x-150*vx,y:A.y-150*vy},{x:A.x+(L+160)*vx,y:A.y+(L+160)*vy});
+    set(E.sec,{opacity:s.sec});
+    [A.y,B.y].forEach((y,li)=>{ [150,560].forEach((x,mi)=>{
+      set(E.mk[li*2+mi],{d:`M${x-9} ${y-9} L${x} ${y} L${x-9} ${y+9}`,opacity:s.par});
+    });});
+    set(E.ld1,{opacity:s.l1}); set(E.ld2,{opacity:s.l2});
+    line(E.seg,A,B); set(E.seg,{opacity:clamp(s.cor+s.alt,0,1)});
+
+    const ph=clamp(s.mv-2,0,1)*Math.PI, th0=Math.atan2(A.y-M.y,A.x-M.x);
+    set(E.mDot,{cx:M.x,cy:M.y,opacity:s.alt});
+    const mr=56, q1={x:M.x+mr*Math.cos(th0),y:M.y+mr*Math.sin(th0)}, q2={x:M.x+mr*Math.cos(th0+ph),y:M.y+mr*Math.sin(th0+ph)};
+    set(E.mArc,{d:`M${q1.x.toFixed(1)} ${q1.y.toFixed(1)} A${mr} ${mr} 0 0 1 ${q2.x.toFixed(1)} ${q2.y.toFixed(1)}`,opacity:s.alt*.85});
+    const te=th0+ph, tx=Math.cos(te+Math.PI/2), ty=Math.sin(te+Math.PI/2), px=Math.cos(te), py=Math.sin(te);
+    set(E.mArrow,{points:`${(q2.x+11*tx).toFixed(1)},${(q2.y+11*ty).toFixed(1)} ${(q2.x+4*tx-7*px).toFixed(1)},${(q2.y+4*ty-7*py).toFixed(1)} ${(q2.x+4*tx+7*px).toFixed(1)},${(q2.y+4*ty+7*py).toFixed(1)}`,opacity:s.alt});
+
+    const quads=[[0,ar,'c1',a],[ar,Math.PI,'c2',180-a],[Math.PI,Math.PI+ar,'c1',a],[Math.PI+ar,2*Math.PI,'c2',180-a]];
+    let i=0;
+    for(const P of [A,B]) for(const [a0,a1,ck,val] of quads){
+      const u=dir(a0), w=dir(a1);
+      const p1={x:P.x+R*u.x,y:P.y+R*u.y}, p2={x:P.x+R*w.x,y:P.y+R*w.y};
+      const li=clamp(s.arcs*2-i*.125,0,1), lj=clamp(s.labs*2-i*.125,0,1);
+      set(E.sect[i],{d:`M${P.x} ${P.y} L${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A${R} ${R} 0 0 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} Z`,fill:col[ck],'fill-opacity':(.14*li).toFixed(3)});
+      set(E.arc[i],{d:`M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A${R} ${R} 0 0 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,stroke:col[ck],'stroke-dasharray':(100*li).toFixed(1)+' 999',opacity:li});
+      const bm=(a0+a1)/2;
+      set(E.lab[i],{x:(P.x+(R+19)*Math.cos(bm)).toFixed(1),y:(P.y+(R+19)*Math.sin(bm)).toFixed(1),fill:col[ck],opacity:lj});
+      E.lab[i].textContent=deg(val);
+      i++;
+    }
+    const pulse=.7+.3*Math.sin(t*3);
+    const halo=(e,P,a0,a1,op)=>{ const rr=R+7, u=dir(a0), w=dir(a1);
+      set(e,{d:`M${(P.x+rr*u.x).toFixed(1)} ${(P.y+rr*u.y).toFixed(1)} A${rr} ${rr} 0 0 1 ${(P.x+rr*w.x).toFixed(1)} ${(P.y+rr*w.y).toFixed(1)}`,opacity:op}); };
+    halo(E.hCor[0],A,0,ar,s.cor*pulse); halo(E.hCor[1],B,0,ar,s.cor*pulse);
+    halo(E.hAlt[0],A,0,ar,s.alt*pulse); halo(E.hAlt[1],B,Math.PI,Math.PI+ar,s.alt*pulse);
+
+    const mv=clamp(s.mv,0,3); let gC,gPhi=0;
+    if(mv<=1) gC=lerp(A,B,mv);
+    else if(mv<=2) gC=lerp(B,A,mv-1);
+    else { const cp=Math.cos(ph), sp=Math.sin(ph), dx=A.x-M.x, dy=A.y-M.y;
+      gC={x:M.x+dx*cp-dy*sp, y:M.y+dx*sp+dy*cp}; gPhi=ph; }
+    const gOp=s.gop*(mv>0?1:0);
+    const gp1={x:gC.x+R*Math.cos(gPhi),y:gC.y+R*Math.sin(gPhi)}, gp2={x:gC.x+R*Math.cos(gPhi+ar),y:gC.y+R*Math.sin(gPhi+ar)};
+    set(E.gFill,{d:`M${gC.x.toFixed(1)} ${gC.y.toFixed(1)} L${gp1.x.toFixed(1)} ${gp1.y.toFixed(1)} A${R} ${R} 0 0 1 ${gp2.x.toFixed(1)} ${gp2.y.toFixed(1)} Z`,opacity:gOp});
+    set(E.gArc,{d:`M${gp1.x.toFixed(1)} ${gp1.y.toFixed(1)} A${R} ${R} 0 0 1 ${gp2.x.toFixed(1)} ${gp2.y.toFixed(1)}`,opacity:gOp});
+    const gm=gPhi+ar/2;
+    set(E.gLab,{x:(gC.x+17*Math.cos(gm)).toFixed(1),y:(gC.y+17*Math.sin(gm)).toFixed(1),opacity:gOp});
+    E.gLab.textContent=deg(a);
+
+    set(E.P.A.c,{cx:A.x,cy:A.y,opacity:s.pts});
+    set(E.P.A.t,{x:A.x+E.P.A.o*vx,y:A.y+E.P.A.o*vy,opacity:s.pts});
+    set(E.P.B.c,{cx:B.x,cy:B.y,opacity:s.pts});
+    set(E.P.B.t,{x:B.x+E.P.B.o*vx,y:B.y+E.P.B.o*vy,opacity:s.pts});
+
+    const Hp={x:A.x-100*vx,y:A.y-100*vy};
+    set(E.halo,{cx:Hp.x,cy:Hp.y,opacity:s.handles,'fill-opacity':(s.handles*(.18+.1*Math.sin(t*3))).toFixed(3)});
+    set(E.hcore,{cx:Hp.x,cy:Hp.y,opacity:s.handles});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+
+    set(E.pbg,{opacity:.9*s.labs});
+    const ra=Math.round(a);
+    E.rows.forEach((r,idx)=>{
+      const op=[s.labs,s.labs,s.cor,s.alt][idx];
+      set(r.g,{opacity:op,transform:`translate(${((1-op)*30).toFixed(1)},0)`});
+      r.vt.textContent = r.mode===0 ? (idx===0?deg(a):deg(180-a)) : ra+'° = '+ra+'°';
+    });
+    const fv=document.getElementById('fval'); if(fv) fv.textContent='a = '+deg(a);
+  }
+});
+</script>
+</body>
+</html>

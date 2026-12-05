@@ -1,0 +1,256 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Mipmapping</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Mipmapping (Level 6).
+   Left: a floor plane (y = 0) rendered by ray casting on a 60x36 grid of screen cells — the
+   cells are the pixels of the image. Each cell centre is projected onto the floor and textured
+   with a 64x64 checkerboard (4-px squares, no border) repeated every 4 world units, so 4
+   repeats fit across the floor and aliasing starts at mid-distance. Right panel: the mip
+   pyramid, level k+1 = 2x2 average of level k, down to the 1x1 average grey (levels 3+ are
+   scaled up to stay visible). Per cell the texture footprint = max(|du|,|dv|) between the
+   neighbouring cells x 64 = texels covered by one pixel; level = clamp(round(log2(footprint)),
+   0, 6). Point sampling level 0 far away gives moire (aliasing); sampling the matching level
+   makes the far floor fade smoothly to mid-grey. Last step: drag the camera pitch slider and
+   the sampling slider (L0 / by level / mips). Camera looks down -z. */
+const COLS=60, ROWS=36, N=COLS*ROWS;
+const GX0=40, GY0=40, GX1=640, GY1=500, CW=(GX1-GX0)/COLS, CH=(GY1-GY0)/ROWS;
+const TW=4;                                    // world units per texture repeat (4 across the floor)
+const FL={zN:6, zF:-900};                      // floor plane y=0, z in [zF, zN]
+const CAM={dist:8.5, f:560, cx:340, cy:265};   // yaw=0, pitch animated, camera looks down -z
+const PITCH_LO=-0.62, PITCH_HI=-0.22;
+const TEX=64, MAXL=6, NL=MAXL+1;
+const LX=684, SLOT=[680,814,948], TRK=268;
+const DSC=[1,1,1,2,2,4,8];                    // display px per texel per level (L3..L6 scaled up)
+const LROW=[88,164,208,236,264,284,304];
+const LSIDE=[64,32,16,16,8,8,8];
+const LVC=['c1','c2','c3','c4','acc','good','ink'];   // one colour per mip level, everywhere
+let E={}, MIP=[], MIPS=[];
+
+const toRGB=s=>{ if(s[0]==='#'){const n=parseInt(s.slice(1),16);return [n>>16&255,n>>8&255,n&255];}
+  const m=s.match(/[\d.]+/g); return [+m[0],+m[1],+m[2]]; };
+function buildTexture(col){
+  const light=toRGB(col.ink), dark=toRGB(VM.shade(col.c4,.30));   // high-contrast checkerboard
+  const a=[];
+  for(let j=0;j<TEX;j++)for(let i=0;i<TEX;i++)
+    a.push((((i>>2)+(j>>2))%2)===0?light:dark);                     // 4-px squares, 16x16 of them
+  MIP=[a];
+  for(let k=1;k<=MAXL;k++){                                         // level k+1 = 2x2 average of level k
+    const p=MIP[k-1], ps=TEX>>(k-1), s=TEX>>k, b=[];
+    for(let j=0;j<s;j++)for(let i=0;i<s;i++){
+      const q=[p[2*j*ps+2*i],p[2*j*ps+2*i+1],p[(2*j+1)*ps+2*i],p[(2*j+1)*ps+2*i+1]];
+      b.push([0,1,2].map(cc=>(q[0][cc]+q[1][cc]+q[2][cc]+q[3][cc])/4));
+    }
+    MIP.push(b);
+  }
+  MIPS=MIP.map(l=>l.map(cc=>'rgb('+Math.round(cc[0])+','+Math.round(cc[1])+','+Math.round(cc[2])+')'));
+}
+function samp(k,u,v){                           // nearest texel of mip level k
+  const s=TEX>>k, iu=Math.max(0,Math.min(s-1,Math.floor(u*s))), iv=Math.max(0,Math.min(s-1,Math.floor(v*s)));
+  return MIPS[k][iv*s+iu];
+}
+function floorUV(px,py,pc){                     // screen px -> floor plane y=0; pc={c,s}=cos,sin(pitch)
+  const dx=(px-CAM.cx)/CAM.f, dy=-(py-CAM.cy)/CAM.f;
+  const dyw=dy*pc.c+pc.s, dzw=dy*pc.s-pc.c;     // world ray dir = rotX((dx,dy,-1), pitch)
+  if(Math.abs(dyw)<1e-6) return null;
+  const Cy=-CAM.dist*pc.s, Cz=CAM.dist*pc.c;    // camera position
+  const t=-Cy/dyw; if(t<=0) return null;
+  const x=t*dx, z=Cz+t*dzw;
+  if(z>FL.zN||z<FL.zF) return null;
+  const u0=(x+8)/TW, v0=(FL.zN-z)/TW;           // unwrapped (u0,v0) for the derivatives
+  let u=u0%1; if(u<0)u+=1;
+  let v=v0%1; if(v<0)v+=1;                      // wrapped (u,v) in [0,1) for sampling
+  return {u:u,v:v,u0:u0,v0:v0};
+}
+function cellInfo(px,py,pc,a){                  // footprint (texels per pixel) + chosen level
+  a=a||floorUV(px,py,pc); if(!a) return null;
+  let m=0;
+  const nb=[[px+CW,py],[px-CW,py],[px,py+CH],[px,py-CH]];
+  for(let q=0;q<4;q++){
+    const b=floorUV(nb[q][0],nb[q][1],pc);
+    if(b) m=Math.max(m,Math.abs(b.u0-a.u0)*TEX,Math.abs(b.v0-a.v0)*TEX);
+  }
+  const lv=m>1e-9?Math.log2(m):0;
+  return {u:a.u,v:a.v,fp:m,lv:lv,level:Math.max(0,Math.min(MAXL,Math.round(lv)))};
+}
+
+VM.run({
+  title:'Mipmapping', level:'Level 6', hint:'✋ drag the pitch and sampling sliders',
+  formula:`<span style="color:var(--accent)">level</span><span class="eq">=</span>log<sub>2</sub><span style="color:var(--c3)">(footprint)</span>
+<span class="eq" style="margin:0 14px">·</span><span style="color:var(--muted)">mip[k+1] =</span>${VM.frac('a+b+c+d','4','var(--muted)')}
+<span class="mono" style="font-size:.55em;color:var(--muted);margin-left:18px">footprint = <span id="fpv" style="color:var(--c3)">–</span> texels/pixel → level = <span id="lv" style="color:var(--accent)">–</span> · camera looks down −z</span>`,
+  base:{floor:0, pyr:0, build:0, mode:0, scan:0, cmp:0, readout:0, formula:0, handles:0, pitch:-0.30},
+  steps:[
+    {caption:'A checkerboard texture on a floor.',        state:{floor:1, pyr:1}, dur:4600},
+    {caption:'Each level averages 2×2 texels.',            state:{build:1}, tween:9000, dur:11000},
+    {caption:'Far away, one pixel spans many texels.',     state:{pitch:-0.25}, tween:2600, dur:5200},
+    {caption:'Measure the footprint of each pixel.',       state:{mode:1, scan:1, readout:1, formula:1}, tween:7500, dur:10000},
+    {caption:'Sample the matching level instead.',         state:{mode:2}, tween:2200, dur:5200},
+    {caption:'Compare without and with mipmaps.',          state:{cmp:1}, tween:4500, dur:6500},
+    {caption:'Drag the pitch and the sampling.',           state:{cmp:0, mode:2, handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    buildTexture(col);
+    const Lf=layer('floor'), Lx=layer('fx'), Lp=layer('panel'), Lh=layer('hl'), Lhd=layer('handles');
+    // ---- floor sample grid: one rect per screen cell (= one pixel of the image) ----
+    E.cells=[];
+    for(let k=0;k<N;k++){
+      const i=k%COLS, j=(k/COLS)|0;
+      E.cells.push(el(Lf,'rect',{x:(GX0+i*CW+0.7).toFixed(2),y:(GY0+j*CH+0.7).toFixed(2),
+        width:(CW-1.4).toFixed(2),height:(CH-1.4).toFixed(2),rx:1.5,fill:'none',opacity:0}));
+    }
+    E.gridFr=el(Lf,'rect',{x:GX0,y:GY0,width:GX1-GX0,height:GY1-GY0,rx:6,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.hor=el(Lf,'line',{stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 6',opacity:0});
+    E.capT=el(Lf,'text',{x:GX0,y:526,fill:col.muted,'font-size':15,opacity:0});
+    E.capT.textContent='floor · '+COLS+' × '+ROWS+' pixels';
+    // ---- compare overlay + scan cursor ----
+    E.cmpL=el(Lx,'text',{x:GX0+14,y:GY0-12,fill:col.c1,'font-size':16,'font-weight':600,opacity:0}); E.cmpL.textContent='without mipmaps';
+    E.cmpR=el(Lx,'text',{x:GX1-14,y:GY0-12,'text-anchor':'end',fill:col.good,'font-size':16,'font-weight':600,opacity:0}); E.cmpR.textContent='with mipmaps';
+    E.div=el(Lx,'line',{stroke:col.ink,'stroke-width':2,'stroke-dasharray':'7 6',opacity:0});
+    E.cur=el(Lx,'rect',{fill:col.acc,'fill-opacity':.14,stroke:col.acc,'stroke-width':2,opacity:0});
+    // ---- right panel ----
+    E.panG=el(Lp,'g',{opacity:0});
+    el(E.panG,'rect',{x:662,y:44,width:294,height:492,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const pt=el(E.panG,'text',{x:680,y:70,fill:col.muted,'font-size':15}); pt.textContent='mip pyramid · 64×64 texture';
+    E.lvl=[];
+    for(let k=0;k<NL;k++){
+      const g=el(E.panG,'g',{opacity:0});
+      const s=TEX>>k, dsc=DSC[k];
+      for(let j=0;j<s;j++)for(let i=0;i<s;i++)
+        el(g,'rect',{x:LX+i*dsc,y:LROW[k]+j*dsc,width:dsc+0.5,height:dsc+0.5,fill:MIPS[k][j*s+i]});
+      const out=el(E.panG,'rect',{x:LX,y:LROW[k],width:LSIDE[k],height:LSIDE[k],fill:'none',stroke:col.line,'stroke-width':1.5});
+      const lab=el(E.panG,'text',{x:LX+LSIDE[k]+10,y:LROW[k]+LSIDE[k]/2+5,'font-size':15,'font-weight':600,fill:col[LVC[k]]});
+      lab.textContent='L'+k+' · '+s+'×'+s;
+      E.lvl.push({g:g,out:out,lab:lab});
+    }
+    // ---- build highlight: one 2x2 block -> the averaged texel on the next level ----
+    E.hlBlk=el(Lh,'rect',{fill:'none',stroke:col.c3,'stroke-width':3,opacity:0});
+    E.hlRes=el(Lh,'rect',{fill:'none',stroke:col.acc,'stroke-width':3,opacity:0});
+    E.hlLn=el(Lh,'line',{stroke:col.muted,'stroke-width':2,'stroke-dasharray':'4 4',opacity:0});
+    E.hlT=el(Lh,'text',{fill:col.c3,'font-size':15,'font-weight':700,'text-anchor':'middle',stroke:col.panel,'stroke-width':4,style:'paint-order:stroke',opacity:0});
+    E.hlT.textContent='avg';
+    // ---- readout ----
+    E.rG=el(Lp,'g',{opacity:0});
+    el(E.rG,'line',{x1:680,y1:330,x2:948,y2:330,stroke:col.line,'stroke-width':1.5});
+    E.r1=el(E.rG,'text',{x:680,y:354,fill:col.ink,'font-size':15});
+    E.r2=el(E.rG,'text',{x:680,y:376,fill:col.ink,'font-size':15});
+    // ---- sliders ----
+    E.sG=el(Lp,'g',{opacity:0});
+    const pl=el(E.sG,'text',{x:680,y:412,fill:col.muted,'font-size':15}); pl.textContent='camera pitch';
+    E.pVal=el(E.sG,'text',{x:948,y:412,'text-anchor':'end',fill:col.ink,'font-size':15,'class':'mono'});
+    el(E.sG,'rect',{x:SLOT[0],y:420,width:TRK,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    el(E.sG,'line',{x1:SLOT[0],y1:415,x2:SLOT[0],y2:429,stroke:col.muted,'stroke-width':1.5});
+    el(E.sG,'line',{x1:948,y1:415,x2:948,y2:429,stroke:col.muted,'stroke-width':1.5});
+    const ml=el(E.sG,'text',{x:680,y:460,fill:col.muted,'font-size':15}); ml.textContent='sampling';
+    el(E.sG,'rect',{x:SLOT[0],y:468,width:TRK,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    SLOT.forEach(x=>el(E.sG,'line',{x1:x,y1:463,x2:x,y2:481,stroke:col.muted,'stroke-width':1.5}));
+    E.slot=['L0','by level','mips'].map((txt,i)=>{
+      const e=el(E.sG,'text',{x:SLOT[i],y:498,'text-anchor':i===1?'middle':(i===0?'start':'end'),'font-size':15,fill:col.muted});
+      e.textContent=txt; return e;
+    });
+    // ---- draggable handles ----
+    E.hP=el(Lhd,'circle',{r:17,fill:col.c4,'fill-opacity':0});
+    E.kP=el(Lhd,'circle',{r:9,fill:col.c4,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
+    E.hM=el(Lhd,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.kM=el(Lhd,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
+    const setP=p=>{ const x=c.clamp(p.x,SLOT[0],948); c.state.pitch=PITCH_LO+(x-SLOT[0])/TRK*(PITCH_HI-PITCH_LO); c.stop('pitch'); };
+    const setM=p=>{ const x=c.clamp(p.x,SLOT[0],948); c.state.mode=c.clamp(Math.round((x-SLOT[0])/134),0,2); c.stop('mode'); };
+    c.drag(E.hP,setP,setP);
+    c.drag(E.hM,setM,setM);
+  },
+  render(c,s,t){
+    const {set,col,clamp,line}=c;
+    const pitch=s.pitch, pc={c:Math.cos(pitch),s:Math.sin(pitch)};
+    const modeSel=s.mode<0.5?0:(s.mode<1.5?1:2);
+    const cmpOn=s.cmp>0.001;
+    const divX=GX1-(GX1-(GX0+GX1)/2)*s.cmp;
+    const scanN=clamp(Math.floor(s.scan*N),0,N);
+    const scanIdx=clamp(Math.floor(s.scan*N),0,N-1);
+    const scanning=s.scan>0.001&&s.scan<0.999&&modeSel===1&&!cmpOn;
+    // ---- floor cells: pure function of the state ----
+    let scanInfo=null;
+    for(let k=0;k<N;k++){
+      const i=k%COLS, j=(k/COLS)|0;
+      const px=GX0+(i+.5)*CW, py=GY0+(j+.5)*CH;
+      const cell=E.cells[k];
+      let fill='none', op=0;
+      if(s.floor>0.001){
+        const a=floorUV(px,py,pc);
+        if(a){
+          op=s.floor;
+          const m=cmpOn?(px<divX?0:2):modeSel;
+          if(m===0){ fill=samp(0,a.u,a.v); }                       // point sampling, level 0
+          else{
+            const info=cellInfo(px,py,pc,a);
+            if(m===1) fill=k<scanN?col[LVC[info.level]]:samp(0,a.u,a.v);   // debug colours
+            else fill=samp(info.level,a.u,a.v);                            // mip sampling
+            if(k===scanIdx&&scanning) scanInfo={i:i,j:j,fp:info.fp,lv:info.lv,level:info.level};
+          }
+        }
+      }
+      if(cell._f!==fill){ cell._f=fill; cell.setAttribute('fill',fill); }
+      if(cell._o!==op){ cell._o=op; cell.setAttribute('opacity',op); }
+    }
+    set(E.gridFr,{opacity:s.floor}); set(E.capT,{opacity:s.floor});
+    const hy=CAM.cy+CAM.f*Math.tan(pitch);
+    if(hy>GY0+2&&hy<GY1-2) set(E.hor,{x1:GX0,y1:hy,x2:GX1,y2:hy,opacity:s.floor*.8}); else set(E.hor,{opacity:0});
+    // ---- scan cursor + readout (current pixel + its test result) ----
+    let info=scanInfo;
+    if(!info&&s.readout>0.001){
+      const fi=clamp(Math.round(COLS*.62),1,COLS-2), fj=clamp(Math.round(ROWS*.34),1,ROWS-2);
+      for(let dj=0;dj<ROWS&&!info;dj++){
+        for(const j of [fj+dj,fj-dj]){
+          if(j<1||j>=ROWS-1) continue;
+          const ci=cellInfo(GX0+(fi+.5)*CW,GY0+(j+.5)*CH,pc);
+          if(ci){ info={i:fi,j:j,fp:ci.fp,lv:ci.lv,level:ci.level}; break; }
+        }
+      }
+    }
+    if(info&&(scanning||(s.readout>0.001&&modeSel===1&&!cmpOn)))
+      set(E.cur,{x:GX0+info.i*CW+0.5,y:GY0+info.j*CH+0.5,width:CW-1,height:CH-1,opacity:1});
+    else set(E.cur,{opacity:0});
+    set(E.rG,{opacity:s.readout});
+    if(info){
+      E.r1.textContent='pixel ('+info.i+', '+info.j+') · '+info.fp.toFixed(2)+' texels/pixel';
+      E.r2.textContent='level = log₂('+info.fp.toFixed(2)+') = '+info.lv.toFixed(2)+' → L'+info.level;
+      E.r2.setAttribute('fill',col[LVC[info.level]]);
+      const fpv=document.getElementById('fpv'), lv=document.getElementById('lv');
+      if(fpv) fpv.textContent=info.fp.toFixed(2);
+      if(lv){ lv.textContent=info.lv.toFixed(2); lv.style.color=col[LVC[info.level]]; }
+    }
+    // ---- compare overlay ----
+    set(E.cmpL,{opacity:s.cmp}); set(E.cmpR,{opacity:s.cmp});
+    if(cmpOn) set(E.div,{x1:divX,y1:GY0,x2:divX,y2:GY1,opacity:s.cmp}); else set(E.div,{opacity:0});
+    // ---- mip pyramid: levels appear one by one during the build step ----
+    set(E.panG,{opacity:s.pyr});
+    for(let k=0;k<NL;k++){
+      const op=(k===0?1:clamp(s.build*6-(k-1),0,1))*s.pyr;
+      set(E.lvl[k].g,{opacity:op}); set(E.lvl[k].out,{opacity:op}); set(E.lvl[k].lab,{opacity:op});
+    }
+    if(s.build>0.001){
+      const seg=clamp(Math.floor(s.build*6),0,5), lt=clamp(s.build*6-seg,0,1);
+      const size=TEX>>seg, half=size/2;
+      const bi=clamp(Math.floor(lt*half),0,half-1), bj=clamp(size>>2,0,half-1);
+      const x0=LX+2*bi*DSC[seg], y0=LROW[seg]+2*bj*DSC[seg], w0=2*DSC[seg];
+      const x1=LX+bi*DSC[seg+1], y1=LROW[seg+1]+bj*DSC[seg+1], w1=DSC[seg+1];
+      set(E.hlBlk,{x:x0,y:y0,width:w0,height:w0,opacity:1});
+      set(E.hlRes,{x:x1,y:y1,width:w1,height:w1,opacity:1});
+      line(E.hlLn,{x:x0+w0/2,y:y0+w0/2},{x:x1+w1/2,y:y1+w1/2}); set(E.hlLn,{opacity:.9});
+      set(E.hlT,{x:(x0+x1)/2+20,y:(y0+y1)/2-8,opacity:1});
+    } else { set(E.hlBlk,{opacity:0}); set(E.hlRes,{opacity:0}); set(E.hlLn,{opacity:0}); set(E.hlT,{opacity:0}); }
+    // ---- sliders + handles ----
+    set(E.sG,{opacity:s.handles});
+    const pxh=SLOT[0]+clamp((pitch-PITCH_LO)/(PITCH_HI-PITCH_LO),0,1)*TRK;
+    set(E.kP,{cx:pxh,cy:424,opacity:s.handles});
+    set(E.hP,{cx:pxh,cy:424,'fill-opacity':(s.handles*(.15+.07*Math.sin(t*3))).toFixed(3)});
+    E.pVal.textContent=(-pitch*180/Math.PI).toFixed(0)+'°';
+    const mx=SLOT[clamp(Math.round(s.mode),0,2)];
+    set(E.kM,{cx:mx,cy:472,opacity:s.handles});
+    set(E.hM,{cx:mx,cy:472,'fill-opacity':(s.handles*(.15+.07*Math.sin(t*3+2))).toFixed(3)});
+    E.slot.forEach((e,i)=>{ e.setAttribute('fill',i===modeSel?col.ink:col.muted); e.setAttribute('font-weight',i===modeSel?700:400); });
+    const pe=s.handles>0.5?'auto':'none';
+    E.hP.style.pointerEvents=pe; E.hM.style.pointerEvents=pe;
+  }
+});
+</script></body></html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loi binomiale · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Loi binomiale</b></nav><span class="lt-acts"><a href="../pages/binomiale-galton.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Loi binomiale</h1>
+  <p class="lede">Répéter n fois la même épreuve aléatoire et compter les succès : la planche de Galton le montre avec des billes, et la loi binomiale donne la probabilité de chaque case.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Une <b>épreuve de Bernoulli</b> est une expérience à deux issues : « succès », de probabilité <b>p</b>, et « échec », de probabilité <b>1 − p</b> (exemple : lancer une pièce biaisée). Un <b>schéma de Bernoulli</b> de paramètres (n ; p), c'est n telles épreuves, <b>identiques et indépendantes</b>. Soit <b>X</b> le nombre de succès obtenus : X prend les valeurs 0, 1, …, n et :</p>
+  <div class="formula"><span class="c2">P</span>(X = k) = <span class="c3">C</span>(n ; k) × <span class="acc">p</span><sup>k</sup> × (1 − <span class="acc">p</span>)<sup>n−k</sup><br>où <span class="c4">C</span>(n ; k) = <span class="frac c4"><span>n!</span><span>k! × (n − k)!</span></span> , pour tout entier k de 0 à n</div>
+  <p>On dit que X suit la <b>loi binomiale</b> <b>B(n ; p)</b> (on écrit <b>X ∼ B(n ; p)</b>) ; chaque P(X = k) est une barre de l'histogramme de l'animation.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Planche de Galton à 6 rangées de clous avec p = 1/2 : chaque case k reçoit C(6 ; k) chemins sur 64, d'où P(X = k) = C(6 ; k)/64">
+      <defs>
+        <marker id="garr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill="#ff7a59"/>
+        </marker>
+      </defs>
+      <text x="320" y="16" text-anchor="middle" font-size="12.5" fill="#8a95b3">à chaque clou, la bille part à gauche ou à droite, probabilité 1/2</text>
+      <line x1="320" y1="36" x2="297" y2="66" stroke="#3a4566" stroke-width="1.5"/>
+      <line x1="320" y1="36" x2="343" y2="66" stroke="#3a4566" stroke-width="1.5"/>
+      <text x="303" y="54" text-anchor="end" font-size="11.5" fill="#8a95b3">1/2</text>
+      <text x="337" y="54" text-anchor="start" font-size="11.5" fill="#8a95b3">1/2</text>
+      <g fill="#8a95b3">
+        <circle cx="320" cy="36" r="3.5"/>
+        <circle cx="297" cy="66" r="3.5"/><circle cx="343" cy="66" r="3.5"/>
+        <circle cx="274" cy="96" r="3.5"/><circle cx="320" cy="96" r="3.5"/><circle cx="366" cy="96" r="3.5"/>
+        <circle cx="251" cy="126" r="3.5"/><circle cx="297" cy="126" r="3.5"/><circle cx="343" cy="126" r="3.5"/><circle cx="389" cy="126" r="3.5"/>
+        <circle cx="228" cy="156" r="3.5"/><circle cx="274" cy="156" r="3.5"/><circle cx="320" cy="156" r="3.5"/><circle cx="366" cy="156" r="3.5"/><circle cx="412" cy="156" r="3.5"/>
+        <circle cx="205" cy="186" r="3.5"/><circle cx="251" cy="186" r="3.5"/><circle cx="297" cy="186" r="3.5"/><circle cx="343" cy="186" r="3.5"/><circle cx="389" cy="186" r="3.5"/><circle cx="435" cy="186" r="3.5"/>
+      </g>
+      <polyline points="320,20 320,36 343,66 366,96 343,126 366,156 389,186 366,250" fill="none" stroke="#ff7a59" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#garr-o)"/>
+      <g fill="#ff7a59">
+        <circle cx="320" cy="20" r="4"/>
+        <circle cx="320" cy="36" r="4"/><circle cx="343" cy="66" r="4"/><circle cx="366" cy="96" r="4"/><circle cx="343" cy="126" r="4"/><circle cx="366" cy="156" r="4"/><circle cx="389" cy="186" r="4"/>
+      </g>
+      <text x="446" y="96" font-size="12.5" fill="#ff7a59">un chemin avec 4 « droite »</text>
+      <text x="446" y="113" font-size="12.5" fill="#ff7a59">mène à la case k = 4 ;</text>
+      <text x="446" y="130" font-size="12.5" fill="#ff7a59">C(6 ; 4) = 15 chemins en tout</text>
+      <text x="16" y="213" font-size="12.5" fill="#8a95b3">C(6 ; k)</text>
+      <g font-size="13" font-weight="700" fill="#ffd166" text-anchor="middle">
+        <text x="182" y="210">1</text><text x="228" y="210">6</text><text x="274" y="210">15</text><text x="320" y="210">20</text><text x="366" y="210">15</text><text x="412" y="210">6</text><text x="458" y="210">1</text>
+      </g>
+      <g stroke="#3a4566" stroke-width="2">
+        <line x1="159" y1="220" x2="159" y2="258"/><line x1="205" y1="220" x2="205" y2="258"/><line x1="251" y1="220" x2="251" y2="258"/><line x1="297" y1="220" x2="297" y2="258"/>
+        <line x1="343" y1="220" x2="343" y2="258"/><line x1="389" y1="220" x2="389" y2="258"/><line x1="435" y1="220" x2="435" y2="258"/><line x1="481" y1="220" x2="481" y2="258"/>
+      </g>
+      <line x1="153" y1="258" x2="487" y2="258" stroke="#8a95b3" stroke-width="2.5" stroke-linecap="round"/>
+      <g font-size="13" fill="#8a95b3" text-anchor="middle">
+        <text x="182" y="276">0</text><text x="228" y="276">1</text><text x="274" y="276">2</text><text x="320" y="276">3</text><text x="366" y="276">4</text><text x="412" y="276">5</text><text x="458" y="276">6</text>
+      </g>
+      <text x="500" y="276" font-size="13" font-style="italic" fill="#8a95b3">k</text>
+      <text x="16" y="293" font-size="12.5" fill="#8a95b3">P(X = k)</text>
+      <g font-size="11" fill="#4fd1c5" text-anchor="middle">
+        <text x="182" y="293">1/64</text><text x="228" y="293">6/64</text><text x="274" y="293">15/64</text><text x="320" y="293">20/64</text><text x="366" y="293">15/64</text><text x="412" y="293">6/64</text><text x="458" y="293">1/64</text>
+      </g>
+    </svg>
+    <figcaption>Planche de Galton à n = 6 rangées, avec p = 1/2. Au-dessus de chaque case, le nombre de chemins C(6 ; k) (triangle de Pascal) ; en dessous, P(X = k) = C(6 ; k)/64. Le chemin orange compte 4 « droite » : il mène à la case k = 4.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Un chemin, une suite de n choix.</b> Une réalisation s'écrit comme une suite de n résultats, par exemple S S E S E S. Avec k succès, sa probabilité est p<sup>k</sup> × (1 − p)<sup>n−k</sup> : on multiplie le long du chemin, car les épreuves sont indépendantes.</li>
+    <li><b>Combien de chemins ont exactement k succès ?</b> Il faut choisir lesquels des n épreuves sont des succès : C(n ; k) = n! ÷ (k! (n − k)!) choix. Sur la planche, ce sont les chemins menant à la case k ; le triangle de Pascal sur les clous les compte.</li>
+    <li><b>On additionne les chemins.</b> Deux chemins sont incompatibles (un seul se réalise) : P(« k succès ») est la somme des C(n ; k) probabilités, toutes égales à p<sup>k</sup> (1 − p)<sup>n−k</sup>.</li>
+    <li><b>La formule.</b> D'où P(X = k) = C(n ; k) × p<sup>k</sup> × (1 − p)<sup>n−k</sup>. Vérification : la somme sur k de 0 à n vaut 1, par la formule du binôme de Newton appliquée à (p + (1 − p))<sup>n</sup> = 1.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Sur l'animation (n = 6, p = 1/2) : P(X = 3) = C(6 ; 3) × (1/2)<sup>3</sup> × (1/2)<sup>3</sup> = 20 × 1/64 = 20/64 = 5/16 = 0,3125 — la case du milieu, la plus remplie. Avec le curseur sur p = 0,2 : P(X = 2) = C(6 ; 2) × 0,2<sup>2</sup> × 0,8<sup>4</sup> = 15 × 0,04 × 0,4096 = 0,24576.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Ne pas oublier C(n ; k).</b> p<sup>k</sup> (1 − p)<sup>n−k</sup> est la probabilité d'<i>un seul</i> chemin (exemple S S E S E S), pas de « k succès » : il y en a C(n ; k), qu'il faut ajouter.</div>
+  <div class="note pitfall"><b>Les épreuves doivent être indépendantes.</b> La formule suppose un tirage avec remise. Sans remise, elle est fausse : urne de 3 rouges et 2 bleues, deux tirages sans remise donnent P(2 rouges) = 3/5 × 2/4 = 3/10, et non (3/5)<sup>2</sup> = 9/25.</div>
+  <div class="note pitfall"><b>k est un entier entre 0 et n.</b> Hors de cet intervalle, P(X = k) = 0. Ne pas confondre avec P(X ≤ k) : on la calcule en sommant P(X = 0) + … + P(X = k).</div>
+  <div class="note"><b>Pièce équilibrée, espérance.</b> Si p = 1/2, P(X = k) = C(n ; k)/2<sup>n</sup> : la répartition est symétrique (P(X = k) = P(X = n − k)). En général E(X) = n·p et V(X) = n·p(1 − p) — c'est E(X) que le panneau de l'animation affiche.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Les coefficients C(n ; k) forment le <b>triangle de Pascal</b>, publié par Pascal en 1654 (<i>Traité du triangle arithmétique</i>), mais connus bien avant : d'Al-Karaji (Perse, XI<sup>e</sup> siècle) à Yang Hui (Chine, XIII<sup>e</sup> siècle). Le schéma de Bernoulli doit son nom à <b>Jacques Bernoulli</b> : dans l'<i>Ars Conjectandi</i> (1713), il démontre la formule des k succès en n épreuves et y énonce la loi des grands nombres. La <b>planche de Galton</b> doit la sienne à <b>Francis Galton</b> (1822-1911), cousin de Darwin : à la fin du XIX<sup>e</sup> siècle, il conçoit ce « quincunx » pour montrer qu'avec beaucoup de rangées, l'histogramme binomial épouse une courbe en cloche (loi normale) — remarquée dès 1733 par Abraham de Moivre pour p = 1/2.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="arbre-probabilites.html">Arbre de probabilités</a></li>
+    <li><a href="proba-conditionnelles.html">Probabilités conditionnelles</a></li>
+    <li><a href="fluctuation.html">Échantillonnage et fluctuation</a></li>
+    <li><a href="grands-nombres.html">Loi des grands nombres</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/binomiale-galton.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

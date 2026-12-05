@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La machine de Turing</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Ruban de 4 cases (b0 = droite), tête de lecture, carte de règles.
+   La machine incrémente le nombre binaire : lit 1 → écrit 0, va à gauche ; lit 0 → écrit 1, s'arrête. */
+const CX=[515,385,255,125], TY=210, TH=112;      // centres des cases (i = distance à la droite), ruban
+const LX=j=>100+j*80, D=1.15;                    // ruban de la scène « limite », durée d'un pas (s)
+let E={}, C=null;
+let R={lastStep:-1, running:false, seq:null, t0:0, headCell:0, dStart:0, moved:false,
+       halted:false, blocked:false, blockT:0, tCur:0, startVal:null, startBits:null,
+       flashT:[-9,-9,-9,-9]};
+
+const bin4=v=>v.toString(2).padStart(4,'0');
+const valOf=b=>b[0]+2*b[1]+4*b[2]+8*b[3];
+
+function launch(){
+  if(!C||R.running||Math.round(C.state.handles)<.5) return;
+  const bits=[0,1,2,3].map(i=>Math.round(C.state['b'+i]));
+  const seq=[]; let cc=R.headCell, blocked=false;
+  for(let g=0;g<6;g++){
+    const read=bits[cc];
+    if(read===1){
+      if(cc+1>3){ blocked=true; break; }        // tout est à 1 jusqu'au bord : pas de case pour aller à gauche
+      seq.push({c:cc, read, write:0, next:cc+1, halt:false}); cc++;
+    } else { seq.push({c:cc, read, write:1, next:cc, halt:true}); break; }
+  }
+  if(blocked||!seq.length){ R.blocked=true; R.blockT=R.tCur; return; }
+  R.blocked=false; R.seq=seq; R.startBits=bits.slice(); R.startVal=valOf(bits);
+  R.t0=R.tCur; R.running=true; R.halted=false;
+}
+
+VM.run({
+  title:'La machine de Turing', level:'Niveau 3',
+  base:{b0:1, b1:1, b2:0, b3:1, hx:0, pas:0, read:1, halt:0, focus:0, lim:0, formula:0, handles:0},
+  hint:'✋ clique les cases, puis clique la tête',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'Le ruban : 1011, soit onze.', dur:4200},
+    {caption:'Lit 1 : écrire 0, aller à gauche.', state:{b0:0, hx:1, pas:1}, dur:5200},
+    {caption:'Lit encore 1 : le ruban devient 1000.', state:{b1:0, hx:2, pas:2}, dur:5200},
+    {caption:'Lit 0 : écrire 1, s\u2019arrêter.', state:{b2:1, pas:3, read:0, halt:1}, dur:5200},
+    {caption:'1100 = douze : trois pas.', tag:'exemple', state:{formula:1}, dur:5200},
+    {caption:'Une table de règles simples suffit à tout calcul.', tag:'règle', state:{focus:1}, tween:1400, dur:6500},
+    {caption:'S\u2019arrêter ? Indécidable. Et c\u2019est lent.', tag:'limite', state:{focus:0, lim:1, formula:0}, tween:1400, dur:8000},
+    {caption:'À toi : compose, puis lance la tête.', state:{b0:1, b2:0, lim:0, formula:1, handles:1, hx:0, pas:0, read:1, halt:0}, tween:1400, hold:true},
+  ],
+  setup(c){
+    C=c; const col=c.col;
+    // ---- ruban principal ----
+    const tp=c.layer('tape'); E.cells=[];
+    for(let i=0;i<4;i++){
+      const g=c.el(tp,'g',{});
+      c.el(g,'rect',{x:CX[i]-60, y:TY, width:120, height:TH, rx:12, fill:col.panel, stroke:col.c2, 'stroke-width':4});
+      const hl=c.el(g,'rect',{x:CX[i]-60, y:TY, width:120, height:TH, rx:12, fill:'none', stroke:col.c1, 'stroke-width':5, opacity:0});
+      const fl=c.el(g,'rect',{x:CX[i]-60, y:TY, width:120, height:TH, rx:12, fill:col.c1, opacity:0});
+      const tx=c.el(g,'text',{x:CX[i], y:TY+TH/2+19, 'font-size':54, 'font-weight':700, 'text-anchor':'middle'});
+      g.addEventListener('click',()=>{
+        if(Math.round(C.state.handles)<.5||R.running) return;
+        C.stop('b'+i);
+        C.state['b'+i]=Math.round(C.state['b'+i])?0:1;
+        R.flashT[i]=R.tCur; R.blocked=false; R.startVal=null; R.halted=false; R.seq=null;
+      });
+      E.cells.push({g, hl, fl, tx});
+    }
+    c.el(tp,'text',{x:634, y:272, 'font-size':16, 'text-anchor':'end', fill:col.muted}).textContent='ruban';
+    // ---- tête de lecture ----
+    const hd=c.layer('head'); E.head=c.el(hd,'g',{});
+    c.el(E.head,'rect',{x:-9, y:118, width:18, height:50, rx:4, fill:col.c1});
+    c.el(E.head,'path',{d:'M-21 164 L21 164 L0 200 Z', fill:col.c1});
+    E.hit=c.el(E.head,'rect',{x:-32, y:112, width:64, height:62, fill:'none', 'pointer-events':'all'});
+    c.drag(E.hit,
+      p=>{ if(Math.round(C.state.handles)<.5||R.running) return;
+           if(Math.abs(p.x-R.dStart)>8) R.moved=true;
+           R.headCell=c.clamp(Math.round((515-p.x)/130),0,3); },
+      p=>{ R.dStart=p.x; R.moved=false; R.blocked=false; R.startVal=null; R.halted=false; R.seq=null; },
+      ()=>{ if(!R.moved&&Math.round(C.state.handles)>.5&&!R.running) launch(); });
+    c.el(hd,'text',{x:46, y:100, 'font-size':16, fill:col.muted}).textContent='tête de lecture';
+    // ---- carte des règles ----
+    const cl=c.layer('card'); E.card=c.el(cl,'g',{});
+    E.cardRect=c.el(E.card,'rect',{x:-240, y:-58, width:480, height:116, rx:14, fill:col.panel, stroke:col.c3, 'stroke-width':3});
+    E.cardTitle=c.el(E.card,'text',{x:0, y:-30, 'font-size':17, 'text-anchor':'middle', fill:col.muted});
+    E.cardTitle.textContent='programme : 2 règles';
+    E.r1=c.el(E.card,'text',{x:0, y:2, 'font-size':20, 'font-weight':700, 'text-anchor':'middle'});
+    E.r1.textContent='1 → écrire 0 · aller à gauche';
+    E.r0=c.el(E.card,'text',{x:0, y:34, 'font-size':20, 'font-weight':700, 'text-anchor':'middle'});
+    E.r0.textContent='0 → écrire 1 · s\u2019arrêter';
+    // ---- scène « limite » : une règle qui ne s'arrête jamais ----
+    const lg=c.layer('lim'); E.lim=lg;
+    c.el(lg,'rect',{x:120, y:92, width:440, height:70, rx:14, fill:col.panel, stroke:col.c3, 'stroke-width':3});
+    c.el(lg,'text',{x:340, y:134, 'font-size':23, 'font-weight':700, 'text-anchor':'middle', fill:col.c3}).textContent='0 → écrire 1 · aller à gauche';
+    c.el(lg,'text',{x:608, y:150, 'font-size':52, 'font-weight':700, 'text-anchor':'middle', fill:col.acc}).textContent='?';
+    E.lrun=c.el(lg,'g',{});
+    E.lcells=[];
+    for(let j=0;j<7;j++){
+      const g=c.el(E.lrun,'g',{});
+      c.el(g,'rect',{x:LX(j)-38, y:296, width:76, height:76, rx:10, fill:col.panel, stroke:col.c2, 'stroke-width':3});
+      const ov=c.el(g,'rect',{x:LX(j)-38, y:296, width:76, height:76, rx:10, fill:col.c4, opacity:0});
+      const tx=c.el(g,'text',{x:LX(j), y:343, 'font-size':40, 'font-weight':700, 'text-anchor':'middle'});
+      E.lcells.push({ov, tx});
+    }
+    E.lhead=c.el(E.lrun,'g',{});
+    c.el(E.lhead,'rect',{x:-7, y:236, width:14, height:30, rx:3, fill:col.c1});
+    c.el(E.lhead,'path',{d:'M-16 262 L16 262 L0 290 Z', fill:col.c1});
+    E.lpas=c.el(E.lrun,'text',{x:46, y:436, 'font-size':24, 'font-weight':700, fill:col.ink});
+    c.el(lg,'text',{x:46, y:470, 'font-size':16, fill:col.muted}).textContent='temps accéléré';
+    // ---- panneau droit ----
+    const pg=c.layer('panel');
+    c.el(pg,'rect',{x:680, y:66, width:286, height:420, rx:16, fill:col.panel, stroke:col.line, 'stroke-width':2});
+    const row=(lab,y)=>c.el(pg,'text',{x:706, y, 'font-size':16, fill:col.muted}).textContent=lab;
+    row('ÉTAT',108); row('CASE LUE',172); row('ACTION',236); row('PAS',300);
+    E.labNb=c.el(pg,'text',{x:706, y:364, 'font-size':16, fill:col.muted}); E.labNb.textContent='NOMBRE';
+    E.labHalt=c.el(pg,'text',{x:706, y:432, 'font-size':16, fill:col.muted}); E.labHalt.textContent='ARRÊT ?';
+    E.vEtat=c.el(pg,'text',{x:706, y:140, 'font-size':30, 'font-weight':700, fill:col.acc}); E.vEtat.textContent='q₀';
+    E.vLit=c.el(pg,'text',{x:706, y:204, 'font-size':30, 'font-weight':700, fill:col.ink});
+    E.vAct=c.el(pg,'text',{x:706, y:268, 'font-size':20, fill:col.ink});
+    E.vPas=c.el(pg,'text',{x:706, y:332, 'font-size':30, 'font-weight':700, fill:col.ink});
+    E.vNb=c.el(pg,'text',{x:706, y:396, 'font-size':24, 'font-weight':700, fill:col.c4});
+    E.vHalt=c.el(pg,'text',{x:706, y:464, 'font-size':30, 'font-weight':700, fill:col.acc}); E.vHalt.textContent='?';
+  },
+  render(c,s,t){
+    const col=c.col; R.tCur=t;
+    const st=c.step();
+    if(st!==R.lastStep){
+      R.lastStep=st; R.running=false; R.seq=null; R.halted=false; R.blocked=false;
+      R.startVal=null; R.startBits=null;
+      if(st===7) R.headCell=0;
+    }
+    const lim=s.lim, focus=s.focus, mainOp=(1-lim)*(1-focus);
+    let db, hCell, hx, pas, lit, act, actAcc=false, rflash=null;
+
+    if(st===7&&R.running&&R.seq){
+      const u=t-R.t0, k=Math.min(Math.floor(u/D), R.seq.length-1), ph=u-k*D, ev=R.seq[k];
+      db=R.startBits.slice();
+      for(let j=0;j<=k;j++){ const pj=(j<k)?1:(u-j*D)/D; if(pj>0.22) db[R.seq[j].c]=R.seq[j].write; }
+      const mp=ph<0.45?0:c.ease(c.clamp((ph-0.45)/0.5,0,1));
+      hx = ev.halt? CX[ev.c] : CX[ev.c]+(CX[ev.next]-CX[ev.c])*mp;
+      hCell = ev.c;
+      pas = k+(ph>0.22?1:0);
+      lit = ev.read;
+      act = ev.halt? 'écrit 1 · s\u2019arrête' : 'écrit 0 · va à gauche';
+      rflash=[0,0,0,0]; rflash[ev.c]=Math.max(0, 1-Math.abs(ph-0.25)/0.25);
+      if(u>=(R.seq.length-1)*D+0.45){
+        R.halted=true; R.running=false;
+        const fin=R.startBits.slice();
+        R.seq.forEach(e2=>{ fin[e2.c]=e2.write; });
+        for(let i=0;i<4;i++){ c.stop('b'+i); s['b'+i]=fin[i]; }
+        R.headCell=R.seq[R.seq.length-1].c;
+        R.flashT[R.headCell]=t;
+      }
+    } else {
+      db=[0,1,2,3].map(i=>Math.round(s['b'+i]));
+      hCell = st===7? R.headCell : Math.round(s.hx);
+      hx = st===7? CX[hCell] : 515-130*s.hx;   // hx continu : la tête glisse d'une case à l'autre
+      pas = st===7? ((R.halted&&R.seq)? R.seq.length:0) : Math.round(s.pas);
+      if(lim>.5){ lit=0; act='écrit 1 · va à gauche'; }
+      else if(st===7 && R.halted && R.seq){ lit=R.seq[R.seq.length-1].read; act='écrit 1 · s\u2019arrête'; }
+      else if(st===7){ lit=db[hCell]; act = db[hCell]===1? 'écrit 0 · va à gauche' : 'écrit 1 · s\u2019arrête'; }
+      else {
+        lit = Math.round(s.read);
+        act = (s.halt>.5 || lit===0) ? 'écrit 1 · s\u2019arrête' : 'écrit 0 · va à gauche';
+      }
+      if(R.blocked){ act='il manque une case'; actAcc=true; if(t-R.blockT>2.5) R.blocked=false; }
+    }
+
+    // ruban principal
+    c.set(c.layer('tape'),{opacity:mainOp});
+    c.set(c.layer('head'),{opacity:mainOp});
+    c.set(c.layer('card'),{opacity:1-lim});
+    c.set(E.lim,{opacity:lim});
+    const flash=[0,0,0,0];
+    if(rflash) for(let i=0;i<4;i++) flash[i]=rflash[i];
+    else for(let i=0;i<4;i++){
+      const demo=(1-Math.abs(2*s['b'+i]-1))*(1-s.handles);
+      const click=Math.max(0, 1-(t-R.flashT[i])/0.5);
+      flash[i]=Math.max(demo, click);
+    }
+    E.cells.forEach((o,i)=>{
+      const b=db[i];
+      o.tx.textContent=b;
+      o.tx.setAttribute('fill', b?col.ink:col.muted);
+      o.hl.setAttribute('opacity', Math.max(0, 1-Math.abs((515-hx)/130-i)));
+      o.fl.setAttribute('opacity', 0.5*flash[i]);
+      o.g.style.cursor=(s.handles>.5&&!R.running)?'pointer':'default';
+    });
+    c.set(E.head,{transform:`translate(${hx} 0)`});
+    E.hit.style.cursor=(s.handles>.5&&!R.running)?'pointer':'default';
+
+    // carte des règles : la règle de la case lue est en couleur
+    const fx=320+20*focus, fy=442-142*focus, k=1+0.3*focus;
+    c.set(E.card,{transform:`translate(${fx} ${fy}) scale(${k})`});
+    E.cardRect.setAttribute('stroke-width', 3+2.5*focus*(0.5+0.5*Math.sin(t*3.2)));
+    E.cardTitle.setAttribute('opacity', focus);
+    const on1 = !R.halted && lit===1;
+    E.r1.setAttribute('fill', on1?col.c3:col.muted);
+    E.r1.setAttribute('opacity', on1?1:0.5+0.5*focus);
+    E.r0.setAttribute('fill', on1?col.muted:col.c3);
+    E.r0.setAttribute('opacity', on1?0.5+0.5*focus:1);
+
+    // scène « limite » : la tête parcourt le ruban vers la gauche, écrit des 1, ne s'arrête jamais
+    if(lim>0.01){
+      const u=t%7.5;
+      const xh=u<6? 580-u*80 : 100;
+      const fop=c.clamp(u/0.4,0,1)*c.clamp((7.5-u)/0.5,0,1);
+      c.set(E.lrun,{opacity:fop});
+      c.set(E.lhead,{transform:`translate(${xh} 0)`});
+      E.lcells.forEach((o,j)=>{
+        const w=c.clamp((LX(j)-26-xh)/40,0,1);
+        o.ov.setAttribute('opacity', w);
+        o.tx.textContent=w>0.5?1:0;
+        o.tx.setAttribute('fill', w>0.5?col.bg:col.muted);
+      });
+      E.lpas.textContent='pas : '+Math.floor(t/0.9);
+    }
+
+    // panneau droit
+    const fini = s.halt>.5 || (st===7 && R.halted);
+    E.vEtat.textContent = fini ? 'arrêt' : 'q₀';
+    E.vEtat.setAttribute('fill', fini ? col.good : col.acc);
+    E.vLit.textContent=lit;
+    E.vAct.textContent=act;
+    E.vAct.setAttribute('fill', actAcc?col.acc:col.ink);
+    E.vPas.textContent=pas;
+    const v=valOf(db);
+    E.vNb.textContent=bin4(v)+'₂ = '+v;
+    E.vNb.setAttribute('opacity', 1-lim);
+    E.labNb.setAttribute('opacity', 1-lim);
+    E.vHalt.setAttribute('opacity', lim);
+    E.labHalt.setAttribute('opacity', lim);
+
+    // formule
+    let f;
+    if(st===7){
+      f = R.startVal!==null
+        ? bin4(R.startVal)+'<sub>2</sub> + 1 = '+bin4(v)+'<sub>2</sub>'
+        : bin4(v)+'<sub>2</sub> = '+v;
+    } else f='1011<sub>2</sub> + 1 = 1100<sub>2</sub> = 12';
+    document.getElementById('fx').innerHTML=f;
+  },
+});
+</script></body></html>

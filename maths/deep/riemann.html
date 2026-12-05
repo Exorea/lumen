@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aire sous la courbe · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Aire sous la courbe</b></nav><span class="lt-acts"><a href="../pages/riemann.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Aire sous la courbe</h1>
+  <p class="lede">Sous une courbe positive, l'aire se calcule comme une somme de rectangles de plus en plus fins. Quand leur nombre tend vers l'infini, les sommes inférieures et supérieures se resserrent vers une même valeur exacte : l'intégrale.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit f une fonction <b>continue et positive</b> sur un intervalle [a ; b]. On partage [a ; b] en n intervalles de même largeur Δx, avec x<sub>0</sub> = a, x<sub>1</sub> = a + Δx, …, x<sub>n</sub> = b. Comme f est croissante (cas de l'animation), sur chaque intervalle [x<sub>i</sub> ; x<sub>i+1</sub>] le minimum vaut f(x<sub>i</sub>) et le maximum vaut f(x<sub>i+1</sub>). On définit deux sommes de rectangles :</p>
+  <div class="formula"><span class="c1">s<sub>n</sub> = Δx × [f(x<sub>0</sub>) + f(x<sub>1</sub>) + … + f(x<sub>n−1</sub>)]</span><br>
+  <span class="c2">S<sub>n</sub> = Δx × [f(x<sub>1</sub>) + f(x<sub>2</sub>) + … + f(x<sub>n</sub>)]</span>, avec Δx = <span class="frac"><span>b − a</span><span>n</span></span></div>
+  <p>Chaque rectangle inférieur est sous la courbe, chaque rectangle supérieur la recouvre, donc les deux sommes encadrent l'aire. Quand n augmente, cet encadrement se resserre jusqu'à une limite commune, notée intégrale :</p>
+  <div class="formula"><span class="c1">s<sub>n</sub></span> ≤ ∫<sub>a</sub><sup>b</sup> f(x) dx ≤ <span class="c2">S<sub>n</sub></span><br>
+  ∫<sub>a</sub><sup>b</sup> f(x) dx = lim<sub>n → +∞</sub> <span class="c1">s<sub>n</sub></span> = lim<sub>n → +∞</sub> <span class="c2">S<sub>n</sub></span></div>
+  <p>Le symbole ∫ se lit « somme » (un S allongé, comme s et S) et dx rappelle que l'on ajoute des aires de rectangles de base de plus en plus petite. L'intégrale est donc une <b>aire exacte</b>, obtenue comme limite.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Courbe de f(x) = x² sur [0 ; 2] découpée en 4 rectangles, sommes inférieure et supérieure">
+      <path d="M80,260 Q320,260 560,40 L560,260 Z" fill="#7ee787" fill-opacity=".12"/>
+      <line x1="60" y1="260" x2="592" y2="260" stroke="#3a4566" stroke-width="2"/>
+      <line x1="80" y1="280" x2="80" y2="26" stroke="#3a4566" stroke-width="2"/>
+      <rect x="200" y="246.25" width="120" height="13.75" fill="#ff7a59" fill-opacity=".5"/>
+      <rect x="320" y="205" width="120" height="55" fill="#ff7a59" fill-opacity=".5"/>
+      <rect x="440" y="136.25" width="120" height="123.75" fill="#ff7a59" fill-opacity=".5"/>
+      <rect x="80" y="246.25" width="120" height="13.75" fill="#4fd1c5" fill-opacity=".08" stroke="#4fd1c5" stroke-width="1.5"/>
+      <rect x="200" y="205" width="120" height="55" fill="#4fd1c5" fill-opacity=".08" stroke="#4fd1c5" stroke-width="1.5"/>
+      <rect x="320" y="136.25" width="120" height="123.75" fill="#4fd1c5" fill-opacity=".08" stroke="#4fd1c5" stroke-width="1.5"/>
+      <rect x="440" y="40" width="120" height="220" fill="#4fd1c5" fill-opacity=".08" stroke="#4fd1c5" stroke-width="1.5"/>
+      <path d="M80,260 Q320,260 560,40" fill="none" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round"/>
+      <text x="92" y="28" font-size="13" fill="#8a95b3">n = 4 rectangles</text>
+      <rect x="92" y="42" width="13" height="13" fill="#ff7a59" fill-opacity=".7"/>
+      <text x="112" y="53" font-size="16" fill="#ff7a59">s<tspan dy="4" font-size="11">4</tspan><tspan dy="-4"> = 1,75</tspan></text>
+      <rect x="92" y="66" width="13" height="13" fill="#4fd1c5" fill-opacity=".4" stroke="#4fd1c5" stroke-width="1.5"/>
+      <text x="112" y="77" font-size="16" fill="#4fd1c5">S<tspan dy="4" font-size="11">4</tspan><tspan dy="-4"> = 3,75</tspan></text>
+      <rect x="92" y="90" width="13" height="13" fill="#7ee787" fill-opacity=".5"/>
+      <text x="112" y="101" font-size="16" fill="#7ee787">aire = 8/3 ≈ 2,67</text>
+      <text x="80" y="282" font-size="16" text-anchor="middle">a = 0</text>
+      <text x="560" y="282" font-size="16" text-anchor="middle">b = 2</text>
+      <text x="622" y="32" font-size="19" font-style="italic" font-weight="600" fill="#7cc4ff" text-anchor="end">f(x) = x²</text>
+    </svg>
+    <figcaption>Pour f(x) = x² sur [0 ; 2] avec n = 4 rectangles de largeur 0,5 : somme inférieure s<sub>4</sub> = 1,75 (orange), somme supérieure S<sub>4</sub> = 3,75 (contour turquoise), et l'aire exacte 8/3 ≈ 2,67 (vert) est bien encadrée.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Découper.</b> On partage [a ; b] en n intervalles de largeur Δx = (b − a)/n. Plus n est grand, plus les rectangles sont fins.</li>
+    <li><b>Encadrer l'aire.</b> Les rectangles de la somme inférieure s<sub>n</sub> sont entièrement sous la courbe ; ceux de la somme supérieure S<sub>n</sub> la recouvrent. Donc s<sub>n</sub> ≤ aire sous la courbe ≤ S<sub>n</sub>.</li>
+    <li><b>Resserrer.</b> L'écart entre les deux sommes vaut S<sub>n</sub> − s<sub>n</sub> = Δx × (f(b) − f(a)) : en développant, tous les termes intermédiaires se compensent. Quand n → +∞, Δx tend vers 0, donc l'écart tend vers 0.</li>
+    <li><b>Passer à la limite.</b> Deux suites encadrées qui se resserrent tendent vers une même limite : c'est l'intégrale ∫<sub>a</sub><sup>b</sup> f(x) dx. Pour f continue, cette limite existe toujours (admis en terminale).</li>
+  </ol>
+  <div class="note good"><b>Exemple chiffré.</b> f(x) = x² sur [0 ; 2], avec n = 4 donc Δx = 0,5 : s<sub>4</sub> = 0,5 × (0 + 0,25 + 1 + 2,25) = 1,75 et S<sub>4</sub> = 0,5 × (0,25 + 1 + 2,25 + 4) = 3,75. L'aire exacte, ∫<sub>0</sub><sup>2</sup> x² dx = 8/3 ≈ 2,67, est bien entre les deux. Avec n = 8 : s<sub>8</sub> = 2,1875 et S<sub>8</sub> = 3,1875 ; avec n = 64, l'écart S<sub>64</sub> − s<sub>64</sub> = 8/64 = 0,125 : les deux sommes encadrent l'aire de plus en plus étroitement.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Hauteur à gauche ou à droite ?</b> Cela ne marche comme somme inférieure que parce que f est croissante. Si f n'est pas monotone, f(x<sub>i</sub>) n'est plus forcément le minimum sur l'intervalle : il faut prendre le min et le max de f sur chaque intervalle. Dans tous les cas, les deux sommes convergent vers la même limite.</div>
+  <div class="note pitfall"><b>Attention au signe.</b> Ici f est positive, donc l'intégrale est bien une aire. Si f prend des valeurs négatives, l'intégrale compte les portions sous l'axe négativement (aire algébrique) : le résultat peut être nul, voire négatif.</div>
+  <div class="note"><b>Somme approchée, intégrale exacte.</b> s<sub>n</sub> et S<sub>n</sub> ne sont que des valeurs approchées : avec un nombre fini de rectangles, on obtient seulement un encadrement de l'aire. Seule la limite quand n → +∞ donne la valeur exacte.</div>
+  <div class="note"><b>Pourquoi la limite existe.</b> Pour f continue sur [a ; b], les sommes de Riemann convergent toujours (résultat admis en terminale). Riemann a montré que la limite existait encore pour de nombreuses fonctions présentant des discontinuités.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>La méthode des rectangles est très ancienne : dès le III<sup>e</sup> siècle av. J.-C., Archimède calcule des aires — notamment celle de la parabole — en découpant la surface en bandes de plus en plus fines, dans la méthode d'exhaustion attribuée à Eudoxe. Au début du XIX<sup>e</sup> siècle, Augustin Cauchy définit rigoureusement l'intégrale d'une fonction continue comme limite de sommes de rectangles. C'est <b>Bernhard Riemann</b> (1826-1866) qui, dans sa conférence d'habilitation de 1854, en donne la définition moderne : l'intégrale comme limite de sommes de rectangles sur des subdivisions quelconques, pas seulement régulières. Cette définition, plus générale, a ensuite ouvert la voie à l'intégrale de Lebesgue (1902).</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="primitive-aire.html">Primitive et aire : F(b) − F(a)</a></li>
+    <li><a href="derivee-tangente.html">Dérivée et tangente</a></li>
+    <li><a href="tvi.html">Théorème des valeurs intermédiaires</a></li>
+    <li><a href="somme-geometrique.html">Somme géométrique (Archimède)</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/riemann.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

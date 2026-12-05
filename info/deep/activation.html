@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les fonctions d'activation · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Les fonctions d'activation</b></nav><span class="lt-acts"><a href="../pages/activation.html">▶ Animation</a><span class="lvl">Niveau 7</span></span></div></header>
+<article class="deep">
+
+<h1>Les fonctions d'activation</h1>
+<p class="lede">Dans un réseau de neurones, rien ne marche sans une petite fonction mathématique glissée entre les couches. Sans elle, mille couches ne valent pas mieux qu'une seule droite : c'est le rôle de la fonction d'activation de casser cette fatalité.</p>
+
+<h2>L'idée</h2>
+<p>Chaque couche d'un réseau calcule d'abord une <b>somme pondérée</b> : elle multiplie chaque entrée par un poids, puis additionne le tout. Ce calcul est <b>linéaire</b>. Or composer deux fonctions linéaires donne encore une fonction linéaire : 2 × (3 × x) = 6x, une seule droite. Empiler des couches linéaires ne sert donc à rien : tout le réseau s'écrase en une unique droite, aussi profonde soit-il.</p>
+<p>Pour éviter cet écrasement, on intercale entre les couches une <b>fonction d'activation</b> non linéaire, la plus utilisée étant le <b>ReLU</b> :</p>
+<div class="formula">relu(x) = x si x &gt; 0, &nbsp;sinon&nbsp; 0<br>
+une droite traversée par un coude → le réseau peut plier sa sortie</div>
+<p>Ce petit coude, répété à chaque couche, permet à la sortie de se plier autant de fois qu'il le faut pour épouser des formes compliquées.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="À gauche, une droite unique pour un réseau tout linéaire ; à droite, une ligne pliée par les coudes ReLU">
+  <line x1="90" y1="255" x2="90" y2="40" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="90" y1="255" x2="290" y2="255" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="90,32 84,44 96,44" fill="#3a4566"/>
+  <polygon points="298,255 286,249 286,261" fill="#3a4566"/>
+  <line x1="370" y1="255" x2="370" y2="40" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="370" y1="255" x2="600" y2="255" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="370,32 364,44 376,44" fill="#3a4566"/>
+  <polygon points="608,255 596,249 596,261" fill="#3a4566"/>
+  <line x1="100" y1="240" x2="280" y2="70" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <polyline points="380,240 450,185 510,205 590,70" fill="none" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="190" y="30" text-anchor="middle" font-size="15">tout linéaire : une seule droite</text>
+  <text x="485" y="30" text-anchor="middle" font-size="15">avec des coudes ReLU</text>
+  <text x="190" y="285" text-anchor="middle" font-size="13" fill="#8a95b3">2 × (3 × x) = 6x</text>
+  <text x="485" y="285" text-anchor="middle" font-size="13" fill="#8a95b3">chaque coude plie la sortie</text>
+</svg>
+<figcaption>À gauche, des couches linéaires empilées s'écrasent en une seule droite. À droite, chaque coude ReLU autorise un pli supplémentaire : la sortie épouse un couloir en L, qu'aucune droite ne peut suivre.</figcaption>
+</figure>
+<ol>
+  <li>Le signal x entre dans la couche 1, qui le multiplie par 3 : la sortie vaut 3x.</li>
+  <li>La couche 2 le multiplie par 2 : la sortie devient 6x. Deux droites d'affilée n'en font qu'une seule, le réseau profond ne sert à rien.</li>
+  <li>On intercale ReLU : les valeurs négatives sont coupées à 0, les positives passent. La droite plie au passage de zéro.</li>
+  <li>En répétant le pli couche après couche, la sortie peut suivre un couloir en L, puis des zigzags, puis des courbes de plus en plus fines.</li>
+  <li>Vérification avec x = 2 : sans coude, 2 × (3 × 2) = 12. Avec un coude ReLU au milieu : ReLU(3 × 2) = ReLU(6) = 6, puis 2 × 6 = 12. Sur les positifs le résultat coïncide ; dès que x devient négatif, le coude bloque tout ce qui est en dessous de 0 et les deux chemins divergent.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons x = −1. Sans coude : 2 × (3 × (−1)) = −6, la droite continue de descendre. Avec un ReLU au milieu : 3 × (−1) = −3, puis ReLU(−3) = 0 : le négatif ne traverse pas, la sortie reste bloquée à 0. Le pli crée donc deux régimes : une droite qui monte pour x &gt; 0, un palier nul pour x &lt; 0. Deux droites pour le prix d'une, c'est cela, la non-linéarité.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Ajouter des couches linéaires enrichit le modèle. » Faux.</b> Composer des fonctions linéaires donne une fonction linéaire : 2 × (3 × x) = 6x. Mille couches sans activation se réduisent à une seule multiplication. Sans coudes, la profondeur ne sert strictement à rien.</div>
+<div class="note pitfall"><b>« Le réseau comprend l'image. » Non.</b> Il applique des multiplications et des coudes à des nombres ; rien ne « pense », rien ne « sait ». Le réseau plie l'espace, il ne le comprend pas : la prédiction sort d'un calcul, pas d'une intention.</div>
+<div class="note"><b>D'autres activations existent.</b> La <b>sigmoïde</b> écrase toute valeur dans l'intervalle de 0 à 1 : pratique pour obtenir une décision douce, mais sur de très nombreux étages son signal s'affaiblit en se propageant. Le ReLU, simple et rapide, est devenu le choix par défaut des réseaux profonds ; ses coudes suffisent à fabriquer des frontières courbes.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le neurone formel à seuil date de <b>1943</b>, avec le modèle de McCulloch et Pitts. Pendant des décennies, la fonction favorite des réseaux reste la sigmoïde, une courbe en S douce. Au début des années 2010, les travaux de Nair et Hinton montrent que le simple ReLU entraîne beaucoup plus vite les réseaux profonds, et en <b>2012</b> le réseau AlexNet, entraîné avec ReLU, écrase la compétition ImageNet : depuis, le coude coupant les négatifs équipe la quasi-totalité des réseaux profonds.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="perceptron.html">Le neurone et le perceptron</a></li>
+  <li><a href="descente-gradient.html">La descente de gradient</a></li>
+  <li><a href="sur-apprentissage.html">Le sur-apprentissage</a></li>
+  <li><a href="regression.html">La régression</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/activation.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

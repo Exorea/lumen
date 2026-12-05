@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Plusieurs points de vue à la fois</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.5;
+ART.run({T:'Plusieurs points de vue à la fois',L:'Dépasser la règle',base:{k:0},
+ pics:{ch:['chardin-fruit-jug'],me:['egypte-mentuhotep',(c,g,P,R)=>{ART.ring(c,g,P(.31,.53),R.w*.07,R.h*.11,c.col.c1);ART.ring(c,g,P(.31,.82),R.w*.27,R.h*.15,c.col.c2);}],fa:['gris-fantomas']},
+ S:[
+  ['Une tasse vue de côté.',0,{}],
+  ['On tourne autour : le bord s’ouvre.','règle',{k:.5}],
+  ['Chardin : un seul point de vue.','exemple',{sc:0,ch:1},5000],
+  ['Égypte : tête de profil, épaules de face.','contre-exemple',{ch:0,me:1,meo:1},5600],
+  ['Gris : la table basculée, objets éclatés.','contre-exemple',{me:0,meo:0,fa:1},5600],
+  ['Mélange côté et dessus.',0,{fa:0,sc:1,k:0,fr:1,handles:1}]],
+ hint:'✋ deux curseurs',
+ setup(c,m){ m.v=[.15,.85]; m.b=c.el(m.sc,'path',{fill:'#8fa3cf'}); m.a=c.el(m.sc,'path',{fill:'none',stroke:'#8fa3cf','stroke-width':22}); m.s=c.el(m.sc,'ellipse',{cx:480,cy:150,rx:130,fill:'#c9d3ec'}); m.i=c.el(m.sc,'ellipse',{cx:480,cy:150,rx:108,fill:'#5a3a26'}); ART.text(c,m.ctl,300,478,'corps');ART.text(c,m.ctl,700,478,'ouverture'); m.u1=ART.slider(c,m.ctl,200,506,200,()=>m.v[0],v=>{m.v[0]=v;}); m.u2=ART.slider(c,m.ctl,600,506,200,()=>m.v[1],v=>{m.v[1]=v;}); },
+ reset(m){m.v=[.15,.85];},
+ render(c,s,t,m){ const B=c.lerp(s.k,m.v[0],s.fr),O=c.lerp(s.k,m.v[1],s.fr),ry=6+118*O,by=6+90*B,H=230*(1-.55*B); m.b.setAttribute('d',`M350 150L385 ${150+H}Q480 ${150+H+by*1.3} 575 ${150+H}L610 150Z`); m.a.setAttribute('d',`M600 ${150+H*.2}C720 ${150+H*.15} 720 ${150+H*.75} 588 ${150+H*.75}`); m.s.setAttribute('ry',ry); m.i.setAttribute('ry',ry*.82); m.u1();m.u2(); }});
+</script></body></html>

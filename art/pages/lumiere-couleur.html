@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · La lumière change la couleur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.35;
+ART.run({T:'La lumière change la couleur',L:'Lumière',base:{h:.5},
+ pics:{ra:['monet-rouen-west'],rs:['monet-rouen-sunlight'],ho:['holbein-edward-vi']},
+ S:[
+  ['Une meule à midi.',0,{}],
+  ['À l’aube : rose et bleu.','loi',{h:.08}],
+  ['Au couchant : orange et violet.','loi',{h:.92}],
+  ['Monet : la cathédrale, bleutée.','exemple',{sc:0,ra:1},5000],
+  ['La même, en plein soleil.','exemple',{ra:0,rs:1},5000],
+  ['Holbein : la couleur ne dépend pas de l’heure.','contre-exemple',{rs:0,ho:1},5200],
+  ['Choisis l’heure.',0,{ho:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse l’heure',
+ setup(c,m){ c.el(c.el(m.defs,'clipPath',{id:'lc'}),'rect',{x:60,y:24,width:880,height:440}); const g=c.el(m.sc,'g',{'clip-path':'url(#lc)'}),e=(t,a)=>c.el(g,t,a); m.s=e('rect',{x:60,y:24,width:880,height:440}); m.su=e('circle',{r:34}); m.gr=e('rect',{x:60,y:310,width:880,height:160}); m.sh=e('path',{}); m.a=e('path',{d:'M380 370L390 250Q500 90 610 250L620 370Z'}); m.b=e('path',{d:'M500 170Q555 170 610 250L620 370L520 370Z'}); ART.text(c,m.ctl,285,502,'aube',{'text-anchor':'end'});ART.text(c,m.ctl,715,502,'couchant',{'text-anchor':'start'}); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
+ reset(){u=.35;},
+ render(c,s,t,m){ const h=c.lerp(s.h,u,s.fr),K=[[[255,190,200],[120,140,205]],[[255,250,235],[150,170,200]],[[255,160,80],[130,95,175]]],i=h<.5?0:1,f=h*2-i,mx=j=>K[i][j].map((v,q)=>c.lerp(v,K[i+1][j][q],f)),l=mx(0),o=mx(1),C=(b,q,k=1)=>`rgb(${b.map((v,j)=>Math.round(v*q[j]/255*k))})`,S=[225,180,105],x=120+760*h,y=300-230*Math.sin(Math.PI*h);
+  m.s.setAttribute('fill',C([215,228,245],l)); c.set(m.su,{cx:x,cy:y,fill:`rgb(${l.map(Math.round)})`}); m.gr.setAttribute('fill',C([150,175,105],l)); const w0=c.smooth(.5,.7,h),w1=c.smooth(.5,.7,1-h),q0=o.map(v=>v*.8),bl=k=>l.map((v,j)=>v+(q0[j]-v)*k); m.a.setAttribute('fill',C(S,bl(w0))); m.b.setAttribute('fill',C(S,bl(w1))); const w=(.5-h)*620; m.sh.setAttribute('d',`M385 370L615 370L${615+w} ${385+110*Math.abs(.5-h)}L${385+w} ${385+110*Math.abs(.5-h)}Z`); m.sh.setAttribute('fill',C([120,140,95],o,.75)); m.up(); }});
+</script></body></html>

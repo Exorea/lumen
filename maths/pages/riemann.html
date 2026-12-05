@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Aire sous la courbe</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Aire sous la courbe (Tle spé) — sommes de Riemann.
+   f(x) = x², positive sur [a ; b] = [0 ; 2], croissante.
+   n rectangles : somme inférieure s_n (remplies c1), somme supérieure S_n (contour c2).
+   Quand n double (2, 4, 8, 16, 64), s_n et S_n encadrent l'aire et tendent
+   vers ∫₀² x² dx = 8/3. Dernière étape : curseur n. */
+const A=0, B=2, FMAX=4.2;
+const f=x=>x*x;
+const X0=95, X1=605, Y0=468, YT=72;
+const sx=x=>X0+(x-A)/(B-A)*(X1-X0);
+const sy=y=>Y0-y*(Y0-YT)/FMAX;
+const NMAX=64, NS=[2,4,8,16,32,64];
+const SL={x0:700,x1:940,y:445};
+const fmt=v=>v.toFixed(2).replace('.',',');
+let E={};
+
+VM.run({
+  title:'Aire sous la courbe', level:'Tle spé', hint:'✋ glisse le curseur n',
+  formula:`<span>∫<sub>a</sub><sup>b</sup> f(x) dx <span class="eq">=</span> lim<sub>n→+∞</sub> <b style="color:var(--c1)">s<sub>n</sub></b> <span class="eq">=</span> lim <b style="color:var(--c2)">S<sub>n</sub></b> <span class="eq">=</span> ${VM.frac('8','3','var(--good)')}</span><span id="vmn" class="mono" style="color:var(--c3)"></span>`,
+  base:{axes:0,curve:0,ab:0,lower:0,upper:0,area:0,panel:0,formula:0,handles:0,n:2},
+  steps:[
+    {caption:'Courbe positive f sur [a ; b].',                 state:{axes:1,curve:1,ab:1}, dur:4800},
+    {caption:'On découpe [a ; b] en n rectangles.',            state:{lower:1,panel:1}, dur:4800},
+    {caption:'Somme inférieure orange, supérieure turquoise.', state:{upper:1}, dur:5200},
+    {caption:'n double : 4 rectangles.',                       state:{n:4},  tween:500, dur:3600},
+    {caption:'Puis 8.',                                        state:{n:8},  tween:500, dur:3000},
+    {caption:'Puis 16.',                                       state:{n:16}, tween:500, dur:3000},
+    {caption:"64 : les sommes encadrent l'aire.",              state:{n:64,area:1,formula:1}, tween:1300, dur:6200},
+    {caption:'À toi : glisse le curseur n.',                   state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const La=layer('area'), Lr=layer('rects'), Lax=layer('axes'), Lc=layer('curve'), Ll=layer('labels'), Lp=layer('panel');
+    // courbe + aire dessous
+    let d='M'+sx(A).toFixed(1)+' '+sy(f(A)).toFixed(1);
+    for(let i=1;i<=120;i++){ const x=A+(B-A)*i/120; d+='L'+sx(x).toFixed(1)+' '+sy(f(x)).toFixed(1); }
+    E.area=el(La,'path',{d:d+'L'+sx(B).toFixed(1)+' '+Y0+'L'+sx(A).toFixed(1)+' '+Y0+'Z',fill:col.good,opacity:0});
+    // rectangles (pool de NMAX, révélés de gauche à droite)
+    E.lo=[]; E.up=[];
+    for(let i=0;i<NMAX;i++){
+      E.lo.push(el(Lr,'rect',{fill:col.c1,'fill-opacity':.5,opacity:0}));
+      E.up.push(el(Lr,'rect',{fill:col.c2,'fill-opacity':.08,stroke:col.c2,'stroke-width':1.5,opacity:0}));
+    }
+    // axes
+    E.ax=el(Lax,'line',{x1:X0-18,y1:Y0,x2:X1+18,y2:Y0,stroke:col.muted,'stroke-width':2,pathLength:1,'stroke-dasharray':1});
+    E.ay=el(Lax,'line',{x1:X0,y1:Y0+18,x2:X0,y2:YT-12,stroke:col.muted,'stroke-width':2,pathLength:1,'stroke-dasharray':1});
+    E.tkA=el(Lax,'line',{x1:X0,y1:Y0-6,x2:X0,y2:Y0+6,stroke:col.muted,'stroke-width':2,opacity:0});
+    E.tkB=el(Lax,'line',{x1:X1,y1:Y0-6,x2:X1,y2:Y0+6,stroke:col.muted,'stroke-width':2,opacity:0});
+    // courbe
+    E.cv=el(Lc,'path',{d:d,fill:'none',stroke:col.c4,'stroke-width':4,'stroke-linecap':'round',pathLength:1,'stroke-dasharray':1});
+    // étiquettes
+    E.labA=el(Ll,'text',{x:X0,y:Y0+28,fill:col.ink,'font-size':22,'font-weight':600,'text-anchor':'middle',opacity:0}); E.labA.textContent='a = 0';
+    E.labB=el(Ll,'text',{x:X1,y:Y0+28,fill:col.ink,'font-size':22,'font-weight':600,'text-anchor':'middle',opacity:0}); E.labB.textContent='b = 2';
+    E.labF=el(Ll,'text',{x:X0+8,y:YT-18,fill:col.c4,'font-size':20,'font-weight':600,opacity:0}); E.labF.textContent='f(x)';
+    E.labEq=el(Ll,'text',{x:636,y:76,fill:col.c4,'font-size':22,'font-weight':600,'font-style':'italic','text-anchor':'end',opacity:0}); E.labEq.textContent='f(x) = x²';
+    // panneau de valeurs (droite)
+    E.pnlBase=el(Lp,'g',{opacity:0});
+    el(E.pnlBase,'rect',{x:680,y:60,width:280,height:430,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    [140,206,272,338].forEach(y=>el(E.pnlBase,'line',{x1:700,y1:y,x2:940,y2:y,stroke:col.line,'stroke-width':1}));
+    const row=(y,label,sub,cc)=>{
+      const g=el(Lp,'g',{opacity:0});
+      const t=el(g,'text',{x:706,y:y,fill:cc,'font-size':22,'font-weight':700});
+      t.textContent=label;
+      if(sub) el(t,'tspan',{dy:5,'font-size':13}).textContent=sub;
+      const v=el(g,'text',{x:934,y:y+3,fill:cc,'font-size':27,'font-weight':700,'text-anchor':'end',class:'mono'});
+      return {g:g,v:v};
+    };
+    E.rN=row(112,'n',null,col.c3);
+    E.rS=row(178,'s','n',col.c1);
+    E.rS2=row(244,'S','n',col.c2);
+    E.rE=row(310,'écart',null,col.acc);
+    E.rI=el(Lp,'g',{opacity:0});
+    const li=el(E.rI,'text',{x:706,y:368,fill:col.good,'font-size':15}); li.textContent='∫ f(x) dx';
+    E.rIv=el(E.rI,'text',{x:934,y:398,fill:col.good,'font-size':24,'font-weight':700,'text-anchor':'end',class:'mono'});
+    // curseur n (positions 2, 4, 8, 16, 32, 64)
+    E.slG=el(Lp,'g',{opacity:0});
+    el(E.slG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.fillT=el(E.slG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x0,y2:SL.y,stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    NS.forEach((v,k)=>{
+      const x=SL.x0+(SL.x1-SL.x0)*k/(NS.length-1);
+      el(E.slG,'line',{x1:x,y1:SL.y-6,x2:x,y2:SL.y+6,stroke:col.line,'stroke-width':2});
+      const t=el(E.slG,'text',{x:x,y:SL.y+26,fill:col.muted,'font-size':13,'text-anchor':'middle'}); t.textContent=v;
+    });
+    E.halo=el(E.slG,'circle',{r:20,fill:col.c3,'fill-opacity':0});
+    E.hnd=el(E.slG,'circle',{r:11,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
+    c.drag(E.halo,p=>{
+      const k=Math.round((c.clamp(p.x,SL.x0,SL.x1)-SL.x0)/(SL.x1-SL.x0)*(NS.length-1));
+      c.state.n=NS[c.clamp(k,0,NS.length-1)];
+    },()=>{ c.stop('n'); });
+  },
+  render(c,s,t){
+    const {set,clamp}=c;
+    // axes et courbe (tracé progressif)
+    set(E.ax,{'stroke-dashoffset':1-s.axes});
+    set(E.ay,{'stroke-dashoffset':1-s.axes});
+    set(E.tkA,{opacity:s.axes}); set(E.tkB,{opacity:s.axes});
+    set(E.cv,{'stroke-dashoffset':1-s.curve});
+    set(E.area,{opacity:.13*s.area});
+    set(E.labA,{opacity:s.ab}); set(E.labB,{opacity:s.ab});
+    set(E.labF,{opacity:s.curve}); set(E.labEq,{opacity:s.curve});
+    // n rectangles + sommes inférieure / supérieure
+    const n=clamp(Math.round(s.n),2,NMAX), dx=(B-A)/n;
+    let sInf=0, sSup=0;
+    for(let i=0;i<NMAX;i++){
+      if(i<n){
+        const xa=A+i*dx, w=sx(xa+dx)-sx(xa), hL=f(xa), hU=f(xa+dx);
+        sInf+=hL*dx; sSup+=hU*dx;
+        set(E.lo[i],{x:sx(xa),y:sy(hL),width:w,height:Y0-sy(hL),opacity:clamp(s.lower*n-i,0,1)});
+        set(E.up[i],{x:sx(xa),y:sy(hU),width:w,height:Y0-sy(hU),opacity:clamp(s.upper*n-i,0,1)});
+      } else { set(E.lo[i],{opacity:0}); set(E.up[i],{opacity:0}); }
+    }
+    // panneau : valeurs numériques en direct
+    set(E.pnlBase,{opacity:s.panel});
+    set(E.slG,{opacity:s.panel});
+    set(E.rN.g,{opacity:s.panel});  E.rN.v.textContent=n;
+    set(E.rS.g,{opacity:Math.min(s.panel,s.lower)});  E.rS.v.textContent=fmt(sInf);
+    set(E.rS2.g,{opacity:Math.min(s.panel,s.upper)}); E.rS2.v.textContent=fmt(sSup);
+    set(E.rE.g,{opacity:Math.min(s.panel,s.upper)});  E.rE.v.textContent=fmt(sSup-sInf);
+    set(E.rI,{opacity:Math.min(s.panel,s.formula)});   E.rIv.textContent='8/3 ≈ '+fmt(8/3);
+    // curseur
+    const k=clamp(Math.round(Math.log2(clamp(s.n,2,NMAX))-1),0,NS.length-1);
+    const hx=SL.x0+(SL.x1-SL.x0)*k/(NS.length-1);
+    set(E.fillT,{x2:hx});
+    set(E.hnd,{cx:hx,cy:SL.y,opacity:s.handles});
+    set(E.halo,{cx:hx,cy:SL.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule : n en direct
+    const fn=document.getElementById('vmn'); if(fn) fn.textContent='n = '+n;
+  }
+});
+</script>
+</body>
+</html>

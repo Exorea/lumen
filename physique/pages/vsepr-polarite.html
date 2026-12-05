@@ -1,0 +1,240 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Forme des molécules (VSEPR)</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* VSEPR (1re spécialité) : la géométrie d'une molécule AXₙEₘ ne dépend que du nombre total de
+   doublets autour de A (liants + non liants). Un doublet non liant repousse plus fort, donc
+   l'angle diminue : 109,5° (AX₄) → 107° (AX₃E) → 104,5° (AX₂E₂).
+   Polarité : dans une géométrie symétrique, les moments dipolaires des liaisons se compensent
+   (Σμ = 0, molécule apolaire) ; dans une molécule coudée, ils s'ajoutent (Σμ ≠ 0, polaire).
+   État : T = doublets totaux (2–4), E = non liants (0–2) avec E ≤ T−2, donc toujours 2 à 4 liaisons.
+   Positions = fonction pure de (T, E) : revenir en arrière ou sauter d'étape donne la bonne figure.
+   Dernière étape interactive : deux curseurs règlent T et E en direct. */
+const MAIN={L:135,rA:20,rL:16,bw:5.5,rArc:38,resL:80,dipOff:14,lobeRx:20,lobeRy:11,fA:18};
+const MINI={L:80,rA:15,rL:13,bw:4,rArc:24,resL:50,dipOff:9,lobeRx:13,lobeRy:7.5,fA:16};
+/* dir : sens des flèches de moment dipolaire (convention chimie : de δ+ vers δ−, vers l'atome le plus
+   électronégatif) : +1 = de A vers X (C→O, B→F, S→O), −1 = de X vers A (H→N, H→O, H→C). */
+const INFO={
+  '2,0':{mol:'CO₂',not:'AX₂',  geo:'linéaire',            A:'C',X:'O',dir:1},
+  '3,0':{mol:'BF₃',not:'AX₃',  geo:'trigonale plane',     A:'B',X:'F',dir:1},
+  '3,1':{mol:'SO₂',not:'AX₂E', geo:'coudée',              A:'S',X:'O',dir:1},
+  '4,0':{mol:'CH₄',not:'AX₄',  geo:'tétraédrique',        A:'C',X:'H',dir:-1},
+  '4,1':{mol:'NH₃',not:'AX₃E', geo:'pyramidale trigonale', A:'N',X:'H',dir:-1},
+  '4,2':{mol:'H₂O',not:'AX₂E₂',geo:'coudée',              A:'O',X:'H',dir:-1},
+};
+/* Quatre « sites » autour de A (angle en degrés, 0 = droite, 90 = haut), fonction continue de (T,E) :
+   site 0 : 0°→90° (linéaire→plan), site 1 : 180°→210°, site 2 apparaît à 330°, site 3 = 270° (coin avant, en coin plein).
+   E remplace des liaisons par des non liants ; E = 2 (eau) remonte les deux non liants en haut et referme à 104,5°. */
+function layout(c,u,v){
+  u=c.clamp(u,2,4); v=c.clamp(v,0,c.clamp(u-2,0,2));
+  const a=c.smooth(2,3,u), b=c.smooth(3,4,u), e1=c.smooth(.5,1,v), w=c.smooth(1.5,2,v);
+  const ang=[c.lerp(0,90,a), c.lerp(180,210,a), c.lerp(180,330,a), 270];
+  ang[0]=c.lerp(ang[0],60,w); ang[3]=c.lerp(270,120,w);
+  const bent=e1*b;   // E = 1 (NH₃) resserre aussi les liaisons projetées vers 107°
+  ang[1]=c.lerp(c.lerp(ang[1],216.5,bent),217.75,w);
+  ang[2]=c.lerp(c.lerp(ang[2],323.5,bent),322.25,w);
+  return [
+    {ang:ang[0], bondO:1-e1,   loneO:e1},
+    {ang:ang[1], bondO:1,      loneO:0},
+    {ang:ang[2], bondO:a,      loneO:0},
+    {ang:ang[3], bondO:b*(1-w),loneO:b*w},
+  ];
+}
+/* Angle caractéristique : 180° (T=2), 120° (T=3), 109,5° (T=4) ; un non liant resserre (< 109,5° si E > 0). */
+function angleOf(c,u,v){
+  u=c.clamp(u,2,4); v=c.clamp(v,0,c.clamp(u-2,0,2));
+  const base=u<3 ? c.lerp(180,120,c.smooth(2,3,u)) : c.lerp(120,109.5,c.smooth(3,4,u));
+  const tw=c.smooth(3,4,u), pw=c.smooth(2,3,u)*(1-tw);
+  const p1=c.smooth(.5,1,v), p2=c.smooth(1.5,2,v);
+  return base-(tw*(2.5*p1+2.5*p2)+pw*p1);
+}
+function makeMol(c,parent,o){
+  const m={g:c.el(parent,'g',{}),slots:[]};
+  for(let k=0;k<4;k++){
+    const g=c.el(m.g,'g',{});
+    const ln=c.el(g,'line',{stroke:c.col.c2,'stroke-width':o.bw,'stroke-linecap':'round'});
+    const wg=c.el(g,'path',{fill:c.col.c2});
+    const lg=c.el(g,'circle',{r:o.rL,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    const tx=c.el(g,'text',{'font-size':16,'font-weight':700,fill:'#0d1220','text-anchor':'middle','pointer-events':'none'});
+    const lo=c.el(g,'ellipse',{rx:o.lobeRx,ry:o.lobeRy,fill:c.col.c3,opacity:.95});
+    const dp=c.arrow(g,c.col.c4,4);
+    m.slots.push({ln,wg,lg,tx,lo,dp});
+  }
+  m.arc=c.el(m.g,'path',{fill:'none',stroke:c.col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+  m.A=c.el(m.g,'circle',{r:o.rA,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5});
+  m.At=c.el(m.g,'text',{'font-size':o.fA,'font-weight':700,fill:'#0d1220','text-anchor':'middle','pointer-events':'none'});
+  m.res=c.arrow(m.g,c.col.c4,8);
+  return m;
+}
+function drawMol(c,m,cx,cy,o,u,v,dipO,resO,sym){
+  const lay=layout(c,u,v), bo=lay.map(s=>s.bondO);
+  let sx=0, sy=0;
+  for(let k=0;k<4;k++){
+    const sl=lay[k], s=m.slots[k];
+    const r=sl.ang*Math.PI/180, dx=Math.cos(r), dy=-Math.sin(r);
+    const bx=cx+dx*o.L, by=cy+dy*o.L, px=-dy, py=dx;
+    if(k<3){
+      c.set(s.ln,{x1:cx+dx*o.rA, y1:cy+dy*o.rA, x2:bx-dx*(o.rL+3), y2:by-dy*(o.rL+3), opacity:sl.bondO});
+      c.set(s.wg,{opacity:0});
+    }else{
+      c.set(s.ln,{opacity:0});
+      const ax=cx+dx*(o.rA-2), ay=cy+dy*(o.rA-2), ex=bx-dx*(o.rL+5), ey=by-dy*(o.rL+5), hw=o.bw*2.4;
+      c.set(s.wg,{d:'M'+ax.toFixed(1)+' '+ay.toFixed(1)+'L'+(ex+px*hw).toFixed(1)+' '+(ey+py*hw).toFixed(1)+'L'+(ex-px*hw).toFixed(1)+' '+(ey-py*hw).toFixed(1)+'Z', opacity:sl.bondO});
+    }
+    c.set(s.lg,{cx:bx, cy:by, opacity:sl.bondO});
+    c.set(s.tx,{x:bx, y:by+o.rL*.36, opacity:sl.bondO});
+    s.tx.textContent=sym.X;
+    const lx=cx+dx*o.L*.55, ly=cy+dy*o.L*.55;
+    c.set(s.lo,{cx:lx, cy:ly, opacity:sl.loneO*.95, transform:'rotate('+(-sl.ang).toFixed(1)+' '+lx.toFixed(1)+' '+ly.toFixed(1)+')'});
+    /* moment dipolaire de la liaison, flèche vers l'atome le plus électronégatif (convention chimie),
+       placée à côté de la liaison, du côté opposé aux autres doublets (jamais sur un non liant) */
+    let mx=0, my=0;
+    for(let j=0;j<4;j++){ if(j===k) continue; const rj=lay[j].ang*Math.PI/180; mx+=Math.cos(rj); my-=Math.sin(rj); }
+    let qx=-dy, qy=dx;
+    if(qx*mx+qy*my>0){ qx=-qx; qy=-qy; }
+    const xA=cx+dx*(o.rA+18)+qx*o.dipOff,  yA=cy+dy*(o.rA+18)+qy*o.dipOff;   // extrémité côté A
+    const xX=cx+dx*(o.L-o.rL-6)+qx*o.dipOff, yX=cy+dy*(o.L-o.rL-6)+qy*o.dipOff; // extrémité côté X
+    if(sym.dir>0) s.dp.set({x:xA,y:yA},{x:xX,y:yX},dipO*sl.bondO);   // Aδ+ → Xδ−
+    else          s.dp.set({x:xX,y:yX},{x:xA,y:yA},dipO*sl.bondO);   // Xδ+ → Aδ−
+    sx+=sym.dir*dx*sl.bondO; sy+=sym.dir*dy*sl.bondO;
+  }
+  c.set(m.A,{cx:cx, cy:cy}); c.set(m.At,{x:cx, y:cy+o.rA*.32});
+  m.At.textContent=sym.A;
+  let i0=0, i1=1;
+  if(bo[0]<=.5 && bo[2]>.5){ i0=1; i1=2; }
+  const a0=lay[i0].ang, a1=lay[i1].ang;
+  let span=(a1-a0+360)%360; if(span>180) span-=360;
+  const R=o.rArc; let d='';
+  for(let i=0;i<=20;i++){ const t=(a0+span*i/20)*Math.PI/180; d+=(i?'L':'M')+(cx+R*Math.cos(t)).toFixed(1)+' '+(cy-R*Math.sin(t)).toFixed(1); }
+  c.set(m.arc,{d:d, opacity:.8*Math.min(bo[i0],bo[i1])});
+  const n=Math.hypot(sx,sy);
+  if(n>.25 && resO>.02){
+    const ux=sx/n, uy=sy/n;
+    m.res.set({x:cx+ux*(o.rA+2), y:cy+uy*(o.rA+2)}, {x:cx+ux*(o.rA+o.resL), y:cy+uy*(o.rA+o.resL)}, resO);
+  }else m.res.set({x:cx,y:cy},{x:cx+1,y:cy},0);
+}
+const MU='<span style="color:var(--c4);position:relative;display:inline-block">μ<span style="position:absolute;left:-2px;right:-2px;top:-0.36em;font-size:0.6em;line-height:1;text-align:center">→</span></span>';
+VM.run({
+  title:'Forme des molécules (VSEPR)', level:'1re spé',
+  base:{T:2, E:0, duo:0, pol:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs T et E',
+  formula:'<span id="fA"><span id="fMol" style="color:var(--c1)">CO₂</span><span class="eq"> : </span><span style="color:var(--c4)">Σ</span>'+MU
+    +'<span class="eq" id="fEq"> = </span><span id="fSum" style="color:var(--c4)">0</span><span class="eq"> ⇒ </span><span id="fPol" style="color:var(--good)">apolaire</span></span>'
+    +'<span id="fB" style="display:none"><span id="fMol2" style="color:var(--c1)">H₂O</span><span class="eq"> : </span><span style="color:var(--c4)">Σ</span>'+MU
+    +'<span class="eq"> ≠ </span><span id="fSum2" style="color:var(--c4)">0</span><span class="eq"> ⇒ </span><span id="fPol2" style="color:var(--c4)">polaire</span></span>',
+  steps:[
+    {caption:'CO₂ : forme linéaire, 180°.', state:{T:2, E:0}, dur:4200},
+    {caption:'BF₃ : trigonale plane, 120°.', state:{T:3}, tween:1500, dur:4400},
+    {caption:'CH₄ : tétraédrique, 109,5°.', state:{T:4}, tween:1500, dur:4400},
+    {caption:'NH₃ : un non liant, 107°.', state:{E:1}, tween:1500, dur:4600},
+    {caption:'H₂O : deux non liants, 104,5°.', state:{E:2}, tween:1500, dur:4800},
+    {caption:'La géométrie fixe la polarité.', state:{duo:1, pol:1, formula:1}, tween:1800, dur:6500},
+    {caption:'À toi : glisse les curseurs.', state:{duo:0, T:3, E:1, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ln=c.col.line;
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'middle'}); if(w)e.setAttribute('font-weight',700); e.textContent=str; return e;};
+    // zone figure
+    const F=c.layer('fig');
+    txt(F,60,70,'VSEPR : les doublets se repoussent',mut,17,'start');
+    txt(F,60,498,'schéma, pas à l’échelle',mut,16,'start');
+    const LG=c.layer('legend');
+    c.el(LG,'circle',{cx:64,cy:464,r:7,fill:c.col.c1});
+    txt(LG,78,469,'atome central',c.col.ink,16,'start');
+    c.el(LG,'line',{x1:196,y1:464,x2:228,y2:464,stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    txt(LG,236,469,'liaison',c.col.ink,16,'start');
+    c.el(LG,'ellipse',{cx:312,cy:464,rx:12,ry:7,fill:c.col.c3});
+    txt(LG,330,469,'doublet non liant',c.col.ink,16,'start');
+    this.legMu=c.arrow(LG,c.col.c4,4);
+    this.legMuT=txt(LG,520,469,'moment μ',c.col.ink,16,'start');
+    // molécules : principale + deux miniatures (étape polarité)
+    this.mMain=makeMol(c,c.layer('main'),MAIN);
+    this.mCO2=makeMol(c,c.layer('co2'),MINI);
+    this.mH2O=makeMol(c,c.layer('h2o'),MINI);
+    txt(this.mCO2.g,170,398,'CO₂ : Σμ = 0',c.col.ink,16);
+    txt(this.mCO2.g,170,422,'apolaire',c.col.good,16);
+    txt(this.mH2O.g,480,398,'H₂O : Σμ ≠ 0',c.col.ink,16);
+    txt(this.mH2O.g,480,422,'polaire',c.col.c4,16);
+    // panneau (x 680–960) : géométrie et angles
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    this.pMol=txt(P,820,82,'',c.col.c1,30,'middle',700);
+    this.pNot=txt(P,820,110,'',c.col.ink,20,'middle');
+    this.pGeo=txt(P,820,138,'',mut,17,'middle');
+    c.el(P,'line',{x1:700,y1:156,x2:940,y2:156,stroke:ln,'stroke-width':2});
+    const row=(y,lab,col)=>{txt(P,700,y,lab,mut,16,'start'); return txt(P,940,y,'',col,19,'end',700);};
+    this.pT=row(186,'Doublets totaux T',c.col.ink);
+    this.pE=row(214,'Non liants E',c.col.c3);
+    this.pL=row(242,'Liaisons A–X',c.col.c2);
+    this.pAng=row(270,'Angle',c.col.ink);
+    this.pPol=row(298,'Polarité',c.col.good);
+    c.el(P,'line',{x1:700,y1:318,x2:940,y2:318,stroke:ln,'stroke-width':2});
+    // curseurs T et E (visibles à la dernière étape)
+    this.sliders=c.layer('sliders');
+    txt(this.sliders,830,348,'règle T et E',mut,16);
+    txt(this.sliders,716,386,'T',c.col.c2,20,'end',700);
+    c.el(this.sliders,'line',{x1:724,y1:380,x2:936,y2:380,stroke:ln,'stroke-width':4,'stroke-linecap':'round'});
+    [2,3,4].forEach((val,i)=>{const x=724+i*106; c.el(this.sliders,'line',{x1:x,y1:373,x2:x,y2:387,stroke:mut,'stroke-width':2}); txt(this.sliders,x,407,String(val),mut,16);});
+    this.hT=c.el(this.sliders,'circle',{r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    txt(this.sliders,716,451,'E',c.col.c3,20,'end',700);
+    c.el(this.sliders,'line',{x1:724,y1:445,x2:936,y2:445,stroke:ln,'stroke-width':4,'stroke-linecap':'round'});
+    [0,1,2].forEach((val,i)=>{const x=724+i*106; c.el(this.sliders,'line',{x1:x,y1:438,x2:x,y2:452,stroke:mut,'stroke-width':2}); txt(this.sliders,x,472,String(val),mut,16);});
+    this.hE=c.el(this.sliders,'circle',{r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.hT,p=>{ c.stop('T','E'); const T=c.clamp(2+(p.x-724)/106,2,4); c.state.T=T; c.state.E=Math.min(c.state.E,Math.max(0,T-2)); });
+    c.drag(this.hE,p=>{ c.stop('T','E'); c.state.E=c.clamp((p.x-724)/106,0,Math.max(0,c.state.T-2)); });
+    // spans de la formule
+    this.fMol=c.formula.querySelector('#fMol'); this.fEq=c.formula.querySelector('#fEq'); this.fSum=c.formula.querySelector('#fSum'); this.fPol=c.formula.querySelector('#fPol');
+    this.fB=c.formula.querySelector('#fB'); this.fMol2=c.formula.querySelector('#fMol2'); this.fSum2=c.formula.querySelector('#fSum2'); this.fPol2=c.formula.querySelector('#fPol2');
+  },
+  render(c,s,t){
+    const u=c.clamp(s.T,2,4), v=c.clamp(s.E,0,c.clamp(u-2,0,2));
+    const ru=Math.round(u), rv=Math.round(v);
+    const info=INFO[ru+','+rv]||INFO['4,2'];
+    const sym={A:info.A, X:info.X, dir:info.dir};
+    const polar=rv>=1, duo=s.duo;
+    // molécules
+    c.set(this.mMain.g,{opacity:1-duo});
+    drawMol(c,this.mMain,310,265,MAIN,u,v,s.pol*(1-duo),s.pol*(1-duo)*c.smooth(.45,.95,v),sym);
+    c.set(this.mCO2.g,{opacity:duo});
+    c.set(this.mH2O.g,{opacity:duo});
+    drawMol(c,this.mCO2,170,268,MINI,2,0,s.pol*duo,0,{A:'C',X:'O',dir:1});
+    drawMol(c,this.mH2O,480,268,MINI,4,2,s.pol*duo,s.pol*duo,{A:'O',X:'H',dir:-1});
+    c.set(this.legMuT,{opacity:s.pol});
+    this.legMu.set({x:486,y:464},{x:514,y:464},s.pol);
+    // panneau
+    const ang=angleOf(c,u,v), dec=Math.abs(ang-Math.round(ang))>.05?1:0;
+    if(duo>.5){
+      this.pMol.textContent='CO₂ / H₂O'; this.pNot.textContent='AX₂ / AX₂E₂'; this.pGeo.textContent='linéaire / coudée';
+      this.pT.textContent='2 / 4'; this.pE.textContent='0 / 2'; this.pL.textContent='2 / 2';
+      this.pAng.textContent='180\u00A0° / 104,5\u00A0°';
+      this.pPol.textContent='apolaire / polaire'; this.pPol.setAttribute('fill',c.col.muted);
+    }else{
+      this.pMol.textContent=info.mol; this.pNot.textContent=info.not; this.pGeo.textContent=info.geo;
+      this.pT.textContent=String(ru); this.pE.textContent=String(rv); this.pL.textContent=String(ru-rv);
+      this.pAng.textContent=VM.fmt(ang,dec)+'\u00A0°';
+      this.pPol.textContent=polar?'polaire':'apolaire';
+      this.pPol.setAttribute('fill',polar?c.col.c4:c.col.good);
+    }
+    // formule (valeurs en direct)
+    if(duo>.5){
+      this.fB.style.display='';
+      this.fMol.textContent='CO₂'; this.fEq.textContent=' = '; this.fSum.textContent='0';
+      this.fPol.textContent='apolaire'; this.fPol.style.color='var(--good)';
+      this.fMol2.textContent='H₂O'; this.fSum2.textContent='0';
+      this.fPol2.textContent='polaire'; this.fPol2.style.color='var(--c4)';
+    }else{
+      this.fB.style.display='none';
+      this.fMol.textContent=info.mol;
+      this.fEq.textContent=polar?' ≠ ':' = '; this.fSum.textContent='0';
+      this.fPol.textContent=polar?'polaire':'apolaire';
+      this.fPol.style.color=polar?'var(--c4)':'var(--good)';
+    }
+    // curseurs
+    c.set(this.sliders,{opacity:s.handles});
+    c.set(this.hT,{cx:724+(u-2)/2*212, cy:380, opacity:s.handles});
+    c.set(this.hE,{cx:724+v/2*212, cy:445, opacity:s.handles});
+    this.hT.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hE.style.pointerEvents=s.handles>.5?'auto':'none';
+  },
+});
+</script></body></html>

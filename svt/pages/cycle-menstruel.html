@@ -1,0 +1,164 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Cycle menstruel et hormones</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître : p = (J-1)/27, où J est le jour du cycle (J1 -> J28).
+   Follicule, ovulation, corps jaune, paroi de l'utérus et les quatre taux sont des
+   fonctions pures de p : revenir en arrière ou sauter une étape donne une figure juste. */
+const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const gg=(x,mu,s)=>Math.exp(-((x-mu)*(x-mu))/(2*s*s));
+const NB='\u00A0';
+const GX0=716,GX1=944,GYT=96,GYB=396;                 // panneau : J1->J28, taux 0->100 u. a.
+const gx=J=>GX0+(J-1)/27*(GX1-GX0);
+const gy=v=>GYB-v/100*(GYB-GYT);
+const FO={x:200,y:265}, EA={x:310,y:278}, EB={x:438,y:210};   // centre follicule, bord ovaire, entrée utérus
+const UTER='M448 162 C480 146 556 146 586 164 C598 176 599 230 597 300 C595 352 586 384 518 388 C462 391 436 368 434 316 C432 252 432 196 448 162 Z';
+const TUBE='M310 278 C345 250 380 224 438 210';
+const HORM=[
+  {label:'FSH',          col:'c4', f:J=>10+30*gg(J,14,2.6)+5*gg(J,2,2.5)},   // pic 40 à J14
+  {label:'LH',           col:'c1', f:J=>8+92*gg(J,14,1.05)},                  // pic 100 à J14
+  {label:'œstrogènes',  col:'c2', f:J=>15+75*gg(J,12,2.6)+45*gg(J,21,3.2)},   // pic 90 à J12, 60 à J21
+  {label:'progestérone', col:'c3', f:J=>80*sm(14,21,J)*(1-sm(21,28,J))},      // nulle avant J14, pic 80 à J21
+];
+const N=271;                                              // échantillons des courbes J1->J28
+
+VM.run({
+  title:'Cycle menstruel et hormones', level:'2nde',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de jour',
+  formula:'<span>Ovulation vers J14 ; cycle d\u2019environ 28'+NB+'jours.</span>',
+  steps:[
+    {caption:'J1, les règles commencent.', state:{p:0}, dur:4200},
+    {caption:'La FSH fait mûrir le follicule.', state:{p:.22}, tween:3200, dur:4600},
+    {caption:'Les œstrogènes montent.', state:{p:.41}, tween:3000, dur:4600},
+    {caption:'Pic de LH, ovulation.', state:{p:13/27, formula:1}, tween:2800, dur:5400},
+    {caption:'Le corps jaune se forme.', state:{p:.67}, tween:3200, dur:4600},
+    {caption:'Les hormones chutent.', state:{p:.89}, tween:3200, dur:4600},
+    {caption:'À toi de choisir le jour.', state:{p:.5, handles:1}, tween:3000, hold:true},
+  ],
+  setup(c){
+    const txt=(parent,x,y,str,fill,extra)=>{const a={x:x,y:y,fill:fill,'font-size':17};if(extra)Object.assign(a,extra);const e=c.el(parent,'text',a);e.textContent=str;return e;};
+
+    // ---------- figure de gauche : annotations en haut ----------
+    const BG=c.layer('fond');
+    txt(BG,60,62,'schéma, pas à l\u2019échelle',c.col.muted,{'font-size':16});
+    this.neg=txt(BG,60,94,'Rétrocontrôle négatif : les œstrogènes freinent la sécrétion de LH.',c.col.c2);
+    this.pos=txt(BG,60,120,'Rétrocontrôle positif : le pic d\u2019œstrogènes déclenche le pic de LH.',c.col.c1);
+
+    // ---------- trompe, ovaire ----------
+    const TR=c.layer('trompe');
+    c.el(TR,'path',{d:TUBE,fill:'none',stroke:c.col.line,'stroke-width':13,'stroke-linecap':'round'});
+    c.el(TR,'path',{d:TUBE,fill:'none',stroke:c.col.panel,'stroke-width':7,'stroke-linecap':'round'});
+    txt(TR,368,196,'trompe',c.col.muted,{'font-size':16,'text-anchor':'middle'});
+
+    const OV=c.layer('ovaire');
+    c.el(OV,'ellipse',{cx:200,cy:285,rx:112,ry:122,fill:c.col.panel,stroke:c.col.c4,'stroke-width':4});
+    c.el(OV,'ellipse',{cx:200,cy:285,rx:99,ry:109,fill:c.col.c4,'fill-opacity':.12});
+    txt(OV,200,442,'ovaire',c.col.c4,{'font-size':18,'font-weight':600,'text-anchor':'middle'});
+
+    // ---------- utérus et sa paroi ----------
+    const UT=c.layer('uterus');
+    c.el(UT,'path',{d:UTER,fill:c.col.line,'fill-opacity':.35,stroke:c.col.line,'stroke-width':3.5,'stroke-linejoin':'round'});
+    this.rulesWall=c.el(UT,'path',{d:UTER,fill:c.col.c1});
+    this.cav=c.el(UT,'rect',{fill:c.col.bg,stroke:c.col.line,'stroke-width':2.5,rx:24});
+    const rnd=VM.rng(11);
+    this.specks=[]; for(let i=0;i<4;i++) this.specks.push(c.el(UT,'circle',{r:3.5,fill:c.col.c1,cx:515+(rnd()*2-1)*48,cy:268+(rnd()*2-1)*66}));
+    this.regles=txt(UT,515,418,'règles',c.col.c1,{'font-size':16,'font-weight':600,'text-anchor':'middle'});
+    txt(UT,515,442,'utérus',c.col.muted,{'font-size':18,'text-anchor':'middle'});
+    this.wallT=txt(UT,515,470,'',c.col.ink,{'font-size':17,'text-anchor':'middle'});
+
+    // ---------- dynamique dans l'ovaire ----------
+    const DY=c.layer('dyn');
+    this.fol=c.el(DY,'circle',{cx:FO.x,cy:FO.y,r:8,fill:c.col.c2,'fill-opacity':.85,stroke:c.col.bg,'stroke-width':2});
+    this.ring=c.el(DY,'circle',{cx:FO.x,cy:FO.y,r:40,fill:c.col.c3,'fill-opacity':.25,stroke:c.col.c3,'stroke-width':7});
+    this.rays=[]; for(let i=0;i<6;i++){const a=i*Math.PI/3;
+      this.rays.push({l:c.el(DY,'line',{stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round'}),dx:Math.cos(a)*18,dy:Math.sin(a)*18});}
+    this.ovo=c.el(DY,'circle',{r:6,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    this.ovoT=txt(DY,FO.x,FO.y-16,'ovocyte',c.col.c3,{'font-size':16,'font-weight':600,'text-anchor':'middle'});
+    this.folT=txt(DY,200,470,'',c.col.c2,{'font-size':17,'font-weight':600,'text-anchor':'middle'});
+    this.cjT=txt(DY,200,470,'corps jaune',c.col.c3,{'font-size':17,'font-weight':600,'text-anchor':'middle'});
+
+    // ---------- panneau des taux ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:484,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    txt(P,696,68,'taux (u.'+NB+'a.)',c.col.muted,{'font-size':17});
+    this.dayT=txt(P,944,70,'',c.col.ink,{'font-size':22,'font-weight':700,'text-anchor':'end'});
+    [25,50,75].forEach(v=>c.el(P,'line',{x1:GX0,y1:gy(v),x2:GX1,y2:gy(v),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'}));
+    c.el(P,'line',{x1:GX0,y1:GYT,x2:GX0,y2:GYB,stroke:c.col.line,'stroke-width':2.5});
+    c.el(P,'line',{x1:GX0,y1:GYB,x2:GX1+6,y2:GYB,stroke:c.col.line,'stroke-width':2.5});
+    txt(P,722,416,'J1',c.col.muted,{'font-size':16,'text-anchor':'middle'});
+    txt(P,Math.round(gx(14)),416,'J14',c.col.muted,{'font-size':16,'text-anchor':'middle'});
+    txt(P,944,416,'J28',c.col.muted,{'font-size':16,'text-anchor':'end'});
+    txt(P,830,436,'jour du cycle',c.col.muted,{'font-size':16,'text-anchor':'middle'});
+
+    this.curves=[];
+    HORM.forEach((h,hi)=>{
+      const pts=[],cum=[0];
+      for(let i=0;i<N;i++){const J=1+27*i/(N-1);pts.push({x:gx(J),y:gy(h.f(J))});}
+      let len=0; for(let i=1;i<N;i++){len+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);cum.push(len);}
+      const d='M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L');
+      c.el(P,'path',{d:d,fill:'none',stroke:c.col[h.col],'stroke-width':3,opacity:.3,'stroke-linejoin':'round'});
+      const ov=c.el(P,'path',{d:d,fill:'none',stroke:c.col[h.col],'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+      const dot=c.el(P,'circle',{r:6.5,fill:c.col[h.col],stroke:c.col.bg,'stroke-width':2});
+      const y=454+20*hi;
+      c.el(P,'circle',{cx:710,cy:y-6,r:5.5,fill:c.col[h.col]});
+      txt(P,724,y,h.label,c.col[h.col],{'font-size':17,'font-weight':600});
+      const val=txt(P,944,y,'',c.col[h.col],{'font-size':18,'font-weight':700,'text-anchor':'end'});
+      this.curves.push({h:h,ov:ov,dot:dot,val:val,cum:cum,len:len});
+    });
+
+    // ---------- curseur de jour (ligne verticale mobile) ----------
+    this.vline=c.el(P,'line',{stroke:c.col.ink,'stroke-width':2,opacity:.75});
+    this.grab=c.el(P,'rect',{y:90,height:312,fill:'#fff','fill-opacity':0});
+    this.handle=c.el(P,'circle',{r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    const setP=px=>{c.stop('p'); c.state.p=c.clamp((px-GX0)/(GX1-GX0),0,1);};
+    c.drag(this.handle,p=>setP(p.x));
+    c.drag(this.grab,p=>setP(p.x));
+  },
+  render(c,s,t){
+    const J=1+27*s.p, x=gx(J);
+    this.dayT.textContent='Jour J'+Math.max(1,Math.min(28,Math.round(J)));
+
+    // panneau : courbes tracées jusqu'à J, points et valeurs en direct
+    const kk=Math.max(0,Math.min(N-1,Math.round((J-1)/27*(N-1))));
+    this.curves.forEach(cv=>{
+      const v=cv.h.f(J);
+      c.set(cv.ov,{'stroke-dasharray':cv.cum[kk].toFixed(1)+' '+(cv.len+2)});
+      c.set(cv.dot,{cx:x,cy:gy(v)});
+      cv.val.textContent=VM.fmt(v,0)+NB+'u.'+NB+'a.';
+    });
+    c.set(this.vline,{x1:x,y1:GYT,x2:x,y2:GYB});
+    c.set(this.handle,{cx:x,cy:GYT});
+    c.set(this.grab,{x:x-14,width:28});
+    const pe=s.handles>.5?'auto':'none';
+    this.handle.style.pointerEvents=pe; this.grab.style.pointerEvents=pe;
+
+    // rétrocontrôle : négatif avant J12, positif vers J12-J14
+    c.set(this.neg,{opacity:1-sm(11.5,12.5,J)});
+    c.set(this.pos,{opacity:sm(12.4,13.4,J)*(1-sm(14.3,15,J))});
+
+    // ovaire : le follicule grossit, éclate à J14, devient corps jaune
+    const dF=4+16*sm(1,13,J), folO=1-sm(13.8,14.2,J);
+    c.set(this.fol,{r:2*dF,opacity:folO});
+    c.set(this.ring,{r:40-14*sm(21,28,J),opacity:sm(13.7,14.1,J)});
+    let pos; if(J<=14) pos=c.lerp(FO,EA,sm(13.9,14.1,J)); else pos=c.lerp(EA,EB,sm(14,15,J));
+    const ovoO=1-sm(15,16,J);
+    c.set(this.ovo,{cx:pos.x,cy:pos.y,opacity:ovoO});
+    c.set(this.ovoT,{x:pos.x,y:pos.y-16,opacity:ovoO*sm(13.6,14,J)});
+    const rayO=sm(13.9,14,J)*(1-sm(14,14.8,J));
+    this.rays.forEach(r=>{c.set(r.l,{x1:EA.x,y1:EA.y,x2:EA.x+r.dx,y2:EA.y+r.dy,opacity:rayO});});
+    this.folT.textContent='follicule : '+VM.fmt(dF,0)+NB+'mm';
+    c.set(this.folT,{opacity:folO});
+    c.set(this.cjT,{opacity:sm(14,14.4,J)});
+
+    // paroi de l'utérus : 2 mm (règles J1-J5) -> 8 mm à J21
+    const dW=2+6*sm(5,21,J)-sm(24,28,J), m=1-sm(5,7,J);
+    const wpx=5*dW, crx=76-wpx, cry=100-.85*wpx;
+    c.set(this.cav,{x:515-crx,y:268-cry,width:2*crx,height:2*cry});
+    c.set(this.rulesWall,{opacity:m*.85});
+    this.specks.forEach(sp=>c.set(sp,{opacity:m}));
+    c.set(this.regles,{opacity:m});
+    this.wallT.textContent='paroi : '+VM.fmt(dW,0)+NB+'mm';
+  },
+});
+</script></body></html>

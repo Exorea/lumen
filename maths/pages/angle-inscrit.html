@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Angle inscrit et angle au centre</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Angle inscrit et angle au centre (3e). */
+const O={x:330,y:272}, R=205, TAU=Math.PI*2;
+const mod=(x,m)=>((x%m)+m)%m;
+const clampAng=(cand,lo,len)=>{ const r=mod(cand-lo,TAU); if(r<=len) return lo+r; return (r-len<TAU-r)?lo+len:lo; };
+const pt=(th,r)=>({x:O.x+r*Math.cos(th), y:O.y+r*Math.sin(th)});
+const D=Math.PI/180, deg=x=>x/D;
+/* angles en degrés entiers (poignées accrochées au degré) : AOB entier, AMB au demi-degré, affichés exactement */
+const fmt=v=>{ const r=Math.round(v*10)/10; return (Number.isInteger(r)?String(r):r.toFixed(1)).replace('.',',')+'°'; };
+const snapDeg=x=>Math.round(deg(x))*D;
+const alongArc=(m,a,b)=>{
+  const d=mod(b-a,TAU), angle=clampAng(m,a+d+.12,TAU-d-.24);
+  for(const end of [a,b]){
+    const opposite=end+Math.PI;
+    if(Math.abs(angle-opposite)<.035) return opposite;
+  }
+  return angle;
+};
+function proofAngles(a,b,m){
+  const d=mod(b-a,TAU), q=mod(m-a,TAU)-Math.PI; // abscisse angulaire de M′ depuis A, éventuellement négative
+  const onA=Math.abs(q)<1e-10,onB=Math.abs(q-d)<1e-10;
+  return {d, q, al:onA?0:Math.abs(q)/2, be:onB?0:Math.abs(q-d)/2,
+    kind:onA?'a':onB?'b':q<0?'before':q>d?'after':'inside'};
+}
+let E={};
+
+VM.run({
+  title:'Angle inscrit et angle au centre', level:'3e',
+  hint:'✋ glisse M, A et B sur le cercle',
+  formula:`<span style="color:var(--c2)">∠AMB</span><span class="eq">=</span>${VM.frac('1','2','var(--accent)')}<span style="color:var(--c1)">∠AOB</span><span class="eq">·</span><span class="mono" id="fAMB" style="color:var(--c2)"></span><span class="eq">=</span><span class="mono">½</span><span class="eq">×</span><span class="mono" id="fAOB" style="color:var(--c1)"></span>`,
+  base:{circle:0,arc:0,labels:0,central:0,inscrit:0,diam:0,iso:0,panel:0,formula:0,handles:0,a:-34*D,b:126*D,m:229*D},
+  steps:[
+    {caption:'Cercle de centre O, arc AB.',       state:{circle:1,arc:1,labels:1}},
+    {caption:"L'angle au centre AOB.",            state:{central:1,panel:1}},
+    {caption:'Angle inscrit AMB, même arc.',      state:{inscrit:1}},
+    {caption:'M glisse : AMB ne change pas.',     state:{m:178*D}, dur:6500, tween:4000},
+    {caption:'Le diamètre passant par M.',        state:{diam:1,m:229*D}},
+    {caption:'Deux isocèles : on additionne.',    state:{iso:1,formula:1}, dur:6500},
+    {caption:'O hors de l’angle : on soustrait.', state:{b:56*D,m:270*D}, tween:2600, dur:7000},
+    {caption:'À toi : glisse M, A et B.',         state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig');
+    const g=n=>el(fig,'g',{id:n});
+    const Ltri=g('tri'),Larc=g('arc'),Ldia=g('dia'),Lseg=g('seg'),Lang=g('ang'),Liso=g('iso'),Lpts=g('pts');
+    E.triA=el(Ltri,'polygon',{fill:col.c4});
+    E.triB=el(Ltri,'polygon',{fill:col.acc});
+    E.circ=el(fig,'circle',{cx:O.x,cy:O.y,r:R,fill:col.panel,stroke:col.line,'stroke-width':2.5,pathLength:1});
+    E.arcAB=el(Larc,'path',{class:'nss',fill:'none',stroke:col.c3,'stroke-width':7,'stroke-linecap':'round',pathLength:1});
+    E.dia=el(Ldia,'line',{class:'nss',stroke:col.c4,'stroke-width':2.5,'stroke-dasharray':'7 7','stroke-linecap':'round'});
+    E.OA=el(Lseg,'line',{class:'nss',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.OB=el(Lseg,'line',{class:'nss',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.MA=el(Lseg,'line',{class:'nss',stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    E.MB=el(Lseg,'line',{class:'nss',stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    E.wedgeO=el(Lang,'path',{fill:col.c1});
+    E.wedgeM=el(Lang,'path',{fill:col.c2});
+    E.markO=el(Lang,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    E.markM=el(Lang,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    E.subA=el(Lang,'path',{class:'nss',fill:'none',stroke:col.c4,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.subB=el(Lang,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.labO=el(Lang,'text',{fill:col.c1,'font-size':21,'font-weight':700,'text-anchor':'middle'}); E.labO.textContent='∠AOB';
+    E.labM=el(Lang,'text',{fill:col.c2,'font-size':21,'font-weight':700,'text-anchor':'middle'}); E.labM.textContent='∠AMB';
+    E.tick=[0,1,2].map(()=>el(Liso,'line',{class:'nss',stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'}));
+    E.P={};
+    [['O',col.ink],['A',col.c3],['B',col.c3],['M',col.c2],['M′',col.c4]].forEach(([n,cc])=>{
+      const gg=el(Lpts,'g');
+      const halo=el(gg,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+      const dot=el(gg,'circle',{r:5.5,fill:cc,'pointer-events':'none'});
+      const tx=el(gg,'text',{fill:col.ink,'font-size':22,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});
+      tx.textContent=n; E.P[n]={g:gg,halo,dot,tx};
+    });
+    const angOf=p=>Math.atan2(p.y-O.y,p.x-O.x);
+    c.drag(E.P.M.halo,p=>{
+      p.x=c.clamp(p.x,40,640); p.y=c.clamp(p.y,40,500);
+      const delta=mod(c.state.b-c.state.a,TAU);
+      c.state.m=snapDeg(alongArc(snapDeg(angOf(p)),c.state.a,c.state.b));
+    },()=>c.stop('m'));
+    c.drag(E.P.A.halo,p=>{
+      p.x=c.clamp(p.x,40,640); p.y=c.clamp(p.y,40,500);
+      const na=snapDeg(clampAng(snapDeg(angOf(p)),c.state.b-Math.PI,Math.PI-0.35));
+      c.state.a=na;
+      const delta=mod(c.state.b-na,TAU);
+      c.state.m=snapDeg(clampAng(c.state.m,na+delta+0.12,TAU-delta-0.24));
+    },()=>c.stop('a','m'));
+    c.drag(E.P.B.halo,p=>{
+      p.x=c.clamp(p.x,40,640); p.y=c.clamp(p.y,40,500);
+      const nb=snapDeg(clampAng(snapDeg(angOf(p)),c.state.a+0.35,Math.PI-0.35));
+      c.state.b=nb;
+      const delta=mod(nb-c.state.a,TAU);
+      c.state.m=snapDeg(clampAng(c.state.m,c.state.a+delta+0.12,TAU-delta-0.24));
+    },()=>c.stop('b','m'));
+    const pb=layer('panel');
+    E.pg=el(pb,'g');
+    el(E.pg,'rect',{x:680,y:96,width:280,height:352,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const lab=(y,txt)=>{const t=el(E.pg,'text',{x:706,y,fill:col.muted,'font-size':17});t.textContent=txt;return t;};
+    lab(140,'arc AB'); lab(224,'angle au centre');
+    E.vArc=el(E.pg,'text',{x:706,y:172,fill:col.c3,'font-size':23,class:'mono'});
+    E.vAOB=el(E.pg,'text',{x:706,y:256,fill:col.c1,'font-size':23,class:'mono'});
+    el(E.pg,'rect',{x:706,y:270,width:228,height:12,rx:6,fill:'none',stroke:col.c1,'stroke-opacity':.45,'stroke-width':1.5});
+    E.barA=el(E.pg,'rect',{x:706,y:270,width:0,height:12,rx:6,fill:col.c1});
+    E.gAMB=el(E.pg,'g');
+    { const t=el(E.gAMB,'text',{x:706,y:330,fill:col.muted,'font-size':17}); t.textContent='angle inscrit';
+      E.vAMB=el(E.gAMB,'text',{x:706,y:362,fill:col.c2,'font-size':23,class:'mono'});
+      el(E.gAMB,'rect',{x:706,y:376,width:228,height:12,rx:6,fill:'none',stroke:col.c2,'stroke-opacity':.45,'stroke-width':1.5});
+      E.barB=el(E.gAMB,'rect',{x:706,y:376,width:0,height:12,rx:6,fill:col.c2}); }
+    E.vCase=el(E.pg,'text',{x:706,y:416,fill:col.ink,'font-size':16,class:'mono'});
+    E.vHalf=el(E.pg,'text',{x:706,y:438,fill:col.good,'font-size':16,class:'mono'});
+    E.labAl=el(Lang,'text',{fill:col.c4,'font-size':19,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'}); E.labAl.textContent='α';
+    E.labBe=el(Lang,'text',{fill:col.acc,'font-size':19,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'}); E.labBe.textContent='β';
+  },
+  render(c,s,t){
+    const {set,line,clamp,lerp}=c;
+    const delta=mod(s.b-s.a,TAU);
+    const A=pt(s.a,R), B=pt(s.b,R), M=pt(s.m,R), Mp={x:2*O.x-M.x,y:2*O.y-M.y};
+    const centralDeg=delta*180/Math.PI;
+    const vA={x:A.x-M.x,y:A.y-M.y}, vB={x:B.x-M.x,y:B.y-M.y};
+    const nA=Math.hypot(vA.x,vA.y)||1, nB=Math.hypot(vB.x,vB.y)||1;
+    const ambDeg=Math.acos(clamp((vA.x*vB.x+vA.y*vB.y)/(nA*nB),-1,1))*180/Math.PI;
+    set(E.circ,{'fill-opacity':.45*s.circle,'stroke-dasharray':1,'stroke-dashoffset':1-s.circle});
+    set(E.arcAB,{d:`M ${A.x} ${A.y} A ${R} ${R} 0 ${delta>Math.PI?1:0} 1 ${B.x} ${B.y}`,
+      'stroke-dasharray':1,'stroke-dashoffset':1-s.arc});
+    set(E.triA,{points:`${O.x},${O.y} ${A.x},${A.y} ${M.x},${M.y}`,opacity:.13*s.diam});
+    set(E.triB,{points:`${O.x},${O.y} ${B.x},${B.y} ${M.x},${M.y}`,opacity:.13*s.diam});
+    line(E.dia,lerp(M,Mp,-.07),lerp(M,Mp,1.07)); set(E.dia,{opacity:s.diam});
+    line(E.OA,O,A); set(E.OA,{opacity:s.central});
+    line(E.OB,O,B); set(E.OB,{opacity:s.central});
+    line(E.MA,M,A); set(E.MA,{opacity:s.inscrit});
+    line(E.MB,M,B); set(E.MB,{opacity:s.inscrit});
+    const arc=(cx,cy,r,t1,t2)=>{
+      let d=mod(t2-t1,TAU), a=t1, b=t2;
+      if(d>Math.PI){ a=t2; b=t1; d=TAU-d; }
+      const p1={x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}, p2={x:cx+r*Math.cos(b),y:cy+r*Math.sin(b)};
+      return {mark:`M ${p1.x} ${p1.y} A ${r} ${r} 0 0 1 ${p2.x} ${p2.y}`,
+              wedge:`M ${cx} ${cy} L ${p1.x} ${p1.y} A ${r} ${r} 0 0 1 ${p2.x} ${p2.y} Z`, mid:a+d/2};
+    };
+    const o=arc(O.x,O.y,52,s.a,s.b);
+    set(E.markO,{d:o.mark,opacity:s.central});
+    set(E.wedgeO,{d:o.wedge,opacity:.16*s.central});
+    const midO=s.a+delta/2;
+    set(E.labO,{x:O.x+86*Math.cos(midO),y:O.y+86*Math.sin(midO),opacity:s.central});
+    const tA=Math.atan2(vA.y,vA.x), tB=Math.atan2(vB.y,vB.x), tO=Math.atan2(O.y-M.y,O.x-M.x);
+    const mArc=arc(M.x,M.y,44,tA,tB);
+    set(E.markM,{d:mArc.mark,opacity:s.inscrit});
+    set(E.wedgeM,{d:mArc.wedge,opacity:.16*s.inscrit});
+    set(E.labM,{x:M.x+76*Math.cos(mArc.mid),y:M.y+76*Math.sin(mArc.mid),opacity:s.inscrit});
+    /* α = angle OMA, β = angle OMB ; rayons différents pour qu'ils restent lisibles quand O sort de l'angle */
+    const aA=arc(M.x,M.y,26,tA,tO), aB=arc(M.x,M.y,36,tO,tB), pr=proofAngles(s.a,s.b,s.m);
+    set(E.subA,{d:aA.mark,opacity:s.diam*(pr.al>.4?1:0)});
+    set(E.subB,{d:aB.mark,opacity:s.diam*(pr.be>.4?1:0)});
+    set(E.labAl,{x:M.x+60*Math.cos(aA.mid),y:M.y+60*Math.sin(aA.mid),opacity:s.iso*(pr.al>.4?1:0)});
+    set(E.labBe,{x:M.x+60*Math.cos(aB.mid),y:M.y+60*Math.sin(aB.mid),opacity:s.iso*(pr.be>.4?1:0)});
+    [[O,A],[O,B],[O,M]].forEach(([P,Q],i)=>{
+      const mx=(P.x+Q.x)/2, my=(P.y+Q.y)/2, l=Math.hypot(Q.x-P.x,Q.y-P.y)||1;
+      const nx=-(Q.y-P.y)/l, ny=(Q.x-P.x)/l;
+      line(E.tick[i],{x:mx+nx*9,y:my+ny*9},{x:mx-nx*9,y:my-ny*9});
+      set(E.tick[i],{opacity:s.iso});
+    });
+    const dir=P=>({x:(P.x-O.x)/R,y:(P.y-O.y)/R});
+    const place=(n,P,out,op)=>{
+      const o=E.P[n];
+      set(o.dot,{cx:P.x,cy:P.y});
+      set(o.halo,{cx:P.x,cy:P.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+      const lx=out?P.x+26*out.x:P.x-28, ly=out?P.y+26*out.y:P.y+8;
+      set(o.tx,{x:lx,y:ly});
+      o.g.setAttribute('opacity',op);
+      o.halo.style.pointerEvents=(s.handles>.5&&(n==='A'||n==='B'||n==='M'))?'auto':'none';
+    };
+    place('O',O,null,s.labels);
+    place('A',A,dir(A),s.labels);
+    place('B',B,dir(B),s.labels);
+    place('M',M,dir(M),s.labels);
+    place('M′',Mp,dir(Mp),s.labels*s.diam);
+    set(E.pg,{opacity:s.panel,transform:`translate(${(1-s.panel)*36},0)`});
+    E.vArc.textContent=fmt(centralDeg);
+    E.vAOB.textContent='∠AOB = '+fmt(centralDeg);
+    E.vAMB.textContent='∠AMB = '+fmt(ambDeg);
+    set(E.barA,{width:clamp(centralDeg/180,0,1)*228});
+    set(E.barB,{width:clamp(ambDeg/180,0,1)*228});
+    set(E.gAMB,{opacity:s.inscrit});
+    /* α = ½ ∠AOM′ et β = ½ ∠BOM′ (angle extérieur d'un triangle isocèle) ; O dans l'angle : somme, sinon différence */
+    const al=deg(pr.al), be=deg(pr.be);
+    E.vCase.textContent=pr.kind==='inside'?'α + β = '+fmt(al)+' + '+fmt(be)
+      : pr.kind==='a'?'M′ = A : β = '+fmt(be) : pr.kind==='b'?'M′ = B : α = '+fmt(al)
+      : (al>be?'α − β = '+fmt(al)+' − '+fmt(be):'β − α = '+fmt(be)+' − '+fmt(al));
+    E.vHalf.textContent='= '+fmt(ambDeg)+' = ½ × '+fmt(centralDeg);
+    set(E.vCase,{opacity:s.iso}); set(E.vHalf,{opacity:s.formula});
+    const fA=document.getElementById('fAOB'), fM=document.getElementById('fAMB');
+    if(fA) fA.textContent=fmt(centralDeg);
+    if(fM) fM.textContent=fmt(ambDeg);
+  }
+});
+</script>
+</body>
+</html>

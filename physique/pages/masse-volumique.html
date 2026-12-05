@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Masse volumique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Masse volumique : ρ = m/V. On mesure m à la balance, V par déplacement d'eau
+   (V = V2 − V1, avec 1 mL = 1 cm³). Même volume, masses différentes → ρ différents.
+   Étape interactive : bloc de 20 cm³ plongé (eau 20 → 40 mL), curseur de masse à V fixé. */
+const Y=L=>464-7.36*L;                          // niveau L (mL) → ordonnée dans l'éprouvette
+const PAN={x:230,y:441}, TUBE={x:580,y:452};    // position du bloc (pan / éprouvette)
+const TRACK={x0:714,x1:926,y:380};              // curseur de masse (panneau droit)
+const MMIN=10, MMAX=400;                        // bornes du curseur (g)
+
+VM.run({
+  title:'Masse volumique', level:'4e',
+  base:{aff:0, m:0, bloc:0, plonge:0, alu:0, niv:0, v1mark:0, v2mark:0, band:0, pRho:0, handles:0, formula:0},
+  hint:'✋ glisse le curseur de masse',
+  formula:'<span style="color:var(--c1);font-weight:700">ρ</span><span class="eq"> = </span>'+VM.frac('<span style="color:var(--c4)">m</span>','<span style="color:var(--c2)">V</span>')+'<span id="vm-live" style="color:var(--c1);font-weight:700"></span>',
+  steps:[
+    {caption:'Tare à zéro : 0,0 g.', state:{aff:1}, dur:4000},
+    {caption:'Bloc d’or posé : m = 193 g.', state:{bloc:1, m:193}, tween:2400, dur:4800},
+    {caption:'Volume d’eau seul : V1 = 20 mL.', state:{niv:20, v1mark:1}, tween:2200, dur:4600},
+    {caption:'Bloc plongé : V2 = 30 mL.', state:{plonge:1, niv:30, v2mark:1, band:1}, tween:3400, dur:5400},
+    {caption:'Aluminium : m = 27 g, même V.', state:{alu:1, m:27, pRho:1, formula:1}, tween:2400, dur:6200},
+    {caption:'À toi : V = 20 cm³ fixé.', state:{handles:1, niv:40, alu:0, m:100, pRho:0}, tween:2600, hold:true},
+  ],
+  setup(c){
+    // ---------- balance (gauche, x 40–400) ----------
+    const F=c.layer('fig');
+    c.el(F,'text',{x:48,y:34,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    c.el(F,'rect',{x:70,y:455,width:320,height:50,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'rect',{x:140,y:441,width:180,height:14,rx:4,fill:c.col.line});
+    c.el(F,'text',{x:230,y:524,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='balance';
+    this.dispG=c.el(F,'g',{opacity:0});
+    c.el(this.dispG,'rect',{x:150,y:466,width:160,height:32,rx:6,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    c.el(this.dispG,'text',{x:162,y:490,'font-size':17,fill:c.col.muted}).textContent='m =';
+    this.mval=c.el(this.dispG,'text',{x:298,y:491,'font-size':24,'font-weight':700,fill:c.col.c4,'text-anchor':'end','class':'mono'});
+    // ---------- éprouvette graduée (centre, x 500–660) ----------
+    c.el(F,'text',{x:580,y:40,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='éprouvette graduée (mL)';
+    const tube='M520 96 V440 Q520 470 550 470 H610 Q640 470 640 440 V96';
+    c.el(F,'path',{d:tube,fill:c.col.panel,'fill-opacity':.55,stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    for(let L=0;L<=50;L+=10){
+      c.el(F,'line',{x1:520,y1:Y(L),x2:536,y2:Y(L),stroke:c.col.line,'stroke-width':2});
+      c.el(F,'text',{x:646,y:Y(L)+5,fill:c.col.muted,'font-size':16}).textContent=L;
+    }
+    // ---------- bloc (pan → éprouvette) : or en jaune (c3), aluminium en gris ----------
+    const B=c.layer('bloc');
+    this.blocG=c.el(B,'g',{opacity:0});
+    const defs=c.el(this.blocG,'defs',{});
+    const cp=c.el(defs,'clipPath',{id:'bclip'});
+    c.el(cp,'rect',{x:-38,y:-60,width:76,height:60});
+    this.blocR=c.el(this.blocG,'rect',{x:-38,y:-60,width:76,height:60,rx:6,fill:c.col.c3,stroke:c.col.ink,'stroke-width':3});
+    this.hatch=c.el(this.blocG,'g',{stroke:c.col.bg,'stroke-width':2.5,opacity:0,'clip-path':'url(#bclip)'});
+    for(let k=0;k<5;k++) c.el(this.hatch,'line',{x1:-58+k*22,y1:0,x2:-58+k*22+62,y2:-62});
+    this.bLab=c.el(this.blocG,'text',{x:0,y:-24,'font-size':20,'font-weight':700,fill:c.col.ink,'text-anchor':'middle'}); this.bLab.textContent='or';
+    // ---------- eau, repères V1/V2, bande V2−V1 (dessinée par-dessus le bloc plongé) ----------
+    const W=c.layer('eau');
+    this.water=c.el(W,'rect',{x:526,y:Y(0),width:108,height:0,fill:c.col.c2,opacity:.3});
+    this.surf=c.el(W,'line',{x1:524,y1:Y(0),x2:636,y2:Y(0),stroke:c.col.c2,'stroke-width':3});
+    this.bandR=c.el(W,'rect',{x:524,y:Y(30),width:112,height:Y(20)-Y(30),fill:c.col.c3,opacity:0});
+    this.mk1=c.el(W,'line',{x1:520,y1:Y(20),x2:640,y2:Y(20),stroke:c.col.c2,'stroke-width':2,'stroke-dasharray':'7 6',opacity:0});
+    this.mk2=c.el(W,'line',{x1:520,y1:Y(30),x2:640,y2:Y(30),stroke:c.col.c2,'stroke-width':2,'stroke-dasharray':'7 6',opacity:0});
+    this.lab1=c.el(W,'text',{x:512,y:Y(20)+6,fill:c.col.c2,'font-size':17,'text-anchor':'end',opacity:0}); this.lab1.textContent='V1 = 20\u00A0mL';
+    this.lab2=c.el(W,'text',{x:512,y:Y(30)+6,fill:c.col.c2,'font-size':17,'text-anchor':'end',opacity:0});
+    this.ban1=c.el(W,'text',{x:580,y:64,fill:c.col.c3,'font-size':17,'font-weight':700,'text-anchor':'middle',opacity:0}); this.ban1.textContent='V = V2 − V1';
+    this.ban2=c.el(W,'text',{x:580,y:84,fill:c.col.c3,'font-size':17,'text-anchor':'middle',opacity:0});
+    // ---------- paroi de l'éprouvette, redessinée par-dessus le bloc plongé ----------
+    const G=c.layer('verre');
+    c.el(G,'path',{d:tube,fill:c.col.panel,'fill-opacity':.12,stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    // ---------- panneau de mesures (droite, x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:465,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:820,y:66,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='mesures';
+    this.mrow=c.el(P,'text',{x:700,y:102,'font-size':19,fill:c.col.c4,opacity:0});
+    this.v1row=c.el(P,'text',{x:700,y:136,'font-size':17,fill:c.col.c2,opacity:0}); this.v1row.textContent='V1 = 20\u00A0mL';
+    this.v2row=c.el(P,'text',{x:700,y:164,'font-size':17,fill:c.col.c2,opacity:0});
+    this.vrow=c.el(P,'text',{x:700,y:192,'font-size':16,fill:c.col.c3,opacity:0});
+    c.el(P,'line',{x1:700,y1:214,x2:940,y2:214,stroke:c.col.line,'stroke-width':1.5});
+    // tableau ρ = m/V (étape 5) : même volume, deux masses, deux ρ
+    this.rhoG=c.el(P,'g',{opacity:0});
+    c.el(this.rhoG,'text',{x:700,y:242,fill:c.col.muted,'font-size':16}).textContent='deux blocs de même volume :';
+    c.el(this.rhoG,'text',{x:700,y:270,'font-size':18,'font-weight':700,fill:c.col.ink}).textContent='or';
+    c.el(this.rhoG,'text',{x:700,y:294,'font-size':15,fill:c.col.muted}).textContent='m = 193\u00A0g · V = 10\u00A0cm³';
+    c.el(this.rhoG,'text',{x:700,y:322,'font-size':20,'font-weight':700,fill:c.col.c1}).textContent='ρ = 19,3\u00A0g/cm³';
+    c.el(this.rhoG,'text',{x:700,y:354,'font-size':18,'font-weight':700,fill:c.col.ink}).textContent='aluminium';
+    c.el(this.rhoG,'text',{x:700,y:378,'font-size':15,fill:c.col.muted}).textContent='m = 27\u00A0g · V = 10\u00A0cm³';
+    c.el(this.rhoG,'text',{x:700,y:406,'font-size':20,'font-weight':700,fill:c.col.c1}).textContent='ρ = 2,7\u00A0g/cm³';
+    // interactif (étape 6) : curseur de masse à V fixé, ρ en direct
+    this.slideG=c.el(P,'g',{opacity:0});
+    this.rhoBig=c.el(this.slideG,'text',{x:820,y:286,'font-size':32,'font-weight':700,fill:c.col.c1,'text-anchor':'middle'});
+    this.vfixLab=c.el(this.slideG,'text',{x:820,y:314,fill:c.col.muted,'font-size':16,'text-anchor':'middle'});
+    c.el(this.slideG,'text',{x:820,y:348,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='masse m';
+    c.el(this.slideG,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x1,y2:TRACK.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.slideG,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x0,y2:TRACK.y,stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    this.hfat=c.el(this.slideG,'circle',{cx:TRACK.x0,cy:TRACK.y,r:22,fill:'#000','fill-opacity':0});
+    this.handle=c.el(this.slideG,'circle',{cx:TRACK.x0,cy:TRACK.y,r:13,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.slideG,'text',{x:TRACK.x0,y:412,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='10\u00A0g';
+    c.el(this.slideG,'text',{x:TRACK.x1,y:412,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='400\u00A0g';
+    const onMove=p=>{ c.stop('m'); c.state.m=c.clamp((p.x-TRACK.x0)/(TRACK.x1-TRACK.x0),0,1)*(MMAX-MMIN)+MMIN; };
+    c.drag(this.handle,onMove); c.drag(this.hfat,onMove);
+    // unités en pied de panneau, à l'écart des valeurs
+    this.note=c.el(P,'g',{opacity:0});
+    c.el(this.note,'text',{x:820,y:466,fill:c.col.muted,'font-size':15,'text-anchor':'middle'}).textContent='1\u00A0mL = 1\u00A0cm³';
+    c.el(this.note,'text',{x:820,y:482,fill:c.col.muted,'font-size':15,'text-anchor':'middle'}).textContent='1\u00A0g/cm³ = 1000\u00A0kg/m³';
+    this.live=c.formula.querySelector('#vm-live');
+  },
+  render(c,s,t){
+    const dV=Math.max(0,s.niv-20);               // V2 − V1, en mL = cm³
+    const V=s.plonge>.5?Math.max(1e-6,dV):10;    // volume du bloc (cm³)
+    const rho=s.m/V;                             // ρ = m/V, en g/cm³
+    // balance et panneau : la masse m (c4) affichée en direct
+    c.set(this.dispG,{opacity:s.aff});
+    this.mval.textContent=VM.fmt(s.m,1)+'\u00A0g';
+    this.mrow.textContent='m = '+VM.fmt(s.m,1)+'\u00A0g';
+    c.set(this.mrow,{opacity:s.aff});
+    c.set(this.note,{opacity:s.aff});
+    // bloc : pan → éprouvette ; or jaune (c3), aluminium gris ; à l'étape 6 il grossit (V = 20 cm³)
+    const k=1+.26*s.handles;
+    const bx=c.lerp(PAN.x,TUBE.x,s.plonge), by=c.lerp(PAN.y,TUBE.y,s.plonge);
+    c.set(this.blocG,{opacity:s.bloc,transform:`translate(${bx.toFixed(1)} ${by.toFixed(1)}) scale(${k.toFixed(3)})`});
+    c.set(this.blocR,{fill:s.alu>.5?c.col.muted:c.col.c3});
+    c.set(this.hatch,{opacity:s.alu});
+    this.bLab.textContent=s.alu>.5?'aluminium':(s.handles>.5?'bloc':'or');
+    this.bLab.setAttribute('font-size',s.alu>.5?13:20);
+    // éprouvette : niveau d'eau, repères V1/V2, bande V2−V1 (c3)
+    const y=Y(s.niv);
+    c.set(this.water,{y:y.toFixed(1),height:Math.max(0,464-y).toFixed(1)});
+    c.line(this.surf,{x:524,y},{x:636,y});
+    c.set(this.mk1,{opacity:s.v1mark});
+    c.set(this.mk2,{y1:y.toFixed(1),y2:y.toFixed(1),opacity:s.v2mark});
+    c.set(this.lab1,{opacity:s.v1mark});
+    this.lab2.textContent='V2 = '+VM.fmt(s.niv,0)+'\u00A0mL';
+    c.set(this.lab2,{y:(y+6).toFixed(1),opacity:s.v2mark});
+    c.set(this.bandR,{y:Y(Math.max(s.niv,20)).toFixed(1),height:Math.max(0,Y(20)-y).toFixed(1),opacity:(.32*s.band).toFixed(2)});
+    c.set(this.ban1,{opacity:s.band});
+    this.ban2.textContent=VM.fmt(dV,0)+'\u00A0mL = '+VM.fmt(dV,0)+'\u00A0cm³';
+    c.set(this.ban2,{opacity:s.band});
+    // panneau : V1, V2 (c2), V = V2 − V1 (c3), tableau ρ (c1), curseur (c4)
+    c.set(this.v1row,{opacity:s.v1mark});
+    this.v2row.textContent='V2 = '+VM.fmt(s.niv,0)+'\u00A0mL';
+    c.set(this.v2row,{opacity:s.v2mark});
+    this.vrow.textContent='V = V2 − V1 = '+VM.fmt(dV,0)+'\u00A0mL = '+VM.fmt(dV,0)+'\u00A0cm³';
+    c.set(this.vrow,{opacity:s.band});
+    c.set(this.rhoG,{opacity:s.pRho});
+    c.set(this.slideG,{opacity:s.handles});
+    this.vfixLab.textContent='V = '+VM.fmt(V,0)+'\u00A0cm³ fixé';
+    const hx=TRACK.x0+(s.m-MMIN)/(MMAX-MMIN)*(TRACK.x1-TRACK.x0);
+    c.set(this.handle,{cx:hx.toFixed(1)}); c.set(this.hfat,{cx:hx.toFixed(1)}); c.set(this.prog,{x2:hx.toFixed(1)});
+    this.rhoBig.textContent='ρ = '+VM.fmt(rho,1)+'\u00A0g/cm³';
+    const pe=s.handles>.5?'auto':'none';
+    this.handle.style.pointerEvents=pe; this.hfat.style.pointerEvents=pe;
+    // formule : valeur de ρ en direct
+    this.live.textContent='= '+VM.fmt(rho,1)+'\u00A0g/cm³';
+  },
+});
+</script></body></html>

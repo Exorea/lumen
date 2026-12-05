@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Produit scalaire</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Produit scalaire (1re spé) : u·v = ‖u‖ × OH = ‖u‖‖v‖ cos θ, via le projeté orthogonal.
+   Aucun caractère combinant : les flèches de vecteur sont dessinées en SVG (petit path
+   au-dessus de la lettre) ou en HTML (span avec → positionné), la norme s'écrit ‖u‖ (U+2016).
+   Grille visible : 1 carreau = 40 px = 1 unité ; valeurs affichées en unités de grille. */
+const O={x:290,y:310}, ANG_U=-0.3, LU=240, LV=200, G=40;   // LU = 6 u, LV = 5 u
+const E={};
+// flèche de vecteur en HTML (formule) : lettre + flèche → centrée au-dessus
+const vec = ch => `<span style="display:inline-block;position:relative">${ch}<span style="position:absolute;left:0;right:0;top:-0.55em;font-size:.7em;text-align:center">→</span></span>`;
+const fmt = v => { const r=Math.abs(v)<0.005?0:v; return r.toFixed(2).replace('.',','); };
+const head=(P,nx,ny)=>{ const s=16,w=7;
+  return `${P.x},${P.y} ${P.x-nx*s-ny*w},${P.y-ny*s+nx*w} ${P.x-nx*s+ny*w},${P.y-ny*s-nx*w}`; };
+
+VM.run({
+  title:'Produit scalaire', level:'1re spé', hint:'✋ fais tourner v',
+  formula:`<span><i>${vec('u')} · ${vec('v')}</i></span><span class="eq">=</span>
+    <span><i style="color:var(--c1)">‖u‖</i><span class="eq"> × </span><i style="color:var(--c3)">OH</i></span><span class="eq">=</span>
+    <span><i style="color:var(--c1)">‖u‖</i><i style="color:var(--c2)">‖v‖</i> cos <i style="color:var(--accent)">θ</i></span><span class="eq">=</span>
+    <span id="fdot" class="mono" style="color:var(--accent)">…</span>`,
+  base:{vecs:0,line:0,proj:0,oh:0,angle:0,panel:0,formula:0,handles:0,theta:Math.PI/3},
+  steps:[
+    {caption:'Deux vecteurs de même origine O.', state:{vecs:1}},
+    {caption:'La droite portée par le vecteur u.', state:{line:1}},
+    {caption:'H, projeté orthogonal du vecteur v.', state:{proj:1}},
+    {caption:'u·v = ‖u‖ × OH algébrique.', state:{oh:1,panel:1,formula:1}},
+    {caption:'Même valeur avec l’angle θ.', state:{angle:1}},
+    {caption:'θ = 90° : u·v = 0.', state:{theta:Math.PI/2}, dur:5200},
+    {caption:'θ > 90°, le produit est négatif.', state:{theta:2*Math.PI/3}, dur:5200},
+    {caption:'À toi : fais tourner v.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    // grille de fond : 1 carreau = G px = 1 unité
+    const GR=layer('grid');
+    let gd='';
+    for(let x=40;x<=640;x+=G) gd+=`M${x} 20V520`;
+    for(let y=20;y<=520;y+=G) gd+=`M40 ${y}H640`;
+    el(GR,'path',{d:gd,class:'nss',fill:'none',stroke:col.line,'stroke-width':1,opacity:.5});
+    const F=layer('fig'), P=layer('panel'), T=layer('pts');
+    E.d   =el(F,'line',{class:'nss',stroke:col.muted,'stroke-width':2,'stroke-dasharray':'9 8','stroke-linecap':'round'});
+    E.td  =el(F,'text',{fill:col.muted,'font-size':21,'font-style':'italic','text-anchor':'middle','dominant-baseline':'central'});
+    E.td.textContent='d';
+    E.u   =el(F,'line',{class:'nss',stroke:col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    E.oh  =el(F,'line',{class:'nss',stroke:col.c3,'stroke-width':9,'stroke-linecap':'round'});
+    E.v   =el(F,'line',{class:'nss',stroke:col.c2,'stroke-width':7,'stroke-linecap':'round'});
+    E.uH  =el(F,'polygon',{class:'nss',fill:col.c1});
+    E.vH  =el(F,'polygon',{class:'nss',fill:col.c2});
+    E.vh  =el(F,'line',{class:'nss',stroke:col.c3,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    E.ra  =el(F,'path',{class:'nss',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.arc =el(F,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':3,'stroke-linecap':'round'});
+    E.arcT=el(F,'text',{fill:col.acc,'font-size':23,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'});
+    E.arcT.textContent='θ';
+    const mk=(parent,txt,fill)=>{
+      const g=el(parent,'g');
+      const cr=el(g,'circle',{r:5,fill});
+      const t=el(g,'text',{fill,'font-size':22,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});
+      t.textContent=txt; return {c:cr,t};
+    };
+    // étiquette de vecteur en SVG : lettre + petite flèche (path) dessinée au-dessus
+    const mkVec=(parent,ch,fill)=>{
+      const g=el(parent,'g',{'pointer-events':'none'});
+      const t=el(g,'text',{fill,'font-size':24,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'});
+      t.textContent=ch;
+      el(g,'path',{d:'M-9 -16 L7 -16 M1 -20 L8 -16 L1 -12',fill:'none',stroke:fill,
+        'stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round'});
+      return g;
+    };
+    E.pO=mk(T,'O',col.ink);
+    E.pH=mk(T,'H',col.c3);
+    E.tU=mkVec(T,'u',col.c1);
+    E.tV=mkVec(T,'v',col.c2);
+    E.halo=el(T,'circle',{r:18,fill:col.acc,'fill-opacity':0});
+    c.drag(E.halo,
+      p=>{ const a=Math.atan2(p.y-O.y,p.x-O.x); const d=Math.round(c.clamp(a-ANG_U,-3.12,3.12)*180/Math.PI); c.state.theta=d*Math.PI/180; },
+      ()=>{ c.stop('theta'); });
+    // panneau de valeurs (en unités de grille)
+    E.pan=el(P,'g');
+    el(E.pan,'rect',{x:680,y:80,width:280,height:350,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const h=el(E.pan,'text',{x:706,y:112,fill:col.muted,'font-size':14,'letter-spacing':'3'});
+    h.textContent='VALEURS';
+    el(E.pan,'line',{x1:700,y1:126,x2:940,y2:126,stroke:col.line,'stroke-width':1.5});
+    const rows=[['‖u‖','c1'],['‖v‖','c2'],['θ','acc'],['OH (alg.)','c3'],['u · v','acc']];
+    E.val=rows.map(([lab,cc],i)=>{
+      const y=164+i*52;
+      const l=el(E.pan,'text',{x:706,y,fill:col.muted,'font-size':20,'dominant-baseline':'central'});
+      l.textContent=lab;
+      const v=el(E.pan,'text',{x:934,y,fill:col[cc],'font-size':21,'text-anchor':'end','dominant-baseline':'central',class:'mono'});
+      v.textContent=''; return v;
+    });
+    const note=el(E.pan,'text',{x:706,y:408,fill:col.muted,'font-size':13});
+    note.textContent='1 carreau = 1 unité';
+  },
+  render(c,s,t){
+    const {set,line,clamp,col}=c;
+    const ux=Math.cos(ANG_U), uy=Math.sin(ANG_U);
+    const U={x:O.x+LU*ux, y:O.y+LU*uy};
+    const av=ANG_U+s.theta, vx=Math.cos(av), vy=Math.sin(av);
+    const V={x:O.x+LV*vx, y:O.y+LV*vy};
+    const oh=(V.x-O.x)*ux+(V.y-O.y)*uy;              // mesure algébrique de OH (px)
+    const H={x:O.x+oh*ux, y:O.y+oh*uy};
+    const dot=LU*oh;                                  // u·v (px²)
+    const nU=LU/G, nV=LV/G, ohU=oh/G, dotU=dot/(G*G); // mêmes grandeurs en unités de grille
+    // droite (d) portée par u
+    line(E.d,{x:O.x-.55*LU*ux,y:O.y-.55*LU*uy},{x:O.x+1.3*LU*ux,y:O.y+1.3*LU*uy});
+    set(E.d,{opacity:s.line});
+    set(E.td,{x:O.x+1.28*LU*ux+uy*26, y:O.y+1.28*LU*uy-ux*26, opacity:s.line});
+    // vecteurs (tracé progressif depuis O)
+    line(E.u,O,U); set(E.u,{'stroke-dasharray':LU,'stroke-dashoffset':LU*(1-s.vecs)});
+    line(E.v,O,V); set(E.v,{'stroke-dasharray':LV,'stroke-dashoffset':LV*(1-s.vecs)});
+    const hOp=clamp(s.vecs*2-1,0,1);
+    set(E.uH,{points:head(U,ux,uy),opacity:hOp});
+    set(E.vH,{points:head(V,vx,vy),opacity:hOp});
+    // mesure algébrique OH
+    line(E.oh,O,H); set(E.oh,{opacity:s.oh});
+    // projeté orthogonal de v sur (d)
+    line(E.vh,V,H); set(E.vh,{opacity:s.proj});
+    const wx=V.x-H.x, wy=V.y-H.y, lw=Math.hypot(wx,wy);
+    if(lw>8){ const nx=wx/lw, ny=wy/lw, q=11;
+      set(E.ra,{d:`M${H.x+ux*q} ${H.y+uy*q}L${H.x+ux*q+nx*q} ${H.y+uy*q+ny*q}L${H.x+nx*q} ${H.y+ny*q}`,opacity:s.proj});
+    } else set(E.ra,{opacity:0});
+    // angle θ entre u et v
+    const r=46, a0=ANG_U, a1=av;
+    const p0={x:O.x+r*Math.cos(a0),y:O.y+r*Math.sin(a0)}, p1={x:O.x+r*Math.cos(a1),y:O.y+r*Math.sin(a1)};
+    set(E.arc,{d:`M${p0.x} ${p0.y}A${r} ${r} 0 ${Math.abs(a1-a0)>Math.PI?1:0} ${a1>=a0?1:0} ${p1.x} ${p1.y}`,opacity:s.angle});
+    const am=(a0+a1)/2;
+    set(E.arcT,{x:O.x+(r+22)*Math.cos(am),y:O.y+(r+22)*Math.sin(am),opacity:s.angle});
+    // points et étiquettes
+    const hVis=s.proj*clamp(Math.abs(oh)/14,0,1);
+    set(E.pO.c,{cx:O.x,cy:O.y}); set(E.pO.t,{x:O.x-20,y:O.y+24,opacity:s.vecs});
+    set(E.pH.c,{cx:H.x,cy:H.y,opacity:hVis});
+    set(E.pH.t,{x:clamp(H.x+(lw>8?wx/lw*20:-uy*20),30,630),y:clamp(H.y+(lw>8?wy/lw*20:ux*20),24,526),opacity:hVis});
+    set(E.tU,{transform:`translate(${clamp(U.x+ux*26,30,630)},${clamp(U.y+uy*26,24,526)})`,opacity:s.vecs});
+    set(E.tV,{transform:`translate(${clamp(V.x+vx*26,30,630)},${clamp(V.y+vy*26,24,526)})`,opacity:s.vecs});
+    set(E.halo,{cx:V.x,cy:V.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // panneau : valeurs en direct, en unités de grille
+    set(E.pan,{opacity:s.panel,transform:`translate(${(1-s.panel)*40},0)`});
+    const deg=Math.acos(clamp(Math.cos(s.theta),-1,1))*180/Math.PI;
+    E.val[0].textContent=String(nU);
+    E.val[1].textContent=String(nV);
+    /* valeurs exactes quand cos θ est décimal (0°, 60°, 90°…), sinon « ≈ » */
+    const ex=v=>Math.abs(v*1000-Math.round(v*1000))<1e-6;
+    const f3=v=>{ const r=Math.round(v*1000)/1000; return (ex(v)?'':'≈ ')+(r<0?'−':'')+String(Math.abs(r)).replace('.',','); };
+    const zero=Math.abs(dotU)<1e-9;
+    E.val[2].textContent=(Math.abs(deg-Math.round(deg))<1e-6?'':'≈ ')+Math.round(deg)+'°';
+    E.val[3].textContent=f3(ohU);
+    E.val[4].textContent=f3(dotU);
+    set(E.val[4],{fill:zero?col.good:col.acc});
+    // formule : valeur de u·v en direct (verte quand elle est nulle)
+    const fd=document.getElementById('fdot');
+    if(fd){ fd.textContent=f3(dotU); fd.style.color=zero?col.good:'var(--accent)'; }
+  }
+});
+</script>
+</body>
+</html>

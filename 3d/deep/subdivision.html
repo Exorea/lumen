@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Subdivision surfaces</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 8" data-level-fr="Niveau 8">
+<article class="deep">
+
+<h1 lang="en">Subdivision surfaces</h1>
+<h1 lang="fr">Surfaces de subdivision</h1>
+<p class="lede" lang="en">Start from a handful of points and let repeated averaging grow a smooth curve or surface — the trick behind smooth animated characters.</p>
+<p class="lede" lang="fr">Partir d'une poignée de points et laisser un moyennage répété faire pousser une surface lisse — l'astuce derrière les personnages de film d'animation.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>Modelling a smooth shape point by point is tedious, and moving one vertex of a fine mesh leaves a dent. <b>Subdivision</b> reverses this: start from a very coarse <b>control cage</b> — a handful of points — and let a simple averaging rule refine it again and again. After a few passes the polyhedron has become a smooth surface, yet the artist still edits only the original points.</p>
+<p>In 2D the rule is <b>Chaikin's corner cutting</b>: keep the two points at 1/4 and 3/4 of every edge. In 3D the standard is <b>Catmull–Clark subdivision</b>: split every quad into four and move each point towards a weighted average of its neighbours.</p>
+</div>
+<div lang="fr">
+<p>Modéliser une forme lisse point par point est fastidieux, et déplacer un sommet d'un maillage fin laisse une bosse. La <b>subdivision</b> inverse le problème : partir d'une <b>cage de contrôle</b> grossière — une poignée de points — et laisser une règle de moyennage la raffiner sans cesse. Après quelques passes, le polyèdre est une surface lisse, et l'artiste ne retouche que les points de départ.</p>
+<p>En 2D, c'est le découpage de coins de Chaikin : garder les deux points aux 1/4 et 3/4 de chaque bord. En 3D, c'est la subdivision de Catmull–Clark : découper chaque quad en quatre et rapprocher chaque point d'une moyenne de ses voisins.</p>
+</div>
+<div class="formula"><span class="c1" style="font-style:italic;font-weight:700">P′</span> = <span class="frac"><span><span class="c4">F</span> + 2<span class="acc">R</span> + (n−3)·<span class="c1" style="font-style:italic">P</span></span><span>n</span></span><br>
+<span lang="en">edge rule (Chaikin): </span><span lang="fr">règle du bord (Chaikin) : </span><span class="acc" style="font-style:italic">Q</span> = <span class="frac"><span>3<span class="c1" style="font-style:italic">A</span> + <span class="c3" style="font-style:italic">B</span></span><span>4</span></span>, <span class="acc" style="font-style:italic">R</span> = <span class="frac"><span><span class="c1" style="font-style:italic">A</span> + 3<span class="c3" style="font-style:italic">B</span></span><span>4</span></span></div>
+<div lang="en">
+<p>In the vertex rule, P is an old vertex, n the number of faces at P (its <b>valence</b>), F the average of the surrounding face points and R of the surrounding edge midpoints; the weights 1, 2 and n−3 sum to n, so P′ is a weighted average.</p>
+</div>
+<div lang="fr">
+<p>Dans la règle du sommet, P est un ancien sommet, n le nombre de faces en P (sa <b>valence</b>), F la moyenne des points de face et R celle des milieux d'arêtes ; les poids 1, 2 et n−3 totalisent n.</p>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="Chaikin corner cutting on a square, Catmull–Clark split of a quad">
+  <text lang="en" x="160" y="26" text-anchor="middle" font-size="15" style="fill:#8a95b3">2D — Chaikin corner cutting</text>
+  <text lang="fr" x="160" y="26" text-anchor="middle" font-size="15" style="fill:#8a95b3">2D — Chaikin</text>
+  <text lang="en" x="480" y="26" text-anchor="middle" font-size="15" style="fill:#8a95b3">3D — Catmull–Clark pass</text>
+  <text lang="fr" x="480" y="26" text-anchor="middle" font-size="15" style="fill:#8a95b3">3D — Catmull–Clark</text>
+  <!-- left: control cage (dashed square) and the edge being cut -->
+  <polygon points="70,70 250,70 250,230 70,230" fill="#ff7a59" fill-opacity="0.06" stroke="#ff7a59" stroke-width="2" stroke-dasharray="7 6"/>
+  <line x1="70" y1="70" x2="250" y2="70" stroke="#ff7a59" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- left: octagon after one pass -->
+  <polygon points="115,70 205,70 250,115 250,185 205,230 115,230 70,185 70,115" fill="#4fd1c5" fill-opacity="0.10" stroke="#4fd1c5" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="70" cy="70" r="5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="250" cy="70" r="5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="250" cy="230" r="5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="70" cy="230" r="5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="115" cy="70" r="6.5" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="205" cy="70" r="6.5" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="115" y="52" text-anchor="middle" font-size="15" font-weight="700" style="fill:#9b8cff">1/4</text>
+  <text x="205" y="52" text-anchor="middle" font-size="15" font-weight="700" style="fill:#9b8cff">3/4</text>
+  <!-- right: one quad split into four -->
+  <polygon points="370,80 590,80 590,220 370,220" fill="#7cc4ff" fill-opacity="0.08" stroke="#7cc4ff" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="480" y1="80" x2="480" y2="150" stroke="#4fd1c5" stroke-width="2"/>
+  <line x1="590" y1="150" x2="480" y2="150" stroke="#4fd1c5" stroke-width="2"/>
+  <line x1="480" y1="220" x2="480" y2="150" stroke="#4fd1c5" stroke-width="2"/>
+  <line x1="370" y1="150" x2="480" y2="150" stroke="#4fd1c5" stroke-width="2"/>
+  <circle cx="370" cy="80" r="4.5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="590" cy="80" r="4.5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="590" cy="220" r="4.5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="370" cy="220" r="4.5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="480" cy="80" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="590" cy="150" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="480" cy="220" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="370" cy="150" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="480" cy="150" r="6.5" fill="#7cc4ff" stroke="#0d1220" stroke-width="1.5"/>
+  <text lang="en" x="362" y="154" text-anchor="end" font-size="13" style="fill:#9b8cff">edge points</text>
+  <text lang="fr" x="362" y="154" text-anchor="end" font-size="13" style="fill:#9b8cff">points d'arête</text>
+  <text lang="en" x="494" y="146" font-size="13" style="fill:#7cc4ff">face point</text>
+  <text lang="fr" x="494" y="146" font-size="13" style="fill:#7cc4ff">point de face</text>
+</svg>
+<figcaption lang="en">Left: one Chaikin pass — each edge becomes two points at 1/4 and 3/4 (violet): 4 corners become an octagon. Right: one Catmull–Clark pass — a point per edge (violet) and one at the face centre (blue) split the quad in four.</figcaption>
+<figcaption lang="fr">Gauche : une passe de Chaikin — chaque bord devient deux points aux 1/4 et 3/4 (violet) : 4 coins font un octogone. Droite : une passe de Catmull–Clark — un point par arête (violet), un au centre de la face (bleu) : le quad se divise en quatre.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Start from a coarse control cage: a polygon in 2D (the dashed square), a quad mesh in 3D (the dashed cube of the animation).</li>
+<li><b>2D, Chaikin:</b> replace every edge [A, B] by Q = (3A + B)/4 and R = (A + 3B)/4 — the points at 1/4 and 3/4. A 4-gon becomes an 8-gon.</li>
+<li><b>3D, Catmull–Clark:</b> add a <b>face point</b> at each quad's centroid, an <b>edge point</b> on each edge (average of its endpoints and the adjacent face points), and move each old vertex P to P′ = (F + 2R + (n−3)·P)/n.</li>
+<li>Split every quad into four quads around its face point: faces ×4, vertices + E + F.</li>
+<li>Repeat with the new mesh; after a few passes the surface is smooth, and the cage still controls it.</li>
+</ol>
+<p><b>Worked example.</b> Take the square A = (0, 0), B = (4, 0), C = (4, 4), D = (0, 4). One Chaikin pass cuts edge AB at Q = (3A + B)/4 = (1, 0) and R = (A + 3B)/4 = (3, 0); the other edges give (4, 1), (4, 3), (3, 4), (1, 4), (0, 3), (0, 1) — an octagon, and each further pass doubles the count (16, 32, 64 — the last 2D level). In 3D the cube has 8 vertices, 12 edges, 6 faces; one pass adds 6 face points and 12 edge points: 26 vertices and 24 quads, level 1 of the animation (then 98/96, 386/384). For the corner P = (1, 1, 1) of the cube with corners (±1, ±1, ±1): n = 3, F = (1/3, 1/3, 1/3), R = (2/3, 2/3, 2/3), so P′ = (F + 2R)/3 = (5/9, 5/9, 5/9) — from 1 to about 0.56 in one pass.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Partir d'une cage grossière : un polygone en 2D (le carré en tirets), un maillage de quads en 3D (le cube).</li>
+<li><b>2D, Chaikin :</b> remplacer chaque bord [A, B] par Q = (3A + B)/4 et R = (A + 3B)/4, les points aux 1/4 et 3/4. Un quadrilatère devient un octogone.</li>
+<li><b>3D, Catmull–Clark :</b> placer un <b>point de face</b> au centre de chaque quad, un <b>point d'arête</b> sur chaque arête (moyenne de ses extrémités et des faces adjacentes), et déplacer chaque sommet P en P′ = (F + 2R + (n−3)·P)/n.</li>
+<li>Découper chaque quad en quatre quads autour de son point de face : faces ×4, sommets + E + F.</li>
+<li>Recommencer ; après quelques passes, la surface est lisse et la cage la contrôle.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons le carré A = (0 ; 0), B = (4 ; 0), C = (4 ; 4), D = (0 ; 4). Une passe de Chaikin coupe AB en Q = (3A + B)/4 = (1 ; 0) et R = (A + 3B)/4 = (3 ; 0) ; les autres bords donnent (4 ; 1), (4 ; 3), (3 ; 4), (1 ; 4), (0 ; 3), (0 ; 1) : un octogone, et chaque passe double le compte (16, 32, 64). En 3D, le cube a 8 sommets, 12 arêtes, 6 faces ; une passe ajoute 6 points de face et 12 d'arête : 26 sommets, 24 quads, le niveau 1 (puis 98/96, 386/384). Pour le coin P = (1 ; 1 ; 1) du cube (±1 ; ±1 ; ±1) : n = 3, F = (1/3 ; 1/3 ; 1/3), R = (2/3 ; 2/3 ; 2/3), donc P′ = (F + 2R)/3 = (5/9 ; 5/9 ; 5/9) — de 1 à 0,56 en une passe.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>The surface does not pass through the cage vertices.</b> Catmull–Clark is <b>approximating</b>: the limit stays close to the cage but inside it (the corner above: 1 becomes 5/9 in one pass). For exact points — a nose tip, a gem — artists add cage points there or switch to an interpolating scheme.</p>
+<p class="note pitfall"><b>Extraordinary vertices.</b> A regular quad-mesh vertex has exactly 4 faces around it; the cube's corners have only 3. The formula still works — that is the role of (n−3) — but the limit is less smooth there.</p>
+<p class="note pitfall"><b>The counts explode.</b> Each pass multiplies the face count by 4 (cube: 6, 24, 96, 384), so production renderers subdivide <b>adaptively</b>, only where the surface curves.</p>
+<p class="note good"><b>The cage is a safety box.</b> All weights are non-negative and sum to 1: the surface stays inside the convex hull of the cage, and each cage point influences only a small neighbourhood — hence local editing.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>La surface ne passe pas par les sommets de la cage.</b> Catmull–Clark est <b>approximant</b> : la limite reste proche de la cage, mais à l'intérieur (coin ci-dessus : 1 passe à 5/9). Pour des points exacts — bout de nez, joyau — on ajoute des points de cage ou l'on passe à un schéma interpolant.</p>
+<p class="note pitfall"><b>Les sommets extraordinaires.</b> Un sommet régulier d'un maillage de quads a 4 faces autour de lui ; les coins du cube n'en ont que 3. La formule fonctionne — c'est le rôle de (n−3) — mais la limite y est moins lisse.</p>
+<p class="note pitfall"><b>Les comptes explosent.</b> Chaque passe multiplie par 4 les faces (cube : 6, 24, 96, 384) ; d'où une subdivision <b>adaptative</b> là où la surface courbe.</p>
+<p class="note good"><b>La cage est une boîte de sécurité.</b> Poids positifs et de somme 1 : la surface reste dans l'enveloppe convexe de la cage, et chaque point de cage n'influence qu'un petit voisinage — d'où l'édition locale.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Chaikin published his corner cutting in 1974, a fast way to draw smooth curves. In 1978 Edwin Catmull and Jim Clark — Clark later founded Silicon Graphics — generalized it to arbitrary quadrilateral meshes; in 1987 Charles Loop did the same for triangle meshes. Pixar's <i>Geri's Game</i> (1997) was the first animated film to model its main character with subdivision surfaces; by the early 2000s the method was the industry standard.</p>
+</div>
+<div lang="fr">
+<p>Chaikin publie son découpage de coins en 1974 pour tracer vite des courbes lisses. En 1978, Edwin Catmull et Jim Clark — Clark fondera ensuite Silicon Graphics — généralisent l'idée aux quadrilatères quelconques ; en 1987, Charles Loop fait de même pour les triangles. <i>Geri's Game</i> de Pixar (1997) est le premier film à modéliser son personnage en surfaces de subdivision ; au début des années 2000, elle devient le standard de l'industrie.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="bezier.html"><span lang="en">Bézier curves</span><span lang="fr">Courbes de Bézier</span></a></li>
+  <li><a href="mesh.html"><span lang="en">Meshes: vertices, edges, faces</span><span lang="fr">Maillages : sommets, arêtes, faces</span></a></li>
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="painters-algorithm.html"><span lang="en">Painter's algorithm</span><span lang="fr">Algorithme du peintre</span></a></li>
+  <li><a href="../../maths/pages/convexite-exp.html"><span lang="en">Convexity (maths)</span><span lang="fr">Convexité (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/subdivision.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

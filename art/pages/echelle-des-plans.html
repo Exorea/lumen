@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · L’échelle des plans</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+const R={x:192,y:24,w:616,h:451}; let u=.35;
+const K=[[.5,.5,1],[.72,.8,.5],[.72,.8,.22],[.735,.765,.1]];
+ART.run({T:'L’échelle des plans',L:'Cadrage',base:{z:0},
+ S:[
+  ['Plan d’ensemble : le lieu.','règle',{}],
+  ['Plan moyen : le groupe.','règle',{z:1}],
+  ['Plan rapproché : les gestes.','règle',{z:2}],
+  ['Gros plan : le lieu a disparu.','limite',{z:3}],
+  ['Zoome toi-même.',0,{fr:1,handles:1}]],
+ hint:'✋ glisse le zoom',
+ setup(c,m){ c.el(c.el(m.defs,'clipPath',{id:'ep'}),'rect',{x:R.x,y:R.y,width:R.w,height:R.h}); m.im=c.el(c.el(m.sc,'g',{'clip-path':'url(#ep)'}),'image',{href:'../img/bruegel-harvesters.jpg',preserveAspectRatio:'none'});
+  ART.credit(c,m.sc,OEUVRES['bruegel-harvesters'].cr); m.up=ART.slider(c,m.ctl,300,487,400,()=>u,v=>{u=v;}); },
+ reset(){u=.35;},
+ render(c,s,t,m){ const z=c.clamp(c.lerp(s.z,u*3,s.fr),0,3),i=Math.min(2,Math.floor(z)),f=z-i,a=K[i],b=K[i+1],v=a[2]*Math.pow(b[2]/a[2],f),cx=c.lerp(a[0],b[0],f),cy=c.lerp(a[1],b[1],f),x=c.clamp(cx-v/2,0,1-v),y=c.clamp(cy-v/2,0,1-v);
+  c.set(m.im,{x:R.x-x/v*R.w,y:R.y-y/v*R.h,width:R.w/v,height:R.h/v}); m.up(); }});
+</script></body></html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Path tracing</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 7" data-level-fr="Niveau 7">
+<article class="deep">
+
+<h1 lang="en">Path tracing: following the light</h1>
+<h1 lang="fr">Le path tracing : suivre la lumière</h1>
+<p class="lede" lang="en">How a renderer simulates light bouncing around a room by following random paths, and why the image only becomes clean after averaging many of them.</p>
+<p class="lede" lang="fr">Comment un moteur simule la lumière qui rebondit dans une pièce en suivant des chemins aléatoires, et pourquoi l'image ne devient nette qu'en moyennant beaucoup de chemins.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>In a real room, light rarely travels straight from the lamp to your eye: it bounces off floor, walls and ceiling, and each bounce multiplies it by the colour of the surface — hence the pink tint on the floor next to a red wall (colour bleeding). A single-ray renderer misses all this indirect light, so shaded areas come out too dark.</p>
+<p>Path tracing closes the gap: for each pixel it follows the camera ray through random bounces until the path reaches a light or runs out of bounces. A path ending on the light carries a brightness L(path); a lost path contributes black. One path is a very noisy estimate; averaging N paths gives the pixel:</p>
+</div>
+<div lang="fr">
+<p>Dans une vraie pièce, la lumière va rarement en ligne droite de la lampe à votre œil : elle rebondit sur le sol, les murs et le plafond, et chaque rebond la multiplie par la couleur de la surface — d'où la teinte rose du sol près d'un mur rouge. Un moteur à un seul rayon par pixel manque toute cette lumière indirecte : les zones à l'ombre ressortent trop sombres.</p>
+<p>Le path tracing bouche cet écart : pour chaque pixel, il suit le rayon de la caméra à travers des rebonds aléatoires jusqu'à une lumière ou à épuisement des rebonds. Un chemin qui finit sur la lumière porte une luminosité L(path) ; un chemin perdu contribue du noir. La moyenne de N chemins donne le pixel :</p>
+</div>
+<div class="formula">
+<span class="c4"><span lang="en">pixel</span><span lang="fr">pixel</span></span> ≈ <span class="frac"><span class="c3">Σ L(path<sub>i</sub>)</span><span class="acc">N</span></span> &nbsp;·&nbsp; <span lang="en">noise</span><span lang="fr">bruit</span> ∝ <span class="frac"><span class="good">1</span><span class="acc">√N</span></span><br>
+<span lang="en">one path</span><span lang="fr">un chemin</span> : <span class="c2">L(path)</span> = <span class="c2">albedo<sub>1</sub>·albedo<sub>2</sub>·…</span> × <span class="c3">L<sub>e</sub></span> <span lang="en">if it ends on a light, else</span><span lang="fr">s'il finit sur une lumière, sinon</span> <span class="c1">0</span>
+</div>
+<div lang="en">
+<p>This average is a Monte Carlo estimate: random sampling turns an impossible integral — light from every direction at once — into a finite sum. The law of large numbers guarantees convergence to the true image, but slowly: the noise shrinks only as 1/√N.</p>
+</div>
+<div lang="fr">
+<p>Cette moyenne est une estimation de Monte Carlo : l'échantillonnage aléatoire transforme une intégrale impossible — la lumière de toutes les directions — en une somme finie. La loi des grands nombres garantit la convergence vers la vraie image, mais lentement : le bruit ne diminue que comme 1/√N.</p>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="cross-section of the animation's room: a yellow path from the eye bounces on the floor inside the cosine lobe and reaches the ceiling light, a grey path gets lost">
+  <!-- room -->
+  <rect x="90" y="40" width="460" height="160" fill="#151c2f" fill-opacity=".6"/>
+  <line x1="90" y1="200" x2="550" y2="200" stroke="#e8ecf6" stroke-width="6" stroke-opacity=".8"/>
+  <line x1="90" y1="40" x2="550" y2="40" stroke="#e8ecf6" stroke-width="6" stroke-opacity=".8"/>
+  <line x1="90" y1="40" x2="90" y2="200" stroke="#ff7a59" stroke-width="9"/>
+  <line x1="550" y1="40" x2="550" y2="200" stroke="#7ee787" stroke-width="9"/>
+  <rect x="195" y="27" width="250" height="20" rx="6" fill="#ffd166" fill-opacity=".12"/>
+  <rect x="205" y="33" width="230" height="9" rx="2" fill="#ffd166"/>
+  <!-- missed path (grey) -->
+  <polyline points="320,120 216,200 92,112 180,200" fill="none" stroke="#7f8aa8" stroke-width="2" stroke-dasharray="6 5" opacity=".9" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="173" y1="193" x2="187" y2="207" stroke="#7f8aa8" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="173" y1="207" x2="187" y2="193" stroke="#7f8aa8" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- successful path (yellow) -->
+  <polyline points="320,120 430,200 550,140 350,40" fill="none" stroke="#ffd166" stroke-width="10" stroke-opacity=".16" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="320,120 430,200 550,140 350,40" fill="none" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="350" cy="40" r="6" fill="#ffd166"/>
+  <circle cx="350" cy="40" r="11" fill="none" stroke="#ffd166" stroke-width="2"/>
+  <!-- bounce point, normal and cosine lobe -->
+  <circle cx="430" cy="200" r="5" fill="#0d1220" stroke="#9b8cff" stroke-width="2.5"/>
+  <path d="M400 200 A30 30 0 0 1 460 200 Z" fill="#7cc4ff" fill-opacity=".13" stroke="#7cc4ff" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <line x1="430" y1="200" x2="430" y2="174" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="430,162 423,175 437,175" fill="#7cc4ff"/>
+  <text x="438" y="172" font-size="17" font-weight="700" font-style="italic" fill="#7cc4ff">n</text>
+  <!-- eye -->
+  <circle cx="320" cy="120" r="6" fill="#e8ecf6"/>
+  <!-- labels -->
+  <text lang="en" x="320" y="20" font-size="15" text-anchor="middle" fill="#ffd166">light</text>
+  <text lang="fr" x="320" y="20" font-size="15" text-anchor="middle" fill="#ffd166">lumière</text>
+  <text lang="en" x="334" y="112" font-size="15" fill="#e8ecf6">eye</text>
+  <text lang="fr" x="334" y="112" font-size="15" fill="#e8ecf6">œil</text>
+  <text lang="en" x="84" y="64" font-size="14" text-anchor="end" fill="#ff7a59">red wall</text>
+  <text lang="fr" x="84" y="64" font-size="14" text-anchor="end" fill="#ff7a59">mur rouge</text>
+  <text lang="en" x="556" y="64" font-size="14" fill="#7ee787">green wall</text>
+  <text lang="fr" x="556" y="64" font-size="14" fill="#7ee787">mur vert</text>
+  <text lang="en" x="260" y="218" font-size="14" text-anchor="middle" fill="#8a95b3">floor</text>
+  <text lang="fr" x="260" y="218" font-size="14" text-anchor="middle" fill="#8a95b3">sol</text>
+  <text lang="en" x="474" y="196" font-size="13" fill="#7cc4ff">cosine lobe</text>
+  <text lang="fr" x="474" y="196" font-size="13" fill="#7cc4ff">lobe cosinus</text>
+  <!-- legend -->
+  <line x1="96" y1="242" x2="124" y2="242" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+  <text lang="en" x="132" y="247" font-size="13" fill="#ffd166">reaches the light</text>
+  <text lang="fr" x="132" y="247" font-size="13" fill="#ffd166">atteint la lumière</text>
+  <line x1="292" y1="242" x2="320" y2="242" stroke="#7f8aa8" stroke-width="2" stroke-dasharray="6 5"/>
+  <text lang="en" x="328" y="247" font-size="13" fill="#8a95b3">misses → black</text>
+  <text lang="fr" x="328" y="247" font-size="13" fill="#8a95b3">manque → noir</text>
+</svg>
+<figcaption lang="en">The animation's room in cross-section: a yellow path bounces on the floor inside the blue cosine lobe around n and reaches the light; a grey path gets lost and contributes black.</figcaption>
+<figcaption lang="fr">La salle de l'animation en coupe : un chemin jaune rebondit sur le sol dans le lobe cosinus bleu autour de n et atteint la lumière ; un chemin gris se perd et contribue du noir.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Cast one ray per pixel, from the eye through a random point inside the pixel, and keep the nearest surface hit.</li>
+<li>If the hit is on the light, the path contributes L<sub>e</sub> × <b>throughput</b> (the product of the albedos so far) and stops.</li>
+<li>Otherwise multiply the throughput by the surface's albedo (0.85 white, (0.9, 0.28, 0.28) red) and pick a new random direction around the normal with probability ∝ cos θ — the cosine lobe: the two cos θ cancel, leaving throughput ×= albedo.</li>
+<li>Restart from the new point, up to 3 bounces as in the animation; a path that never reaches a light contributes black.</li>
+<li>Repeat for N paths per pixel and average: pixel = (1/N) · Σ L(path<sub>i</sub>). The error shrinks as 1/√N.</li>
+</ol>
+<p><b>Worked example.</b> The light emits L<sub>e</sub> = 6. For a floor pixel, a path that bounces once on the white floor (albedo 0.85) and then reaches the light carries 6 × 0.85 = 5.1; every other path gives 0. If 40% of paths find the light, then with N = 100 about 40 succeed and the pixel is estimated at (40 × 5.1) / 100 = 2.04 — the true value 0.4 × 5.1 = 2.04. One path is worth 5.1 with probability 0.4, else 0, so its standard deviation is √(0.4 × 0.6) × 5.1 ≈ 2.5, and the error of the average is σ/√N: 0.25 at N = 100 (12% of 2.04), 0.12 at N = 400 (6%). Quadrupling samples halved the noise: the 1/√N law. At N = 1 the pixel is 5.1 or black — the animation's salt-and-pepper noise.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On lance un rayon par pixel, de l'œil vers un point aléatoire du pixel, et l'on garde la surface touchée la plus proche.</li>
+<li>Si le point touché est sur la lumière, le chemin contribue L<sub>e</sub> × <b>throughput</b> (le produit des albédos rencontrés) et s'arrête.</li>
+<li>Sinon, on multiplie le throughput par l'albédo de la surface (0,85 pour le blanc, (0,9 ; 0,28 ; 0,28) pour le rouge) et l'on choisit une direction aléatoire autour de la normale avec une probabilité ∝ cos θ — le lobe cosinus : les deux cos θ se compensent, il reste throughput ×= albédo.</li>
+<li>On repart du nouveau point, jusqu'à 3 rebonds comme dans l'animation ; un chemin qui n'atteint jamais la lumière contribue du noir.</li>
+<li>On répète pour N chemins par pixel et l'on moyenne : pixel = (1/N) · Σ L(path<sub>i</sub>). L'erreur diminue comme 1/√N.</li>
+</ol>
+<p><b>Exemple chiffré.</b> La lumière émet L<sub>e</sub> = 6. Pour un pixel du sol, un chemin qui rebondit une fois sur le sol blanc (albédo 0,85) puis atteint la lumière porte 6 × 0,85 = 5,1 ; tout autre chemin donne 0. Si 40 % des chemins trouvent la lumière, alors avec N = 100 environ 40 réussissent et le pixel vaut (40 × 5,1) / 100 = 2,04 — la vraie valeur 0,4 × 5,1 = 2,04. Un seul chemin vaut 5,1 avec une probabilité de 0,4, et 0 sinon : son écart type vaut √(0,4 × 0,6) × 5,1 ≈ 2,5, et l'erreur de la moyenne vaut σ/√N, soit 0,25 pour N = 100 (12 % de 2,04) et 0,12 pour N = 400 (6 %). Quadrupler les échantillons divise le bruit par deux : la loi en 1/√N. À N = 1, le pixel vaut 5,1 ou noir.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Lost paths are black, not grey.</b> With at most 3 bounces, many paths never find the light, so the image is systematically too dark — a bias, not noise: more samples never remove it, only more bounces do.</p>
+<p class="note pitfall"><b>1/√N is slow.</b> Halving the noise costs 4× more paths, hence 4× the time. One sample per pixel is pure static; 256, the slider's top, already looks smooth.</p>
+<p class="note pitfall"><b>The randomness must be the right one.</b> The first ray is jittered inside the pixel (a fixed centre would recreate aliasing) and bounces follow the cosine lobe, not uniform directions.</p>
+<p class="note good"><b>Fireflies.</b> A rare path that hits the light after one lucky bounce shows as a lone white pixel. Production renderers clamp such extremes or average far more samples.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Les chemins perdus contribuent du noir, pas du gris.</b> Avec au plus 3 rebonds, beaucoup ne trouvent jamais la lumière et l'image est systématiquement trop sombre — un biais, pas du bruit : seuls plus de rebonds le suppriment.</p>
+<p class="note pitfall"><b>1/√N est lent.</b> Diviser le bruit par deux coûte 4 fois plus de chemins, donc 4 fois plus de temps. À 1 échantillon, de la neige pure ; à 256, le haut du curseur, déjà lisse.</p>
+<p class="note pitfall"><b>Chaque hasard doit être le bon.</b> Le premier rayon est jeté au hasard dans le pixel (un centre fixe recréerait du crénelage) et les rebonds suivent le lobe cosinus, pas des directions uniformes.</p>
+<p class="note good"><b>Les lucioles.</b> Un rare chemin qui atteint la lumière après un rebond chanceux apparaît comme un pixel blanc isolé. Les moteurs de production écrêtent ces extrêmes.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Path tracing is a Monte Carlo method; Monte Carlo itself dates to the 1940s Manhattan Project, when Ulam and von Neumann used random sampling for neutron diffusion. The 1/√N rule is the law of large numbers, proved by Jakob Bernoulli in 1713. Turner Whitted's 1980 paper made recursive ray tracing famous — exact shadows and reflections, but no indirect light. The turning point came in 1986: James Kajiya's rendering equation describes all light transport, and he showed Monte Carlo path tracing solves it. Film renderers adopted it — one algorithm handles every lighting effect; since 2018, NVIDIA's RTX cards trace rays in dedicated hardware, and real-time path tracing with denoising reached games.</p>
+</div>
+<div lang="fr">
+<p>Le path tracing est une méthode de Monte Carlo, et Monte Carlo date du projet Manhattan des années 1940, quand Ulam et von Neumann l'ont appliquée à la diffusion des neutrons. La règle en 1/√N est la loi des grands nombres, démontrée par Jakob Bernoulli en 1713. Whitted (1980) rend célèbre le lancer de rayons récursif : ombres et réflexions exactes, mais pas de lumière indirecte. En 1986, James Kajiya écrit l'équation du rendu, qui décrit tout le transport de la lumière, et montre que le path tracing la résout. Les moteurs de cinéma l'ont adoptée : un seul algorithme gère tous les effets de lumière. Depuis 2018, les cartes RTX de NVIDIA tracent des rayons dans des circuits dédiés, ouvrant le temps réel avec débruitage.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-tracing.html"><span lang="en">Ray tracing (principle)</span><span lang="fr">Lancer de rayons (principe)</span></a></li>
+  <li><a href="lambert.html"><span lang="en">Lambert's cosine law</span><span lang="fr">Loi des cosinus de Lambert</span></a></li>
+  <li><a href="bvh.html"><span lang="en">Bounding volume hierarchy</span><span lang="fr">Hiérarchie de volumes englobants</span></a></li>
+  <li><a href="shadow-rays.html"><span lang="en">Shadow rays</span><span lang="fr">Rayons d'ombre</span></a></li>
+  <li><a href="../../maths/pages/grands-nombres.html"><span lang="en">Law of large numbers (maths)</span><span lang="fr">Loi des grands nombres (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/path-tracing.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

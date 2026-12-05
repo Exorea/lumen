@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Son : échantillonnage · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Son : échantillonnage</b></nav><span class="lt-acts"><a href="../pages/echantillonnage.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>Son : échantillonnage</h1>
+<p class="lede">Ta musique n'est pas une onde stockée dans ton téléphone : c'est une longue liste de nombres. Cette page creuse ce que montre l'animation : comment on transforme un son en nombres, et pourquoi mesurer trop lentement transforme un son aigu en son grave.</p>
+
+<h2>L'idée</h2>
+<p>Un son est une vibration de la <b>pression de l'air</b>. Cette vibration est <b>continue</b> : entre deux instants, si proches soient-ils, la pression prend une infinité de valeurs. Or un ordinateur ne stocke que des nombres, en quantité finie. Il fait donc des <b>mesures régulières</b> de la pression : c'est l'<b>échantillonnage</b>. Chaque mesure, appelée un <b>échantillon</b>, devient un nombre.</p>
+<p>La <b>fréquence d'échantillonnage</b> est le nombre de mesures par seconde. Elle se mesure en <b>hertz (Hz)</b> : une fréquence de 44 100 Hz veut dire 44 100 mesures par seconde. Attention, ce nombre ne dit rien sur la hauteur du son : il dit seulement à quelle vitesse on mesure.</p>
+<div class="formula">Règle de Nyquist : pour conserver tous les sons jusqu'à f<sub>max</sub> Hz,<br>
+il faut mesurer à plus de 2 × f<sub>max</sub> fois par seconde : f<sub>max</sub> &lt; f<sub>mesure</sub>/2, borne exclue.</div>
+<p>Et si l'on mesure moins vite ? Les sons plus aigus que la moitié de la fréquence de mesure ne disparaissent pas silencieusement : ils reviennent <b>déguisés en sons plus graves</b>. C'est le piège principal de l'échantillonnage.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="En haut : une onde continue mesurée huit fois par période, reconstruite en escalier. En bas : mesurée seulement une fois et demie par période, la reconstitution donne une onde trois fois plus lente.">
+  <text x="320" y="20" text-anchor="middle" font-size="13" fill="#8a95b3">8 mesures par période : l'escalier suit l'onde</text>
+  <line x1="55" y1="110" x2="625" y2="110" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <path d="M60 110 C78.3 30, 111.7 30, 130 110 C148.3 190, 181.7 190, 200 110 C218.3 30, 251.7 30, 270 110 C288.3 190, 321.7 190, 340 110 C358.3 30, 391.7 30, 410 110 C428.3 190, 461.7 190, 480 110 C498.3 30, 531.7 30, 550 110 C568.3 190, 601.7 190, 620 110" fill="none" stroke="#4fd1c5" stroke-width="3"/>
+  <path d="M77.5 110V67.6 M95 110V50 M112.5 110V67.6 M147.5 110V152.4 M165 110V170 M182.5 110V152.4 M217.5 110V67.6 M235 110V50 M252.5 110V67.6 M287.5 110V152.4 M305 110V170 M322.5 110V152.4 M357.5 110V67.6 M375 110V50 M392.5 110V67.6 M427.5 110V152.4 M445 110V170 M462.5 110V152.4 M497.5 110V67.6 M515 110V50 M532.5 110V67.6 M567.5 110V152.4 M585 110V170 M602.5 110V152.4" stroke="#ff7a59" stroke-width="2.5"/>
+  <circle cx="235" cy="50" r="4" fill="#ff7a59"/>
+  <text x="235" y="36" text-anchor="middle" font-size="13" fill="#ff7a59">une mesure</text>
+  <path d="M60 110 H77.5 V67.6 H95 V50 H112.5 V67.6 H130 V110 H147.5 V152.4 H165 V170 H182.5 V152.4 H200 V110 H217.5 V67.6 H235 V50 H252.5 V67.6 H270 V110 H287.5 V152.4 H305 V170 H322.5 V152.4 H340 V110 H357.5 V67.6 H375 V50 H392.5 V67.6 H410 V110 H427.5 V152.4 H445 V170 H462.5 V152.4 H480 V110 H497.5 V67.6 H515 V50 H532.5 V67.6 H550 V110 H567.5 V152.4 H585 V170 H602.5 V152.4 H620" fill="none" stroke="#ffd166" stroke-width="3"/>
+  <text x="320" y="204" text-anchor="middle" font-size="13" fill="#8a95b3">1,5 mesure par période : la reconstitution est 3 fois plus lente</text>
+  <line x1="55" y1="245" x2="625" y2="245" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <path d="M60 245 C71.7 205, 83.3 205, 95 245 C106.7 285, 118.3 285, 130 245 C141.7 205, 153.3 205, 165 245 C176.7 285, 188.3 285, 200 245 C211.7 205, 223.3 205, 235 245 C246.7 285, 258.3 285, 270 245 C281.7 205, 293.3 205, 305 245 C316.7 285, 328.3 285, 340 245 C351.7 205, 363.3 205, 375 245 C386.7 285, 398.3 285, 410 245 C421.7 205, 433.3 205, 445 245 C456.7 285, 468.3 285, 480 245 C491.7 205, 503.3 205, 515 245 C526.7 285, 538.3 285, 550 245 C561.7 205, 573.3 205, 585 245 C596.7 285, 608.3 285, 620 245" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <circle cx="77.5" cy="215" r="4" fill="#ff7a59"/>
+  <circle cx="182.5" cy="275" r="4" fill="#ff7a59"/>
+  <circle cx="287.5" cy="215" r="4" fill="#ff7a59"/>
+  <circle cx="392.5" cy="275" r="4" fill="#ff7a59"/>
+  <circle cx="497.5" cy="215" r="4" fill="#ff7a59"/>
+  <circle cx="602.5" cy="275" r="4" fill="#ff7a59"/>
+  <path d="M77.5 215 C112.5 215, 147.5 275, 182.5 275 C217.5 275, 252.5 215, 287.5 215 C322.5 215, 357.5 275, 392.5 275 C427.5 275, 462.5 215, 497.5 215 C532.5 215, 567.5 275, 602.5 275" fill="none" stroke="#9b8cff" stroke-width="3"/>
+</svg>
+<figcaption>En haut, l'onde continue (turquoise) est mesurée par les barres orange, 8 fois par période : la reconstitution en escalier (jaune) la suit bien. En bas, une onde plus aiguë (période deux fois plus courte) n'est mesurée que 1,5 fois par période (points orange) : la courbe reconstruite (violet) est une onde trois fois plus lente.</figcaption>
+</figure>
+<ol>
+  <li>L'onde arrive, continue et lisse : la pression de l'air monte et descend en douceur, sans à-coups.</li>
+  <li>On choisit des instants de mesure régulièrement espacés. À chaque instant, on note un seul nombre : la hauteur de l'onde. C'est un échantillon.</li>
+  <li>On ne garde que ces nombres ; l'onde continue elle-même est jetée. Pour réécouter le son, l'ordinateur reconstruit une courbe à partir des mesures, ici en escalier.</li>
+  <li>Quand les mesures sont fréquentes (8 par période sur la figure), l'escalier colle à l'onde d'origine. Le son reconstruit est presque identique à l'original.</li>
+  <li>Quand les mesures sont trop espacées (1,5 par période), les échantillons tombent sur des valeurs qui alternent sans suivre le rythme réel : la courbe reconstruite est une onde trois fois plus lente. Le son aigu est devenu un son grave.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Sur un CD, on mesure la pression de l'air 44 100 fois par seconde, sur deux voies (stéréo), avec des nombres de 2 octets chacun. Par seconde : 44 100 × 2 × 2 = 176 400 octets. Par minute : 176 400 × 60 = 10 584 000 octets, soit environ 10,6 Mo. La règle de Nyquist donne la limite théorique : 44 100 ÷ 2 = 22 050 Hz, juste au-dessus des 20 000 Hz que l'oreille humaine entend au maximum.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Mesurer trop lentement rend le son bruité ou flou. » Non.</b> L'erreur n'est pas du bruit : c'est une <b>fréquence fausse</b>. Par exemple, un son à 30 000 Hz (que tu n'entends pas) mesuré 44 100 fois par seconde réapparaît à 44 100 − 30 000 = 14 100 Hz, et là, tu l'entends. Ce phénomène s'appelle le <b>repliement</b>. Pour l'éviter, on filtre le son <b>avant</b> de le mesurer, pour retirer tout ce qui est au-dessus de la moitié de la fréquence de mesure.</div>
+<div class="note pitfall"><b>« 44 100 Hz, c'est le son le plus aigu d'un CD. » Non.</b> 44 100 Hz, c'est le nombre de mesures par seconde. La limite théorique vaut la <b>moitié</b> : 22 050 Hz, borne exclue — à exactement 22 050 Hz, selon la phase, le son peut même disparaître (voir la note suivante). Tout son au-dessus se replie en un son plus grave.</div>
+<div class="note"><b>Moins de mesures, moins de place… mais moins d'aigus.</b> La voix au téléphone est mesurée 8 000 fois par seconde : cela conserve les sons sous 4 000 Hz, largement assez pour comprendre une phrase, mais les sons les plus aigus de la voix, comme le « s » sifflant, perdent de leur éclat. Inversement, doubler la fréquence de mesure double à peu près la taille du fichier.</div>
+<div class="note"><b>La limite des 2 mesures par période est fragile.</b> À exactement 2 mesures par période, tout dépend de l'instant de départ : si les mesures tombent au bon endroit, l'onde est reconnue ; si les mesures tombent à chaque fois sur la valeur nulle, la reconstitution est une ligne plate : l'onde disparaît complètement. C'est une raison de plus pour mesurer un peu plus vite que le strict minimum et pour filtrer avant.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'ingénieur américano-suédois <b>Harry Nyquist</b> (1889–1976), qui travaille aux laboratoires Bell sur la transmission des signaux, publie en <b>1928</b> un article où apparaît le nombre de mesures nécessaires pour reconstituer un signal. Le résultat est démontré rigoureusement par <b>Claude Shannon</b> en <b>1949</b>, et retrouvé indépendamment par le Soviétique <b>Vladimir Kotelnikov</b> dès <b>1933</b>. Le choix de 44 100 Hz pour le disque compact, arrêté à la fin des années 1970 par les industriels Sony et Philips, s'explique en partie par le matériel vidéo de l'époque, utilisé pour enregistrer les pistes sonores numériques.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="octet.html">L'octet</a></li>
+  <li><a href="pixels-rvb.html">Image : pixels et RVB</a></li>
+  <li><a href="compression.html">La compression</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/echantillonnage.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Phases de la Lune</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître p (0→1) : position de la Lune sur son orbite, sens anti-horaire
+   vu du pôle Nord. jour du cycle = 29,5·p (en j) ; part éclairée vue de la Terre
+   f = (1 − cos(360°·p))/2. Lune en (310 − 150·cos(360°·p), 270 + 150·sin(360°·p)).
+   Figure pure de p : aller en arrière ou sauter une étape donne toujours la bonne image. */
+const SUN={x:65,y:270,r:32};                    // Soleil, fixe à gauche, même hauteur que la Terre
+const EC={x:310,y:270}, RO=150, ER=34, MR=16;    // orbite centrée sur la Terre, rayons orbite/Terre/Lune
+const VC={x:576,y:290,r:75};                     // disque « vu de la Terre » (ne touche pas l'orbite)
+const GX0=756, GX1=944, GY0=408, GY1=320;        // courbe f(p) dans le panneau
+const TAU=2*Math.PI, NB=' ';
+const fOf=p=>(1-Math.cos(TAU*p))/2;                              // part éclairée vue de la Terre
+const moonPos=p=>({x:EC.x-RO*Math.cos(TAU*p), y:EC.y+RO*Math.sin(TAU*p)});
+const gx=p=>GX0+(GX1-GX0)*p, gy=f=>GY0-(GY0-GY1)*f;
+const pMod=p=>((p%1)+1)%1;
+/* nom de la phase selon la part éclairée */
+function phaseName(p){
+  const f=fOf(p)*100;
+  if(f<3) return 'nouvelle lune';
+  if(f>97) return 'pleine lune';
+  if(f>=45&&f<=55) return p<0.5?'premier quartier':'dernier quartier';
+  if(p<0.5) return f<50?'premier croissant':'gibbeuse croissante';
+  return f>50?'gibbeuse décroissante':'dernier croissant';
+}
+/* partie éclairée du disque « vu de la Terre » : demi-disque + terminateur en demi-ellipse */
+function litPath(cx,cy,R,p){
+  p=pMod(p);
+  const a=R*Math.cos(TAU*p)*(p<=0.5?1:-1), N=48, pts=[];
+  if(p<=0.5){ for(let i=0;i<=N;i++){ const ph=-Math.PI/2+Math.PI*i/N; pts.push((cx+R*Math.cos(ph)).toFixed(1)+' '+(cy+R*Math.sin(ph)).toFixed(1)); } }
+  else      { for(let i=0;i<=N;i++){ const ph=-Math.PI/2-Math.PI*i/N; pts.push((cx+R*Math.cos(ph)).toFixed(1)+' '+(cy+R*Math.sin(ph)).toFixed(1)); } }
+  for(let i=N;i>=0;i--){ const lam=Math.PI*i/N; pts.push((cx+a*Math.sin(lam)).toFixed(1)+' '+(cy-R*Math.cos(lam)).toFixed(1)); }
+  return 'M'+pts.join('L')+'Z';
+}
+
+VM.run({
+  title:'Phases de la Lune', level:'6e',
+  base:{p:0, curve:0, formula:0, handles:0},
+  hint:'✋ glisse la Lune sur son orbite',
+  formula:'<span>Seule la moitié vers le Soleil est éclairée.</span>',
+  steps:[
+    {caption:'Nouvelle lune : disque sombre.', state:{p:0}, dur:4200},
+    {caption:'La Lune tourne autour de la Terre.', state:{p:0.1, curve:1}, tween:2400, dur:4600},
+    {caption:'Premier quartier : moitié éclairée.', state:{p:0.25}, tween:2600, dur:4600},
+    {caption:'Pleine lune : tout est éclairé.', state:{p:0.5}, tween:3000, dur:4800},
+    {caption:'Dernier quartier : moitié éclairée.', state:{p:0.75}, tween:3000, dur:4800},
+    {caption:'29,5 jours : un cycle lunaire.', state:{p:1, formula:1}, tween:3400, dur:5400},
+    {caption:'À toi de régler la phase.', state:{p:1.4, handles:1}, tween:2200, hold:true}, // 1,4 ≡ 0,4 : gibbeuse croissante, arrivée dans le sens direct
+  ],
+  setup(c){
+    // ---------- lumière du Soleil : flèches parallèles vers la droite (sans texte sur les flèches) ----------
+    const L=c.layer('light');
+    this.rays=[54,70,86].map(y=>{
+      const a=c.arrow(L,c.col.c3,4);
+      a.a={x:48,y:y}; a.b={x:298,y:y};
+      return a;
+    });
+    // ---------- orbite + sens de révolution (anti-horaire vu du pôle Nord) ----------
+    const O=c.layer('orbit');
+    c.el(O,'circle',{cx:EC.x,cy:EC.y,r:RO,fill:'none',stroke:c.col.line,'stroke-width':3,'stroke-dasharray':'2 12'});
+    const ph=120*Math.PI/180, ux=Math.sin(ph), uy=Math.cos(ph);   // tangente au sens direct en ce point
+    const bx=EC.x-RO*Math.cos(ph), by=EC.y+RO*Math.sin(ph);
+    const sens=c.arrow(O,c.col.muted,3.5);
+    sens.set({x:bx-17*ux,y:by-17*uy},{x:bx+17*ux,y:by+17*uy},0.9);
+    // ---------- Soleil ----------
+    const S=c.layer('sun');
+    c.el(S,'circle',{cx:SUN.x,cy:SUN.y,r:39,fill:c.col.c3,opacity:0.10});
+    c.el(S,'circle',{cx:SUN.x,cy:SUN.y,r:SUN.r,fill:c.col.c3});
+    this.ticks=[];
+    for(let k=0;k<11;k++){
+      const a=(-80+160*k/10)*Math.PI/180;
+      this.ticks.push(c.el(S,'line',{x1:SUN.x+38*Math.cos(a),y1:SUN.y+38*Math.sin(a),
+        x2:SUN.x+56*Math.cos(a),y2:SUN.y+56*Math.sin(a),stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'}));
+    }
+    const sl=c.el(S,'text',{x:SUN.x,y:348,fill:c.col.c3,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    sl.textContent='Soleil';
+    // ---------- Terre ----------
+    const E=c.layer('earth');
+    const defs=c.el(null,'defs',{});
+    const cp=c.el(defs,'clipPath',{id:'tereclip'});
+    c.el(cp,'circle',{cx:EC.x,cy:EC.y,r:ER-1});
+    c.el(E,'circle',{cx:EC.x,cy:EC.y,r:ER,fill:c.col.c4});
+    const cont=c.el(E,'g',{fill:c.col.good,opacity:0.8,'clip-path':'url(#tereclip)'});
+    c.el(cont,'path',{d:'M296 252 C302 246 312 248 313 256 C314 263 306 267 299 264 C292 261 291 257 296 252 Z'});
+    c.el(cont,'path',{d:'M318 276 C324 272 331 276 330 283 C329 289 321 291 316 287 C312 284 313 279 318 276 Z'});
+    c.el(cont,'path',{d:'M303 285 C307 282 312 284 311 289 C310 293 304 294 301 291 C299 288 300 286 303 285 Z'});
+    c.el(E,'circle',{cx:EC.x,cy:EC.y,r:ER,fill:'none',stroke:c.col.bg,'stroke-width':2});
+    const tl=c.el(E,'text',{x:EC.x,y:330,fill:c.col.c4,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    tl.textContent='Terre';
+    // ---------- Lune ----------
+    const M=c.layer('moon');
+    this.moonDark=c.el(M,'circle',{r:MR,fill:c.col.bg});                       // face non éclairée
+    this.moonLit=c.el(M,'path',{fill:c.col.c3});                                 // moitié vers le Soleil, à gauche
+    this.moonRing=c.el(M,'circle',{r:MR,fill:'none',stroke:c.col.ink,'stroke-width':2});
+    this.moonLab=c.el(M,'text',{fill:c.col.ink,'font-size':17,'font-weight':700,'text-anchor':'middle'});
+    this.moonLab.textContent='Lune';
+    this.hit=c.el(M,'circle',{r:28,fill:'#000','fill-opacity':0});
+    c.drag(this.hit,pt=>{                                                        // glisse la Lune sur son orbite
+      const a=Math.atan2(pt.y-EC.y,EC.x-pt.x);
+      c.stop('p');
+      c.state.p=c.clamp((a<0?a+TAU:a)/TAU,0,1);
+    });
+    // ---------- disque « vu de la Terre » ----------
+    const V=c.layer('view');
+    const vl=c.el(V,'text',{x:VC.x,y:199,fill:c.col.muted,'font-size':18,'text-anchor':'middle'});
+    vl.textContent='vu de la Terre';
+    c.el(V,'circle',{cx:VC.x,cy:VC.y,r:VC.r,fill:c.col.ink,'fill-opacity':0.15});  // partie sombre
+    this.phaseLit=c.el(V,'path',{fill:c.col.c3,opacity:0.95});                     // partie éclairée
+    c.el(V,'circle',{cx:VC.x,cy:VC.y,r:VC.r,fill:'none',stroke:c.col.ink,'stroke-width':2.5});
+    // ---------- panneau ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:452,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const T=(x,y,s,f,k)=>{const e=c.el(P,'text',{x,y,fill:f,'font-size':16,...k});e.textContent=s;return e;};
+    T(820,82,'cycle lunaire',c.col.muted,{'text-anchor':'middle'});
+    T(702,120,'jour du cycle',c.col.muted);
+    this.vDay=c.el(P,'text',{x:702,y:152,fill:c.col.c1,'font-size':26,'font-weight':700});
+    T(702,194,'phase',c.col.muted);
+    this.vPhase=c.el(P,'text',{x:702,y:226,fill:c.col.c3,'font-size':22,'font-weight':700});
+    T(702,268,'part éclairée',c.col.muted);
+    this.vF=c.el(P,'text',{x:702,y:300,fill:c.col.c3,'font-size':26,'font-weight':700});
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(P,'line',{...ax,x1:GX0,y1:GY1-8,x2:GX0,y2:GY0+6});
+    c.el(P,'line',{...ax,x1:GX0,y1:GY0,x2:GX1+6,y2:GY0});
+    [['100'+NB+'%',1],['50'+NB+'%',0.5],['0'+NB+'%',0]].forEach(([s,f])=>{
+      c.el(P,'line',{x1:GX0-6,y1:gy(f),x2:GX0,y2:gy(f),stroke:c.col.line,'stroke-width':2});
+      T(GX0-12,gy(f)+6,s,c.col.ink,{'text-anchor':'end'});
+    });
+    [[0.25,'7,4'+NB+' j'],[0.5,'14,8'+NB+' j'],[0.75,'22,1'+NB+' j']].forEach(([p,s])=>{
+      c.el(P,'line',{x1:gx(p),y1:GY0,x2:gx(p),y2:GY0+6,stroke:c.col.line,'stroke-width':2});
+      T(gx(p),GY0+26,s,c.col.ink,{'text-anchor':'middle'});
+    });
+    T(GX1,GY0+48,'jour →',c.col.muted,{'text-anchor':'end'});
+    let d='';
+    for(let i=0;i<=120;i++){const pp=i/120; d+=(i?'L':'M')+gx(pp).toFixed(1)+' '+gy(fOf(pp)).toFixed(1);}
+    c.el(P,'path',{d,fill:'none',stroke:c.col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    const dyn=c.el(P,'g',{opacity:0});
+    this.curveP=c.el(dyn,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.curveLen=this.curveP.getTotalLength();
+    [0.25,0.5,0.75].forEach(pp=>c.el(dyn,'circle',{cx:gx(pp),cy:gy(fOf(pp)),r:4.5,fill:c.col.c1}));
+    this.dot=c.el(dyn,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.dyn=dyn;
+    c.drag(this.dot,pt=>{                                                        // ou glisse le point sur la courbe
+      c.stop('p');
+      c.state.p=c.clamp((pt.x-GX0)/(GX1-GX0),0,1);
+    });
+    // ---------- notes ----------
+    const N=c.layer('note');
+    const n1=c.el(N,'text',{x:40,y:506,fill:c.col.muted,'font-size':16}); n1.textContent='Système Soleil – Terre – Lune';
+    const n2=c.el(N,'text',{x:40,y:528,fill:c.col.muted,'font-size':16}); n2.textContent='schéma vu du pôle Nord, pas à l’échelle';
+  },
+  render(c,s,t){
+    const p=pMod(s.p), f=fOf(p), m=moonPos(p);
+    let pd=p; if(s.p>0 && p===0) pd=1;   // p = 1 : fin du cycle, jour = 29,5 j (pas 0)
+    // flèches de lumière : pulsation lente, fonction pure de t
+    this.rays.forEach((r,i)=>r.set(r.a,r.b,0.5+0.16*Math.sin(t*2.2+i*1.6)));
+    for(let k=0;k<this.ticks.length;k++){
+      const a=(-80+160*k/10)*Math.PI/180, r2=56+3*Math.sin(t*2+k*1.3);
+      c.line(this.ticks[k],{x:SUN.x+38*Math.cos(a),y:SUN.y+38*Math.sin(a)},{x:SUN.x+r2*Math.cos(a),y:SUN.y+r2*Math.sin(a)});
+    }
+    // Lune : la moitié tournée vers le Soleil (à gauche) reste toujours éclairée
+    c.set(this.moonDark,{cx:m.x.toFixed(1),cy:m.y.toFixed(1)});
+    c.set(this.moonLit,{d:'M'+m.x.toFixed(1)+' '+(m.y-MR).toFixed(1)+'A'+MR+' '+MR+' 0 0 0 '+m.x.toFixed(1)+' '+(m.y+MR).toFixed(1)+'Z'});
+    c.set(this.moonRing,{cx:m.x.toFixed(1),cy:m.y.toFixed(1)});
+    c.set(this.hit,{cx:m.x.toFixed(1),cy:m.y.toFixed(1)});
+    const pe=s.handles>0.5?'auto':'none';
+    this.hit.style.pointerEvents=pe;
+    this.dot.style.pointerEvents=pe;
+    // étiquette « Lune » : vers l'extérieur de l'orbite, sauf à gauche et à droite (au-dessus) ;
+    // jamais sur le Soleil, la Lune, le grand disque ni les flèches de lumière
+    const a0=Math.atan2(m.y-EC.y,m.x-EC.x), R2=RO+40;
+    let lx, ly;
+    if(Math.abs(Math.cos(a0))>0.7){ lx=m.x; ly=m.y-MR-24; }
+    else { lx=EC.x+R2*Math.cos(a0); ly=EC.y+R2*Math.sin(a0); }
+    if(lx<320 && ly<100) lx=330;
+    c.set(this.moonLab,{x:c.clamp(lx,56,640).toFixed(1), y:c.clamp(ly,56,470).toFixed(1)});
+    // disque « vu de la Terre » : portion éclairée f
+    c.set(this.phaseLit,{d:litPath(VC.x,VC.y,VC.r,p)});
+    // panneau : valeurs en direct
+    this.vDay.textContent=(pd<0.005?'0':VM.fmt(29.5*pd,1))+NB+'j';
+    this.vPhase.textContent=phaseName(p);
+    this.vF.textContent=VM.fmt(100*f,0)+NB+'%';
+    c.set(this.dyn,{opacity:s.curve});
+    c.set(this.curveP,{'stroke-dasharray':(this.curveLen*s.curve).toFixed(1)+' '+this.curveLen.toFixed(1)});
+    c.set(this.dot,{cx:gx(pd).toFixed(1),cy:gy(f).toFixed(1)});
+  },
+});
+</script></body></html>

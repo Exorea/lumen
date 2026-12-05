@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · L'architecture von Neumann</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* L'architecture von Neumann : un support externe (c4), UNE mémoire centrale (8 cases,
+   instructions c1 et données c2 mélangées dans les mêmes cases), une unité de calcul,
+   un bus (c3). Tout est nombre : chaque case montre son mot ET le code qui le dit.
+   Le bus transporte une case par aller-retour : le compteur compte exactement les
+   transferts animés, via un seul progrès T = 6 (chargement A) + 4 (exécution A)
+   + 2 (écriture + affiche) + 7 (programme B) + 8 (glisser du programme C).
+   Programme A : lire 5, + [5] (la case 5 vaut 12), × 2, affiche → 34.
+   Programme B : lire 9, × 3, affiche → 27. Programme C : 8 cases à glisser. */
+const L={}; // éléments créés une fois dans setup
+
+// programmes : [nombre affiché dans la case, mot, 1 si donnée] — adresses 0…7
+const PA=[['105','lire 5',0],['205','+ [5]',0],['302','× 2',0],['400','affiche',0],['000','stop',0],['12','12',1]];
+const PB=[['109','lire 9',0],['303','× 3',0],['400','affiche',0],['000','stop',0]];
+const PC=[['104','lire 4',0],['205','+ [5]',0],['206','+ [6]',0],['400','affiche',0],['000','stop',0],['12','12',1],['2','2',1],['7','7',1]];
+// petite table de codes du panneau droit
+const CODES=[['1','lire'],['2','ajouter la case'],['3','multiplier'],['4','afficher'],['0','stop']];
+
+const cellX=i=>236+(i%2)*108, cellY=i=>170+74*(i>>1);
+
+// case touchée par chaque transfert (0…26) : chargements, lectures, écritures
+const TCELL=[0,1,2,3,4,5, 0,1,5,2, 6, 3, 0,1,2,3, 0,1,2, 0,1,2,3,4,5,6,7];
+const CELL_T=TCELL.map(()=>[]); TCELL.forEach((c,j)=>CELL_T[c].push(j));
+
+// puce de mémoire : mot (petit) + nombre qui le code
+function chip(c,parent,x,y,w,h,word,num,colFill){
+  const g=c.el(parent,'g',{opacity:0});
+  c.el(g,'rect',{x,y,width:w,height:h,rx:6,fill:colFill});
+  const t1=c.el(g,'text',{x:x+w/2,y:y+15,'font-size':16,'text-anchor':'middle',fill:c.col.bg});
+  t1.textContent=word;
+  const t2=c.el(g,'text',{x:x+w/2,y:y+34,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+  t2.textContent=num;
+  return g;
+}
+// puce de carte (sur le support) : le mot seul
+function cardChip(c,parent,x,y,w,h,txt,colFill){
+  const g=c.el(parent,'g',{opacity:0});
+  c.el(g,'rect',{x,y,width:w,height:h,rx:5,fill:colFill});
+  const t1=c.el(g,'text',{x:x+w/2,y:y+16,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+  t1.textContent=txt;
+  return g;
+}
+
+VM.run({
+  title:"L'architecture von Neumann", level:'Niveau 3',
+  base:{load:0, fetch:0, data7:0, rw:0, bottle:0, u:0, formula:0, handles:0},
+  hint:'✋ glisse le programme du support vers la mémoire',
+  formula:'<span><b id="fW">0</b> <span id="fWt">cases écrites</span> = <b id="fA">0</b> <span id="fAt">allers-retours</span></span>',
+  steps:[
+    {caption:'Le programme attend sur le support.'},
+    {caption:'Programme et données dans la même mémoire.', tag:'règle', state:{load:1}, tween:3200, dur:6500},
+    {caption:"L'unité lit puis exécute.", state:{fetch:1}, tween:4000, dur:7000},
+    {caption:"Une donnée s'écrit à la suite.", state:{data7:1}, tween:2200, dur:5500},
+    {caption:'Changer de programme : réécrire les cases.', tag:'exemple', state:{rw:1}, tween:3800, dur:7000},
+    {caption:"Un seul bus : le goulot d'étranglement.", tag:'limite', state:{bottle:1}, tween:1800, dur:6000},
+    {caption:'À toi : charge le programme.', state:{bottle:0, u:0.4, formula:1, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    // couloir support → mémoire (dessiné sous le reste)
+    const V=c.layer('voie');
+    c.el(V,'line',{x1:162,y1:314,x2:228,y2:314,stroke:col.c4,'stroke-width':2,opacity:.4});
+    L.pk1=Array.from({length:18},()=>c.el(V,'rect',{x:-6,y:-6,width:12,height:12,rx:3,fill:col.c1,opacity:0}));
+    // support externe : la carte-programme, 8 cases au plus, toutes dans le cadre
+    const S=c.layer('support');
+    c.el(S,'rect',{x:40,y:140,width:120,height:330,rx:12,fill:col.panel,stroke:col.c4,'stroke-width':3});
+    const st=c.el(S,'text',{x:100,y:166,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.c4});
+    st.textContent='SUPPORT';
+    c.el(S,'rect',{x:54,y:180,width:92,height:216,rx:10,fill:col.bg,stroke:col.c4,'stroke-width':2});
+    L.cA=PA.map((p,i)=>cardChip(c,S,60,186+i*26,80,22,p[1],p[2]?col.c2:col.c1));
+    L.cB=PB.map((p,i)=>cardChip(c,S,60,186+i*26,80,22,p[1],p[2]?col.c2:col.c1));
+    L.cc=c.el(S,'g',{});
+    L.cC=PC.map((p,i)=>cardChip(c,L.cc,60,186+i*26,80,22,p[1],p[2]?col.c2:col.c1));
+    c.drag(L.cc,p=>{ c.stop('u'); c.state.u=c.clamp((p.x-100)/96,0,0.8); });
+    // mémoire centrale : 8 cases, adresses 0…7
+    const M=c.layer('mem');
+    c.el(M,'rect',{x:230,y:120,width:220,height:360,rx:14,fill:col.panel,stroke:col.line,'stroke-width':3});
+    const mt=c.el(M,'text',{x:340,y:150,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    mt.textContent='MÉMOIRE';
+    for(let i=0;i<8;i++){
+      c.el(M,'rect',{x:cellX(i),y:cellY(i),width:100,height:66,rx:8,fill:col.bg,stroke:col.line,'stroke-width':2});
+      const a=c.el(M,'text',{x:cellX(i)+7,y:cellY(i)+17,'font-size':16,fill:col.muted});
+      a.textContent=String(i);
+    }
+    L.aA=PA.map((p,i)=>chip(c,M,cellX(i)+6,cellY(i)+22,88,40,p[2]?'donnée':p[1],p[0],p[2]?col.c2:col.c1));
+    L.c7=chip(c,M,cellX(6)+6,cellY(6)+22,88,40,'donnée','7',col.c2);
+    L.aB=PB.map((p,i)=>chip(c,M,cellX(i)+6,cellY(i)+22,88,40,p[2]?'donnée':p[1],p[0],p[2]?col.c2:col.c1));
+    L.aC=PC.map((p,i)=>chip(c,M,cellX(i)+6,cellY(i)+22,88,40,p[2]?'donnée':p[1],p[0],p[2]?col.c2:col.c1));
+    L.hl=[0,1,2,3,4,5,6,7].map(i=>c.el(M,'rect',{x:cellX(i),y:cellY(i),width:100,height:66,rx:8,fill:'none',stroke:col.c3,'stroke-width':3,opacity:0}));
+    // bus mémoire ↔ unité
+    const B=c.layer('bus');
+    L.lane1=c.el(B,'line',{x1:452,y1:306,x2:526,y2:306,stroke:col.c3,'stroke-width':2,'stroke-linecap':'round',opacity:.45});
+    L.lane2=c.el(B,'line',{x1:452,y1:322,x2:526,y2:322,stroke:col.c3,'stroke-width':2,'stroke-linecap':'round',opacity:.45});
+    const bl=c.el(B,'text',{x:489,y:354,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.c3});
+    bl.textContent='BUS';
+    L.a1=c.arrow(B,col.c3,3.5); L.a2=c.arrow(B,col.c3,3.5);
+    L.pk2=Array.from({length:11},()=>c.el(B,'rect',{x:-6,y:-6,width:12,height:12,rx:3,fill:col.c1,opacity:0}));
+    // paquet « donnée 7 » écrit dans la mémoire (case 6)
+    L.p7=(()=>{const g=c.el(B,'g',{opacity:0});
+      c.el(g,'rect',{x:-14,y:-10,width:28,height:20,rx:6,fill:col.c2});
+      const tx=c.el(g,'text',{x:0,y:6,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+      tx.textContent='7';
+      return g;})();
+    // file d'attente devant la mémoire (goulot d'étranglement)
+    L.queue=[0,1,2].map(k=>c.el(B,'rect',{x:458,y:246+k*22,width:12,height:12,rx:3,fill:col.c3,opacity:0}));
+    L.qt=c.el(B,'text',{x:492,y:240,'font-size':16,'text-anchor':'middle',fill:col.muted,opacity:0});
+    L.qt.textContent='attente';
+    // unité de calcul
+    const U=c.layer('unit');
+    c.el(U,'rect',{x:528,y:150,width:140,height:320,rx:12,fill:col.panel,stroke:col.line,'stroke-width':3});
+    const t1=c.el(U,'text',{x:598,y:178,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    t1.textContent='UNITÉ';
+    const t2=c.el(U,'text',{x:598,y:198,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    t2.textContent='DE CALCUL';
+    L.iw=c.el(U,'text',{x:598,y:236,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.c1,opacity:0});
+    L.tot=c.el(U,'text',{x:598,y:290,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:col.c3,opacity:0});
+    L.tr=[0,1,2].map(j=>c.el(U,'text',{x:598,y:324+j*26,'font-size':16,'text-anchor':'middle',fill:col.muted,opacity:0}));
+    L.res=c.el(U,'text',{x:598,y:430,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:col.c3,opacity:0});
+    L.resL=c.el(U,'text',{x:598,y:456,'font-size':16,'text-anchor':'middle',fill:col.muted,opacity:0});
+    L.resL.textContent='résultat';
+    // panneau droit : la preuve que « tout est nombre »
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:115,width:280,height:381,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const pt=c.el(P,'text',{x:820,y:148,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    pt.textContent='TOUT EST NOMBRE';
+    c.el(P,'rect',{x:706,y:164,width:14,height:14,rx:3,fill:col.c1});
+    const g1=c.el(P,'text',{x:728,y:176,'font-size':16,fill:col.ink}); g1.textContent='instruction';
+    c.el(P,'rect',{x:838,y:164,width:14,height:14,rx:3,fill:col.c2});
+    const g2=c.el(P,'text',{x:860,y:176,'font-size':16,fill:col.ink}); g2.textContent='donnée';
+    CODES.forEach((kv,i)=>{
+      c.el(P,'rect',{x:698,y:196+i*36,width:244,height:30,rx:6,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+      const t=c.el(P,'text',{x:710,y:217+i*36,'font-size':16,fill:col.ink});
+      t.textContent=kv[0]+' = '+kv[1];
+    });
+    const ex=c.el(P,'text',{x:698,y:404,'font-size':16,fill:col.muted}); ex.textContent='exemple :';
+    const e1=c.el(P,'text',{x:698,y:430,'font-size':16,'font-weight':700,fill:col.c1});
+    e1.textContent='« lire 5 » devient 105';
+    const e2=c.el(P,'text',{x:698,y:456,'font-size':16,'font-weight':700,fill:col.c2});
+    e2.textContent='la donnée 12 reste 12';
+    L.cnt=c.el(P,'text',{x:726,y:484,'font-size':20,'font-weight':700,'text-anchor':'end',fill:col.c3,opacity:0});
+    L.cntL=c.el(P,'text',{x:738,y:484,'font-size':16,fill:col.muted,opacity:0});
+    L.cntL.textContent='allers-retours au total';
+    // note d'échelle
+    const nt=c.el(c.layer('note'),'text',{x:44,y:528,'font-size':16,fill:col.muted,opacity:.55});
+    nt.textContent='schéma, pas à l\u2019échelle';
+  },
+  render(c,s,t){
+    const cl=c.clamp, col=c.col;
+    const h2=cl(s.handles*2,0,1);           // le glisser n'agit que sur la dernière étape
+    const W=cl(s.u,0,0.8)*h2;               // 0 → 0.8 : le programme C remplit les 8 cases
+    const T=6*cl(s.load,0,1)+4*cl(s.fetch,0,1)+2*cl(s.data7,0,1)+7*cl(s.rw,0,1)+10*W;
+    const bell=f=>cl(f*6,0,1)*cl((1-f)*6,0,1);
+    // — puces de la mémoire : A, puis la donnée 7, puis B, puis C (jamais deux textes superposés)
+    for(let i=0;i<6;i++){
+      let o=cl(T-i,0,1);
+      if(i<4) o*=1-cl(T-12-i,0,1);
+      c.set(L.aA[i],{opacity:o*(1-cl(10*W-i,0,1))});
+    }
+    c.set(L.c7,{opacity:cl(T-10,0,1)*(1-cl(10*W-6,0,1))});
+    for(let i=0;i<4;i++) c.set(L.aB[i],{opacity:cl(T-12-i,0,1)*(1-cl(10*W-i,0,1))});
+    for(let i=0;i<8;i++) c.set(L.aC[i],{opacity:cl(10*W-i,0,1)});
+    // — la carte du support se vide au fur et à mesure des transferts
+    for(let i=0;i<6;i++) c.set(L.cA[i],{opacity:1-cl(T-i,0,1)});
+    for(let i=0;i<4;i++) c.set(L.cB[i],{opacity:cl((T-12)*8,0,1)*(1-cl(T-12-i,0,1))});
+    c.set(L.cc,{opacity:h2,transform:'translate('+(96*W)+' 0)'});
+    for(let i=0;i<8;i++) c.set(L.cC[i],{opacity:1-cl(10*W-i,0,1)});
+    L.cc.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // — paquets sur le couloir support → mémoire (une case par aller-retour)
+    const pk=(elt,f,colr,x0,y0,x1)=>c.set(elt,{opacity:bell(f),fill:colr,transform:'translate('+(x0+(x1-x0)*f)+' '+y0+')'});
+    for(let k=0;k<6;k++) pk(L.pk1[k],cl(T-k,0,1),k<5?col.c1:col.c2,162,314,228);
+    for(let k=0;k<4;k++) pk(L.pk1[6+k],cl(T-12-k,0,1),col.c1,162,314,228);
+    for(let k=0;k<8;k++) pk(L.pk1[10+k],cl(10*W-k,0,1),k<5?col.c1:col.c2,162,314,228);
+    // — paquets sur le bus mémoire ↔ unité
+    for(let k=0;k<4;k++) pk(L.pk2[k],cl(T-6-k,0,1),k===2?col.c2:col.c1,452,306,526);
+    c.set(L.p7,{opacity:bell(cl(T-10,0,1)),transform:'translate('+(526-74*cl(T-10,0,1))+' 322)'});
+    pk(L.pk2[4],cl(T-11,0,1),col.c1,452,306,526);
+    for(let k=0;k<3;k++) pk(L.pk2[5+k],cl(T-16-k,0,1),col.c1,452,306,526);
+    for(let k=0;k<3;k++){ const p=(t*0.35+k*0.33)%1; // flux continu du goulot
+      c.set(L.pk2[8+k],{opacity:s.bottle,transform:'translate('+(452+74*p)+' '+(306+(k%2)*16)+')'}); }
+    // — flèches et épaisseur du bus
+    const vol=j=>{const f=cl(T-j,0,1);return f>0.02&&f<0.98;};
+    const b1=[6,7,8,9,11,16,17,18].some(vol)||s.bottle>0.5;
+    const b2=vol(10)||s.bottle>0.5;
+    L.a1.set({x:454,y:306},{x:524,y:306},b1?1:0);
+    L.a2.set({x:524,y:322},{x:454,y:322},b2?1:0);
+    c.set(L.lane1,{'stroke-width':2+3*s.bottle});
+    c.set(L.lane2,{'stroke-width':2+3*s.bottle});
+    L.queue.forEach(r=>c.set(r,{opacity:s.bottle}));
+    c.set(L.qt,{opacity:s.bottle});
+    // — encadré de la case en cours de transfert
+    for(let ci=0;ci<8;ci++){
+      let a=0;
+      for(const j of CELL_T[ci]) a=Math.max(a,bell(cl(T-j,0,1)));
+      c.set(L.hl[ci],{opacity:a*0.9});
+    }
+    // — unité : instruction en cours, total, trace, résultat
+    const fade=1-h2;
+    if(T<6){ L.iw.textContent='en attente'; c.set(L.iw,{opacity:0.9,fill:col.muted}); }
+    else{
+      L.iw.textContent=T<8?'lire 5':T<10?'+ [5]':T<12?'× 2':T<17?'affiche':T<18?'lire 9':T<19?'× 3':'affiche';
+      c.set(L.iw,{opacity:(cl(T-6,0,1)*(1-cl(T-12,0,1))+cl(T-17,0,1))*fade,fill:col.c1});
+    }
+    L.tot.textContent='total = '+(T<9?5:T<10?17:T<17?34:T<18?9:27);
+    c.set(L.tot,{opacity:(cl(T-6,0,1)*(1-cl(T-12,0,1))+cl(T-17,0,1))*fade});
+    const TA=['lire 5 → 5','+ [5] → 17','× 2 → 34'], TAo=[7,9,10];
+    const TB=['lire 9 → 9','× 3 → 27'];
+    for(let j=0;j<3;j++){
+      const oA=cl(T-TAo[j],0,1)*(1-cl(T-12,0,1));
+      const oB=j<2?cl(T-17-j,0,1):0;
+      L.tr[j].textContent=oB>oA?TB[j]:TA[j];
+      c.set(L.tr[j],{opacity:Math.max(oA,oB)*fade});
+    }
+    L.res.textContent=T<18?'34':'27';
+    const rO=(cl(T-11,0,1)*(1-cl(T-12,0,1))+cl(T-18,0,1))*fade;
+    c.set(L.res,{opacity:rO});
+    c.set(L.resL,{opacity:rO});
+    // — compteur d'allers-retours : exactement un par transfert animé
+    const nT=Math.floor(T+1e-9);
+    L.cnt.textContent=String(nT);
+    c.set(L.cnt,{opacity:nT>0?1:0});
+    c.set(L.cntL,{opacity:nT>0?1:0});
+    // — formule finale, mise à jour en direct pendant le glisser
+    const fw=Math.floor(10*W+1e-9);
+    document.getElementById('fW').textContent=String(fw);
+    document.getElementById('fWt').textContent=fw>1?'cases écrites':'case écrite';
+    const fa=document.getElementById('fA');
+    fa.textContent=String(fw);
+    document.getElementById('fAt').textContent=fw>1?'allers-retours':'aller-retour';
+    fa.style.color=fw>=8?col.good:col.c3;
+  },
+});
+</script></body></html>

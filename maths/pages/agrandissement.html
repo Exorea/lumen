@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Agrandissement : aires et volumes</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Agrandissement : aires et volumes (3e).
+   Carré unité agrandi par k (k² carrés unités dessinés), cube en perspective cavalière
+   agrandi par k (k³ petits cubes), formule longueurs ×k / aires ×k² / volumes ×k³.
+   Dernière étape : curseur k entier de 1 à 4 avec recomptage en direct. */
+const U=48;                 // côté du carré unité, en px
+const SQ={x:70,y:420};      // coin bas-gauche du carré (centre de l'agrandissement)
+const CB={x:350,y:460};     // coin avant-bas-gauche du cube
+const TR0=710, TR1=930;     // piste du curseur k (panneau droit)
+const E={};
+
+VM.run({
+  title:'Agrandissement : aires et volumes', level:'3e', hint:'✋ glisse le curseur k',
+  formula:`<span style="color:var(--muted)">rapport</span>
+    <span id="fk" style="color:var(--accent);font-weight:700">k = 1</span>
+    <span class="eq">⟹</span>
+    <span style="color:var(--c1)">longueurs × k = <b id="vL">1</b></span>
+    <span class="eq">·</span>
+    <span style="color:var(--c2)">aires × k² = <b id="vA">1</b></span>
+    <span class="eq">·</span>
+    <span style="color:var(--c3)">volumes × k³ = <b id="vV">1</b></span>`,
+  base:{k:1, intro:0, hlL:0, countA:0, countV:0, hlAire:0, hlVol:0, formula:0, handles:0},
+  steps:[
+    {caption:'Carré unité et cube unité.',            state:{intro:1}, dur:4600},
+    {caption:'Agrandissement de rapport k = 2.',      state:{k:2, hlL:1, countA:1, countV:1}, dur:5600},
+    {caption:'Puis k = 3.',                           state:{k:3}, dur:5600},
+    {caption:"L'aire est multipliée par k².",         state:{hlAire:1, formula:1}, dur:5600},
+    {caption:'Le volume est multiplié par k³.',       state:{hlVol:1}, dur:5600},
+    {caption:'À toi de choisir k.',                   state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig');
+    // ---------- carré ----------
+    const gSq=E.gSq=el(fig,'g');
+    E.sqTitle=el(gSq,'text',{x:SQ.x,y:80,fill:col.c2,'font-size':20,'font-weight':600});
+    E.sqTitle.textContent='Carré';
+    E.sqCells=[];
+    for(let n=0;n<16;n++) E.sqCells.push(el(gSq,'rect',{fill:col.c2,stroke:col.c2,'stroke-width':1}));
+    E.sqOutline=el(gSq,'rect',{fill:col.c2,stroke:col.c1,'stroke-width':3,'stroke-linejoin':'round'});
+    E.sqSide=el(gSq,'text',{fill:col.c1,'font-size':19,'font-weight':600,'text-anchor':'middle'});
+    E.sqCount=el(gSq,'text',{x:SQ.x,y:SQ.y+58,fill:col.c2,'font-size':22,'font-weight':700});
+    // ---------- cube (perspective cavalière : profondeur 0,45 à 45°) ----------
+    const gCu=E.gCu=el(fig,'g');
+    E.cubeTitle=el(gCu,'text',{x:CB.x,y:80,fill:col.c3,'font-size':20,'font-weight':600});
+    E.cubeTitle.textContent='Cube';
+    E.bigFaces=[el(gCu,'polygon',{fill:col.c3}),el(gCu,'polygon',{fill:col.c3}),el(gCu,'polygon',{fill:col.c3})];
+    E.cubes=[];
+    for(let n=0;n<64;n++){
+      const g=el(gCu,'g');
+      const f=[el(g,'polygon',{fill:col.c3}),el(g,'polygon',{fill:col.c3}),el(g,'polygon',{fill:col.c3})];
+      const e=el(g,'path',{fill:'none',stroke:col.c3,'stroke-width':1});
+      E.cubes.push({g,f,e});
+    }
+    E.bigEdges=el(gCu,'path',{fill:'none',stroke:col.c3,'stroke-width':2.2,'stroke-linejoin':'round'});
+    E.hidEdges=el(gCu,'path',{fill:'none',stroke:col.c3,'stroke-width':1.6,'stroke-dasharray':'5 6'});
+    E.cubeEdge=el(gCu,'text',{x:CB.x,y:CB.y+30,fill:col.c1,'font-size':19,'font-weight':600});
+    E.cubeCount=el(gCu,'text',{x:CB.x,y:CB.y+60,fill:col.c3,'font-size':22,'font-weight':700});
+    // ---------- panneau droit ----------
+    const pan=E.pan=el(layer('panel'),'g');
+    el(pan,'rect',{x:690,y:70,width:260,height:410,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const lab=el(pan,'text',{x:710,y:104,fill:col.muted,'font-size':15}); lab.textContent='rapport k';
+    E.pkVal=el(pan,'text',{x:710,y:148,fill:col.acc,'font-size':38,'font-weight':700});
+    el(pan,'line',{x1:710,y1:170,x2:930,y2:170,stroke:col.line,'stroke-width':1.5});
+    E.rows=[['Longueur',col.c1,210],['Aire',col.c2,272],['Volume',col.c3,334]].map(([txt,cc,y])=>{
+      const g=el(pan,'g');
+      const hl=el(g,'rect',{x:700,y:y-27,width:240,height:38,rx:10,fill:cc});
+      const lt=el(g,'text',{x:714,y:y,fill:cc,'font-size':19,'font-weight':600}); lt.textContent=txt;
+      const vt=el(g,'text',{x:928,y:y,fill:cc,'font-size':24,'font-weight':700,'text-anchor':'end'});
+      return {hl,vt};
+    });
+    // curseur k (1 à 4, entier)
+    const sl=E.slider=el(pan,'g');
+    el(sl,'line',{x1:TR0,y1:425,x2:TR1,y2:425,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.prog=el(sl,'line',{x1:TR0,y1:425,x2:TR0,y2:425,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    for(let k=1;k<=4;k++){
+      const x=TR0+(k-1)*(TR1-TR0)/3;
+      el(sl,'circle',{cx:x,cy:425,r:3.5,fill:col.muted});
+      const tx=el(sl,'text',{x:x,y:454,fill:col.muted,'font-size':13,'text-anchor':'middle'}); tx.textContent=k;
+    }
+    E.knobHalo=el(sl,'circle',{cy:425,r:20,fill:col.acc});
+    E.knob=el(sl,'circle',{cy:425,r:12,fill:col.acc,stroke:col.bg,'stroke-width':2.5});
+    c.drag(E.knobHalo,
+      p=>{ c.state.k=c.clamp(Math.round(1+3*(p.x-TR0)/(TR1-TR0)),1,4); },
+      ()=>{ c.stop('k'); });
+  },
+  render(c,s,t){
+    const {set,clamp,smooth}=c;
+    const k=s.k, K=Math.round(k), k2=K*K, k3=k2*K, intro=s.intro;
+    const sp=k*U;
+    const R=v=>Math.round(v*10)/10;
+    const pts=(...ps)=>ps.map(p=>R(p.x)+','+R(p.y)).join(' ');
+    // ---------- carré : k² carrés unités ----------
+    set(E.gSq,{opacity:intro});
+    for(let n=0;n<16;n++){
+      const i=n%4, j=(n/4)|0, m=Math.max(i,j), ap=smooth(m,m+1,k), r=E.sqCells[n];
+      if(i<k && j<k && ap>0.01){
+        set(r,{opacity:1, x:SQ.x+i*U, y:SQ.y-Math.min((j+1)*U,sp),
+          width:Math.min(U,sp-i*U), height:Math.min(U,sp-j*U),
+          'fill-opacity':ap*(0.13+0.22*s.hlAire), 'stroke-opacity':ap*(0.45+0.35*s.hlAire)});
+      } else set(r,{opacity:0});
+    }
+    set(E.sqOutline,{x:SQ.x,y:SQ.y-sp,width:sp,height:sp,opacity:intro,'fill-opacity':0.06*s.hlAire});
+    set(E.sqSide,{x:SQ.x+sp/2,y:SQ.y+28,opacity:intro});
+    E.sqSide.textContent='côté = '+K;
+    set(E.sqCount,{opacity:intro*s.countA});
+    E.sqCount.textContent='k² = '+k2+' carré'+(k2>1?'s':'');
+    // ---------- cube : k³ petits cubes ----------
+    set(E.gCu,{opacity:intro});
+    const P=(i,j,l)=>({x:CB.x+U*(i+0.45*l), y:CB.y-U*(j+0.45*l)});
+    const A=P(0,0,0),B=P(k,0,0),D=P(0,k,0),C=P(k,k,0),A2=P(0,0,k),B2=P(k,0,k),C2=P(k,k,k),D2=P(0,k,k);
+    set(E.bigFaces[0],{points:pts(A,B,C,D),'fill-opacity':0.16+0.20*s.hlVol});
+    set(E.bigFaces[1],{points:pts(D,C,C2,D2),'fill-opacity':0.09+0.12*s.hlVol});
+    set(E.bigFaces[2],{points:pts(B,C,C2,B2),'fill-opacity':0.12+0.16*s.hlVol});
+    set(E.bigEdges,{opacity:0.95, d:
+      'M'+R(A.x)+' '+R(A.y)+'L'+R(B.x)+' '+R(B.y)+'L'+R(C.x)+' '+R(C.y)+'L'+R(D.x)+' '+R(D.y)+'Z'
+      +'M'+R(D.x)+' '+R(D.y)+'L'+R(D2.x)+' '+R(D2.y)
+      +'M'+R(C.x)+' '+R(C.y)+'L'+R(C2.x)+' '+R(C2.y)
+      +'M'+R(B.x)+' '+R(B.y)+'L'+R(B2.x)+' '+R(B2.y)
+      +'M'+R(B2.x)+' '+R(B2.y)+'L'+R(C2.x)+' '+R(C2.y)+'L'+R(D2.x)+' '+R(D2.y)});
+    set(E.hidEdges,{opacity:0.4, d:
+      'M'+R(A.x)+' '+R(A.y)+'L'+R(A2.x)+' '+R(A2.y)
+      +'M'+R(A2.x)+' '+R(A2.y)+'L'+R(B2.x)+' '+R(B2.y)
+      +'M'+R(A2.x)+' '+R(A2.y)+'L'+R(D2.x)+' '+R(D2.y)});
+    for(let n=0;n<64;n++){
+      const l=(n/16)|0, j=((n%16)/4)|0, i=n%4, m=Math.max(i,j,l), ap=smooth(m,m+1,k), cu=E.cubes[n];
+      if(m<k && ap>0.01){
+        const p0=P(i,j,l),p1=P(i+1,j,l),p2=P(i,j+1,l),p3=P(i+1,j+1,l),
+              p4=P(i,j,l+1),p5=P(i+1,j,l+1),p6=P(i,j+1,l+1),p7=P(i+1,j+1,l+1);
+        set(cu.g,{opacity:ap});
+        set(cu.f[0],{points:pts(p0,p1,p3,p2),'fill-opacity':0.20+0.25*s.hlVol});
+        set(cu.f[1],{points:pts(p2,p3,p7,p6),'fill-opacity':0.10+0.12*s.hlVol});
+        set(cu.f[2],{points:pts(p1,p3,p7,p5),'fill-opacity':0.13+0.16*s.hlVol});
+        set(cu.e,{'stroke-opacity':0.5+0.3*s.hlVol, d:
+          'M'+R(p0.x)+' '+R(p0.y)+'L'+R(p1.x)+' '+R(p1.y)+'L'+R(p3.x)+' '+R(p3.y)+'L'+R(p2.x)+' '+R(p2.y)+'Z'
+          +'M'+R(p4.x)+' '+R(p4.y)+'L'+R(p5.x)+' '+R(p5.y)+'L'+R(p7.x)+' '+R(p7.y)+'L'+R(p6.x)+' '+R(p6.y)+'Z'
+          +'M'+R(p0.x)+' '+R(p0.y)+'L'+R(p4.x)+' '+R(p4.y)
+          +'M'+R(p1.x)+' '+R(p1.y)+'L'+R(p5.x)+' '+R(p5.y)
+          +'M'+R(p3.x)+' '+R(p3.y)+'L'+R(p7.x)+' '+R(p7.y)
+          +'M'+R(p2.x)+' '+R(p2.y)+'L'+R(p6.x)+' '+R(p6.y)});
+      } else set(cu.g,{opacity:0});
+    }
+    set(E.cubeEdge,{opacity:intro});
+    E.cubeEdge.textContent='arête = '+K;
+    set(E.cubeCount,{opacity:intro*s.countV});
+    E.cubeCount.textContent='k³ = '+k3+' cube'+(k3>1?'s':'');
+    // ---------- panneau ----------
+    set(E.pan,{opacity:intro});
+    E.pkVal.textContent='k = '+K;
+    const hlv=[s.hlL,s.hlAire,s.hlVol], vv=['× '+K,'× '+k2,'× '+k3];
+    E.rows.forEach((r,i)=>{ set(r.hl,{opacity:hlv[i]*0.16}); r.vt.textContent=vv[i]; });
+    set(E.slider,{opacity:s.handles});
+    const kx=TR0+(clamp(k,1,4)-1)*(TR1-TR0)/3;
+    set(E.prog,{x2:kx});
+    set(E.knob,{cx:kx});
+    set(E.knobHalo,{cx:kx,'fill-opacity':s.handles*(0.18+0.1*Math.sin(t*3))});
+    E.knobHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // ---------- formule (valeurs en direct) ----------
+    const tx=(id,v)=>{const e=document.getElementById(id); if(e) e.textContent=v;};
+    tx('fk','k = '+K); tx('vL',''+K); tx('vA',''+k2); tx('vV',''+k3);
+  }
+});
+</script>
+</body>
+</html>

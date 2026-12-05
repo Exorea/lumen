@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device, initial-scale=1">
+<title>Lumen Informatique · La recherche dichotomique</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Recherche dichotomique : un dictionnaire de 128 pages vu de la tranche (plage c2,
+   milieu c1, cible c3, tours c4). Contre-exemple : 8 pages mélangées, la recherche
+   binaire lit 45 puis 65 puis 122 et finit plage vide. Tout est recalculé à chaque
+   image depuis (tour, target, uns, uq) via trace128 / traceU : avant, arrière et
+   sauts directs donnent une figure juste. uq = tours défilés du contre-exemple,
+   tween d'état (0→3) : la capture figée montre bien l'état final. */
+const PX=170, PW=260, PR=PX+PW, YTOP=60, YB=480, HP=(YB-YTOP)/128;
+const pageC=p=>YB-(p-.5)*HP, pageT=p=>YB-p*HP, pageB=p=>YB-(p-1)*HP;
+/* Pile non triée (contre-exemple) : 8 pages, valeurs du bas (position 1) vers le haut.
+   Milieu de [1;8] = position 4, valeur 45 < 100 : on garde le dessus,
+   la page 100 (position 2) est éliminée dès le premier tour. */
+const UVAL=[30,100,7,45,12,65,122,88], UN=UVAL.length;
+const UX=150, UW=320, UH=48, UPIT=54, UBOT=500;
+const uy=p=>UBOT-p*UPIT, uyc=p=>uy(p)+UH/2;
+
+function trace128(T){
+  let lo=1, hi=128; const mids=[], ranges=[[lo,hi]]; let found=false, lastRead=0;
+  while(lo<hi){
+    const m=(lo+hi)>>1; mids.push(m); lastRead=m;
+    if(m===T){ found=true; ranges.push([m,m]); break; }
+    if(m<T) lo=m+1; else hi=m-1;
+    ranges.push([lo,hi]);
+  }
+  if(!found && lo===hi){ lastRead=lo; found=(lo===T); }
+  return {mids, ranges, n:mids.length, found, lastRead};
+}
+function traceU(T){
+  let lo=1, hi=UN; const mids=[], ranges=[[lo,hi]]; let found=false, lastRead=0;
+  while(lo<hi){
+    const m=(lo+hi)>>1, v=UVAL[m-1]; mids.push(m); lastRead=v;
+    if(v===T){ found=true; ranges.push([m,m]); break; }
+    if(v<T) lo=m+1; else hi=m-1;
+    ranges.push([lo,hi]);
+  }
+  if(!found && lo===hi){ lastRead=UVAL[lo-1]; found=(lastRead===T); if(found) mids.push(lo); }
+  return {mids, ranges, n:mids.length, found, lastRead};
+}
+let NOW=0, lastStep=-1;
+
+VM.run({
+  title:'La recherche dichotomique',
+  level:'Niveau 4',
+  base:{tour:0, target:100, uns:0, uq:0, rule:0, formula:0, handles:0, uT:-1},
+  hint:'✋ clique ou glisse sur la pile',
+  formula:'<span>2<sup>7</sup> = 128 → au plus 7 tours</span><span id="fval"></span>',
+  steps:[
+    {caption:'128 pages, cible : page 100.', dur:4400},
+    {caption:'Tour 1 : milieu 64, reste 65–128.', state:{tour:1}, tween:1400, dur:5000},
+    {caption:'Tour 2 : milieu 96, reste 97–128.', state:{tour:2}, tween:1400, dur:5000},
+    {caption:'Tours 3 et 4 : milieux 112, 104.', state:{tour:4}, tween:2600, dur:6200},
+    {caption:'Tour 5 : page 100 trouvée !', tag:'exemple', state:{tour:5}, tween:1500, dur:5600},
+    {caption:'Chaque tour élimine la moitié.', tag:'règle', state:{rule:1, formula:1}, dur:5600},
+    {caption:'Pile non triée : la méthode échoue.', tag:'contre-exemple', state:{uns:1, uq:3}, tween:3600, dur:7800},
+    {caption:'À toi : clique une page cible.', state:{uns:0, uq:0, tour:3, rule:0, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('pile');
+    // --- pile triée : 128 pages vues de la tranche, page 1 en bas ---
+    const gS=this.gS=c.el(F,'g');
+    c.el(gS,'rect',{x:PX, y:YTOP, width:PW, height:YB-YTOP, rx:4, fill:c.col.panel, stroke:c.col.line, 'stroke-width':2});
+    for(let i=1;i<32;i++){
+      const y=YTOP+i*(YB-YTOP)/32;
+      c.el(gS,'line',{x1:PX, y1:y, x2:PR, y2:y, stroke:c.col.line, 'stroke-width':1, opacity:.45});
+    }
+    this.disT=c.el(gS,'rect',{x:PX, y:YTOP, width:PW, height:0, fill:c.col.line, opacity:.4});
+    this.disB=c.el(gS,'rect',{x:PX, width:PW, height:0, fill:c.col.line, opacity:.4});
+    this.band=c.el(gS,'rect',{x:PX, width:PW, fill:c.col.c2, opacity:.85, rx:1.5});
+    this.midS=c.el(gS,'rect',{x:PX, width:PW, height:HP, fill:c.col.c1, opacity:0});
+    this.tgtS=c.el(gS,'rect',{x:PX, width:PW, height:HP, fill:c.col.c3, opacity:.95});
+    this.midL=c.el(gS,'line',{x1:PX, x2:PR+6, stroke:c.col.c1, 'stroke-width':3, opacity:0});
+    this.midT=c.el(gS,'text',{x:PR+14, 'font-size':19, 'font-weight':700, fill:c.col.c1, opacity:0});
+    this.cur=c.el(gS,'path',{fill:c.col.c3});
+    this.curT=c.el(gS,'text',{x:118, 'font-size':17, 'font-weight':700, 'text-anchor':'middle', fill:c.col.c3});
+    this.fnd=c.el(gS,'rect',{x:PX-8, width:PW+16, fill:'none', stroke:c.col.c3, 'stroke-width':3, rx:4, opacity:0});
+    this.fndT=c.el(gS,'text',{x:PR+14, 'font-size':20, 'font-weight':700, fill:c.col.c3, opacity:0});
+    this.tSort=c.el(gS,'text',{x:300, y:54, 'font-size':16, 'text-anchor':'middle', fill:c.col.muted});
+    this.tSort.textContent='pages rangées';
+    this.refs=[];
+    [['128', 128], ['1', 1]].forEach(([s0, p])=>{
+      const e=c.el(gS,'text',{x:PX-24, y:pageC(p)+6, 'font-size':16, 'text-anchor':'end', fill:c.col.muted});
+      e.textContent=s0;
+      this.refs.push(e);
+    });
+    // --- pile mélangée : 8 grandes pages (contre-exemple) ---
+    const U=this.gU=c.el(F,'g',{opacity:0});
+    this.uTitle=c.el(U,'text',{x:310, y:48, 'font-size':16, 'text-anchor':'middle', fill:c.col.muted});
+    this.uTitle.textContent='pages mélangées';
+    this.uHdr=c.el(U,'text',{x:UX-16, y:58, 'font-size':16, 'text-anchor':'end', fill:c.col.muted});
+    this.uHdr.textContent='position';
+    this.uB=[];
+    for(let p=1; p<=UN; p++){
+      const bg=c.el(U,'g');
+      const r=c.el(bg,'rect',{x:UX, y:uy(p), width:UW, height:UH, rx:6,
+        fill:c.col.panel, stroke:c.col.line, 'stroke-width':2});
+      const vt=c.el(bg,'text',{x:UX+UW/2, y:uyc(p)+10, 'font-size':28, 'font-weight':700,
+        'text-anchor':'middle', fill:c.col.ink});
+      vt.textContent=UVAL[p-1];
+      const ov=c.el(bg,'rect',{x:UX, y:uy(p), width:UW, height:UH, rx:6, fill:c.col.c1, opacity:0});
+      this.uB.push({g:bg, r, ov});
+      const pp=c.el(U,'text',{x:UX-16, y:uyc(p)+6, 'font-size':16, 'text-anchor':'end',
+        fill:c.col.muted, opacity:.85});
+      pp.textContent=p;
+    }
+    this.uCib=c.el(U,'text',{x:UX+UW+18, y:88, 'font-size':17, 'font-weight':700, fill:c.col.c3});
+    this.uMid=c.el(U,'text',{x:UX+UW+18, 'font-size':19, 'font-weight':700, fill:c.col.c1, opacity:0});
+    this.uCirc=c.el(U,'rect',{x:UX-10, y:uy(2)-6, width:UW+20, height:UH+12, rx:10,
+      fill:'none', stroke:c.col.acc, 'stroke-width':3, opacity:0});
+    this.uElle=c.el(U,'text',{x:UX+UW+18, 'font-size':17, 'font-weight':700, fill:c.col.acc, opacity:0});
+    this.uVerdict=c.el(U,'text',{x:UX+UW+18, y:250, 'font-size':30, 'font-weight':700, fill:c.col.acc, opacity:0});
+    // pile interactive (dernière étape)
+    this.hit=c.el(c.layer('hit'), 'rect',
+      {x:PX, y:YTOP, width:PW, height:YB-YTOP, fill:'#000', 'fill-opacity':0, 'pointer-events':'none'});
+    const pick=(p)=>{
+      if(c.state.handles<.5) return;
+      const T=pickTarget(p, c);
+      if(T!==Math.round(c.state.target)){
+        c.stop('target','uT');
+        c.state.target=T;
+        // nouveau déroulé si aucun rejeu en cours ; sinon il continue en direct
+        if(c.state.uT<0 || NOW-c.state.uT>3.4) c.state.uT=NOW;
+      }
+    };
+    c.drag(this.hit, pick, pick);
+    // panneau des valeurs
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680, y:60, width:280, height:420, rx:16, fill:c.col.panel, stroke:c.col.line, 'stroke-width':2});
+    const lab=(y, txt)=>{const e=c.el(P,'text',{x:704, y, 'font-size':17, fill:c.col.muted}); e.textContent=txt; return e;};
+    this.lLo=lab(112, 'début');
+    this.vLo=c.el(P,'text',{x:936, y:112, 'font-size':24, 'font-weight':700, 'text-anchor':'end', fill:c.col.c2});
+    this.lHi=lab(158, 'fin');
+    this.vHi=c.el(P,'text',{x:936, y:158, 'font-size':24, 'font-weight':700, 'text-anchor':'end', fill:c.col.c2});
+    this.lMid=lab(204, 'milieu testé');
+    this.vMid=c.el(P,'text',{x:936, y:204, 'font-size':24, 'font-weight':700, 'text-anchor':'end', fill:c.col.c1});
+    this.lRead=lab(250, 'page lue');
+    this.vRead=c.el(P,'text',{x:936, y:250, 'font-size':24, 'font-weight':700, 'text-anchor':'end', fill:c.col.c1});
+    c.el(P,'line',{x1:704, y1:282, x2:936, y2:282, stroke:c.col.line, 'stroke-width':1.5});
+    lab(314, 'candidats');
+    this.vCand=c.el(P,'text',{x:936, y:314, 'font-size':20, 'font-weight':700, 'text-anchor':'end', fill:c.col.c2});
+    c.el(P,'rect',{x:704, y:328, width:232, height:22, rx:5, fill:'none', stroke:c.col.line, 'stroke-width':1.5});
+    this.bar=c.el(P,'rect',{x:704, y:328, height:22, rx:5, fill:c.col.c2, opacity:.85});
+    this.ticks=[];
+    for(let j=1; j<=7; j++){
+      const x=704+232/Math.pow(2, j);
+      this.ticks.push(c.el(P,'line',{x1:x, y1:324, x2:x, y2:354, stroke:c.col.line, 'stroke-width':1, opacity:.8}));
+    }
+    lab(394, 'tours');
+    this.vTours=c.el(P,'text',{x:936, y:452, 'font-size':58, 'font-weight':700, 'text-anchor': 'end', fill:c.col.c4});
+    document.getElementById('fval').style.color=c.col.c4;
+  },
+  render(c, s, t){
+    NOW=t;
+    const st=c.step();
+    if(st!==lastStep){ lastStep=st; c.stop('uT'); c.state.uT=-1; }
+    const unsM=s.uns>.5;
+    const T=c.clamp(Math.round(s.target), 1, 128);
+    const tr=unsM?traceU(T):trace128(T);
+    const n=tr.n;
+    // progression des tours : uq (tween d'état) pour le contre-exemple ; rejeu
+    // horodaté seulement après un clic à la dernière étape ; sinon s.tour figé
+    let E;
+    if(unsM && st===6) E=c.clamp(s.uq, 0, n);
+    else if(st===7 && c.state.uT>=0) E=c.clamp((t-c.state.uT)/3.4, 0, 1)*n;
+    else E=c.clamp(s.tour, 0, n);
+    const k=Math.min(Math.floor(E+1e-9), n);
+    const f=k>=n?1:E-k;
+    const g=c.smooth(.18, .45, f);
+    let loE, hiE;
+    if(k>=n){
+      loE=tr.ranges[n][0]; hiE=tr.ranges[n][1];
+    }else{
+      loE=c.lerp(tr.ranges[k][0], tr.ranges[k+1][0], g);
+      hiE=c.lerp(tr.ranges[k][1], tr.ranges[k+1][1], g);
+    }
+    const ok=hiE>=loE-1e-9;
+    const u=c.smooth(.3, .7, s.uns);
+    c.set(this.gS, {opacity:1-u});
+    c.set(this.gU, {opacity:u});
+    // milieu testé (commun aux deux vues)
+    const mid=k<n?tr.mids[k]:0;
+    const mOp=k<n?c.smooth(.05, .18, f)*(1-c.smooth(.28, .48, f)):0;
+    // --- pile triée : moitiés éliminées, plage courante, cible, trouvée ---
+    c.set(this.disT, {height:Math.max((ok?128-hiE:128)*HP, 0)});
+    c.set(this.disB, {y:pageB(loE), height:Math.max((loE-1)*HP, 0)});
+    c.set(this.band, {y:pageT(hiE), height:ok?(hiE-loE+1)*HP:0});
+    c.set(this.midS, {y:pageT(mid), opacity:mOp});
+    c.set(this.midL, {y1:pageC(mid), y2:pageC(mid), opacity:mOp});
+    this.midT.textContent='milieu '+mid;
+    c.set(this.midT, {y:pageC(mid)+6, opacity:mOp});
+    c.set(this.cur, {d:'M'+PX+' '+pageC(T)+' L'+(PX-12)+' '+(pageC(T)-8)+' L'+(PX-12)+' '+(pageC(T)+8)+' Z'});
+    this.curT.textContent='cible '+T;
+    c.set(this.curT, {y:pageC(T)<110?pageC(T)+30:pageC(T)-16});
+    c.set(this.tgtS, {y:pageT(T)});
+    const fA=tr.found?c.smooth(n-.55, n-.15, E):0;
+    c.set(this.fnd, {y:pageT(T)-5, height:HP+10, opacity:fA*(.85+.15*Math.sin(t*4))});
+    this.fndT.textContent='trouvée !';
+    c.set(this.fndT, {y:pageC(T)+7, opacity:fA});
+    // --- pile mélangée : 8 grandes pages, éliminations et verdict ---
+    const tp=UVAL.indexOf(T)+1;
+    this.uCib.textContent='cible : '+T;
+    this.uB.forEach((b, i)=>{
+      const p=i+1;
+      const opc=c.clamp(Math.min(p-(loE-1), hiE+1-p), 0, 1);
+      c.set(b.g, {opacity:.2+.8*opc});
+      b.r.setAttribute('stroke', p===tp?c.col.c3:c.col.line);
+      b.r.setAttribute('stroke-width', p===tp?3:2);
+      c.set(b.ov, {opacity:p===mid?mOp:0});
+    });
+    this.uMid.textContent='position '+mid;
+    c.set(this.uMid, {y:uyc(Math.max(mid, 1))+6, opacity:mOp});
+    const aA=(!tr.found && unsM)?c.smooth(n-.6, n-.15, E):0;
+    const tvA=(tr.found && unsM)?c.smooth(n-.55, n-.15, E):0;
+    if(tp>0){
+      c.set(this.uCirc, {x:UX-10, y:uy(tp)-6, width:UW+20, height:UH+12, opacity:aA});
+      this.uElle.textContent='elle était là !';
+      this.uElle.setAttribute('y', uyc(tp)+6);
+      c.set(this.uElle, {opacity:aA});
+    }else{
+      c.set(this.uCirc, {opacity:0});
+      c.set(this.uElle, {opacity:0});
+    }
+    this.uVerdict.textContent=tr.found?'trouvée !':'absente !';
+    c.set(this.uVerdict, {fill:tr.found?c.col.c3:c.col.acc, opacity:Math.max(aA, tvA)});
+    // --- panneau des valeurs ---
+    const kP=k>=n?n:(f>.12?k+1:k);
+    const R=tr.ranges[kP], hasM=kP>=1, m=hasM?tr.mids[kP-1]:0;
+    this.lLo.textContent=unsM?'début (position)':'début';
+    this.lHi.textContent=unsM?'fin (position)':'fin';
+    this.lMid.textContent=unsM?'milieu (position)':'milieu testé';
+    this.vLo.textContent=R[0];
+    this.vHi.textContent=R[1];
+    this.vMid.textContent=hasM?m:'—';
+    this.vRead.textContent=hasM?(kP>=n?tr.lastRead:(unsM?UVAL[m-1]:m)):'—';
+    c.set(this.lRead, {opacity:u});
+    c.set(this.vRead, {opacity:u});
+    const cand=R[1]>=R[0]?R[1]-R[0]+1:0;
+    this.vCand.textContent=cand+'\u00A0page'+(cand>1?'s':'');
+    c.set(this.bar, {width:Math.max(232*cand/(unsM?UN:128), 2)});
+    const d=(t/.9)%7;
+    this.ticks.forEach((e, j)=>{
+      const env=s.rule*(1-u)*Math.max(0, 1-Math.abs(d-(j+1)));
+      c.set(e, {stroke:env>.05?c.col.c1:c.col.line, 'stroke-width':env>.05?2.5:1, opacity:.6+.6*env});
+    });
+    this.vTours.textContent=kP;
+    document.getElementById('fval').textContent=tr.found
+      ? '— ici : '+kP+' tour'+(kP>1?'s':'')
+      : '— échec : page absente';
+    // pile interactive seulement à la dernière étape
+    c.set(this.hit, {'pointer-events':s.handles>.5?'all':'none'});
+    this.hit.style.cursor=s.handles>.5?'pointer':'default';
+  }
+});
+function pickTarget(p, c){
+  return c.clamp(Math.round((YB-p.y)/HP+.5), 1, 128);
+}
+</script>
+</body></html>

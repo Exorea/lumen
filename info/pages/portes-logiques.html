@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les portes logiques</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Trois guichets (ET, OU, NON) ; billes 0/1 ; assemblage en OU-exclusif ; brouillard de portes ;
+   étape interactive : cliquer A et B recalcule sorties intermédiaires et finales. */
+const DX=340, DY=270, DK=1.15;          // guichet en démonstration
+const AK=0.8;                            // échelle des guichets dans le circuit
+const GB={x:320,y:160}, G1={x:320,y:400}, GN={x:470,y:400}, GF={x:560,y:260};
+const PER=2.6;                           // période des billes (s)
+const SEQ=[[1,0],[1,1],[0,1],[0,0]];     // cycle des entrées à l'étape exemple
+const WIRES=[
+ {p:[[130,128],[272,144]],                    ph:0},   // A → OU
+ {p:[[130,136],[156,136],[156,384],[272,384]],ph:.5},  // A → ET
+ {p:[[130,404],[156,404],[156,176],[272,176]],ph:.25}, // B → OU
+ {p:[[130,416],[272,416]],                    ph:.75}, // B → ET
+ {p:[[368,160],[440,160],[440,244],[512,244]],ph:.4},  // OU → ET final
+ {p:[[368,400],[422,400]],                    ph:.34}, // ET → NON
+ {p:[[518,400],[545,400],[545,276],[512,276]],ph:.5},  // NON → ET final
+ {p:[[608,260],[622,260]],                    ph:.62}, // sortie
+];
+const DWA=[[110,160],[190,160],[190,247],[271,247]];   // couloir du haut (démo ET / OU)
+const DWB=[[110,380],[190,380],[190,293],[271,293]];   // couloir du bas
+const DWM=[[110,270],[271,270]];                       // couloir unique (démo NON)
+const DWO=[[409,270],[606,270]];                       // sortie de démonstration
+
+function polyPt(p,u){
+  const seg=[]; let tot=0;
+  for(let i=1;i<p.length;i++){ const d=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]); seg.push(d); tot+=d; }
+  let target=Math.min(Math.max(u,0),1)*tot;
+  for(let i=0;i<seg.length;i++){
+    if(target<=seg[i]||i===seg.length-1){ const f=seg[i]>0?target/seg[i]:0;
+      return [p[i][0]+(p[i+1][0]-p[i][0])*f, p[i][1]+(p[i+1][1]-p[i][1])*f]; }
+    target-=seg[i];
+  }
+  return [p[0][0],p[0][1]];
+}
+function mkBall(c,L){ const g=c.el(L,'g',{opacity:0});
+  const circ=c.el(g,'circle',{r:14,'stroke-width':3});
+  const tx=c.el(g,'text',{'text-anchor':'middle','font-weight':700,y:7});
+  return {g,c:circ,t:tx};
+}
+function mkGate(c,L,label,color,nIn){ const g=c.el(L,'g',{opacity:0});
+  const halo=c.el(g,'rect',{x:-68,y:-48,width:136,height:96,rx:18,fill:'none',stroke:color,'stroke-width':3,opacity:0});
+  c.el(g,'rect',{x:-60,y:-40,width:120,height:80,rx:14,fill:c.col.panel,stroke:color,'stroke-width':4});
+  const t=c.el(g,'text',{x:0,y:9,'text-anchor':'middle','font-size':26,'font-weight':700,fill:color}); t.textContent=label;
+  (nIn===2?[-20,20]:[0]).forEach(dy=>c.el(g,'circle',{cx:-60,cy:dy,r:4.5,fill:color}));
+  c.el(g,'circle',{cx:60,cy:0,r:4.5,fill:color});
+  return {g,halo};
+}
+function mkTable(c,L,cx,y0,w,name,color,rows,twoIn,dy,fs,lineTxt){
+  const col=c.col, g=c.el(L,'g',{opacity:0});
+  const lab=c.el(g,'text',{x:cx,y:y0,'text-anchor':'middle','font-size':22,'font-weight':700,fill:color}); lab.textContent=name;
+  const heads=twoIn?['A','B','S']:['x','S'], cw=w/heads.length;
+  heads.forEach((h,i)=>{ const e=c.el(g,'text',{x:cx+(i-(heads.length-1)/2)*cw,y:y0+36,'text-anchor':'middle','font-size':18,'font-weight':700,fill:col.muted}); e.textContent=h; });
+  const bg=rows.map((row,r)=>{ const y=y0+80+r*dy;
+    const rect=c.el(g,'rect',{x:cx-w/2+4,y:y-24,width:w-8,height:32,rx:7,fill:color,opacity:0});
+    row.forEach((v,i)=>{ const e=c.el(g,'text',{x:cx+(i-(row.length-1)/2)*cw,y,'text-anchor':'middle','font-size':fs,'font-weight':700,fill:col.ink}); e.textContent=v; });
+    return rect;
+  });
+  const ex=c.el(g,'text',{x:cx,y:y0+260,'text-anchor':'middle','font-size':18,'font-weight':700,fill:color}); ex.textContent=lineTxt;
+  return {g,bg};
+}
+
+VM.run({
+  title:'Les portes logiques', level:'Niveau 2',
+  base:{gET:1,gOU:0,gNON:0,asm:0,cyc:0,maze:0,formula:0,handles:0,xorA:1,xorB:0},
+  hint:'✋ clique les entrées A et B',
+  formula:'<span>(<span style="color:var(--c3)">A OU B</span>) ET <span style="color:var(--c4)">NON(A ET B)</span> = <b id="fv" style="color:var(--accent)">1</b></span>',
+  steps:[
+    {caption:'Guichet ET : 1 et 0 donnent 0.', dur:4600},
+    {caption:'Guichet OU : 1 et 0 donnent 1.', state:{gET:0,gOU:1}, dur:4600},
+    {caption:'Trois guichets suffisent à tout calculer.', tag:'règle', state:{gOU:0,gNON:1}, dur:5200},
+    {caption:'Assemblés : le OU-exclusif.', tag:'exemple', state:{gNON:0,asm:1,cyc:1,formula:1}, tween:1600, dur:9600},
+    {caption:'Trop de portes : plus rien à suivre.', tag:'limite', state:{maze:1}, dur:5200},
+    {caption:'À toi : clique A et B.', state:{maze:0,cyc:0,handles:1}, tween:1200, hold:true},
+  ],
+  ball(c,bl,x,y,v,r,fs,op){
+    const col=c.col;
+    c.set(bl.g,{transform:`translate(${x.toFixed(1)} ${y.toFixed(1)})`, opacity:c.clamp(op,0,1)});
+    bl.c.setAttribute('r',r);
+    c.set(bl.c,{fill:v?col.c1:col.panel, stroke:v?col.c1:col.line});
+    bl.t.textContent=v;
+    c.set(bl.t,{fill:v?col.bg:col.muted,'font-size':fs, y:Math.round(fs*.34)});
+  },
+  setup(c){
+    const col=c.col;
+    const Lw=c.layer('wires'), Lg=c.layer('gates'), Lb=c.layer('balls'), Ln=c.layer('nodes');
+    // guichets
+    this.gE1=mkGate(c,Lg,'ET',col.c2,2);
+    this.gO =mkGate(c,Lg,'OU',col.c3,2);
+    this.gN =mkGate(c,Lg,'NON',col.c4,1);
+    this.gE2=mkGate(c,Lg,'ET',col.c2,2);
+    // fils du circuit assemblé
+    this.wireEls=WIRES.map(w=>c.el(Lw,'path',{d:w.p.map((pt,i)=>(i?'L':'M')+pt[0]+' '+pt[1]).join(''),fill:'none',stroke:col.line,'stroke-width':2.5,opacity:0}));
+    // couloirs de la démonstration
+    this.dTop=c.el(Lw,'path',{d:'M110 160L190 160L190 247L271 247',fill:'none',stroke:col.line,'stroke-width':3,opacity:0});
+    this.dBot=c.el(Lw,'path',{d:'M110 380L190 380L190 293L271 293',fill:'none',stroke:col.line,'stroke-width':3,opacity:0});
+    this.dMid=c.el(Lw,'path',{d:'M110 270L271 270',fill:'none',stroke:col.line,'stroke-width':3,opacity:0});
+    this.dOut=c.el(Lw,'line',{x1:409,y1:270,x2:606,y2:270,stroke:col.line,'stroke-width':3,opacity:0});
+    // billes
+    this.bTop=mkBall(c,Lb); this.bBot=mkBall(c,Lb); this.bMid=mkBall(c,Lb); this.bOut=mkBall(c,Lb);
+    this.aw=WIRES.map(()=>mkBall(c,Lb));
+    this.sLab=c.el(Lb,'text',{'text-anchor':'start','font-size':18,'font-weight':700,fill:col.muted,opacity:0}); this.sLab.textContent='S';
+    // entrées A et B (cliquables à la dernière étape)
+    const mkNode=(n,letter)=>{ const g=c.el(Ln,'g',{opacity:0});
+      const circ=c.el(g,'circle',{cx:n.x,cy:n.y,r:20,fill:col.panel,stroke:col.line,'stroke-width':3});
+      const t=c.el(g,'text',{x:n.x,y:n.y+8,'text-anchor':'middle','font-size':22,'font-weight':700,fill:col.muted});
+      const lab=c.el(Ln,'text',{x:n.x-38,y:n.y+8,'text-anchor':'middle','font-size':24,'font-weight':700,fill:col.ink}); lab.textContent=letter;
+      return {g,circ,t,lab};
+    };
+    this.ndA=mkNode({x:110,y:130},'A'); this.ndB=mkNode({x:110,y:410},'B');
+    const tog=k=>()=>{ if(c.state.handles<.5) return; c.stop(k); c.state[k]=1-Math.round(c.state[k]); };
+    c.drag(this.ndA.circ,()=>{},tog('xorA'));
+    c.drag(this.ndB.circ,()=>{},tog('xorB'));
+    // panneau droit : la table de la porte en cours seulement
+    const Lt=c.layer('tables');
+    c.el(Lt,'rect',{x:678,y:40,width:284,height:460,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    this.tbET =mkTable(c,Lt,820,180,230,'ET',col.c2,[['0','0','0'],['0','1','0'],['1','0','0'],['1','1','1']],true,40,22,'1 ET 0 = 0');
+    this.tbOU =mkTable(c,Lt,820,180,230,'OU',col.c3,[['0','0','0'],['0','1','1'],['1','0','1'],['1','1','1']],true,40,22,'1 OU 0 = 1');
+    this.tbNON=mkTable(c,Lt,820,230,170,'NON',col.c4,[['0','1'],['1','0']],false,40,22,'NON 0 = 1');
+    this.tbX =mkTable(c,Lt,820,110,240,'OU-exclusif',col.acc,[['0','0','0'],['0','1','1'],['1','0','1'],['1','1','0']],true,40,22,'');
+    this.v1=c.el(Lt,'text',{x:820,y:360,'text-anchor':'middle','font-size':18,'font-weight':700,fill:col.c3});
+    this.v2=c.el(Lt,'text',{x:820,y:392,'text-anchor':'middle','font-size':18,'font-weight':700,fill:col.c2});
+    this.v3=c.el(Lt,'text',{x:820,y:424,'text-anchor':'middle','font-size':18,'font-weight':700,fill:col.c4});
+    // quelques dizaines de portes : le fouillis
+    const Lm=c.layer('maze'); c.set(Lm,{opacity:0}); this.mazeG=Lm;
+    const r=VM.rng(7), pts=[];
+    for(let row=0;row<5;row++) for(let i=0;i<6;i++) pts.push([72+i*98+(r()-.5)*36, 108+row*80+(r()-.5)*36]);
+    for(let i=0;i<pts.length;i++){ const j=(i+1+Math.floor(r()*3))%pts.length;
+      c.el(Lm,'line',{x1:pts[i][0],y1:pts[i][1],x2:pts[j][0],y2:pts[j][1],stroke:col.line,'stroke-width':1.5,opacity:.8});
+    }
+    pts.forEach(p=>{ const cc=r()<.3?col.c2:(r()<.5?col.c3:(r()<.7?col.c4:col.muted));
+      c.el(Lm,'rect',{x:p[0]-17,y:p[1]-11,width:34,height:22,rx:5,fill:col.panel,stroke:cc,'stroke-width':2});
+    });
+    const cnt=c.el(Lm,'text',{x:66,y:66,'font-size':16,'font-weight':700,fill:col.muted}); cnt.textContent='30 portes';
+    const sch=c.el(Lm,'text',{x:500,y:472,'text-anchor':'end','font-size':16,fill:col.muted}); sch.textContent='schéma, pas à l\u2019échelle';
+  },
+  render(c,s,t){
+    const col=c.col, R=v=>v>=.5?1:0;
+    const asm=s.asm, maze=s.maze, dim=1-maze;
+    // valeurs courantes : cycle imposé à l'étape exemple, sinon cliquables
+    let a,b;
+    if(s.cyc>.5){ const k=Math.floor(t/PER)%4; a=SEQ[k][0]; b=SEQ[k][1]; }
+    else { a=R(s.xorA); b=R(s.xorB); }
+    const et1=a*b, ou=Math.min(a+b,1), non=1-et1, S=ou*non;
+    // panneau droit : une seule table, celle de la porte en cours
+    c.set(this.tbET.g, {opacity:c.clamp(s.gET,0,1)*(1-asm)});
+    c.set(this.tbOU.g, {opacity:c.clamp(s.gOU,0,1)*(1-asm)});
+    c.set(this.tbNON.g,{opacity:c.clamp(s.gNON,0,1)*(1-asm)});
+    c.set(this.tbET.bg[2], {opacity:c.clamp(s.gET,0,1)*.3});
+    c.set(this.tbOU.bg[2], {opacity:c.clamp(s.gOU,0,1)*.3});
+    c.set(this.tbNON.bg[0],{opacity:c.clamp(s.gNON,0,1)*.3});
+    c.set(this.tbX.g,{opacity:asm});
+    const xr=a*2+b;
+    this.tbX.bg.forEach((rc,i)=>c.set(rc,{opacity:(i===xr?1:0)*asm*.3}));
+    this.v1.textContent='A OU B = '+ou;
+    this.v2.textContent='A ET B = '+et1;
+    this.v3.textContent='NON(A ET B) = '+non;
+    c.set(this.v1,{opacity:asm}); c.set(this.v2,{opacity:asm}); c.set(this.v3,{opacity:asm});
+    document.getElementById('fv').textContent=S;
+    // guichets (démo → circuit)
+    const P=(gx,gy)=>({x:c.lerp(DX,gx,asm), y:c.lerp(DY,gy,asm), k:c.lerp(DK,AK,asm)});
+    const put=(G,gx,gy,op,outV)=>{ const p=P(gx,gy);
+      c.set(G.g,{transform:`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.k.toFixed(3)})`, opacity:c.clamp(op,0,1)*dim});
+      c.set(G.halo,{opacity:outV*.35});
+    };
+    put(this.gE1,G1.x,G1.y, s.gET *(1-asm)+asm, asm*et1);
+    put(this.gO ,GB.x,GB.y, s.gOU *(1-asm)+asm, (1-asm)+asm*ou);
+    put(this.gN ,GN.x,GN.y, s.gNON*(1-asm)+asm, (1-asm)+asm*non);
+    put(this.gE2,GF.x,GF.y, asm, asm*S);
+    // fils et billes du circuit : une bille par fil, fondue près des nœuds et des guichets
+    const cyc=ph=>(t/PER+ph)%1;
+    const fade=u=>c.smooth(.14,.22,u)*(1-c.smooth(.85,.93,u));
+    const vals=[a,a,b,b,ou,et1,non];
+    WIRES.slice(0,7).forEach((w,i)=>{ c.set(this.wireEls[i],{opacity:asm*dim*.9});
+      const q=polyPt(w.p,cyc(w.ph));
+      this.ball(c,this.aw[i],q[0],q[1],vals[i],13,16,asm*dim*fade(cyc(w.ph)));
+    });
+    c.set(this.wireEls[7],{opacity:asm*dim*.9});
+    this.ball(c,this.aw[7],614,260,S,14,17,asm*dim);
+    // étiquette S collée au bout du fil de sortie (démo et circuit)
+    c.set(this.sLab,{x:c.lerp(616,630,asm), y:c.lerp(276,266,asm), opacity:dim});
+    // couloirs de démonstration
+    const dO=g=>c.clamp(g,0,1)*(1-asm);
+    const o2=c.clamp(s.gET+s.gOU,0,1), o3=c.clamp(s.gET+s.gOU+s.gNON,0,1);
+    c.set(this.dTop,{opacity:dO(o2)*dim});
+    c.set(this.dBot,{opacity:dO(o2)*dim});
+    c.set(this.dMid,{opacity:dO(s.gNON)*dim});
+    c.set(this.dOut,{opacity:dO(o3)*dim});
+    const outVal=(s.gOU+s.gNON)>.5?1:0;
+    let u=cyc(0), f=fade(u);
+    this.ball(c,this.bTop,polyPt(DWA,u)[0],polyPt(DWA,u)[1],1,18,20,dO(o2)*f);
+    u=cyc(.5); f=fade(u);
+    this.ball(c,this.bBot,polyPt(DWB,u)[0],polyPt(DWB,u)[1],0,18,20,dO(o2)*f);
+    u=cyc(.25); f=fade(u);
+    this.ball(c,this.bMid,polyPt(DWM,u)[0],polyPt(DWM,u)[1],0,18,20,dO(s.gNON)*f);
+    u=cyc(.55); f=fade(u);
+    const q=polyPt(DWO,u);
+    this.ball(c,this.bOut,q[0],q[1],outVal,22,22,dO(o3)*f);
+    // entrées A et B : une seule valeur visible par entrée (le nœud lui-même)
+    const nd=(N,v)=>{ c.set(N.g,{opacity:asm*dim});
+      c.set(N.circ,{fill:v?col.c1:col.panel, stroke:v?col.c1:col.line});
+      N.t.textContent=v; c.set(N.t,{fill:v?col.bg:col.muted});
+      N.circ.style.cursor=s.handles>.5?'pointer':'default';
+    };
+    nd(this.ndA,a); nd(this.ndB,b);
+    // fouillis de portes : le circuit disparaît complètement dessous
+    c.set(this.mazeG,{opacity:maze});
+  },
+});
+</script></body></html>

@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · La perspective atmosphérique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.6;
+ART.run({T:'La perspective atmosphérique',L:'Profondeur',base:{f:0},
+ pics:{pa:['patinir-jerome'],ce:['cezanne-sainte-victoire']},
+ S:[
+  ['Des montagnes, même couleur.',0,{}],
+  ['Au loin : plus pâle, plus bleu.','loi',{f:.6}],
+  ['Plus de brume : elles s’effacent.','loi',{f:1}],
+  ['Patinir : brun, vert, puis bleu.','exemple',{sc:0,pa:1},5200],
+  ['Cézanne : la montagne reste dense.','contre-exemple',{pa:0,ce:1},5200],
+  ['Règle la brume.',0,{ce:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse la brume',
+ setup(c,m){ c.el(c.el(m.defs,'clipPath',{id:'at'}),'rect',{x:60,y:24,width:880,height:440}); const g=c.el(m.sc,'g',{'clip-path':'url(#at)'}); m.s=c.el(g,'rect',{x:60,y:24,width:880,height:440}); const R=VM.rng(11); m.r=Array.from({length:5},(_,i)=>{let d='M60 480',b=150+i*62; for(let x=60;x<=960;x+=60)d+=`L${x} ${b+(R()-.5)*(95-i*10)}`; return c.el(g,'path',{d:d+'L960 480Z'});}); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
+ reset(){u=.6;},
+ render(c,s,t,m){ const f=c.lerp(s.f,u,s.fr),S=[190,212,235],B=[52,84,48]; m.s.setAttribute('fill',`rgb(${S})`); m.r.forEach((e,i)=>{const z=4-i,k=1-Math.exp(-f*z*.75); e.setAttribute('fill',`rgb(${B.map((v,j)=>Math.round(v*(1-.13*i)+(S[j]-v*(1-.13*i))*k))})`);}); m.up(); }});
+</script></body></html>

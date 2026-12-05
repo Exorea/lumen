@@ -1,0 +1,219 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le chiffrement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le chiffrement : BONJOUR traverse un mélangeur avec une clé (+3), voyage en charabia,
+   un second mélangeur (−3) le remet en clair. Puis clé publique / clé privée, fuite,
+   et un curseur de décalage (1 à 25) à glisser. Tout le dessin est une fonction pure
+   de l'état s (0→1) et du temps t ; chiffré = (lettre + décalage) modulo 26, jamais hors alphabet. */
+const TXT='BONJOUR', A='A'.charCodeAt(0), MONO='ui-monospace,Menlo,monospace';
+const RX=82, BW=40, BH=48, GAP=6, PITCH=BW+GAP;      // 7 cases de 40×48, x 82–398
+const RY=[82,230,420];                               // y des trois rangées
+const M1={x:520,y:82,r:40}, M2={x:520,y:330,r:40};   // mélangeurs
+const DIAL={x:95,y:478,r:28};                        // cadran de l'attaque
+const SL={l:160,r:510,y:478};                        // curseur de décalage
+const shift=(ch,k)=>String.fromCharCode((ch.charCodeAt(0)-A+k%26+26)%26+A);
+const enc=k=>[...TXT].map(ch=>shift(ch,k)).join('');
+const L=n=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[((n%26)+26)%26];
+let R1=[],R2=[],R3=[], fxA,fxB,fxC, gEnc,gDec,gMix1,gMix2,gSpy,gComb,gLeak,gSlider,gSec,gMod,
+    gEncRow,gDecRow, dots1A,dots1B,dots2A,dots2B, key1,key2,key2p,pad1,lab1,lab2,
+    eye,pupil,sight,bubble, qTxt,bTxt, dialPtr,dTxt, tK,volee,pEnc, slFill,knob, okMark;
+
+function conn(c,parent,pts){                         // polyligne + pointe de flèche
+  const d=pts.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join('');
+  c.el(parent,'path',{d,fill:'none',stroke:c.col.muted,'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+  const a=pts[pts.length-2],b=pts[pts.length-1];
+  const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,s=11;
+  c.el(parent,'path',{d:`M${b.x} ${b.y}L${b.x-ux*s-uy*s*.55} ${b.y-uy*s+ux*s*.55}L${b.x-ux*s+uy*s*.55} ${b.y-uy*s-ux*s*.55}Z`,fill:c.col.muted});
+}
+function mixer(c,parent,M){
+  c.el(parent,'circle',{cx:M.x,cy:M.y,r:M.r,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+  c.el(parent,'circle',{cx:M.x,cy:M.y,r:M.r-9,fill:'none',stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 6',opacity:.6});
+}
+function orbits(c,parent,M,col){                     // 3 points qui tournent : le mélange
+  const g=c.el(parent,'g',{});
+  for(let i=0;i<3;i++){const a=i*2.0944;
+    c.el(g,'circle',{cx:M.x+22*Math.cos(a),cy:M.y+22*Math.sin(a),r:4.5,fill:col});}
+  return g;
+}
+function keyIcon(c,parent,x,y,col,s=1){              // clé horizontale, pointe à gauche
+  const g=c.el(parent,'g',{});
+  c.el(g,'circle',{cx:x+26*s,cy:y,r:9*s,fill:'none',stroke:col,'stroke-width':3.5*s});
+  c.el(g,'line',{x1:x,y1:y,x2:x+18*s,y2:y,stroke:col,'stroke-width':3.5*s,'stroke-linecap':'round'});
+  c.el(g,'line',{x1:x+6*s,y1:y,x2:x+6*s,y2:y+7*s,stroke:col,'stroke-width':3*s,'stroke-linecap':'round'});
+  c.el(g,'line',{x1:x+12*s,y1:y,x2:x+12*s,y2:y+9*s,stroke:col,'stroke-width':3*s,'stroke-linecap':'round'});
+  return g;
+}
+function padlock(c,parent,x,y,col){
+  const g=c.el(parent,'g',{});
+  c.el(g,'path',{d:`M${x-8} ${y-6} v-7 a8 8 0 0 1 16 0 v7`,fill:'none',stroke:col,'stroke-width':3.5,'stroke-linecap':'round'});
+  c.el(g,'rect',{x:x-14,y:y-6,width:28,height:21,rx:5,fill:col});
+  c.el(g,'circle',{cx:x,cy:y+4,r:3,fill:c.col.bg});
+  return g;
+}
+function setCol(g,col){[...g.children].forEach(e=>e.setAttribute('stroke',col));}
+function letterRow(c,parent,y,col){                  // cases 40×48, lettre 26 px centrée
+  return [...TXT].map((ch,i)=>{
+    const g=c.el(parent,'g',{});
+    const rect=c.el(g,'rect',{x:RX+i*PITCH,y:y-BH/2,width:BW,height:BH,rx:8,fill:c.col.panel,stroke:col,'stroke-width':2.5});
+    const tx=c.el(g,'text',{x:RX+i*PITCH+BW/2,y:y+9,'font-size':26,'font-weight':700,'text-anchor':'middle','font-family':MONO,fill:col});
+    tx.textContent=ch;
+    return {g,rect,txt:tx};
+  });
+}
+
+VM.run({
+  title:'Le chiffrement', level:'Niveau 5',
+  base:{mix1:0, enc:0, spy:0, mix2:0, dec:0, comb:0, modern:0, leak:0, slider:0, k:3, formula:0, handles:0},
+  hint:'✋ glisse le curseur du décalage',
+  formula:'<span id="fxA">chiffré = (lettre + décalage) modulo 26</span><span id="fxB" class="mono">B + 3 → E ; Z + 3 → C</span><span id="fxC">chiffré avec la clé publique → déchiffré avec la clé privée</span>',
+  steps:[
+    {caption:'Chaque lettre décalée de 3.', tag:'exemple', state:{mix1:1, enc:1, formula:1}, dur:5200},
+    {caption:'Sans la clé, le charabia reste illisible.', state:{spy:1}, dur:4600},
+    {caption:'Avec la bonne clé, BONJOUR revient.', state:{mix2:1, dec:1}, dur:5200},
+    {caption:'25 décalages possibles : trop faible.', state:{comb:1}, dur:6200},
+    {caption:'Clé publique chiffre, clé privée déchiffre.', tag:'règle', state:{comb:0, modern:1}, dur:5600},
+    {caption:'Clé privée volée : tout l\u2019échange fuit.', tag:'limite', state:{leak:1}, dur:5200},
+    {caption:'À toi : choisis le décalage.', state:{modern:0, leak:0, slider:1, handles:1, k:7}, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('fig'), P=c.layer('panel'), U=c.layer('ui');
+    // rangée 1 : message clair (toujours visible)
+    R1=letterRow(c,F,RY[0],c.col.c1);
+    // mélangeur 1 + clé (+3) ou cadenas (clé publique)
+    gMix1=c.el(F,'g',{});
+    conn(c,gMix1,[{x:404,y:RY[0]},{x:476,y:RY[0]}]);
+    mixer(c,gMix1,M1);
+    dots1A=orbits(c,gMix1,M1,c.col.c2); dots1B=orbits(c,gMix1,M1,c.col.c4);
+    key1=keyIcon(c,gMix1,592,M1.y,c.col.c2,1);
+    pad1=padlock(c,gMix1,610,M1.y,c.col.c4);
+    lab1=c.el(gMix1,'text',{x:612,y:124,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    // voyage : du mélangeur 1 vers la rangée chiffrée (entre par le haut)
+    gEnc=c.el(F,'g',{});
+    conn(c,gEnc,[{x:M1.x,y:M1.y+42},{x:M1.x,y:160},{x:RX+6*PITCH+BW/2,y:160},{x:RX+6*PITCH+BW/2,y:196}]);
+    const gR2=c.el(gEnc,'g',{});
+    R2=letterRow(c,gR2,RY[1],c.col.c3);
+    // espion et sa bulle
+    gSpy=c.el(F,'g',{});
+    sight=c.el(gSpy,'line',{x1:104,y1:190,x2:126,y2:204,stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'5 5'});
+    eye=c.el(gSpy,'ellipse',{cx:90,cy:186,rx:16,ry:10,fill:c.col.panel,stroke:c.col.muted,'stroke-width':2.5});
+    pupil=c.el(gSpy,'circle',{cx:97,cy:186,r:4.5,fill:c.col.muted});
+    c.el(gSpy,'path',{d:'M84 162L96 162L90 174Z',fill:c.col.panel});
+    bubble=c.el(gSpy,'rect',{x:40,y:116,width:100,height:46,rx:10,fill:c.col.panel,stroke:c.col.muted,'stroke-width':2.5});
+    qTxt=c.el(gSpy,'text',{x:90,y:148,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}); qTxt.textContent='?';
+    bTxt=c.el(gSpy,'text',{x:90,y:144,'font-size':16,'font-weight':700,'text-anchor':'middle','font-family':MONO}); bTxt.textContent=TXT;
+    // cadran : l'attaquant essaie les décalages 1, 2, 3…
+    gComb=c.el(F,'g',{});
+    for(let i=0;i<25;i++){const a=(-90+i*360/25)*Math.PI/180;
+      c.el(gComb,'line',{x1:DIAL.x+20*Math.cos(a),y1:DIAL.y+20*Math.sin(a),x2:DIAL.x+25*Math.cos(a),y2:DIAL.y+25*Math.sin(a),stroke:c.col.muted,'stroke-width':2});}
+    dialPtr=c.el(gComb,'line',{x1:DIAL.x,y1:DIAL.y,x2:DIAL.x,y2:DIAL.y-19,stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    dTxt=c.el(gComb,'text',{x:140,y:472,'font-size':16,'font-weight':700,'font-family':MONO,fill:c.col.c3}); dTxt.textContent='essai 1 / 25';
+    c.el(gComb,'text',{x:140,y:496,'font-size':16,fill:c.col.muted}).textContent='au plus 25 essais';
+    okMark=c.el(gComb,'text',{x:408,y:241,'font-size':26,'font-weight':700,fill:c.col.good}); okMark.textContent='✓';
+    // fuite : la clé privée rejoint l'espion
+    gLeak=c.el(F,'g',{});
+    c.el(gLeak,'path',{d:'M610 348 C585 415 490 458 370 463 C250 468 120 470 72 452 C56 445 52 420 52 370 C52 300 54 240 60 208 C63 200 70 200 78 200',fill:'none',stroke:c.col.c1,'stroke-width':3.5,'stroke-dasharray':'9 8','stroke-linecap':'round'});
+    c.el(gLeak,'path',{d:'M86 194 L85 205 L77 200 Z',fill:c.col.c1});
+    // mélangeur 2 + clé (−3, puis clé privée)
+    gMix2=c.el(F,'g',{});
+    conn(c,gMix2,[{x:RX+3*PITCH+BW/2,y:RY[1]+26},{x:RX+3*PITCH+BW/2,y:M2.y},{x:476,y:M2.y}]);
+    mixer(c,gMix2,M2);
+    dots2A=orbits(c,gMix2,M2,c.col.c2); dots2B=orbits(c,gMix2,M2,c.col.c4);
+    key2=keyIcon(c,gMix2,592,M2.y,c.col.c2,1);
+    lab2=c.el(gMix2,'text',{x:612,y:M2.y-34,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    // réception : message remis en clair
+    gDec=c.el(F,'g',{});
+    conn(c,gDec,[{x:M2.x,y:M2.y+42},{x:M2.x,y:RY[2]},{x:RX+6*PITCH+BW+8,y:RY[2]}]);
+    const gR3=c.el(gDec,'g',{});
+    R3=letterRow(c,gR3,RY[2],c.col.c1);
+    // panneau droit : clés puis messages
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:700,y:76,'font-size':16,'letter-spacing':'2','font-weight':700,fill:c.col.muted}).textContent='CLÉS';
+    gSec=c.el(P,'g',{});
+    keyIcon(c,gSec,703,104,c.col.c2,1.2);
+    c.el(gSec,'text',{x:766,y:111,'font-size':20,fill:c.col.ink}).textContent='clé secrète';
+    tK=c.el(gSec,'text',{x:703,y:164,'font-size':34,'font-weight':700,'font-family':MONO,fill:c.col.c2});
+    gMod=c.el(P,'g',{});
+    padlock(c,gMod,717,116,c.col.c4);
+    c.el(gMod,'text',{x:762,y:123,'font-size':20,fill:c.col.c4}).textContent='publique';
+    key2p=keyIcon(c,gMod,703,162,c.col.c4,1.2);
+    c.el(gMod,'text',{x:762,y:169,'font-size':20,fill:c.col.c4}).textContent='privée';
+    volee=c.el(gMod,'text',{x:860,y:169,'font-size':18,'font-weight':700,fill:c.col.c1}); volee.textContent='volée';
+    c.el(P,'line',{x1:700,y1:204,x2:940,y2:204,stroke:c.col.line,'stroke-width':1.5});
+    c.el(P,'text',{x:700,y:242,'font-size':16,'letter-spacing':'2','font-weight':700,fill:c.col.muted}).textContent='MESSAGES';
+    c.el(P,'text',{x:700,y:278,'font-size':17,fill:c.col.muted}).textContent='clair';
+    c.el(P,'text',{x:700,y:314,'font-size':28,'font-weight':700,'font-family':MONO,fill:c.col.c1}).textContent=TXT;
+    gEncRow=c.el(P,'g',{});
+    c.el(gEncRow,'text',{x:700,y:356,'font-size':17,fill:c.col.muted}).textContent='chiffré';
+    pEnc=c.el(gEncRow,'text',{x:700,y:392,'font-size':28,'font-weight':700,'font-family':MONO,fill:c.col.c3});
+    gDecRow=c.el(P,'g',{});
+    c.el(gDecRow,'text',{x:700,y:434,'font-size':17,fill:c.col.muted}).textContent='déchiffré';
+    c.el(gDecRow,'text',{x:700,y:470,'font-size':28,'font-weight':700,'font-family':MONO,fill:c.col.c1}).textContent=TXT;
+    // curseur de décalage (1 à 25)
+    gSlider=c.el(U,'g',{});
+    c.el(gSlider,'text',{x:140,y:483,'font-size':17,'text-anchor':'end',fill:c.col.muted}).textContent='décalage';
+    c.el(gSlider,'line',{x1:SL.l,y1:SL.y,x2:SL.r,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    slFill=c.el(gSlider,'line',{x1:SL.l,y1:SL.y,x2:SL.l,y2:SL.y,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    [1,13,25].forEach(n=>{const x=SL.l+(n-1)*(SL.r-SL.l)/24;
+      c.el(gSlider,'circle',{cx:x,cy:SL.y,r:3.5,fill:c.col.muted});
+      c.el(gSlider,'text',{x,y:508,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=n;});
+    knob=c.el(gSlider,'circle',{r:13,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(knob,p=>{ c.stop('k'); c.state.k=c.clamp(Math.round((p.x-SL.l)*24/(SL.r-SL.l))+1,1,25); });
+    fxA=document.getElementById('fxA'); fxB=document.getElementById('fxB'); fxC=document.getElementById('fxC');
+  },
+  render(c,s,t){
+    const k=c.clamp(Math.round(s.k),1,25);
+    const estr=enc(k), modern=s.modern, leak=s.leak;
+    // attaque : l'attaquant essaie 1, 2, 3… au 3e essai, le message clair apparaît
+    let trial=1;
+    if(s.comb>0.5){const u=t%6; trial=u<1.4?1:(u<2.8?2:3);}
+    const attacking=s.comb>0.5, solved=attacking&&trial===3;
+    const row2=attacking?[...estr].map(ch=>shift(ch,-trial)).join(''):estr;
+    const col2=solved?c.col.c1:c.col.c3;
+    R2.forEach((r,i)=>{ r.txt.textContent=row2[i];
+      r.txt.setAttribute('fill',col2); r.rect.setAttribute('stroke',col2);
+      r.g.setAttribute('transform',`translate(${(3*Math.sin(t*1.8+i*.7)).toFixed(2)} 0)`); });
+    okMark.setAttribute('opacity',s.comb*(solved?1:0));
+    dTxt.textContent='essai '+trial+' / 25';
+    dTxt.setAttribute('fill',solved?c.col.good:c.col.c3);
+    c.set(gEnc,{opacity:s.enc}); c.set(gDec,{opacity:s.dec});
+    c.set(gMix1,{opacity:s.mix1}); c.set(gSpy,{opacity:s.spy});
+    c.set(gMix2,{opacity:s.mix2}); c.set(gComb,{opacity:s.comb});
+    c.set(gLeak,{opacity:leak}); c.set(gSlider,{opacity:s.slider});
+    if(s.comb>.01){const a=(-90+(trial-1)*360/25)*Math.PI/180;
+      c.set(dialPtr,{x1:DIAL.x+8*Math.cos(a),y1:DIAL.y+8*Math.sin(a),x2:DIAL.x+19*Math.cos(a),y2:DIAL.y+19*Math.sin(a)});}
+    // mélange des points dans les mélangeurs, clé secrète (c2) ou clés modernes (c4)
+    const rot=(t*57.6)%360;
+    c.set(dots1A,{transform:`rotate(${rot} ${M1.x} ${M1.y})`,opacity:1-modern});
+    c.set(dots1B,{transform:`rotate(${rot} ${M1.x} ${M1.y})`,opacity:modern});
+    c.set(dots2A,{transform:`rotate(${rot} ${M2.x} ${M2.y})`,opacity:1-modern});
+    c.set(dots2B,{transform:`rotate(${rot} ${M2.x} ${M2.y})`,opacity:modern});
+    c.set(key1,{opacity:1-modern});
+    c.set(pad1,{opacity:modern});
+    lab1.textContent='+'+k; c.set(lab1,{opacity:1-modern});
+    lab2.textContent='−'+k; c.set(lab2,{opacity:1-modern});
+    setCol(key2,leak>.5?c.col.c1:(modern>.5?c.col.c4:c.col.c2));
+    // espion : « ? » puis message lu quand la clé privée fuit
+    const lc=leak>.5?c.col.c1:c.col.muted;
+    c.set(eye,{stroke:lc}); c.set(pupil,{fill:lc}); c.set(sight,{stroke:lc}); c.set(bubble,{stroke:lc});
+    c.set(qTxt,{opacity:1-leak});
+    c.set(bTxt,{opacity:leak,fill:c.col.c1});
+    // panneau droit
+    c.set(gSec,{opacity:1-modern}); c.set(gMod,{opacity:modern});
+    tK.textContent='+'+k;
+    setCol(key2p,leak>.5?c.col.c1:c.col.c4);
+    c.set(volee,{opacity:leak});
+    c.set(gEncRow,{opacity:s.enc}); c.set(gDecRow,{opacity:s.dec});
+    pEnc.textContent=estr;
+    // curseur
+    const kx=SL.l+(k-1)*(SL.r-SL.l)/24;
+    c.set(slFill,{x2:kx}); c.set(knob,{cx:kx,cy:SL.y});
+    knob.style.pointerEvents=s.slider>.5?'auto':'none';
+    // formule : règle du décalage, ou règle des deux clés
+    const fm=1-modern;
+    fxA.style.opacity=s.formula*fm; fxB.style.opacity=s.formula*fm;
+    fxC.style.opacity=s.formula*modern;
+    fxB.textContent=`B + ${k} → ${L(1+k)} ; Z + ${k} → ${L(25+k)}`;
+  },
+});
+</script></body></html>

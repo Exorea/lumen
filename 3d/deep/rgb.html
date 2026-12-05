@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Additive RGB colour</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 1" data-level-fr="Niveau 1">
+<article class="deep">
+
+<h1 lang="en">Additive RGB colour</h1>
+<h1 lang="fr">La couleur RVB additive</h1>
+<p class="lede" lang="en">Why three tiny lights per pixel — red, green and blue — are enough to imitate almost every colour your eye can see.</p>
+<p class="lede" lang="fr">Pourquoi trois petites lumières par pixel — rouge, verte et bleue — suffisent à imiter presque toutes les couleurs que votre œil peut voir.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A screen does not store colours like a painter: each pixel stores three numbers, the brightness of its red, green and blue emitters. Three numbers suffice because of your retina: it holds three types of <b>cone</b> cells, sensitive roughly to blue-violet, green and yellow-green light, and every colour you see is just the triple of signals these cones send to the brain. So a screen puts three tiny emitters in each pixel, one near each peak — tuned right, they mimic almost any real light. Physicists call this <b>metamerism</b>: different light spectra, same perceived colour.</p>
+<p>Each intensity is one <b>byte</b>: an integer from 0 (off) to 255 (full power). Writing r = R/255, g = G/255, b = B/255, every colour is a point (r, g, b) of the unit cube below, the <span class="acc">RGB cube</span>: black at (0, 0, 0), white at (1, 1, 1). And because a screen <b>adds</b> light — <b>additive mixing</b>, the rule of lights and screens — mixing two lights means adding their triples channel by channel, capped at 255:</p>
+</div>
+<div lang="fr">
+<p>Un écran ne stocke pas les couleurs comme un peintre : chaque pixel enregistre trois nombres, la luminosité de ses émetteurs rouge, vert et bleu. Trois nombres suffisent grâce à votre rétine : elle contient trois types de <b>cônes</b>, sensibles au bleu-violet, au vert et au jaune-vert, et toute couleur perçue n'est que le triplet de signaux que ces cônes envoient au cerveau. Un écran place donc trois minuscules émetteurs par pixel, un près de chaque pic : bien réglés, ils imitent presque toute lumière réelle. C'est le <b>métamérisme</b> : des spectres différents, une même couleur perçue.</p>
+<p>Chaque intensité tient dans un <b>octet</b> : un entier de 0 (éteint) à 255 (pleine puissance). En écrivant r = R/255, g = G/255, b = B/255, toute couleur est un point (r, g, b) du cube unité ci-dessous, le <span class="acc">cube RVB</span> : noir en (0, 0, 0), blanc en (1, 1, 1). Et comme un écran <b>ajoute</b> de la lumière — le <b>mélange additif</b>, la règle des lumières et des écrans — mélanger deux lumières, c'est additionner leurs triplets canal par canal, avec un plafond à 255 :</p>
+</div>
+<div class="formula">
+<span lang="en">one colour</span><span lang="fr">une couleur</span> = (
+<span class="frac"><span class="c1">R</span><span>255</span></span>,
+<span class="frac"><span class="good">G</span><span>255</span></span>,
+<span class="frac"><span class="c4">B</span><span>255</span></span>),
+<span lang="en">with</span><span lang="fr">avec</span> R, G, B ∈ [0, 255]<br>
+<span lang="en">two lights mixed</span><span lang="fr">deux lumières mélangées</span> = (
+min(255, <span class="c1">R₁ + R₂</span>),
+min(255, <span class="good">G₁ + G₂</span>),
+min(255, <span class="c4">B₁ + B₂</span>) )
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="RGB cube">
+  <polygon points="330,210 480,210 480,60 330,60" fill="#e8ecf6" fill-opacity=".05"/>
+  <polygon points="330,60 480,60 400,90 250,90" fill="#e8ecf6" fill-opacity=".10"/>
+  <polygon points="330,210 250,150 250,90 330,60" fill="#e8ecf6" fill-opacity=".03"/>
+  <g stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5">
+    <line x1="480" y1="210" x2="400" y2="150"/>
+    <line x1="250" y1="150" x2="400" y2="150"/>
+    <line x1="400" y1="150" x2="400" y2="90"/>
+  </g>
+  <g stroke="#7f8aa8" stroke-width="2">
+    <line x1="330" y1="210" x2="480" y2="210"/>
+    <line x1="480" y1="210" x2="480" y2="60"/>
+    <line x1="480" y1="60" x2="330" y2="60"/>
+    <line x1="330" y1="60" x2="330" y2="210"/>
+    <line x1="480" y1="60" x2="400" y2="90"/>
+    <line x1="400" y1="90" x2="250" y2="90"/>
+    <line x1="250" y1="90" x2="330" y2="60"/>
+    <line x1="330" y1="210" x2="250" y2="150"/>
+    <line x1="250" y1="150" x2="250" y2="90"/>
+  </g>
+  <g stroke="#e8ecf6" stroke-opacity=".4" stroke-width="1.2">
+    <circle cx="330" cy="210" r="6.5" fill="#000000"/>
+    <circle cx="480" cy="210" r="6.5" fill="#ff0000"/>
+    <circle cx="250" cy="150" r="6.5" fill="#00ff00"/>
+    <circle cx="330" cy="60" r="6.5" fill="#0000ff"/>
+    <circle cx="400" cy="150" r="6.5" fill="#ffff00"/>
+    <circle cx="480" cy="60" r="6.5" fill="#ff00ff"/>
+    <circle cx="250" cy="90" r="6.5" fill="#00ffff"/>
+    <circle cx="400" cy="90" r="6.5" fill="#ffffff"/>
+  </g>
+  <g font-size="13" style="paint-order:stroke;stroke:#0d1220;stroke-width:3px;stroke-linejoin:round">
+    <text x="320" y="26" font-size="15" text-anchor="middle" style="fill:#8a95b3" lang="en">the RGB cube — one axis per channel</text>
+    <text x="320" y="26" font-size="15" text-anchor="middle" style="fill:#8a95b3" lang="fr">le cube RVB — un axe par canal</text>
+    <text x="322" y="240" text-anchor="middle" lang="en">black (0, 0, 0)</text>
+    <text x="322" y="240" text-anchor="middle" lang="fr">noir (0, 0, 0)</text>
+    <text x="494" y="215" lang="en">red (255, 0, 0)</text>
+    <text x="494" y="215" lang="fr">rouge (255, 0, 0)</text>
+    <text x="494" y="62" lang="en">magenta (255, 0, 255)</text>
+    <text x="494" y="62" lang="fr">magenta (255, 0, 255)</text>
+    <text x="330" y="44" text-anchor="middle" lang="en">blue (0, 0, 255)</text>
+    <text x="330" y="44" text-anchor="middle" lang="fr">bleu (0, 0, 255)</text>
+    <text x="236" y="154" text-anchor="end" lang="en">green (0, 255, 0)</text>
+    <text x="236" y="154" text-anchor="end" lang="fr">vert (0, 255, 0)</text>
+    <text x="236" y="88" text-anchor="end" lang="en">cyan (0, 255, 255)</text>
+    <text x="236" y="88" text-anchor="end" lang="fr">cyan (0, 255, 255)</text>
+    <text x="412" y="100" lang="en">white (255, 255, 255)</text>
+    <text x="412" y="100" lang="fr">blanc (255, 255, 255)</text>
+    <text x="412" y="154" style="fill:#8a95b3" lang="en">yellow (255, 255, 0), hidden</text>
+    <text x="412" y="154" style="fill:#8a95b3" lang="fr">jaune (255, 255, 0), caché</text>
+    <text x="408" y="228" font-size="16" font-weight="700" text-anchor="middle" style="fill:#ff7a59">R</text>
+    <text x="282" y="172" font-size="16" font-weight="700" text-anchor="middle" style="fill:#7ee787">G</text>
+    <text x="344" y="140" font-size="16" font-weight="700" style="fill:#7cc4ff">B</text>
+  </g>
+</svg>
+<figcaption lang="en">The RGB cube: each axis is one channel (R, G, B). The 8 corners are the pure colours; every point inside is one of the 16,777,216 screen colours.</figcaption>
+<figcaption lang="fr">Le cube RVB : un axe par canal (R, G, B). Les 8 sommets sont les couleurs pures ; chaque point est l'une des 16 777 216 couleurs d'écran.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Zoom into one pixel of the animation: three stripes side by side, filtered <span class="c1">red</span>, <span class="good">green</span> and <span class="c4">blue</span> — the <b>sub-pixels</b>.</li>
+<li>Each sub-pixel stores one byte, 0 to 255; normalised, r = R/255 ∈ [0, 1] is its fraction of full power.</li>
+<li>The emitters shine at powers r, g, b; your cones add up what they receive and the brain reads one colour: the point (r, g, b) of the cube.</li>
+<li>All 256³ = 16,777,216 triples fill the cube: the 8 corners are the pure colours, the rest are their mixes.</li>
+<li>Superimposing two lights adds the triples channel by channel, capping each sum at 255 — the animation's overlapping circles.</li>
+</ol>
+<p><b>Worked example.</b> A red lamp at full power gives its pixel (255, 0, 0); a green lamp at 60% gives 0.60 × 255 = 153, i.e. (0, 153, 0). Where the beams overlap, the pixel adds them: (255, 153, 0) — an orange, written #FF9900 in hex. Two red lamps of (200, 0, 0) each sum to (400, 0, 0), capped at (255, 0, 0): the overlap <b>saturates</b>, a screen cannot shine brighter than full power.</p>
+<p>In a 3D renderer, every lighting formula (Lambert, Phong…) produces three intensities, one per channel, clamped into [0, 255] — that is why this series computes colours three times over.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Zoomons sur un pixel de l'animation : trois bandes côte à côte, filtrées en <span class="c1">rouge</span>, <span class="good">vert</span> et <span class="c4">bleu</span> — les <b>sous-pixels</b>.</li>
+<li>Chaque sous-pixel stocke un octet, de 0 à 255 ; normalisé, r = R/255 ∈ [0, 1] est sa fraction de pleine puissance.</li>
+<li>Les émetteurs brillent à r, g, b ; vos cônes additionnent la lumière reçue, et le cerveau lit le point (r, g, b) du cube.</li>
+<li>Les 256³ = 16 777 216 triplets remplissent le cube : les 8 sommets sont les couleurs pures, le reste leurs mélanges.</li>
+<li>Superposer deux lumières, c'est additionner les triplets canal par canal en plafonnant à 255 — les cercles qui se chevauchent dans l'animation.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Une lampe rouge à pleine puissance donne à son pixel (255, 0, 0) ; une lampe verte à 60 % donne 0,60 × 255 = 153, soit (0, 153, 0). Là où les faisceaux se croisent, le pixel les additionne : (255, 153, 0) — un orange, noté #FF9900 en hexadécimal. Deux lampes rouges de (200, 0, 0) donnent (400, 0, 0), ramené à (255, 0, 0) : la zone <b>sature</b>, un écran ne brille pas plus fort que la pleine puissance.</p>
+<p>Dans un moteur 3D, chaque formule d'éclairage (Lambert, Phong…) produit trois intensités, une par canal, ramenées dans [0, 255] — c'est pourquoi cette série calcule les couleurs trois fois.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Additive is not subtractive.</b> Red light + green light = yellow (255, 255, 0), but red paint + green paint = dark brown: pigments subtract part of the spectrum. Printers use the subtractive primaries cyan, magenta, yellow — plus black: <b>CMYK</b>.</p>
+<p class="note pitfall"><b>128 is not half the light.</b> Screen bytes use a gamma of about 2.2 (<b>sRGB</b>): byte 128 emits only (128/255)^2.2 ≈ 0.22, about 22% of full power — yet looks medium grey, because perception is non-linear too.</p>
+<p class="note pitfall"><b>Everything clips at 255.</b> Sums above 255 are capped; when all three channels saturate, highlights burn to white, and negative values are set to 0.</p>
+<p class="note good"><b>Complements add to white.</b> Opposite corners of the cube are complements: yellow + blue, red + cyan, green + magenta all give white — which is why a yellow button pops on a blue background.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Additif n'est pas soustractif.</b> Lumière rouge + lumière verte = jaune (255, 255, 0), mais peinture rouge + peinture verte = brun foncé : les pigments soustraient une partie du spectre. Les imprimantes utilisent les primaires soustractives cyan, magenta, jaune — plus le noir : <b>CMJN</b>.</p>
+<p class="note pitfall"><b>128 n'est pas la moitié de la lumière.</b> Les octets d'écran suivent un gamma d'environ 2,2 (<b>sRGB</b>) : l'octet 128 n'émet que (128/255)^2,2 ≈ 0,22, soit 22 % de la pleine puissance — pourtant il paraît gris moyen (la perception est non linéaire).</p>
+<p class="note pitfall"><b>Tout s'écrête à 255.</b> Une somme au-dessus de 255 est plafonnée ; quand les trois canaux saturent, la lumière vire au blanc, et les valeurs négatives sont ramenées à 0.</p>
+<p class="note good"><b>Les complémentaires font du blanc.</b> Les sommets opposés du cube sont complémentaires : jaune + bleu, rouge + cyan, vert + magenta donnent du blanc — d'où un bouton jaune qui ressort sur fond bleu.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Around 1802, Thomas Young proposed that the eye analyses colour with three kinds of receptors; in the 1850s–1860s, Helmholtz turned this into the <b>trichromatic theory</b>, confirmed by the discovery of the three cone types. In 1861, James Clerk Maxwell made the first colour photograph — three black-and-white slides shot through red, green and blue filters, projected together: the first additive display. Colour television reused the recipe (NTSC, United States, 1953; PAL in Europe in the 1960s), and 24-bit "true colour" became the computer standard in the 1990s. In 1996, HP and Microsoft published <b>sRGB</b>, so the same (R, G, B) triple means the same colour on every calibrated screen.</p>
+</div>
+<div lang="fr">
+<p>Vers 1802, Thomas Young propose que l'œil analyse la couleur avec trois types de récepteurs ; dans les années 1850–1860, Helmholtz en fait la <b>théorie trichromatique</b>, confirmée par la découverte des trois types de cônes. En 1861, James Clerk Maxwell réalise la première photographie en couleurs — trois diapositives prises à travers des filtres rouge, vert et bleu, projetées ensemble : le premier affichage additif. La télévision couleur a repris la recette (NTSC, États-Unis, 1953 ; PAL en Europe dans les années 1960), et le « vrai couleur » 24 bits s'est imposé sur ordinateur dans les années 1990. En 1996, HP et Microsoft publient <b>sRGB</b> : le même triplet (R, G, B) signifie la même couleur sur tout écran calibré.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="pixels.html"><span lang="en">Pixels and raster images</span><span lang="fr">Pixels et images matricielles</span></a></li>
+  <li><a href="antialiasing.html"><span lang="en">Aliasing and anti-aliasing</span><span lang="fr">Crénelage et anticrénelage</span></a></li>
+  <li><a href="lambert.html"><span lang="en">Lambert's cosine law</span><span lang="fr">Loi du cosinus de Lambert</span></a></li>
+  <li><a href="phong.html"><span lang="en">The Phong reflection model</span><span lang="fr">Le modèle de réflexion de Phong</span></a></li>
+  <li><a href="../../maths/pages/puissances-10.html"><span lang="en">Powers of 10 (maths)</span><span lang="fr">Puissances de 10 (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/rgb.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

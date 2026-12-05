@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Somme des entiers (Gauss)</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Somme des entiers 1 + 2 + … + n = n(n+1)/2 (Gauss), 1re spé :
+   un escalier de carrés + sa copie tournée de 180° = un rectangle n × (n+1). */
+const NMAX=15, POOL=NMAX*(NMAX+1)/2;      // 120 carrés max
+const SL={x0:710,x1:930,y:350};           // piste du curseur n
+let E={};
+
+VM.run({
+  title:'Somme des entiers (Gauss)', level:'1re spé', hint:'✋ glisse le curseur n',
+  formula:
+    `<span id="f2s"><b style="color:var(--c1)">2S</b><span class="eq"> = </span><span id="q1">n</span>·(<span id="q2">n</span>+1)</span>`+
+    `<span id="fsum"><b style="color:var(--c1)">S</b><span class="eq"> = </span>1 + 2 + … + <span id="q3">n</span><span class="eq"> = </span>`+
+    VM.frac('<span id="fnum">n(n+1)</span>','2','var(--c1)')+
+    `<span class="eq"> = </span><span id="q4" style="color:var(--c1)">S</span></span>`,
+  base:{stair:0,labels:0,sum:0,copy:0,spin:0,rect:0,formula:0,final:0,handles:0,n:8},
+  steps:[
+    {caption:"On empile 1, 2, 3, … carrés.",       state:{stair:1}, dur:4800},
+    {caption:"Un escalier de n colonnes.",         state:{labels:1}},
+    {caption:"S : la somme de l'escalier.",        state:{sum:1}},
+    {caption:"Une copie tourne de 180°.",          state:{copy:1, spin:.5}, tween:3000, dur:5400},
+    {caption:"Elle vient s'emboîter exactement.",   state:{spin:1}, tween:2600, dur:4600},
+    {caption:"Un rectangle n × (n + 1).",          state:{rect:1}},
+    {caption:"Donc 2S = n(n + 1).",                state:{formula:1}},
+    {caption:"À toi de faire varier n.",           state:{final:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const Lstair=layer('stair'), Lcopy=layer('copy'), Ltop=layer('top'), Lpanel=layer('panel');
+    E.stair=[]; for(let i=0;i<POOL;i++) E.stair.push(el(Lstair,'rect',{fill:col.c1,'fill-opacity':.85,stroke:col.bg,'stroke-width':1.5}));
+    E.copyG=el(Lcopy,'g');
+    E.copy=[]; for(let i=0;i<POOL;i++) E.copy.push(el(E.copyG,'rect',{fill:col.c2,'fill-opacity':.8,stroke:col.bg,'stroke-width':1.5}));
+    E.colTxt=[]; for(let k=0;k<NMAX;k++) E.colTxt.push(el(Ltop,'text',{fill:col.bg,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central',opacity:0}));
+    const sStyle={fill:col.bg,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'};
+    E.sTxt=el(Ltop,'text',Object.assign({opacity:0},sStyle));
+    E.sTxt2=el(Ltop,'text',Object.assign({opacity:0},sStyle));
+    E.rectG=el(Ltop,'g',{opacity:0});
+    E.rect=el(E.rectG,'rect',{fill:col.c4,'fill-opacity':.05,stroke:col.c4,'stroke-width':3,rx:6});
+    E.dimB=el(E.rectG,'line',{stroke:col.c3,'stroke-width':2});
+    E.dimL=el(E.rectG,'line',{stroke:col.c3,'stroke-width':2});
+    E.dimTB=el(E.rectG,'text',{fill:col.c3,'font-weight':700,'font-size':24,'text-anchor':'middle'});
+    E.dimTL=el(E.rectG,'text',{fill:col.c3,'font-weight':700,'font-size':24,'text-anchor':'middle'});
+    // flèche « 180° » pendant la rotation
+    const defs=el(null,'defs');
+    const mk=el(defs,'marker',{id:'arr',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'});
+    el(mk,'path',{d:'M0 0L10 5L0 10z',fill:col.acc});
+    E.rotG=el(Ltop,'g',{opacity:0});
+    E.rotArc=el(E.rotG,'path',{d:'M535 97 A50 50 0 0 1 485 183',fill:'none',stroke:col.acc,'stroke-width':3,'stroke-linecap':'round','marker-end':'url(#arr)'});
+    E.rotTxt=el(E.rotG,'text',{x:512,y:146,fill:col.acc,'font-weight':700,'font-size':20,'text-anchor':'middle'});
+    E.rotTxt.textContent='180°';
+    // panneau de valeurs (droite)
+    E.panelG=el(Lpanel,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:70,width:280,height:390,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.labN=el(E.panelG,'text',{x:706,y:125,fill:col.c3,'font-size':22,'font-weight':700}); E.labN.textContent='n';
+    E.pvN=el(E.panelG,'text',{x:934,y:128,fill:col.c3,'font-size':30,'font-weight':700,'text-anchor':'end',class:'mono'});
+    el(E.panelG,'line',{x1:700,y1:152,x2:940,y2:152,stroke:col.line,'stroke-width':1});
+    E.labS=el(E.panelG,'text',{x:706,y:197,fill:col.c1,'font-size':22,'font-weight':700}); E.labS.textContent='S';
+    E.pvS=el(E.panelG,'text',{x:934,y:200,fill:col.c1,'font-size':30,'font-weight':700,'text-anchor':'end',class:'mono'});
+    el(E.panelG,'line',{x1:700,y1:224,x2:940,y2:224,stroke:col.line,'stroke-width':1});
+    E.row2S=el(E.panelG,'g',{opacity:0});
+    E.lab2S=el(E.row2S,'text',{x:706,y:271,fill:col.c4,'font-size':17}); E.lab2S.textContent='2S = n(n + 1)';
+    E.pv2S=el(E.row2S,'text',{x:934,y:274,fill:col.c4,'font-size':30,'font-weight':700,'text-anchor':'end',class:'mono'});
+    el(E.panelG,'line',{x1:700,y1:298,x2:940,y2:298,stroke:col.line,'stroke-width':1});
+    E.slLab=el(E.panelG,'text',{x:706,y:330,fill:col.muted,'font-size':16}); E.slLab.textContent='n';
+    E.track=el(E.panelG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.fill=el(E.panelG,'line',{stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    for(let i=0;i<=NMAX-2;i++){ const x=SL.x0+(SL.x1-SL.x0)*i/(NMAX-2);
+      el(E.panelG,'line',{x1:x,y1:SL.y-6,x2:x,y2:SL.y+6,stroke:col.line,'stroke-width':2}); }
+    E.minT=el(E.panelG,'text',{x:SL.x0,y:SL.y+32,fill:col.muted,'font-size':14,'text-anchor':'middle'}); E.minT.textContent='2';
+    E.maxT=el(E.panelG,'text',{x:SL.x1,y:SL.y+32,fill:col.muted,'font-size':14,'text-anchor':'middle'}); E.maxT.textContent='15';
+    E.pvList=el(E.panelG,'text',{x:820,y:432,fill:col.muted,'font-size':18,'text-anchor':'middle',class:'mono'});
+    E.handle=el(E.panelG,'circle',{r:11,fill:col.c3,stroke:col.bg,'stroke-width':2});
+    E.halo=el(E.panelG,'circle',{r:20,fill:col.c3,'fill-opacity':0});
+    c.drag(E.halo,p=>{
+      const n=Math.round(2+(c.clamp(p.x,SL.x0,SL.x1)-SL.x0)/(SL.x1-SL.x0)*(NMAX-2));
+      c.state.n=c.clamp(n,2,NMAX);
+    },()=>{ c.stop('n'); });
+  },
+  render(c,s,t){
+    const {set,clamp,col}=c;
+    const n=Math.round(clamp(s.n,2,NMAX)), S=n*(n+1)/2;
+    const cs=Math.min(560/n, 460/(n+1), 470/Math.hypot(n,n+1));   // taille d'un carré
+    const cx=340, cy=275, x0=cx-n*cs/2, yB=cy+(n+1)*cs/2, yT=yB-(n+1)*cs;
+    const ang=s.spin*Math.PI, ca=Math.cos(ang), sa=Math.sin(ang);
+    // escalier original (révélation colonne par colonne)
+    let idx=0, sx=0, sy=0, cnt=0;
+    for(let k=1;k<=n;k++){
+      const rv=clamp(s.stair*n-(k-1),0,1);
+      for(let j=1;j<=k;j++){
+        set(E.stair[idx],{x:x0+(k-1)*cs, y:yB-j*cs, width:cs, height:cs, rx:Math.min(4,cs*.12), opacity:rv});
+        sx+=x0+(k-.5)*cs; sy+=yB-(j-.5)*cs; cnt++; idx++;
+      }
+      const tx=E.colTxt[k-1];
+      set(tx,{x:x0+(k-.5)*cs, y:yB-(k-.5)*cs, 'font-size':Math.max(9,cs*.42), opacity:s.labels*rv});
+      tx.textContent=k;
+    }
+    for(let i=idx;i<POOL;i++) set(E.stair[i],{opacity:0});
+    for(let k=n;k<NMAX;k++) set(E.colTxt[k],{opacity:0});
+    // copie tournée de 180° autour du centre du rectangle
+    set(E.copyG,{transform:`rotate(${s.spin*180} ${cx} ${cy})`});
+    idx=0;
+    for(let k=1;k<=n;k++) for(let j=1;j<=k;j++){
+      set(E.copy[idx],{x:x0+(k-1)*cs, y:yB-j*cs, width:cs, height:cs, rx:Math.min(4,cs*.12), opacity:s.copy});
+      idx++;
+    }
+    for(let i=idx;i<POOL;i++) set(E.copy[i],{opacity:0});
+    // étiquettes S (le centre de la copie est le centre de l'escalier, tourné)
+    const gx=sx/cnt, gy=sy/cnt, fs=Math.max(20,Math.min(38,cs*1.1));
+    set(E.sTxt,{x:gx,y:gy,'font-size':fs,opacity:s.sum}); E.sTxt.textContent='S';
+    set(E.sTxt2,{x:cx+(gx-cx)*ca-(gy-cy)*sa, y:cy+(gx-cx)*sa+(gy-cy)*ca, 'font-size':fs, opacity:s.rect}); E.sTxt2.textContent='S';
+    // rectangle n × (n+1) et cotes
+    set(E.rectG,{opacity:s.rect});
+    set(E.rect,{x:x0,y:yT,width:n*cs,height:(n+1)*cs});
+    set(E.dimB,{x1:x0,y1:yB+16,x2:x0+n*cs,y2:yB+16});
+    set(E.dimTB,{x:cx,y:yB+44}); E.dimTB.textContent=n;
+    set(E.dimL,{x1:x0-16,y1:yT,x2:x0-16,y2:yB});
+    set(E.dimTL,{x:x0-40,y:cy,transform:`rotate(-90 ${x0-40} ${cy})`}); E.dimTL.textContent=`${n}+1`;
+    set(E.rotG,{opacity:s.copy*(1-s.spin)});
+    // panneau de valeurs
+    set(E.panelG,{opacity:s.sum});
+    set(E.row2S,{opacity:s.formula});
+    E.pvN.textContent=n; E.pvS.textContent=S; E.pv2S.textContent=2*S;
+    E.pvList.textContent=(n<=9 ? Array.from({length:n},(_,i)=>i+1).join('+') : `1+2+…+${n}`)+` = ${S}`;
+    const hx=SL.x0+(SL.x1-SL.x0)*(n-2)/(NMAX-2);
+    set(E.fill,{x1:SL.x0,y1:SL.y,x2:hx,y2:SL.y});
+    set(E.handle,{cx:hx,cy:SL.y});
+    set(E.halo,{cx:hx,cy:SL.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule : valeurs en direct
+    const q1=document.getElementById('q1'), q2=document.getElementById('q2'),
+          q3=document.getElementById('q3'), q4=document.getElementById('q4'),
+          fnum=document.getElementById('fnum'), f2s=document.getElementById('f2s'),
+          fsum=document.getElementById('fsum');
+    if(q1){ q1.textContent=n; q2.textContent=n; q3.textContent=n; q4.textContent=S; fnum.textContent=`${n}·(${n}+1)`; }
+    if(f2s&&fsum){ f2s.style.opacity=s.formula*(1-s.final); fsum.style.opacity=s.final; }
+  }
+});
+</script>
+</body>
+</html>

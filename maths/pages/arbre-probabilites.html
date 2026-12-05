@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Arbre de probabilités</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Arbre de probabilités (3e) : deux tirages avec remise dans une urne de 5 boules
+   (r rouges, 5−r bleues). L'arbre pousse branche par branche, l'épaisseur d'une branche
+   est proportionnelle à sa probabilité, et P(chemin) = produit des branches. */
+const O={x:370,y:80};                                            // urne = racine de l'arbre
+const N1=[{x:200,y:250},{x:540,y:250}];                          // 1er niveau : R, B
+const LF=[{x:115,y:430},{x:285,y:430},{x:455,y:430},{x:625,y:430}]; // feuilles : RR, RB, BR, BB
+const NAMES=['RR','RB','BR','BB'];
+const TX0=715, TX1=935, TY=205;                                  // piste du curseur (panneau droit)
+let E={};
+
+VM.run({
+  title:'Arbre de probabilités', level:'3e', hint:'✋ glisse le curseur',
+  formula:`<span style="color:var(--muted)">P(RB) =</span>
+    ${VM.frac('r','5','var(--c1)')}<span class="eq">×</span>${VM.frac('5−r','5','var(--c4)')}
+    <span class="eq">=</span><span class="frac" style="color:var(--accent)"><span id="fnum">3·2</span><span>25</span></span>
+    <span class="eq">→</span><span id="flive" class="mono" style="color:var(--good);font-weight:700">6/25</span>
+    <span class="eq">·</span><span style="color:var(--muted)">Σ P =</span><span style="color:var(--good);font-weight:700">1</span>`,
+  base:{urne:0,t1:0,t2:0,probs:0,issues:0,sum:0,formula:0,handles:0,r:3},
+  steps:[
+    {caption:'Cinq boules dans l’urne.',              state:{urne:1}, dur:3800},
+    {caption:'Premier tirage : rouge ou bleue.',       state:{t1:1}, dur:4200},
+    {caption:'Deuxième tirage, avec remise.',          state:{t2:1}, dur:4200},
+    {caption:'Les probabilités sur les branches.',     state:{probs:1}, dur:4200},
+    {caption:'Un chemin = produit des branches.',      state:{issues:1}, dur:4800},
+    {caption:'Les quatre issues somment à 1.',         state:{sum:1,formula:1}, dur:5600},
+    {caption:'Glisse le curseur : change r.',          state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig');
+    const gBr=el(fig,'g'), gLab=el(fig,'g'), gUrn=el(fig,'g'), gNd=el(fig,'g'), gLf=el(fig,'g'), gSm=el(fig,'g');
+    // 6 branches + leurs étiquettes de probabilité
+    E.br=[]; E.bl=[];
+    for(let i=0;i<6;i++){
+      E.br.push(el(gBr,'line',{class:'nss','stroke-linecap':'round',opacity:0}));
+      E.bl.push(el(gLab,'text',{fill:col.ink,'font-size':21,'font-weight':700,'text-anchor':'middle',opacity:0,
+        stroke:col.bg,'stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'}));
+    }
+    // l'urne est la racine de l'arbre
+    E.urn=el(gUrn,'g',{transform:`translate(${O.x},${O.y})`,opacity:0});
+    el(E.urn,'path',{d:'M-32,-14 L32,-14 C32,12 20,26 0,26 C-20,26 -32,12 -32,-14 Z',fill:col.panel,stroke:col.line,'stroke-width':2.5});
+    el(E.urn,'rect',{x:-36,y:-23,width:72,height:10,rx:5,fill:col.panel,stroke:col.line,'stroke-width':2.5});
+    E.balls=[];
+    for(let i=0;i<5;i++) E.balls.push(el(E.urn,'circle',{cx:-20+i*10,cy:7,r:4.6,fill:col.c4}));
+    const ul=el(E.urn,'text',{x:0,y:-33,'text-anchor':'middle','font-size':17,fill:col.muted}); ul.textContent='urne';
+    // nœuds du 1er niveau (R puis B)
+    E.nd=[];
+    [['R','c1',N1[0]],['B','c4',N1[1]]].forEach(([n,cc,P])=>{
+      const g=el(gNd,'g',{opacity:0});
+      el(g,'circle',{cx:P.x,cy:P.y,r:13,fill:col[cc]});
+      const t=el(g,'text',{x:P.x,y:P.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':18,'font-weight':700,fill:'#0d1220'});
+      t.textContent=n;
+      E.nd.push(g);
+    });
+    // feuilles (issues) + probabilité de chaque issue
+    E.lf=[]; E.pl=[];
+    LF.forEach((P,i)=>{
+      const g=el(gLf,'g',{opacity:0});
+      el(g,'circle',{cx:P.x,cy:P.y,r:14,fill:col.acc});
+      const t=el(g,'text',{x:P.x,y:P.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':14,'font-weight':700,fill:'#0d1220'});
+      t.textContent=NAMES[i];
+      E.lf.push(g);
+      E.pl.push(el(gLf,'text',{x:P.x,y:P.y+44,'text-anchor':'middle','font-size':20,'font-weight':700,fill:col.acc,class:'mono',opacity:0,
+        stroke:col.bg,'stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'}));
+    });
+    // somme sous l'arbre
+    E.sum=el(gSm,'text',{x:370,y:524,'text-anchor':'middle','font-size':23,'font-weight':700,fill:col.good,opacity:0});
+    E.sum.textContent='Σ des issues = 1';
+    // panneau de droite : curseur r + tableau des issues
+    const pg=layer('panel');
+    E.pg=pg;
+    el(pg,'rect',{x:685,y:60,width:272,height:420,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const t0=el(pg,'text',{x:821,y:96,'text-anchor':'middle','font-size':15,fill:col.muted}); t0.textContent='urne : 5 boules';
+    const t1=el(pg,'text',{x:821,y:130,'text-anchor':'middle','font-size':14,fill:col.muted}); t1.textContent='boules rouges';
+    E.rbig=el(pg,'text',{x:821,y:170,'text-anchor':'middle','font-size':36,'font-weight':700,fill:col.acc});
+    E.track=el(pg,'line',{x1:TX0,y1:TY,x2:TX1,y2:TY,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.tnums=[];
+    for(let i=0;i<5;i++){
+      const x=TX0+i*(TX1-TX0)/4;
+      el(pg,'line',{x1:x,y1:TY-8,x2:x,y2:TY+8,stroke:col.muted,'stroke-width':2});
+      const t=el(pg,'text',{x,y:TY+32,'text-anchor':'middle','font-size':14,fill:col.muted}); t.textContent=i+1; E.tnums.push(t);
+    }
+    E.halo=el(pg,'circle',{cx:TX0,cy:TY,r:22,fill:col.acc,'fill-opacity':0});
+    E.hnd=el(pg,'circle',{cx:TX0,cy:TY,r:12,fill:col.acc,stroke:'#0d1220','stroke-width':2.5});
+    E.rows=[];
+    const LETT=[['R','R'],['R','B'],['B','R'],['B','B']];
+    [296,334,372,410].forEach((y,i)=>{
+      const g=el(pg,'g');
+      const nm=el(g,'text',{x:712,y:y+7,'font-size':20,'font-weight':700});
+      LETT[i].forEach((L,j)=>{ const ts=el(nm,'tspan',{fill:L==='R'?col.c1:col.c4}); ts.textContent=L; if(j) ts.setAttribute('dx',2); });
+      const fr=el(g,'text',{x:795,y:y+7,'text-anchor':'middle','font-size':20,'font-weight':600,fill:col.acc,class:'mono'});
+      const dc=el(g,'text',{x:900,y:y+7,'text-anchor':'middle','font-size':15,fill:col.muted,class:'mono'});
+      E.rows.push({g,fr,dc});
+    });
+    E.div=el(pg,'line',{x1:710,y1:432,x2:932,y2:432,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.sumP=el(pg,'text',{x:821,y:462,'text-anchor':'middle','font-size':22,'font-weight':700,fill:col.good,opacity:0});
+    E.sumP.textContent='Σ P = 1';
+    // curseur : nombre de boules rouges (1 à 5, total fixe 5)
+    c.drag(E.halo,p=>{
+      const x=c.clamp(p.x,TX0,TX1);
+      c.state.r=c.clamp(Math.round(1+(x-TX0)/(TX1-TX0)*4),1,5);
+    },()=>{ c.stop('r'); });
+  },
+  render(c,s,t){
+    const {set,clamp,line,lerp}=c;
+    const rD=clamp(Math.round(s.r),1,5);
+    const p=s.r/5, q=1-p;
+    const A0={x:O.x,y:O.y+26}; // départ des branches, bas de l'urne
+    const BR=[
+      {a:A0,   b:N1[0], col:'c1', pr:p, g:clamp(s.t1*1.6,0,1),      lab:rD+'/5'},
+      {a:A0,   b:N1[1], col:'c4', pr:q, g:clamp(s.t1*1.6-0.6,0,1),  lab:(5-rD)+'/5'},
+      {a:N1[0],b:LF[0], col:'c1', pr:p, g:clamp(s.t2*1.8,0,1),      lab:rD+'/5'},
+      {a:N1[0],b:LF[1], col:'c4', pr:q, g:clamp(s.t2*1.8-0.27,0,1), lab:(5-rD)+'/5'},
+      {a:N1[1],b:LF[2], col:'c1', pr:p, g:clamp(s.t2*1.8-0.54,0,1), lab:rD+'/5'},
+      {a:N1[1],b:LF[3], col:'c4', pr:q, g:clamp(s.t2*1.8-0.8,0,1),  lab:(5-rD)+'/5'}
+    ];
+    const gs=[];
+    BR.forEach((b,i)=>{
+      const g=b.g; gs.push(g);
+      line(E.br[i],b.a,lerp(b.a,b.b,g));
+      set(E.br[i],{stroke:c.col[b.col],'stroke-width':12*b.pr,opacity:(g>0.001&&b.pr>0.001)?1:0});
+      const mid=lerp(b.a,b.b,0.55), dx=b.b.x-b.a.x, dy=b.b.y-b.a.y, l=Math.hypot(dx,dy)||1;
+      const nx=-dy/l, ny=dx/l;
+      let lx=mid.x+nx*22, ly=mid.y+ny*22;
+      if(ly>mid.y+1){ lx=mid.x-nx*22; ly=mid.y-ny*22; } // étiquette au-dessus de la branche
+      set(E.bl[i],{x:lx,y:ly,fill:c.col[b.col],opacity:s.probs*clamp(g*4,0,1)});
+      E.bl[i].textContent=b.lab;
+    });
+    // urne (racine) : les boules rouges suivent r
+    set(E.urn,{opacity:s.urne});
+    E.balls.forEach((b,i)=>set(b,{fill:i<rD?c.col.c1:c.col.c4}));
+    // nœuds du 1er niveau, arrivés quand la branche est tracée
+    set(E.nd[0],{opacity:c.smooth(0.75,1,gs[0])});
+    set(E.nd[1],{opacity:c.smooth(0.75,1,gs[1])});
+    // feuilles : P(issue) = produit des branches
+    const NUM=[rD*rD, rD*(5-rD), rD*(5-rD), (5-rD)*(5-rD)];
+    for(let i=0;i<4;i++){
+      set(E.lf[i],{opacity:c.smooth(0.75,1,gs[2+i])});
+      set(E.pl[i],{opacity:s.issues*clamp(gs[2+i]*4,0,1)});
+      E.pl[i].textContent=NUM[i]+'/25';
+    }
+    set(E.sum,{opacity:s.sum});
+    // panneau de droite
+    set(E.pg,{opacity:s.issues});
+    E.rbig.textContent='r = '+rD;
+    E.rows.forEach((row,i)=>{
+      row.fr.textContent=NUM[i]+'/25';
+      row.dc.textContent=(NUM[i]/25).toFixed(2).replace('.',',');
+    });
+    set(E.div,{opacity:s.sum}); set(E.sumP,{opacity:s.sum});
+    // curseur
+    const hx=TX0+(clamp(s.r,1,5)-1)/4*(TX1-TX0);
+    set(E.hnd,{cx:hx,cy:TY});
+    set(E.halo,{cx:hx,cy:TY,'fill-opacity':s.handles*(.15+.08*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.tnums.forEach((tn,i)=>set(tn,{fill:i+1===rD?c.col.acc:c.col.muted,'font-weight':i+1===rD?700:400}));
+    // valeurs en direct dans la formule
+    const fl=document.getElementById('flive'); if(fl) fl.textContent=NUM[1]+'/25';
+    const fn=document.getElementById('fnum'); if(fn) fn.textContent=rD+'·'+(5-rD);
+  }
+});
+</script>
+</body>
+</html>

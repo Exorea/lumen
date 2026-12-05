@@ -1,0 +1,175 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le hasard</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le hasard : méthode de Monte-Carlo, π ≈ 4 × (points dans le quart de disque / points totaux).
+   Générateur démontré : x_{n+1} = (5·x_n + 3) mod 16, période exacte 16 (x_16 = x_0 = 0). */
+const SQ={x:105,y:58,s:410};            // carré unité (côté = rayon du quart de disque)
+const ORI={x:SQ.x,y:SQ.y+SQ.s};         // origine du repère (coin bas-gauche)
+const TL=712,TR=928,TY=486;             // curseur du nombre de points (panneau droit)
+const NBMAX=5000;
+const NBSP='\u00A0';
+const fmtInt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,NBSP);
+const LCG=[0,3,2,13,4,7,6,1,8,11,10,5,12,15,14,9]; // x_0 … x_15 ; x_16 = 0 = x_0
+let P=[],cum=[0];
+const UI={};
+
+VM.run({
+  title:'Le hasard', level:'Niveau 4',
+  base:{n:0, gen:0, fill:0, rep:0, slider:0, handles:0, formula:0},
+  hint:'✋ glisse le curseur du nombre de points',
+  formula:'<span>π ≈ 4 × </span>'+VM.frac('<span id="fIn">0</span>','<span id="fTot">0</span>')
+         +'<span> = <span id="fPi" style="color:var(--c4);font-weight:700">…</span></span>',
+  steps:[
+    {caption:'Chaque nombre se calcule du précédent.', tag:'règle', state:{gen:1, fill:1}, tween:5000, dur:6400},
+    {caption:'Dix points, huit dans le disque.', state:{n:10, formula:1}, tween:2800, dur:5200},
+    {caption:'Cent points : l’estimation se précise.', tag:'exemple', state:{n:100}, tween:3400, dur:5600},
+    {caption:'Mille points : vers 3,141…', state:{n:1000}, tween:6500, dur:7200},
+    {caption:'La suite finit par se répéter.', tag:'limite', state:{rep:1}, tween:1200, dur:6500},
+    {caption:'À toi de compter.', state:{rep:0, slider:1, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    // ---- données : 5 000 points, comptes exacts imposés aux étapes 10 / 100 / 1000 ----
+    const rng=VM.rng(30007);
+    P=Array.from({length:NBMAX},()=>({x:rng(),y:rng()}));
+    const ins=p=>p.x*p.x+p.y*p.y<=1;
+    const donor=(want,used)=>{ for(let j=4300;j<NBMAX;j++){ if(used[j])continue; if(ins(P[j])===want){used[j]=1;return j;} } return -1; };
+    function fix(a,b,target){
+      let cnt=0; for(let i=0;i<b;i++) if(ins(P[i]))cnt++;
+      const used={}; let d=target-cnt;
+      for(let i=a;i<b&&d!==0;i++){
+        const want=d>0;
+        if(ins(P[i])===want) continue;
+        const j=donor(want,used);
+        if(j>=0){ const tmp=P[i]; P[i]=P[j]; P[j]=tmp; }
+        else P[i]= want? {x:.22+.14*(i%4), y:.18+.13*(i%3)} : {x:.962,y:.958};
+        d += want ? -1 : 1;
+      }
+    }
+    fix(0,10,8); fix(10,100,78); fix(100,1000,785);
+    for(let i=0;i<NBMAX;i++) cum.push(cum[i]+(ins(P[i])?1:0));
+
+    // ---- figure : carré unité + quart de disque ----
+    const F=c.layer('fig');
+    c.el(F,'path',{d:`M${SQ.x} ${SQ.y} A${SQ.s} ${SQ.s} 0 0 1 ${SQ.x+SQ.s} ${ORI.y} L${SQ.x} ${ORI.y} Z`,
+      fill:c.col.c3,opacity:.15});
+    c.el(F,'path',{d:`M${SQ.x} ${SQ.y} A${SQ.s} ${SQ.s} 0 0 1 ${SQ.x+SQ.s} ${ORI.y}`,
+      fill:'none',stroke:c.col.c3,'stroke-width':3});
+    c.el(F,'rect',{x:SQ.x,y:SQ.y,width:SQ.s,height:SQ.s,fill:'none',stroke:c.col.line,'stroke-width':2.5});
+    const lab=(x,y,txt)=>{const e=c.el(F,'text',{x,y,'font-size':17,'text-anchor':'middle',fill:c.col.muted});e.textContent=txt;};
+    lab(SQ.x-14,ORI.y+22,'0'); lab(SQ.x+SQ.s,ORI.y+22,'1'); lab(SQ.x-16,SQ.y+6,'1');
+    c.el(F,'line',{x1:SQ.x+SQ.s,y1:ORI.y,x2:SQ.x+SQ.s,y2:ORI.y+8,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'line',{x1:SQ.x,y1:SQ.y,x2:SQ.x-8,y2:SQ.y,stroke:c.col.line,'stroke-width':2});
+    const ql=c.el(F,'text',{x:330,y:225,'font-size':16,'text-anchor':'middle',fill:c.col.c3,
+      stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'});
+    ql.textContent='quart de disque';
+
+    // ---- points (déposés un à un selon n) ----
+    UI.ptsL=c.layer('pts'); UI.pts=[];
+    for(let i=0;i<NBMAX;i++){ const p=P[i];
+      UI.pts.push(c.el(UI.ptsL,'circle',{cx:SQ.x+p.x*SQ.s, cy:ORI.y-p.y*SQ.s, r:3,
+        fill:ins(p)?c.col.c2:c.col.c1, visibility:'hidden'}));
+    }
+    UI.lastN=0; UI.lastR=3;
+
+    // ---- panneau droit ----
+    const R=c.layer('panel');
+    c.el(R,'rect',{x:680,y:44,width:280,height:456,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':1.5});
+    // générateur (visible à partir de l'étape 1)
+    UI.G=c.el(R,'g',{opacity:0});
+    const gl=c.el(UI.G,'text',{x:820,y:74,'font-size':16,'text-anchor':'middle',fill:c.col.muted});
+    gl.textContent='générateur (exemple)';
+    const gf=c.el(UI.G,'text',{x:820,y:104,'font-size':20,'text-anchor':'middle',fill:c.col.ink});
+    c.el(gf,'tspan',{}).textContent='x';
+    c.el(gf,'tspan',{dy:6,'font-size':13}).textContent='n+1';
+    c.el(gf,'tspan',{dy:-6}).textContent=' = (5·x';
+    c.el(gf,'tspan',{dy:6,'font-size':13}).textContent='n';
+    c.el(gf,'tspan',{dy:-6}).textContent=' + 3) mod 16';
+    UI.calc=c.el(UI.G,'text',{x:820,y:130,'font-size':16,'text-anchor':'middle',fill:c.col.ink});
+    UI.cells=[];
+    for(let i=0;i<16;i++){ const row=(i/4)|0, col=i%4, x=739+col*42, y=144+row*31;
+      const g=c.el(UI.G,'g',{opacity:0});
+      const r=c.el(g,'rect',{x,y,width:36,height:26,rx:4,fill:c.col.bg,stroke:c.col.line,'stroke-width':1.5});
+      const tx=c.el(g,'text',{x:x+18,y:y+19,'font-size':16,'text-anchor':'middle',fill:c.col.ink});
+      tx.textContent=String(LCG[i]);
+      UI.cells.push({g,r,t:tx});
+    }
+    UI.pg=c.el(UI.G,'g',{opacity:0});
+    c.el(UI.pg,'path',{d:'M901 250L915 250L915 269L731 269L731 157L733 157',fill:'none',stroke:c.col.acc,'stroke-width':2.5});
+    c.el(UI.pg,'path',{d:'M739 157L730 151.5L730 162.5Z',fill:c.col.acc});
+    UI.per=c.el(UI.G,'text',{x:823,y:286,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    UI.per.textContent='période : 16';
+    // compteurs + estimation (visibles dès que des points existent)
+    UI.C=c.el(R,'g',{opacity:0});
+    const row=(y,label,color)=>{
+      c.el(UI.C,'circle',{cx:708,cy:y-8,r:8,fill:color});
+      const l=c.el(UI.C,'text',{x:726,y,'font-size':18,fill:c.col.ink}); l.textContent=label;
+      return c.el(UI.C,'text',{x:940,y,'font-size':24,'font-weight':700,'text-anchor':'end',fill:color});
+    };
+    UI.tIn=row(312,'dedans',c.col.c2);
+    UI.tOut=row(342,'dehors',c.col.c1);
+    UI.tTot=row(372,'total',c.col.ink);
+    c.el(UI.C,'line',{x1:700,y1:386,x2:940,y2:386,stroke:c.col.line,'stroke-width':1});
+    const e1=c.el(UI.C,'text',{x:700,y:408,'font-size':15,fill:c.col.muted});
+    e1.textContent='estimation de π';
+    const e2=c.el(UI.C,'text',{x:940,y:408,'font-size':15,'text-anchor':'end',fill:c.col.muted});
+    e2.textContent='π = 3,141'+NBSP+'59…';
+    UI.tPi=c.el(UI.C,'text',{x:820,y:448,'font-size':38,'font-weight':700,'text-anchor':'middle',fill:c.col.c4});
+    // curseur du nombre de points (dernière étape)
+    UI.S=c.el(R,'g',{opacity:0});
+    const k1=c.el(UI.S,'text',{x:TL,y:474,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); k1.textContent='10';
+    const k2=c.el(UI.S,'text',{x:TR,y:474,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); k2.textContent='5'+NBSP+'000';
+    c.el(UI.S,'line',{x1:TL,y1:TY,x2:TR,y2:TY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    UI.knob=c.el(UI.S,'circle',{cx:TL,cy:TY,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(UI.knob,p=>{ c.stop('n');
+      c.state.n=Math.round(10+c.clamp((p.x-TL)/(TR-TL),0,1)*(NBMAX-10)); });
+  },
+  render(c,s,t){
+    const n=Math.max(0,Math.min(NBMAX,Math.floor(s.n)));
+    const r=n<=10?7:n<=100?4.5:n<=1000?3:2.4;
+    if(r!==UI.lastR){ for(let i=0;i<NBMAX;i++) UI.pts[i].setAttribute('r',r); UI.lastR=r; }
+    if(n!==UI.lastN){ const lo=Math.min(n,UI.lastN),hi=Math.max(n,UI.lastN);
+      for(let i=lo;i<hi;i++) UI.pts[i].setAttribute('visibility',i<n?'visible':'hidden');
+      UI.lastN=n; }
+    c.set(UI.ptsL,{opacity:1-0.6*s.rep});
+
+    const inn=cum[n], out=n-inn;
+    const dec=n<=10?1:n<=100?2:n<=1000?3:4;
+    let pi=n>0?VM.fmt(4*inn/n,dec):'0';
+    if(pi.includes(',')){ pi=pi.replace(/0+$/,''); if(pi.endsWith(',')) pi=pi.slice(0,-1); }
+    const fi=fmtInt(inn), ft=fmtInt(n), key=fi+'|'+ft+'|'+pi;
+    if(UI.key!==key){ UI.key=key;
+      UI.tIn.textContent=fi; UI.tOut.textContent=fmtInt(out); UI.tTot.textContent=ft;
+      UI.tPi.textContent='π ≈ '+pi;
+      document.getElementById('fIn').textContent=fi;
+      document.getElementById('fTot').textContent=ft;
+      document.getElementById('fPi').textContent=pi;
+    }
+    c.set(UI.C,{opacity:c.clamp(s.n,0,1)});
+
+    // générateur : la grille se remplit case par case (étape 1), puis flèche de période
+    c.set(UI.G,{opacity:s.gen});
+    const fill=c.clamp(s.fill,0,1), filling=fill>0.001&&fill<0.999;
+    const cur=Math.min(15,Math.floor(fill*16));
+    const vis=filling?cur+1:Math.round(fill*16);
+    UI.cells.forEach((cell,i)=>{
+      const on=i<vis, isCur=filling&&i===cur, repC=s.rep>.5&&(i===0||i===15);
+      c.set(cell.g,{opacity:on?1:0});
+      c.set(cell.r,{fill:repC?c.col.acc:isCur?c.col.c3:c.col.bg, stroke:repC?c.col.acc:c.col.line});
+      c.set(cell.t,{fill:repC?c.col.bg:c.col.ink});
+    });
+    const ck=filling?cur:-1;
+    if(UI.ck!==ck){ UI.ck=ck;
+      if(ck<0) UI.calc.textContent='';
+      else if(ck===0) UI.calc.textContent='départ : x₀ = 0';
+      else{ const a=LCG[ck-1], v=5*a+3;
+        UI.calc.textContent=(v<16?'5 × '+a+' + 3 = '+v:'5 × '+a+' + 3 = '+v+', reste '+LCG[ck]); } }
+    c.set(UI.calc,{opacity:filling?1:0});
+    c.set(UI.pg,{opacity:s.rep});
+    c.set(UI.per,{opacity:s.rep});
+
+    c.set(UI.S,{opacity:s.slider});
+    UI.knob.setAttribute('cx', TL+(c.clamp(n,10,NBMAX)-10)/(NBMAX-10)*(TR-TL));
+  },
+});
+</script></body></html>

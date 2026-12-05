@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Normal mapping</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 6" data-level-fr="Niveau 6">
+<article class="deep">
+
+<h1 lang="en">Normal mapping</h1>
+<h1 lang="fr">Carte de normales</h1>
+<p class="lede" lang="en">How a perfectly flat wall can look carved in brick: store a tilted direction in each texel of a texture, and let the lighting formula do the rest.</p>
+<p class="lede" lang="fr">Comment un mur parfaitement plat peut sembler sculpté dans la brique : on stocke une direction inclinée dans chaque texel, et la formule d’éclairage fait le reste.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Shading never looks at a surface's shape — at each point it asks one question: which way does it face? The answer is the <b>normal</b>, a unit vector perpendicular to the surface. In the animation the wall is one flat quad, normal <code>n = (0, 0, 1)</code> everywhere, so Lambert shading gives it one uniform colour. A <b>normal map</b> answers that question differently at every point without moving a vertex: a texture whose texel colours encode normal directions, not paint colours.</p>
+<p>The encoding is simple arithmetic: a unit normal's components lie in [−1, 1], an 8-bit channel holds 0–255, so <code>rgb = (n + 1)/2 × 255</code>. A flat surface, n = (0, 0, 1), becomes pale blue rgb (128, 128, 255): blue saturates at 255, the other channels sit at 128. Decoding is the inverse, <code>n = 2·rgb − 1</code> with rgb in [0, 1]. At render time the shader decodes <span class="c4">n<sub>map</sub></span> per pixel and uses it in place of the geometric normal: a groove tilted towards the light catches more light, one tilted away falls into shadow — the eye reads that gradient as relief. The cost is one texture fetch per pixel, not millions of triangles.</p>
+</div>
+<div lang="fr">
+<p>L’ombrage ne regarde jamais la forme d’une surface : en chaque point, une question — de quel côté pointe-t-elle ? La réponse est la <b>normale</b>, un vecteur unitaire perpendiculaire à la surface. Dans l’animation, le mur est un quadrilatère plat de normale <code>n = (0, 0, 1)</code> partout : l’éclairage de Lambert lui donne une couleur uniforme. Une <b>carte de normales</b> (normal map) répond autrement à cette question sans déplacer un sommet : une texture dont les texels codent des directions de normales, pas des couleurs de peinture.</p>
+<p>L’encodage est une règle de trois : les composantes d’une normale unitaire sont dans [−1 ; 1] et un canal 8 bits contient 0–255, donc <code>rgb = (n + 1)/2 × 255</code>. Une surface plate, n = (0, 0, 1), devient le bleu clair rgb (128, 128, 255) : bleu à 255, autres canaux à 128. Le décodage est l’inverse, <code>n = 2·rgb − 1</code>. Au rendu, le shader décode <span class="c4">n<sub>map</sub></span> en chaque pixel et l’utilise à la place de la normale géométrique : une rainure inclinée vers la lumière capte plus de lumière, l’autre tombe dans l’ombre — l’œil lit ce dégradé comme du relief. Coût : une lecture de texture par pixel, pas des millions de triangles.</p>
+</div>
+<div class="formula">
+<span class="acc">I</span> = max(0, <span class="c4">n<sub>map</sub></span> · <span class="c1">L</span>)<br>
+<span class="c4">n<sub>map</sub></span> = 2 · <span class="acc">rgb</span> − 1 &nbsp;&nbsp;·&nbsp;&nbsp; <span class="acc">rgb</span> = <span class="frac"><span><span class="c4">n<sub>map</sub></span> + 1</span><span>2</span></span> × 255
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="side view of a flat wall with a tilted stored normal, and a patch of the brick normal map">
+  <!-- left panel: side view -->
+  <text lang="en" x="24" y="26" font-size="12.5" fill="#8a95b3">one texel, side view</text>
+  <text lang="fr" x="24" y="26" font-size="12.5" fill="#8a95b3">un texel, vue de côté</text>
+  <line x1="90" y1="48" x2="90" y2="232" stroke="#4fd1c5" stroke-width="7" stroke-linecap="round"/>
+  <text lang="en" x="24" y="252" font-size="12.5" fill="#8a95b3">flat wall, edge-on</text>
+  <text lang="fr" x="24" y="252" font-size="12.5" fill="#8a95b3">mur plat, vu de tranche</text>
+  <!-- flat normal -->
+  <line x1="90" y1="205" x2="174" y2="205" stroke="#8a95b3" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="185,205 174,200 174,210" fill="#8a95b3"/>
+  <text x="192" y="210" font-size="14" font-style="italic" fill="#8a95b3">n = (0, 0, 1)</text>
+  <!-- stored normal n_map, tilted like L -->
+  <line x1="90" y1="170" x2="160.4" y2="117.2" stroke="#7cc4ff" stroke-width="4.5" stroke-linecap="round"/>
+  <polygon points="170,110 163.4,121.2 157.4,113.2" fill="#7cc4ff"/>
+  <text x="176" y="106" font-size="17" font-weight="700" font-style="italic" fill="#7cc4ff">n_map</text>
+  <!-- light direction L (parallel to n_map here) -->
+  <line x1="90" y1="140" x2="200.4" y2="57.2" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="210,50 203.4,61.2 197.4,53.2" fill="#ff7a59"/>
+  <text x="218" y="48" font-size="20" font-weight="700" font-style="italic" fill="#ff7a59">L</text>
+  <!-- angle between flat normal and L -->
+  <path d="M 128 140 A 38 38 0 0 0 120.4 117.2" fill="none" stroke="#ffd166" stroke-width="2"/>
+  <text lang="en" x="134" y="130" font-size="13" font-style="italic" fill="#ffd166">θ = 36.9°</text>
+  <text lang="fr" x="134" y="130" font-size="13" font-style="italic" fill="#ffd166">θ = 36,9°</text>
+  <!-- right panel: normal map patch -->
+  <text lang="en" x="350" y="26" font-size="12.5" fill="#8a95b3">normal map patch</text>
+  <text lang="fr" x="350" y="26" font-size="12.5" fill="#8a95b3">extrait de la carte de normales</text>
+  <rect x="350" y="44" width="224" height="152" fill="rgb(128,128,255)"/>
+  <rect x="350" y="44" width="224" height="38" fill="rgb(128,204,230)"/>
+  <rect x="434" y="44" width="28" height="152" fill="rgb(204,128,230)"/>
+  <rect x="434" y="44" width="28" height="38" fill="rgb(204,204,195)"/>
+  <g stroke="#0d1220" stroke-width="1">
+    <line x1="378" y1="44" x2="378" y2="196"/><line x1="406" y1="44" x2="406" y2="196"/>
+    <line x1="434" y1="44" x2="434" y2="196"/><line x1="462" y1="44" x2="462" y2="196"/>
+    <line x1="490" y1="44" x2="490" y2="196"/><line x1="518" y1="44" x2="518" y2="196"/>
+    <line x1="546" y1="44" x2="546" y2="196"/>
+    <line x1="350" y1="82" x2="574" y2="82"/><line x1="350" y1="120" x2="574" y2="120"/><line x1="350" y1="158" x2="574" y2="158"/>
+  </g>
+  <rect x="350" y="44" width="224" height="152" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="490" y="44" width="28" height="38" fill="rgb(128,204,230)" stroke="#9b8cff" stroke-width="2.5"/>
+  <text lang="en" x="350" y="216" font-size="13" fill="#e8ecf6">green texel: rgb (128, 204, 230)</text>
+  <text lang="fr" x="350" y="216" font-size="13" fill="#e8ecf6">texel vert : rgb (128, 204, 230)</text>
+  <text lang="en" x="350" y="236" font-size="13" fill="#7cc4ff">n_map = 2·(rgb/255) − 1 ≈ (0, 0.6, 0.8)</text>
+  <text lang="fr" x="350" y="236" font-size="13" fill="#7cc4ff">n_map = 2·(rgb/255) − 1 ≈ (0 ; 0,6 ; 0,8)</text>
+</svg>
+<figcaption lang="en">Left: the wall edge-on — flat geometry, but the stored normal n_map is tilted, here parallel to L (θ = 36.9° with the flat normal). Right: the green texel rgb (128, 204, 230) decodes to n_map ≈ (0, 0.6, 0.8).</figcaption>
+<figcaption lang="fr">À gauche : mur vu de tranche, géométrie plate mais n_map inclinée, ici parallèle à L (θ = 36,9° avec la normale plate). À droite : le texel vert rgb (128, 204, 230) se décode en n_map ≈ (0 ; 0,6 ; 0,8).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li><b>Make the map.</b> For each texel, pick a unit vector n and store rgb = ((n.x+1)/2, (n.y+1)/2, (n.z+1)/2) × 255. Brick faces: n = (0, 0, 1) → rgb (128, 128, 255); vertical mortar, tilted in x: n = (0.6, 0, 0.8) → rgb (204, 128, 230).</li>
+<li><b>Keep it unit length.</b> n.z = √(1 − n.x² − n.y²) — the 0.8 of the grooves, since √(1 − 0.6²) = 0.8. A unit normal is what makes n·L a cosine.</li>
+<li><b>Decode at render time.</b> The shader fetches the texel at the pixel's UV, computes n_map = 2·(rgb/255) − 1, then renormalizes.</li>
+<li><b>Light with the fake normal.</b> I = max(0, n_map·L), the same Lambert cosine as a real surface. Texels are interpolated linearly, so the tilt varies smoothly across a brick.</li>
+<li><b>Everything else stays flat.</b> Vertices, z-buffer, silhouette and collisions use the original geometry.</li>
+</ol>
+<p><b>Worked example.</b> Take L = (0, 0.6, 0.8), a unit vector. The brick face, rgb (128, 128, 255), decodes to n_map ≈ (0, 0, 1), so I = 0.8. The vertical groove, rgb (204, 128, 230), decodes to (0.600, 0.004, 0.804) ≈ (0.6, 0, 0.8), so n_map·L = 0.64 and I = 0.64. The horizontal groove, rgb (128, 204, 230), decodes to ≈ (0, 0.6, 0.8), so n_map·L = 0.36 + 0.64 = 1.00 — it faces the light straight on, I = 1. From the other side, L = (0, −0.6, 0.8), the horizontal groove drops to 0.28 while the brick face stays at 0.8: that sliding of highlights is what you see when you drag the sun.</p>
+</div>
+<div lang="fr">
+<ol>
+<li><b>Fabriquer la carte.</b> Pour chaque texel, choisir un vecteur unitaire n et stocker rgb = ((n.x+1)/2, (n.y+1)/2, (n.z+1)/2) × 255. Brique plate : n = (0, 0, 1) → rgb (128, 128, 255) ; mortier vertical incliné en x : n = (0,6 ; 0 ; 0,8) → rgb (204, 128, 230).</li>
+<li><b>Rester unitaire.</b> n.z = √(1 − n.x² − n.y²), d’où le 0,8 des rainures, et c’est lui qui fait de n·L un cosinus.</li>
+<li><b>Décoder au rendu.</b> Le shader lit le texel aux coordonnées UV du pixel, calcule n_map = 2·(rgb/255) − 1, puis renormalise.</li>
+<li><b>Éclairer avec la fausse normale.</b> I = max(0, n_map·L), le cosinus de Lambert appliqué à n_map, interpolé de texel en texel.</li>
+<li><b>Tout le reste reste plat.</b> Sommets, tampon de profondeur, silhouette et collisions utilisent la géométrie d’origine.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons L = (0 ; 0,6 ; 0,8), unitaire. La face de brique, rgb (128, 128, 255), se décode en n_map ≈ (0 ; 0 ; 1), donc I = 0,8. La rainure verticale, rgb (204, 128, 230), se décode en (0,600 ; 0,004 ; 0,804) ≈ (0,6 ; 0 ; 0,8), donc n_map·L = 0,64 et I = 0,64. La rainure horizontale, rgb (128, 204, 230), se décode en ≈ (0 ; 0,6 ; 0,8), donc n_map·L = 0,36 + 0,64 = 1,00 : face à la lumière, I = 1. De l’autre côté, L = (0 ; −0,6 ; 0,8), elle tombe à 0,28 : ce glissement des reflets, c’est ce que l’on voit en déplaçant le soleil.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Silhouette and edges.</b> The geometry never moved, so the outline stays perfectly flat and the relief vanishes edge-on. Nor can normal maps shadow themselves: a groove casts no shadow on the next brick — that needs real geometry or parallax mapping.</p>
+<p class="note pitfall"><b>Renormalize after decoding.</b> Averaging texel colours (filtering, mipmaps) or 8-bit rounding gives a non-unit vector, so n·L would not be a true cosine — shaders renormalize n_map right after 2·rgb − 1.</p>
+<p class="note pitfall"><b>Blue means “outward”.</b> A texel with b &lt; 128 decodes to n.z &lt; 0, a normal pointing into the surface — almost always a broken map. Good maps keep b ≥ 128, hence the bluish look.</p>
+<p class="note good"><b>Why 8 bits are enough.</b> The eye barely notices tiny normal errors, and a flat map is mostly one colour (128, 128, 255), so it compresses well — one fetch per pixel, zero extra triangles.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Silhouette et bords.</b> La géométrie n’a pas bougé : le contour du mur reste plat, le relief disparaît vu de tranche. Une rainure ne projette aucune ombre sur la brique voisine : il faut de la vraie géométrie ou du parallax mapping.</p>
+<p class="note pitfall"><b>Renormaliser après le décodage.</b> Moyenner des texels (filtrage, mipmaps) ou arrondir sur 8 bits donne un vecteur non unitaire : n·L ne serait plus un vrai cosinus. Les shaders renormalisent n_map après 2·rgb − 1.</p>
+<p class="note pitfall"><b>Le bleu, c’est « vers l’extérieur ».</b> Un texel avec b &lt; 128 se décode en n.z &lt; 0, une normale qui plonge dans la surface : carte cassée. Les bonnes cartes gardent b ≥ 128 — d’où leur teinte bleutée.</p>
+<p class="note good"><b>Pourquoi 8 bits suffisent.</b> L’œil distingue mal de minuscules erreurs de normale, et une carte plate est d’une seule couleur (128, 128, 255), donc elle se compresse bien — une lecture par pixel, zéro triangle.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Normal mapping descends from <b>bump mapping</b>, which Jim Blinn introduced in 1978 (“Simulation of Wrinkled Surfaces”): instead of moving vertices, he perturbed the normal per pixel from a height field — the same trick as the animation, computed on the fly. Around 1999–2001, programmable pixel shaders made per-pixel texture reads cheap, so artists precomputed the perturbed normals into a texture once and for all. Games of the mid-2000s, Doom 3 (2004) among the first, made normal maps standard for real-time detail. Today every game engine and PBR pipeline uses them, in tangent space with formats such as BC5.</p>
+</div>
+<div lang="fr">
+<p>Le normal mapping descend du <b>bump mapping</b>, introduit par Jim Blinn en 1978 (« Simulation of Wrinkled Surfaces ») : au lieu de déplacer les sommets, il perturbait la normale à partir d’un champ de hauteurs, comme dans l’animation mais à la volée. Vers 1999–2001, les shaders de pixels ont rendu bon marché la lecture d’une texture par pixel : les artistes ont alors précalculé les normales perturbées dans une texture. Les jeux du milieu des années 2000, Doom 3 (2004) en tête, en ont fait un standard du détail en temps réel. Aujourd’hui, tous les moteurs de jeu et les pipelines PBR en utilisent (espace tangent, formats comme BC5).</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="normals.html"><span lang="en">Face normals</span><span lang="fr">Normales aux faces</span></a></li>
+  <li><a href="lambert.html"><span lang="en">Lambert's cosine law</span><span lang="fr">Loi du cosinus de Lambert</span></a></li>
+  <li><a href="uv-mapping.html"><span lang="en">UV mapping</span><span lang="fr">Mapping UV</span></a></li>
+  <li><a href="shading-models.html"><span lang="en">Flat, Gouraud and Phong shading</span><span lang="fr">Ombrage plat, de Gouraud et de Phong</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/normal-mapping.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

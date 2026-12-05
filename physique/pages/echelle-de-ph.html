@@ -1,0 +1,164 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · L’échelle de pH</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Échelle de pH (3e) : une solution acide a pH < 7 (ions H⁺ majoritaires), neutre pH = 7
+   (autant de H⁺ que de HO⁻), basique pH > 7 (ions HO⁻ majoritaires).
+   Un seul paramètre pilote la figure : ph (0→14). La bandelette glisse le long de l'échelle. */
+const X0=60, X1=640, PW=X1-X0;                 // échelle horizontale 0–14, entièrement à gauche du panneau
+const CX=[110,250,390,530];                     // centres des 4 béchers
+const BEERS=[{name:'citron',ph:2},{name:'lait',ph:6.5},{name:'eau pure',ph:7},{name:'savon',ph:11}];
+const ROUGE=[255,93,93], VERT=[126,231,135], BLEU=[124,196,255];   // couleurs papier pH (0, 7, 14)
+const mix=(a,b,f)=>a.map((v,i)=>Math.round(v+(b[i]-v)*f));
+function phColor(p){ p=Math.max(0,Math.min(14,p));
+  const c=p<7?mix(ROUGE,VERT,p/7):mix(VERT,BLEU,(p-7)/7);
+  return 'rgb('+c[0]+','+c[1]+','+c[2]+')'; }
+const xOf=ph=>X0+ph/14*PW;
+const nHOf=ph=>Math.max(0,Math.min(14,Math.round(14-ph)));   // part schématique d'ions H⁺ (qualitatif, jamais affichée)
+const SX0=120, SX1=580;                            // bornes de glissement de la bandelette (dans l'échelle)
+
+VM.run({
+  title:'L’échelle de pH', level:'3e',
+  base:{scale:0, ph:7, hl:-1, ions:0, pa:0, pb:0, pc:0, pd:0, rule:0, strip:0, formula:0, handles:0},
+  hint:'✋ glisse la bandelette le long de l’échelle',
+  formula:'<span><span style="color:var(--c1)">acide</span><span class="eq"> pH &lt; </span><span style="color:var(--c3)">7</span><span class="eq"> · </span><span style="color:var(--good)">neutre</span><span class="eq"> pH = </span><span style="color:var(--c3)">7</span><span class="eq"> · </span><span style="color:var(--c4)">basique</span><span class="eq"> pH &gt; </span><span style="color:var(--c3)">7</span></span><span><span class="eq">pH lu = </span><span id="fPH" style="color:var(--c3);font-weight:700">7,0</span></span>',
+  steps:[
+    {caption:'Le neutre est à pH = 7.', state:{scale:1, ph:7, hl:2}, dur:4200},
+    {caption:'Citron : acide, pH = 2.', state:{ph:2, hl:0, pa:1, ions:1}, tween:1600, dur:5000},
+    {caption:'Eau pure : neutre, pH = 7.', state:{ph:7, hl:2, pc:1}, tween:1600, dur:4600},
+    {caption:'Savon : basique, pH = 11.', state:{ph:11, hl:3, pd:1}, tween:1600, dur:5000},
+    {caption:'Acide : pH < 7 ; basique : pH > 7.', state:{ph:7, hl:-1, pa:0, pc:0, pd:0, rule:1, formula:1}, tween:1600, dur:5600},
+    {caption:'À toi : glisse la bandelette !', state:{strip:1, handles:1, ph:4.5, hl:-1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',w);e.textContent=str;return e;};
+
+    // ---------- dégradé de l'échelle ----------
+    const defs=c.layer('defs');
+    const g=c.el(defs,'linearGradient',{id:'phg',x1:0,y1:0,x2:1,y2:0});
+    c.el(g,'stop',{offset:0,'stop-color':'#ff5d5d'});
+    c.el(g,'stop',{offset:.5,'stop-color':'#7ee787'});
+    c.el(g,'stop',{offset:1,'stop-color':'#7cc4ff'});
+
+    // ---------- échelle de pH (haut, x 60–640, hors du panneau) ----------
+    const S=c.layer('scale');
+    txt(S,60,116,'échelle de pH',mut,16,'start');
+    this.zA=txt(S,230,116,'acide',c.col.c1,18,'middle',700);
+    this.zB=txt(S,560,116,'basique',c.col.c4,18,'middle',700);
+    c.el(S,'rect',{x:X0,y:152,width:PW,height:32,rx:16,fill:'url(#phg)',stroke:ln,'stroke-width':2});
+    for(let k=0;k<=14;k++){ const x=X0+k*PW/14;
+      c.el(S,'line',{x1:x,y1:142,x2:x,y2:152,stroke:c.col.c2,'stroke-width':2});
+      txt(S,x,136,''+k,k===7?c.col.good:c.col.c2,16,'middle',k===7?700:0);
+    }
+    this.curH=c.el(S,'line',{y1:146,y2:190,stroke:c.col.bg,'stroke-width':10,'stroke-linecap':'round'});
+    this.cur =c.el(S,'line',{y1:146,y2:190,stroke:c.col.c3,'stroke-width':5.5,'stroke-linecap':'round'});
+    this.scaleG=S;
+
+    // ---------- rail + bandelette ----------
+    const T=c.layer('track');
+    c.el(T,'line',{x1:X0,y1:262,x2:X1,y2:262,stroke:ln,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(T,'line',{x1:X0,y1:254,x2:X0,y2:270,stroke:ln,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(T,'line',{x1:X1,y1:254,x2:X1,y2:270,stroke:ln,'stroke-width':3,'stroke-linecap':'round'});
+    this.trLab=txt(T,X1,290,'bandelette',mut,16,'end');
+    const ST=c.layer('strip');
+    this.stripG=c.el(ST,'g',{});
+    this.strip=c.el(this.stripG,'rect',{x:-17,y:190,width:34,height:64,rx:7,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.stripG,'line',{x1:-8,y1:206,x2:8,y2:206,stroke:c.col.bg,'stroke-width':3,'stroke-linecap':'round',opacity:.5});
+    this.hit=c.el(this.stripG,'circle',{cx:0,cy:222,r:26,fill:'#000','fill-opacity':0});
+    this.stripLayer=ST;
+    const onStart=p=>{ this.grab=p.x-xOf(c.state.ph); };
+    const onMove=p=>{ const x=c.clamp(p.x-(this.grab||0),SX0,SX1); c.stop('ph'); c.state.ph=(x-X0)/PW*14; };
+    c.drag(this.strip,onMove,onStart);
+    c.drag(this.hit,onMove,onStart);
+
+    // ---------- béchers ----------
+    const B=c.layer('beakers');
+    this.beakers=BEERS.map((b,j)=>{
+      const rnd=VM.rng(100+j);                       // désordre reproductible du liquide
+      const jx=[], jy=[]; for(let i=0;i<14;i++){ jx.push((rnd()-.5)*1.8); jy.push((rnd()-.5)*5); }
+      const x0=CX[j]-54, x1=CX[j]+54, col=phColor(b.ph);
+      c.el(B,'path',{d:`M${x0} 312 L${x0} 440 Q${x0} 452 ${x0+12} 452 L${x1-12} 452 Q${x1} 452 ${x1} 440 L${x1} 312`,
+        fill:c.col.panel,stroke:ink,'stroke-width':3.5,'stroke-linejoin':'round'});
+      c.el(B,'rect',{x:x0+5,y:336,width:98,height:108,rx:8,fill:col,opacity:.25});
+      c.el(B,'line',{x1:x0+5,y1:336,x2:x1-5,y2:336,stroke:col,'stroke-width':2.5,opacity:.9});
+      const dots=[]; for(let i=0;i<14;i++) dots.push(c.el(B,'circle',{r:5.5,stroke:c.col.bg,'stroke-width':2}));
+      const paper=c.el(B,'rect',{x:CX[j]-10,y:278,width:20,height:66,rx:4,fill:col,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+      txt(B,CX[j],476,b.name,ink,17,'middle',600);
+      const tag=txt(B,CX[j],500,'pH = '+VM.fmt(b.ph,1),c.col.c3,18,'middle',700); c.set(tag,{opacity:0});
+      return {x0,x1,dots,paper,tag,jx,jy,nH:nHOf(b.ph)};
+    });
+    this.ring=c.el(c.layer('ring'),'rect',{rx:14,fill:'none',stroke:c.col.acc,'stroke-width':3.5,opacity:0});
+    txt(c.layer('note'),46,528,'schéma, pas à l’échelle',mut,16,'start');
+
+    // ---------- panneau droit (x 680–960, ne touche pas l'échelle) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:444,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,78,'solution testée',mut,16);
+    this.pName=txt(P,820,116,'—',ink,22,'middle',700);
+    this.pPH=txt(P,820,166,'',c.col.c3,38,'middle',700);
+    this.pNat=txt(P,820,200,'',ink,22,'middle',700);
+    c.el(P,'line',{x1:700,y1:220,x2:940,y2:220,stroke:ln,'stroke-width':1.5});
+    txt(P,820,250,'ions dans la solution',mut,16);
+    txt(P,700,282,'H⁺',c.col.c1,19,'start',700);
+    c.el(P,'rect',{x:700,y:292,width:160,height:14,rx:7,fill:ln});
+    this.barH=c.el(P,'rect',{x:700,y:292,width:0,height:14,rx:7,fill:c.col.c1});
+    this.cH=txt(P,868,306,'',c.col.c1,16,'start',700);
+    txt(P,700,336,'HO⁻',c.col.c4,19,'start',700);
+    c.el(P,'rect',{x:700,y:346,width:160,height:14,rx:7,fill:ln});
+    this.barO=c.el(P,'rect',{x:700,y:346,width:0,height:14,rx:7,fill:c.col.c4});
+    this.cO=txt(P,868,360,'',c.col.c4,16,'start',700);
+    this.pQual=txt(P,820,410,'',ink,17);
+    txt(P,820,470,'H⁺ et HO⁻ toujours présents',mut,16);
+
+    this.fPH=c.formula.querySelector('#fPH');
+  },
+  render(c,s,t){
+    const ph=c.clamp(s.ph,0,14), cx=xOf(ph);
+    // échelle + curseur
+    c.set(this.scaleG,{opacity:s.scale});
+    c.set(this.zA,{opacity:s.rule}); c.set(this.zB,{opacity:s.rule});
+    c.set(this.curH,{x1:cx,x2:cx}); c.set(this.cur,{x1:cx,x2:cx});
+    // bandelette (position = f(ph), x borné dans l'échelle)
+    const sx=c.clamp(cx,SX0,SX1);
+    c.set(this.stripG,{transform:'translate('+sx.toFixed(1)+',0)'});
+    c.set(this.strip,{fill:phColor(ph)});
+    c.set(this.stripLayer,{opacity:s.strip});
+    c.set(this.trLab,{opacity:s.strip});
+    this.strip.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    // béchers : ions (14 emplacements, H⁺ à gauche, HO⁻ à droite), papier, étiquette pH
+    const ionO=c.clamp(s.ions,0,1), pp=['pa','pb','pc','pd'];
+    this.beakers.forEach((b,j)=>{
+      const pO=c.clamp(s[pp[j]]||0,0,1);
+      b.dots.forEach((d,i)=>{
+        const gx=b.x0+10+(i%7)*13+b.jx[i]+0.8*Math.sin(t*2.5+i*1.7);
+        const gy=372+Math.floor(i/7)*40+b.jy[i]+0.8*Math.cos(t*2.1+i*2.3);
+        c.set(d,{cx:gx.toFixed(1),cy:gy.toFixed(1),fill:i<b.nH?c.col.c1:c.col.c4,opacity:ionO});
+      });
+      c.set(b.paper,{opacity:pO}); c.set(b.tag,{opacity:pO});
+    });
+    // anneau de surbrillance : glisse continûment entre les béchers, s'éteint quand hl < 0
+    const hf=c.clamp(s.hl,0,3), bc=CX[0]+(CX[3]-CX[0])*hf/3;
+    c.set(this.ring,{x:bc-66,y:268,width:132,height:240,opacity:c.clamp(s.hl,0,1)});
+    // panneau de lecture (barres qualitatives, aucune valeur numérique)
+    const hi=c.clamp(Math.round(s.hl),0,3);
+    this.pName.textContent=s.handles>.5?'bandelette':(s.hl>0.5?BEERS[hi].name:(BEERS.find(b=>Math.abs(b.ph-s.ph)<.05)||{name:'—'}).name);
+    this.pPH.textContent='pH = '+VM.fmt(ph,1);
+    let nat,ntc;
+    if(ph<6.95){nat='acide';ntc=c.col.c1;} else if(ph>7.05){nat='basique';ntc=c.col.c4;} else {nat='neutre';ntc=c.col.good;}
+    this.pNat.textContent=nat; c.set(this.pNat,{fill:ntc});
+    let hL,oL,th,to,q,qc;
+    if(ph<4){hL=1;oL=.12;th='nombreux';to='rares';q='H⁺ nombreux, HO⁻ rares';qc=c.col.c1;}
+    else if(ph<6.75){hL=.72;oL=.32;th='';to='';q='H⁺ plus nombreux que HO⁻';qc=c.col.c1;}
+    else if(ph<=7.25){hL=.5;oL=.5;th='autant';to='autant';q='autant d’H⁺ que de HO⁻';qc=c.col.good;}
+    else if(ph<=10){hL=.32;oL=.72;th='';to='';q='HO⁻ plus nombreux que H⁺';qc=c.col.c4;}
+    else {hL=.12;oL=1;th='rares';to='nombreux';q='HO⁻ nombreux, H⁺ rares';qc=c.col.c4;}
+    c.set(this.barH,{width:(hL*160).toFixed(1)});
+    c.set(this.barO,{width:(oL*160).toFixed(1)});
+    this.cH.textContent=th; this.cO.textContent=to;
+    this.pQual.textContent=q; c.set(this.pQual,{fill:qc});
+    if(this.fPH) this.fPH.textContent=VM.fmt(ph,1);
+  },
+});
+</script></body></html>

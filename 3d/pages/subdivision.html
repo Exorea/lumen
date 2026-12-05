@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Subdivision surfaces</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Subdivision surfaces — Level 8.
+   2D first: Chaikin corner cutting on a square control polygon. Each edge is replaced by
+   the two points at 1/4 and 3/4 of its length: square (4 vertices) -> octagon (8) -> 16-gon
+   -> 32-gon -> 64-gon, converging to a smooth closed curve. The state `it` (0..4) counts
+   the cuts; the polygon is drawn as a continuous morph between level floor(it) and the next
+   level: the two new points of every edge slide from the corners to the 1/4 and 3/4 marks.
+   3D then: Catmull–Clark subdivision of a cube, all levels precomputed in setup.
+   Level 0: 8 vertices / 6 quads, level 1: 26 / 24, level 2: 98 / 96, level 3: 386 / 384.
+   Face point F = centroid of the face; edge point = (F1 + F2 + V1 + V2)/4; updated vertex
+   P' = (F + 2R + (n-3)P)/n, with n = valence, F = mean of adjacent face points, R = mean of
+   adjacent edge midpoints. Each quad splits into 4 quads.
+   The state `sub` (0..3) blends level floor(sub) into the next level: every new vertex slides
+   from its coarse position (old vertex / edge midpoint / face centroid) to its Catmull–Clark
+   position, so the morph is continuous. Faces are flat shaded (Lambert, fixed world light,
+   camera looks down -z) and painter-sorted far -> near. The level-0 control cage is drawn
+   dashed on top of the smooth surface. Last step: drag to orbit, slider sets level 0..3. */
+const V=VM.v3;
+const LIGHT=V.norm({x:-.45,y:.8,z:.55});
+
+/* ---------- Chaikin levels (2D, screen coords, scene x 40..640) ---------- */
+const SQ=[{x:130,y:132},{x:510,y:132},{x:510,y:412},{x:130,y:412}];
+function chaikin(pts){
+  const o=[];
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i], q=pts[(i+1)%pts.length];
+    o.push({x:p.x+(q.x-p.x)*.25, y:p.y+(q.y-p.y)*.25});
+    o.push({x:p.x+(q.x-p.x)*.75, y:p.y+(q.y-p.y)*.75});
+  }
+  return o;
+}
+const CH=[SQ.map(p=>({x:p.x,y:p.y}))];
+for(let l=0;l<4;l++) CH.push(chaikin(CH[l]));                 // 4, 8, 16, 32, 64 points
+function chaikinAt(it){                                        // continuous: level L cut by frac f
+  it=Math.max(0,Math.min(4,it));
+  const L=Math.min(4,Math.floor(it+1e-9)), f=Math.max(0,Math.min(1,it-L));
+  const base=CH[L];
+  if(L>=4||f<1e-6) return base.map(p=>({x:p.x,y:p.y}));
+  const o=[];
+  for(let i=0;i<base.length;i++){
+    const p=base[i], q=base[(i+1)%base.length];
+    o.push({x:p.x+(q.x-p.x)*.25*f,     y:p.y+(q.y-p.y)*.25*f});
+    o.push({x:p.x+(q.x-p.x)*(1-.25*f), y:p.y+(q.y-p.y)*(1-.25*f)});
+  }
+  return o;
+}
+
+/* ---------- Catmull–Clark levels (3D) ---------- */
+function ccLevel(verts,quads){
+  const nV=verts.length, nF=quads.length;
+  const fp=quads.map(f=>{                                       // face points: centroids
+    let x=0,y=0,z=0;
+    for(const i of f){ x+=verts[i].x; y+=verts[i].y; z+=verts[i].z; }
+    const k=f.length; return {x:x/k,y:y/k,z:z/k};
+  });
+  const ek=(a,b)=>a<b?a+'_'+b:b+'_'+a;
+  const emap=new Map();                                         // undirected edges -> adjacent faces
+  quads.forEach((f,fi)=>{
+    for(let k=0;k<f.length;k++){
+      const a=f[k], b=f[(k+1)%f.length], key=ek(a,b);
+      if(!emap.has(key)) emap.set(key,{a:a,b:b,f:[]});
+      emap.get(key).f.push(fi);
+    }
+  });
+  const ekeys=[...emap.keys()];
+  const eidx=new Map(); ekeys.forEach((k,i)=>eidx.set(k,i));
+  const ep=ekeys.map(key=>{                                     // edge points
+    const e=emap.get(key), va=verts[e.a], vb=verts[e.b];
+    if(e.f.length===2){
+      const f1=fp[e.f[0]], f2=fp[e.f[1]];
+      return {x:(f1.x+f2.x+va.x+vb.x)/4, y:(f1.y+f2.y+va.y+vb.y)/4, z:(f1.z+f2.z+va.z+vb.z)/4};
+    }
+    return {x:(va.x+vb.x)/2, y:(va.y+vb.y)/2, z:(va.z+vb.z)/2};
+  });
+  const vF=verts.map(()=>[]), vE=verts.map(()=>[]);
+  quads.forEach((f,fi)=>{
+    for(const i of f) if(!vF[i].includes(fi)) vF[i].push(fi);
+    for(let k=0;k<f.length;k++){
+      const key=ek(f[k],f[(k+1)%f.length]);
+      if(!vE[f[k]].includes(key)) vE[f[k]].push(key);
+    }
+  });
+  const vp=verts.map((p,i)=>{                                   // updated vertex points: (F + 2R + (n-3)P)/n
+    const n=Math.max(1,vF[i].length);
+    let Fx=0,Fy=0,Fz=0;
+    for(const fi of vF[i]){ Fx+=fp[fi].x; Fy+=fp[fi].y; Fz+=fp[fi].z; }
+    let Rx=0,Ry=0,Rz=0;
+    for(const key of vE[i]){
+      const e=emap.get(key);
+      Rx+=(verts[e.a].x+verts[e.b].x)/2; Ry+=(verts[e.a].y+verts[e.b].y)/2; Rz+=(verts[e.a].z+verts[e.b].z)/2;
+    }
+    return {x:(Fx/n+2*Rx/n+(n-3)*p.x)/n, y:(Fy/n+2*Ry/n+(n-3)*p.y)/n, z:(Fz/n+2*Rz/n+(n-3)*p.z)/n};
+  });
+  // coarse positions of the new vertices (for the blend): old vertex / edge midpoint / face centroid
+  const from=verts.map(v=>({x:v.x,y:v.y,z:v.z}))
+    .concat(ekeys.map(key=>{
+      const e=emap.get(key);
+      return {x:(verts[e.a].x+verts[e.b].x)/2, y:(verts[e.a].y+verts[e.b].y)/2, z:(verts[e.a].z+verts[e.b].z)/2};
+    }))
+    .concat(fp.map(f=>({x:f.x,y:f.y,z:f.z})));
+  const nv=vp.concat(ep,fp);                                    // new vertex list: old, edges, faces
+  const nE=ekeys.length, nq=[];
+  quads.forEach((f,fi)=>{
+    const e01=eidx.get(ek(f[0],f[1])), e12=eidx.get(ek(f[1],f[2])),
+          e23=eidx.get(ek(f[2],f[3])), e30=eidx.get(ek(f[3],f[0]));
+    const fc=nV+nE+fi;
+    nq.push([f[0],nV+e01,fc,nV+e30],
+            [f[1],nV+e12,fc,nV+e01],
+            [f[2],nV+e23,fc,nV+e12],
+            [f[3],nV+e30,fc,nV+e23]);
+  });
+  return {verts:nv, from:from, quads:nq, V:nv.length, F:nq.length};
+}
+function buildCC(){
+  const c=V.cube(1);
+  const levels=[{verts:c.verts, from:null, quads:c.faces.map(f=>f.slice()), edges:c.edges, V:c.verts.length, F:c.faces.length}];
+  let lv=levels[0];
+  for(let l=0;l<3;l++){ lv=ccLevel(lv.verts,lv.quads); levels.push(lv); }
+  return levels;                                                // V: 8, 26, 98, 386 — F: 6, 24, 96, 384
+}
+const CC=buildCC();
+const MAXF=CC[3].F, MAXNEW=CC[3].V-CC[2].V;
+
+function mixCol(a,b,t){
+  const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
+  const ch=sh=>Math.round(((pa>>sh)&255)+(((pb>>sh)&255)-((pa>>sh)&255))*t);
+  return 'rgb('+ch(16)+','+ch(8)+','+ch(0)+')';
+}
+const orbit={yaw:.6,pitch:-.42,user:false};                    // pitch < 0: camera above, looking down
+let E={};
+
+VM.run({
+  title:'Subdivision surfaces', level:'Level 8', hint:'✋ drag to orbit · slide the level',
+  formula:`<span style="color:var(--c1);font-style:italic">P′</span><span class="eq">=</span>`+
+    VM.frac('<span style="color:var(--c4)">F</span><span class="eq"> + </span>2<span style="color:var(--accent)">R</span><span class="eq"> + </span>(n−3)<span style="color:var(--muted)">·</span><span style="color:var(--c1);font-style:italic">P</span>',
+           '<span style="color:var(--muted)">n</span>')+
+    `<span class="mono" style="font-size:.58em;color:var(--muted);margin-left:18px">Catmull–Clark vertex · level <span id="fL" style="color:var(--accent)">0</span> · V = <span id="fV" style="color:var(--c3)">8</span> · Q = <span id="fQ" style="color:var(--c2)">6</span></span>`,
+  base:{poly:0, ghost2d:0, marks:0, it:0, dim2d:0, cube:0, sub:0, cage:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'A square control polygon.',          state:{poly:1, panel:1}},
+    {caption:'Cut every corner at 1/4 and 3/4.',   state:{ghost2d:1, marks:1, it:1}, tween:3400, dur:6200},
+    {caption:'Repeat: the curve turns smooth.',    state:{marks:0, it:4}, tween:9000, dur:10000},
+    {caption:'Same rule in 3D: Catmull–Clark.',     state:{dim2d:1, cube:1, formula:1}, tween:1600, dur:5400},
+    {caption:'One pass: 26 vertices, 24 quads.',   state:{sub:1}, tween:3000, dur:5400},
+    {caption:'Two passes: 98 vertices, 96 quads.',  state:{sub:2}, tween:3000, dur:5400},
+    {caption:'Three passes: the cube rounds off.',  state:{sub:3, cage:1}, tween:3000, dur:5800},
+    {caption:'Orbit, and slide the level.',         state:{handles:1}, hold:true},
+  ],
+  reset(){ orbit.yaw=.6; orbit.pitch=-.42; orbit.user=false; },
+  setup(c){
+    const {el,col,layer}=c;
+    // orbit: drag the empty scene background (enabled on the last step)
+    const bg=layer('bg');
+    E.bg=el(bg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,
+      p=>{ if(last){ orbit.yaw-=(p.x-last.x)*.008; orbit.pitch=c.clamp(orbit.pitch+(p.y-last.y)*.006,-1.25,-.06); } last=p; orbit.user=true; },
+      p=>{ last=p; }, ()=>{ last=null; });
+    // ---- 2D Chaikin scene ----
+    const g2=layer('g2d'); g2.setAttribute('pointer-events','none'); E.g2=g2;
+    E.ghost=el(g2,'polygon',{points:SQ.map(p=>p.x+','+p.y).join(' '),fill:col.c1,'fill-opacity':.07,
+      stroke:col.c1,'stroke-width':2,'stroke-dasharray':'8 7',opacity:0});
+    E.curve=el(g2,'polygon',{fill:col.c2,'fill-opacity':.1,stroke:col.c2,'stroke-width':3,'stroke-linejoin':'round'});
+    E.dots=[];
+    for(let i=0;i<64;i++) E.dots.push(el(g2,'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.2,opacity:0}));
+    E.mkG=el(g2,'g',{opacity:0});                                 // highlighted edge being cut
+    E.mkEdge=el(E.mkG,'line',{stroke:col.c1,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.mkDot=[]; E.mkTxt=[];
+    for(let k=0;k<2;k++){
+      E.mkDot.push(el(E.mkG,'circle',{r:6.5,fill:col.acc,stroke:col.bg,'stroke-width':1.5}));
+      const t=el(E.mkG,'text',{fill:col.acc,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+      t.textContent=k?'3/4':'1/4'; E.mkTxt.push(t);
+    }
+    // ---- 3D mesh: one polygon per face slot (painter order = slot order) ----
+    const g3=layer('g3d'); g3.setAttribute('pointer-events','none'); E.g3=g3;
+    E.face=[];
+    for(let k=0;k<MAXF;k++) E.face.push(el(g3,'polygon',{'stroke-width':1,'stroke-linejoin':'round',opacity:0}));
+    const nvl=layer('newv'); nvl.setAttribute('pointer-events','none'); E.nvl=nvl;
+    E.newDots=[];
+    for(let k=0;k<MAXNEW;k++) E.newDots.push(el(nvl,'circle',{r:4,fill:col.acc,opacity:0}));
+    // ---- control cage: level-0 wireframe, dashed ----
+    const cg=layer('cage'); cg.setAttribute('pointer-events','none');
+    E.cageG=el(cg,'g',{opacity:0});
+    E.cageLine=CC[0].edges.map(()=>el(E.cageG,'line',{stroke:col.c1,'stroke-width':2.5,'stroke-dasharray':'7 6','stroke-linecap':'round'}));
+    E.cageDot=CC[0].verts.map(()=>el(E.cageG,'circle',{r:5,fill:col.c1,stroke:col.bg,'stroke-width':1.5}));
+    // ---- right panel: counts ----
+    const pn=layer('panel'); pn.setAttribute('pointer-events','none');
+    E.panBg=el(pn,'rect',{x:676,y:44,width:284,height:224,rx:12,fill:col.panel,stroke:col.line,'stroke-width':1.5,opacity:0});
+    const mkRow=(g,y,word,cc)=>{
+      const lab=el(g,'text',{x:696,y:y,'font-size':19});
+      const ts=el(lab,'tspan',{fill:col[cc],'font-weight':700}); ts.textContent=word;
+      return el(g,'text',{x:940,y:y,'text-anchor':'end','font-size':20,'class':'mono',fill:col[cc]});
+    };
+    E.p2=el(pn,'g',{opacity:0});
+    el(E.p2,'text',{x:696,y:82,fill:col.muted,'font-size':15,'letter-spacing':'2'}).textContent='CHAIKIN · 2D';
+    E.p2L=mkRow(E.p2,126,'level','acc');
+    E.p2V=mkRow(E.p2,166,'vertices','c3');
+    E.p3=el(pn,'g',{opacity:0});
+    el(E.p3,'text',{x:696,y:82,fill:col.muted,'font-size':15,'letter-spacing':'2'}).textContent='CATMULL–CLARK · 3D';
+    E.p3L=mkRow(E.p3,126,'level','acc');
+    E.p3V=mkRow(E.p3,166,'vertices','c3');
+    E.p3Q=mkRow(E.p3,206,'quads','c2');
+    // ---- subdivision-level slider (last step) ----
+    const sl=layer('slider'); sl.setAttribute('pointer-events','none');
+    E.slG=el(sl,'g',{opacity:0});
+    el(E.slG,'text',{x:696,y:448,fill:col.muted,'font-size':15}).textContent='subdivide';
+    E.slVal=el(E.slG,'text',{x:940,y:448,'text-anchor':'end','font-size':15,'class':'mono',fill:col.ink});
+    E.track=el(E.slG,'rect',{x:696,y:464,width:244,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    for(let k=0;k<4;k++){
+      const x=696+k*244/3;
+      el(E.slG,'line',{x1:x,y1:460,x2:x,y2:476,stroke:col.line,'stroke-width':1.5});
+      el(E.slG,'text',{x:x,y:496,'text-anchor':'middle','font-size':15,fill:col.muted}).textContent=k;
+    }
+    const hd=layer('handles');
+    E.hit=el(hd,'rect',{x:688,y:440,width:260,height:62,fill:'transparent'});
+    E.halo=el(hd,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.hand=el(hd,'circle',{r:10,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0});
+    const slide=p=>{ c.state.sub=c.clamp((p.x-696)/244*3,0,3); };
+    c.drag(E.hit, slide, ()=>{ c.stop('sub'); });
+    c.drag(E.halo, slide, ()=>{ c.stop('sub'); });
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    /* ---------- 2D: Chaikin corner cutting ---------- */
+    const op2=s.poly*(1-s.dim2d);
+    const pts=chaikinAt(s.it);
+    if(op2>.001){
+      const mix=mixCol(col.c1,col.c2,clamp(s.it,0,1));          // square = control (c1), cut curve (c2)
+      set(E.curve,{points:pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),stroke:mix,fill:mix});
+      const n=pts.length, rr=n>32?2.6:n>16?3.6:5;
+      for(let i=0;i<E.dots.length;i++){
+        if(i<n) set(E.dots[i],{cx:pts[i].x.toFixed(1),cy:pts[i].y.toFixed(1),r:rr,opacity:.95});
+        else set(E.dots[i],{opacity:0});
+      }
+      set(E.ghost,{opacity:s.ghost2d});
+      // highlighted edge: the two new points slide from the corners to 1/4 and 3/4
+      const mo=s.marks*(1-clamp((s.it-.7)/.3,0,1));
+      if(mo>.01){
+        const itc=clamp(s.it,0,1), a=SQ[0], b=SQ[1];
+        c.line(E.mkEdge,a,b);
+        set(E.mkDot[0],{cx:(a.x+(b.x-a.x)*.25*itc).toFixed(1), cy:(a.y+(b.y-a.y)*.25*itc).toFixed(1)});
+        set(E.mkDot[1],{cx:(a.x+(b.x-a.x)*(1-.25*itc)).toFixed(1), cy:(a.y+(b.y-a.y)*(1-.25*itc)).toFixed(1)});
+        set(E.mkTxt[0],{x:a.x+(b.x-a.x)*.25, y:a.y-16});
+        set(E.mkTxt[1],{x:a.x+(b.x-a.x)*.75, y:a.y-16});
+        set(E.mkG,{opacity:mo});
+      } else set(E.mkG,{opacity:0});
+    }
+    set(E.g2,{opacity:op2});
+    const N=pts.length, k2=Math.round(Math.log2(N/4));
+    E.p2L.textContent=String(k2); E.p2V.textContent=String(N);
+    /* ---------- 3D: Catmull–Clark ---------- */
+    const op3=s.cube;
+    const sub=clamp(s.sub,0,3);
+    const L=Math.min(3,Math.floor(sub+1e-9)), b=clamp(sub-L,0,1);
+    const M=(b>1e-4&&L<3)?L+1:L, bl=(M===L)?1:b;
+    const lv=CC[M], n=lv.V;
+    const yaw=orbit.user?orbit.yaw:.6+t*.15, pitch=orbit.user?orbit.pitch:-.42+.05*Math.sin(t*.21);
+    const cam={yaw:yaw,pitch:pitch,dist:4.7,f:650,cx:320,cy:272};
+    if(op3>.001){
+      const W=new Array(n), P=new Array(n);
+      for(let i=0;i<n;i++){
+        const w=(M===0)?lv.verts[i]:V.lerp(lv.from[i],lv.verts[i],bl);
+        W[i]=w; P[i]=V.toScreen(w,cam);
+      }
+      // faces: flat shaded (Lambert), painter-sorted far -> near into fixed slots
+      const fs=lv.quads, nf=fs.length, dep=new Array(nf);
+      for(let i=0;i<nf;i++){ const f=fs[i]; dep[i]=(P[f[0]].depth+P[f[1]].depth+P[f[2]].depth+P[f[3]].depth)/4; }
+      const order=fs.map((_,i)=>i).sort((x,y)=>dep[y]-dep[x]);
+      for(let k=0;k<E.face.length;k++){
+        if(k<nf){
+          const f=fs[order[k]], A=W[f[0]], B=W[f[1]], C=W[f[2]];
+          let nn=V.cross(V.sub(B,A),V.sub(C,A));
+          const cen={x:(W[f[0]].x+W[f[1]].x+W[f[2]].x+W[f[3]].x)/4,
+                     y:(W[f[0]].y+W[f[1]].y+W[f[2]].y+W[f[3]].y)/4,
+                     z:(W[f[0]].z+W[f[1]].z+W[f[2]].z+W[f[3]].z)/4};
+          if(V.dot(nn,cen)<0) nn={x:-nn.x,y:-nn.y,z:-nn.z};    // outward normal
+          nn=V.norm(nn);
+          const fill=VM.shade(col.c4,.32+.8*Math.max(0,V.dot(nn,LIGHT)));
+          set(E.face[k],{points:f.map(i=>P[i].x.toFixed(1)+','+P[i].y.toFixed(1)).join(' '),
+            fill:fill,stroke:fill,opacity:1});
+        } else set(E.face[k],{opacity:0});
+      }
+      // new vertices of the current pass, highlighted while the morph is in progress
+      const baseIdx=(M===0)?0:CC[M-1].V, nNew=CC[M].V-baseIdx;
+      const dop=Math.sin(Math.PI*clamp(bl,0,1));
+      for(let k=0;k<E.newDots.length;k++){
+        if(M>0&&k<nNew&&dop>.02) set(E.newDots[k],{cx:P[baseIdx+k].x.toFixed(1),cy:P[baseIdx+k].y.toFixed(1),opacity:dop});
+        else set(E.newDots[k],{opacity:0});
+      }
+      // control cage (level 0), dashed, over the surface
+      const cp=CC[0].verts.map(v=>V.toScreen(v,cam));
+      CC[0].edges.forEach((e,k)=>c.line(E.cageLine[k],cp[e[0]],cp[e[1]]));
+      CC[0].verts.forEach((v,i)=>set(E.cageDot[i],{cx:cp[i].x.toFixed(1),cy:cp[i].y.toFixed(1)}));
+    }
+    set(E.g3,{opacity:op3});
+    set(E.nvl,{opacity:op3});
+    set(E.cageG,{opacity:s.cage*op3});
+    /* ---------- panel ---------- */
+    set(E.panBg,{opacity:Math.max(s.panel*(1-s.dim2d), s.cube)});
+    set(E.p2,{opacity:s.panel*(1-s.dim2d)});
+    set(E.p3,{opacity:s.cube});
+    const l=clamp(Math.floor(sub+1e-9),0,3);
+    E.p3L.textContent=String(l); E.p3V.textContent=String(CC[l].V); E.p3Q.textContent=String(CC[l].F);
+    /* ---------- slider + handles ---------- */
+    set(E.slG,{opacity:s.handles});
+    const hx=696+sub/3*244;
+    set(E.hand,{cx:hx,cy:468,opacity:s.handles});
+    set(E.halo,{cx:hx,cy:468,opacity:s.handles,'fill-opacity':s.handles*(.15+.07*Math.sin(t*3))});
+    E.slVal.textContent='level '+l;
+    const pe=s.handles>.5?'auto':'none';
+    E.hit.style.pointerEvents=pe; E.halo.style.pointerEvents=pe; E.bg.style.pointerEvents=pe;
+    /* ---------- live formula values ---------- */
+    const q=id=>document.getElementById(id);
+    const fL=q('fL'), fV=q('fV'), fQ=q('fQ');
+    if(fL){ fL.textContent=String(l); fV.textContent=String(CC[l].V); fQ.textContent=String(CC[l].F); }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Série ou dérivation ?</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Lois d'association de deux conducteurs ohmiques (niveau 4e).
+   Générateur U = 6,0 V ; R₁ = 20 Ω fixe ; R₂ réglable de 10 à 60 Ω.
+   Série : I identique partout et U = U₁ + U₂ (ici R₁ = R₂ = 20 Ω : I = 0,15 A, U₁ = U₂ = 3,0 V).
+   Dérivation : U₁ = U₂ = U et c'est I qui se partage, I = I₁ + I₂ (I₁ = U / R₁ = 0,30 A).
+   Piège : en dérivation c'est I qui se divise, pas U ; en série c'est l'inverse.
+   La puissance dissipée par chaque résistor est figurée par un halo violet. */
+const XL=120, XR=590, YT=110, YM=260, YB=410, RX=355, GW=32;   // circuit : x 60–620, y 48–505
+const SX0=700, SX1=940, SY=382;                                 // piste du curseur R₂ (panneau)
+VM.run({
+  title:'Série ou dérivation ?', level:'4e',
+  base:{mode:0, lab:0, node:0, ueq:0, formula:0, fder:0, slider:0, r2:20, handles:0},
+  hint:'✋ glisse le curseur R₂',
+  formula:'<span id="fSer"><span style="color:var(--c1)">série : U = U₁ + U₂, I identique</span><span class="eq"> · </span><span id="fSerV" style="color:var(--c1)"></span></span>'
+         +'<span id="fDer"><span style="color:var(--c2)">dérivation : I = I₁ + I₂</span><span class="eq"> · </span><span id="fDerV" style="color:var(--c2)"></span></span>',
+  steps:[
+    {caption:'Série : une boucle, I identique.', state:{lab:1, formula:1}, dur:4600},
+    {caption:'On remonte R₂ en dérivation.', state:{mode:1, formula:0}, tween:1800, dur:5200},
+    {caption:'Aux nœuds : I = I₁ + I₂.', state:{node:1, formula:1, fder:1}, dur:4800},
+    {caption:'U₁ = U₂ = U ; I = I₁ + I₂.', state:{ueq:1}, dur:5200},
+    {caption:'R₂ plus grand, I₂ plus petit.', state:{slider:1, r2:40}, tween:2200, dur:5200},
+    {caption:'À toi : glisse le curseur R₂.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const HL=c.layer('halo'), WL=c.layer('wires'), RS=c.layer('res'), DT=c.layer('dots'), AR=c.layer('arr'), LB=c.layer('labs'), PN=c.layer('panel');
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    // halos de puissance (violet) derrière les résistances, rayon maxi 24
+    this.h1=c.el(HL,'circle',{cx:RX,cy:YT,r:20,fill:c.col.acc,opacity:0});
+    this.h2=c.el(HL,'circle',{cx:RX,cy:YB,r:20,fill:c.col.acc,opacity:0});
+    // fils : boucle extérieure (R₂ en bas en série), branche du milieu en dérivation
+    this.wireMain=c.el(WL,'path',{d:'',fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.wireMid=c.el(WL,'path',{d:'',fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round',opacity:0});
+    this.j1=c.el(WL,'circle',{cx:XL,cy:YM,r:5.5,fill:ink,opacity:0});
+    this.j2=c.el(WL,'circle',{cx:XR,cy:YM,r:5.5,fill:ink,opacity:0});
+    // générateur 6,0 V (pile) sur le fil de gauche, tension en c1
+    c.el(WL,'line',{x1:92,y1:340,x2:128,y2:340,stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(WL,'line',{x1:100,y1:366,x2:120,y2:366,stroke:c.col.c1,'stroke-width':8,'stroke-linecap':'round'});
+    txt(WL,136,346,'+',c.col.c1,20,'start',700);
+    txt(WL,130,372,'−',c.col.c1,20,'start',700);
+    this.labUgen=txt(WL,126,324,'U = 6,0 V',c.col.c1,18,'start',700);
+    txt(LB,60,66,'deux conducteurs ohmiques',mut,16,'start');
+    txt(LB,60,92,'générateur',mut,16,'start');
+    // résistances (conducteurs ohmiques, symbole rectangle)
+    c.el(RS,'rect',{x:RX-GW,y:YT-13,width:2*GW,height:26,rx:3,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    this.r2=c.el(RS,'rect',{x:RX-GW,y:YB-13,width:2*GW,height:26,rx:3,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    // étiquettes à droite des résistances (hors halo et hors fil) ; courants près des branches, I en bas
+    this.labU1 =txt(LB,RX+GW+14,YT-16,'',c.col.c1,19,'start',700);
+    this.labR1v=txt(LB,RX+GW+14,YT+30,'R₁ = 20 Ω',mut,16,'start');
+    this.labU2 =txt(LB,RX+GW+14,YB-16,'',c.col.c1,19,'start',700);
+    this.labR2v=txt(LB,RX+GW+14,YB+30,'',mut,16,'start');
+    this.labI  =txt(LB,210,445,'',c.col.c2,19,null,700);
+    this.labI1 =txt(LB,195,148,'',c.col.c4,18,null,700);
+    this.labI2 =txt(LB,195,296,'',c.col.c3,18,null,700);
+    this.labNode=txt(LB,340,350,'',c.col.c2,18,null,700);
+    this.labUeq=txt(LB,470,460,'',c.col.c1,18,null,700);
+    txt(LB,60,505,'schéma, pas à l’échelle',mut,16,'start');
+    // flèches de sens du courant (conventionnel, depuis la borne +)
+    this.aTs=c.arrow(AR,c.col.c2,4); this.aTd=c.arrow(AR,c.col.c4,4);
+    this.aM =c.arrow(AR,c.col.c3,4);
+    this.aRs=c.arrow(AR,c.col.c2,4); this.aRd=c.arrow(AR,c.col.c4,4);
+    this.aRb=c.arrow(AR,c.col.c2,4);
+    this.aLs=c.arrow(AR,c.col.c2,4); this.aLd=c.arrow(AR,c.col.c4,4);
+    this.aB =c.arrow(AR,c.col.c2,4);
+    // trajectoires des points mobiles, échantillonnées par longueur d'arc
+    const pathPts=(pts,n)=>{ const cum=[0];
+      for(let i=0;i<pts.length-1;i++) cum.push(cum[i]+Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]));
+      const L=cum[cum.length-1]||1, out=[];
+      for(let k=0;k<n;k++){ const d=k/(n-1)*L; let i=0; while(i<cum.length-2&&cum[i+1]<d) i++;
+        const f=c.clamp((d-cum[i])/((cum[i+1]-cum[i])||1),0,1);
+        out.push({x:pts[i][0]+(pts[i+1][0]-pts[i][0])*f, y:pts[i][1]+(pts[i+1][1]-pts[i][1])*f}); }
+      return out; };
+    this.loop=pathPts([[XL,YT],[XR,YT],[XR,YB],[XL,YB],[XL,YT]],72);  // série : toute la boucle, fermée
+    this.pI1 =pathPts([[XL,YM],[XL,YT],[XR,YT],[XR,YM]],72);          // dérivation : branche de R₁
+    this.pI2 =pathPts([[XL,YM],[XR,YM]],72);                          // dérivation : branche de R₂
+    this.pRet=pathPts([[XR,YM],[XR,YB],[XL,YB],[XL,336]],72);         // retour par le générateur
+    this.paths=[this.pI1,this.pI2,this.pRet];
+    const plen=p=>{let L=0;for(let i=0;i<p.length-1;i++)L+=c.dist(p[i],p[i+1]);return L;};
+    this.plen=this.paths.map(plen); this.llen=plen(this.loop);
+    // 18 points : 6 par branche en dérivation, répartis sur TOUTE la branche (offset local)
+    const N=18, PER=6; this.dots=[]; this.branch=[]; this.local=[]; this.pcol=[];
+    for(let k=0;k<N;k++){
+      const b=Math.floor(k/PER);
+      this.branch.push(b); this.local.push(k%PER);
+      this.pcol.push(b===0?c.col.c4:b===1?c.col.c3:c.col.c2);
+      this.dots.push(c.el(DT,'circle',{r:5,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    }
+    // panneau de mesures (x 680–960)
+    c.el(PN,'rect',{x:680,y:50,width:280,height:450,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(PN,820,82,'Mesures',mut,16);
+    txt(PN,700,118,'tension U',mut,16,'start');  this.vU =txt(PN,940,118,'',c.col.c1,22,'end',700);
+    txt(PN,700,154,'courant I',mut,16,'start');  this.vI =txt(PN,940,154,'',c.col.c2,22,'end',700);
+    this.gBr=c.el(PN,'g',{opacity:0});
+    txt(this.gBr,700,190,'courant I₁',mut,16,'start'); this.vI1=txt(this.gBr,940,190,'',c.col.c4,22,'end',700);
+    txt(this.gBr,700,226,'courant I₂',mut,16,'start'); this.vI2=txt(this.gBr,940,226,'',c.col.c3,22,'end',700);
+    txt(PN,700,262,'tension U₁',mut,16,'start'); this.vU1=txt(PN,940,262,'',c.col.c1,22,'end',700);
+    txt(PN,700,298,'tension U₂',mut,16,'start'); this.vU2=txt(PN,940,298,'',c.col.c1,22,'end',700);
+    c.el(PN,'line',{x1:700,y1:322,x2:940,y2:322,stroke:ln,'stroke-width':1.5});
+    // curseur R₂ (10–60 Ω)
+    this.sld=c.el(PN,'g',{opacity:0});
+    txt(this.sld,700,354,'R₂',mut,16,'start');
+    this.vR2=txt(this.sld,940,354,'',c.col.c3,22,'end',700);
+    c.el(this.sld,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:ln,'stroke-width':10,'stroke-linecap':'round'});
+    this.trk=c.el(this.sld,'line',{x1:SX0,y1:SY,x2:SX0,y2:SY,stroke:c.col.c3,'stroke-width':10,'stroke-linecap':'round'});
+    this.grip=c.el(this.sld,'circle',{cx:SX0,cy:SY,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    txt(this.sld,700,410,'10 Ω',mut,16,'start');
+    txt(this.sld,940,410,'60 Ω',mut,16,'end');
+    this.hintI2=txt(this.sld,700,438,'',c.col.c3,16,'start');
+    txt(this.sld,700,466,'puissance P₂',mut,16,'start');
+    this.vP2=txt(this.sld,940,466,'',c.col.acc,22,'end',700);
+    this.gripZone=c.el(this.sld,'rect',{x:690,y:346,width:260,height:72,fill:'transparent'});
+    c.drag(this.gripZone,p=>{ c.stop('r2'); c.state.r2=Math.round(10+c.clamp((p.x-SX0)/(SX1-SX0),0,1)*50); });
+    this.fSer=c.formula.querySelector('#fSer');
+    this.fDer=c.formula.querySelector('#fDer');
+    this.fSerV=c.formula.querySelector('#fSerV');
+    this.fDerV=c.formula.querySelector('#fDerV');
+  },
+  render(c,s,t){
+    const U=6, R1=20, r2=Math.max(s.r2,1e-6), m=s.mode;
+    const Is=U/(R1+r2), Us1=R1*Is, Us2=r2*Is;              // série
+    const Ip1=U/R1, Ip2=U/r2, Ip=Ip1+Ip2;                  // dérivation
+    const I =c.lerp(Is,Ip ,m), U1=c.lerp(Us1,U,m), U2=c.lerp(Us2,U,m);
+    const I1=c.lerp(Is,Ip1,m), I2=c.lerp(Is,Ip2,m);
+    const P1=U1*U1/R1, P2=U2*U2/r2;                        // puissances dissipées
+    // en dérivation, I affiché = somme des I₁ et I₂ arrondis (les trois valeurs affichées coincident)
+    const r1v=Math.round(Ip1*100)/100, r2v=Math.round(Ip2*100)/100;
+    const Idf=c.lerp(Is, r1v+r2v, m);
+    const wy=c.lerp(YB,YM,m), gb=GW*(1-m), gm=GW*m;         // R₂ : bas (série) → milieu (dérivation)
+    // fils : le trou sous R₂ se ferme en bas et s'ouvre au milieu pendant la remontée
+    c.set(this.wireMain,{d:'M'+XL+' '+YT+' H'+(RX-GW)+' M'+(RX+GW)+' '+YT+' H'+XR+' M'+XR+' '+YT+' V'+YB
+      +' M'+XR+' '+YB+' H'+(RX+gb)+' M'+(RX-gb)+' '+YB+' H'+XL+' M'+XL+' '+YB+' V366 M'+XL+' 340 V'+YT});
+    c.set(this.wireMid,{d:'M'+XL+' '+YM+' H'+(RX-gm)+' M'+(RX+gm)+' '+YM+' H'+XR, opacity:m});
+    c.set(this.j1,{opacity:m}); c.set(this.j2,{opacity:m});
+    // halos de puissance, rayon ≤ 24
+    const n1=c.clamp(P1/1.8,0,1), n2=c.clamp(P2/3.6,0,1);
+    c.set(this.h1,{r:18+6*Math.sqrt(n1),opacity:0.10+0.28*n1});
+    c.set(this.h2,{cy:wy,r:18+6*Math.sqrt(n2),opacity:0.10+0.28*n2});
+    // R₂ et étiquettes mobiles
+    c.set(this.r2,{y:wy-13});
+    c.set(this.labU2,{y:wy-16});
+    c.set(this.labR2v,{y:wy+30});
+    c.set(this.labUgen,{opacity:s.lab});
+    this.labU1.textContent='U₁ = '+VM.fmt(U1,1)+' V';  c.set(this.labU1,{opacity:s.lab});
+    this.labU2.textContent='U₂ = '+VM.fmt(U2,1)+' V';  c.set(this.labU2,{opacity:s.lab});
+    c.set(this.labR1v,{opacity:s.lab});
+    this.labR2v.textContent='R₂ = '+VM.fmt(r2,0)+' Ω'; c.set(this.labR2v,{opacity:s.lab});
+    this.labI.textContent ='I = '+VM.fmt(Idf,2)+' A';  c.set(this.labI ,{opacity:s.lab});
+    this.labI1.textContent='I₁ = '+VM.fmt(I1,2)+' A';  c.set(this.labI1,{opacity:s.node});
+    this.labI2.textContent='I₂ = '+VM.fmt(I2,2)+' A';  c.set(this.labI2,{opacity:s.node});
+    this.labNode.textContent='I = I₁ + I₂ = '+VM.fmt(Idf,2)+' A'; c.set(this.labNode,{opacity:s.node});
+    this.labUeq.textContent='U₁ = U₂ = U = '+VM.fmt(U,1)+' V';  c.set(this.labUeq,{opacity:s.ueq});
+    // flèches de sens du courant
+    this.aTs.set({x:210,y:YT},{x:260,y:YT}, s.lab*(1-m));
+    this.aTd.set({x:210,y:YT},{x:260,y:YT}, s.lab*m);
+    this.aM .set({x:210,y:YM},{x:260,y:YM}, s.lab*m);
+    this.aRs.set({x:XR,y:150},{x:XR,y:195}, s.lab*(1-m));
+    this.aRd.set({x:XR,y:150},{x:XR,y:195}, s.lab*m);
+    this.aRb.set({x:XR,y:295},{x:XR,y:340}, s.lab);
+    this.aLs.set({x:XL,y:320},{x:XL,y:285}, s.lab);
+    this.aLd.set({x:XL,y:240},{x:XL,y:195}, s.lab*m);
+    this.aB .set({x:500,y:YB},{x:445,y:YB}, s.lab);
+    // points mobiles : position pure de (s,t) ; en série boucle complète, en dérivation chaque branche en entier
+    const pick=(pts,u,closed)=>{ const idx=Math.min(u*pts.length,pts.length-1e-9), i0=Math.floor(idx), fr=idx-i0;
+      const j=closed?(i0+1)%pts.length:Math.min(i0+1,pts.length-1);
+      return c.lerp(pts[i0],pts[j],fr); };
+    const N=this.dots.length, spd=0.05+0.10*Math.min(I,1);
+    for(let k=0;k<N;k++){
+      const uL=(((t*spd+k/N)%1)+1)%1;                       // u ∈ [0,1) même à la première frame
+      const b=this.branch[k], rate=spd*this.llen/this.plen[b]; // même vitesse en px/s sur chaque branche
+      const uB=(((t*rate+this.local[k]/6)%1)+1)%1;
+      const p=c.lerp(pick(this.loop,uL,true), pick(this.paths[b],uB,false), m);
+      c.set(this.dots[k],{cx:p.x.toFixed(1), cy:p.y.toFixed(1), fill:m<0.5?c.col.c2:this.pcol[k], opacity:s.lab});
+    }
+    // panneau de mesures
+    this.vU.textContent=VM.fmt(U,1)+' V';  c.set(this.vU,{opacity:s.lab});
+    this.vI.textContent=VM.fmt(Idf,2)+' A'; c.set(this.vI,{opacity:s.lab});
+    this.vU1.textContent=VM.fmt(U1,1)+' V'; c.set(this.vU1,{opacity:s.lab});
+    this.vU2.textContent=VM.fmt(U2,1)+' V'; c.set(this.vU2,{opacity:s.lab});
+    this.vI1.textContent=VM.fmt(I1,2)+' A';
+    this.vI2.textContent=VM.fmt(I2,2)+' A';
+    c.set(this.gBr,{opacity:s.node});
+    // curseur R₂ (10–60 Ω) : I₂ = U / R₂ de 0,60 A à 0,10 A
+    const gx=SX0+(r2-10)/50*(SX1-SX0);
+    c.line(this.trk,{x:SX0,y:SY},{x:gx,y:SY});
+    c.set(this.grip,{cx:gx});
+    c.set(this.sld,{opacity:s.slider});
+    this.gripZone.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.vR2.textContent=VM.fmt(r2,0)+' Ω';
+    this.vP2.textContent=VM.fmt(P2,1)+' W';
+    this.hintI2.textContent='I₂ = '+VM.fmt(U,1)+' V / '+VM.fmt(r2,0)+' Ω = '+VM.fmt(I2,2)+' A';
+    // barre de formule : une seule loi à la fois, valeurs en direct
+    if(this.fSer&&this.fDer){
+      this.fSer.style.display=s.fder<0.5?'':'none';
+      this.fDer.style.display=s.fder<0.5?'none':'';
+      this.fSerV.textContent=VM.fmt(U,1)+' V = '+VM.fmt(U1,1)+' V + '+VM.fmt(U2,1)+' V';
+      this.fDerV.textContent=VM.fmt(Idf,2)+' A = '+VM.fmt(r1v,2)+' A + '+VM.fmt(r2v,2)+' A';
+    }
+  },
+});
+</script></body></html>

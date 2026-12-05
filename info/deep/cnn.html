@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les réseaux convolutifs (CNN) · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Les réseaux convolutifs (CNN)</b></nav><span class="lt-acts"><a href="../pages/cnn.html">▶ Animation</a><span class="lvl">Niveau 7</span></span></div></header>
+<article class="deep">
+
+<h1>Les réseaux convolutifs (CNN)</h1>
+<p class="lede">Comment une machine arrive-t-elle à annoncer « chat » en ne manipulant que des nombres ? L'animation montre une petite fenêtre qui balaye une image. Cette page détaille ce calcul, la règle qui le rend efficace, et la façon dont des couches empilées montent du simple bord à la forme reconnue.</p>
+
+<h2>L'idée</h2>
+<p>Pour la machine, l'image n'est rien d'autre qu'une grille de nombres : une image en noir et blanc de 28 × 28 contient 784 valeurs, de 0 (noir) à 1 (blanc). Un <b>réseau convolutif</b> ne mélange jamais ces 784 nombres d'un coup. Il fait glisser une petite fenêtre de 3 × 3, appelée <b>filtre</b>, et à chaque position calcule une <b>somme pondérée</b> des 9 pixels recouverts : chaque pixel est multiplié par un poids du filtre, puis on additionne le tout. La réponse obtenue s'écrit dans une <b>carte d'activations</b>, à la position correspondante. La règle essentielle : le même filtre, avec exactement les mêmes 9 poids, sert à toutes les positions. On parle de <b>partage de poids</b>.</p>
+<div class="formula">réponse = p<sub>1</sub> × w<sub>1</sub> + p<sub>2</sub> × w<sub>2</sub> + … + p<sub>9</sub> × w<sub>9</sub><br>
+nombre de positions pour 28 × 28 avec une fenêtre de 3 × 3 : (28 − 3 + 1)² = 26² = 676</div>
+<p>Les scores finaux, eux, totalisent toujours 1 : ici chat 0,97, chien 0,02, autre 0,01, soit 1,00. Chaque couche rejoue le même genre de calcul, mais pas sur les pixels : la couche 2 lit les réponses de la couche 1, la couche 3 lit celles de la couche 2.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Une fenêtre de 3 par 3 balaye une image de 28 par 28 ; la carte d'activations s'allume là où le filtre répond ; les couches bords, motifs, formes mènent aux scores chat 0,97, chien 0,02, autre 0,01">
+  <rect x="50" y="70" width="160" height="160" fill="#4fd1c5" fill-opacity="0.12" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="130" cy="165" r="34" fill="#4fd1c5" fill-opacity="0.55"/>
+  <polygon points="102,143 116,108 134,140" fill="#4fd1c5" fill-opacity="0.55"/>
+  <polygon points="126,140 144,108 158,143" fill="#4fd1c5" fill-opacity="0.55"/>
+  <rect x="140" y="98" width="18" height="18" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <line x1="163" y1="107" x2="188" y2="107" stroke="#ff7a59" stroke-width="1.5" stroke-dasharray="3 3"/>
+  <polygon points="194,107 186,103 186,111" fill="#ff7a59"/>
+  <text x="212" y="92" font-size="12" fill="#ff7a59">fenêtre 3 × 3</text>
+  <text x="130" y="252" text-anchor="middle" font-size="13">image 28 × 28</text>
+  <line x1="216" y1="150" x2="246" y2="150" stroke="#8a95b3" stroke-width="2"/>
+  <polygon points="254,150 242,145 242,155" fill="#8a95b3"/>
+  <rect x="262" y="106" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="284" y="106" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="306" y="106" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="328" y="106" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="262" y="128" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="284" y="128" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="306" y="128" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="328" y="128" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="262" y="150" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="284" y="150" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="306" y="150" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="328" y="150" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="262" y="172" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="284" y="172" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="306" y="172" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="328" y="172" width="20" height="20" fill="none" stroke="#3a4566" stroke-width="1"/>
+  <rect x="262" y="106" width="20" height="20" fill="#ffd166" fill-opacity="0.85"/>
+  <rect x="328" y="106" width="20" height="20" fill="#ffd166" fill-opacity="0.85"/>
+  <rect x="284" y="172" width="20" height="20" fill="#ffd166" fill-opacity="0.85"/>
+  <rect x="306" y="172" width="20" height="20" fill="#ffd166" fill-opacity="0.85"/>
+  <text x="306" y="252" text-anchor="middle" font-size="13">carte d'activations</text>
+  <line x1="358" y1="150" x2="392" y2="150" stroke="#8a95b3" stroke-width="2"/>
+  <polygon points="400,150 388,145 388,155" fill="#8a95b3"/>
+  <rect x="410" y="58" width="84" height="26" rx="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1"/>
+  <text x="452" y="76" text-anchor="middle" font-size="13" fill="#ffd166">bords</text>
+  <line x1="452" y1="84" x2="452" y2="92" stroke="#8a95b3" stroke-width="1.5"/>
+  <rect x="410" y="92" width="84" height="26" rx="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1"/>
+  <text x="452" y="110" text-anchor="middle" font-size="13" fill="#4fd1c5">motifs</text>
+  <line x1="452" y1="118" x2="452" y2="126" stroke="#8a95b3" stroke-width="1.5"/>
+  <rect x="410" y="126" width="84" height="26" rx="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1"/>
+  <text x="452" y="144" text-anchor="middle" font-size="13" fill="#9b8cff">formes</text>
+  <line x1="452" y1="152" x2="452" y2="168" stroke="#8a95b3" stroke-width="1.5"/>
+  <polygon points="452,174 447,164 457,164" fill="#8a95b3"/>
+  <text x="410" y="196" font-size="12">chat</text>
+  <rect x="446" y="186" width="107" height="13" fill="#7cc4ff"/>
+  <text x="558" y="197" font-size="12" fill="#8a95b3">0,97</text>
+  <text x="410" y="218" font-size="12">chien</text>
+  <rect x="446" y="208" width="2.2" height="13" fill="#7cc4ff"/>
+  <text x="558" y="219" font-size="12" fill="#8a95b3">0,02</text>
+  <text x="410" y="240" font-size="12">autre</text>
+  <rect x="446" y="230" width="1.1" height="13" fill="#7cc4ff"/>
+  <text x="558" y="241" font-size="12" fill="#8a95b3">0,01</text>
+</svg>
+<figcaption>La fenêtre 3 × 3 balaye les 676 positions de l'image 28 × 28 ; la carte d'activations note où le filtre répond. Les couches suivantes combinent ces réponses, des bords aux motifs puis aux formes, et les derniers calculs produisent les scores.</figcaption>
+</figure>
+<ol>
+  <li>La fenêtre se pose sur les 9 pixels du coin, calcule une somme pondérée, puis se décale d'un pixel vers la droite, et ainsi de suite : (28 − 3 + 1)² = 676 positions en tout.</li>
+  <li>Le filtre de bord répond fort là où des pixels voisins changent brutalement : les contours des oreilles et du museau s'allument. Le même filtre, avec les mêmes 9 poids, travaille à chaque position.</li>
+  <li>La couche suivante ne voit plus les pixels mais les réponses de la première : elle assemble les bords en motifs, une moustache, un œil.</li>
+  <li>La couche d'après assemble les motifs en formes, par exemple la tête du chat, et les derniers calculs transforment ces indices en scores : 0,97 pour chat, 0,02 pour chien, 0,01 pour autre.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons un filtre de bord horizontal : poids +1 pour les trois pixels de la rangée du haut, −1 pour ceux de la rangée du bas. Sur une zone uniforme de valeur 5 : (5 + 5 + 5) − (5 + 5 + 5) = 0, rien ne s'allume. Sur un passage net du clair au sombre, rangée du haut à 0 et rangée du bas à 9 : (0 + 0 + 0) − (9 + 9 + 9) = −27, une réponse forte. C'est cette valeur, 0 ou −27, que la couche transmet à la suivante.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Un filtre par zone de l'image. » Faux.</b> Le filtre de bord est <b>le même</b> à chaque position : les mêmes 9 poids servent aux 676 positions. Peu de poids, beaucoup de positions : c'est ce partage qui allège le calcul, et il rend la détection insensible à l'endroit où se trouve le bord, en haut ou en bas de l'image.</div>
+<div class="note pitfall"><b>« Le chat est reconnu dès la première couche. » Non.</b> La première couche ne voit que 9 pixels à la fois : elle ne peut au mieux détecter que des bords. La reconnaissance monte couche après couche : bords, puis motifs, puis formes, puis scores. Jamais dès la première.</div>
+<div class="note"><b>Dans les vrais réseaux.</b> Chaque couche emploie non pas un filtre mais des dizaines, parfois des centaines : un pour les bords verticaux, un pour les diagonales, et la plupart appris pendant l'entraînement plutôt qu'écrits à la main. Entre deux couches, on réduit souvent la taille des cartes en ne gardant que la réponse la plus forte de chaque zone, ce qui rend la détection tolérante aux petits décalages.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>En <b>1959</b>, les physiologistes <b>Hubel et Wiesel</b> enregistrent l'activité du cortex visuel du chat : certaines cellules ne réagissent qu'à un bord d'orientation précise, où qu'il se trouve dans le champ de vision. Cette organisation locale et répétée inspire directement les réseaux convolutifs. En <b>1989</b>, <b>Yann LeCun</b> applique ces réseaux, entraînés par rétropropagation, à la lecture de chiffres manuscrits ; ils équiperont ensuite des systèmes de lecture de chèques. En <b>2012</b>, le réseau AlexNet, convolutif lui aussi, remporte largement la compétition ImageNet : la vision par ordinateur bascule alors vers cette architecture.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="perceptron.html">Le neurone et le perceptron</a></li>
+  <li><a href="activation.html">Les fonctions d'activation</a></li>
+  <li><a href="retropropagation.html">La rétropropagation</a></li>
+  <li><a href="descente-gradient.html">La descente de gradient</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/cnn.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

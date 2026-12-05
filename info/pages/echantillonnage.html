@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Son : échantillonnage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Son : échantillonnage. Une onde de 3 000 Hz (schéma) est mesurée par des barres verticales ;
+   le panneau droit montre la reconstitution en escalier, le fantôme d'aliasing, le seuil
+   de Nyquist et le curseur de fréquence de mesure. Tout est fonction pure de s et de t. */
+const CY=265, A=150, LAM=200, V=1/LAM, SPD=45, X0=100, X1=620;   // onde, à gauche
+const PX0=700, PX1=940, CYR=325, AR=130, K=(X1-X0)/(PX1-PX0);    // panneau droit
+const FMIN=1000, FMAX=44100, F0=3000;                            // Hz
+const XS=PX0+(PX1-PX0)*Math.sqrt((2*F0-FMIN)/(FMAX-FMIN));       // seuil : 2×3000 = 6000 Hz
+const fr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+const fu=f=>Math.sqrt(Math.max(0,(f-FMIN))/(FMAX-FMIN));
+let wave,bars,dots=[],ref,ghost,stair,fT,nT,mpT,vl,slider,knob;
+
+VM.run({
+  title:'Son : échantillonnage', level:'Niveau 1',
+  base:{onde:0,mes:0,stair:0,ghost:0,seuil:0,verif:0,formula:0,handles:0,f:24000},
+  hint:'✋ glisse le curseur de fréquence',
+  formula:'<span style="color:var(--c4)">fréquence de Nyquist</span><span> = </span>'
+    +VM.frac('f<sub>mesure</sub>','2','var(--c4)')
+    +'<span> = <span id="nyqF" style="color:var(--c4)"></span></span>',
+  steps:[
+    {caption:'L’onde sonore est continue.', state:{onde:1}, dur:4200},
+    {caption:'Huit mesures par période : l’escalier suit.', state:{mes:1,stair:1}, dur:5200},
+    {caption:'Un son grave remplace le son aigu.', tag:'contre-exemple', state:{f:4500,ghost:1}, dur:6200},
+    {caption:'Mesurer trop lentement perd les aigus.', tag:'limite', state:{seuil:1}, dur:5600},
+    {caption:'Le CD mesure 44 100 fois par seconde.', tag:'règle', state:{f:44100,formula:1}, tween:1600, dur:5800},
+    {caption:'Strictement sous 22 050 Hz, tout passe.', tag:'exemple', state:{verif:1}, dur:5200},
+    {caption:'À toi de mesurer.', state:{verif:0,f:5000,handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const g=c.layer('onde');
+    const ay=c.arrow(g,c.col.muted,3); ay.set({x:85,y:436},{x:85,y:84});
+    const ax=c.arrow(g,c.col.muted,3); ax.set({x:85,y:436},{x:640,y:436});
+    const lp=c.el(g,'text',{x:60,y:66,'font-size':16,fill:c.col.muted}); lp.textContent='pression de l’air';
+    const ls=c.el(g,'text',{x:630,y:66,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c2}); ls.textContent='son : 3 000 Hz';
+    vl=c.el(g,'text',{x:630,y:90,'font-size':16,'font-weight':700,'text-anchor':'end',fill:c.col.good,opacity:0});
+    const lt=c.el(g,'text',{x:632,y:464,'font-size':17,'text-anchor':'end',fill:c.col.muted}); lt.textContent='temps';
+    mpT=c.el(g,'text',{x:111,y:464,'font-size':17,'font-weight':700,fill:c.col.c1,opacity:0});
+    const nt=c.el(g,'text',{x:60,y:496,'font-size':16,fill:c.col.muted,opacity:.8}); nt.textContent='schéma, pas à l’échelle';
+    wave=c.el(g,'path',{fill:'none',stroke:c.col.c2,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    bars=c.el(g,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2,opacity:0});
+    for(let i=0;i<42;i++) dots.push(c.el(g,'circle',{r:6,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5,opacity:0}));
+    const p=c.layer('panneau');
+    c.el(p,'rect',{x:680,y:70,width:280,height:400,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const lf=c.el(p,'text',{x:696,y:98,'font-size':16,fill:c.col.muted}); lf.textContent='fréquence de mesure';
+    fT=c.el(p,'text',{x:696,y:130,'font-size':30,'font-weight':700,fill:c.col.c1});
+    nT=c.el(p,'text',{x:696,y:159,'font-size':17,'font-weight':700,fill:c.col.c4});
+    const ti=c.el(p,'text',{x:820,y:182,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); ti.textContent='reconstitution';
+    ref=c.el(p,'path',{fill:'none',stroke:c.col.c2,'stroke-width':2.5,opacity:0});
+    ghost=c.el(p,'path',{fill:'none',stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'8 7',opacity:0});
+    stair=c.el(p,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3.5,'stroke-linejoin':'round',opacity:0});
+    slider=c.el(p,'g',{opacity:0});
+    c.el(slider,'line',{x1:PX0,y1:506,x2:PX1,y2:506,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(slider,'line',{x1:XS,y1:495,x2:XS,y2:517,stroke:c.col.c4,'stroke-width':3});
+    const st=c.el(slider,'text',{x:XS,y:490,'font-size':16,'text-anchor':'middle',fill:c.col.c4}); st.textContent='seuil';
+    knob=c.el(p,'circle',{r:12,cy:506,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(knob,q=>{ c.stop('f'); const u=c.clamp((q.x-PX0)/(PX1-PX0),0,1); c.state.f=Math.round(FMIN+(FMAX-FMIN)*u*u); });
+  },
+  render(c,s,t){
+    const f=Math.max(FMIN,s.f), mpp=f/F0, phi=2*Math.PI*V*SPD*t;
+    const m=Math.round(1/mpp), aliased=m>=1, va=(1-m*mpp)/LAM;
+    // phase référencée sur la première barre (X0) : le fantôme coïncide avec les échantillons
+    const ph=(x,w)=>2*Math.PI*w*(x-X0)-phi;
+    // onde continue (toujours en mouvement, fonction pure de t)
+    let dw='';
+    for(let x=X0;x<=X1;x+=4) dw+=(dw?'L':'M')+x+' '+(CY-A*Math.sin(ph(x,V))).toFixed(1);
+    c.set(wave,{d:dw,opacity:s.onde});
+    // barres de mesure : une tous les LAM/mpp px, hauteur lue sur l'onde
+    const db=LAM/mpp, n=Math.min(42,Math.floor((X1-X0)/db)+1);
+    let pb='';
+    for(let i=0;i<n;i++){ const x=(X0+i*db).toFixed(1); pb+='M'+x+' 108L'+x+' 422'; }
+    c.set(bars,{d:pb,opacity:.35*s.mes});
+    const rd=c.clamp(db*.3,3.5,7);
+    for(let i=0;i<42;i++){
+      const d=dots[i];
+      if(i>=n){ c.set(d,{opacity:0}); continue; }
+      const x=X0+i*db;
+      c.set(d,{cx:x.toFixed(1),cy:(CY-A*Math.sin(ph(x,V))).toFixed(1),r:rd.toFixed(1),opacity:s.mes});
+    }
+    // mesures par période (sous l'axe, même couleur que les barres)
+    const ni=(mpp>=3&&Math.abs(mpp-Math.round(mpp))<.06)?String(Math.round(mpp)):VM.fmt(mpp,1);
+    mpT.textContent=ni+(mpp>=2?' mesures':' mesure')+' par période';
+    c.set(mpT,{opacity:s.mes});
+    // panneau droit : onde de référence, fantôme d'aliasing, escalier des mesures
+    const xm=x=>X0+(x-PX0)*K;
+    let dr='';
+    for(let x=PX0;x<=PX1;x+=4) dr+=(dr?'L':'M')+x+' '+(CYR-AR*Math.sin(ph(xm(x),V))).toFixed(1);
+    c.set(ref,{d:dr,opacity:.45*s.stair});
+    let dg='';
+    if(aliased&&s.ghost>.01)
+      for(let x=PX0;x<=PX1;x+=3) dg+=(dg?'L':'M')+x+' '+(CYR-AR*Math.sin(ph(xm(x),va))).toFixed(1);
+    c.set(ghost,{d:dg,opacity:(aliased?1:0)*.95*s.ghost});
+    let ds='', px=null, yl=0;
+    for(let i=0;i<n;i++){
+      const xl=X0+i*db, y=CYR-AR*Math.sin(ph(xl,V)), x=PX0+(xl-X0)/K;
+      if(i===0) ds='M'+x.toFixed(1)+' '+y.toFixed(1);
+      else ds+='L'+x.toFixed(1)+' '+yl.toFixed(1)+'L'+x.toFixed(1)+' '+y.toFixed(1);
+      px=x; yl=y;
+    }
+    if(px!==null) ds+='L'+PX1+' '+yl.toFixed(1);
+    c.set(stair,{d:ds,opacity:s.stair});
+    // afficheurs (mêmes valeurs partout)
+    fT.textContent=fr(f)+'\u00A0Hz';
+    nT.textContent='Nyquist : '+fr(f/2)+'\u00A0Hz';
+    vl.textContent='3 000 Hz < '+fr(f/2)+' Hz';
+    c.set(vl,{opacity:s.verif});
+    const ny=document.getElementById('nyqF'); if(ny) ny.textContent=fr(f/2)+'\u00A0Hz';
+    // curseur de fréquence de mesure
+    c.set(slider,{opacity:s.seuil});
+    c.set(knob,{opacity:s.seuil,cx:(PX0+(PX1-PX0)*fu(f)).toFixed(1)});
+    knob.style.pointerEvents=s.handles>.5?'auto':'none';
+  },
+});
+</script></body></html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Point de vue haut ou bas</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.6;
+ART.run({T:'Point de vue haut ou bas',L:'Profondeur',base:{e:1.6,hz:0},
+ pics:{br:['bruegel-harvesters',(c,g,P)=>ART.ln(c,g,P(0,.31),P(1,.31),c.col.c2,4,{'stroke-dasharray':'12 8'})],pa:['monet-parasol']},
+ S:[
+  ['À hauteur d’œil.','loi',{}],
+  ['L’horizon coupe les têtes.','loi',{hz:1}],
+  ['On monte : le sol se déplie.','loi',{e:5}],
+  ['On s’accroupit : ils nous dominent.','loi',{e:.5}],
+  ['Bruegel : vue haute, horizon haut.','exemple',{sc:0,br:1,bro:1},5200],
+  ['Monet : vue basse, contre le ciel.','exemple',{br:0,bro:0,pa:1},5200],
+  ['Choisis ta hauteur.',0,{pa:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse la hauteur',
+ setup(c,m){ c.el(c.el(m.defs,'clipPath',{id:'pv'}),'rect',{x:60,y:24,width:880,height:440}); const g=c.el(m.sc,'g',{'clip-path':'url(#pv)'}); c.el(g,'rect',{x:60,y:24,width:880,height:440,fill:'#24406b'}); m.s=c.el(g,'rect',{x:60,width:880,height:900,fill:'#2f5d4a'}); m.q=[[2.5,16],[-5,12],[4.5,9],[-1.8,7],[1.6,4.6]].map(q=>({q,b:c.el(g,'line',{stroke:c.col.c1,'stroke-linecap':'round'}),h:c.el(g,'circle',{fill:'#f0c9a8'})})); m.h=c.el(g,'line',{x1:60,x2:940,stroke:c.col.c2,'stroke-width':4,'stroke-dasharray':'12 8'}); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
+ reset(){u=.6;},
+ render(c,s,t,m){ const e=c.lerp(s.e,.3+u*5,s.fr),Y=c.lerp(330,150,c.clamp((e-.4)/4.6,0,1)),f=330,y=(h,z)=>Y+f*(e-h)/z; c.set(m.s,{y:Y}); c.set(m.h,{y1:Y,y2:Y}); ART.op(m.h,s.hz); m.q.forEach(({q,b,h})=>{const x=500+f*q[0]/q[1]*1.4; c.line(b,{x,y:y(.15,q[1])},{x,y:y(1.25,q[1])}); b.setAttribute('stroke-width',f*.36/q[1]); c.set(h,{cx:x,cy:y(1.6,q[1]),r:f*.17/q[1]});}); m.up(); }});
+</script></body></html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convexité de l'exponentielle · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Convexité de l'exponentielle</b></nav><span class="lt-acts"><a href="../pages/convexite-exp.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Convexité de l'exponentielle</h1>
+  <p class="lede">La courbe de la fonction exponentielle « remonte des deux côtés » : elle reste toujours au-dessus de chacune de ses tangentes, on dit que exp est convexe. L'animation le montre avec la tangente en 0, y = 1 + x, et aboutit à l'inégalité e<sup>x</sup> ≥ 1 + x pour tout réel x.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Une fonction f est <b>convexe</b> sur un intervalle I quand sa courbe est située au-dessus de chacune de ses tangentes sur I. Si f est deux fois dérivable, cela équivaut à : f″(x) ≥ 0 pour tout x de I.</p>
+  <p>Or (exp)′ = exp, donc exp″ = exp &gt; 0 : la fonction exp est convexe sur ℝ. Sa tangente au point d'abscisse 0 a pour équation y = 1 + x (car e<sup>0</sup> = 1), et la courbe reste au-dessus :</p>
+  <div class="formula">∀ x ∈ ℝ, <span class="c1">e<sup>x</sup></span> ≥ <span class="c2">1 + x</span>, avec égalité si et seulement si x = 0</div>
+  <p>Plus généralement, la tangente au point d'abscisse a a pour équation y = e<sup>a</sup>(x − a) + e<sup>a</sup>, et la courbe la domine elle aussi : e<sup>x</sup> ≥ e<sup>a</sup>(x − a) + e<sup>a</sup> pour tous réels x et a.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Courbe de exp au-dessus de sa tangente en 0, y = 1 + x, et de la tangente en a = 1 ; écarts verticaux e^x − (1 + x)">
+      <line x1="50" y1="254.94" x2="610" y2="254.94" stroke="#3a4566" stroke-width="1.5"/>
+      <path d="M610 254.94 l-11 -5.5 l0 11 z" fill="#3a4566"/>
+      <line x1="353.33" y1="280" x2="353.33" y2="20" stroke="#3a4566" stroke-width="1.5"/>
+      <path d="M353.33 20 l-5.5 11 l11 0 z" fill="#3a4566"/>
+      <text x="620" y="259" font-size="14" font-style="italic" fill="#8a95b3">x</text>
+      <text x="363" y="28" font-size="14" font-style="italic" fill="#8a95b3">y</text>
+      <line x1="120" y1="249.94" x2="120" y2="259.94" stroke="#3a4566" stroke-width="1.5"/>
+      <line x1="236.67" y1="249.94" x2="236.67" y2="259.94" stroke="#3a4566" stroke-width="1.5"/>
+      <line x1="586.67" y1="249.94" x2="586.67" y2="259.94" stroke="#3a4566" stroke-width="1.5"/>
+      <text x="120" y="244.94" font-size="13" text-anchor="middle" fill="#8a95b3">-2</text>
+      <text x="236.67" y="244.94" font-size="13" text-anchor="middle" fill="#8a95b3">-1</text>
+      <text x="586.67" y="244.94" font-size="13" text-anchor="middle" fill="#8a95b3">2</text>
+      <line x1="348.33" y1="192.29" x2="353.33" y2="192.29" stroke="#3a4566" stroke-width="1.5"/>
+      <line x1="348.33" y1="129.64" x2="353.33" y2="129.64" stroke="#3a4566" stroke-width="1.5"/>
+      <line x1="348.33" y1="66.99" x2="353.33" y2="66.99" stroke="#3a4566" stroke-width="1.5"/>
+      <text x="343.33" y="197.29" font-size="13" text-anchor="end" fill="#8a95b3">2</text>
+      <text x="343.33" y="134.64" font-size="13" text-anchor="end" fill="#8a95b3">4</text>
+      <text x="343.33" y="71.99" font-size="13" text-anchor="end" fill="#8a95b3">6</text>
+      <text x="345.33" y="246.94" font-size="13" text-anchor="end" fill="#8a95b3">O</text>
+      <line x1="470" y1="249.94" x2="470" y2="259.94" stroke="#9b8cff" stroke-width="2.5"/>
+      <text x="470" y="276" font-size="15" font-style="italic" text-anchor="middle" fill="#9b8cff">a = 1</text>
+      <line x1="166.67" y1="273.73" x2="610" y2="154.7" stroke="#4fd1c5" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
+      <line x1="319" y1="280" x2="610" y2="67.61" stroke="#9b8cff" stroke-width="4" stroke-linecap="round"/>
+      <path d="M50 252.61L56.73 252.47L63.46 252.33L70.19 252.17L76.92 252.01L83.65 251.84L90.38 251.65L97.11 251.46L103.84 251.25L110.57 251.03L117.3 250.8L124.03 250.55L130.76 250.29L137.49 250.01L144.22 249.72L150.95 249.41L157.68 249.08L164.41 248.74L171.14 248.37L177.87 247.98L184.6 247.56L191.33 247.13L198.06 246.66L204.79 246.17L211.52 245.65L218.25 245.1L224.98 244.51L231.71 243.9L238.44 243.24L245.17 242.54L251.9 241.81L258.63 241.03L265.36 240.2L272.09 239.33L278.82 238.4L285.55 237.42L292.28 236.38L299.01 235.28L305.74 234.11L312.47 232.87L319.2 231.56L325.93 230.17L332.66 228.7L339.39 227.14L346.12 225.49L352.85 223.74L359.58 221.89L366.31 219.93L373.04 217.85L379.77 215.65L386.5 213.31L393.23 210.84L399.96 208.22L406.69 205.45L413.42 202.51L420.15 199.4L426.88 196.1L433.61 192.6L440.34 188.9L447.07 184.98L453.8 180.83L460.53 176.42L467.26 171.76L473.99 166.82L480.72 161.59L487.45 156.05L494.18 150.17L500.91 143.95L507.64 137.36L514.37 130.38L521.1 122.98L527.83 115.15L534.56 106.85L541.29 98.05L548.02 88.74L554.76 78.87L561.49 68.41L568.22 57.33L574.95 45.6L581.68 33.17L588.41 20" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="143.33" y1="249.76" x2="143.33" y2="280" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+      <line x1="213.33" y1="245.5" x2="213.33" y2="261.2" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+      <line x1="435" y1="191.86" x2="435" y2="201.69" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="353.33" cy="223.61" r="5" fill="#4fd1c5"/>
+      <line x1="470" y1="178" x2="470" y2="254.94" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <circle cx="470" cy="169.79" r="6.5" fill="#9b8cff"/>
+      <text x="452" y="162" font-size="20" font-weight="700" text-anchor="end" fill="#9b8cff">M</text>
+      <line x1="66" y1="44" x2="98" y2="44" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+      <text x="108" y="50" font-size="17" fill="#ff7a59">y = e<tspan dy="-6" font-size="12">x</tspan></text>
+      <line x1="66" y1="74" x2="98" y2="74" stroke="#4fd1c5" stroke-width="3" stroke-dasharray="9 7" stroke-linecap="round"/>
+      <text x="108" y="80" font-size="17" fill="#4fd1c5">y = 1 + x</text>
+      <line x1="66" y1="104" x2="98" y2="104" stroke="#9b8cff" stroke-width="4" stroke-linecap="round"/>
+      <text x="108" y="110" font-size="17" fill="#9b8cff">tangente en a = 1</text>
+      <line x1="66" y1="134" x2="98" y2="134" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+      <text x="108" y="140" font-size="17" fill="#ffd166">écart e<tspan dy="-6" font-size="12">x</tspan><tspan dy="6"> − (1 + x)</tspan></text>
+    </svg>
+    <figcaption>Courbe de exp (orange), tangente en 0, y = 1 + x (turquoise), et tangente en a = 1 (violet) : la courbe reste au-dessus de ses tangentes. Les segments jaunes mesurent l'écart e<sup>x</sup> − (1 + x) ≥ 0.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Une fonction auxiliaire.</b> Posons g(x) = e<sup>x</sup> − (1 + x) : prouver l'inégalité, c'est montrer que g(x) ≥ 0 pour tout x.</li>
+    <li><b>Sa dérivée.</b> g′(x) = e<sup>x</sup> − 1. Comme exp est strictement croissante et e<sup>0</sup> = 1, g′(x) &lt; 0 si x &lt; 0 et g′(x) &gt; 0 si x &gt; 0.</li>
+    <li><b>Les variations de g.</b> g est strictement décroissante sur ]−∞ ; 0], puis strictement croissante sur [0 ; +∞[ : elle admet un minimum en 0.</li>
+    <li><b>Ce minimum vaut 0.</b> g(0) = e<sup>0</sup> − (1 + 0) = 0, donc g(x) ≥ 0 pour tout réel x.</li>
+    <li><b>Conclusion.</b> e<sup>x</sup> − (1 + x) ≥ 0, soit <b>e<sup>x</sup> ≥ 1 + x</b> pour tout réel x, avec égalité seulement en x = 0.</li>
+  </ol>
+  <p>Pour les autres tangentes, on applique le résultat à u = x − a : e<sup>x</sup> = e<sup>a</sup> × e<sup>x−a</sup> ≥ e<sup>a</sup>(1 + x − a) = e<sup>a</sup>(x − a) + e<sup>a</sup>.</p>
+  <div class="note good"><b>Exemple.</b> Pour x = 1 : e ≈ 2,718 ≥ 1 + 1 = 2, écart ≈ 0,718. Pour x = −1 : e<sup>−1</sup> ≈ 0,368 ≥ 0. Pour x = 2 : e<sup>2</sup> ≈ 7,389 ≥ 3. Et la tangente en a = 1, évaluée en x = 2, donne 2e ≈ 5,437, bien inférieur à e<sup>2</sup> ≈ 7,389.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Égalité seulement en x = 0.</b> Dès que x ≠ 0, l'inégalité est stricte (e<sup>x</sup> &gt; 1 + x) : la tangente en 0 ne touche la courbe qu'en ce seul point.</div>
+  <div class="note pitfall"><b>Le sens dépend de la fonction.</b> Une fonction concave comme ln a sa courbe en dessous de ses tangentes : ln x ≤ x − 1 (x &gt; 0). L'inégalité e<sup>x</sup> ≥ 1 + x ne se transporte pas à n'importe quelle fonction.</div>
+  <div class="note"><b>Toutes les tangentes.</b> Pour tout réel a, e<sup>x</sup> ≥ e<sup>a</sup>(x − a) + e<sup>a</sup> : c'est la définition géométrique de la convexité, que visualise l'animation.</div>
+  <div class="note"><b>Quand 1 + x est négatif.</b> Pour x &lt; −1, 1 + x &lt; 0 et l'inégalité est automatique (car e<sup>x</sup> &gt; 0) : le contenu utile est pour x ≥ −1, surtout près de 0.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Le nombre e naît à la fin du XVII<sup>e</sup> siècle : sur les intérêts composés, Jacques Bernoulli remarque que (1 + 1/n)<sup>n</sup> tend vers une limite quand n grandit. Cette limite, notée aujourd'hui e, vaut environ 2,71828. Vers 1731, Euler choisit la lettre e pour la base des logarithmes « naturels » et montre en 1737 que e est irrationnel. Au XVIII<sup>e</sup> siècle, il établit la propriété fondamentale de la courbe y = e<sup>x</sup> : en chaque point, la pente de la tangente égale la hauteur du point, soit (exp)′ = exp. Le mot « convexe » appliqué aux fonctions est plus récent : il est dû en 1906 au mathématicien danois Johan Jensen, auteur la même année de l'inégalité qui porte son nom.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="derivee-tangente.html">Nombre dérivé et tangente</a></li>
+    <li><a href="equa-diff.html">Équation y′ = ky</a></li>
+    <li><a href="tvi.html">Théorème des valeurs intermédiaires</a></li>
+    <li><a href="primitive-aire.html">Primitive et aire</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/convexite-exp.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

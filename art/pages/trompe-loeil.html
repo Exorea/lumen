@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Trompe-l’œil et miroir</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.6;
+ART.run({T:'Trompe-l’œil et miroir',L:'Dépasser la règle',base:{o:0,z:0,ch:0},
+ pics:{gi:['gijsbrechts-reverse']},
+ S:[
+  ['Une feuille peinte, à plat.',0,{}],
+  ['Une ombre : elle se décolle.','loi',{o:1}],
+  ['Gijsbrechts : un dos de tableau… peint.','exemple',{sc:0,gi:1},5600],
+  ['Christus : un miroir sur le comptoir.','exemple',{gi:0,ch:1},5000],
+  ['Il montre le hors-champ.','exemple',{z:1},5600],
+  ['Décolle la feuille.',0,{ch:0,z:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse',
+ setup(c,m){ c.el(m.sc,'rect',{x:160,y:24,width:680,height:430,fill:'#6b4a35'}); for(let i=1;i<5;i++)c.el(m.sc,'rect',{x:160,y:24+i*86,width:680,height:3,fill:'#523726'}); const f=c.el(m.defs,'filter',{id:'fl',x:'-30%',y:'-30%',width:'160%',height:'160%'}); m.f=c.el(f,'feGaussianBlur',{stdDeviation:6}); m.s=c.el(m.sc,'path',{fill:'#000',filter:'url(#fl)'}); m.p=c.el(m.sc,'path',{fill:'#efe7d8'}); m.c=c.el(m.sc,'path',{fill:'#cbbfa8'}); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;});
+  const w=OEUVRES['christus-goldsmith'],R=m.R={w:450*w.ar,h:450,y:24,x:500-225*w.ar}; m.ch=c.layer('chr'); c.el(c.el(m.defs,'clipPath',{id:'chc'}),'rect',{x:R.x,y:R.y,width:R.w,height:R.h}); m.im=c.el(c.el(m.ch,'g',{'clip-path':'url(#chc)'}),'image',{href:'../img/christus-goldsmith.jpg',preserveAspectRatio:'none'}); ART.credit(c,m.ch,w.cr); },
+ reset(){u=.6;},
+ render(c,s,t,m){ ART.op(m.ch,s.ch); const R=m.R,v=Math.pow(.2,s.z),cx=c.lerp(.5,.89,(1-v)/.8),cy=c.lerp(.5,.71,(1-v)/.8); c.set(m.im,{x:R.x-(cx-v/2)/v*R.w,y:R.y-(cy-v/2)/v*R.h,width:R.w/v,height:R.h/v});
+  const o=c.lerp(s.o*.6,u,s.fr),k=o*70; m.p.setAttribute('d',`M370 80L630 80L630 ${400-k*1.1}Q${630-k*.45} ${400-k*.45} ${630-k*1.2} 400L370 400Z`); m.c.setAttribute('d',`M630 ${400-k*1.1}Q${630-k*.45} ${400-k*.45} ${630-k*1.2} 400Q${630-k*1.15} ${400-k*1.05} 630 ${400-k*1.1}Z`); m.s.setAttribute('d','M370 80L630 80L630 400L370 400Z'); m.s.setAttribute('transform',`translate(${o*18} ${o*22})`); m.s.setAttribute('opacity',o>.01?.55:0); m.f.setAttribute('stdDeviation',2+o*9); m.up(); }});
+</script></body></html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La compression · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La compression</b></nav><span class="lt-acts"><a href="../pages/compression.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>La compression</h1>
+<p class="lede">Une photo, une chanson ou un texte occupent souvent plus de place qu'il ne le faudrait. Cette page creuse ce que montre l'animation : comment une machine réécrit la même information pour qu'elle prenne moins de place, et ce qu'on perd ou non dans l'opération.</p>
+
+<h2>L'idée</h2>
+<p>Compresser, c'est réécrire une information pour qu'elle occupe moins de place, sans changer ce qu'elle veut dire. Il existe deux grandes familles, et la différence entre elles est capitale.</p>
+<p>En compression <b>sans perte</b>, on change seulement la façon d'écrire les données : la décompression rend l'original exactement à l'identique, au bit près. C'est ce que fait le format ZIP. En compression <b>avec pertes</b>, on accepte de jeter des détails que l'œil ou l'oreille remarque peu. Le fichier devient encore plus petit, mais ce qui a été jeté ne revient jamais : c'est le principe des formats JPEG pour les images et MP3 pour le son.</p>
+<div class="formula">
+taux de compression = taille après ÷ taille avant<br>
+Exemple : 6 ÷ 12 = 0,5, soit 50 % : le fichier occupe moitié moins de place
+</div>
+<p>Plus le taux est petit, plus le fichier rétrécit. Un taux de 1 signifierait qu'on n'a rien gagné ; au-dessus de 1, le résultat serait plus gros qu'avant.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Douze caractères AAAA BBBB CCCC remplacés par six caractères : le raccourci 4A 4B 4C">
+  <text x="320" y="30" text-anchor="middle" font-size="15" fill="#8a95b3">l'original : trois groupes de quatre lettres identiques</text>
+  <rect x="92" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="130" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="168" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="206" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="244" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="282" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="320" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="358" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="396" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="434" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="472" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="510" y="48" width="34" height="36" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <text x="109" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">A</text>
+  <text x="147" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">A</text>
+  <text x="185" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">A</text>
+  <text x="223" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">A</text>
+  <text x="261" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">B</text>
+  <text x="299" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">B</text>
+  <text x="337" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">B</text>
+  <text x="375" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">B</text>
+  <text x="413" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">C</text>
+  <text x="451" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">C</text>
+  <text x="489" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">C</text>
+  <text x="527" y="72" text-anchor="middle" font-size="19" font-weight="700" fill="#ff7a59">C</text>
+  <text x="320" y="108" text-anchor="middle" font-size="15" fill="#7cc4ff">12 caractères</text>
+  <line x1="320" y1="118" x2="320" y2="144" stroke="#8a95b3" stroke-width="2"/>
+  <polygon points="320,154 314,142 326,142" fill="#8a95b3"/>
+  <rect x="185" y="168" width="40" height="36" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="231" y="168" width="40" height="36" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="277" y="168" width="40" height="36" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="323" y="168" width="40" height="36" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="369" y="168" width="40" height="36" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="415" y="168" width="40" height="36" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="205" y="192" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">4</text>
+  <text x="251" y="192" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">A</text>
+  <text x="297" y="192" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">4</text>
+  <text x="343" y="192" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">B</text>
+  <text x="389" y="192" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">4</text>
+  <text x="435" y="192" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">C</text>
+  <text x="320" y="226" text-anchor="middle" font-size="15" fill="#7cc4ff">6 caractères</text>
+  <text x="320" y="268" text-anchor="middle" font-size="16" font-weight="700" fill="#ffd166">taux = 6 ÷ 12 = 0,5, soit 50 %</text>
+</svg>
+<figcaption>Compression sans perte par plages : chaque groupe de lettres identiques est remplacé par un compte et une lettre. La décompression relit chaque raccourci et réécrit la lettre le nombre de fois indiqué.</figcaption>
+</figure>
+<ol>
+  <li>On parcourt les données à la recherche de motifs qui se répètent : dans un texte, des lettres identiques qui se suivent ; dans une image, des pixels de même couleur côte à côte.</li>
+  <li>Chaque répétition est remplacée par un <b>raccourci</b> plus court : le nombre de fois, puis la chose répétée. Cette idée s'appelle le codage par plages.</li>
+  <li>Pour décompresser, on relit chaque raccourci : « 4A » veut dire « réécrire A quatre fois ».</li>
+  <li>On obtient exactement le fichier de départ : rien n'a été jeté, seulement réécrit autrement. C'est une compression sans perte.</li>
+</ol>
+<p>Les vrais formats comme ZIP emploient des méthodes plus raffinées, qui repèrent aussi des motifs plus longs et moins réguliers. Mais le principe reste le même : exploiter les répétitions pour réécrire l'information en moins de place.</p>
+<div class="note good"><b>Exemple chiffré.</b> On part de AAAABBBBCCCC, soit 12 caractères. Après compression, on écrit 4A4B4C, soit 6 caractères. Le taux vaut 6 ÷ 12 = 0,5, c'est-à-dire 50 % : le fichier occupe deux fois moins de place. Pour vérifier, on décompresse : 4A devient AAAA, 4B devient BBBB, 4C devient CCCC. On additionne : 4 + 4 + 4 = 12 caractères, dans le même ordre. On retrouve exactement le texte de départ, à l'identique.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La compression abîme toujours le fichier. »</b> Faux. En compression <b>sans perte</b>, comme ZIP, rien n'est jeté : la décompression rend l'original au bit près, qu'il s'agisse d'un texte, d'un programme ou d'une photo. C'est seulement en mode <b>avec pertes</b>, comme JPEG ou MP3, que des détails sont supprimés pour de bon.</div>
+<div class="note pitfall"><b>« Compresser raccourcit toujours. »</b> Non. Le codage par plages ne gagne que sur les répétitions. Sur un texte sans répétition comme ABCDEF, chaque lettre doit quand même être annoncée : on écrit 1A1B1C1D1E1F, soit 12 caractères au lieu de 6. Le résultat est deux fois <b>plus gros</b>. Un fichier sans motif repérable ne se compresse presque pas.</div>
+<div class="note">Avec pertes, ce qui est lissé ne revient jamais. Dans l'animation, le contour lissé d'une photo a disparu pour de bon : le zoom ne le rend pas, car l'information a été jetée au moment de l'enregistrement. Et à chaque nouvel enregistrement en JPEG, l'image est lissée un peu plus : les pertes s'accumulent.</div>
+<div class="note">On ne gagne pas deux fois. Ziper un fichier JPEG ou MP3 ne réduit presque rien : la compression avec pertes a déjà exploité les répétitions, et il reste peu de motifs à raccourcir. De même, un fichier sans aucun motif repérable résiste à toute compression.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>En 1948, le mathématicien américain Claude Shannon publie un article qui fonde la <b>théorie de l'information</b> : il y propose de mesurer la quantité d'information d'un message, et montre qu'on ne peut pas compresser en dessous d'une certaine limite sans perdre quelque chose. Dans son mémoire publié en 1952, le mathématicien américain David Huffman décrit un code, imaginé alors qu'il était étudiant, qui attribue les écritures les plus courtes aux motifs les plus fréquents : ce code est encore utilisé aujourd'hui. En 1977, Abraham Lempel et Jacob Ziv publient un algorithme qui mémorise les motifs déjà rencontrés dans un dictionnaire : ses héritiers sont présents dans les formats ZIP et gzip. Enfin, le standard JPEG, qui compresse les images avec pertes, est publié en 1992.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="pixels-rvb.html">Images : pixels et RVB</a></li>
+  <li><a href="echantillonnage.html">Le son : échantillonnage</a></li>
+  <li><a href="paquets-tcp.html">Paquets et TCP/IP</a></li>
+  <li><a href="hachage.html">Le hachage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/compression.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

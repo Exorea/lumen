@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La rétropropagation · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La rétropropagation</b></nav><span class="lt-acts"><a href="../pages/retropropagation.html">▶ Animation</a><span class="lvl">Niveau 7</span></span></div></header>
+<article class="deep">
+<h1>La rétropropagation</h1>
+<p class="lede">Un réseau de neurones se règle en corrigeant ses poids. Mais quand l'erreur arrive à la sortie, quelle connexion est responsable ? La rétropropagation répond à cette question : elle fait voyager l'erreur en arrière, couche par couche, jusqu'à chaque poids.</p>
+
+<h2>L'idée</h2>
+<p>Pendant l'entraînement, le réseau reçoit un exemple, calcule une sortie, et on compare cette sortie à la réponse attendue. L'écart entre les deux est une erreur. Pour la réduire, il faut corriger les <b>poids</b>, c'est-à-dire les nombres qui règlent la force de chaque connexion. Mais de combien corriger chaque poids ? Rien ne dit qu'ils sont également responsables. La rétropropagation calcule d'abord la <b>part d'erreur</b> de chaque poids, en faisant remonter l'erreur de la sortie vers l'entrée, couche par couche. Une fois toutes les parts connues, elle corrige tous les poids en même temps, d'un petit pas dans le sens qui fait baisser l'erreur.</p>
+<div class="formula">Pour chaque poids : Δw = − ε × part d'erreur du poids<br>ε (epsilon) : le pas d'apprentissage, un petit nombre, par exemple 0,1<br>La somme des parts de toutes les connexions vaut l'erreur totale.</div>
+<p>Le signe − veut dire qu'on corrige dans le sens qui fait baisser l'erreur, comme une bille qu'on pousse vers le bas d'une pente.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="L'erreur part de la sortie et remonte vers l'entrée, avec une part par couche">
+  <g stroke="#3a4566" stroke-width="1.2" opacity="0.65">
+    <line x1="134" y1="95" x2="306" y2="95"/><line x1="134" y1="95" x2="306" y2="150"/><line x1="134" y1="95" x2="306" y2="205"/>
+    <line x1="134" y1="150" x2="306" y2="95"/><line x1="134" y1="150" x2="306" y2="150"/><line x1="134" y1="150" x2="306" y2="205"/>
+    <line x1="134" y1="205" x2="306" y2="95"/><line x1="134" y1="205" x2="306" y2="150"/><line x1="134" y1="205" x2="306" y2="205"/>
+    <line x1="334" y1="95" x2="456" y2="125"/><line x1="334" y1="95" x2="456" y2="175"/>
+    <line x1="334" y1="150" x2="456" y2="125"/><line x1="334" y1="150" x2="456" y2="175"/>
+    <line x1="334" y1="205" x2="456" y2="125"/><line x1="334" y1="205" x2="456" y2="175"/>
+  </g>
+  <g fill="none" stroke-width="2.5">
+    <circle cx="120" cy="95" r="14" stroke="#7cc4ff"/><circle cx="120" cy="150" r="14" stroke="#7cc4ff"/><circle cx="120" cy="205" r="14" stroke="#7cc4ff"/>
+    <circle cx="320" cy="95" r="14" stroke="#ffd166"/><circle cx="320" cy="150" r="14" stroke="#ffd166"/><circle cx="320" cy="205" r="14" stroke="#ffd166"/>
+    <circle cx="470" cy="125" r="14" stroke="#4fd1c5"/><circle cx="470" cy="175" r="14" stroke="#4fd1c5"/>
+    <circle cx="590" cy="150" r="16" stroke="#ff7a59" stroke-width="3"/>
+  </g>
+  <line x1="570" y1="150" x2="498" y2="150" stroke="#4fd1c5" stroke-width="5"/>
+  <polygon points="486,150 500,143 500,157" fill="#4fd1c5"/>
+  <line x1="452" y1="150" x2="344" y2="150" stroke="#ffd166" stroke-width="5"/>
+  <polygon points="330,150 344,143 344,157" fill="#ffd166"/>
+  <line x1="302" y1="150" x2="140" y2="150" stroke="#7cc4ff" stroke-width="5"/>
+  <polygon points="126,150 140,143 140,157" fill="#7cc4ff"/>
+  <text x="590" y="118" text-anchor="middle" font-size="14" fill="#ff7a59">erreur</text>
+  <text x="590" y="156" text-anchor="middle" font-size="15" fill="#ff7a59">1,0</text>
+  <text x="536" y="134" text-anchor="middle" font-size="17" fill="#4fd1c5">0,6</text>
+  <text x="536" y="176" text-anchor="middle" font-size="12" fill="#8a95b3">correction − 0,06</text>
+  <text x="395" y="134" text-anchor="middle" font-size="17" fill="#ffd166">0,25</text>
+  <text x="395" y="176" text-anchor="middle" font-size="12" fill="#8a95b3">correction − 0,025</text>
+  <text x="225" y="134" text-anchor="middle" font-size="17" fill="#7cc4ff">0,15</text>
+  <text x="225" y="176" text-anchor="middle" font-size="12" fill="#8a95b3">correction − 0,015</text>
+  <text x="120" y="284" text-anchor="middle" font-size="14" fill="#7cc4ff">couche 1 (entrée)</text>
+  <text x="320" y="284" text-anchor="middle" font-size="14" fill="#ffd166">couche 2</text>
+  <text x="470" y="284" text-anchor="middle" font-size="14" fill="#4fd1c5">couche 3</text>
+  <text x="590" y="284" text-anchor="middle" font-size="14" fill="#ff7a59">sortie</text>
+</svg>
+<figcaption>L'erreur vaut 1,0 à la sortie. En remontant, chaque couche en reçoit une part : 0,6 pour la couche 3, 0,25 pour la couche 2, 0,15 pour la couche 1. Avec un pas ε = 0,1, chaque couche corrige ses poids de sa part multipliée par 0,1.</figcaption>
+</figure>
+<ol>
+  <li>Le réseau calcule sa sortie pour un exemple. On la compare à la réponse attendue : ici, l'erreur vaut 1,0.</li>
+  <li>L'erreur remonte dans la dernière couche, la couche 3 : chaque connexion de cette couche reçoit une part de l'erreur, et la couche en totalise 0,6.</li>
+  <li>Chaque couche transmet sa part à la précédente : la couche 2 reçoit 0,25, puis la couche 1 reçoit 0,15. Le signal d'erreur traverse le réseau en sens inverse du calcul ordinaire.</li>
+  <li>Quand chaque poids connaît sa part, on corrige <b>tous les poids en même temps</b> : avec ε = 0,1, les couches corrigent leurs poids de −0,06, −0,025 et −0,015.</li>
+  <li>On présente l'exemple suivant, ou le même encore, et on recommence. L'erreur baisse à chaque passage, souvent des milliers de fois.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> On entraîne le réseau avec un pas de 0,1. Au premier passage, l'erreur vaut 1,0. Après la correction, elle vaut 0,7. Au passage suivant, 0,7 × 0,7 = 0,49. Au troisième, 0,49 × 0,7 = 0,343. Ici, l'erreur est multipliée par 0,7 à chaque passage : elle descend vite au début, puis de moins en moins vite, comme une bille qui roule vers le fond d'une vallée.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Chaque couche reçoit la même part d'erreur. »</b> Non. La répartition dépend des poids et des valeurs qui circulent : une connexion très sollicitée reçoit une plus grande part. Dans l'animation, les parts valent 0,6, 0,25 et 0,15, et leur somme vaut bien 1,0, c'est-à-dire 100 % de l'erreur : rien n'est perdu, rien n'est ajouté.</div>
+<div class="note pitfall"><b>« On corrige la couche 3, puis la couche 2, puis la couche 1. »</b> Non. La remontée sert uniquement à <b>calculer</b> les parts. Ensuite, toutes les corrections sont appliquées en même temps, avant l'exemple suivant. Si l'on corrigeait couche par couche, chaque correction changerait les valeurs qui servent à calculer les suivantes.</div>
+<div class="note"><b>Rétropropagation et descente de gradient sont deux étapes différentes.</b> La rétropropagation <b>calcule</b> : elle produit la part d'erreur de chaque poids, c'est-à-dire la pente. La descente de gradient <b>corrige</b> : c'est elle qui fait le pas, avec la formule Δw = − ε × part. Les deux travaillent ensemble à chaque passage.</div>
+<div class="note"><b>Dans les réseaux très profonds, le signal s'affaiblit.</b> En remontant couche après couche, la part d'erreur est multipliée par des nombres souvent plus petits que 1. Au bout de dizaines de couches, les premières reçoivent une part minuscule et corrigent à peine : on dit que le gradient s'évanouit. Des choix de calcul, comme la fonction d'activation ReLU ou des normalisations, servent à limiter cet affaiblissement.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'outil mathématique de la rétropropagation consiste à dériver une grandeur en remontant une chaîne de calculs, de la fin vers le début. Cette idée est décrite dès 1970 par le Finlandais Seppo Linnainmaa, pour calculer efficacement des dérivées. Paul Werbos l'applique aux réseaux de neurones dans sa thèse en 1974. Mais c'est l'article de David Rumelhart, Geoffrey Hinton et Ronald Williams, publié en 1986 dans la revue Nature, qui fait connaître la méthode : il montre qu'elle permet d'entraîner des réseaux à plusieurs couches. Elle reste aujourd'hui au cœur de l'entraînement de presque tous les réseaux, des plus petits aux grands modèles de langage actuels.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="descente-gradient.html">La descente de gradient</a></li>
+  <li><a href="perceptron.html">Le neurone et le perceptron</a></li>
+  <li><a href="activation.html">Les fonctions d'activation</a></li>
+  <li><a href="sur-apprentissage.html">Le sur-apprentissage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/retropropagation.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

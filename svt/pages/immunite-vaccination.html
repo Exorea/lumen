@@ -1,0 +1,203 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Immunité et vaccination</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Immunité et vaccination (3e).
+   Paramètre maître p (0→1) = le temps : jour = 60·p, de J0 à J60.
+   Taux d'anticorps (u.a.) : ligne brisée (0,0) (5,0) (15,100) (30,40) (33,800) (60,500).
+   J0 : microbes inactivés du vaccin injectés, digérés par les phagocytes.
+   Dès J5, les lymphocytes B produisent des anticorps (Y) ; pic de 100 u.a. à J15.
+   À J15 apparaissent les cellules mémoire, qui restent quand le taux baisse.
+   À J30, réinfection par un microbe vivant : les anticorps se fixent sur lui,
+   réponse secondaire en 3 jours (800 u.a. à J33), puis baisse lente.
+   Tout est fonction pure de p et de t (pas de simulation accumulée). */
+const GJ=[[0,0],[5,0],[15,100],[30,40],[33,800],[60,500]];   // (jour, taux d'anticorps en u.a.)
+const gx=j=>60+j/60*560, gy=v=>500-v/800*165;              // graphe : x jour 0→60, y taux 0→800 u.a.
+VM.run({
+  title:'Immunité et vaccination', level:'3e',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « jour »',
+  formula:'<span>Vaccin = mémoire sans maladie.</span>',
+  steps:[
+    {caption:'Le vaccin est injecté.', state:{p:0.05}, dur:4200},
+    {caption:'Les phagocytes digèrent.', state:{p:0.2}, tween:2200, dur:4600},
+    {caption:'Pic d’anticorps : 100\\u00A0u.a.', state:{p:0.25}, tween:2200, dur:4600},
+    {caption:'Des cellules mémoire restent.', state:{p:0.5, formula:1}, tween:2600, dur:5000},
+    {caption:'Un microbe vivant entre.', state:{p:0.52}, tween:1400, dur:4200},
+    {caption:'Réponse fulgurante : 800\\u00A0u.a.', state:{p:0.55}, tween:2000, dur:5400},
+    {caption:'À toi de jouer.', state:{p:0.4, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const txt=(L,x,y,s,fill,o={})=>{const e=c.el(L,'text',{x,y,fill,...o});e.textContent=s;return e;};
+    // ---------- vaisseau sanguin (haut : x 60–620, y 115–225, hauteur 110) ----------
+    const BG=c.layer('bg');
+    txt(BG,60,40,'schéma, pas à l’échelle',c.col.muted,{'font-size':16});
+    txt(BG,60,103,'vaisseau sanguin',c.col.muted,{'font-size':16});
+    this.reinfLab=txt(BG,620,103,'réinfection',c.col.c1,{'font-size':16,'text-anchor':'end',opacity:0});
+    c.el(BG,'rect',{x:60,y:115,width:560,height:110,rx:28,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const leg=(x,y,col,s,ring)=>{ c.el(BG,'circle',{cx:x,cy:y-5,r:6,fill:ring?'none':col,stroke:ring?col:'none','stroke-width':2.5});
+      txt(BG,x+12,y,s,c.col.ink,{'font-size':16}); };
+    leg(60,243,c.col.acc,'microbe du vaccin (inactivé)');
+    leg(330,243,c.col.c1,'microbe vivant (réinfection)');
+    leg(60,267,c.col.c2,'phagocyte');
+    leg(330,267,c.col.c3,'lymphocyte B',true);
+    leg(60,291,c.col.c3,'anticorps (Y)');
+    leg(330,291,c.col.c4,'cellule mémoire');
+    // ---------- courbe du taux d'anticorps (bas) ----------
+    const GR=c.layer('graph');
+    c.el(GR,'line',{x1:60,y1:330,x2:60,y2:500,stroke:c.col.line,'stroke-width':2.5});
+    c.el(GR,'line',{x1:60,y1:500,x2:628,y2:500,stroke:c.col.line,'stroke-width':2.5});
+    [100,800].forEach(v=>{ c.el(GR,'line',{x1:60,y1:gy(v),x2:620,y2:gy(v),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(GR,52,gy(v)+5,v+'',c.col.ink,{'font-size':16,'text-anchor':'end'}); });
+    txt(GR,52,505,'0',c.col.ink,{'font-size':16,'text-anchor':'end'});
+    txt(GR,60,318,'taux d’anticorps dans le sang (u.a.)',c.col.muted,{'font-size':16});
+    txt(GR,628,492,'jour →',c.col.muted,{'font-size':16,'text-anchor':'end'});
+    [0,15,30,60].forEach(j=>{ const x=gx(j);
+      c.el(GR,'line',{x1:x,y1:500,x2:x,y2:508,stroke:c.col.muted,'stroke-width':2});
+      txt(GR,x,526,j+'',c.col.ink,{'font-size':16,'text-anchor':'middle'}); });
+    this.reinf2=txt(GR,334,462,'réinfection',c.col.c1,{'font-size':16,'text-anchor':'end',opacity:0});
+    this.pts=GJ.map(([j,v])=>({x:gx(j),y:gy(v)}));
+    this.cum=[0]; let a=0;
+    for(let k=1;k<this.pts.length;k++){ a+=c.dist(this.pts[k-1],this.pts[k]); this.cum.push(a); }
+    this.len=a;
+    this.curve=c.el(GR,'path',{d:'M'+this.pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L'),
+      fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',
+      'stroke-dasharray':'0 '+this.len.toFixed(1)});
+    this.drop=c.el(GR,'line',{x1:60,y1:500,x2:60,y2:500,stroke:c.col.line,'stroke-width':2,'stroke-dasharray':'3 6'});
+    this.dot=c.el(GR,'circle',{cx:60,cy:500,r:7,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    // ---------- contenu du vaisseau ----------
+    const DY=c.layer('dyn');
+    this.inj=c.arrow(DY,c.col.acc,5);
+    this.phagX=[200,350,500];
+    this.phagG=this.phagX.map(x=>{ const g=c.el(DY,'g',{});
+      c.el(g,'circle',{r:16,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+      c.el(g,'circle',{r:6,fill:c.col.bg});
+      g.setAttribute('transform','translate('+x+' 170)'); return g; });
+    const spikes=(g,col)=>{ let d=''; for(let k=0;k<6;k++){ const an=k*Math.PI/3;
+        d+='M'+(Math.cos(an)*9).toFixed(1)+' '+(Math.sin(an)*9).toFixed(1)+'L'+(Math.cos(an)*14).toFixed(1)+' '+(Math.sin(an)*14).toFixed(1); }
+      c.el(g,'path',{d,stroke:col,'stroke-width':2.5,'stroke-linecap':'round',fill:'none'}); };
+    this.microbes=[];                                   // microbes inactivés du vaccin (violet, tireté)
+    for(let m=0;m<4;m++){ const g=c.el(DY,'g',{});
+      c.el(g,'circle',{r:9,fill:c.col.acc,'fill-opacity':0.85,stroke:c.col.acc,'stroke-width':2,'stroke-dasharray':'3 3'});
+      spikes(g,c.col.acc); this.microbes.push(g); }
+    this.food=[];                                       // résidu digéré, visible dans le phagocyte
+    for(let m=0;m<4;m++) this.food.push(c.el(this.phagG[m%3],'circle',{r:5,fill:c.col.acc,opacity:0}));
+    this.lbG=[275,425].map(x=>{ const g=c.el(DY,'g',{opacity:0});     // lymphocytes B
+      c.el(g,'circle',{r:15,fill:c.col.panel,stroke:c.col.c3,'stroke-width':3});
+      c.el(g,'circle',{r:6,fill:c.col.c3});
+      g._x=x; return g; });
+    this.yBase=[[90,140],[150,200],[240,170],[310,140],[390,200],[470,140],[540,170],[600,140]];
+    this.ys=[];                                         // anticorps en Y, répartis dans tout le vaisseau
+    for(let k=0;k<8;k++){ const g=c.el(DY,'g',{opacity:0});
+      c.el(g,'path',{d:'M0 10 L0 0 M0 0 L-8 -9 M0 0 L8 -9',stroke:c.col.c3,'stroke-width':4.5,'stroke-linecap':'round',fill:'none'});
+      g.setAttribute('transform','translate('+this.yBase[k][0]+' '+this.yBase[k][1]+')'); this.ys.push(g); }
+    this.memG=[300,460,580].map(x=>{ const g=c.el(DY,'g',{opacity:0});  // cellules mémoire
+      c.el(g,'circle',{r:14,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2});
+      c.el(g,'circle',{r:5,fill:c.col.bg});
+      g._x=x; return g; });
+    this.reinf=c.el(DY,'g',{opacity:0});                // microbe vivant de la réinfection (orange, plein)
+    c.el(this.reinf,'circle',{r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    spikes(this.reinf,c.col.c1);
+    // ---------- panneau de valeurs (droite, x 680–960) ----------
+    const PN=c.layer('panel');
+    c.el(PN,'rect',{x:680,y:52,width:280,height:456,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const div=y=>c.el(PN,'line',{x1:700,y1:y,x2:940,y2:y,stroke:c.col.line,'stroke-width':1.5});
+    txt(PN,700,94,'jour',c.col.muted,{'font-size':16});
+    this.vJour=txt(PN,940,98,'',c.col.ink,{'font-size':28,'font-weight':700,'text-anchor':'end'});
+    div(116);
+    txt(PN,700,154,'taux d’anticorps',c.col.muted,{'font-size':16});
+    this.vTaux=txt(PN,940,160,'',c.col.c1,{'font-size':30,'font-weight':700,'text-anchor':'end'});
+    c.el(PN,'line',{x1:700,y1:184,x2:940,y2:184,stroke:c.col.line,'stroke-width':8,'stroke-linecap':'round'});
+    this.barFill=c.el(PN,'line',{x1:700,y1:184,x2:700,y2:184,stroke:c.col.c1,'stroke-width':8,'stroke-linecap':'round'});
+    div(206);
+    txt(PN,700,240,'réponse immunitaire',c.col.muted,{'font-size':16});
+    this.vRep=txt(PN,700,278,'',c.col.c3,{'font-size':23,'font-weight':700});
+    div(300);
+    txt(PN,700,334,'cellules mémoire',c.col.muted,{'font-size':16});
+    this.vMem=txt(PN,940,334,'',c.col.muted,{'font-size':20,'font-weight':700,'text-anchor':'end'});
+    div(356);
+    txt(PN,700,392,'jour',c.col.muted,{'font-size':16});
+    c.el(PN,'line',{x1:700,y1:424,x2:940,y2:424,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    [[0,'0'],[30,'30'],[60,'60']].forEach(([j,s])=>{ const x=700+j/60*240;
+      c.el(PN,'line',{x1:x,y1:417,x2:x,y2:431,stroke:c.col.muted,'stroke-width':2});
+      txt(PN,x,452,s,c.col.ink,{'font-size':16,'text-anchor':'middle'}); });
+    this.handle=c.el(PN,'circle',{cx:700,cy:424,r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.grip=c.el(PN,'circle',{cx:700,cy:424,r:22,fill:c.col.ink,'fill-opacity':0});
+    txt(PN,700,482,'lymphocytes B → anticorps',c.col.muted,{'font-size':16});
+    c.drag(this.grip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-700)/240,0,1); });
+  },
+  render(c,s,t){
+    const jour=60*s.p;
+    let i=0; while(i<4 && jour>GJ[i+1][0]) i++;
+    const fr=c.clamp((jour-GJ[i][0])/(GJ[i+1][0]-GJ[i][0]),0,1);
+    const taux=GJ[i][1]+(GJ[i+1][1]-GJ[i][1])*fr;
+    // ---- panneau ----
+    this.vJour.textContent=VM.fmt(jour,0)+'\u00A0j';
+    this.vTaux.textContent=VM.fmt(taux,0)+'\u00A0u.a.';
+    const sec=jour>=30, mem=jour>=15;
+    this.vRep.textContent=sec?'réponse secondaire':'réponse primaire';
+    this.vRep.setAttribute('fill',sec?c.col.c4:c.col.c3);
+    this.vMem.textContent=mem?'présentes':'absentes';
+    this.vMem.setAttribute('fill',mem?c.col.c4:c.col.muted);
+    c.set(this.barFill,{x2:(700+240*taux/800).toFixed(1)});
+    const hx=700+240*jour/60;
+    c.set(this.handle,{cx:hx.toFixed(1)});
+    c.set(this.grip,{cx:hx.toFixed(1)});
+    this.grip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // ---- courbe ----
+    const L=this.cum[i]+(this.cum[i+1]-this.cum[i])*fr;
+    c.set(this.curve,{'stroke-dasharray':L.toFixed(1)+' '+this.len.toFixed(1)});
+    const dp=c.lerp(this.pts[i],this.pts[i+1],fr);
+    c.set(this.dot,{cx:dp.x.toFixed(1),cy:dp.y.toFixed(1)});
+    c.set(this.drop,{x1:dp.x.toFixed(1),x2:dp.x.toFixed(1),y1:dp.y.toFixed(1),y2:500});
+    const rop=c.smooth(30,31,jour).toFixed(3);
+    c.set(this.reinfLab,{opacity:rop});
+    c.set(this.reinf2,{opacity:rop});
+    // ---- vaisseau : microbes du vaccin digérés par les phagocytes ----
+    this.inj.set({x:24,y:170},{x:52,y:170},1-c.clamp(jour/2.5,0,1));
+    const dm=[], ey=[145,163,185,203];
+    for(let m=0;m<4;m++){
+      const e=c.clamp((jour-1.2*m)/2.5,0,1);                       // entrée dans le vaisseau
+      const bx=c.lerp(44,110+m*38,e), by=ey[m]+3*Math.sin(t*4+m);
+      const ds=5+m*2, d=c.clamp((jour-ds)/2,0,1);                   // digestion par le phagocyte m%3
+      dm.push(d);
+      const x=c.lerp(bx,this.phagX[m%3],d), y=c.lerp(by,170,d);
+      const g=this.microbes[m];
+      g.setAttribute('transform','translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale('+(1-0.75*d).toFixed(3)+')');
+      c.set(g,{opacity:(1-d).toFixed(3)});
+      c.set(this.food[m],{opacity:(d*(1-c.clamp((jour-ds-5)/4,0,1))).toFixed(3)});
+    }
+    for(let p=0;p<3;p++){
+      const pulse=Math.max(Math.sin(dm[p]*Math.PI), p===0?Math.sin(dm[3]*Math.PI):0);
+      this.phagG[p].setAttribute('transform','translate('+this.phagX[p]+' 170) scale('+(1+0.15*pulse).toFixed(3)+')');
+    }
+    const lbo=c.smooth(4,6,jour);                                   // lymphocytes B dès J5
+    this.lbG.forEach(g=>{ c.set(g,{opacity:lbo.toFixed(3)});
+      g.setAttribute('transform','translate('+g._x+' '+(143+2*Math.sin(t*2.5+g._x)).toFixed(1)+')'); });
+    // ---- réinfection à J30 : microbe vivant (c1) qui entre et est neutralisé ----
+    const rj=jour-30;
+    let mx=0,my=0,ms=1,mo=0;
+    if(rj>0){
+      const mv=c.clamp(rj/3,0,1), nz=c.clamp((jour-34)/2,0,1);
+      mx=c.lerp(44,300,mv); my=170+6*Math.sin(t*3); ms=1-0.85*nz; mo=1-nz;
+      this.reinf.setAttribute('transform','translate('+mx.toFixed(1)+' '+my.toFixed(1)+') scale('+ms.toFixed(3)+')');
+      c.set(this.reinf,{opacity:mo.toFixed(3)});
+    } else c.set(this.reinf,{opacity:0});
+    // ---- anticorps en Y : répartis dans le vaisseau, ou fixés sur le microbe vivant ----
+    const offs=[{x:-16,y:0},{x:8,y:-14},{x:8,y:14}];
+    for(let k=0;k<8;k++){
+      const g=this.ys[k], b=this.yBase[k];
+      if(rj>0 && k<3){                                              // fixés sur le microbe vivant
+        g.setAttribute('transform','translate('+(mx+offs[k].x*ms).toFixed(1)+' '+(my+offs[k].y*ms).toFixed(1)+')');
+        c.set(g,{opacity:mo.toFixed(3)});
+      } else {
+        g.setAttribute('transform','translate('+b[0]+' '+b[1]+')');
+        c.set(g,{opacity:c.smooth(k*70,k*70+50,taux).toFixed(3)});
+      }
+    }
+    const moc=c.smooth(14,16,jour);                                  // cellules mémoire dès J15, elles restent
+    this.memG.forEach((g,k)=>{ c.set(g,{opacity:moc.toFixed(3)});
+      g.setAttribute('transform','translate('+g._x+' '+(196+2.5*Math.sin(t*2.2+k*2)).toFixed(1)+')'); });
+  },
+});
+</script></body></html>

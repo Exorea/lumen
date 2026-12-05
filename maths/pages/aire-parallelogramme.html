@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Aire du parallélogramme</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Aire du parallélogramme (6e) : on découpe le triangle rectangle à gauche
+   le long de la hauteur, on le glisse à droite, et l'on obtient un rectangle b × h. */
+const CELL=40, AX=80, YB=480, BPX=8*CELL;   // 1 carreau = 40 px, base b = 8 carreaux
+const E={};
+const fmt=x=>{ const r=Math.round(x*10)/10; return (r%1? r.toFixed(1) : ''+r).replace('.',','); };
+
+VM.run({
+  title:'Aire du parallélogramme', level:'6e',
+  hint:'✋ glisse ↔ pour incliner, ↕ pour la hauteur',
+  formula:`<span style="color:var(--c3);font-weight:700">A</span><span class="eq"> = </span><span style="color:var(--c1)">b</span><span class="eq"> × </span><span style="color:var(--c2)">h</span><span class="eq"> = </span><span id="fval" class="mono" style="color:var(--c3)">8 × 5 = 40</span>`,
+  base:{para:0, height:0, baseLbl:0, cut:0, slide:0, rect:0, formula:0, handles:0, d:3*CELL, hpx:5*CELL},
+  steps:[
+    {caption:'Voici un parallélogramme.',            state:{para:1}, dur:3600},
+    {caption:'Traçons sa hauteur, en pointillés.',   state:{height:1}, dur:4200},
+    {caption:'La base mesure b.',                    state:{baseLbl:1}, dur:3600},
+    {caption:'Découpons le long de la hauteur.',     state:{cut:1}, dur:4200},
+    {caption:'Le triangle glisse vers la droite.',   state:{slide:1}, dur:5200, tween:2200},
+    {caption:'Voilà un rectangle b × h.',            state:{rect:1, formula:1}, dur:5200},
+    {caption:'À toi : incline ou change h.',         state:{slide:0, cut:0, rect:0, handles:1}, hold:true, tween:1500},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    // grille de carreaux en fond, pour compter
+    const Lg=layer('grid');
+    for(let x=40;x<=640;x+=CELL) el(Lg,'line',{x1:x,y1:40,x2:x,y2:520,stroke:col.line,'stroke-width':1,opacity:.45});
+    for(let y=40;y<=520;y+=CELL) el(Lg,'line',{x1:40,y1:y,x2:640,y2:y,stroke:col.line,'stroke-width':1,opacity:.45});
+    el(Lg,'rect',{x:40,y:40,width:600,height:480,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:.8});
+    // figure
+    const F=layer('fig');
+    E.quadFill=el(F,'polygon',{fill:col.c4});
+    E.triFill=el(F,'polygon',{fill:col.c4});
+    E.triTint=el(F,'polygon',{fill:col.acc});
+    E.quadOut=el(F,'path',{fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.triBot=el(F,'line',{stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.triHyp=el(F,'line',{stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.cutQ=el(F,'line',{stroke:col.acc,'stroke-width':3,'stroke-linecap':'round'});
+    E.cutT=el(F,'line',{stroke:col.acc,'stroke-width':3,'stroke-linecap':'round'});
+    E.hLine=el(F,'line',{stroke:col.c2,'stroke-width':2.5,'stroke-dasharray':'9 8','stroke-linecap':'round'});
+    E.ra=el(F,'path',{fill:'none',stroke:col.c2,'stroke-width':2});
+    E.ra2=el(F,'path',{fill:'none',stroke:col.c2,'stroke-width':2});
+    E.hLab=el(F,'text',{fill:col.c2,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    E.hLab.textContent='h';
+    E.seg1=el(F,'line',{stroke:col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    E.seg2=el(F,'line',{stroke:col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    E.dim=el(F,'g',{stroke:col.c1,'stroke-width':2});
+    E.dimL=el(E.dim,'line'); E.dimT1=el(E.dim,'line'); E.dimT2=el(E.dim,'line');
+    E.dimLab=el(E.dim,'text',{fill:col.c1,'stroke':'none','font-size':28,'font-weight':700,'text-anchor':'middle'});
+    E.dimLab.textContent='b';
+    E.rectOut=el(F,'path',{fill:col.good,stroke:col.good,'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // poignées : ↔ inclinaison (sommet supérieur), ↕ hauteur
+    const mkH=(glyph,cc)=>{
+      const g=el(F,'g');
+      const halo=el(g,'circle',{r:16,fill:cc,'fill-opacity':0});
+      const core=el(g,'circle',{r:5.5,fill:cc,'pointer-events':'none'});
+      const t=el(g,'text',{fill:cc,'font-size':20,'font-weight':700,'text-anchor':'middle','pointer-events':'none'});
+      t.textContent=glyph;
+      return {g,halo,core,t};
+    };
+    E.hD=mkH('↔',col.c1);
+    E.hM=mkH('↕',col.c2);
+    c.drag(E.hD.halo,p=>{ c.state.d=c.clamp(p.x-AX,0,BPX-90); });
+    c.drag(E.hM.halo,p=>{ c.state.hpx=c.clamp(Math.round((YB-p.y)/(CELL/10))*(CELL/10),CELL,9*CELL); });
+    // panneau de valeurs (à droite)
+    const P=layer('panel');
+    const row=(y,cc,pre,id,val,post)=>{
+      const g=el(P,'g');
+      el(g,'rect',{x:700,y:y-17,width:16,height:16,rx:4,fill:cc});
+      const t=el(g,'text',{x:728,y:y,fill:cc,'font-size':24,'font-weight':600});
+      el(t,'tspan').textContent=pre;
+      el(t,'tspan',id?{id}:{}).textContent=val;
+      el(t,'tspan').textContent=post;
+      return g;
+    };
+    E.rowB=row(170,col.c1,'b = ',null,'8',' carreaux');
+    E.rowH=row(250,col.c2,'h = ','pvh','5',' carreaux');
+    E.rowA=row(330,col.c3,'A = ','pva','40',' carreaux');
+  },
+  render(c,s,t){
+    const {set,line}=c;
+    const d=s.d, h=s.hpx, top=YB-h;
+    const B={x:AX+BPX,y:YB}, D={x:AX+d,y:top}, C={x:AX+BPX+d,y:top}, H={x:AX+d,y:YB};
+    const o=s.slide*BPX;                       // glissement du triangle vers la droite
+    const tA={x:AX+o,y:YB}, tH={x:AX+d+o,y:YB}, tD={x:AX+d+o,y:top};
+    const pts=(...p)=>p.map(q=>q.x+','+q.y).join(' ');
+    set(E.quadFill,{points:pts(H,B,C,D),opacity:.15*s.para});
+    set(E.triFill,{points:pts(tA,tH,tD),opacity:.15*s.para});
+    set(E.triTint,{points:pts(tA,tH,tD),opacity:.3*Math.max(s.cut,s.slide)});
+    set(E.quadOut,{d:`M${H.x} ${H.y}L${B.x} ${B.y}L${C.x} ${C.y}L${D.x} ${D.y}`,opacity:s.para});
+    line(E.triBot,tA,tH); set(E.triBot,{opacity:s.para});
+    line(E.triHyp,tD,tA); set(E.triHyp,{opacity:s.para});
+    line(E.cutQ,D,H); set(E.cutQ,{opacity:s.cut});
+    line(E.cutT,tD,tH); set(E.cutT,{opacity:s.cut});
+    line(E.hLine,D,H); set(E.hLine,{opacity:s.height*(1-s.cut)});   // hauteur en pointillés
+    set(E.hLab,{x:D.x-12,y:(top+YB)/2+9,opacity:s.height});
+    set(E.ra,{d:`M${H.x} ${H.y-10}L${H.x+10} ${H.y-10}L${H.x+10} ${H.y}`,opacity:s.height});
+    set(E.ra2,{d:`M${tH.x} ${tH.y-10}L${tH.x-10} ${tH.y-10}L${tH.x-10} ${tH.y}`,opacity:s.height*s.slide});
+    line(E.seg1,H,B); set(E.seg1,{opacity:s.baseLbl});             // base b en couleur
+    line(E.seg2,tA,tH); set(E.seg2,{opacity:s.baseLbl});
+    const dx0=AX+s.slide*d;                                        // cote b qui suit le glissement
+    set(E.dim,{opacity:s.baseLbl});
+    line(E.dimL,{x:dx0,y:YB+18},{x:dx0+BPX,y:YB+18});
+    line(E.dimT1,{x:dx0,y:YB+11},{x:dx0,y:YB+25});
+    line(E.dimT2,{x:dx0+BPX,y:YB+11},{x:dx0+BPX,y:YB+25});
+    set(E.dimLab,{x:dx0+BPX/2,y:YB+46});
+    set(E.rectOut,{d:`M${H.x} ${YB}L${D.x} ${top}L${C.x} ${top}L${C.x} ${YB}`,opacity:s.rect,'fill-opacity':.07*s.rect});
+    // poignées
+    const M={x:AX+d+BPX/2,y:top};
+    [[E.hD,D],[E.hM,M]].forEach(([hd,Q])=>{
+      set(hd.g,{opacity:s.handles});
+      set(hd.halo,{cx:Q.x,cy:Q.y,'fill-opacity':s.handles*(.16+.09*Math.sin(t*3))});
+      set(hd.core,{cx:Q.x,cy:Q.y});
+      set(hd.t,{x:Q.x,y:Q.y-26});
+      hd.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+    // valeurs en direct : A = b × h, en carreaux (b fixe, h lu sur la poignée ↕)
+    const bC=BPX/CELL, hC=h/CELL, area=bC*hC;
+    set(E.rowB,{opacity:s.baseLbl});
+    set(E.rowH,{opacity:s.height});
+    set(E.rowA,{opacity:s.formula});
+    const fv=document.getElementById('fval'); if(fv) fv.textContent=fmt(bC)+' × '+fmt(hC)+' = '+fmt(area);
+    const pvh=document.getElementById('pvh'); if(pvh) pvh.textContent=fmt(hC);
+    const pva=document.getElementById('pva'); if(pva) pva.textContent=fmt(area);
+  }
+});
+</script>
+</body>
+</html>

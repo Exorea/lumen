@@ -1,0 +1,218 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Le réflexe myotatique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Réflexe myotatique (Tle spé). Paramètre maître p (0→1) : t = 60·p ms.
+   Trajet (ordres de grandeur) : frappe à t = 0 ; aller sensitif muscle → moelle ≈ 10 ms ;
+   synapse ≈ 1 ms ; retour moteur ≈ 10 ms ; réponse électrique du muscle à ≈ 21 ms ;
+   secousse mécanique visible vers 40 ms. Arc réflexe médullaire monosynaptique :
+   le message ne passe pas par le cerveau. Le neurone sensitif a son corps cellulaire
+   dans le ganglion de la racine dorsale, le motoneurone repart par la racine ventrale.
+   Tout est fonction pure de p et du temps. */
+const K={x:310,y:210};            // genou (pivot)
+const I0={x:323,y:257};           // point d'impact sur le tendon (jambe au repos)
+const X=ms=>706+ms*230/60;        // axe du chronogramme : 0 → 60 ms sur x 706 → 936
+
+VM.run({
+  title:'Le réflexe myotatique', level:'Tle spé',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « t »',
+  formula:'<span>muscle → moelle → muscle, en 40&nbsp;ms</span>',
+  steps:[
+    {caption:'Le marteau frappe le tendon.', state:{p:2/60}, dur:3600},
+    {caption:'Le muscle est étiré.', state:{p:8/60}, tween:1800, dur:3600},
+    {caption:'Le message gagne la moelle.', state:{p:10/60}, tween:1600, dur:3800},
+    {caption:'Une synapse, puis le retour.', state:{p:16/60}, tween:1600, dur:3800},
+    {caption:'Le muscle répond : secousse.', state:{p:40/60, formula:1}, tween:2500, dur:4800},
+    {caption:'À toi de jouer.', state:{p:30/60, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const txt=(L,x,y,s,fill,o={})=>{const e=c.el(L,'text',{x,y,fill,...o});e.textContent=s;return e;};
+    // ---------- boucle de l'arc réflexe : fuseau → racine dorsale → synapse → racine ventrale → muscle ----------
+    const bez=(p0,p1,p2,p3,n)=>{const a=[];for(let i=0;i<=n;i++){const u=i/n,v=1-u;
+      a.push({x:v*v*v*p0.x+3*v*v*u*p1.x+3*v*u*u*p2.x+u*u*u*p3.x,
+              y:v*v*v*p0.y+3*v*v*u*p1.y+3*v*u*u*p2.y+u*u*u*p3.y});}return a;};
+    const S0={x:200,y:190},S1={x:290,y:160},S2={x:420,y:105},S3={x:525,y:62};   // neurone sensitif (fuseau → moelle)
+    const M0={x:525,y:290},M1={x:450,y:330},M2={x:320,y:330},M3={x:240,y:202};   // motoneurone (moelle → muscle)
+    const sens=bez(S0,S1,S2,S3,24), mot=bez(M0,M1,M2,M3,24);
+    this.loop=[...sens,{x:525,y:151},{x:525,y:290},...mot.slice(1)];             // …→ synapse → racine ventrale → muscle
+    this.cum=[0]; for(let i=1;i<this.loop.length;i++) this.cum.push(this.cum[i-1]+c.dist(this.loop[i-1],this.loop[i]));
+    this.Ltot=this.cum[this.cum.length-1];
+    this.Lsens=this.cum[sens.length];                                            // longueur fuseau → synapse
+    this.posAt=u=>{const d=c.clamp(u,0,1)*this.Ltot; let i=1;
+      while(i<this.cum.length-1&&this.cum[i]<d) i++;
+      const a=this.loop[i-1],b=this.loop[i],seg=this.cum[i]-this.cum[i-1];
+      const f=seg>1e-6?(d-this.cum[i-1])/seg:0;
+      return {x:a.x+(b.x-a.x)*f, y:a.y+(b.y-a.y)*f};};
+
+    // ---------- figure principale : jambe de profil ----------
+    const BG=c.layer('bg');
+    txt(BG,50,44,'jambe de profil',c.col.ink,{'font-size':18,'font-weight':700});
+    txt(BG,50,68,'schéma, pas à l’échelle',c.col.muted,{'font-size':16});
+    txt(BG,190,132,'quadriceps',c.col.c1,{'font-size':17,'font-weight':700,'text-anchor':'middle'});
+    txt(BG,48,108,'fuseau neuromusculaire',c.col.ink,{'font-size':16});
+    c.el(BG,'line',{x1:150,y1:114,x2:182,y2:160,stroke:c.col.muted,'stroke-width':1.5});
+    txt(BG,190,232,'fémur',c.col.line,{'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    txt(BG,368,290,'tendon',c.col.ink,{'font-size':16});
+    c.el(BG,'line',{x1:364,y1:286,x2:330,y2:262,stroke:c.col.muted,'stroke-width':1.5});
+    txt(BG,352,244,'marteau',c.col.muted,{'font-size':16});
+    c.el(BG,'line',{x1:348,y1:248,x2:338,y2:257,stroke:c.col.muted,'stroke-width':1.5});
+
+    // os et muscle : quadriceps au-dessus du fémur sur toute sa longueur
+    const LG=c.layer('leg');
+    c.el(LG,'line',{x1:80,y1:200,x2:300,y2:200,stroke:c.col.line,'stroke-width':18,'stroke-linecap':'round'});
+    this.muscle=c.el(LG,'path',{d:'M80 196 C88 158 140 144 190 144 C246 144 292 158 300 196 Z',fill:c.col.c1,opacity:.8});
+    this.burst=c.el(LG,'path',{d:'M80 196 C88 158 140 144 190 144 C246 144 292 158 300 196 Z',fill:'none',stroke:c.col.c1,'stroke-width':5,opacity:0});
+    c.el(LG,'ellipse',{cx:190,cy:168,rx:11,ry:6,fill:c.col.panel,stroke:c.col.ink,'stroke-width':2});
+    this.tibia=c.el(LG,'line',{x1:310,y1:210,x2:292,y2:419,stroke:c.col.line,'stroke-width':24,'stroke-linecap':'round'});
+    this.foot=c.el(LG,'line',{x1:292,y1:419,x2:344,y2:444,stroke:c.col.line,'stroke-width':15,'stroke-linecap':'round'});
+    this.tendon=c.el(LG,'line',{x1:315,y1:218,x2:323,y2:257,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(LG,'circle',{cx:310,cy:210,r:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});   // rotule
+
+    // marteau et impact
+    const HM=c.layer('hammer');
+    this.hammerG=c.el(HM,'g',{});
+    c.el(this.hammerG,'line',{x1:332,y1:264,x2:376,y2:308,stroke:c.col.muted,'stroke-width':8,'stroke-linecap':'round'});
+    c.el(this.hammerG,'line',{x1:314,y1:246,x2:338,y2:266,stroke:c.col.muted,'stroke-width':15,'stroke-linecap':'round'});
+    const IM=c.layer('impact');
+    this.impG=c.el(IM,'g',{opacity:0});
+    this.impC=c.el(this.impG,'circle',{cx:I0.x,cy:I0.y,r:16,fill:c.col.c3});
+    this.rays=[0,1,2,3].map(i=>{const a=(45+i*90)*Math.PI/180;
+      return c.el(this.impG,'line',{x1:I0.x+6*Math.cos(a),y1:I0.y+6*Math.sin(a),x2:I0.x+20*Math.cos(a),y2:I0.y+20*Math.sin(a),stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});});
+
+    // flèche de la secousse (extension de la jambe vers l'avant)
+    const KA=c.layer('kick');
+    this.kickG=c.el(KA,'g',{opacity:0});
+    c.el(this.kickG,'path',{d:'M348 442 C380 432 412 420 434 410',fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.kickG,'path',{d:'M432 402 L448 409 L433 418 Z',fill:c.col.c1});
+
+    // ---------- zoom : moelle épinière en coupe ----------
+    const ZL=c.layer('zoom');
+    c.el(ZL,'rect',{x:430,y:58,width:190,height:237,rx:12,fill:c.col.panel,'fill-opacity':.55,stroke:c.col.muted,'stroke-width':1.5,'stroke-dasharray':'5 6'});
+    txt(ZL,525,44,'zoom : moelle en coupe',c.col.ink,{'font-size':17,'font-weight':700,'text-anchor':'middle'});
+    c.el(ZL,'ellipse',{cx:525,cy:165,rx:70,ry:76,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(ZL,'ellipse',{cx:525,cy:165,rx:32,ry:46,fill:c.col.line,opacity:.18});
+    c.el(ZL,'line',{x1:525,y1:58,x2:525,y2:92,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});   // racine dorsale
+    c.el(ZL,'circle',{cx:525,cy:74,r:10,fill:c.col.panel,stroke:c.col.c2,'stroke-width':4});                   // ganglion
+    c.el(ZL,'circle',{cx:525,cy:74,r:3.5,fill:c.col.c2});                                                        // corps cellulaire
+    c.el(ZL,'line',{x1:525,y1:92,x2:525,y2:140,stroke:c.col.c2,'stroke-width':5});                              // neurone sensitif
+    c.el(ZL,'line',{x1:525,y1:162,x2:525,y2:238,stroke:c.col.acc,'stroke-width':5});                             // motoneurone
+    c.el(ZL,'line',{x1:525,y1:238,x2:525,y2:292,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});    // racine ventrale
+    c.el(ZL,'circle',{cx:525,cy:151,r:7,fill:c.col.c3});                                                        // synapse
+    c.el(ZL,'circle',{cx:525,cy:151,r:10.5,fill:'none',stroke:c.col.c3,'stroke-width':2,opacity:.6});
+    this.aIn=c.arrow(ZL,c.col.c2,4); this.aOut=c.arrow(ZL,c.col.acc,4);
+    txt(ZL,542,66,'racine',c.col.c2,{'font-size':16}); txt(ZL,542,84,'dorsale',c.col.c2,{'font-size':16});
+    c.el(ZL,'line',{x1:534,y1:73,x2:528,y2:73,stroke:c.col.c2,'stroke-width':1.5});
+    txt(ZL,542,272,'racine',c.col.acc,{'font-size':16}); txt(ZL,542,290,'ventrale',c.col.acc,{'font-size':16});
+    c.el(ZL,'line',{x1:534,y1:281,x2:528,y2:282,stroke:c.col.acc,'stroke-width':1.5});
+    this.msgGlow=c.el(ZL,'circle',{cx:200,cy:190,r:12,fill:c.col.ink,opacity:.25});
+    this.msg=c.el(ZL,'circle',{cx:200,cy:190,r:7,fill:c.col.ink,stroke:c.col.bg,'stroke-width':2});
+
+    // ---------- les deux neurones tracés du muscle jusqu'au zoom ----------
+    const LK=c.layer('links');
+    c.el(LK,'path',{d:`M${S0.x} ${S0.y} C${S1.x} ${S1.y} ${S2.x} ${S2.y} ${S3.x} ${S3.y}`,fill:'none',stroke:c.col.c2,'stroke-width':4.5,'stroke-linecap':'round',opacity:.85});
+    c.el(LK,'path',{d:`M${M0.x} ${M0.y} C${M1.x} ${M1.y} ${M2.x} ${M2.y} ${M3.x} ${M3.y}`,fill:'none',stroke:c.col.acc,'stroke-width':4.5,'stroke-linecap':'round',opacity:.85});
+    this.aSens=c.arrow(LK,c.col.c2,4); this.aMot=c.arrow(LK,c.col.acc,4);
+
+    // ---------- légende (bas de la figure) ----------
+    const LE=c.layer('legend');
+    c.el(LE,'line',{x1:50,y1:452,x2:76,y2:452,stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    txt(LE,84,458,'neurone sensitif',c.col.ink,{'font-size':16});
+    c.el(LE,'line',{x1:240,y1:452,x2:266,y2:452,stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    txt(LE,274,458,'motoneurone',c.col.ink,{'font-size':16});
+    c.el(LE,'circle',{cx:63,cy:480,r:6,fill:c.col.c3});
+    txt(LE,84,486,'synapse',c.col.ink,{'font-size':16});
+    c.el(LE,'circle',{cx:253,cy:480,r:6,fill:c.col.c2});
+    txt(LE,274,486,'ganglion',c.col.ink,{'font-size':16});
+    txt(LE,420,456,'arc réflexe médullaire,',c.col.muted,{'font-size':16});
+    txt(LE,420,482,'sans passer par le cerveau.',c.col.muted,{'font-size':16});
+
+    // ---------- panneau : chronogramme 0–60 ms ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:688,y:48,width:264,height:444,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,74,'chronogramme',c.col.muted,{'font-size':16,'text-anchor':'middle'});
+    txt(P,820,96,'durées : ordres de grandeur',c.col.muted,{'font-size':16,'text-anchor':'middle'});
+    c.el(P,'line',{x1:X(0),y1:128,x2:X(0),y2:178,stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    txt(P,712,112,'frappe',c.col.c3,{'font-size':16,'font-weight':700});
+    c.el(P,'line',{x1:X(40),y1:128,x2:X(40),y2:178,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    txt(P,X(40),112,'secousse',c.col.c1,{'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    const seg=(a,b,col)=>c.el(P,'line',{x1:X(a),y1:158,x2:X(b),y2:158,stroke:col,'stroke-width':9,'stroke-linecap':'round'});
+    seg(0,10,c.col.c2); seg(10,11,c.col.c3); seg(11,21,c.col.acc); seg(21,40,c.col.c1);
+    c.el(P,'line',{x1:706,y1:158,x2:936,y2:158,stroke:c.col.line,'stroke-width':2.5});
+    for(let k=0;k<=6;k++){const x=X(k*10);
+      c.el(P,'line',{x1:x,y1:151,x2:x,y2:165,stroke:c.col.muted,'stroke-width':2});
+      txt(P,x,184,k===6?'60 ms':String(k*10),c.col.ink,{'font-size':16,'text-anchor':'middle'});}
+    this.cursor=c.el(P,'line',{x1:706,y1:126,x2:706,y2:190,stroke:c.col.ink,'stroke-width':3});
+    this.cursorDot=c.el(P,'circle',{cx:706,cy:126,r:5,fill:c.col.ink});
+    const div=y=>c.el(P,'line',{x1:706,y1:y,x2:936,y2:y,stroke:c.col.line,'stroke-width':1.5});
+    div(206); div(306); div(438);
+    const tEl=txt(P,706,246,'',c.col.ink,{});
+    c.el(tEl,'tspan',{'font-size':20,fill:c.col.muted}).textContent='t = ';
+    this.tVal=c.el(tEl,'tspan',{'font-size':30,'font-weight':700,fill:c.col.c3});
+    this.phase=txt(P,706,284,'',c.col.ink,{'font-size':18,'font-weight':700});
+    const row=(y,lab,val,col)=>{txt(P,706,y,lab,c.col.muted,{'font-size':16});txt(P,936,y,val,col,{'font-size':19,'font-weight':700,'text-anchor':'end'});};
+    row(324,'aller sensitif','≈\u00A010\u00A0ms',c.col.c2);
+    row(350,'synapse','≈\u00A01\u00A0ms',c.col.c3);
+    row(376,'retour moteur','≈\u00A010\u00A0ms',c.col.acc);
+    row(402,'réponse muscle','≈\u00A021\u00A0ms',c.col.c1);
+    row(428,'secousse','vers 40\u00A0ms',c.col.ink);
+    // curseur interactif t (0 → 60 ms)
+    c.el(P,'line',{x1:706,y1:448,x2:936,y2:448,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(P,'line',{x1:706,y1:448,x2:706,y2:448,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    [0,20,40,60].forEach(ms=>{const x=X(ms);
+      c.el(P,'line',{x1:x,y1:441,x2:x,y2:455,stroke:c.col.muted,'stroke-width':2});
+      txt(P,x,474,ms===60?'60 ms':String(ms),c.col.ink,{'font-size':16,'text-anchor':'middle'});});
+    this.sHandle=c.el(P,'circle',{cx:706,cy:448,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.sGrip=c.el(P,'circle',{cx:706,cy:448,r:24,fill:c.col.c3,'fill-opacity':0});
+    c.drag(this.sGrip,pt=>{c.stop('p'); c.state.p=c.clamp((pt.x-706)/230,0,1);});
+  },
+  render(c,s,t){
+    const ms=60*s.p;
+    const imp=1-c.smooth(0,4,ms);                                   // flash de l'impact
+    const bump=c.smooth(5,8,ms)*(1-c.smooth(10,13,ms));             // étirement du muscle
+    const kick=c.smooth(34,40,ms);                                  // secousse (extension, figée à t ≥ 40 ms)
+    const act=c.smooth(21,26,ms);                                   // réponse électrique du muscle
+    // ----- jambe : le tibia-pied pivote au genou, 25° vers l'avant à t ≥ 40 ms -----
+    const a=(-5+25*kick)*Math.PI/180, dx=Math.sin(a), dy=Math.cos(a);
+    const rot=p=>({x:310+(p.x-310)*Math.cos(a)-(p.y-210)*Math.sin(a), y:210+(p.x-310)*Math.sin(a)+(p.y-210)*Math.cos(a)});
+    const A={x:310+212*dx, y:210+212*dy};
+    const fa=20*Math.PI/180-a;
+    const tip={x:A.x+58*Math.cos(fa), y:A.y+58*Math.sin(fa)};
+    c.line(this.tibia,K,A); c.line(this.foot,A,tip); c.line(this.tendon,rot({x:315,y:218}),rot({x:323,y:257}));
+    // ----- muscle : étirement puis réponse -----
+    c.set(this.muscle,{opacity:.78+.22*act,
+      transform:`translate(190 170) scale(${(1+.08*bump).toFixed(3)} ${(1-.05*bump).toFixed(3)}) translate(-190 -170)`});
+    c.set(this.burst,{opacity:.8*act,transform:'translate(190 170) scale(1.07) translate(-190 -170)'});
+    // ----- marteau et impact -----
+    c.set(this.hammerG,{transform:`translate(0 ${(-8*imp).toFixed(1)})`});
+    c.set(this.impG,{opacity:imp});
+    c.set(this.impC,{r:7+9*imp});
+    const rl=13+9*imp;
+    this.rays.forEach((r,i)=>{const an=(45+i*90)*Math.PI/180;
+      c.set(r,{x2:(I0.x+rl*Math.cos(an)).toFixed(1),y2:(I0.y+rl*Math.sin(an)).toFixed(1)});});
+    c.set(this.kickG,{opacity:.9*kick});
+    // ----- trajet du message le long de la boucle (aller 10 ms, synapse 1 ms, retour 10 ms) -----
+    let u;
+    if(ms<=10) u=this.Lsens/this.Ltot*ms/10;
+    else if(ms<=11) u=this.Lsens/this.Ltot;
+    else if(ms<=21) u=(this.Lsens+(this.Ltot-this.Lsens)*(ms-11)/10)/this.Ltot;
+    else u=1;
+    const mp=this.posAt(u);
+    c.set(this.msg,{cx:mp.x.toFixed(1),cy:mp.y.toFixed(1)});
+    c.set(this.msgGlow,{cx:mp.x.toFixed(1),cy:mp.y.toFixed(1)});
+    this.aSens.set({x:480,y:83},{x:520,y:64},.9);                 // vers la moelle
+    this.aMot.set({x:515,y:292},{x:476,y:304},.9);                  // vers le muscle
+    this.aIn.set({x:525,y:106},{x:525,y:130},.9);
+    this.aOut.set({x:525,y:200},{x:525,y:226},.9);
+    // ----- chronogramme et panneau -----
+    const cx=X(ms).toFixed(1);
+    c.set(this.cursor,{x1:cx,x2:cx});
+    c.set(this.cursorDot,{cx});
+    c.set(this.sFill,{x2:cx});
+    c.set(this.sHandle,{cx}); c.set(this.sGrip,{cx});
+    this.sGrip.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.tVal.textContent=VM.fmt(ms,0)+'\u00A0ms';
+    this.phase.textContent= ms<4?'Frappe du tendon': ms<10?'Aller sensitif': ms<11?'Synapse': ms<21?'Retour moteur': ms<40?'Réponse du muscle':'Secousse';
+  },
+});
+</script></body></html>

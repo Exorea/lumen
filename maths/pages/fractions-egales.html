@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Fractions égales</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Fractions égales (6e) : 2/3 = 4/6 = 6/9, la barre du bas est recoupée en 3k parts. */
+const BX=70, BW=500, BH=56, LX=612;
+const BY1=96, BY2=206, BY3=316;
+const TY=330, TX0=720, TX1=930;
+let E={}, kEff=1;
+
+VM.run({
+  title:'Fractions égales', level:'6e', hint:'✋ glisse le curseur',
+  formula:`${VM.frac(2,3,'var(--c1)')}<span class="eq">=</span>${VM.frac(4,6,'var(--c1)')}<span class="eq">=</span>${VM.frac(6,9,'var(--c1)')}<span class="eq" id="eqLive" style="opacity:0">=</span><span class="frac" id="liveFrac" style="color:var(--accent);opacity:0"><span id="lnum">6</span><span id="lden">9</span></span>`,
+  base:{bar1:0,col1:0,bar2:0,col2:0,align:0,bar3:0,formula:0,handles:0,k:1},
+  steps:[
+    {caption:'Une barre en trois parts égales.',              state:{bar1:1}, dur:3600},
+    {caption:'Deux parts sur trois coloriées.',               state:{col1:1}, dur:3600},
+    {caption:'On coupe chaque part en deux.',                 state:{bar2:1}, dur:4400},
+    {caption:'Quatre parts sur six coloriées.',               state:{col2:1}, dur:3600},
+    {caption:'Les zones coloriées se superposent exactement.', state:{align:1}, dur:4200},
+    {caption:'Chaque part en trois : neuf parts.',            state:{bar3:1,k:3}, dur:4600},
+    {caption:'Même nombre en haut et en bas.',                state:{formula:1}, dur:4600},
+    {caption:'Glisse le curseur : choisis k.',                state:{handles:1}, hold:true},
+  ],
+  reset(){ kEff=1; },
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig');
+    const mkBar=(y,nR,nL)=>{
+      const g=el(fig,'g');
+      const bg=el(g,'rect',{x:BX,y,width:BW,height:BH,rx:6,fill:col.panel});
+      const rects=[]; for(let i=0;i<nR;i++) rects.push(el(g,'rect',{y,height:BH,fill:col.c1}));
+      const ol=el(g,'rect',{x:BX,y,width:BW,height:BH,rx:6,fill:'none',stroke:col.ink,'stroke-width':2.2});
+      const lines=[]; for(let i=0;i<nL;i++) lines.push(el(g,'line',{stroke:col.ink,'stroke-width':2.2,'stroke-linecap':'round'}));
+      const lg=el(g,'g');
+      const num=el(lg,'text',{x:LX,y:y+BH/2-7,'font-size':21,'font-weight':600,'text-anchor':'middle',fill:col.c1});
+      const fl=el(lg,'line',{x1:LX-16,y1:y+BH/2+2,x2:LX+16,y2:y+BH/2+2,stroke:col.c1,'stroke-width':2});
+      const den=el(lg,'text',{x:LX,y:y+BH/2+25,'font-size':21,'font-weight':600,'text-anchor':'middle',fill:col.c1});
+      return {g,y,bg,rects,ol,lines,lg,num,fl,den};
+    };
+    E.b1=mkBar(BY1,3,2); E.b2=mkBar(BY2,6,5); E.b3=mkBar(BY3,15,14);
+    E.al=el(layer('align'),'line',{stroke:col.acc,'stroke-width':3,'stroke-dasharray':'8 7','stroke-linecap':'round'});
+    // panneau de droite : multiplicateur k
+    const pg=layer('panel');
+    E.pg=pg;
+    el(pg,'rect',{x:690,y:90,width:270,height:310,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const t1=el(pg,'text',{x:825,y:134,'text-anchor':'middle','font-size':17,fill:col.muted}); t1.textContent='multiplicateur k';
+    E.kbig=el(pg,'text',{x:825,y:202,'text-anchor':'middle','font-size':56,'font-weight':700,fill:col.acc});
+    const l1=el(pg,'text',{x:722,y:248,'font-size':19,fill:col.muted}); l1.textContent='parts = 3k = ';
+    E.pvN=el(l1,'tspan',{fill:col.ink,'font-weight':600});
+    const l2=el(pg,'text',{x:722,y:282,'font-size':19,fill:col.muted}); l2.textContent='coloriées = 2k = ';
+    E.pvC=el(l2,'tspan',{fill:col.ink,'font-weight':600});
+    E.track=el(pg,'line',{x1:TX0,y1:TY,x2:TX1,y2:TY,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.tnums=[];
+    for(let i=0;i<5;i++){ const x=TX0+i*(TX1-TX0)/4;
+      el(pg,'line',{x1:x,y1:TY-8,x2:x,y2:TY+8,stroke:col.muted,'stroke-width':2});
+      const t=el(pg,'text',{x,y:TY+32,'text-anchor':'middle','font-size':14,fill:col.muted}); t.textContent=i+1; E.tnums.push(t);
+    }
+    E.halo=el(pg,'circle',{cx:TX0,cy:TY,r:24,fill:col.acc,'fill-opacity':0});
+    E.hnd=el(pg,'circle',{cx:TX0,cy:TY,r:13,fill:col.acc,stroke:'#0d1220','stroke-width':2.5});
+    const t2=el(pg,'text',{x:825,y:392,'text-anchor':'middle','font-size':15,fill:col.muted}); t2.textContent='k de 1 à 5';
+    c.drag(E.halo,p=>{
+      const x=c.clamp(p.x,TX0,TX1);
+      c.state.k=c.clamp(Math.round(1+(x-TX0)/(TX1-TX0)*4),1,5);
+    },()=>{ c.stop('k'); });
+  },
+  render(c,s,t){
+    const {set,clamp}=c;
+    kEff+=(s.k-kEff)*.16;
+    const kD=clamp(Math.round(kEff),1,5);
+    // barre 1 : 3 parts, 2 coloriées ; barre 2 : 6 parts, 4 coloriées (traits coupés en 2)
+    barFixed(c,E.b1,3,2*s.col1,s.bar1,false,'2','3',s.col1);
+    barFixed(c,E.b2,6,4*s.col2,s.bar2,true,'4','6',s.col2);
+    // barre 3 : 3k parts, 2k coloriées (k lissé pour un recoupage fluide)
+    const n3=3*kEff, m3=2*kEff;
+    barLive(c,E.b3,n3,m3,s.bar3,2*kD,3*kD);
+    // ligne de superposition des zones coloriées (toujours aux 2/3)
+    const ax=BX+2/3*BW;
+    set(E.al,{x1:ax,x2:ax,y1:BY1-16,y2:BY3+BH+16,opacity:s.align});
+    // panneau
+    set(E.pg,{opacity:s.bar3});
+    E.kbig.textContent='× '+kD;
+    E.pvN.textContent=3*kD; E.pvC.textContent=2*kD;
+    const hx=TX0+(kEff-1)/4*(TX1-TX0);
+    set(E.hnd,{cx:hx,cy:TY});
+    set(E.halo,{cx:hx,cy:TY,'fill-opacity':s.handles*(.16+.08*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.tnums.forEach((tn,i)=>set(tn,{fill:i+1===kD?c.col.acc:c.col.muted,'font-weight':i+1===kD?700:400}));
+    // terme live de la formule : 2k/3k
+    const lf=document.getElementById('liveFrac'), eq=document.getElementById('eqLive');
+    if(lf) lf.style.opacity=s.handles;
+    if(eq) eq.style.opacity=s.handles;
+    const ln=document.getElementById('lnum'), ld=document.getElementById('lden');
+    if(ln) ln.textContent=2*kD;
+    if(ld) ld.textContent=3*kD;
+  }
+});
+
+/* Barre à grille fixe : les traits apparaissent en grandissant depuis le haut. */
+function barFixed(c,B,n,mF,a,cut,num,den,labOp){
+  const {set,clamp}=c;
+  set(B.bg,{opacity:a}); set(B.ol,{opacity:a});
+  const w=BW/n;
+  B.rects.forEach((r,i)=>set(r,{x:BX+i*w,width:w,rx:i===0?Math.min(6,w/2):0,opacity:clamp(mF-i,0,1)*a}));
+  B.lines.forEach((L,i)=>{
+    const x=BX+(i+1)*w, idx=i+1;
+    let p;
+    if(cut) p=(idx%2===1)?clamp((a-.3)*2.4,0,1):clamp(a*1.8,0,1); // traits ajoutés = coupure en 2
+    else p=clamp(a*2.2-i*.6,0,1);
+    set(L,{x1:x,y1:B.y,x2:x,y2:B.y+BH*clamp(p,0,1),opacity:p>0.02?a:0});
+  });
+  set(B.lg,{opacity:labOp});
+  B.num.textContent=num; B.den.textContent=den;
+}
+/* Barre à grille continue : n et mF flottants, les traits glissent quand k change. */
+function barLive(c,B,n,mF,a,num,den){
+  const {set,clamp}=c;
+  set(B.bg,{opacity:a}); set(B.ol,{opacity:a});
+  const w=BW/n;
+  B.rects.forEach((r,i)=>set(r,{x:BX+i*w,width:w,rx:i===0?Math.min(6,w/2):0,opacity:clamp(mF-i,0,1)*a}));
+  B.lines.forEach((L,i)=>{
+    const x=BX+(i+1)*w;
+    set(L,{x1:x,y1:B.y,x2:x,y2:B.y+BH,opacity:clamp(n-(i+1),0,1)*a});
+  });
+  set(B.lg,{opacity:a});
+  B.num.textContent=num; B.den.textContent=den;
+}
+</script>
+</body>
+</html>

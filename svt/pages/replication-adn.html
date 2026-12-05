@@ -1,0 +1,159 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Réplication de l’ADN</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Réplication de l’ADN (1re spé). Un seul paramètre maître p (0→1) : avancement sur un
+   fragment de 6 000 pb. Deux fourches partent de l’origine (x = 340) et avancent vers la
+   gauche et vers la droite ; chaque fourche copie 3 000 pb à 50 nt/s, donc 60 s au total.
+   Positions, tracés, opacités et valeurs sont des fonctions pures de p (et de t). */
+/* --- géométrie --- */
+const X0=80, X1=600, XC=340, HALF=260, WF=40;        // ADN de x 80 à 600, origine au centre
+const YT=256, YB=284, YA=222, YD=318;                 // y des brins, hélice fermée puis ouverte
+const xL=p=>XC-HALF*p, xR=p=>XC+HALF*p;                // positions des deux fourches
+const op=(x,p)=>{ const u=Math.min((x-xL(p))/WF,(xR(p)-x)/WF); return Math.max(0,Math.min(1,u)); };
+const ss=u=>u*u*(3-2*u);
+const wig=x=>4*Math.sin(x/15+1);                      // légère ondulation de l’hélice fermée
+const y4=(x,p)=>{const s=ss(op(x,p)); return YT-(YT-YA)*s+wig(x)*(1-s);};  // brin ancien haut (c4)
+const y1=(x,p)=>{const s=ss(op(x,p)); return YB+(YD-YB)*s-wig(x)*(1-s);};  // brin ancien bas (c1)
+const y2=(x,p)=>{const s=ss(op(x,p)); return y4(x,p)+24*s;};               // brin néoformé haut (c2)
+const y3=(x,p)=>{const s=ss(op(x,p)); return y1(x,p)-24*s;};               // brin néoformé bas (c3)
+/* --- formatage --- */
+const fr=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sci=x=>{ if(!isFinite(x)||x===0) return '0'; const q=x.toExponential(1).split('e');
+  return q[0].replace('.',',')+'×10'+q[1].replace(/[-0-9]/g,ch=>SUP[ch]); };
+
+VM.run({
+  title:'Réplication de l’ADN', level:'1re spé',
+  base:{p:0, pair:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée le long de l’ADN',
+  formula:'<span>2 ADN mi-anciens, mi-nouveaux.</span>',
+  steps:[
+    {caption:'La double hélice s’ouvre.', state:{p:0.08}, dur:4200},
+    {caption:'Chaque brin sert de modèle.', state:{p:0.3}, tween:2400, dur:4400},
+    {caption:'Les polymérases progressent.', state:{p:0.55}, tween:2400, dur:4400},
+    {caption:'A avec T, C avec G.', state:{p:0.7, pair:1}, tween:2400, dur:4800},
+    {caption:'Deux molécules identiques.', state:{p:0.95, formula:1}, tween:2800, dur:5600},
+    {caption:'À toi de régler l’avancement.', state:{p:0.5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    // ---------- barreaux (sous les brins) ----------
+    const R=c.layer('rungs');
+    this.rungs=[]; for(let i=0;i<60;i++) this.rungs.push(c.el(R,'line',{stroke:c.col.line,'stroke-width':3}));
+    // ---------- figure principale ----------
+    const L=c.layer('fig');
+    c.el(L,'text',{x:60,y:68,fill:c.col.ink,'font-size':19,'font-weight':700}).textContent='Fragment d’ADN : 6\u00a0000\u00a0pb';
+    c.el(L,'text',{x:XC,y:100,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='origine de réplication';
+    c.el(L,'line',{x1:XC,y1:108,x2:XC,y2:212,stroke:c.col.muted,'stroke-width':1.5,'stroke-dasharray':'4 6'});
+    [['c4','c1','brins anciens'],['c2','c3','brins néoformés'],['acc','','ADN polymérase']].forEach((row,i)=>{
+      const y=64+i*26;
+      if(row[0]) c.el(L,'circle',{cx:452,cy:y-5,r:6,fill:c.col[row[0]]});
+      if(row[1]) c.el(L,'circle',{cx:468,cy:y-5,r:6,fill:c.col[row[1]]});
+      c.el(L,'text',{x:482,y:y,fill:c.col.muted,'font-size':16}).textContent=row[2];
+    });
+    this.s4=c.el(L,'path',{fill:'none',stroke:c.col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    this.s1=c.el(L,'path',{fill:'none',stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.s2=c.el(L,'path',{fill:'none',stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.s3=c.el(L,'path',{fill:'none',stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    this.pols=[0,1,2,3].map(()=>c.el(L,'ellipse',{rx:15,ry:12,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5}));
+    // ---------- lettres A/T, C/G ----------
+    this.letG=c.el(c.layer('letters'),'g',{opacity:0});
+    this.lets=[]; for(let i=0;i<12;i++) this.lets.push(c.el(this.letG,'text',{'font-size':16,'font-weight':700}));
+    // ---------- curseur d’avancement ----------
+    const SL=c.layer('slider');
+    c.el(SL,'line',{x1:X0,y1:360,x2:X1,y2:360,stroke:c.col.line,'stroke-width':3,'stroke-linecap':'round'});
+    ['0','1\u00a0500','3\u00a0000','4\u00a0500','6\u00a0000\u00a0pb'].forEach((lab,i)=>{
+      const x=X0+i*130;
+      c.el(SL,'line',{x1:x,y1:354,x2:x,y2:366,stroke:c.col.line,'stroke-width':2.5});
+      c.el(SL,'text',{x:x,y:388,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent=lab;
+    });
+    c.el(SL,'text',{x:XC,y:410,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='avancement →';
+    this.handle=c.el(SL,'circle',{r:12,cy:360,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-X0)/(X1-X0),0,1); });
+    // ---------- deux ADN filles ----------
+    this.filles=c.el(c.layer('filles'),'g',{opacity:0});
+    const mol=(a,b,colT,colB,lab)=>{
+      c.el(this.filles,'line',{x1:a,y1:424,x2:b,y2:424,stroke:c.col[colT],'stroke-width':6,'stroke-linecap':'round'});
+      c.el(this.filles,'line',{x1:a,y1:448,x2:b,y2:448,stroke:c.col[colB],'stroke-width':6,'stroke-linecap':'round'});
+      for(let x=a+15;x<b-5;x+=20) c.el(this.filles,'line',{x1:x,y1:424,x2:x,y2:448,stroke:c.col.line,'stroke-width':2.5});
+      c.el(this.filles,'text',{x:(a+b)/2,y:484,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent=lab;
+    };
+    mol(110,310,'c4','c2','ADN fille 1');
+    mol(370,570,'c1','c3','ADN fille 2');
+    c.el(L,'text',{x:60,y:522,fill:c.col.muted,'font-size':16}).textContent='schéma simplifié, pas à l’échelle';
+    // ---------- panneau zoom sur une polymérase ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:688,y:48,width:264,height:452,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:706,y:82,fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='Zoom : une polymérase';
+    c.el(P,'text',{x:706,y:124,fill:c.col.c4,'font-size':16}).textContent='brin modèle';
+    c.el(P,'text',{x:938,y:124,fill:c.col.acc,'font-size':16,'text-anchor':'end'}).textContent='polymérase';
+    c.el(P,'line',{x1:700,y1:152,x2:934,y2:152,stroke:c.col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    this.zArrow=c.arrow(P,c.col.c4,3);
+    c.el(P,'ellipse',{cx:802,cy:152,rx:46,ry:27,fill:c.col.acc});
+    c.el(P,'rect',{x:789,y:168,width:26,height:24,rx:6,fill:c.col.c4});
+    c.el(P,'text',{x:802,y:185,fill:c.col.bg,'font-size':17,'font-weight':700,'text-anchor':'middle'}).textContent='A';
+    c.el(P,'line',{x1:802,y1:192,x2:802,y2:202,stroke:c.col.line,'stroke-width':3});
+    c.el(P,'rect',{x:789,y:202,width:26,height:24,rx:6,fill:c.col.c2});
+    c.el(P,'text',{x:802,y:219,fill:c.col.bg,'font-size':17,'font-weight':700,'text-anchor':'middle'}).textContent='T';
+    c.el(P,'line',{x1:700,y1:214,x2:786,y2:214,stroke:c.col.c2,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(P,'rect',{x:871,y:168,width:26,height:24,rx:6,fill:'none',stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'5 4'});
+    c.el(P,'text',{x:884,y:185,fill:c.col.c2,'font-size':17,'font-weight':700,'text-anchor':'middle'}).textContent='T';
+    this.tArrow=c.arrow(P,c.col.c2,3);
+    c.el(P,'text',{x:706,y:246,fill:c.col.c2,'font-size':16}).textContent='brin néoformé';
+    c.el(P,'text',{x:884,y:246,fill:c.col.c2,'font-size':16,'text-anchor':'middle'}).textContent='T apporté';
+    c.el(P,'line',{x1:706,y1:268,x2:938,y2:268,stroke:c.col.line,'stroke-width':1.5});
+    c.el(P,'text',{x:706,y:296,fill:c.col.muted,'font-size':16}).textContent='pb copiées';
+    c.el(P,'text',{x:706,y:334,fill:c.col.muted,'font-size':16}).textContent='durée écoulée';
+    c.el(P,'text',{x:706,y:372,fill:c.col.muted,'font-size':16}).textContent='erreurs';
+    this.vPb=c.el(P,'text',{x:938,y:298,fill:c.col.ink,'font-size':25,'font-weight':700,'text-anchor':'end'});
+    this.vDur=c.el(P,'text',{x:938,y:336,fill:c.col.ink,'font-size':25,'font-weight':700,'text-anchor':'end'});
+    this.vErr=c.el(P,'text',{x:938,y:374,fill:c.col.ink,'font-size':25,'font-weight':700,'text-anchor':'end'});
+    ['2 fourches × 50 nt/s','6\u00a0000\u00a0pb copiés en 60\u00a0s','taux 10⁻⁹ après relecture','2 ADN identiques à la fin']
+      .forEach((n,i)=>c.el(P,'text',{x:706,y:404+i*26,fill:c.col.muted,'font-size':16}).textContent=n);
+  },
+  render(c,s,t){
+    const p=s.p, XL=xL(p), XR=xR(p);
+    const ops=x=>ss(op(x,p));
+    // ---------- brins ----------
+    const XS=[]; for(let x=X0;x<=X1;x+=5) XS.push(x);
+    c.set(this.s4,{d:'M'+XS.map(x=>x+' '+y4(x,p).toFixed(1)).join('L')});
+    c.set(this.s1,{d:'M'+XS.map(x=>x+' '+y1(x,p).toFixed(1)).join('L')});
+    const nx=Math.max(2,Math.round((XR-XL)/5)+1), NX=[];
+    for(let i=0;i<nx;i++) NX.push(XL+(XR-XL)*i/(nx-1));
+    const newO=(XR-XL)>1?1:0;
+    c.set(this.s2,{d:'M'+NX.map(x=>x.toFixed(1)+' '+y2(x,p).toFixed(1)).join('L'),opacity:newO});
+    c.set(this.s3,{d:'M'+NX.map(x=>x.toFixed(1)+' '+y3(x,p).toFixed(1)).join('L'),opacity:newO});
+    // ---------- barreaux ----------
+    let k=0;
+    const seg=(x,a,b)=>{ if(k<this.rungs.length) c.set(this.rungs[k++],{x1:x,y1:a,x2:x,y2:b}); };
+    for(let x=88;x<=592;x+=20){ const o=ops(x);
+      if(o<0.05) seg(x,y4(x,p),y1(x,p));
+      else if(o>0.55){ seg(x,y4(x,p),y2(x,p)); seg(x,y3(x,p),y1(x,p)); } }
+    for(;k<this.rungs.length;k++) c.set(this.rungs[k],{x1:0,y1:0,x2:0,y2:0});
+    // ---------- lettres d’appariement ----------
+    const cand=[105,300,555], pairs=[['A','T'],['C','G'],['G','C'],['T','A']];
+    let li=0;
+    const put=(x,y,col,ch)=>{ if(li<this.lets.length){ const e=this.lets[li++]; c.set(e,{x:x,y:y,fill:c.col[col]}); e.textContent=ch; } };
+    cand.forEach((x,i)=>{ const o=ops(x), pa=pairs[i%4], pb=pairs[(i+2)%4];
+      if(o<0.05){ put(x+9,y4(x,p)-6,'c4',pa[0]); put(x+9,y1(x,p)+20,'c1',pa[1]); }
+      else if(o>0.55){ put(x+9,y4(x,p)-6,'c4',pa[0]); put(x+9,y2(x,p)+20,'c2',pa[1]);
+        put(x+9,y3(x,p)-6,'c3',pb[0]); put(x+9,y1(x,p)+20,'c1',pb[1]); } });
+    for(;li<this.lets.length;li++){ c.set(this.lets[li],{x:0,y:0}); this.lets[li].textContent=''; }
+    c.set(this.letG,{opacity:s.pair});
+    // ---------- polymérases aux fourches ----------
+    [[XL,256],[XL,284],[XR,256],[XR,284]].forEach((q,i)=>c.set(this.pols[i],{cx:q[0],cy:q[1]}));
+    // ---------- curseur ----------
+    c.set(this.handle,{cx:X0+(X1-X0)*p, fill:s.handles>0.5?c.col.acc:c.col.ink});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // ---------- ADN filles ----------
+    c.set(this.filles,{opacity:c.smooth(0.72,0.9,p)});
+    // ---------- zoom ----------
+    this.zArrow.set({x:852,y:134},{x:888,y:134},1);
+    this.tArrow.set({x:862+5*Math.sin(t*3),y:180},{x:834,y:180},1);
+    // ---------- valeurs ----------
+    this.vPb.textContent=fr(6000*p)+'\u00a0pb';
+    this.vDur.textContent=VM.fmt(60*p,1)+'\u00a0s';
+    this.vErr.textContent=sci(6000*p/1e9);
+  },
+});
+</script></body></html>

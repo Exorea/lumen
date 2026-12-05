@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nombre dérivé · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Nombre dérivé</b></nav><span class="lt-acts"><a href="../pages/derivee-tangente.html">▶ Animation</a><span class="lvl">1re spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Nombre dérivé</h1>
+  <p class="lede">Quand un point M de la courbe se rapproche d'un point fixe A, la sécante (AM) pivote et se stabilise en une droite unique : la tangente. Sa pente est un nombre, le nombre dérivé f′(a). C'est ce que montre l'animation avec la courbe de f(x) = 0,3x³ − x + 1.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit f une fonction définie sur un intervalle ouvert contenant un nombre a. Pour h ≠ 0 assez petit, le point M d'abscisse a + h appartient à la courbe de f. Le quotient (f(a+h) − f(a))/h s'appelle le <b>taux d'accroissement</b> de f entre a et a + h : géométriquement, c'est le coefficient directeur de la sécante (AM).</p>
+  <div class="formula"><span class="good">f′(a)</span> = <span class="c4">lim<sub>h → 0</sub></span> <span class="frac c2"><span>f(a+h) − f(a)</span><span>h</span></span></div>
+  <p><b>Si ce taux d'accroissement admet une limite finie quand h tend vers 0</b>, cette limite est appelée <b>nombre dérivé</b> de f en a, et notée <b>f′(a)</b>. C'est le coefficient directeur de la <b>tangente</b> à la courbe de f au point A d'abscisse a. Si la limite n'existe pas ou n'est pas finie, f n'est pas dérivable en a : la courbe n'y admet pas de tangente unique.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Courbe de f, sécante (AM), triangle h et Δy, et tangente en A">
+      <line x1="30" y1="170" x2="610" y2="170" stroke="#3a4566" stroke-width="1.5"/>
+      <line x1="320" y1="282" x2="320" y2="24" stroke="#3a4566" stroke-width="1.5"/>
+      <text x="612" y="165" font-size="14" font-style="italic" fill="#8a95b3">x</text>
+      <text x="330" y="32" font-size="14" font-style="italic" fill="#8a95b3">y</text>
+      <text x="310" y="186" font-size="13" text-anchor="end" fill="#8a95b3">O</text>
+      <path d="M56,207.4 L78,169.7 L100,140 L122,117.5 L144,101.4 L166,91.2 L188,85.9 L210,85 L232,87.7 L254,93.2 L276,101 L298,110.1 L309,115 L320,120 L342,129.9 L364,139 L386,146.8 L408,152.3 L430,155 L452,154.1 L474,148.8 L496,138.6 L518,122.5 L540,100 L562,70.3 L584,32.6" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+      <text x="610" y="18" font-size="15" font-style="italic" fill="#ff7a59" text-anchor="end">f(x) = 0,3x³ − x + 1</text>
+      <line x1="155" y1="96" x2="155" y2="170" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <line x1="309" y1="115" x2="309" y2="170" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="155" y="190" font-size="14" font-style="italic" text-anchor="middle" fill="#8a95b3">a</text>
+      <text x="309" y="190" font-size="14" font-style="italic" text-anchor="middle" fill="#4fd1c5">a+h</text>
+      <line x1="40" y1="81.8" x2="600" y2="150.9" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+      <text x="48" y="72" font-size="14" font-style="italic" fill="#4fd1c5">sécante (AM)</text>
+      <line x1="40" y1="149.6" x2="340" y2="9.8" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/>
+      <text x="348" y="14" font-size="14" font-style="italic" fill="#7ee787">tangente en A</text>
+      <line x1="155" y1="96" x2="309" y2="96" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="6 5"/>
+      <line x1="309" y1="96" x2="309" y2="115" stroke="#7cc4ff" stroke-width="2.5" stroke-dasharray="6 5"/>
+      <path d="M299,96 L299,105 L309,105" fill="none" stroke="#8a95b3" stroke-width="2"/>
+      <text x="232" y="128" font-size="16" font-weight="600" text-anchor="middle" fill="#ffd166">h</text>
+      <text x="317" y="110" font-size="16" font-weight="600" fill="#7cc4ff">Δy</text>
+      <circle cx="155" cy="96" r="6.5" fill="#9b8cff"/>
+      <text x="138" y="88" font-size="20" font-weight="700" text-anchor="end" fill="#9b8cff">A</text>
+      <circle cx="309" cy="115" r="6" fill="#4fd1c5"/>
+      <text x="300" y="134" font-size="19" font-weight="700" text-anchor="end" fill="#4fd1c5">M</text>
+    </svg>
+    <figcaption>La pente de la sécante (AM) est Δy/h. Quand h tend vers 0, M rejoint A et la sécante devient la tangente en A, de pente f′(a).</figcaption>
+  </figure>
+  <ol>
+    <li><b>Deux points sur la courbe.</b> A est le point d'abscisse a. M est le point d'abscisse a + h : le déplacement horizontal de A à M vaut h, et le déplacement vertical vaut Δy = f(a+h) − f(a).</li>
+    <li><b>La sécante (AM).</b> Le triangle rectangle de côtés h et Δy donne la pente de la sécante : Δy/h, c'est-à-dire le taux d'accroissement (f(a+h) − f(a))/h.</li>
+    <li><b>On fait diminuer h.</b> Quand h se rapproche de 0, M glisse le long de la courbe vers A et la sécante pivote autour de A : sa pente Δy/h change à chaque valeur de h.</li>
+    <li><b>La position limite.</b> Si Δy/h se rapproche d'un nombre f′(a) quand h tend vers 0, la sécante se stabilise en une droite unique : la <b>tangente</b> en A, dont la pente est exactement f′(a).</li>
+  </ol>
+  <p>Le taux d'accroissement mesure une variation <i>moyenne</i> de f entre a et a + h ; le nombre dérivé f′(a) mesure la variation <i>instantanée</i> de f en a. C'est pourquoi on passe à la limite.</p>
+  <div class="note good"><b>Exemple.</b> Pour f(x) = 0,3x³ − x + 1 au point a = 0 : f(0) = 1 et f(h) = 0,3h³ − h + 1, donc le taux d'accroissement vaut (f(h) − f(0))/h = 0,3h² − 1. Avec h = 0,5, il vaut −0,925 ; avec h = 0,1, il vaut −0,997 ; quand h tend vers 0, il tend vers −1. Donc <b>f′(0) = −1</b>. On le retrouve d'ailleurs avec la formule f′(x) = 0,9x² − 1, qui donne bien f′(0) = −1.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Jamais h = 0 dans le quotient.</b> Le taux (f(a+h) − f(a))/h n'est pas défini en h = 0 (on aurait 0/0). Le nombre dérivé est une <i>limite</i> : on fait tendre h vers 0 sans jamais l'atteindre.</div>
+  <div class="note pitfall"><b>f′(a) n'est pas f(a).</b> f(a) est une hauteur (l'ordonnée du point A) ; f′(a) est une pente (le coefficient directeur de la tangente). Ce sont deux nombres de nature différente.</div>
+  <div class="note pitfall"><b>La limite peut ne pas exister.</b> Pour f(x) = |x| en a = 0, le taux vaut |h|/h : il vaut 1 si h > 0 et −1 si h &lt; 0. Il n'admet pas de limite quand h tend vers 0 : f n'est pas dérivable en 0, et la courbe y admet un « point anguleux » (pas de tangente unique).</div>
+  <div class="note"><b>Équation de la tangente.</b> La tangente au point A(a ; f(a)) est la droite de pente f′(a) passant par A : y = f′(a)(x − a) + f(a). Si f′(a) = 0, cette tangente est horizontale (c'est le cas au sommet d'une courbe, par exemple à un extremum local).</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Le problème de la tangente intéresse les mathématiciens depuis l'Antiquité, mais les premières méthodes générales apparaissent au XVII<sup>e</sup> siècle : Pierre de Fermat sait vers 1630 trouver la tangente à de nombreuses courbes avec sa méthode des « adégales ». Vers 1675-1684, Isaac Newton et Gottfried Wilhelm Leibniz, chacun de leur côté et indépendamment, systématisent le calcul sur les courbes : Newton parle de « fluxions », Leibniz de « calcul différentiel » et introduit les notations dy/dx et ∫ que l'on utilise encore. La querelle de priorité entre leurs deux camps a longtemps animé le monde savant. Quant à la notation f′(a) pour le nombre dérivé, elle est due à Joseph-Louis Lagrange au XVIII<sup>e</sup> siècle.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="carre-inverse.html">Fonctions carré et inverse</a></li>
+    <li><a href="forme-canonique.html">Forme canonique d'un trinôme</a></li>
+    <li><a href="signe-trinome.html">Signe d'un trinôme</a></li>
+    <li><a href="convexite-exp.html">Convexité de l'exponentielle</a></li>
+    <li><a href="primitive-aire.html">Primitive et aire</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/derivee-tangente.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

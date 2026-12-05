@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Du gène à la protéine</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Du gène à la protéine (1re spé). Paramètre maître p (0→1), figure fonction pure de p :
+   p 0–0,45  transcription (nucléotides = 300·p/0,45, ARN polymérase de x 80 à 600) ;
+   p 0,45–0,55  sortie de l’ARNm par un pore de l’enveloppe nucléaire ;
+   p 0,55–1  traduction (codons = 100·(p−0,55)/0,45, acides aminés = 99·(p−0,55)/0,45, stop exclu).
+   Un seul brin d’ADN est lu (brin matrice) ; l’ARNm est complémentaire, avec U en face de A. */
+const X0=80, X1=600, YARN=132, YA1=150, YA2=162, YCYT=372;
+const qT=p=>Math.min(1,Math.max(0,p/0.45));
+const qE=p=>Math.min(1,Math.max(0,(p-0.45)/0.10));
+const qR=p=>Math.min(1,Math.max(0,(p-0.55)/0.45));
+const xOf=q=>X0+(X1-X0)*q;
+const LETT_X=[120,200,280,360,440,520];
+
+VM.run({
+  title:'Du gène à la protéine', level:'1re spé',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée (0–300 nt)',
+  formula:'<span>ADN → ARNm → protéine.</span>',
+  steps:[
+    {caption:'L’ARN polymérase se fixe.', state:{p:0.05}, dur:4200},
+    {caption:'Elle fabrique l’ARNm.', state:{p:0.3}, tween:2600, dur:4600},
+    {caption:'L’ARNm sort du noyau.', state:{p:0.5}, tween:2200, dur:4600},
+    {caption:'Le ribosome lit les codons.', state:{p:0.65}, tween:2600, dur:4600},
+    {caption:'Les acides aminés s’enchaînent.', state:{p:0.85}, tween:2600, dur:4800},
+    {caption:'Une protéine est formée.', state:{p:1, formula:1}, tween:2600, dur:5200},
+    {caption:'À toi de régler la lecture.', state:{p:0.75, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    // ---------- noyau ----------
+    const F=c.layer('fig');
+    c.el(F,'rect',{x:40,y:40,width:600,height:210,rx:18,fill:'none',stroke:c.col.line,'stroke-width':3,'stroke-dasharray':'9 8'});
+    c.el(F,'text',{x:58,y:70,fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='noyau';
+    c.el(F,'text',{x:632,y:296,fill:c.col.ink,'font-size':16,'font-weight':700,'text-anchor':'end'}).textContent='cytoplasme';
+    c.el(F,'text',{x:632,y:506,fill:c.col.muted,'font-size':16,'text-anchor':'end'}).textContent='schéma, pas à l’échelle';
+    // gène surligné
+    c.el(F,'rect',{x:X0,y:142,width:X1-X0,height:30,rx:8,fill:c.col.c3,opacity:0.28});
+    c.el(F,'text',{x:340,y:106,fill:c.col.ink,'font-size':16,'font-weight':700,'text-anchor':'middle'}).textContent='gène : 300 pb';
+    // légende des brins
+    c.el(F,'circle',{cx:482,cy:62,r:6,fill:c.col.c4});
+    c.el(F,'text',{x:494,y:68,fill:c.col.muted,'font-size':16}).textContent='brin codant';
+    c.el(F,'circle',{cx:482,cy:88,r:6,fill:c.col.c1});
+    c.el(F,'text',{x:494,y:94,fill:c.col.muted,'font-size':16}).textContent='brin matrice (lu)';
+    // ADN : deux brins ondulés et barreaux
+    this.brinT=c.el(F,'path',{fill:'none',stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    this.brinB=c.el(F,'path',{fill:'none',stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    this.rungs=[]; for(let i=0;i<26;i++) this.rungs.push(c.el(F,'line',{stroke:c.col.line,'stroke-width':2.5}));
+    // bases du brin matrice (en dessous) et bases complémentaires de l’ARNm (au-dessus, U face à A)
+    const mat=['T','A','C','A','A','A'], arn=['A','U','G','U','U','U'];
+    this.letM=LETT_X.map((x,i)=>{const e=c.el(F,'text',{x:x,y:182,fill:c.col.c1,'font-size':16,'font-weight':700,'text-anchor':'middle'});e.textContent=mat[i];return e;});
+    this.letA=LETT_X.map((x,i)=>{const e=c.el(F,'text',{x:x,y:126,fill:c.col.c2,'font-size':16,'font-weight':700,'text-anchor':'middle'});e.textContent=arn[i];return e;});
+    c.el(F,'text',{x:48,y:118,fill:c.col.c2,'font-size':16,'font-weight':700}).textContent='ARNm';
+    // ARNm nucléaire, connecteur par le pore, ARNm cytoplasmique
+    this.arnN=c.el(F,'path',{fill:'none',stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    this.arnE=c.el(F,'path',{fill:'none',stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(F,'circle',{cx:X0,cy:250,r:9,fill:c.col.bg,stroke:c.col.line,'stroke-width':3});
+    c.el(F,'text',{x:100,y:244,fill:c.col.muted,'font-size':16}).textContent='pore';
+    // ARN polymérase
+    this.pol=c.el(F,'ellipse',{rx:17,ry:13,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+    this.polLab=c.el(F,'text',{y:202,fill:c.col.acc,'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    this.polLab.textContent='ARN polymérase';
+    // ---------- cytoplasme ----------
+    const C=c.layer('cyto');
+    this.arnC=c.el(C,'line',{stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(C,'text',{x:72,y:378,fill:c.col.c2,'font-size':16,'font-weight':700,'text-anchor':'end'}).textContent='ARNm';
+    this.codons=[['AUG',115],['UUU',340],['UAA',565]].map(r=>{
+      const e=c.el(C,'text',{x:r[1],y:YCYT+6,fill:c.col.c3,'font-size':17,'font-weight':700,'text-anchor':'middle',
+        stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke',opacity:0});
+      e.textContent=r[0]; return {e,x:r[1]};});
+    // ribosome (deux sous-unités)
+    this.ribS=c.el(C,'ellipse',{rx:14,ry:8,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    this.ribL=c.el(C,'ellipse',{rx:22,ry:12,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+    // chaîne d’acides aminés : perles reliées, repliée en zigzag sous le ribosome
+    this.chain=c.el(C,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.perles=[]; for(let i=0;i<99;i++) this.perles.push(c.el(C,'circle',{r:5.5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    // ---------- poignée ----------
+    const S=c.layer('slider');
+    c.el(S,'line',{x1:X0,y1:514,x2:X1,y2:514,stroke:c.col.line,'stroke-width':3,'stroke-linecap':'round'});
+    [[0,'0'],[0.5,'150'],[1,'300 nt']].forEach(r=>{
+      const x=xOf(r[0]);
+      c.el(S,'line',{x1:x,y1:507,x2:x,y2:521,stroke:c.col.line,'stroke-width':2.5});
+      c.el(S,'text',{x:x,y:535,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent=r[1];});
+    this.handle=c.el(S,'circle',{r:12,cy:514,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-X0)/(X1-X0),0,1); });
+    // ---------- panneau ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:684,y:48,width:268,height:452,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:702,y:82,fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='Code génétique (extrait)';
+    [['AUG','méthionine'],['UUU','phénylalanine'],['UAA','stop']].forEach((r,i)=>{
+      const y=120+i*32;
+      c.el(P,'text',{x:702,y:y,fill:c.col.c3,'font-size':20,'font-weight':700}).textContent=r[0];
+      c.el(P,'text',{x:752,y:y,fill:c.col.muted,'font-size':18}).textContent='→';
+      c.el(P,'text',{x:778,y:y,fill:c.col.ink,'font-size':17}).textContent=r[1];});
+    c.el(P,'line',{x1:702,y1:208,x2:934,y2:208,stroke:c.col.line,'stroke-width':1.5});
+    ['nucléotides','codons lus','acides aminés'].forEach((s,i)=>{
+      c.el(P,'text',{x:702,y:240+i*36,fill:c.col.muted,'font-size':16}).textContent=s;});
+    this.vNt=c.el(P,'text',{x:934,y:242,fill:c.col.ink,'font-size':24,'font-weight':700,'text-anchor':'end'});
+    this.vCod=c.el(P,'text',{x:934,y:278,fill:c.col.ink,'font-size':24,'font-weight':700,'text-anchor':'end'});
+    this.vAa=c.el(P,'text',{x:934,y:314,fill:c.col.ink,'font-size':24,'font-weight':700,'text-anchor':'end'});
+    c.el(P,'line',{x1:702,y1:334,x2:934,y2:334,stroke:c.col.line,'stroke-width':1.5});
+    ['1 codon = 3 nucléotides,','1 codon = 1 acide aminé.','300 nt → 100 codons →','99 acides aminés + 1 stop.','ARNm : U remplace T.','vitesse : 2 acides aminés/s']
+      .forEach((n,i)=>c.el(P,'text',{x:702,y:360+i*24,fill:c.col.muted,'font-size':16}).textContent=n);
+  },
+  render(c,s,t){
+    const p=s.p, tT=qT(p), tE=qE(p), tR=qR(p);
+    const nt=300*tT, codons=100*tR, aa=99*tR;
+    const xPol=xOf(tT), xN=xOf(tE), xEnd=xOf(tT), xC=xOf(tE), xRibo=xOf(tR);
+    // ADN
+    const yT=x=>YA1+2.5*Math.sin(x/28), yB=x=>YA2+2.5*Math.sin(x/28+0.9);
+    let d='M'; for(let x=X0;x<=X1;x+=10) d+=(x===X0?'':'L')+x+' '+yT(x).toFixed(1);
+    c.set(this.brinT,{d});
+    d='M'; for(let x=X0;x<=X1;x+=10) d+=(x===X0?'':'L')+x+' '+yB(x).toFixed(1);
+    c.set(this.brinB,{d});
+    this.rungs.forEach((r,i)=>{ const x=90+i*20; c.set(r,{x1:x,y1:yT(x)+4,x2:x,y2:yB(x)-4}); });
+    // ARNm nucléaire (5′ à gauche, 3′ à la polymérase), puis passé par le pore
+    c.set(this.arnN,{d:'M'+xN+' '+YARN+' L'+xEnd+' '+YARN, opacity:(tT>0.01&&tE<0.99)?1:0});
+    c.set(this.arnE,{d:'M'+xN+' '+YARN+' L'+X0+' '+YARN+' L'+X0+' '+YCYT, opacity:(tE>0.01&&tE<0.99)?1:0});
+    c.set(this.arnC,{x1:X0,y1:YCYT,x2:xC,y2:YCYT, opacity:tE>0.01?1:0});
+    // codons posés sur l'ARNm, visibles seulement une fois arrivés dans le cytoplasme
+    this.codons.forEach(cd=>c.set(cd.e,{opacity:c.clamp((xC-cd.x)/40,0,1)}));
+    // bases de l’ARNm visibles seulement là où le brin est fabriqué
+    this.letA.forEach((e,i)=>c.set(e,{opacity:LETT_X[i]<=xEnd-2?1:0}));
+    // ARN polymérase (transcription, gauche → droite)
+    c.set(this.pol,{cx:xPol,cy:156});
+    c.set(this.polLab,{x:c.clamp(xPol,95,545)});
+    // ribosome (traduction, gauche → droite)
+    const rO=c.clamp((p-0.55)/0.03,0,1);
+    c.set(this.ribS,{cx:xRibo,cy:360,opacity:rO});
+    c.set(this.ribL,{cx:xRibo,cy:378,opacity:rO});
+    // chaîne d’acides aminés : perles reliées sortant du ribosome, repliée en zigzag
+    const nAA=Math.round(aa), ox=xRibo-10, span=Math.max(ox-70,30);
+    let dc='';
+    this.perles.forEach((e,i)=>{
+      if(i<nAA){ const u=i*11, x=ox-VM.tri(u,0,span), y=402+Math.floor(u/span+1e-9)*16;
+        c.set(e,{cx:x.toFixed(1),cy:y,opacity:1}); dc+=(i?'L':'M')+x.toFixed(1)+' '+y;
+      } else c.set(e,{opacity:0});
+    });
+    c.set(this.chain,{d:dc, opacity:nAA>1?1:0});
+    // poignée
+    c.set(this.handle,{cx:xOf(p), fill:s.handles>0.5?c.col.acc:c.col.ink});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // valeurs du panneau
+    this.vNt.textContent=VM.fmt(nt,0)+'\u00a0nt';
+    this.vCod.textContent=VM.fmt(codons,0);
+    this.vAa.textContent=VM.fmt(aa,0);
+  },
+});
+</script></body></html>

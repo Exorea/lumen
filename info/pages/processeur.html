@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le processeur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le processeur : trois registres, une horloge, le cycle lire – décoder – exécuter.
+   Tout le dessin dérive de l'état s (nombres) et du temps t : revenir en arrière reste juste. */
+const REG=[{x:90,y:170,cx:165,cy:215},{x:90,y:330,cx:165,cy:375},{x:430,y:250,cx:505,cy:295}];
+const ADD={x:350,y:295}, CLK={x:350,y:440};
+const SUB=['₁','₂','₃'];
+const ROUGE='#d8493f';
+
+VM.run({
+  title:'Le processeur', level:'Niveau 3',
+  base:{ph:0, cyc:0, instr:0, dec:0, act:0, v1:5, v2:3, v3:0, fast:0, ghz:0, lim:0, formula:0, handles:0},
+  hint:'✋ clique R₁, R₂, puis l’horloge',
+  formula:'<span id="fx"><span style="color:var(--c4)">R₃</span> = R₁ + R₂ = <span id="fv1">5</span> + <span id="fv2">3</span> = <span id="fv3" style="color:var(--c4);font-weight:700">8</span></span>',
+  steps:[
+    {caption:'Cycle 1 : lire l’instruction.', state:{ph:1, cyc:1, instr:1}, dur:4500},
+    {caption:'Cycle 2 : décoder l’instruction.', state:{ph:2, cyc:2, dec:1}, dur:4500},
+    {caption:'Cycle 3 : exécuter. R₃ = 8.', tag:'exemple', state:{ph:3, cyc:3, act:1, v3:8, formula:1}, tween:1800, dur:6500},
+    {caption:'Des milliards de cycles par seconde.', tag:'règle', state:{fast:1}, tween:1500, dur:5000},
+    {caption:'À 3 GHz, un milliardième de seconde.', state:{ghz:1}, tween:1500, dur:5500},
+    {caption:'Il n’exécute que ses instructions.', tag:'limite', state:{lim:1}, tween:1500, dur:5500},
+    {caption:'À toi : change R₁ et R₂.', state:{lim:0, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('fig');
+    // unité de calcul
+    c.el(L,'rect',{x:42,y:60,width:592,height:420,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const plab=c.el(L,'text',{x:626,y:468,'text-anchor':'end','font-size':16,fill:c.col.muted,'letter-spacing':'2'});
+    plab.textContent='PROCESSEUR';
+    // fenêtre d'instruction
+    c.el(L,'rect',{x:130,y:88,width:420,height:48,rx:10,fill:c.col.bg,stroke:c.col.line,'stroke-width':1.5});
+    this.instr=c.el(L,'g',{opacity:0});
+    this.instrGlow=c.el(this.instr,'rect',{x:122,y:82,width:446,height:60,rx:10,fill:c.col.c1,opacity:0});
+    this.instrBox=c.el(this.instr,'rect',{x:130,y:88,width:420,height:48,rx:8,fill:c.col.panel,stroke:c.col.c1,'stroke-width':2});
+    const it=c.el(this.instr,'text',{x:340,y:122,'text-anchor':'middle','font-size':26,'font-weight':700,fill:c.col.c1,'font-family':'ui-monospace,Menlo,Consolas,monospace'});
+    it.textContent='ADD R₃, R₁, R₂';
+    // décodage
+    this.decTxt=c.el(L,'text',{x:340,y:176,'text-anchor':'middle','font-size':24,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.decTxt.textContent='R₃ ← R₁ + R₂';
+    // chemins de données
+    this.ar=[c.arrow(L,c.col.c4,3.5),c.arrow(L,c.col.c4,3.5),c.arrow(L,c.col.c4,3.5)];
+    // additionneur
+    this.addGlow=c.el(L,'circle',{cx:ADD.x,cy:ADD.y,r:46,fill:c.col.c4,opacity:0});
+    c.el(L,'circle',{cx:ADD.x,cy:ADD.y,r:40,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    this.addOv=c.el(L,'circle',{cx:ADD.x,cy:ADD.y,r:40,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+    const at=c.el(L,'text',{x:ADD.x,y:ADD.y+15,'text-anchor':'middle','font-size':42,'font-weight':700,fill:c.col.c4});
+    at.textContent='+';
+    // registres
+    this.regs=REG.map((r,i)=>{
+      const g=c.el(L,'g',{});
+      const glow=c.el(g,'rect',{x:r.x-8,y:r.y-8,width:166,height:106,rx:16,fill:c.col.c4,opacity:0});
+      c.el(g,'rect',{x:r.x,y:r.y,width:150,height:90,rx:12,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+      const ov=c.el(g,'rect',{x:r.x,y:r.y,width:150,height:90,rx:12,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+      const lab=c.el(g,'text',{x:r.cx,y:r.y+30,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.muted});
+      lab.textContent='R'+SUB[i];
+      const val=c.el(g,'text',{x:r.cx,y:r.y+72,'text-anchor':'middle','font-size':44,'font-weight':700,fill:i===2?c.col.c4:c.col.ink,opacity:i===2?0:1});
+      return {g,glow,ov,val};
+    });
+    // anneau de résultat
+    this.ring=c.el(L,'circle',{cx:505,cy:295,r:40,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+    // points voyageurs (valeurs qui circulent)
+    this.dots=[0,1,2].map(()=>{
+      const g=c.el(L,'g',{opacity:0});
+      c.el(g,'circle',{r:9,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2});
+      return g;
+    });
+    // horloge
+    this.clkG=c.el(L,'g',{});
+    this.pulses=[0,1,2].map(()=>c.el(this.clkG,'circle',{cx:CLK.x,cy:CLK.y,r:28,fill:'none',stroke:c.col.c3,'stroke-width':3,opacity:0}));
+    c.el(this.clkG,'circle',{cx:CLK.x,cy:CLK.y,r:28,fill:c.col.bg,stroke:c.col.c3,'stroke-width':3});
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI/2+Math.PI/4;
+      c.el(this.clkG,'line',{x1:CLK.x+Math.cos(a)*21,y1:CLK.y+Math.sin(a)*21,x2:CLK.x+Math.cos(a)*25,y2:CLK.y+Math.sin(a)*25,stroke:c.col.c3,'stroke-width':2});
+    }
+    this.hand=c.el(this.clkG,'line',{x1:CLK.x,y1:CLK.y,x2:CLK.x,y2:CLK.y-20,stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(this.clkG,'circle',{cx:CLK.x,cy:CLK.y,r:3.5,fill:c.col.c3});
+    // instruction inconnue (limite) : elle arrive, le décodeur la rejette
+    this.myst=c.el(L,'g',{opacity:0});
+    c.el(this.myst,'rect',{x:130,y:88,width:420,height:48,rx:10,fill:c.col.bg,stroke:ROUGE,'stroke-width':2,'stroke-dasharray':'7 5'});
+    const q=c.el(this.myst,'text',{x:340,y:122,'text-anchor':'middle','font-size':26,'font-weight':700,fill:c.col.muted,'font-family':'ui-monospace,Menlo,Consolas,monospace'});
+    q.textContent='RACINE R₃';
+    c.el(this.myst,'line',{x1:562,y1:98,x2:590,y2:126,stroke:ROUGE,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.myst,'line',{x1:590,y1:98,x2:562,y2:126,stroke:ROUGE,'stroke-width':4,'stroke-linecap':'round'});
+    const q2=c.el(this.myst,'text',{x:340,y:176,'text-anchor':'middle','font-size':20,'font-weight':700,fill:ROUGE});
+    q2.textContent='instruction inconnue';
+    // panneau droit
+    const P=c.layer('pan');
+    c.el(P,'rect',{x:680,y:60,width:280,height:430,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const cl=c.el(P,'text',{x:700,y:100,'font-size':17,fill:c.col.muted});
+    cl.textContent='cycle';
+    this.cnt=c.el(P,'text',{x:820,y:168,'text-anchor':'middle','font-size':54,'font-weight':700,fill:c.col.ink});
+    this.nsC=c.el(P,'text',{x:820,y:192,'text-anchor':'middle','font-size':16,fill:c.col.muted,opacity:0});
+    this.nsC.textContent='3 cycles ≈ 1 ns';
+    c.el(P,'line',{x1:700,y1:210,x2:940,y2:210,stroke:c.col.line,'stroke-width':1.5});
+    this.phz=[['lire','c1'],['décoder','c2'],['exécuter','c4']].map((p,i)=>{
+      const y=258+i*50, g=c.el(P,'g',{});
+      const dot=c.el(g,'circle',{cx:714,cy:y-8,r:7,fill:c.col[p[1]],opacity:0.2});
+      const lab=c.el(P,'text',{x:734,y,'font-size':22,fill:c.col[p[1]],opacity:0.45});
+      lab.textContent=p[0];
+      return {dot,lab};
+    });
+    this.div2=c.el(P,'line',{x1:700,y1:394,x2:940,y2:394,stroke:c.col.line,'stroke-width':1.5,opacity:0});
+    this.ghzT=c.el(P,'text',{x:700,y:428,'font-size':26,'font-weight':700,fill:c.col.c3,opacity:0});
+    this.ghzT.textContent='3 GHz';
+    this.freq=c.el(P,'text',{x:700,y:456,'font-size':16,fill:c.col.ink,opacity:0});
+    this.freq.textContent='3 000 000 000 cycles / s';
+    this.bar=c.el(P,'g',{opacity:0});
+    c.el(this.bar,'rect',{x:700,y:464,width:240,height:12,rx:4,fill:c.col.bg,stroke:c.col.line,'stroke-width':1.5});
+    c.el(this.bar,'line',{x1:780,y1:464,x2:780,y2:476,stroke:c.col.line,'stroke-width':1.5});
+    c.el(this.bar,'line',{x1:860,y1:464,x2:860,y2:476,stroke:c.col.line,'stroke-width':1.5});
+    this.cur=c.el(this.bar,'line',{y1:461,y2:479,stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    // état d'interaction
+    this.calc={a:5,b:3,s:'8'}; this.fcache='';
+    this.rep0=null; this.pend0=false; this.done=false; this.userCyc=null;
+    // clic sur R1 ou R2 : valeur suivante (0–9)
+    [0,1].forEach(i=>{
+      const g=this.regs[i].g;
+      c.drag(g,()=>{},()=>{
+        if(c.state.handles<0.5||this.rep0!=null) return;
+        const k='v'+(i+1);
+        c.stop(k);
+        c.state[k]=(Math.round(c.state[k])+1)%10;
+        this.calc[i===0?'a':'b']=Math.round(c.state[k]);
+        this.calc.s='…';
+      });
+    });
+    // clic sur l'horloge : le cycle rejoue lire – décoder – exécuter
+    c.drag(this.clkG,()=>{},()=>{
+      if(c.state.handles<0.5||this.rep0!=null) return;
+      this.pend0=true;
+      this.userCyc=(this.userCyc==null?Math.round(c.state.cyc):this.userCyc)+1;
+    });
+  },
+  render(c,s,t){
+    const inter=s.handles>0.5;
+    if(!inter){ this.rep0=null; this.pend0=false; this.done=false; this.userCyc=null; this.calc={a:5,b:3,s:'8'}; }
+    if(this.pend0){ this.pend0=false; this.rep0=t; this.done=false; }
+    const u=this.rep0==null?Infinity:t-this.rep0;
+    if(this.rep0!=null&&u>=3.2) this.rep0=null; // rejeu terminé : cliques à nouveau possibles
+    const inRep=u<3.2;
+    const act=inRep?c.clamp((u-2)/0.9,0,1):s.act;
+    const phv=inRep?c.clamp(0.5+u,1,3):s.ph;
+    const v1=Math.round(s.v1), v2=Math.round(s.v2), v3=Math.round(s.v3);
+    // fin du rejeu : R3 reçoit le résultat et écrase l'ancien
+    if(inRep&&!this.done&&u>=2.9){
+      this.done=true;
+      c.stop('v3'); c.state.v3=v1+v2;
+      this.calc={a:v1,b:v2,s:String(v1+v2)};
+    }
+    // compteur de cycles
+    const cyc=Math.max(1,(inter&&this.userCyc!=null)?this.userCyc:Math.round(s.cyc));
+    if(this.cnt.textContent!==String(cyc)) this.cnt.textContent=String(cyc);
+    // phases
+    const dim=1-s.lim;
+    this.phz.forEach((row,i)=>{
+      const it=Math.max(0,1-Math.abs(phv-(i+1)))*dim;
+      c.set(row.dot,{opacity:0.2+0.8*it, r:7+2*it});
+      row.lab.setAttribute('opacity',0.45+0.55*it);
+    });
+    // instruction (lire)
+    const dimA=1-s.lim;
+    const g1=Math.max(0,1-Math.abs(phv-1)), g2=Math.max(0,1-Math.abs(phv-2));
+    const lift=inRep?-6*Math.max(0,Math.sin(Math.PI*c.clamp(u,0,1))):0;
+    c.set(this.instr,{opacity:s.instr*dimA, transform:`translate(0 ${((1-s.instr)*70+lift).toFixed(1)})`});
+    c.set(this.instrGlow,{opacity:0.12*g1});
+    c.set(this.instrBox,{'stroke-width':(2+2.5*g1).toFixed(2)});
+    c.set(this.decTxt,{opacity:s.dec*dimA*(0.45+0.55*g2)});
+    // additionneur et chemins de données
+    const addLit=inRep?1:Math.min(1,s.act*4);
+    const p1=c.clamp(act/0.55,0,1), p2=c.clamp((act-0.55)/0.45,0,1);
+    const b1=Math.max(0,Math.sin(Math.PI*p1)), b2=Math.max(0,Math.sin(Math.PI*p2));
+    this.ar[0].set({x:240,y:247},{x:310,y:278},dimA*(0.25+0.6*b1));
+    this.ar[1].set({x:240,y:343},{x:310,y:312},dimA*(0.25+0.6*b1));
+    this.ar[2].set({x:394,y:295},{x:424,y:295},dimA*(0.25+0.6*b2));
+    c.set(this.addGlow,{opacity:0.12*addLit*dimA});
+    c.set(this.addOv,{opacity:addLit*dimA});
+    // registres
+    this.regs.forEach((r,i)=>{
+      const lit=i===2?(inRep?1:c.smooth(0.75,1,act)):(inRep?1:Math.min(1,act*4));
+      c.set(r.ov,{opacity:lit*dimA});
+      c.set(r.glow,{opacity:(i===2?0.14:0.05)*lit*dimA});
+      const val=i===0?v1:i===1?v2:v3;
+      const txt=VM.fmt(val,0);
+      if(r.val.textContent!==txt) r.val.textContent=txt;
+      c.set(r.val,{opacity:i===2?(inRep?1:c.smooth(0.6,1,act)):1});
+    });
+    // anneau de résultat
+    const rr=c.clamp((act-0.8)/0.2,0,1);
+    c.set(this.ring,{r:(40+70*rr).toFixed(1), opacity:(rr<1?(1-rr)*0.7:0)*dimA});
+    // points voyageurs
+    const pts=[[{x:165,y:215},ADD],[{x:165,y:375},ADD],[ADD,{x:505,y:295}]];
+    const pp=[p1,p1,p2];
+    this.dots.forEach((d,i)=>{
+      const pos=c.lerp(pts[i][0],pts[i][1],pp[i]);
+      c.set(d,{opacity:Math.max(0,Math.sin(Math.PI*pp[i])), transform:`translate(${pos.x.toFixed(1)} ${pos.y.toFixed(1)})`});
+    });
+    // horloge
+    const rate=1+9*s.fast*(1-s.handles);
+    const a=t*rate*2*Math.PI;
+    this.hand.setAttribute('x2',(CLK.x+22*Math.sin(a)).toFixed(1));
+    this.hand.setAttribute('y2',(CLK.y-22*Math.cos(a)).toFixed(1));
+    this.pulses.forEach((p,i)=>{
+      const ph=(t*rate+i/3)%1;
+      c.set(p,{r:(28+16*ph).toFixed(1), opacity:(1-ph)*0.5*(i===0?1:s.fast*(1-s.handles))});
+    });
+    // limite : une instruction inconnue arrive en haut, le décodeur la rejette
+    c.set(this.myst,{opacity:s.lim, transform:`translate(0 ${((1-s.lim)*-40).toFixed(1)})`});
+    // panneau : fréquence
+    c.set(this.div2,{opacity:s.fast});
+    c.set(this.ghzT,{opacity:s.ghz});
+    c.set(this.freq,{opacity:s.fast});
+    c.set(this.nsC,{opacity:s.ghz});
+    c.set(this.bar,{opacity:s.ghz});
+    const cx=700+((t*2.4)%1)*240;
+    this.cur.setAttribute('x1',cx.toFixed(1));
+    this.cur.setAttribute('x2',cx.toFixed(1));
+    // formule
+    const f=this.calc, fs=f.a+'+'+f.b+'='+f.s;
+    if(fs!==this.fcache){
+      this.fcache=fs;
+      document.getElementById('fv1').textContent=VM.fmt(f.a,0);
+      document.getElementById('fv2').textContent=VM.fmt(f.b,0);
+      document.getElementById('fv3').textContent=f.s==='…'?'…':VM.fmt(Number(f.s),0);
+    }
+  },
+});
+</script></body></html>

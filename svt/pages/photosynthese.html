@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La photosynthèse</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Photosynthèse (2nde) — modèle simplifié.
+   p = avancement de la réaction (0→1), E = éclairement (0–100 %).
+   q = p·E/100 pilote les réactifs (CO₂, H₂O) ; Q = q·lisse(p>0,45) pilote les produits
+   (O₂, glucose) : sans lumière, aucun produit. Bilan : 6 CO₂ + 6 H₂O → C₆H₁₂O₆ + 6 O₂.
+   CO₂ et O₂ passent par le stomate ; le glucose quitte la feuille par le phloème
+   (sève élaborée) ; l’eau arrive par le xylème (sève brute). Tout est fonction pure de (p, E, t). */
+const pt=p=>(Array.isArray(p)?{x:p[0],y:p[1]}:p);
+const walk=(pts,u)=>{ u=Math.max(0,Math.min(1,u)); const n=pts.length-1, w=u*n, i=Math.min(n-1,Math.floor(w)), f=w-i;
+  const A=pt(pts[i]), B=pt(pts[i+1]); return {x:A.x+(B.x-A.x)*f, y:A.y+(B.y-A.y)*f}; };
+const wave=(x0,x1,y,amp,n)=>{ let d='M'+x0+' '+y; const w=(x1-x0)/n;
+  for(let i=0;i<n;i++) d+=' q '+(w/2).toFixed(1)+' '+(i%2?amp:-amp)+' '+w.toFixed(1)+' 0'; return d; };
+const hex=r=>{ let d=''; for(let k=0;k<6;k++){ const a=Math.PI/3*k-Math.PI/6;
+  d+=(k?'L':'M')+(r*Math.cos(a)).toFixed(1)+' '+(r*Math.sin(a)).toFixed(1); } return d+'Z'; };
+
+VM.run({
+  title:'La photosynthèse', level:'2nde',
+  base:{p:0, E:100, formula:0, handles:0},
+  hint:'✋ glisse le curseur « éclairement »',
+  formula:'<span><b style="color:var(--c4)">6 CO₂</b> + <b style="color:var(--c2)">6 H₂O</b></span>'
+    +'<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.05"><span style="color:var(--c3);font-size:.62em">lumière</span><span>→</span></span>'
+    +'<span><b style="color:var(--accent)">C₆H₁₂O₆</b> + <b style="color:var(--c1)">6 O₂</b></span>'
+    +'<span class="eq">(O₂ produit : <b id="vm-fo2" style="color:var(--c1)">0</b>)</span>',
+  steps:[
+    {caption:'Le stomate s’ouvre.', state:{p:0.1}, dur:3600},
+    {caption:'Le CO₂ entre.', state:{p:0.3}, tween:2200, dur:4200},
+    {caption:'L’eau monte.', state:{p:0.45}, tween:1800, dur:4000},
+    {caption:'La lumière frappe les chloroplastes.', state:{p:0.6}, tween:2400, dur:4800},
+    {caption:'Glucose et O₂ sortent.', state:{p:0.8}, tween:2400, dur:4600},
+    {caption:'L’équation bilan.', state:{p:1, formula:1}, tween:2600, dur:5600},
+    {caption:'À toi de jouer.', state:{p:1, E:50, handles:1}, tween:2500, hold:true},
+  ],
+  setup(c){
+    const LEAF=c.layer('leaf'), ORG=c.layer('org'), FX=c.layer('fx'), MOL=c.layer('mol'), LAB=c.layer('lab'), PAN=c.layer('panel');
+    // ---------- feuille en coupe ----------
+    const top=wave(70,610,150,7,18), bot=wave(610,70,430,7,18);
+    c.el(LEAF,'path',{d:top+' C 624 240 624 340 610 430 '+bot.replace('M','L')+' C 56 340 56 240 70 150 Z',
+      fill:c.col.panel,'fill-opacity':0.5});
+    c.el(LEAF,'path',{d:top,fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    this.epL=c.el(LEAF,'path',{fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    this.epR=c.el(LEAF,'path',{fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    this.pore=c.el(LEAF,'ellipse',{cx:340,cy:431,fill:c.col.bg,opacity:0.2});
+    this.gcL=c.el(LEAF,'ellipse',{rx:16,ry:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.gcR=c.el(LEAF,'ellipse',{rx:16,ry:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    // ---------- chloroplastes ----------
+    const CH=[{x:250,y:290,r:-18},{x:350,y:250,r:8},{x:450,y:320,r:-10}];
+    this.ch=CH.map(o=>{ const g=c.el(ORG,'g',{transform:`translate(${o.x} ${o.y}) rotate(${o.r})`});
+      const gl=c.el(g,'ellipse',{rx:52,ry:33,fill:c.col.c3,opacity:0});
+      c.el(g,'ellipse',{rx:46,ry:27,fill:c.col.good,'fill-opacity':0.30,stroke:c.col.good,'stroke-width':3.5});
+      [[-18,-6],[14,8],[0,-14]].forEach(pt=>c.el(g,'ellipse',{cx:pt[0],cy:pt[1],rx:11,ry:6,fill:'none',stroke:c.col.good,'stroke-width':2,opacity:0.65}));
+      return {x:o.x,y:o.y,glow:gl}; });
+    // ---------- vaisseaux centraux : xylème (sève brute) et phloème (sève élaborée) ----------
+    c.el(ORG,'circle',{cx:340,cy:290,r:22,fill:c.col.panel,stroke:c.col.c2,'stroke-width':4});
+    [[332,284],[348,296],[338,304]].forEach(pt=>c.el(ORG,'circle',{cx:pt[0],cy:pt[1],r:3,fill:c.col.c2,opacity:0.6}));
+    c.el(ORG,'circle',{cx:402,cy:290,r:13,fill:c.col.panel,stroke:c.col.acc,'stroke-width':3.5});
+    // ---------- rayons de lumière et flèches de sève ----------
+    this.rays=[{a:{x:212,y:74},b:{x:247,y:266}},{a:{x:350,y:72},b:{x:350,y:226}},{a:{x:488,y:74},b:{x:453,y:296}}]
+      .map(r=>({a:r.a,b:r.b,h:c.arrow(FX,c.col.c3,4.5)}));
+    this.ab=c.arrow(FX,c.col.c2,5);   // sève brute entrante
+    this.ae=c.arrow(FX,c.col.acc,5);  // sève élaborée sortante
+    // ---------- molécules ----------
+    const co2p=[ [[340,464],[340,438],[318,378],[278,326],[250,292]],
+                 [[340,464],[340,438],[362,380],[366,320],[356,262],[350,252]],
+                 [[340,464],[340,438],[366,384],[408,336],[450,322]] ];
+    this.co2=[]; for(let i=0;i<6;i++){ const off=(i-2.5)*9;
+      const pts=co2p[i%3].map((p,k)=>({x:p[0]+(k===0?off:0),y:p[1]}));
+      this.co2.push({ph:i*1.7, b:0.08+0.25*i/5, pts, e:c.el(MOL,'circle',{r:9,fill:c.col.c4,stroke:c.col.bg,'stroke-width':1.5,opacity:0})}); }
+    const hin=[[80,390],[140,390],[218,388],[302,348],[334,306],[340,290]];
+    const hout=[ [[310,290],[252,290]], [[344,268],[350,252]], [[360,300],[404,312],[450,320]] ];
+    this.h2o=[]; for(let i=0;i<6;i++)
+      this.h2o.push({ph:i*2.3, b:0.30+0.25*i/5, pts:hin.concat(hout[i%3]), e:c.el(MOL,'circle',{r:8,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0})});
+    const o2p=[ [[250,292],[286,336],[322,386],[338,432],[340,464]],
+                [[350,252],[362,306],[364,362],[350,412],[340,436],[340,464]],
+                [[450,320],[412,356],[368,404],[342,434],[340,464]] ];
+    this.o2=[]; for(let i=0;i<6;i++){ const off=(i-2.5)*7, src=o2p[i%3].slice();
+      src[src.length-1]={x:340+off,y:464};
+      this.o2.push({ph:i*1.3, d:i/6*0.98+0.01, pts:src, e:c.el(MOL,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0})}); }
+    // glucose : formé dans le chloroplaste central, évacué par le phloème (jamais par le stomate)
+    this.glu={pts:[[350,250],[374,266],[396,284],[404,296],[428,328],[462,364],[498,396]],
+      e:c.el(MOL,'path',{d:hex(15),fill:c.col.acc,stroke:c.col.bg,'stroke-width':2,opacity:0})};
+    // ---------- étiquettes de la figure ----------
+    const T=(x,y,s,f,k)=>{const e=c.el(LAB,'text',{x,y,fill:f,'font-size':16,...(k||{})});e.textContent=s;return e;};
+    T(60,52,'coupe de feuille · modèle simplifié, pas à l’échelle',c.col.muted);
+    T(615,62,'lumière',c.col.c3,{'text-anchor':'end'});
+    T(72,200,'chloroplaste',c.col.good);
+    c.el(LAB,'line',{x1:170,y1:206,x2:208,y2:270,stroke:c.col.good,'stroke-width':2});
+    T(150,424,'sève brute',c.col.c2,{'text-anchor':'middle'});
+    T(600,490,'sève élaborée',c.col.acc,{'text-anchor':'end'});
+    c.el(LAB,'line',{x1:545,y1:480,x2:550,y2:458,stroke:c.col.acc,'stroke-width':2});
+    T(236,470,'stomate',c.col.muted,{'text-anchor':'end'});
+    c.el(LAB,'line',{x1:244,y1:463,x2:310,y2:439,stroke:c.col.muted,'stroke-width':2});
+    T(410,492,'CO₂',c.col.c4);
+    T(300,492,'O₂',c.col.c1,{'text-anchor':'end'});
+    // ---------- panneau de droite ----------
+    c.el(PAN,'rect',{x:684,y:46,width:272,height:448,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const P=(x,y,size,str,fill,k)=>{const e=c.el(PAN,'text',{x,y,'font-size':size,fill,...(k||{})});e.textContent=str;return e;};
+    const div=y=>c.el(PAN,'line',{x1:705,y1:y,x2:937,y2:y,stroke:c.col.line,'stroke-width':1.5});
+    P(705,84,16,'éclairement E',c.col.muted);
+    this.eV=P(930,86,20,'',c.col.c3,{'text-anchor':'end','font-weight':700});
+    c.el(PAN,'line',{x1:712,y1:104,x2:930,y2:104,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(PAN,'line',{x1:712,y1:104,x2:712,y2:104,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    [[712,'0','start'],[821,'50','middle'],[930,'100','end']].forEach(tk=>{
+      c.el(PAN,'line',{x1:tk[0],y1:98,x2:tk[0],y2:110,stroke:c.col.line,'stroke-width':2});
+      P(tk[0],130,16,tk[1],c.col.muted,{'text-anchor':tk[2]}); });
+    this.sH=c.el(PAN,'circle',{cx:712,cy:104,r:9,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5});
+    this.sGrip=c.el(PAN,'circle',{cx:712,cy:104,r:20,fill:c.col.c3,'fill-opacity':0});
+    div(152);
+    this.o2lab=P(705,190,16,'O₂ produit',c.col.muted);
+    this.o2v=P(930,192,22,'',c.col.c1,{'text-anchor':'end','font-weight':700});
+    this.glulab=P(705,228,16,'glucose produit',c.col.muted);
+    this.gv=P(930,230,22,'',c.col.acc,{'text-anchor':'end','font-weight':700});
+    div(256);
+    P(705,294,18,'rendement ≈ 1\u00A0%',c.col.good,{'font-weight':700});
+    P(705,464,15,'sans lumière, aucun produit',c.col.muted);
+    const leg=(x,y,draw,label)=>{ draw(x,y); P(x+19,y+5,16,label,c.col.ink); };
+    [[336,c.col.c4,'CO₂'],[376,c.col.c2,'H₂O'],[416,c.col.c1,'O₂']].forEach(l=>
+      leg(705,l[0],(x,y)=>c.el(PAN,'circle',{cx:x+7,cy:y-5,r:7,fill:l[1],stroke:c.col.bg,'stroke-width':1.5}),l[2]));
+    leg(790,336,(x,y)=>c.el(PAN,'path',{d:hex(8),transform:`translate(${x+7} ${y-5})`,fill:c.col.acc,stroke:c.col.bg,'stroke-width':1.5}),'glucose');
+    leg(790,376,(x,y)=>c.el(PAN,'ellipse',{cx:x+7,cy:y-5,rx:10,ry:6,fill:c.col.good,'fill-opacity':0.4,stroke:c.col.good,'stroke-width':2}),'chloroplaste');
+    leg(790,416,(x,y)=>c.el(PAN,'line',{x1:x,y1:y-5,x2:x+14,y2:y-5,stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'}),'lumière');
+    c.drag(this.sGrip,pt=>{ c.stop('E'); c.state.E=c.clamp((pt.x-712)/218*100,0,100); });
+  },
+  render(c,s,t){
+    const p=s.p, E=s.E, q=c.clamp(p*E/100,0,1), Q=q*c.smooth(0.45,0.6,p);
+    // stomate : les deux cellules de garde s'écartent avec p
+    const stom=c.clamp(p/0.12,0,1), d=12+14*stom, gl=340-d-14, gr=340+d+14;
+    c.set(this.epL,{d:wave(70,gl,430,7,Math.max(2,Math.round((gl-70)/40)))});
+    c.set(this.epR,{d:wave(gr,610,430,7,Math.max(2,Math.round((610-gr)/40)))});
+    c.set(this.pore,{rx:Math.max(0,d-16),ry:4,opacity:0.15+0.45*stom});
+    c.set(this.gcL,{cx:340-d,cy:431,transform:`rotate(${-14-10*stom} ${340-d} 431)`});
+    c.set(this.gcR,{cx:340+d,cy:431,transform:`rotate(${14+10*stom} ${340+d} 431)`});
+    // lumière : rayons vers les chloroplastes, halo dans les chloroplastes
+    const lf=c.smooth(0.5,0.62,p)*(E/100);
+    this.rays.forEach((r,i)=>r.h.set(r.a,r.b,lf*(0.8+0.2*Math.sin(t*3+i*2.1))));
+    this.ch.forEach((ch,i)=>c.set(ch.glow,{opacity:(lf*(0.14+0.06*Math.sin(t*2.4+i))).toFixed(3)}));
+    // sèves
+    this.ab.set({x:66,y:396},{x:322,y:314},c.smooth(0.25,0.35,q));
+    this.ae.set({x:418,y:306},{x:502,y:392},c.smooth(0.7,0.8,Q));
+    // molécules : trajectoire = fonction pure de l'état ; les réactifs sont consommés au chloroplaste
+    const put=(m,u,op)=>{ const pos=walk(m.pts,c.ease(u));
+      c.set(m.e,{cx:(pos.x+3*Math.sin(t*2.1+m.ph)).toFixed(1),cy:(pos.y+2.5*Math.cos(t*1.8+m.ph*1.4)).toFixed(1),opacity:op.toFixed(3)}); };
+    this.co2.forEach(m=>{ const u=c.clamp((q-m.b)/(1-m.b),0,1);
+      put(m,u,c.smooth(m.b,m.b+0.02,q)*(1-c.smooth(0.88,0.985,u))); });
+    this.h2o.forEach(m=>{ const u=c.clamp((q-m.b)/(1-m.b),0,1);
+      put(m,u,c.smooth(m.b,m.b+0.02,q)*(1-c.smooth(0.88,0.985,u))); });
+    this.o2.forEach(m=>{ const u=c.clamp((Q-m.d)/(1-m.d),0,1);
+      put(m,u,c.smooth(m.d,m.d+0.02,Q)); });
+    const gu=c.clamp((Q-0.02)/0.98,0,1), gp=walk(this.glu.pts,c.ease(gu));
+    c.set(this.glu.e,{transform:`translate(${gp.x.toFixed(1)} ${gp.y.toFixed(1)}) rotate(${(gu*40).toFixed(1)})`,
+      opacity:c.smooth(0.02,0.08,Q).toFixed(3)});
+    // panneau : valeurs en direct (à p = 1, Q = E/100, donc O₂ = 6E/100)
+    this.eV.textContent=VM.fmt(E,0)+'\u00A0%';
+    const full=p>=0.999;
+    this.o2lab.textContent=full?'O₂ = 6E/100':'O₂ produit';
+    this.o2v.textContent=VM.fmt(6*Q,1);
+    this.glulab.textContent=full?'glucose = E/100':'glucose produit';
+    this.gv.textContent=VM.fmt(Q,2);
+    const fo2=document.getElementById('vm-fo2'); if(fo2) fo2.textContent=VM.fmt(6*Q,1);
+    const hx=712+E/100*218;
+    c.set(this.sFill,{x2:hx}); c.set(this.sH,{cx:hx}); c.set(this.sGrip,{cx:hx});
+    this.sGrip.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

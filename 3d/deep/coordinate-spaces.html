@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Coordinate spaces</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 3" data-level-fr="Niveau 3">
+<article class="deep">
+
+<h1 lang="en">Coordinate spaces</h1>
+<h1 lang="fr">Espaces de coordonnées</h1>
+<p class="lede" lang="en">One point, four addresses: before a 3D object reaches the screen, its coordinates are rewritten in four different frames, each chosen to make one step of the pipeline easy.</p>
+<p class="lede" lang="fr">Un point, quatre adresses : avant qu’un objet 3D arrive à l’écran, ses coordonnées sont réécrites dans quatre repères, chacun choisi pour rendre une étape du pipeline facile.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A renderer never carries one set of coordinates from the model to the screen: it rewrites them four times. Each <b>space</b> is a frame of reference — its own origin, its own axes — chosen because one job is easy in it. The animation shows the same house in all four: object, world, view and screen space.</p>
+<p>Each stage of the pipeline asks a question that is easy in one frame only: placing objects in <b>world space</b>, clipping and shading in <b>view space</b> (camera at the origin, looking down −z), counting pixels in <b>screen space</b>. The mesh itself is authored once in <b>object space</b>, centred on itself — so a forest reuses one tree with many different Model matrices.</p>
+<p>The stages are matrices and matrix multiplication is associative, so the whole trip is one chain; the only non-matrix step, the division by <code>w</code>, is where perspective happens. Knowing which space a number lives in is half of debugging a renderer.</p>
+</div>
+<div lang="fr">
+<p>Un moteur de rendu ne promène pas un seul jeu de coordonnées du modèle à l’écran : il les réécrit quatre fois. Chaque <b>espace</b> est un repère — sa propre origine, ses propres axes — choisi parce qu’une tâche y est facile. L’animation montre la même maison dans les quatre : objet, monde, vue et écran.</p>
+<p>Chaque étape du pipeline pose une question facile dans un seul repère : placer les objets dans l’<b>espace monde</b>, découper et ombrager dans l’<b>espace vue</b> (caméra à l’origine, regard vers −z), compter des pixels dans l’<b>espace écran</b>. Le maillage, lui, est écrit une seule fois dans l’<b>espace objet</b>, centré sur lui-même : une forêt réutilise ainsi un même arbre avec plusieurs matrices Model.</p>
+<p>Les étapes sont des matrices et la multiplication est associative : tout le trajet tient en une seule chaîne ; la seule étape non matricielle, la division par <code>w</code>, est celle où se produit la perspective. Savoir dans quel espace vit un nombre, c’est déjà la moitié du débogage d’un moteur de rendu.</p>
+</div>
+<div class="formula">
+<span class="c3">p_screen</span> = <span style="color:var(--muted)">Viewport</span> · (<span class="c4">P</span> · <span class="c2">V</span> · <span class="acc">M</span> · <span class="c3">p</span>) ÷ w<br>
+<span class="c1">p_world</span> = <span class="acc">M</span> · <span class="c3">p</span> &nbsp;·&nbsp; <span class="c2">p_view</span> = <span class="c2">V</span> · <span class="c1">p_world</span> &nbsp;·&nbsp; <span class="good">w = −z &gt; 0</span> <span lang="en">in view space</span><span lang="fr">dans l’espace vue</span><br>
+<span class="c3">u</span> = <span class="frac"><span>ndc<sub>x</sub> + 1</span><span>2</span></span> · <span style="color:var(--muted)">W</span> ,&nbsp; <span class="c3">v</span> = <span class="frac"><span>1 − ndc<sub>y</sub></span><span>2</span></span> · <span style="color:var(--muted)">H</span> &nbsp;·&nbsp; <span lang="en">screen</span><span lang="fr">écran</span> W × H px
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="one point travelling through object, world, view and screen space">
+  <text x="160" y="64" font-size="13" font-weight="700" text-anchor="middle" fill="#9b8cff">Model</text>
+  <text x="320" y="64" font-size="13" font-weight="700" text-anchor="middle" fill="#4fd1c5">View</text>
+  <text x="480" y="64" font-size="12.5" font-weight="700" text-anchor="middle" fill="#7cc4ff">Projection + ÷w</text>
+  <line x1="149" y1="145" x2="171" y2="145" stroke="#9b8cff" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="173,145 163,140 163,150" fill="#9b8cff"/>
+  <line x1="309" y1="145" x2="331" y2="145" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="333,145 323,140 323,150" fill="#4fd1c5"/>
+  <line x1="469" y1="145" x2="491" y2="145" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="493,145 483,140 483,150" fill="#7cc4ff"/>
+  <!-- panel 1: object space -->
+  <rect x="15" y="80" width="130" height="130" rx="10" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="80" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">object space</text>
+  <text lang="fr" x="80" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">espace objet</text>
+  <circle cx="67" cy="140" r="6" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="80" y="192" font-size="12.5" text-anchor="middle" fill="#ffd166" font-family="ui-monospace, Menlo, monospace">(0.5, 0.5, 0)</text>
+  <!-- panel 2: world space -->
+  <rect x="175" y="80" width="130" height="130" rx="10" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="240" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">world space</text>
+  <text lang="fr" x="240" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">espace monde</text>
+  <circle cx="227" cy="140" r="6" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="240" y="192" font-size="12.5" text-anchor="middle" fill="#ffd166" font-family="ui-monospace, Menlo, monospace">(0.5, 0.5, −5)</text>
+  <!-- panel 3: view space -->
+  <rect x="335" y="80" width="130" height="130" rx="10" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="400" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">view space</text>
+  <text lang="fr" x="400" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">espace vue</text>
+  <ellipse cx="361" cy="145" rx="10" ry="7" fill="#151c2f" stroke="#e8ecf6" stroke-width="2"/>
+  <circle cx="361" cy="145" r="3" fill="#e8ecf6"/>
+  <line x1="375" y1="145" x2="433" y2="145" stroke="#e8ecf6" stroke-width="2"/>
+  <polygon points="439,145 429,140.5 429,149.5" fill="#e8ecf6"/>
+  <text x="405" y="133" font-size="13" font-style="italic" text-anchor="middle" fill="#e8ecf6">−z</text>
+  <circle cx="423" cy="145" r="5.5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="400" y="192" font-size="12.5" text-anchor="middle" fill="#ffd166" font-family="ui-monospace, Menlo, monospace">w = −z = 5</text>
+  <!-- panel 4: screen space -->
+  <rect x="495" y="80" width="130" height="130" rx="10" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="560" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">screen space</text>
+  <text lang="fr" x="560" y="104" font-size="13" text-anchor="middle" fill="#7f8aa8" letter-spacing="1">espace écran</text>
+  <rect x="503" y="112" width="114" height="72" rx="3" fill="#0d1220" stroke="#7cc4ff" stroke-width="2"/>
+  <circle cx="571.4" cy="140.8" r="5" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="560" y="204" font-size="12.5" text-anchor="middle" fill="#ffd166" font-family="ui-monospace, Menlo, monospace">(192, 96) px</text>
+  <text lang="en" x="320" y="242" font-size="14" text-anchor="middle" fill="#7f8aa8">one point, four addresses — the numbers change at each arrow, the point does not</text>
+  <text lang="fr" x="320" y="242" font-size="14" text-anchor="middle" fill="#7f8aa8">un point, quatre adresses — les nombres changent à chaque flèche, pas le point</text>
+</svg>
+<figcaption lang="en">The same point p crosses the four spaces: each arrow is a matrix; the Viewport in the last panel maps the NDC square to the 320 × 240 px screen.</figcaption>
+<figcaption lang="fr">Le même point p traverse les quatre espaces : chaque flèche est une matrice ; le Viewport du dernier panneau transforme le carré NDC en l’écran de 320 × 240 px.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li><b>Object space:</b> the mesh is stored once, centred on its own origin — the house of the animation; every copy in the scene reuses it with its own Model matrix.</li>
+<li><b>Model → world space:</b> <code>p_world = M · p</code> places, rotates and scales the object among the others (M = Translation · Rotation · Scale, and the order matters).</li>
+<li><b>View → view space:</b> <code>p_view = V · p_world</code> re-expresses the world from the camera — the camera ends at the origin looking down −z, so every visible point has w = −z &gt; 0.</li>
+<li><b>Projection + ÷w → NDC:</b> the projection moves the depth into w; dividing by w lands in the square [−1, 1]². This division is where perspective foreshortening happens.</li>
+<li><b>Viewport → screen space:</b> <code>u = (ndc_x + 1)/2 · W</code>, <code>v = (1 − ndc_y)/2 · H</code> map that square onto the W × H pixels; v grows downward, row 0 being the top row.</li>
+</ol>
+<p><b>Worked example.</b> Take p = (0.5, 0.5, 0) and Model = translation by (0, 0, −5), so p_world = (0.5, 0.5, −5). The camera is at the world origin looking down −z: V = identity, p_view = (0.5, 0.5, −5), w = 5. With a projection ndc = 2·(x, y)/w: ndc = (0.2, 0.2). On the 320 × 240 px screen: u = (0.2 + 1)/2 × 320 = 192 px, v = (1 − 0.2)/2 × 240 = 96 px — right of and above the centre (160, 120), as x &gt; 0, y &gt; 0 require. Twice as far (z = −10): ndc = (0.1, 0.1), u = 176, v = 108: the point went from 32 px to 16 px off-centre — twice as far, half as big.</p>
+</div>
+<div lang="fr">
+<ol>
+<li><b>Espace objet :</b> le maillage est stocké une seule fois, centré sur sa propre origine — la maison de l’animation ; chaque exemplaire le réutilise avec sa matrice Model.</li>
+<li><b>Model → espace monde :</b> <code>p_monde = M · p</code> place, tourne et met à l’échelle l’objet parmi les autres (M = Translation · Rotation · Échelle, et l’ordre compte).</li>
+<li><b>View → espace vue :</b> <code>p_vue = V · p_monde</code> réexprime le monde vu de la caméra — la caméra finit à l’origine, regard vers −z, donc tout point visible a w = −z &gt; 0.</li>
+<li><b>Projection + ÷w → NDC :</b> la projection range la profondeur dans w ; diviser par w atterrit dans le carré [−1, 1]². C’est à cette division que se produit la réduction perspective.</li>
+<li><b>Viewport → espace écran :</b> <code>u = (ndc_x + 1)/2 · W</code>, <code>v = (1 − ndc_y)/2 · H</code> projettent ce carré sur les W × H pixels ; v croît vers le bas, la ligne 0 étant celle du haut.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons p = (0,5 ; 0,5 ; 0) et Model = translation de (0 ; 0 ; −5), donc p_monde = (0,5 ; 0,5 ; −5). La caméra est à l’origine du monde, regard vers −z : V = identité, p_vue = (0,5 ; 0,5 ; −5), w = 5. Avec une projection ndc = 2·(x, y)/w : ndc = (0,2 ; 0,2). Sur l’écran de 320 × 240 px : u = (0,2 + 1)/2 × 320 = 192 px, v = (1 − 0,2)/2 × 240 = 96 px — à droite et au-dessus du centre (160, 120), comme le veulent x &gt; 0 et y &gt; 0. Deux fois plus loin (z = −10) : ndc = (0,1 ; 0,1), u = 176, v = 108 : le point est passé de 32 px à 16 px du centre — deux fois plus loin, deux fois plus petit.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>A number without its space means nothing.</b> (0.5, 0.5, −5) is a world position, a direction from the camera in view space, nonsense on screen. When a render looks wrong, first ask: which space is this value in?</p>
+<p class="note pitfall"><b>View is the inverse of the camera’s placement.</b> Camera at C with orientation R gives <code>p_view = R<sup>T</sup> · (p_world − C)</code> — a rotation’s inverse is its transpose; putting R instead of R<sup>T</sup> mirrors the scene.</p>
+<p class="note pitfall"><b>Watch the sign of w.</b> Here the camera looks down −z, so visible points have w = −z &gt; 0; systems that look down +z mix badly with this one — depth flips and the z-buffer breaks.</p>
+<p class="note good"><b>To go backwards, invert the chain.</b> A click is a pixel: undo the Viewport and the ÷w, then apply V<sup>−1</sup> and M<sup>−1</sup> to get back to the world — that is mouse picking.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Un nombre sans son espace ne veut rien dire.</b> (0,5 ; 0,5 ; −5) est une position monde, une direction depuis la caméra dans l’espace vue, un non-sens à l’écran. Quand un rendu semble faux, demandez d’abord : dans quel espace est cette valeur&nbsp;?</p>
+<p class="note pitfall"><b>View est l’inverse du placement de la caméra.</b> Caméra en C, orientation R, donne <code>p_vue = R<sup>T</sup> · (p_monde − C)</code> — l’inverse d’une rotation est sa transposée ; mettre R à la place de R<sup>T</sup> donne une scène miroir.</p>
+<p class="note pitfall"><b>Attention au signe de w.</b> Ici la caméra regarde vers −z, donc les points visibles ont w = −z &gt; 0 ; les systèmes qui regardent vers +z se mélangent mal à celui-ci — la profondeur s’inverse et le z-buffer casse.</p>
+<p class="note good"><b>Pour revenir en arrière, on inverse la chaîne.</b> Un clic est un pixel : on défait le Viewport et le ÷w, puis on applique V<sup>−1</sup> et M<sup>−1</sup> pour revenir au monde — c’est la sélection à la souris.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Descartes gave plane points their coordinates in 1637, in <i>La Géométrie</i>: addressing space with numbers was born. In 1963, Sutherland’s Sketchpad drew 3D objects on a screen and assembled scenes hierarchically, with one matrix per part — usually seen as the start of interactive computer graphics. Roberts’ 1965 MIT thesis used four-component homogeneous coordinates, so translation, rotation, scaling and perspective all became one matrix product plus a division by w. When OpenGL shipped in 1992, this pipeline became the standard: modelview (Model · View), projection, divide, viewport — the four spaces of this page.</p>
+</div>
+<div lang="fr">
+<p>En 1637, Descartes donne aux points du plan leurs coordonnées (<i>La Géométrie</i>) : adresser l’espace par des nombres est né. En 1963, le Sketchpad de Sutherland dessine des objets 3D à l’écran et assemble les scènes en hiérarchies, avec une matrice par partie — on y voit d’ordinaire le début de l’informatique graphique interactive. La thèse de Roberts au MIT (1965) utilise des coordonnées homogènes à quatre composantes : translation, rotation, échelle et perspective deviennent un seul produit matriciel, suivi d’une division par w. Quand OpenGL paraît en 1992, ce pipeline devient la norme : modelview (Model · View), projection, division, viewport — les quatre espaces de cette page.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="matrix-transform.html"><span lang="en">Matrix as a transformation</span><span lang="fr">La matrice comme transformation</span></a></li>
+  <li><a href="trs.html"><span lang="en">Translate, rotate, scale</span><span lang="fr">Translation, rotation, échelle</span></a></li>
+  <li><a href="homogeneous-coords.html"><span lang="en">Homogeneous coordinates</span><span lang="fr">Coordonnées homogènes</span></a></li>
+  <li><a href="perspective-divide.html"><span lang="en">The perspective divide</span><span lang="fr">La division perspective</span></a></li>
+  <li><a href="scene-graph.html"><span lang="en">Scene graph and instancing</span><span lang="fr">Graphe de scène et instanciation</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/coordinate-spaces.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

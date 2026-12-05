@@ -1,0 +1,32 @@
+/* French dictionary for pages/mipmapping.html */
+window.VM_FR = {
+  strings: {
+    "Mipmapping": "Mipmapping",
+    "Lumen 3D · Mipmapping": "Lumen 3D · Mipmapping",
+    "A checkerboard texture on a floor.": "Une texture en damier sur un sol.",
+    "Each level averages 2×2 texels.": "Chaque niveau moyenne 2×2 texels.",
+    "Far away, one pixel spans many texels.": "Au loin, un pixel couvre plusieurs texels.",
+    "Measure the footprint of each pixel.": "On mesure l'empreinte de chaque pixel.",
+    "Sample the matching level instead.": "On échantillonne plutôt le niveau adapté.",
+    "Compare without and with mipmaps.": "On compare sans et avec les mipmaps.",
+    "Drag the pitch and the sampling.": "Fais glisser l'inclinaison et l'échantillonnage.",
+    "✋ drag the pitch and sampling sliders": "✋ fais glisser les curseurs d'inclinaison et d'échantillonnage",
+    "without mipmaps": "sans mipmaps",
+    "with mipmaps": "avec mipmaps",
+    "mip pyramid · 64×64 texture": "pyramide de mipmaps · texture 64×64",
+    "avg": "moy",
+    "camera pitch": "inclinaison caméra",
+    "sampling": "échantillonnage",
+    "by level": "par niveau",
+    "mips": "mipmaps",
+    "level": "niveau",
+    "(footprint)": "(empreinte)",
+    "footprint =": "empreinte =",
+    "texels/pixel → level =": "texels/pixel → niveau =",
+    "· camera looks down −z": "· la caméra regarde vers −z",
+  },
+  patterns: [
+    ["floor · ([-0-9.]+) × ([-0-9.]+) pixels", "sol · $1 × $2 pixels"],
+    ["level = log₂\\(([-0-9.]+)\\) = ([-0-9.]+) → L([-0-9.]+)", "niveau = log₂($1) = $2 → L$3"],
+  ],
+};

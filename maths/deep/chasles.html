@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relation de Chasles · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Relation de Chasles</b></nav><span class="lt-acts"><a href="../pages/chasles.html">▶ Animation</a><span class="lvl">2nde</span></span></div></header>
+
+<article class="deep">
+  <h1>Relation de Chasles</h1>
+  <p class="lede">Aller de A à B puis de B à C, c'est au final aller directement de A à C. Sur les vecteurs, ce « détour » se traduit par une addition simple, qui se lit aussi dans les coordonnées.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Quels que soient les points A, B et C du plan, le vecteur qui va de A à B, suivi de celui qui va de B à C, donne exactement le vecteur qui va de A à C :</p>
+  <div class="formula"><span class="c1"><b>le vecteur AB</b></span> + <span class="c2"><b>le vecteur BC</b></span> = <span class="c3"><b>le vecteur AC</b></span></div>
+  <p>Dans un repère, le vecteur AB a pour coordonnées (x<sub>B</sub> − x<sub>A</sub> ; y<sub>B</sub> − y<sub>A</sub>) si A(x<sub>A</sub> ; y<sub>A</sub>) et B(x<sub>B</sub> ; y<sub>B</sub>) : on fait « arrivée − départ ». Les abscisses s'additionnent entre elles, les ordonnées aussi : (x<sub>B</sub> − x<sub>A</sub>) + (x<sub>C</sub> − x<sub>B</sub>) = x<sub>C</sub> − x<sub>A</sub>.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Trois points A, B, C : les flèches AB et BC mises bout à bout dessinent la flèche AC">
+      <defs>
+        <marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff7a59"/></marker>
+        <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1c5"/></marker>
+        <marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffd166"/></marker>
+        <marker id="d1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff7a59"/></marker>
+        <marker id="d2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1c5"/></marker>
+      </defs>
+      <polygon points="110,220 300,260 520,110" fill="#9b8cff" fill-opacity=".07"/>
+      <g fill="none" stroke="#ff7a59" stroke-width="2.5" stroke-dasharray="6 6" stroke-opacity=".55">
+        <line x1="110" y1="220" x2="300" y2="220" marker-end="url(#d1)"/>
+        <line x1="300" y1="220" x2="300" y2="260" marker-end="url(#d1)"/>
+      </g>
+      <g fill="none" stroke="#4fd1c5" stroke-width="2.5" stroke-dasharray="6 6" stroke-opacity=".55">
+        <line x1="300" y1="260" x2="520" y2="260" marker-end="url(#d2)"/>
+        <line x1="520" y1="260" x2="520" y2="110" marker-end="url(#d2)"/>
+      </g>
+      <line x1="110" y1="220" x2="300" y2="260" stroke="#ff7a59" stroke-width="5" stroke-linecap="round" marker-end="url(#m1)"/>
+      <line x1="300" y1="260" x2="520" y2="110" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round" marker-end="url(#m2)"/>
+      <line x1="110" y1="220" x2="520" y2="110" stroke="#ffd166" stroke-width="5" stroke-linecap="round" marker-end="url(#m3)"/>
+      <g fill="#e8ecf6">
+        <circle cx="110" cy="220" r="6"/><circle cx="300" cy="260" r="6"/><circle cx="520" cy="110" r="6"/>
+      </g>
+      <g font-size="20" font-weight="700" font-style="italic" text-anchor="middle">
+        <text x="196" y="284" fill="#ff7a59">AB</text>
+        <text x="432" y="216" fill="#4fd1c5">BC</text>
+        <text x="303" y="130" fill="#ffd166">AC</text>
+        <text x="92" y="242" fill="#e8ecf6" text-anchor="end">A</text>
+        <text x="300" y="290" fill="#e8ecf6">B</text>
+        <text x="540" y="104" fill="#e8ecf6" text-anchor="start">C</text>
+      </g>
+    </svg>
+    <figcaption>Les flèches AB (orange) et BC (turquoise), mises bout à bout, dessinent la flèche AC (jaune) de A à C. En pointillés : les déplacements horizontal et vertical de chaque vecteur.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Un vecteur est un déplacement.</b> Le vecteur AB décrit le trajet de A à B : direction de la droite (AB), sens de A vers B, longueur AB. Deux vecteurs égaux ont même direction, même sens et même longueur, même dessinés ailleurs.</li>
+    <li><b>On met bout à bout.</b> Partant de A, le vecteur AB nous amène en B, puis le vecteur BC nous amène en C : au total, nous sommes allés de A à C.</li>
+    <li><b>Le trajet direct, c'est le vecteur AC.</b> Enchaîner AB puis BC fabrique donc exactement le vecteur AC : c'est la relation de Chasles.</li>
+    <li><b>En coordonnées, on additionne terme à terme.</b> (x<sub>B</sub> − x<sub>A</sub> ; y<sub>B</sub> − y<sub>A</sub>) + (x<sub>C</sub> − x<sub>B</sub> ; y<sub>C</sub> − y<sub>B</sub>) = (x<sub>C</sub> − x<sub>A</sub> ; y<sub>C</sub> − y<sub>A</sub>), qui sont bien les coordonnées du vecteur AC.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Avec A(2 ; 1), B(5 ; 5) et C(1 ; 8) : le vecteur AB vaut (5 − 2 ; 5 − 1) = (3 ; 4) et le vecteur BC vaut (1 − 5 ; 8 − 5) = (−4 ; 3). Leur somme vaut (3 − 4 ; 4 + 3) = (−1 ; 7). Or le vecteur AC vaut (1 − 2 ; 8 − 1) = (−1 ; 7) : c'est bien le même.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Le sens compte.</b> Le vecteur BA est l'opposé du vecteur AB (noté − le vecteur AB) : le vecteur AB + le vecteur BA = le <b>vecteur nul</b> (0 ; 0), on revient au point de départ.</div>
+  <div class="note pitfall"><b>Il faut que les vecteurs se suivent.</b> Le point d'arrivée du premier (B) doit être le point de départ du second : c'est ce « raccord » qui permet d'écrire le vecteur AC.</div>
+  <div class="note"><b>Si B est le milieu de [AC].</b> Alors le vecteur AB = le vecteur BC, et chacun vaut la moitié du vecteur AC : le vecteur AB = le vecteur BC = <span class="frac c3"><span>1</span><span>2</span></span> × le vecteur AC.</div>
+  <div class="note"><b>Pour réarranger une somme.</b> Quels que soient les points A, B, C et D : le vecteur AB + le vecteur CD = le vecteur AD + le vecteur CB (car le vecteur CB + le vecteur BD = le vecteur CD).</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Cette relation porte le nom du mathématicien français <b>Michel Chasles</b> (1793-1880), professeur à l'École polytechnique puis à la Sorbonne. Dans ses cours, il raisonnait sur des « segments orientés » et des déplacements, ancêtres des vecteurs : enchaîner deux déplacements revient à un seul. Le mot « vecteur » ne s'est imposé qu'au début du XX<sup>e</sup> siècle ; dans beaucoup de pays, on appelle ce résultat la « règle du triangle ».</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="produit-scalaire.html">Produit scalaire</a></li>
+    <li><a href="symetrie-centrale.html">Symétrie centrale</a></li>
+    <li><a href="thales.html">Théorème de Thalès</a></li>
+    <li><a href="agrandissement.html">Agrandissement et réduction</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/chasles.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Théorème de Pythagore</title>
+<link rel="stylesheet" href="../lib/vm.css">
+<style>
+  #vm-svg{touch-action:pan-y}
+  #vm-svg text.pg-ui{font-family:system-ui,sans-serif}
+  #vm-formula{gap:4px 20px}
+  .pg-theorem,.pg-example{white-space:nowrap}
+  .pg-theorem{font-size:1.13em}
+  .pg-example{font-size:.77em;color:#a5b1d0;font-variant-numeric:tabular-nums}
+  .pg-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;
+    margin:4px auto 8px;padding:8px 14px;width:max-content;max-width:calc(100% - 24px);
+    border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14px}
+  .pg-controls label{font-weight:650}
+  .pg-controls input{width:min(190px,48vw);height:30px;margin:0;accent-color:var(--accent);cursor:pointer;color-scheme:dark;touch-action:pan-y}
+  .pg-controls .pg-lengths{color:#c3cee7;font-variant-numeric:tabular-nums}
+  @media (max-width:620px){
+    .pg-controls{justify-content:space-between;width:auto;padding:8px 12px}
+    .pg-controls input{width:100%;order:3;min-height:44px}
+    #vm-stage:has(#vm-custom-controls:not([hidden])){padding-bottom:5px}
+  }
+</style>
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Une preuve par comparaison : deux rangements des mêmes pièces, sans morphing. */
+const MIN=28, MAX=72, SIDE=10, DEFAULT=60;  // longueur a en dixièmes, a + b = 10
+const BOARD=440, X=58, Y=91, U=324;         // les deux grands carrés ont la même échelle
+const E={};
+const compact=matchMedia('(max-width: 620px)');
+const format=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
+const pt=(x,y)=>[x,y];
+const points=vertices=>vertices.map(([x,y])=>`${x},${y}`).join(' ');
+
+function arrangements(a,b){
+  return {
+    first:{
+      pieces:[[[0,0],[a,0],[0,b]],[[1,0],[1,a],[a,0]],[[1,1],[b,1],[1,a]],[[0,1],[0,b],[b,1]]],
+      gaps:[{vertices:[[a,0],[1,a],[b,1],[0,b]],label:pt(.5,.5)}]
+    },
+    second:{
+      pieces:[[[a,a],[a,0],[1,a]],[[a,0],[1,0],[1,a]],[[0,1],[a,1],[0,a]],[[a,a],[a,1],[0,a]]],
+      gaps:[{vertices:[[0,0],[a,0],[a,a],[0,a]],label:pt(a/2,a/2)},
+            {vertices:[[a,a],[1,a],[1,1],[a,1]],label:pt((1+a)/2,(1+a)/2)}]
+    }
+  };
+}
+
+VM.run({
+  split:false,   // téléphone : abscisse où commence le panneau de droite
+  title:'Théorème de Pythagore', level:'4e',
+  formula:`<span class="pg-theorem"><b style="color:var(--c1)">a²</b> + <b style="color:var(--c2)">b²</b> = <b style="color:var(--c3)">c²</b></span><span id="pg-example" class="pg-example"></span>`,
+  controls:`<div class="pg-controls"><label for="pg-side">Longueur du côté a</label>
+    <input id="pg-side" type="range" min="${MIN/10}" max="${MAX/10}" step="0.1" value="${DEFAULT/10}" aria-describedby="pg-lengths">
+    <span id="pg-lengths" class="pg-lengths"></span></div>`,
+  base:{squares:0,copies:0,proof:0,highlight:0,second:0,compare:0,formula:0,interactive:0,size:DEFAULT},
+  steps:[
+    {caption:'Repère l’hypoténuse, en face de l’angle droit.',state:{},dur:5200},
+    {caption:'Un carré sur chaque côté : leurs aires sont a², b² et c².',state:{squares:1},dur:5600},
+    {caption:'Mettons les carrés de côté et faisons quatre copies du triangle.',state:{copies:1},dur:6200},
+    {caption:'Une copie par coin : chaque bord du grand carré mesure a + b.',state:{proof:1},dur:6500},
+    {caption:'Les quatre hypoténuses bordent un carré d’aire c².',state:{highlight:1},dur:5500},
+    {caption:'Avec les mêmes pièces, un autre rangement laisse deux carrés.',state:{second:1},dur:6200},
+    {caption:'Même grand carré, mêmes triangles : même aire libre.',state:{compare:1,formula:1},dur:6200},
+    {caption:'À toi : change un côté et compare les deux aires libres.',state:{interactive:1},hold:true}
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const text=(g,x,y,content,{fill=col.ink,size=20,anchor='middle',ui=false,weight=650}={})=>{
+      const item=el(g,'text',{x,y,fill,'font-size':size,'font-weight':weight,'text-anchor':anchor,
+        'dominant-baseline':'central',...(ui?{class:'pg-ui'}:{})});
+      item.textContent=content; return item;
+    };
+    const shape=(g,color,fillOpacity=.22)=>el(g,'polygon',{fill:color,'fill-opacity':fillOpacity,stroke:color,
+      'stroke-width':2.4,'stroke-linejoin':'round',class:'nss'});
+    const board=(parent,num,title,areas)=>{
+      const g=el(parent,'g');
+      el(g,'rect',{x:0,y:0,width:BOARD,height:434,rx:22,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+      el(g,'rect',{x:24,y:19,width:38,height:27,rx:8,fill:col.acc,'fill-opacity':.14});
+      text(g,43,33,num,{fill:'#c8bfff',size:15,ui:true});
+      text(g,74,33,title,{size:21,anchor:'start',ui:true});
+      const lengthColors=[col.c1,col.c2];
+      const measures=lengthColors.map((color,i)=>({
+        line:el(g,'line',{y1:Y-8,y2:Y-8,stroke:color,'stroke-width':2,'stroke-opacity':.78}),
+        label:text(g,0,Y-21,i?'b':'a',{fill:color,size:18})
+      }));
+      el(g,'rect',{x:X,y:Y,width:U,height:U,fill:col.bg,stroke:'#6f7fa3','stroke-width':1.4});
+      const pieces=Array.from({length:4},()=>el(g,'polygon',{fill:'#273553',stroke:'#697a9f','stroke-width':1.5,'stroke-linejoin':'round'}));
+      const guides=num==='01'?pieces.map((_,i)=>{
+        const lines=[col.c1,col.c2,col.c3].map(color=>el(g,'line',{stroke:color,'stroke-width':2.8,'stroke-linecap':'round'}));
+        const label=text(g,0,0,String(i+1),{fill:'#dce4f9',size:19,ui:true});
+        return {lines,label};
+      }):[];
+      const gaps=areas.map(([name,color])=>({poly:shape(g,color),label:text(g,0,0,name,{fill:color,size:34,weight:750})}));
+      return {g,pieces,guides,gaps,measures};
+    };
+    E.intro=layer('triangle');
+    E.introDiagram=el(E.intro,'g');
+    E.introSquares=[col.c1,col.c2,col.c3].map(color=>shape(E.introDiagram,color,.23));
+    E.introTriangle=el(E.introDiagram,'polygon',{fill:'#26334f',stroke:'#bfcbe7','stroke-width':2.5,'stroke-linejoin':'round',class:'nss'});
+    E.sides=[col.c1,col.c2,col.c3].map(color=>el(E.introDiagram,'line',{stroke:color,'stroke-width':3.5,'stroke-linecap':'round',class:'nss'}));
+    E.rightAngle=el(E.introDiagram,'path',{d:'M.075 0 V-.075 H0',fill:'none',stroke:'#d7dff4','stroke-width':2,class:'nss'});
+    E.sideLabels=['a','b','c'].map((name,i)=>text(E.introDiagram,0,0,name,{fill:[col.c1,col.c2,col.c3][i],size:.113}));
+    E.squareLabels=['a²','b²','c²'].map((name,i)=>text(E.introDiagram,0,0,name,{fill:[col.c1,col.c2,col.c3][i],size:.13,weight:750}));
+    E.copies=layer('copies');
+    E.copyCards=Array.from({length:4},(_,i)=>{
+      const g=el(E.copies,'g');
+      el(g,'rect',{x:0,y:0,width:196,height:187,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+      text(g,98,28,`Copie ${i+1}`,{fill:'#dce4f9',size:19,ui:true});
+      const triangle=el(g,'polygon',{fill:'#273553'});
+      const sides=[col.c1,col.c2,col.c3].map(color=>el(g,'line',{stroke:color,'stroke-width':2.8,'stroke-linecap':'round'}));
+      const angle=el(g,'path',{fill:'none',stroke:'#d7dff4','stroke-width':1.6});
+      return {g,triangle,sides,angle};
+    });
+    const proof=layer('comparaison');
+    E.first=board(proof,'01','Premier rangement',[['c²',col.c3]]);
+    E.second=board(proof,'02','Autre rangement',[['a²',col.c1],['b²',col.c2]]);
+    E.equal=text(proof,500,239,'=',{fill:'#a5b1d0',size:31});
+    E.controls=document.getElementById('vm-custom-controls');
+    E.slider=document.getElementById('pg-side');
+    E.lengths=document.getElementById('pg-lengths');
+    E.example=document.getElementById('pg-example');
+    E.slider.addEventListener('input',()=>{
+      c.stop('size');
+      c.state.size=Math.round(E.slider.valueAsNumber*10);
+    });
+  },
+  render(c,s){
+    const {set,clamp,lerp}=c;
+    const size=clamp(Math.round(s.size),MIN,MAX), other=SIDE*10-size;
+    const a=size/(SIDE*10), b=1-a;
+    const isThumb=document.documentElement.classList.contains('thumb');
+    const mobile=compact.matches&&!isThumb;
+    const stacked=mobile&&s.second>.001;
+    const box=mobile?`0 0 460 ${stacked?918:465}`:'0 0 1000 474';
+    if(box!==E.box){set(c.svg,{viewBox:box}); E.box=box;}
+
+    const triangle=[[0,0],[a,0],[0,-b]];
+    const squareA=[[0,0],[a,0],[a,a],[0,a]], squareB=[[0,0],[0,-b],[-b,-b],[-b,0]];
+    const squareC=[[0,-b],[a,0],[a+b,-a],[b,-a-b]];
+    const sc=lerp(470,218,s.squares);
+    const cx=a/2, cy=lerp(-b/2,(a-1)/2,s.squares);
+    set(E.intro,{opacity:clamp(1-2*Math.max(s.copies,s.proof),0,1)});
+    set(E.introDiagram,{transform:`translate(${(mobile?230:500)-sc*cx} ${237-sc*cy}) scale(${sc})`});
+    set(E.introTriangle,{points:points(triangle)});
+    [squareA,squareB,squareC].forEach((sq,i)=>set(E.introSquares[i],{points:points(sq),opacity:s.squares}));
+    [[triangle[0],triangle[1]],[triangle[0],triangle[2]],[triangle[1],triangle[2]]].forEach(([[x1,y1],[x2,y2]],i)=>{
+      set(E.sides[i],{x1,y1,x2,y2});
+    });
+    [[a/2,.055],[-.062,-b/2],[a/2+.065*b,-b/2-.065*a]].forEach(([x,y],i)=>set(E.sideLabels[i],{x,y,opacity:1-s.squares}));
+    [[a/2,a/2],[-b/2,-b/2],[.5,-.5]].forEach(([x,y],i)=>set(E.squareLabels[i],{x,y,opacity:s.squares}));
+
+    // Les copies ont les mêmes proportions, les mêmes couleurs et le même numéro qu'au coin du carré.
+    set(E.copies,{opacity:clamp(2*s.copies-1,0,1)*clamp(1-2*s.proof,0,1)});
+    E.copyCards.forEach((card,i)=>{
+      const x=mobile?22+(i%2)*220:72+i*220;
+      const y=mobile?34+Math.floor(i/2)*210:142;
+      set(card.g,{transform:`translate(${x} ${y})`});
+      const u=U*.49, ox=98-a*u/2, oy=110+b*u/2;
+      const vertices=triangle.map(([x0,y0])=>pt(ox+x0*u,oy+y0*u));
+      set(card.triangle,{points:points(vertices)});
+      [[0,1],[0,2],[1,2]].forEach(([left,right],j)=>{
+        const [[x1,y1],[x2,y2]]=[vertices[left],vertices[right]];
+        set(card.sides[j],{x1,y1,x2,y2});
+      });
+      set(card.angle,{d:`M${ox+10} ${oy} v-10 h-10`});
+    });
+
+    const {first,second}=arrangements(a,b);
+    const toBoard=shape=>shape.map(([x,y])=>pt(X+x*U,Y+y*U));
+    const draw=(card,shape,show,colored)=>{
+      set(card.g,{opacity:show});
+      card.pieces.forEach((piece,i)=>{
+        const vertices=toBoard(shape.pieces[i]);
+        set(piece,{points:points(vertices)});
+        if(!card.guides[i])return;
+        const {lines,label}=card.guides[i], opacity=1-s.highlight;
+        [[0,1],[0,2],[1,2]].forEach(([left,right],j)=>{
+          const [[x1,y1],[x2,y2]]=[vertices[left],vertices[right]];
+          set(lines[j],{x1,y1,x2,y2,opacity:.85*opacity});
+        });
+        set(label,{x:vertices.reduce((sum,p)=>sum+p[0],0)/3,y:vertices.reduce((sum,p)=>sum+p[1],0)/3,opacity});
+      });
+      card.gaps.forEach((gap,i)=>{
+        const {vertices,label:[x,y]}=shape.gaps[i];
+        set(gap.poly,{points:points(toBoard(vertices)),opacity:colored,'fill-opacity':lerp(.24,.38,s.compare)});
+        set(gap.label,{x:X+x*U,y:Y+y*U,opacity:colored});
+      });
+      [[0,a],[a,1]].forEach(([left,right],i)=>{
+        set(card.measures[i].line,{x1:X+left*U,x2:X+right*U});
+        set(card.measures[i].label,{x:X+(left+right)*U/2});
+      });
+    };
+    const showProof=clamp(2*s.proof-1,0,1);
+    if(mobile){
+      set(E.first.g,{transform:'translate(10 14)'});
+      set(E.second.g,{transform:'translate(10 470)'});
+    } else {
+      const start=lerp(280,32,s.second);
+      set(E.first.g,{transform:`translate(${start} 20)`});
+      set(E.second.g,{transform:`translate(${start+496} 20)`});
+    }
+    draw(E.first,first,showProof,s.highlight);
+    draw(E.second,second,showProof*s.second,1);
+    set(E.equal,{opacity:mobile?0:showProof*s.compare});
+
+    const live=s.interactive>.5;
+    if(E.controls.hidden===live) E.controls.hidden=!live;
+    if(E.lastSize!==size){
+      E.lastSize=size;
+      const fmt=format.format, aLabel=fmt(size/10), bLabel=fmt(other/10);
+      const a2=size*size, b2=other*other;
+      E.example.textContent=`${fmt(a2/100)} + ${fmt(b2/100)} = ${fmt((a2+b2)/100)}`;
+      E.slider.value=String(size/10);
+      E.slider.setAttribute('aria-valuetext',`${aLabel} unités`);
+      E.lengths.textContent=`a = ${aLabel} · b = ${bLabel} · a + b = ${SIDE}`;
+    }
+  }
+});
+</script>
+</body>
+</html>

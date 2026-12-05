@@ -1,0 +1,157 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Chaîne énergétique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Chaîne énergétique pile → fil → lampe (5e).
+   E0 = 100 J chimiques ; le fil cède 10 J de chaleur (effet Joule) et transporte 90 J électriques ;
+   la lampe convertit E_lum = p × 90 J en lumière, p = part utile ∈ [0,10 ; 0,60].
+   Toute perte est de la chaleur dissipée : E_chaleur = 100 − E_lum, donc E_utile + E_perdue = 100 J. */
+const E0=100, EEL=90, EFIL=10;          // énergies fixes (J)
+const TRACK={x0:700,x1:940,y:438};       // curseur « part utile » (x 700–940)
+const P_MIN=0.10, P_MAX=0.60;            // bornes de la part utile
+const SCALE=1.8;                         // px par joule dans les barres (100 J = 180 px)
+
+VM.run({
+  title:'Chaîne énergétique', level:'5e',
+  base:{chem:0, elec:0, lum:0, heat:0, bilan:0, p:0.35, formula:0, handles:0},
+  hint:'✋ glisse le curseur « part utile »',
+  formula:'<span><span style="color:var(--c2)">E<sub>reçue</sub></span> <span class="eq">=</span> <span style="color:var(--c3)">E<sub>utile</sub></span> <span class="eq">+</span> <span style="color:var(--c1)">E<sub>perdue</sub></span></span> <span class="eq">:</span> <span id="vm-live" class="mono"></span>',
+  steps:[
+    {caption:'La pile stocke 100 J chimiques.', state:{chem:1}, dur:4200},
+    {caption:'90 J électriques, 10 J de chaleur.', state:{elec:1, heat:1}, tween:2400, dur:4600},
+    {caption:'La lampe émet lumière et chaleur.', state:{lum:1}, tween:2600, dur:4800},
+    {caption:'Bilan : reçue = utile + perdue.', state:{bilan:1}, dur:4600},
+    {caption:'L’énergie ne disparaît jamais.', state:{formula:1}, dur:5200},
+    {caption:'À toi : règle la part utile.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('fig'), P=c.layer('panel');
+    c.el(L,'text',{x:48,y:66,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    // ---------- pile (chimique, c2) : corps + borne « + », insérée dans le fil de retour ----------
+    this.gPile=c.el(L,'g',{});
+    c.el(this.gPile,'rect',{x:100,y:434,width:70,height:32,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.pileFill=c.el(this.gPile,'rect',{x:106,y:440,width:0,height:20,rx:4,fill:c.col.c2,opacity:.55});
+    c.el(this.gPile,'rect',{x:170,y:442,width:10,height:16,rx:2,fill:c.col.line});   // borne +
+    c.el(this.gPile,'text',{x:88,y:458,'text-anchor':'end',fill:c.col.ink,'font-size':20,'font-weight':700}).textContent='−';
+    c.el(this.gPile,'text',{x:175,y:486,'text-anchor':'middle',fill:c.col.ink,'font-size':20,'font-weight':700}).textContent='+';
+    c.el(this.gPile,'text',{x:135,y:426,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='pile';
+    this.pileVal=c.el(this.gPile,'text',{x:135,y:400,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c2});
+    // ---------- boucle aller et retour jusqu’à la lampe ----------
+    this.gWires=c.el(L,'g',{});
+    c.el(this.gWires,'path',{d:'M100 450 H94 V210 H520 V284',fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round'});
+    c.el(this.gWires,'path',{d:'M520 376 V450 H180',fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.flowA=c.arrow(this.gWires,c.col.c4,5);
+    this.flowB=c.arrow(this.gWires,c.col.c4,5);
+    this.flowC=c.arrow(this.gWires,c.col.c4,5);
+    // ---------- fil (électrique, c4) + fuite de chaleur ----------
+    this.gFil=c.el(L,'g',{});
+    c.el(this.gFil,'text',{x:230,y:194,'text-anchor':'middle',fill:c.col.muted,'font-size':18}).textContent='fil';
+    c.el(this.gFil,'text',{x:445,y:194,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c4}).textContent='90 J';
+    this.heatFil=c.arrow(L,c.col.c1,4);
+    this.gHeatFil=c.el(L,'g',{});
+    c.el(this.gHeatFil,'text',{x:356,y:168,'text-anchor':'start',fill:c.col.c1,'font-size':16}).textContent='chaleur';
+    c.el(this.gHeatFil,'text',{x:356,y:190,'text-anchor':'start','font-size':18,'font-weight':700,fill:c.col.c1}).textContent='10 J';
+    // ---------- lampe (lumineuse c3 + thermique c1) ----------
+    this.gLamp=c.el(L,'g',{});
+    c.el(this.gLamp,'circle',{cx:520,cy:330,r:46,fill:c.col.panel,stroke:c.col.line,'stroke-width':4});
+    this.filament=c.el(L,'path',{d:'M500 350 Q520 304 540 350',fill:'none',stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});
+    this.rayAB=[[{x:558,y:306},{x:628,y:278}],[{x:566,y:330},{x:636,y:330}],[{x:558,y:354},{x:628,y:382}]];
+    this.rays=this.rayAB.map(()=>c.arrow(L,c.col.c3,4.5));
+    this.gLum=c.el(L,'g',{});
+    c.el(this.gLum,'text',{x:634,y:262,'text-anchor':'end','font-size':18,'font-weight':700,fill:c.col.c3}).textContent='lumière';
+    this.lampVal=c.el(this.gLum,'text',{x:634,y:408,'text-anchor':'end','font-size':20,'font-weight':700,fill:c.col.c3});
+    this.heatLamp=c.arrow(L,c.col.c1,4);
+    this.gHeatLamp=c.el(L,'g',{});
+    c.el(this.gHeatLamp,'text',{x:440,y:310,'text-anchor':'middle',fill:c.col.c1,'font-size':16}).textContent='chaleur';
+    this.heatLampVal=c.el(this.gHeatLamp,'text',{x:440,y:358,'text-anchor':'middle','font-size':18,'font-weight':700,fill:c.col.c1});
+    // ---------- panneau droit : quatre barres d’énergie ----------
+    c.el(P,'rect',{x:680,y:40,width:280,height:468,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:820,y:68,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='énergies en jeu';
+    const rows=[
+      {col:c.col.c2,label:'chimique (pile)',y:108},
+      {col:c.col.c4,label:'électrique (fil)',y:170},
+      {col:c.col.c3,label:'lumineuse (lampe)',y:232},
+      {col:c.col.c1,label:'thermique (chaleur)',y:294},
+    ];
+    this.bars=rows.map(r=>{
+      const g=c.el(P,'g',{});
+      c.el(g,'text',{x:700,y:r.y-12,fill:r.col,'font-size':16}).textContent=r.label;
+      c.el(g,'rect',{x:700,y:r.y,width:180,height:20,rx:4,fill:c.col.bg,stroke:c.col.line,'stroke-width':1.5});
+      const f=c.el(g,'rect',{x:700,y:r.y,width:0,height:20,rx:4,fill:r.col,opacity:.85});
+      const v=c.el(g,'text',{x:940,y:r.y+16,'text-anchor':'end','font-size':18,'font-weight':700,fill:r.col});
+      return {g,f,v};
+    });
+    // ---------- bilan ----------
+    this.gBilan=c.el(P,'g',{});
+    c.el(this.gBilan,'line',{x1:700,y1:334,x2:940,y2:334,stroke:c.col.line,'stroke-width':1.5});
+    c.el(this.gBilan,'text',{x:820,y:358,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='reçue = utile + perdue';
+    this.bilanVal=c.el(this.gBilan,'text',{x:820,y:384,'text-anchor':'middle','font-size':18,'font-weight':700,fill:c.col.ink});
+    // ---------- curseur « part utile » ----------
+    this.gCur=c.el(P,'g',{});
+    c.el(this.gCur,'text',{x:820,y:414,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='part utile';
+    c.el(this.gCur,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x1,y2:TRACK.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.gCur,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x0,y2:TRACK.y,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    this.hFat=c.el(this.gCur,'circle',{cx:TRACK.x0,cy:TRACK.y,r:22,fill:'#000','fill-opacity':0});
+    this.hDot=c.el(this.gCur,'circle',{cx:TRACK.x0,cy:TRACK.y,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.gCur,'text',{x:TRACK.x0,y:468,'text-anchor':'start',fill:c.col.muted,'font-size':16}).textContent='10 %';
+    c.el(this.gCur,'text',{x:TRACK.x1,y:468,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent='60 %';
+    this.pVal=c.el(this.gCur,'text',{x:820,y:494,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c3});
+    const onMove=p=>{ c.stop('p'); c.state.p=P_MIN+c.clamp((p.x-TRACK.x0)/(TRACK.x1-TRACK.x0),0,1)*(P_MAX-P_MIN); };
+    c.drag(this.hDot,onMove); c.drag(this.hFat,onMove);
+    this.live=c.formula.querySelector('#vm-live');
+  },
+  render(c,s,t){
+    const full=s.elec>.99&&s.lum>.99;                  // chaîne complète
+    const Elum=s.p*EEL*s.lum;                          // énergie lumineuse (J)
+    const dLum=Math.round(Elum);
+    const dHeat=full?E0-dLum:Math.round(EFIL*s.heat+(EEL-s.p*EEL)*s.lum);   // affiché : dLum + dHeat = 100 J
+    const dHeatLamp=full?dHeat-EFIL:Math.round((EEL-s.p*EEL)*s.lum);         // lampe seule : dLum + dHeatLamp = 90 J
+    const J=x=>VM.fmt(x,0)+' J';
+    // pile
+    c.set(this.gPile,{opacity:s.chem});
+    c.set(this.pileFill,{width:(58*s.chem).toFixed(1)});
+    this.pileVal.textContent=J(E0);
+    // boucle : flèches de courant, position = fonction pure de t
+    c.set(this.gWires,{opacity:s.elec});
+    // sens du courant : il sort de la borne + (à droite de la pile), va vers la droite sur la branche du bas, monte vers la lampe, revient vers la gauche sur la branche du haut
+    const u=474-(t*110)%334, v=226+(t*110)%248, w=446-(t*90)%32;
+    this.flowA.set({x:u,y:210},{x:u-46,y:210},s.elec*(0.65+0.35*Math.sin(t*5)));
+    this.flowB.set({x:v,y:450},{x:v+46,y:450},s.elec*(0.65+0.35*Math.sin(t*5+1.5)));
+    this.flowC.set({x:520,y:w},{x:520,y:w-34},s.elec*(0.65+0.35*Math.sin(t*5+3)));
+    c.set(this.gFil,{opacity:s.elec});
+    this.heatFil.set({x:340,y:210},{x:340,y:148},s.heat*(0.7+0.3*Math.sin(t*3.4)));
+    c.set(this.gHeatFil,{opacity:s.heat});
+    // lampe
+    c.set(this.gLamp,{opacity:s.elec});
+    c.set(this.filament,{opacity:s.lum*(0.7+0.3*Math.sin(t*6))});
+    const k=c.ease(s.lum);
+    this.rays.forEach((r,i)=>{ const a=this.rayAB[i][0], b=this.rayAB[i][1];
+      r.set(a,{x:c.lerp(a.x,b.x,k),y:c.lerp(a.y,b.y,k)},s.lum); });
+    c.set(this.gLum,{opacity:s.lum});
+    this.lampVal.textContent=J(dLum);
+    this.heatLamp.set({x:474,y:330},{x:422,y:330},s.lum*(0.7+0.3*Math.sin(t*3.8+2)));
+    c.set(this.gHeatLamp,{opacity:s.lum});
+    this.heatLampVal.textContent=J(dHeatLamp);
+    // quatre barres (lumineuse + thermique = 100 J à chaîne complète)
+    const vals=[E0*s.chem, EEL*s.elec, Elum, EFIL*s.heat+(EEL-s.p*EEL)*s.lum];
+    const apps=[s.chem, s.elec, s.lum, Math.max(s.heat,s.lum)];
+    this.bars.forEach((b,i)=>{ c.set(b.g,{opacity:apps[i]}); c.set(b.f,{width:(vals[i]*SCALE).toFixed(1)}); });
+    this.bars[0].v.textContent=J(E0);
+    this.bars[1].v.textContent=J(EEL);
+    this.bars[2].v.textContent=J(dLum);
+    this.bars[3].v.textContent=J(dHeat);
+    // bilan
+    c.set(this.gBilan,{opacity:s.bilan});
+    this.bilanVal.textContent=J(E0)+' = '+J(dLum)+' + '+J(dHeat);
+    // curseur « part utile »
+    c.set(this.gCur,{opacity:s.handles});
+    const hx=TRACK.x0+(s.p-P_MIN)/(P_MAX-P_MIN)*(TRACK.x1-TRACK.x0);
+    c.set(this.hDot,{cx:hx.toFixed(1)}); c.set(this.hFat,{cx:hx.toFixed(1)}); c.set(this.prog,{x2:hx.toFixed(1)});
+    this.pVal.textContent=VM.fmt(s.p*100,0)+' %';
+    const pe=s.handles>.5?'auto':'none';
+    this.hDot.style.pointerEvents=pe; this.hFat.style.pointerEvents=pe;
+    // formule : valeurs en direct
+    this.live.textContent=J(E0)+' = '+J(dLum)+' + '+J(dHeat);
+  },
+});
+</script></body></html>

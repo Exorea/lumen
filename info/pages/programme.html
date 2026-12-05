@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Des machines à calculer au programme</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Des machines à calculer au programme — la Pascaline additionne seule ; la machine analytique
+   (moulin + magasin) exécute ce que la carte perforée dicte : changer de carte, c'est changer
+   de programme. Couleurs : roues c1, carte c2, instructions c3, retenue c4. */
+const WX=[330,250,170], WY=201, WR=42;          // roues de la Pascaline : unités, dizaines, centaines
+const AWX=[241,178,115], AWY=462;               // roues de résultat de la machine analytique
+const PSLOT={x:560,y:268};                      // carte engagée dans le lecteur
+const REST=[{x:470,y:460},{x:590,y:460}];       // cartes en attente (dernière étape)
+const P1L=['multiplier 12 par 3','additionner 4','noter le résultat'];
+const P2L=['additionner 205 et 98','multiplier par 2','noter le résultat'];
+// séquences exécutées : [début, fin, valeur de départ, valeur d'arrivée, ligne active, retenue, note]
+const P1=[{a:0,b:.12,v0:0,v1:12,l:0},{a:.12,b:.5,v0:12,v1:36,l:0},{a:.5,b:.72,v0:36,v1:40,l:1},{a:.72,b:1,v0:40,v1:40,l:2,n:1}];
+const P2=[{a:0,b:.15,v0:0,v1:205,l:0},{a:.15,b:.38,v0:205,v1:303,l:0,ch:[241,178]},{a:.38,b:.46,v0:303,v1:303,l:0,ch:[178,115]},{a:.46,b:.62,v0:303,v1:606,l:1},{a:.62,b:1,v0:606,v1:606,l:2,n:1}];
+function tl(g,p,ease){ const L=g[g.length-1];
+  if(p>=L.b) return {v:L.v1,l:L.l,n:L.n||0,ch:null};
+  for(const q of g){ if(p>=q.a&&p<q.b){ const u=(p-q.a)/(q.b-q.a);
+    return {v:q.v0+(q.v1-q.v0)*ease(u), l:q.l, n:q.n||0,
+      ch:q.ch?{x:q.ch[0]+(q.ch[1]-q.ch[0])*u, o:Math.min(u*5,(1-u)*5,1)}:null}; } }
+  return {v:g[0].v0,l:-1,n:0,ch:null}; }
+let engaged=0, dragCard=0, dropAt=-9, lastT=0, crankA=0, rHold=0, hInit=false;
+const posA={...REST[0]}, posB={...REST[1]};
+let W=[], AW=[], dots=[], armG=null, gearG=null, pulse=null, chipA=null, rbox=null,
+    pmicro=null, opTxt=null, refX=null, d1=null, d2=null, uA=null, uB=null,
+    pa=null, pp=null, aTop=[], aPlus=[], aRes=[], bul=[], lin=[], loop=null, lv=null;
+
+VM.run({
+  title:'Des machines à calculer au programme', level:'Niveau 3',
+  base:{add:0, refus:0, card:0, exec:0, swap:0, love:0, formula:0, handles:0},
+  hint:'✋ glisse une carte dans le lecteur',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'La Pascaline additionne 123 + 456.', state:{add:1}, tween:6000, dur:7200},
+    {caption:'Multiplication demandée : refus.', tag:'contre-exemple', state:{refus:1}, dur:4500},
+    {caption:"Une carte perforée s'engage.", state:{refus:0, card:1}, tween:2400, dur:5200},
+    {caption:'La carte dicte les instructions.', state:{exec:1, formula:1}, tween:7500, dur:8200},
+    {caption:'Autre carte, autre programme.', tag:'règle', state:{swap:1}, tween:6500, dur:7200},
+    {caption:'1843 : Lovelace publie le premier programme.', tag:'exemple', state:{love:1}, tween:1600, dur:6200},
+    {caption:'À toi : programme la machine.', state:{love:0, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    // ---- Pascaline (étapes 1-2, puis réduite en médaillon en haut à gauche) ----
+    const P=c.layer('pas');
+    c.el(P,'rect',{x:95,y:400,width:44,height:16,rx:4,fill:c.col.line});
+    c.el(P,'rect',{x:361,y:400,width:44,height:16,rx:4,fill:c.col.line});
+    c.el(P,'rect',{x:70,y:90,width:360,height:310,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(P,'rect',{x:96,y:140,width:308,height:122,rx:12,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    W=WX.map(cx=>{ const g=c.el(P,'g',{}), teeth=c.el(g,'g',{});
+      for(let k=0;k<12;k++){ const a=k*Math.PI/6;
+        c.el(teeth,'line',{x1:cx+WR*Math.cos(a),y1:WY+WR*Math.sin(a),x2:cx+(WR+7)*Math.cos(a),y2:WY+(WR+7)*Math.sin(a),stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'}); }
+      c.el(g,'circle',{cx,cy:WY,r:WR,fill:c.col.panel,stroke:c.col.c1,'stroke-width':5});
+      c.el(g,'circle',{cx,cy:WY,r:4,fill:c.col.c1});
+      return {teeth,cx,dig:null}; });
+    dots=[290,210].map(cx=>c.el(P,'circle',{cx,cy:136,r:6,fill:c.col.c4,opacity:0}));
+    armG=c.el(P,'g',{});
+    c.el(armG,'line',{x1:395,y1:330,x2:395,y2:302,stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(armG,'circle',{cx:395,cy:302,r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    c.el(P,'circle',{cx:395,cy:330,r:9,fill:c.col.c1});
+    pmicro=c.el(P,'g',{});
+    c.el(pmicro,'text',{x:250,y:122,'font-size':17,'text-anchor':'middle',fill:c.col.muted,'letter-spacing':'3'}).textContent='PASCALINE';
+    W.forEach(w=>{ w.dig=c.el(pmicro,'text',{x:w.cx,y:WY+13,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.ink}); });
+    ['unités','dizaines','centaines'].forEach((s2,i)=>c.el(pmicro,'text',{x:WX[i],y:288,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=s2);
+    // opération écrite sous la machine (étapes 1-2)
+    const O=c.layer('op');
+    opTxt=c.el(O,'text',{x:250,y:458,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    refX=c.el(O,'g',{opacity:0});
+    c.el(refX,'line',{x1:160,y1:436,x2:340,y2:480,stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(refX,'line',{x1:340,y1:436,x2:160,y2:480,stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    // ---- Machine analytique (Babbage) : moulin, magasin, roues de résultat, lecteur ----
+    const A=c.layer('ae');
+    c.el(A,'rect',{x:60,y:190,width:210,height:180,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    gearG=c.el(A,'g',{});
+    for(let k=0;k<12;k++){ const a=k*Math.PI/6;
+      c.el(gearG,'line',{x1:165+45*Math.cos(a),y1:258+45*Math.sin(a),x2:165+52*Math.cos(a),y2:258+52*Math.sin(a),stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'}); }
+    c.el(gearG,'circle',{cx:165,cy:258,r:45,fill:c.col.bg,stroke:c.col.c1,'stroke-width':5});
+    c.el(gearG,'circle',{cx:165,cy:258,r:6,fill:c.col.c1});
+    c.el(A,'text',{x:165,y:336,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.ink}).textContent='moulin';
+    c.el(A,'text',{x:165,y:358,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='(calcul)';
+    c.el(A,'line',{x1:272,y1:258,x2:298,y2:258,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
+    pulse=c.el(A,'circle',{cx:285,cy:258,r:5,fill:c.col.c3,opacity:0});
+    c.el(A,'rect',{x:300,y:190,width:150,height:180,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const rg=VM.rng(7);
+    [332,375,418].forEach(x=>{ for(let j=0;j<4;j++){ const cy=220+j*28;
+      c.el(A,'rect',{x:x-16,y:cy-11,width:32,height:22,rx:4,fill:c.col.bg,stroke:c.col.line,'stroke-width':1.5});
+      c.el(A,'text',{x,y:cy+6,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=Math.floor(rg()*10); }});
+    c.el(A,'text',{x:375,y:336,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.ink}).textContent='magasin';
+    c.el(A,'text',{x:375,y:358,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='(mémoire)';
+    rbox=c.el(A,'rect',{x:60,y:395,width:220,height:102,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    const ar=c.arrow(A,c.col.c1,3); ar.set({x:90,y:372},{x:90,y:393});
+    c.el(A,'text',{x:170,y:418,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='résultat';
+    AW=AWX.map(cx=>{ const g=c.el(A,'g',{}), teeth=c.el(g,'g',{});
+      for(let k=0;k<10;k++){ const a=k*Math.PI/5;
+        c.el(teeth,'line',{x1:cx+24*Math.cos(a),y1:AWY+24*Math.sin(a),x2:cx+29*Math.cos(a),y2:AWY+29*Math.sin(a),stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round'}); }
+      c.el(g,'circle',{cx,cy:AWY,r:24,fill:c.col.bg,stroke:c.col.c1,'stroke-width':4});
+      const dig=c.el(g,'text',{x:cx,y:AWY+9,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      return {teeth,dig}; });
+    chipA=c.el(A,'g',{opacity:0});
+    c.el(chipA,'circle',{cx:0,cy:0,r:13,fill:c.col.c4});
+    c.el(chipA,'text',{x:0,y:6,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}).textContent='+1';
+    c.el(A,'rect',{x:475,y:205,width:170,height:130,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(A,'rect',{x:488,y:268,width:144,height:12,rx:6,fill:c.col.bg,stroke:c.col.c2,'stroke-width':2});
+    c.el(A,'text',{x:560,y:358,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='lecteur de cartes';
+    const AF=c.layer('aeFront');
+    c.el(AF,'rect',{x:475,y:292,width:170,height:43,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    // ---- cartes perforées ----
+    const CD=c.layer('cards');
+    const makeCard=()=>{ const g=c.el(CD,'g',{opacity:0});
+      c.el(g,'rect',{x:-55,y:-38,width:110,height:76,rx:8,fill:c.col.c2});
+      c.el(g,'rect',{x:-48,y:-31,width:96,height:62,rx:5,fill:'none',stroke:c.col.bg,'stroke-width':1.5,opacity:.4});
+      const glows=[];
+      [-16,0,16].forEach(ry=>{ [0,1,2,3,4].forEach(cj=>{ const hx=-34+cj*17;
+        if(cj===0){ c.el(g,'circle',{cx:hx,cy:ry,r:5,fill:c.col.bg});
+          glows.push(c.el(g,'circle',{cx:hx,cy:ry,r:8,fill:'none',stroke:c.col.c3,'stroke-width':3,opacity:0})); }
+        else c.el(g,'circle',{cx:hx,cy:ry,r:3,fill:c.col.bg,opacity:.5}); });});
+      return {g,glows}; };
+    d1=makeCard(); d2=makeCard(); uA=makeCard(); uB=makeCard();
+    [uA,uB].forEach((u,i)=>{
+      c.drag(u.g, p=>{ const q={x:c.clamp(p.x,110,610)};
+        q.y=q.x<440?c.clamp(p.y,420,500):c.clamp(p.y,110,500);
+        const PP=i?posB:posA; PP.x=q.x; PP.y=q.y; dragCard=i+1; },
+        ()=>{ dragCard=i+1; },
+        ()=>{ const PP=i?posB:posA; dragCard=0;
+          if(PP.x>=460&&PP.x<=660&&PP.y>=190&&PP.y<=360){ engaged=i+1; dropAt=lastT; PP.x=PSLOT.x; PP.y=PSLOT.y; }
+          else if(engaged===i+1) engaged=0; });
+    });
+    // ---- panneau droit ----
+    const PN=c.layer('panel');
+    c.el(PN,'rect',{x:680,y:60,width:280,height:420,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    pa=c.el(PN,'g',{});
+    c.el(pa,'text',{x:702,y:104,'font-size':17,'letter-spacing':'3',fill:c.col.muted}).textContent='ADDITION';
+    const colX=[900,850,800], topD=['3','2','1'], plusD=['6','5','4'], resD=['9','7','5'];
+    aTop=colX.map((x,i)=>{ const e=c.el(pa,'text',{x,y:225,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}); e.textContent=topD[i]; return e; });
+    c.el(pa,'text',{x:742,y:290,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.ink}).textContent='+';
+    aPlus=colX.map((x,i)=>{ const e=c.el(pa,'text',{x,y:290,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.ink}); e.textContent=plusD[i]; return e; });
+    c.el(pa,'line',{x1:725,y1:318,x2:930,y2:318,stroke:c.col.line,'stroke-width':3});
+    aRes=colX.map((x,i)=>{ const e=c.el(pa,'text',{x,y:385,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.ink,opacity:0}); e.textContent=resD[i]; return e; });
+    pp=c.el(PN,'g',{opacity:0});
+    c.el(pp,'text',{x:702,y:104,'font-size':17,'letter-spacing':'3',fill:c.col.muted}).textContent='PROGRAMME';
+    [180,280,380].forEach(y=>{
+      bul.push(c.el(pp,'circle',{cx:712,cy:y-7,r:7,fill:'none',stroke:c.col.c3,'stroke-width':2.5,opacity:.45}));
+      lin.push(c.el(pp,'text',{x:732,y,'font-size':18,fill:c.col.c3,opacity:.45})); });
+    loop=c.el(pp,'g',{opacity:0});
+    c.el(loop,'path',{d:'M938 396 C 956 350 956 210 938 178',fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(loop,'path',{d:'M938 170 L930 186 L946 186 Z',fill:c.col.c3});
+    // ---- carte Lovelace (zone libre du bas, ne recouvre rien) ----
+    const LV=c.layer('love');
+    lv=c.el(LV,'g',{opacity:0});
+    c.el(lv,'rect',{x:-120,y:-48,width:240,height:96,rx:10,fill:c.col.c2});
+    c.el(lv,'rect',{x:-110,y:-39,width:220,height:78,rx:6,fill:'none',stroke:c.col.bg,'stroke-width':1.5,opacity:.4});
+    c.el(lv,'text',{x:0,y:-16,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}).textContent='Ada Lovelace';
+    c.el(lv,'text',{x:0,y:10,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}).textContent='1843';
+    c.el(lv,'text',{x:0,y:34,'font-size':16,'text-anchor':'middle',fill:c.col.bg}).textContent='premier programme publié';
+    // médaillon Pascal (hors du groupe réduit)
+    c.el(c.layer('paslab'),'text',{x:115,y:180,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='Pascal, 1642';
+  },
+  render(c,s,t){
+    lastT=t;
+    const sh=c.ease(c.clamp(s.card,0,1));
+    // dernière étape : une carte est déjà engagée, son programme affiché, la machine rejoue
+    if(s.handles>0.5){
+      if(!hInit){ hInit=true; engaged=1; dragCard=0; dropAt=t-2.8; rHold=0;
+        posA.x=PSLOT.x; posA.y=PSLOT.y; posB.x=REST[1].x; posB.y=REST[1].y; }
+    } else { engaged=0; dragCard=0; hInit=false; }
+    let r=(engaged&&s.handles>0.5)?(t-dropAt)/7:0;
+    if(engaged&&s.handles>0.5&&dragCard!==engaged&&t-dropAt>8.5){ dropAt=t; r=0; }  // la machine rejoue la série
+    r=c.clamp(r,0,1);
+    if(dragCard&&engaged===dragCard) r=rHold; else rHold=r;
+    const T1=tl(P1,s.exec,c.ease), T2=tl(P2,s.swap,c.ease);
+    let T=null;
+    if(s.handles>0.5&&engaged) T=tl(engaged===1?P1:P2,r,c.ease);
+    else if(s.swap>0.01) T=T2;
+    else if(s.exec>0.01) T=T1;
+    // ---- Pascaline ----
+    let vp, wheelAct=-1;
+    if(s.card>0.01) vp=579;
+    else if(s.refus>0.01) vp=123;
+    else { const q=s.add;
+      if(q<1/3){ vp=123+6*c.ease(q*3); wheelAct=0; }
+      else if(q<2/3){ vp=129+50*c.ease((q-1/3)*3); wheelAct=1; }
+      else { vp=179+400*c.ease((q-2/3)*3); wheelAct=2; } }
+    const vpr=Math.round(c.clamp(vp,0,999));
+    const rots=[(vp%10)*36,((vp/10)%10)*36,(vp/100)*36];
+    const dgp=[vpr%10,Math.floor(vpr/10)%10,Math.floor(vpr/100)%10];
+    W.forEach((w,i)=>{ c.set(w.teeth,{transform:`rotate(${rots[i]} ${WX[i]} ${WY})`});
+      w.dig.textContent=dgp[i];
+      c.set(w.dig,{fill:wheelAct===i?c.col.c3:c.col.ink}); });
+    const bump=(p,cc)=>c.clamp(1-Math.abs(p-cc)*6,0,1);
+    c.set(dots[0],{opacity:bump(s.add,1/3)});
+    c.set(dots[1],{opacity:bump(s.add,2/3)});
+    if(s.add>0.01&&s.add<0.99&&s.card<0.01) crankA=t*300;
+    c.set(armG,{transform:`rotate(${crankA} 395 330)`});
+    opTxt.textContent=s.refus>0.5?'123 × 456':'123 + 456';
+    c.set(opTxt,{opacity:c.clamp(s.add*3,0,1)*(1-c.clamp(s.card*2,0,1))});
+    c.set(refX,{opacity:s.refus*(1-c.clamp(s.card*2,0,1))});
+    const k=1-0.66*sh;
+    c.set(c.layer('pas'),{transform:`translate(${30*sh} ${24.7*sh}) scale(${k})`});
+    c.set(pmicro,{opacity:1-sh});
+    c.set(c.layer('paslab'),{opacity:sh});
+    // ---- machine analytique ----
+    const aeo=c.clamp(s.card*1.5,0,1), rise=24*(1-sh);
+    c.set(c.layer('ae'),{opacity:aeo,transform:`translate(0 ${rise})`});
+    c.set(c.layer('aeFront'),{opacity:aeo,transform:`translate(0 ${rise})`});
+    const vAE=T?T.v:0;
+    const vrA=Math.round(c.clamp(vAE,0,999));
+    const dgA=[vrA%10,Math.floor(vrA/10)%10,Math.floor(vrA/100)%10];
+    AW.forEach((w,i)=>{ c.set(w.teeth,{transform:`rotate(${vAE*4} ${AWX[i]} ${AWY})`});
+      w.dig.textContent=dgA[i]; });
+    c.set(gearG,{transform:`rotate(${vAE*4} 165 258)`});
+    if(T&&T.ch) c.set(chipA,{opacity:T.ch.o,transform:`translate(${T.ch.x} 383)`});
+    else c.set(chipA,{opacity:0});
+    const busy=!!(T&&!T.n&&(s.exec>0.01||s.swap>0.2||(s.handles>0.5&&r>0.01)));
+    c.set(pulse,{opacity:busy?0.9:0,cx:busy?VM.tri(t*1.4,274,296):285});
+    c.set(rbox,{stroke:(T&&T.n)?c.col.c3:c.col.line,'stroke-width':(T&&T.n)?4:2.5});
+    // ---- cartes ----
+    const e1=c.ease(c.clamp(s.card/0.7,0,1));
+    const o1=c.clamp(s.card*2,0,1)*(1-c.clamp(s.swap*4,0,1))*(1-s.handles);
+    c.set(d1.g,{opacity:o1,transform:`translate(${PSLOT.x} ${PSLOT.y-130*(1-e1)})`});
+    d1.glows.forEach((gl,j)=>c.set(gl,{opacity:(s.exec>0.01&&T1.l===j)?0.9:0}));
+    const si=c.clamp((s.swap-0.06)/0.18,0,1), e2=c.ease(si);
+    const o2=c.clamp((s.swap-0.06)*5,0,1)*(1-s.handles);
+    c.set(d2.g,{opacity:o2,transform:`translate(${PSLOT.x} ${PSLOT.y-130*(1-e2)})`});
+    d2.glows.forEach((gl,j)=>c.set(gl,{opacity:(s.swap>0.2&&T2.l===j)?0.9:0}));
+    [[uA,posA,1],[uB,posB,2]].forEach(([u,PP,idx])=>{
+      if(dragCard!==idx&&engaged!==idx){ PP.x+=(REST[idx-1].x-PP.x)*0.2; PP.y+=(REST[idx-1].y-PP.y)*0.2; }
+      let x=PP.x, y=PP.y;
+      if(engaged===idx&&dragCard!==idx){ const ei=c.ease(c.clamp(r/0.15,0,1)); x=PSLOT.x; y=PSLOT.y-130*(1-ei); }
+      c.set(u.g,{opacity:s.handles,transform:`translate(${x} ${y})`});
+      const al=(engaged===idx&&T&&r>0.01)?T.l:-1;
+      u.glows.forEach((gl,j)=>c.set(gl,{opacity:al===j?0.9:0}));
+    });
+    // ---- panneau ----
+    c.set(pa,{opacity:c.clamp(1-s.card*1.6,0,1)});
+    c.set(pp,{opacity:c.clamp(s.card*1.6,0,1)});
+    const p=s.add, colAct=p<1/3?0:p<2/3?1:2;
+    aTop.forEach((e,i)=>c.set(e,{fill:colAct===i?c.col.c3:c.col.muted}));
+    aPlus.forEach((e,i)=>c.set(e,{fill:colAct===i?c.col.c3:c.col.ink}));
+    const done=[c.clamp((p-1/3)*6,0,1),c.clamp((p-2/3)*6,0,1),c.clamp((p-0.96)*25,0,1)];
+    aRes.forEach((e,i)=>c.set(e,{opacity:done[i]}));
+    let lines=null, hl=-1, listMode=false;
+    if(s.handles>0.5){
+      if(engaged===1){ lines=P1L; hl=(r>0.01&&T)?T.l:-1; }
+      else if(engaged===2){ lines=P2L; hl=(r>0.01&&T)?T.l:-1; }
+      else listMode=true;
+    } else if(s.swap>0.2){ lines=P2L; hl=T2?T2.l:-1; }
+    else if(s.card>0.01){ lines=P1L; hl=(s.exec>0.01&&T1)?T1.l:-1; }
+    lin.forEach((e,j)=>{
+      if(listMode){
+        const txt=['carte 1 : 12 × 3 + 4','carte 2 : (205 + 98) × 2',''][j];
+        e.textContent=txt;
+        c.set(e,{fill:c.col.muted,opacity:txt?0.9:0});
+        c.set(bul[j],{opacity:0});
+      } else {
+        const has=lines&&lines[j];
+        e.textContent=has?lines[j]:'';
+        c.set(e,{fill:c.col.c3,opacity:has?(hl===j?1:0.4):0});
+        c.set(bul[j],{fill:hl===j?c.col.c3:'none',opacity:has?(hl===j?1:0.4):0});
+      }
+    });
+    c.set(loop,{opacity:c.clamp(s.love*1.5,0,1)});
+    // ---- carte Lovelace ----
+    const lk=c.ease(c.clamp(s.love,0,1));
+    c.set(lv,{opacity:c.clamp(s.love*1.8,0,1),transform:`translate(450 450) scale(${0.85+0.15*lk})`});
+    // ---- formule ----
+    let eq;
+    if(s.handles>0.5) eq=engaged===1?'12 × 3 + 4 = 40':engaged===2?'205 + 98 = 303 ; 303 × 2 = 606':'une carte = un programme';
+    else if(s.love>0.5) eq="programme = suite d'instructions";
+    else if(s.swap>0.2) eq='205 + 98 = 303 ; 303 × 2 = 606';
+    else if(s.exec>0.01) eq='12 × 3 + 4 = 40';
+    else eq='123 + 456 = 579';
+    const fx=document.getElementById('fx');
+    if(fx.textContent!==eq) fx.textContent=eq;
+  },
+});
+</script></body></html>

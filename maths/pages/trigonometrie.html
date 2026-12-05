@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Trigonométrie</title>
+<link rel="stylesheet" href="../lib/vm.css">
+<style>#vm-formula{font-size:clamp(14px,1.9vw,20px);gap:10px}</style>
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Trigonométrie (3e) — cos, sin, tan dans le triangle rectangle ; homothétie de centre A. */
+const A={x:100,y:450}, R=400, U=100;          // sommet de l'angle α, hypoténuse max (px), px par unité
+const AMIN=10, AMAX=45, KMIN=.35, KMAX=1;      // bornes de l'angle (°) et du rapport d'homothétie
+let E={};
+
+VM.run({
+  title:'Trigonométrie', level:'3e', hint:'✋ glisse B (taille) et C (angle)',
+  formula:`<span style="font-size:.8em"><span class="mono" id="vang" style="color:var(--accent)"></span><span class="eq">&#8195;&#8195;</span>
+    <span style="color:var(--c1);font-weight:600">cos&nbsp;α</span><span class="eq"> = </span>${VM.frac('adjacent','hypoténuse','var(--c1)')}<span class="eq"> = </span><span class="mono" id="vcos" style="color:var(--good)"></span><span class="eq">&#8195;&#8195;</span>
+    <span style="color:var(--c2);font-weight:600">sin&nbsp;α</span><span class="eq"> = </span>${VM.frac('opposé','hypoténuse','var(--c2)')}<span class="eq"> = </span><span class="mono" id="vsin" style="color:var(--good)"></span><span class="eq">&#8195;&#8195;</span>
+    <span style="color:var(--c2);font-weight:600">tan&nbsp;α</span><span class="eq"> = </span>${VM.frac('opposé','adjacent','var(--c2)')}<span class="eq"> = </span><span class="mono" id="vtan" style="color:var(--good)"></span></span>`,
+  base:{tri:0,angle:0,labels:0,tracks:0,lengths:0,bars:0,formula:0,handles:0,alpha:32,k:.55},
+  steps:[
+    {caption:'Triangle rectangle en B.',                  state:{tri:1}, dur:4500},
+    {caption:'Angle α en A, côtés nommés.',                state:{angle:1,labels:1}, dur:5500},
+    {caption:'Agrandissons : homothétie de centre A.',     state:{tracks:1,lengths:1,k:1}, tween:2200, dur:6500},
+    {caption:'Rétrécissons : les rapports sont les mêmes.',state:{bars:1,formula:1,k:.45}, tween:2200, dur:6500},
+    {caption:'Changeons l’angle α.',                       state:{alpha:44}, dur:6000},
+    {caption:'Un angle bien plus petit.',                  state:{alpha:16}, dur:5500},
+    {caption:'À toi : glisse les poignées.',               state:{handles:1,alpha:30,k:.85}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    /* --- figure (gauche) --- */
+    const fig=layer('fig');
+    const Lt=el(fig,'g'), Lf=el(fig,'g'), Ls=el(fig,'g'), Ll=el(fig,'g'), Lp=el(fig,'g'), Lh=el(fig,'g');
+    E.trackArc=el(Lt,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'5 7','stroke-linecap':'round'});
+    E.trackSize=el(Lt,'line',{class:'nss',stroke:col.acc,'stroke-width':4,'stroke-dasharray':'1 10','stroke-linecap':'round'});
+    E.tri=el(Lf,'polygon',{fill:col.ink,'fill-opacity':.09});
+    E.ra=el(Lf,'path',{class:'nss',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.sAB=el(Ls,'line',{class:'nss',stroke:col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    E.sBC=el(Ls,'line',{class:'nss',stroke:col.c2,'stroke-width':7,'stroke-linecap':'round'});
+    E.sAC=el(Ls,'line',{class:'nss',stroke:col.c3,'stroke-width':7,'stroke-linecap':'round'});
+    E.arc=el(Ll,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.alphaT=el(Ll,'text',{fill:col.acc,'font-size':26,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'});
+    E.alphaT.textContent='α';
+    const side=(txt,cc,anchor)=>{const t=el(Ll,'text',{fill:col[cc],'font-size':18,'font-weight':600,'text-anchor':anchor||'middle','dominant-baseline':'central'}); t.textContent=txt; return t;};
+    E.labAdj=side('adjacent','c1');
+    E.labOpp=side('opposé','c2','start');
+    E.labHyp=side('hypoténuse','c3');
+    const vtx=n=>{const t=el(Lp,'text',{fill:col.ink,'font-size':22,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central'}); t.textContent=n; return t;};
+    E.vA=vtx('A'); E.vB=vtx('B'); E.vC=vtx('C');
+    E.pA=el(Lp,'circle',{r:5,fill:col.ink}); E.pB=el(Lp,'circle',{r:5,fill:col.ink}); E.pC=el(Lp,'circle',{r:5,fill:col.ink});
+    const mkH=()=>{const g=el(Lh,'g',{opacity:0}); const halo=el(g,'circle',{r:18,fill:col.acc,'fill-opacity':0}); el(g,'circle',{r:8,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'}); return {g,halo};};
+    E.hSize=mkH(); E.hAngle=mkH();
+    c.drag(E.hSize.halo,p=>{
+      const ca=Math.cos(c.clamp(c.state.alpha,AMIN,AMAX)*Math.PI/180);
+      c.state.k=c.clamp((p.x-A.x)/(R*ca),KMIN,KMAX);
+    },()=>{ c.stop('k'); });
+    c.drag(E.hAngle.halo,p=>{
+      const dx=p.x-A.x, dy=A.y-p.y;
+      if(Math.hypot(dx,dy)<25) return;
+      c.state.alpha=Math.round(c.clamp(Math.atan2(dy,dx)*180/Math.PI,AMIN,AMAX));
+    },()=>{ c.stop('alpha'); });
+    /* --- panneau (droite) --- */
+    const pb=layer('panel');
+    E.lenG=el(pb,'g'); E.barsG=el(pb,'g');
+    const hl=el(E.lenG,'text',{x:700,y:82,fill:col.muted,'font-size':15,'font-weight':700}); hl.textContent='LONGUEURS';
+    E.lenRows=[['adjacent','c1',112],['opposé','c2',146],['hypoténuse','c3',180]].map(([n,cc,y])=>{
+      const t=el(E.lenG,'text',{x:700,y,fill:col[cc],'font-size':17,'font-weight':600}); t.textContent=n;
+      return {v:el(E.lenG,'text',{x:955,y,fill:col.ink,'font-size':18,'text-anchor':'end',class:'mono'})};
+    });
+    const kl=el(E.lenG,'text',{x:700,y:216,fill:col.acc,'font-size':17,'font-weight':700}); kl.textContent='rapport k';
+    E.kVal=el(E.lenG,'text',{x:955,y:216,fill:col.acc,'font-size':18,'text-anchor':'end',class:'mono'});
+    E.div=el(E.barsG,'line',{x1:690,y1:242,x2:960,y2:242,stroke:col.line,'stroke-width':2});
+    const bh=el(E.barsG,'text',{x:700,y:244,fill:col.muted,'font-size':15,'font-weight':700}); bh.textContent='';
+    E.bRows=[['cos α','adjacent / hypoténuse','c1',296],['sin α','opposé / hypoténuse','c2',376],['tan α','opposé / adjacent','c2',456]].map(([n,f,cc,Y])=>{
+      const g=el(E.barsG,'g');
+      const nm=el(g,'text',{x:700,y:Y-32,fill:col[cc],'font-size':23,'font-weight':700}); nm.textContent=n;
+      const val=el(g,'text',{x:955,y:Y-32,fill:col.good,'font-size':20,'text-anchor':'end',class:'mono'});
+      const fr=el(g,'text',{x:700,y:Y-10,fill:col.muted,'font-size':14}); fr.textContent=f;
+      el(g,'rect',{x:700,y:Y,width:250,height:20,rx:10,fill:col.panel,stroke:col[cc],'stroke-opacity':.5,'stroke-width':1.5});
+      const fill=el(g,'rect',{x:700,y:Y,width:0,height:20,rx:10,fill:col[cc],'fill-opacity':.85});
+      return {g,val,fill};
+    });
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp}=c;
+    const al=clamp(s.alpha,AMIN,AMAX)*Math.PI/180, ca=Math.cos(al), sa=Math.sin(al);
+    const k=clamp(s.k,KMIN,KMAX), L=k*R*ca, H=k*R*sa;
+    const B={x:A.x+L,y:A.y}, C={x:B.x,y:A.y-H};
+    const fmt=x=>x.toFixed(2).replace('.',',');
+    /* figure */
+    set(E.tri,{points:`${A.x},${A.y} ${B.x},${B.y} ${C.x},${C.y}`,opacity:s.tri});
+    set(E.ra,{d:`M${B.x-13} ${B.y} L${B.x-13} ${B.y-13} L${B.x} ${B.y-13}`,opacity:s.tri});
+    line(E.sAB,A,B); set(E.sAB,{opacity:s.tri});
+    line(E.sBC,B,C); set(E.sBC,{opacity:s.tri});
+    line(E.sAC,A,C); set(E.sAC,{opacity:s.tri});
+    set(E.arc,{d:`M${A.x+55} ${A.y} A55 55 0 0 0 ${A.x+55*ca} ${A.y-55*sa}`,opacity:s.angle});
+    const am=al/2;
+    set(E.alphaT,{x:A.x+80*Math.cos(am),y:A.y-80*Math.sin(am),opacity:s.angle});
+    const p0={x:A.x+62*Math.cos(AMAX*Math.PI/180),y:A.y-62*Math.sin(AMAX*Math.PI/180)};
+    const p1={x:A.x+62*Math.cos(AMIN*Math.PI/180),y:A.y-62*Math.sin(AMIN*Math.PI/180)};
+    set(E.trackArc,{d:`M${p0.x} ${p0.y} A62 62 0 0 1 ${p1.x} ${p1.y}`,opacity:s.tracks});
+    line(E.trackSize,{x:A.x+KMIN*R*ca,y:A.y},{x:A.x+KMAX*R*ca,y:A.y});
+    set(E.trackSize,{opacity:s.tracks});
+    const mAB=lerp(A,B,.5), mBC=lerp(B,C,.5), mAC=lerp(A,C,.5);
+    set(E.labAdj,{x:mAB.x,y:A.y+28,opacity:s.labels});
+    set(E.labOpp,{x:B.x+16,y:mBC.y,opacity:s.labels});
+    set(E.labHyp,{x:mAC.x-sa*30,y:mAC.y-ca*30,opacity:s.labels});
+    set(E.pA,{cx:A.x,cy:A.y,opacity:s.tri}); set(E.pB,{cx:B.x,cy:B.y,opacity:s.tri}); set(E.pC,{cx:C.x,cy:C.y,opacity:s.tri});
+    set(E.vA,{x:A.x-22,y:A.y+20,opacity:s.tri});
+    set(E.vB,{x:B.x,y:A.y+28,opacity:s.tri});
+    set(E.vC,{x:C.x,y:C.y-16,opacity:s.tri});
+    /* poignées */
+    const hp=s.handles*(.22+.1*Math.sin(t*3));
+    [[E.hSize,B],[E.hAngle,C]].forEach(([h,P])=>{
+      set(h.g,{opacity:s.handles,transform:`translate(${P.x},${P.y})`});
+      set(h.halo,{'fill-opacity':hp});
+      h.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+    /* panneau : longueurs (elles changent avec k) */
+    set(E.lenG,{opacity:s.lengths,transform:`translate(${(1-s.lengths)*40},0)`});
+    const vals=[L/U,H/U,k*R/U];
+    E.lenRows.forEach((r,i)=>{ r.v.textContent=fmt(vals[i]); });
+    E.kVal.textContent='k = '+fmt(k);
+    /* panneau : rapports (constants tant que α est fixe) */
+    set(E.barsG,{opacity:s.bars,transform:`translate(${(1-s.bars)*40},0)`});
+    const rats=[ca,sa,sa/ca];
+    E.bRows.forEach((r,i)=>{
+      set(r.fill,{width:clamp(rats[i],0,1)*250});
+      r.val.textContent=fmt(rats[i]);
+    });
+    /* formule en direct */
+    const g=id=>document.getElementById(id);
+    const vc=g('vcos'), vs=g('vsin'), vt=g('vtan'), va=g('vang');
+    if(vc) vc.textContent=fmt(ca);
+    if(vs) vs.textContent=fmt(sa);
+    if(vt) vt.textContent=fmt(sa/ca);
+    if(va) va.textContent='α = '+Math.round(s.alpha)+'°';
+  }
+});
+</script>
+</body>
+</html>

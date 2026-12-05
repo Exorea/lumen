@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Ray tracing</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 7" data-level-fr="Niveau 7">
+<article class="deep">
+
+<h1 lang="en">Ray tracing</h1>
+<h1 lang="fr">Lancer de rayons</h1>
+<p class="lede" lang="en">Instead of drawing the objects, send one ray of light backwards from your eye through each pixel: the first thing the ray hits gives the pixel its colour.</p>
+<p class="lede" lang="fr">Au lieu de dessiner les objets, on envoie depuis l’œil un rayon de lumière à l’envers à travers chaque pixel : le premier objet touché donne sa couleur au pixel.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Most renderers draw the scene object by object, asking which pixels each triangle covers. Ray tracing reverses this: starting from the pixels, it casts one straight ray per pixel from the eye through the pixel’s centre, and colours the pixel with the first object hit — or with the sky if it hits nothing.</p>
+<p>Why go backwards? Because light travels in straight lines: shadows, reflections and glass appear by themselves when you keep launching new rays from each hit (drag a sphere: all rays re-trace live). The animation traces 384 rays for 24 × 16 pixels; a film frame needs billions.</p>
+</div>
+<div lang="fr">
+<p>La plupart des moteurs dessinent la scène objet par objet, en demandant quels pixels chaque triangle recouvre. Le lancer de rayons inverse la question : parti des pixels, il lance un rayon rectiligne par pixel depuis l’œil à travers le centre du pixel, et colore le pixel avec le premier objet touché — ou avec le ciel s’il ne touche rien.</p>
+<p>Pourquoi à l’envers ? Parce que la lumière se propage en ligne droite : ombres, reflets et verre apparaissent tout seuls quand on relance des rayons depuis chaque touché (faites glisser une sphère : tout est recalculé). L’animation trace 384 rayons pour 24 × 16 pixels ; un film en demande des milliards.</p>
+</div>
+<div class="formula">
+<span lang="en"><span class="acc">ray</span>: P(t) = eye + t·<span class="acc">d</span> &nbsp;·&nbsp; <b>sphere</b>: t² + b·t + c = 0</span><span lang="fr"><span class="acc">rayon</span> : P(t) = œil + t·<span class="acc">d</span> &nbsp;·&nbsp; <b>sphère</b> : t² + b·t + c = 0</span><br>
+b = 2·<span class="acc">d</span>·(E − <span class="c2">C</span>) &nbsp;·&nbsp; c = |E − <span class="c2">C</span>|² − <span class="c2">r</span>² &nbsp;·&nbsp; Δ = b² − 4c<br>
+<span lang="en">nearest hit: t =</span><span lang="fr">touché le plus proche : t =</span> <span class="frac"><span>−b − √Δ</span><span>2</span></span> &nbsp;·&nbsp; <span lang="en">shade = base × (</span><span lang="fr">teinte = couleur × (</span><span class="frac"><span>1</span><span>4</span></span> + <span class="frac"><span>3</span><span>4</span></span>·max(0, <span class="good">n</span>·<span class="c3">L</span>))
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="ray tracing, top view of the animation scene">
+  <!-- sun (light) -->
+  <g stroke="#ffd166" stroke-width="2.5" stroke-linecap="round">
+    <circle cx="46" cy="192" r="10" fill="#ffd166" stroke="none"/>
+    <line x1="60" y1="192" x2="64" y2="192"/>
+    <line x1="55.9" y1="201.9" x2="58.7" y2="204.7"/>
+    <line x1="46" y1="206" x2="46" y2="210"/>
+    <line x1="36.1" y1="201.9" x2="33.3" y2="204.7"/>
+    <line x1="32" y1="192" x2="28" y2="192"/>
+    <line x1="36.1" y1="182.1" x2="33.3" y2="179.3"/>
+    <line x1="46" y1="178" x2="46" y2="174"/>
+    <line x1="55.9" y1="182.1" x2="58.7" y2="179.3"/>
+  </g>
+  <text x="72" y="198" font-size="14" font-style="italic" fill="#ffd166" lang="en">light</text>
+  <text x="72" y="198" font-size="14" font-style="italic" fill="#ffd166" lang="fr">lumière</text>
+  <text x="20" y="18" font-size="13" font-style="italic" fill="#8a95b3" lang="en">top view (x →, z ↑)</text>
+  <text x="20" y="18" font-size="13" font-style="italic" fill="#8a95b3" lang="fr">vue de dessus (x →, z ↑)</text>
+  <!-- the three spheres -->
+  <circle cx="255" cy="95" r="30" fill="#ff7a59" fill-opacity=".85" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="430" cy="72" r="48" fill="#4fd1c5" fill-opacity=".85" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="525" cy="168" r="26" fill="#7cc4ff" fill-opacity=".85" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="255" y="100" font-size="15" font-weight="700" fill="#0d1220" text-anchor="middle">1</text>
+  <text x="430" y="77" font-size="15" font-weight="700" fill="#0d1220" text-anchor="middle">2</text>
+  <text x="525" y="173" font-size="15" font-weight="700" fill="#0d1220" text-anchor="middle">3</text>
+  <!-- dashed ray that misses everything: sky -->
+  <line x1="150" y1="224" x2="216" y2="36" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="8 7" opacity=".8"/>
+  <text x="240" y="34" font-size="14" font-style="italic" fill="#7cc4ff" lang="en">sky</text>
+  <text x="240" y="34" font-size="14" font-style="italic" fill="#7cc4ff" lang="fr">ciel</text>
+  <!-- eye, image plane, main ray -->
+  <line x1="150" y1="224" x2="400.4" y2="109.8" stroke="#9b8cff" stroke-width="3" stroke-linecap="round"/>
+  <line x1="192" y1="176.2" x2="213.6" y2="223.6" stroke="#9b8cff" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+  <circle cx="150" cy="224" r="7" fill="#e8ecf6" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="168" y="242" font-size="14" fill="#e8ecf6" lang="en">eye</text>
+  <text x="168" y="242" font-size="14" fill="#e8ecf6" lang="fr">œil</text>
+  <text x="232" y="236" font-size="13" fill="#8a95b3" lang="en">image plane</text>
+  <text x="232" y="236" font-size="13" fill="#8a95b3" lang="fr">plan image</text>
+  <text x="196" y="158" font-size="16" font-weight="700" font-style="italic" fill="#9b8cff" lang="en">ray d</text>
+  <text x="196" y="158" font-size="16" font-weight="700" font-style="italic" fill="#9b8cff" lang="fr">rayon d</text>
+  <text x="252" y="210" font-size="13" fill="#8a95b3" lang="en">t ≈ 5.8</text>
+  <text x="252" y="210" font-size="13" fill="#8a95b3" lang="fr">t ≈ 5,8</text>
+  <!-- hit point P on sphere 2 -->
+  <circle cx="400.4" cy="109.8" r="10" fill="none" stroke="#7ee787" stroke-width="2"/>
+  <circle cx="400.4" cy="109.8" r="4.5" fill="#7ee787" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="424" y="132" font-size="15" font-weight="700" font-style="italic" fill="#e8ecf6">P</text>
+  <!-- normal n (green) and light direction L (yellow) at the hit -->
+  <line x1="400.4" y1="109.8" x2="375.7" y2="141.3" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="373.9,143.7 377.4,131.2 385.2,137.4" fill="#7ee787"/>
+  <text x="356" y="160" font-size="16" font-weight="700" font-style="italic" fill="#7ee787">n</text>
+  <line x1="400.4" y1="109.8" x2="387" y2="132.1" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="385.5,134.7 387.3,123.0 395.1,127.6" fill="#ffd166"/>
+  <text x="394" y="148" font-size="16" font-weight="700" font-style="italic" fill="#ffd166">L</text>
+  <text x="620" y="250" font-size="13" font-style="italic" fill="#8a95b3" text-anchor="end" lang="en">floor</text>
+  <text x="620" y="250" font-size="13" font-style="italic" fill="#8a95b3" text-anchor="end" lang="fr">sol</text>
+</svg>
+<figcaption lang="en">Top view of the animation’s scene: the violet ray leaves the eye, crosses the image plane and hits sphere 2 at P (t ≈ 5.8), where n (green) and L (yellow) set the shade; the dashed ray misses everything and gets the sky.</figcaption>
+<figcaption lang="fr">Vue de dessus de la scène de l’animation : le rayon violet part de l’œil, traverse le plan image et touche la sphère 2 en P (t ≈ 5,8), où n (verte) et L (jaune) règlent la teinte ; le rayon en pointillés ne touche rien et reçoit le ciel.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li><b>Aim one ray per pixel.</b> The eye E faces an image plane cut into pixels; pixel (i, j) has a centre P there. The ray is the half-line from E through P: <code>d = norm(P − E)</code>, <code>P(t) = E + t·d</code>, t ≥ 0. A 24 × 16 grid means 384 rays.</li>
+<li><b>Test the ray against each object.</b> A sphere (centre C, radius r) is hit where |E + t·d − C|² = r² — a quadratic in t, since d is unit: <code>t² + b·t + c = 0</code> with <code>b = 2 d·(E − C)</code>, <code>c = |E − C|² − r²</code>. Δ = b² − 4c decides: negative, miss; zero, graze; positive, two roots — keep the smallest positive t. The floor y = 0 is simpler: if <code>d.y &lt; 0</code>, <code>t = −E.y / d.y</code>.</li>
+<li><b>Keep the nearest hit.</b> The smallest positive t among all objects is the surface you see; everything behind is hidden. No hit means sky.</li>
+<li><b>Shade the hit.</b> At the hit point P, the normal n is perpendicular to the surface: <code>n = (P − C)/r</code> for a sphere, <code>(0, 1, 0)</code> for the floor. The pixel takes the object’s colour times 0.25 + 0.75·max(0, n·L), with L pointing to the light: the 0.25 is ambient light and n·L is Lambert’s cosine — bright facing the light, dark turned away.</li>
+</ol>
+<p><b>Worked example — the central ray.</b> Send the ray straight ahead from the eye, through the middle of the image plane: d = (0, 0, 1). Against sphere 2 (centre C = (0.3, 1.25, 3.8), radius r = 1.25): E − C = (−0.3, −0.1, −7.0), so b = 2 × (−7.0) = −14 and c = 0.09 + 0.01 + 49 − 1.5625 = 47.5375. Thus Δ = 196 − 190.15 = 5.85, √Δ ≈ 2.42, and the ray enters at t = (14 − 2.42)/2 ≈ 5.79. The hit point P = E + 5.79·d = (0, 1.15, 2.59) is 1.25 from C, as it must. There n = (P − C)/r ≈ (−0.24, −0.08, −0.97); with the animation’s light L ≈ (−0.30, 0.81, −0.51), n·L ≈ 0.50, so the pixel shows sphere 2’s teal at 0.25 + 0.75 × 0.50 ≈ 0.62 of full brightness — a medium teal, the hit being on the flank, not the sunlit top.</p>
+</div>
+<div lang="fr">
+<ol>
+<li><b>Un rayon par pixel.</b> L’œil E fait face à un plan image découpé en pixels ; le pixel (i, j) a un centre P. Le rayon est la demi-droite de E passant par P : <code>d = norm(P − E)</code>, <code>P(t) = E + t·d</code>, t ≥ 0. Une grille de 24 × 16 donne 384 rayons.</li>
+<li><b>Tester le rayon contre chaque objet.</b> Une sphère (centre C, rayon r) est touchée où |E + t·d − C|² = r² — équation en t, d étant unitaire : <code>t² + b·t + c = 0</code> avec <code>b = 2 d·(E − C)</code>, <code>c = |E − C|² − r²</code>. Δ = b² − 4c décide : négatif, manqué ; nul, frôlé ; positif, deux racines — on garde le plus petit t positif. Le sol y = 0 est plus simple : si <code>d.y &lt; 0</code>, <code>t = −E.y / d.y</code>.</li>
+<li><b>Garder le touché le plus proche.</b> Le plus petit t positif parmi tous les objets est la surface vue ; tout ce qui est derrière est caché. Aucun touché : c’est le ciel.</li>
+<li><b>Teinter le point touché.</b> En ce point P, la normale n est perpendiculaire à la surface : <code>n = (P − C)/r</code> pour une sphère, <code>(0, 1, 0)</code> pour le sol. Le pixel prend la couleur de l’objet fois 0,25 + 0,75·max(0, n·L), L pointant vers la lumière : le 0,25 est une lumière ambiante, n·L le cosinus de Lambert — vif face à la lumière, sombre de dos.</li>
+</ol>
+<p><b>Exemple chiffré — le rayon central.</b> Envoyons le rayon droit devant depuis l’œil, par le milieu du plan image : d = (0 ; 0 ; 1). Contre la sphère 2 (centre C = (0,3 ; 1,25 ; 3,8), rayon r = 1,25) : E − C = (−0,3 ; −0,1 ; −7,0), donc b = 2 × (−7,0) = −14 et c = 0,09 + 0,01 + 49 − 1,5625 = 47,5375. D’où Δ = 196 − 190,15 = 5,85, √Δ ≈ 2,42 : le rayon entre à t = (14 − 2,42)/2 ≈ 5,79. Le point touché P = E + 5,79·d = (0 ; 1,15 ; 2,59) est à 1,25 de C, comme il se doit. Là n = (P − C)/r ≈ (−0,24 ; −0,08 ; −0,97) ; avec la lumière L ≈ (−0,30 ; 0,81 ; −0,51) de l’animation, n·L ≈ 0,50 : le pixel affiche le turquoise de la sphère 2 à 0,25 + 0,75 × 0,50 ≈ 0,62 de sa pleine luminosité — un turquoise moyen, le touché étant sur le flanc.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Two roots, one visible.</b> When Δ &gt; 0 the ray enters and exits the sphere: keep the smallest positive root. If the eye is inside the sphere, the entrance is behind (t &lt; 0) and the exit becomes the hit: the normal points inward and the surface goes nearly black (ambient 0.25 only). Renderers flip it.</p>
+<p class="note pitfall"><b>Grazing rays make jagged edges.</b> When Δ is barely positive, the ray skims the sphere: a tiny direction change flips the pixel between hit and miss — hence stair-stepped silhouettes. The cure is supersampling: 2 × 2 or 3 × 3 rays per pixel, averaged (see antialiasing).</p>
+<p class="note pitfall"><b>The cost explodes.</b> One ray per pixel is cheap (384 here), but each ray tests every object: N objects means N intersection tests per pixel, and shadows, reflections or glass spawn extra rays. A 4K frame can need over 10⁹ rays — hence acceleration structures (BVHs) and dedicated hardware.</p>
+<p class="note good"><b>No overdraw, no z-fighting.</b> Each ray keeps only its nearest hit: hidden surfaces are never shaded, and two surfaces at the same depth never fight over the pixel — z-buffer flicker cannot occur.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Deux racines, une seule visible.</b> Quand Δ &gt; 0, le rayon entre dans la sphère et en ressort : on garde la plus petite racine positive. Si l’œil est à l’intérieur, l’entrée est derrière (t &lt; 0) et la sortie devient le touché : la normale pointe vers l’intérieur et la surface devient presque noire (0,25 ambiant seul). Les moteurs la retournent.</p>
+<p class="note pitfall"><b>Les rayons rasants dentellent les bords.</b> Quand Δ est à peine positif, le rayon frôle la sphère : un rien change la direction et le pixel bascule entre touché et manqué — d’où les silhouettes en escalier. Le remède : suréchantillonner (2 × 2 ou 3 × 3 rayons par pixel moyennés, voir antialiasing).</p>
+<p class="note pitfall"><b>Le coût explose.</b> Un rayon par pixel est bon marché (384 ici), mais chaque rayon teste tous les objets : N objets, c’est N tests d’intersection par pixel, et ombres, reflets ou verre relancent des rayons. Une image 4K peut exiger plus de 10⁹ rayons — d’où BVH et matériel dédié.</p>
+<p class="note good"><b>Pas de surdessin, pas de z-fighting.</b> Chaque rayon ne garde que son touché le plus proche : les surfaces cachées ne sont jamais teintées, et deux surfaces à la même profondeur ne se disputent jamais le pixel.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Ray tracing is older than video games. In 1968 Arthur Appel noted that one ray per pixel, coloured by the first object hit, already gives a shaded picture. It became famous in 1980 when Turner Whitted added secondary rays from each hit — towards lights for shadows, mirrored for reflections, bent for glass — and got striking images in one pass; his paper is still the classic. In 1986 Kajiya’s rendering equation described light exactly and led to path tracing, the method behind most film CGI. Too slow for games for decades, it arrived there in 2018 with NVIDIA RTX dedicated cores; modern engines combine both.</p>
+</div>
+<div lang="fr">
+<p>Le lancer de rayons est plus vieux que les jeux vidéo. En 1968, Arthur Appel remarque qu’un rayon par pixel, colorié selon le premier objet touché, produit déjà une image ombrée. La méthode devient célèbre en 1980 : Turner Whitted ajoute des rayons secondaires depuis chaque touché — vers les lumières pour les ombres, en miroir pour les reflets, déviés pour le verre — et obtient des images saisissantes en un seul passage ; son article reste la référence. En 1986, l’équation du rendu de Kajiya décrit la lumière exactement et mène au path tracing, derrière la plupart des images de synthèse au cinéma. Longtemps trop lent pour les jeux, il y est entré en 2018 avec les cœurs dédiés des cartes NVIDIA RTX.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-sphere.html"><span lang="en">Ray–sphere intersection</span><span lang="fr">Intersection rayon-sphère</span></a></li>
+  <li><a href="lambert.html"><span lang="en">Lambert’s cosine law</span><span lang="fr">Loi des cosinus de Lambert</span></a></li>
+  <li><a href="shadow-rays.html"><span lang="en">Shadow rays</span><span lang="fr">Rayons d’ombre</span></a></li>
+  <li><a href="reflection-refraction.html"><span lang="en">Reflection and refraction</span><span lang="fr">Réflexion et réfraction</span></a></li>
+  <li><a href="path-tracing.html"><span lang="en">Path tracing</span><span lang="fr">Path tracing</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/ray-tracing.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

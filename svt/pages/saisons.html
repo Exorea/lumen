@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Les saisons</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre p (0→1) : position de la Terre sur l'orbite, soit 365,25·p jours écoulés depuis le 21 mars.
+   La figure entière est fonction pure de p (seuls les rayons du Soleil tournent avec t).
+   Vue de dessus : la projection de l'axe des pôles est verticale à l'écran, extrémité Nord (N) vers le bas. */
+const CX=340, CY=270, R=210, TR=36;               // orbite : centre, rayon ; rayon de la Terre
+const GX0=720, GX1=956, GY0=104, GY1=316;         // panneau : courbe de la durée du jour
+const NB='\u00A0';
+const gx=p=>GX0+p*(GX1-GX0);
+const Dof=p=>12+4*Math.cos(2*Math.PI*(p-0.25));   // durée du jour D (h), vers 50° de latitude Nord
+const gy=D=>GY1-(D-6)/12*(GY1-GY0);
+const saison=p=>{const q=p%1; return q<0.25?'printemps':q<0.5?'été au Nord':q<0.75?'automne':'hiver au Nord';}; // p = 1 se lit comme p = 0 (21 mars suivant)
+
+VM.run({
+  title:'Les saisons', level:'6e',
+  base:{p:0, rline:0, formula:0, handles:0},
+  hint:'✋ glisse la Terre sur l’orbite',
+  formula:'<span>Saisons = inclinaison de l’axe (23,5°), pas la distance.</span>',
+  steps:[
+    {caption:'21 mars : 12 h de jour.', state:{p:0}, dur:4200},
+    {caption:'L’axe garde la même direction.', state:{p:0.12}, tween:1800, dur:4600},
+    {caption:'21 juin : 16 h de jour.', state:{p:0.25}, tween:2200, dur:4600},
+    {caption:'La distance au Soleil varie peu.', state:{p:0.45, rline:1}, tween:2400, dur:4600},
+    {caption:'21 décembre : 8 h de jour.', state:{p:0.75}, tween:2800, dur:4600},
+    {caption:'Un an : 365,25 jours.', state:{p:1, formula:1}, tween:2200, dur:4800},
+    {caption:'À toi de régler la date.', state:{p:0.5, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    // ---------- figure : orbite, Soleil, sens de révolution, dates ----------
+    const L=c.layer('orbit');
+    c.el(L,'circle',{cx:CX,cy:CY,r:R,fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.rline=c.el(L,'line',{stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'3 8',opacity:0});
+    this.rays=c.el(L,'g',{stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;
+      c.el(this.rays,'line',{x1:(CX+56*Math.cos(a)).toFixed(1),y1:(CY+56*Math.sin(a)).toFixed(1),
+        x2:(CX+74*Math.cos(a)).toFixed(1),y2:(CY+74*Math.sin(a)).toFixed(1)});}
+    c.el(L,'circle',{cx:CX,cy:CY,r:45,fill:c.col.c3});
+    c.el(L,'text',{x:CX,y:CY+6,'text-anchor':'middle','font-size':17,'font-weight':700,fill:c.col.bg}).textContent='Soleil';
+    const fa=65*Math.PI/180, pa={x:CX+R*Math.cos(fa),y:CY-R*Math.sin(fa)};
+    this.rev=c.arrow(L,c.col.ink,4.5);
+    this.rev.set(pa,{x:pa.x-38*Math.sin(fa),y:pa.y-38*Math.cos(fa)},0.9);
+    const txt=(x,y,s,k)=>{const e=c.el(L,'text',{x,y,fill:c.col.muted,'font-size':16,...k});e.textContent=s;return e;};
+    // repères des quatre dates sur l'orbite (mêmes dates que les points de la courbe, en c1)
+    [0,0.25,0.5,0.75].forEach(q=>{const a=2*Math.PI*q;
+      c.el(L,'circle',{cx:(CX+R*Math.cos(a)).toFixed(1),cy:(CY-R*Math.sin(a)).toFixed(1),r:4.5,fill:c.col.c1});});
+    // étiquettes des dates : à au moins 60 px du centre de la Terre aux quatre positions, à côté de la tige (hors de son axe)
+    txt(616,276,'21'+NB+'mars',{'text-anchor':'start'});
+    txt(444,30,'21'+NB+'juin',{'text-anchor':'start'});
+    txt(92,210,'23'+NB+'sept.',{'text-anchor':'end'});
+    txt(412,532,'21'+NB+'déc.',{'text-anchor':'start'});
+    txt(44,24,'vue de dessus',{});
+    txt(44,44,'sens anti-horaire',{});
+    txt(44,522,'schéma, pas à l’échelle',{});
+    // ---------- Terre ----------
+    const E=c.layer('earth');
+    this.earthG=c.el(E,'g',{});
+    c.el(this.earthG,'circle',{r:TR,fill:c.col.c4});
+    this.night=c.el(this.earthG,'path',{fill:c.col.muted});               // moitié nuit, nettement grise
+    this.day=c.el(this.earthG,'path',{fill:c.col.c3,'fill-opacity':0.9}); // moitié jour, côté Soleil
+    c.el(this.earthG,'circle',{r:TR,fill:'none',stroke:c.col.bg,'stroke-width':2.5});
+    // axe des pôles : tige blanche verticale, dépassant des deux côtés, N au bout du côté Nord (bas)
+    c.el(this.earthG,'line',{x1:0,y1:-46,x2:0,y2:46,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.earthG,'text',{x:-11,y:53,'text-anchor':'end','font-size':18,'font-weight':700,fill:c.col.ink}).textContent='N';
+    this.hit=c.el(this.earthG,'circle',{r:46,fill:c.col.c4,'fill-opacity':0.02});
+    c.drag(this.hit,pt=>{
+      const raw=((Math.atan2(CY-pt.y,pt.x-CX)/(2*Math.PI))%1+1)%1;
+      let best=raw, bd=Math.abs(raw-c.state.p);
+      for(const cand of [raw-1,raw+1]){const d=Math.abs(cand-c.state.p); if(d<bd){bd=d; best=cand;}}
+      c.stop('p');
+      c.state.p=c.clamp(best,0,1);
+    });
+    // étiquette de saison en direct, près de la Terre, à l'intérieur de l'orbite (deux lignes max)
+    this.season=c.el(E,'text',{'text-anchor':'middle','font-size':17,'font-weight':700,fill:c.col.ink});
+    this.season1=c.el(this.season,'tspan',{});
+    this.season2=c.el(this.season,'tspan',{});
+    // ---------- panneau : durée du jour sur l'année ----------
+    const G=c.layer('panel');
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    const t2=(x,y,s,k)=>{const e=c.el(G,'text',{x,y,fill:c.col.muted,'font-size':16,...k});e.textContent=s;return e;};
+    t2(700,64,'durée du jour (h)',{'font-size':17});
+    t2(700,86,'vers 50° de latitude Nord',{});
+    c.el(G,'line',{...ax,x1:GX0,y1:GY0-6,x2:GX0,y2:GY1});
+    c.el(G,'line',{...ax,x1:GX0,y1:GY1,x2:960,y2:GY1});
+    [8,12,16].forEach(v=>{
+      c.el(G,'line',{x1:GX0,y1:gy(v),x2:GX1,y2:gy(v),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      t2(GX0-6,gy(v)-6,v+NB+'h',{'text-anchor':'end',fill:c.col.ink,'font-size':17});
+    });
+    let d='';
+    for(let i=0;i<=200;i++){const q=i/200; d+=(i?'L':'M')+gx(q).toFixed(1)+' '+gy(Dof(q)).toFixed(1);}
+    c.el(G,'path',{d:d+`L${GX1} ${GY1}L${GX0} ${GY1}Z`,fill:c.col.c1,'fill-opacity':0.07});
+    c.el(G,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':4.5,'stroke-linejoin':'round','stroke-linecap':'round'});
+    [0,0.25,0.5,0.75].forEach(q=>c.el(G,'circle',{cx:gx(q),cy:gy(Dof(q)),r:4,fill:c.col.c1}));
+    [[0,'21'+NB+'mars','start',0],[0.25,'21'+NB+'juin','middle',1],[0.5,'23'+NB+'sept.','middle',0],
+     [0.75,'21'+NB+'déc.','middle',1],[1,'21'+NB+'mars','end',0]].forEach(([q,s,anch,row])=>{
+      c.el(G,'line',{...ax,'stroke-width':2,x1:gx(q),y1:GY1,x2:gx(q),y2:GY1+6});
+      t2(gx(q),GY1+(row?40:22),s,{'text-anchor':anch});
+    });
+    t2(960,374,'date →',{'text-anchor':'end'});
+    this.vline=c.el(G,'line',{stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'6 5',x1:GX0,y1:GY0-2,x2:GX0,y2:GY1});
+    this.gdot=c.el(G,'circle',{r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5});
+    // valeurs en direct
+    this.vT=c.el(G,'text',{x:700,y:398});
+    c.el(this.vT,'tspan',{fill:c.col.muted,'font-size':17}).textContent='jours écoulés : ';
+    this.vTv=c.el(this.vT,'tspan',{fill:c.col.c4,'font-size':21,'font-weight':700});
+    this.vD=c.el(G,'text',{x:700,y:424});
+    c.el(this.vD,'tspan',{fill:c.col.muted,'font-size':17}).textContent='durée du jour : ';
+    this.vDv=c.el(this.vD,'tspan',{fill:c.col.c1,'font-size':21,'font-weight':700});
+    t2(700,450,'distance ≈ 150'+NB+'millions de km',{});
+    t2(700,472,'axe : 23,5°',{});
+    t2(700,494,'orbite quasi circulaire',{});
+    t2(700,516,'v ≈ 30'+NB+'km/s',{});
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1), ang=2*Math.PI*p;
+    const ex=CX+R*Math.cos(ang), ey=CY-R*Math.sin(ang);
+    c.set(this.earthG,{transform:`translate(${ex.toFixed(1)} ${ey.toFixed(1)})`});
+    // moitié de la Terre tournée vers le Soleil (jour), l'autre en nuit
+    const al=Math.atan2(CY-ey,CX-ex);                 // direction Terre → Soleil
+    const sa=Math.sin(al), ca=Math.cos(al);
+    const x1=(-TR*sa).toFixed(1), y1=(TR*ca).toFixed(1), x2=(TR*sa).toFixed(1), y2=(-TR*ca).toFixed(1);
+    c.set(this.day,{d:`M0 0L${x1} ${y1}A${TR} ${TR} 0 0 0 ${x2} ${y2}Z`});
+    c.set(this.night,{d:`M0 0L${x2} ${y2}A${TR} ${TR} 0 0 0 ${x1} ${y1}Z`});
+    // rayon Soleil-Terre (quasi constant), visible à l'étape 4
+    const ux=Math.cos(ang), uy=-Math.sin(ang);
+    c.set(this.rline,{x1:(CX+52*ux).toFixed(1),y1:(CY+52*uy).toFixed(1),
+      x2:(ex-42*ux).toFixed(1),y2:(ey-42*uy).toFixed(1),opacity:0.9*s.rline});
+    c.set(this.rays,{transform:`rotate(${(t*4)%360} ${CX} ${CY})`});
+    // étiquette de saison : décalée tangentiellement pour ne jamais tomber sur le rayon ni sur l'axe
+    const vx=Math.sin(ang), vy=Math.cos(ang);
+    const lx=CX+130*ux+90*vx, ly=CY+130*uy+90*vy;
+    const S={'printemps':['printemps',''],'été au Nord':['été','au Nord'],'automne':['automne',''],'hiver au Nord':['hiver','au Nord']}[saison(p)];
+    c.set(this.season1,{x:lx.toFixed(1),y:(ly-2).toFixed(1)}); this.season1.textContent=S[0];
+    c.set(this.season2,{x:lx.toFixed(1),y:(ly+18).toFixed(1)}); this.season2.textContent=S[1];
+    // panneau : ligne verticale au jour t, point sur la courbe, valeurs en direct
+    const D=Dof(p), x=gx(p);
+    c.set(this.vline,{x1:x,x2:x});
+    c.set(this.gdot,{cx:x,cy:gy(D)});
+    this.vTv.textContent=VM.fmt(365.25*p,p>0.995?2:1)+NB+'j';
+    this.vDv.textContent=VM.fmt(D,1)+NB+'h';
+    this.hit.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

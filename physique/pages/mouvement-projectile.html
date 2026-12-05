@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Mouvement de projectile</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Mouvement de projectile (Tle spé) : un projectile lancé à la vitesse v₀ sous l’angle α
+   n’est soumis qu’à son poids. vₓ = v₀·cos α reste constant (pas de force horizontale),
+   v_y(t) = v₀·sin α − g·t. Trajectoire : y = −g·x²/(2·v₀²·cos²α) + x·tan α ;
+   portée R = v₀²·sin 2α/g, hauteur max h = (v₀·sin α)²/(2g), sommet à t = v₀·sin α/g.
+   Dernière étape : deux curseurs (v₀ et α) redessinent la parabole, h, R et T. */
+const G=9.81, OX=70, GY=480;   // pesanteur (m/s²), origine du lancer au sol
+
+VM.run({
+  title:'Mouvement de projectile', level:'Tle spé',
+  base:{v0:20, alpha:60, p:0, vals:0, vec:0, comp:0, note:0, pw:0, hshow:0, rshow:0, tshow:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs v₀ et α',
+  formula:
+    '<span>'
+    +'<span style="color:var(--c4);font-weight:700">y</span><span> = </span>'
+    +VM.frac('<span><span style="color:var(--accent)">−g</span><span style="color:var(--c4)">·x<sup>2</sup></span></span>',
+             '<span style="color:var(--c1)">2·v<sub>0</sub><sup>2</sup>·cos<sup>2</sup>α</span>')
+    +'<span> + </span><span><span style="color:var(--c4)">x·tan </span><span style="color:var(--c1)">α</span></span>'
+    +'</span>',
+  steps:[
+    {caption:'Lancer : v₀ = 20 m/s, α = 60°.', state:{vals:1, vec:1, pw:1}, dur:4200},
+    {caption:'Les composantes de v₀.', state:{comp:1, pw:0}, dur:4200},
+    {caption:'vy perd 9,81 m/s par seconde.', state:{p:.2832, note:1}, tween:3400, dur:5600},
+    {caption:'Sommet : t = 1,77 s, vy = 0.', state:{p:.5, hshow:1}, tween:2200, dur:4800},
+    {caption:'Portée R = 35,3 m.', state:{p:1, rshow:1, tshow:1, formula:1}, tween:3400, dur:5600},
+    {caption:'À toi : règle v₀ et α.', state:{v0:18, alpha:45, handles:1}, tween:900, hold:true},
+  ],
+  setup(c){
+    const halo={stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'};
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+    // étiquette avec indice : segs = [[texte, 1 si indice], ...]
+    const vtxt=(parent,x,y,fill,size,anchor,w,segs)=>{
+      const e=c.el(parent,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});
+      if(w)e.setAttribute('font-weight',700);
+      segs.forEach(sg=>{ if(sg[1]){const ts=c.el(e,'tspan',{dy:3,'font-size':Math.round(size*.7)});ts.textContent=sg[0];}
+                          else e.appendChild(document.createTextNode(sg[0])); });
+      return e;
+    };
+
+    // ---------- sol ----------
+    const L0=c.layer('sol');
+    c.el(L0,'line',{x1:55,y1:GY,x2:635,y2:GY,stroke:c.col.line,'stroke-width':3.5,'stroke-linecap':'round'});
+    txt(L0,650,GY-8,'sol',c.col.muted,16,'end');
+
+    // ---------- marques h (sommet) et R (portée) ----------
+    const L1=c.layer('marques');
+    this.hLine=c.el(L1,'line',{stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'6 7',opacity:0});
+    this.hLab=txt(L1,0,0,'',c.col.c4,18,'end',700); c.set(this.hLab,halo);
+    this.rLine=c.el(L1,'line',{stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'7 7',opacity:0});
+    this.rLab=txt(L1,0,0,'',c.col.c4,18,'middle',700); c.set(this.rLab,halo);
+
+    // ---------- trajectoire ----------
+    const L2=c.layer('traj');
+    this.path=c.el(L2,'path',{fill:'none',stroke:c.col.c4,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+
+    // ---------- projectile ----------
+    const L3=c.layer('dot');
+    this.dot=c.el(L3,'circle',{r:9,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+
+    // ---------- vecteurs au projectile (3 px par m/s) ----------
+    const L4=c.layer('vecs');
+    this.aV=c.arrow(L4,c.col.c1,5);     // vitesse v (v₀ au départ)
+    this.aVX=c.arrow(L4,c.col.c2,4);    // composante horizontale vₓ
+    this.aVY=c.arrow(L4,c.col.c3,4);    // composante verticale v_y
+    this.aW=c.arrow(L4,c.col.acc,4.5);  // poids P (seule force), étape 1 seulement
+    this.arc=c.el(L4,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2.5,opacity:0});
+
+    // ---------- étiquettes ----------
+    const L5=c.layer('lab');
+    this.lv=c.el(L5,'text',{fill:c.col.c1,'font-size':22,'font-weight':700,'text-anchor':'start',opacity:0}); c.set(this.lv,halo);
+    this.lv.appendChild(document.createTextNode('v'));
+    this.lvSub=c.el(this.lv,'tspan',{dy:4,'font-size':15}); this.lvSub.textContent='0';
+    this.lvx=vtxt(L5,0,0,c.col.c2,19,'middle',700,[['v',0],['x',1]]); c.set(this.lvx,halo);
+    this.lvy=vtxt(L5,0,0,c.col.c3,19,'start',700,[['v',0],['y',1]]); c.set(this.lvy,halo);
+    this.lP=txt(L5,0,0,'P',c.col.acc,19,'start',700); c.set(this.lP,halo);
+    this.la=txt(L5,0,0,'α',c.col.c1,19,'middle',700); c.set(this.la,halo);
+    // note en haut à droite de la figure
+    this.note=c.el(L5,'text',{x:665,y:46,fill:c.col.muted,'font-size':16,'text-anchor':'end',opacity:0}); c.set(this.note,halo);
+    this.note.appendChild(document.createTextNode('pas de force horizontale : v'));
+    const ns=c.el(this.note,'tspan',{dy:3,'font-size':11}); ns.textContent='x';
+    this.note.appendChild(document.createTextNode(' constant'));
+    const n2=c.el(this.note,'tspan',{x:665,dy:20}); n2.textContent='trajectoire à l’échelle, vecteurs hors échelle';
+
+    // ---------- panneau de valeurs (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:452,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,76,'Valeurs',c.col.muted,16);
+    this.rowOp={}; this.rowG={};
+    const row=(y,segs,color,op,id)=>{           // toute la ligne n’apparaît que quand la valeur est connue
+      const g=c.el(P,'g',{opacity:0}); this.rowG[id]=g; this.rowOp[id]=op;
+      vtxt(g,700,y,color,20,'start',700,segs);
+      this[id]=txt(g,768,y,'',color,20,'start',700);
+    };
+    row(112,[['v',0],['0',1],[' =',0]],c.col.c1,'vals','pv0');
+    row(148,[['α =',0]],c.col.c1,'vals','pa');
+    row(184,[['v',0],['x',1],[' =',0]],c.col.c2,'comp','pvx');
+    row(220,[['v',0],['y',1],[' =',0]],c.col.c3,'comp','pvy');
+    row(256,[['t =',0]],c.col.ink,'note','pt');
+    row(292,[['T =',0]],c.col.ink,'tshow','pT');
+    row(328,[['h =',0]],c.col.c4,'hshow','ph');
+    row(364,[['R =',0]],c.col.c4,'rshow','pr');
+    c.el(P,'line',{x1:700,y1:386,x2:940,y2:386,stroke:c.col.line,'stroke-width':1.5});
+
+    // ---------- curseurs (étape interactive) : poignées jamais sur les bords de la piste ----------
+    const S=c.layer('sliders'); this.sliders=S; c.set(S,{opacity:0});
+    vtxt(S,700,414,c.col.c1,20,'start',700,[['α',0]]);
+    c.el(S,'line',{x1:716,y1:408,x2:864,y2:408,stroke:c.col.line,'stroke-width':7,'stroke-linecap':'round'});
+    this.fA=c.el(S,'line',{x1:730,y1:408,x2:730,y2:408,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.hA=c.el(S,'circle',{cx:730,cy:408,r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.sA=txt(S,876,414,'',c.col.c1,17,'start',700);
+    txt(S,716,432,'1°',c.col.muted,16,'start'); txt(S,864,432,'89°',c.col.muted,16,'end');
+    vtxt(S,700,460,c.col.c1,20,'start',700,[['v',0],['0',1]]);
+    c.el(S,'line',{x1:716,y1:454,x2:864,y2:454,stroke:c.col.line,'stroke-width':7,'stroke-linecap':'round'});
+    this.fV=c.el(S,'line',{x1:730,y1:454,x2:730,y2:454,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.hV=c.el(S,'circle',{cx:730,cy:454,r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.sV=txt(S,876,460,'',c.col.c1,17,'start',700);
+    txt(S,716,478,'5 m/s',c.col.muted,16,'start'); txt(S,864,478,'30 m/s',c.col.muted,16,'end');
+    c.drag(this.hA,p=>{ c.stop('alpha'); c.state.alpha=c.clamp(1+(p.x-730)/120*88,1,89); });
+    c.drag(this.hV,p=>{ c.stop('v0'); c.state.v0=c.clamp(5+(p.x-730)/120*25,5,30); });
+  },
+  render(c,s,t){
+    const v0=s.v0, a=s.alpha*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a);
+    const vx=v0*ca, vy0=v0*sa;                       // vₓ constant, v_y0 au lancer
+    const T=2*vy0/G, R=v0*v0*Math.sin(2*a)/G, h=vy0*vy0/(2*G);
+    const k=Math.min(530/(R+3), 420/(h+4), 18);      // échelle uniforme : la parabole tient dans x 70–600, y 60–480
+    // trajectoire tracée jusqu’à l’instant p·T
+    let d='';
+    for(let i=0;i<=72;i++){ const tt=i/72*s.p*T;
+      const wx=vx*tt, wy=Math.max(0,vy0*tt-G*tt*tt/2);
+      d+=(i?'L':'M')+(OX+wx*k).toFixed(1)+' '+(GY-wy*k).toFixed(1); }
+    c.set(this.path,{d});
+    // projectile à l’instant courant (boucle continue à l’étape interactive)
+    const uLoop=(t*.2)%1, u=c.lerp(s.p,uLoop,s.handles), tt=u*T;
+    const P={x:OX+vx*tt*k, y:GY-Math.max(0,vy0*tt-G*tt*tt/2)*k}, vy=vy0-G*tt;
+    c.set(this.dot,{cx:P.x.toFixed(1),cy:P.y.toFixed(1)});
+    // vecteurs vitesse au projectile : 3 px par m/s, bornés au cadre
+    let KV=3;
+    KV=Math.min(KV,(630-P.x)/Math.max(vx,1e-6));
+    if(vy>0) KV=Math.min(KV,(P.y-52)/vy); else if(vy<0) KV=Math.min(KV,(520-P.y)/-vy);
+    KV=c.clamp(KV,.3,3);
+    const A={x:P.x+KV*vx,y:P.y}, B={x:A.x,y:P.y-KV*vy};
+    this.aV.set(P,B,s.vec);
+    this.aVX.set(P,A,s.comp*c.clamp((Math.abs(vy)-2)/2,0,1));   // vₓ confondu avec v au sommet
+    this.aVY.set(A,B,s.comp);                                     // flèche auto-masquée quand vy ≈ 0
+    this.aW.set(P,{x:P.x,y:P.y+44},s.pw);
+    // étiquettes écartées : v au bout du vecteur, vₓ sous la composante horizontale, v_y à droite de la verticale
+    const vSide=B.x<560?1:-1;
+    const lvY=vy>1?B.y-10:B.y+14;
+    c.set(this.lv,{x:(B.x+14*vSide).toFixed(1),y:lvY.toFixed(1),opacity:s.vec,'text-anchor':vSide>0?'start':'end'});
+    this.lvSub.textContent=u<.02?'0':'';
+    c.set(this.lvx,{x:((P.x+A.x)/2).toFixed(1),y:(vy>=0?P.y+21:P.y-13).toFixed(1),opacity:s.comp});
+    const vyO=s.comp*c.clamp((Math.abs(vy)-5)/2,0,1);              // plus d’étiquette v_y quand vy = 0
+    c.set(this.lvy,{x:(A.x+13).toFixed(1),y:((P.y+B.y)/2+6).toFixed(1),opacity:vyO});
+    c.set(this.lP,{x:(P.x+14).toFixed(1),y:(P.y+26).toFixed(1),opacity:s.pw});
+    // angle de lancer (étape 1 seulement)
+    const arcO=s.vec*(1-s.comp);
+    c.set(this.arc,{d:'M'+(OX+40)+' '+GY+' A40 40 0 0 0 '+(OX+40*ca).toFixed(1)+' '+(GY-40*sa).toFixed(1),opacity:arcO});
+    c.set(this.la,{x:(OX+48*Math.cos(a/2)).toFixed(1),y:(GY-48*Math.sin(a/2)-6).toFixed(1),opacity:arcO});
+    // marques h et R
+    const S={x:OX+R/2*k,y:GY-h*k}, L={x:OX+R*k,y:GY};
+    c.line(this.hLine,{x:S.x,y:S.y},{x:S.x,y:GY}); c.set(this.hLine,{opacity:s.hshow});
+    this.hLab.textContent='h = '+VM.fmt(h,1)+'\u00A0m';
+    const hSide=S.x<150?1:-1;                                      // à côté de la ligne, jamais sur le projectile
+    c.set(this.hLab,{x:(S.x+14*hSide).toFixed(1),y:(S.y-6).toFixed(1),opacity:s.hshow,'text-anchor':hSide>0?'start':'end'});
+    c.line(this.rLine,{x:OX,y:GY+30},{x:L.x,y:GY+30}); c.set(this.rLine,{opacity:s.rshow});
+    this.rLab.textContent='R = '+VM.fmt(R,1)+'\u00A0m';
+    c.set(this.rLab,{x:Math.max(90,(OX+L.x)/2).toFixed(1),y:GY+50,opacity:s.rshow});
+    c.set(this.note,{opacity:s.note});
+    // panneau de valeurs (en direct)
+    this.pv0.textContent=VM.fmt(v0,0)+'\u00A0m/s';
+    this.pa.textContent=VM.fmt(s.alpha,0)+'°';
+    this.pvx.textContent=VM.fmt(vx,1)+'\u00A0m/s';
+    this.pvy.textContent=VM.fmt(vy,1)+'\u00A0m/s';
+    this.pt.textContent=VM.fmt(tt,2)+'\u00A0s';
+    this.pT.textContent=VM.fmt(T,2)+'\u00A0s';
+    this.ph.textContent=VM.fmt(h,1)+'\u00A0m';
+    this.pr.textContent=VM.fmt(R,1)+'\u00A0m';
+    for(const id in this.rowOp) c.set(this.rowG[id],{opacity:s[this.rowOp[id]]});
+    // curseurs
+    const hxA=730+(s.alpha-1)/88*120, hxV=730+(s.v0-5)/25*120;
+    c.set(this.fA,{x2:hxA.toFixed(1)}); c.set(this.hA,{cx:hxA.toFixed(1)});
+    c.set(this.fV,{x2:hxV.toFixed(1)}); c.set(this.hV,{cx:hxV.toFixed(1)});
+    this.sA.textContent=VM.fmt(s.alpha,0)+'°';
+    this.sV.textContent=VM.fmt(s.v0,0)+'\u00A0m/s';
+    c.set(this.sliders,{opacity:s.handles});
+    const pe=s.handles>.5?'auto':'none';
+    this.hA.style.pointerEvents=pe; this.hV.style.pointerEvents=pe;
+  },
+});
+</script></body></html>

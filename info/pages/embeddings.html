@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les plongements (embeddings)</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Les plongements (embeddings). Un plan de mots : les mots employés dans des contextes voisins
+   deviennent des points voisins (roi/reine, homme/femme). Le déplacement roi → reine (le vecteur v)
+   se transpose sur homme et tombe sur femme ; Paris → France transposé sur Rome donne Italie.
+   Limite : le plan hérite des biais des textes d'entraînement (médecin du côté roi/homme,
+   infirmière près de femme), appris des textes.
+   Dernière étape : on choisit un couple parmi les points du plan (roi/reine, oncle/tante,
+   acteur/actrice) ; son déplacement se transpose sur homme, le point prédit est déplaçable
+   et la distance d'erreur à femme s'affiche. Tout est calculé depuis les coordonnées réelles. */
+const OX=110, OY=440, U=62;                    // origine et unité du plan, en pixels
+const P=(x,y)=>({x:OX+x*U, y:OY-y*U});         // coordonnées du plan → pixels
+const f1=x=>VM.fmt(x,1), f2=x=>VM.fmt(x,2);
+const dU=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y);  // distance en unités du plan
+const seg=(a,b,s0,s1)=>{ const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy)||1, ux=dx/d, uy=dy/d;
+  return [{x:a.x+ux*s0, y:a.y+uy*s0}, {x:b.x-ux*s1, y:b.y-uy*s1}]; };
+const WORDS=[
+  {n:'roi',    x:1.2, y:1.4, sc:[140,105], lp:[0,27,'middle']},
+  {n:'reine',  x:2.2, y:2.4, sc:[540,110], lp:[16,5,'start']},
+  {n:'homme',  x:4.6, y:0.9, sc:[595,395], lp:[0,27,'middle']},
+  {n:'femme',  x:5.6, y:1.9, sc:[135,345], lp:[21,5,'start']},
+  {n:'Paris',  x:0.8, y:4.6, lp:[0,27,'middle']},
+  {n:'France', x:1.8, y:5.6, lp:[16,5,'start']},
+  {n:'Rome',   x:3.6, y:4.2, lp:[0,27,'middle']},
+  {n:'Italie', x:4.6, y:5.2, lp:[16,5,'start']},
+  {n:'oncle',  x:7.3, y:4.6, late:1, lp:[-16,5,'end']},
+  {n:'tante',  x:8.2, y:5.5, late:1, lp:[-16,5,'end']},
+  {n:'acteur', x:7.3, y:2.4, late:1, lp:[-16,5,'end']},
+  {n:'actrice',x:8.2, y:3.2, late:1, lp:[-16,5,'end']}
+];
+const BIAS=[                                   // la limite : mots déplacés par les biais des textes
+  {n:'médecin', x:3.2, y:0.9, lp:[0,-16,'middle'], near:[[0,14],[2,26]]},  // vers roi et homme
+  {n:'infirmière', x:5.9, y:3.4, lp:[16,5,'start'], near:[[3,20]]}         // vers femme
+];
+const PAIRS=[                                  // indices dans WORDS ; homme + (b − a) ≈ femme
+  {a:0,  b:1},   // roi → reine : v = (1 ; 1), tombe exactement sur femme
+  {a:8,  b:9},   // oncle → tante : v = (0,9 ; 0,9), erreur 0,14 u
+  {a:10, b:11}   // acteur → actrice : v = (0,9 ; 0,8), erreur 0,22 u
+];
+let pair=1, dragged=false, dragPx={x:0,y:0};   // couple choisi et point prédit déplacé
+
+VM.run({
+  title:'Les plongements (embeddings)',
+  level:'Niveau 7',
+  base:{scatter:0, arrow:0, transp:0, paris:0, bias:0, formula:0, handles:0},
+  hint:'✋ clique un couple, glisse le point prédit',
+  formula:'<span id="fx"></span>',
+  explain:'<p>Un modèle de langage ne lit pas des mots : il lit des listes de nombres, une par mot, appelées <b>plongements</b> (embeddings). Elles sont calculées à partir de grands ensembles de textes.</p>'
+    +'<p>Deux mots qui s\u2019emploient dans des contextes voisins reçoivent des points voisins : le modèle n\u2019a pas de définition, il a des <b>voisinages</b>. Une relation entre deux mots devient alors une direction du plan : « reine − roi » transposée sur « homme » retombe près de « femme ».</p>'
+    +'<p>Limite : ces positions héritent des biais des textes d\u2019entraînement. Et la prédiction n\u2019est jamais exacte : l\u2019écart se mesure par une distance, jamais par une signification.</p>',
+  steps:[
+    {caption:'Des mots, éparpillés aux bords du plan.', state:{}, dur:3600},
+    {caption:'Contextes voisins, points voisins.', tag:'règle', state:{scatter:1}, tween:2600, dur:6500},
+    {caption:'Le déplacement roi → reine : 1,4 u.', state:{arrow:1, formula:1}, dur:5200},
+    {caption:'Transposée sur homme : femme.', tag:'exemple', state:{transp:1}, dur:5200},
+    {caption:'Les relations deviennent des directions.', state:{paris:1}, tween:2000, dur:6500},
+    {caption:'Le plan apprend aussi les biais des textes.', tag:'limite', state:{bias:1, formula:0}, dur:6000},
+    {caption:'À toi : transpose une autre relation.', state:{formula:1, handles:1}, tween:1200, hold:true}
+  ],
+
+  setup(c){
+    const C=c.col;
+    const T=(g,x,y,str,size,fill,anchor,weight)=>{
+      const e=c.el(g,'text',{x:x, y:y, 'font-size':size, fill:fill});
+      if(anchor) e.setAttribute('text-anchor',anchor);
+      if(weight) e.setAttribute('font-weight',weight);
+      e.textContent=str;
+      return e;
+    };
+    // ----- repères du plan -----
+    const A=c.layer('axes');
+    c.el(A,'line',{x1:70, y1:OY, x2:630, y2:OY, stroke:C.line, 'stroke-width':2});
+    c.el(A,'line',{x1:OX, y1:455, x2:OX, y2:84, stroke:C.line, 'stroke-width':2});
+    c.el(A,'path',{d:'M638 '+OY+' l-12 -5 v10 z', fill:C.line});
+    c.el(A,'path',{d:'M'+OX+' 76 l-5 12 h10 z', fill:C.line});
+    for(let i=1;i<=7;i++){
+      const x=OX+i*U;
+      c.el(A,'line',{x1:x, y1:OY-4, x2:x, y2:OY+4, stroke:C.line, 'stroke-width':1.5});
+      T(A,x,OY+24,''+i,16,C.muted,'middle');
+    }
+    for(let i=1;i<=5;i++){
+      const y=OY-i*U;
+      c.el(A,'line',{x1:OX-4, y1:y, x2:OX+4, y2:y, stroke:C.line, 'stroke-width':1.5});
+      T(A,OX-14, y+5, ''+i, 16, C.muted, 'end');
+    }
+    T(A, OX-14, OY+22, '0', 16, C.muted, 'end');
+    this.gU=c.el(A,'g',{});
+    c.el(this.gU,'line',{x1:OX, y1:OY-16, x2:OX+U, y2:OY-16, stroke:C.muted, 'stroke-width':2});
+    c.el(this.gU,'line',{x1:OX, y1:OY-16, x2:OX, y2:OY-9, stroke:C.muted, 'stroke-width':2});
+    c.el(this.gU,'line',{x1:OX+U, y1:OY-16, x2:OX+U, y2:OY-9, stroke:C.muted, 'stroke-width':2});
+    T(this.gU, OX+U/2, OY-24, '1\u00A0u', 16, C.muted, 'middle');
+    this.note=T(A, 60, 66, 'Plan simplifié : 2 dimensions sur des centaines.', 16, C.muted);
+    // ----- biais (la limite, en c4) : traits pointillés vers les zones de biais -----
+    const B=c.layer('biais');
+    this.gB=B;
+    BIAS.forEach(b=>{
+      const p=P(b.x,b.y);
+      b.lines=b.near.map(pr=>{
+        const wi=pr[0], tri=pr[1], q=P(WORDS[wi].x, WORDS[wi].y), e=seg(p,q,12,tri);
+        return c.el(B,'line',{x1:e[0].x, y1:e[0].y, x2:e[1].x, y2:e[1].y,
+          stroke:C.c4, 'stroke-width':2, 'stroke-dasharray':'3 6', 'stroke-linecap':'round', opacity:.8});
+      });
+      b.dot=c.el(B,'circle',{cx:p.x, cy:p.y, r:7, fill:C.c4, stroke:C.bg, 'stroke-width':2});
+      b.lab=c.el(B,'text',{x:p.x+b.lp[0], y:p.y+b.lp[1], 'font-size':18,
+        'text-anchor':b.lp[2], fill:C.c4, 'font-weight':600});
+      b.lab.textContent=b.n;
+    });
+    T(B, 360, 240, 'appris des textes,', 16, C.c4, 'middle');
+    T(B, 360, 266, 'pas de la réalité', 16, C.c4, 'middle');
+    // ----- flèches de translation (c1) -----
+    const L=c.layer('fleches');
+    this.aR=c.arrow(L,C.c1,4);   // roi → reine, mesurée à l'étape 3
+    this.aC=c.arrow(L,C.c1,4);   // couple choisi, à la dernière étape
+    this.aT=c.arrow(L,C.c1,4);   // déplacement transposé sur homme
+    this.aP1=c.arrow(L,C.c1,4);  // Paris → France
+    this.aP2=c.arrow(L,C.c1,4);  // Rome → Italie
+    this.dR=c.el(L,'circle',{r:4.5, fill:C.c1, opacity:0});
+    this.dC=c.el(L,'circle',{r:4.5, fill:C.c1, opacity:0});
+    this.dT=c.el(L,'circle',{r:4.5, fill:C.c1, opacity:0});
+    this.dP1=c.el(L,'circle',{r:4.5, fill:C.c1, opacity:0});
+    this.dP2=c.el(L,'circle',{r:4.5, fill:C.c1, opacity:0});
+    this.vLab=T(L, 195, 302, '1,4\u00A0u', 16, C.c1, 'middle');
+    // ----- mots (c2, arrivées c3, couple choisi c1) -----
+    const Wd=c.layer('mots');
+    WORDS.forEach(w=>{
+      w.dot=c.el(Wd,'circle',{r:8, fill:C.c2, stroke:C.bg, 'stroke-width':2});
+      w.lab=c.el(Wd,'text',{'font-size':19, 'font-weight':600, 'text-anchor':w.lp[2], fill:C.c2});
+      w.lab.textContent=w.n;
+    });
+    // ----- point prédit (déplaçable) et erreur -----
+    const G=c.layer('pred');
+    this.errLn=c.el(G,'line',{stroke:C.c1, 'stroke-width':2, 'stroke-dasharray':'5 6', opacity:0});
+    this.ring=c.el(G,'circle',{r:13, fill:'none', stroke:C.c3, 'stroke-width':3.5, opacity:0});
+    this.hP=c.el(G,'circle',{r:22, fill:'transparent', opacity:0});
+    c.drag(this.hP, p=>{
+      if(c.state.handles<0.5) return;
+      dragged=true;
+      dragPx={x:c.clamp(p.x,120,618), y:c.clamp(p.y,100,420)};
+    });
+    // ----- panneau droit : coordonnées (dynamiques selon l'étape) -----
+    const R=c.layer('panneau');
+    c.el(R,'rect',{x:680, y:50, width:280, height:450, rx:18, fill:C.panel, stroke:C.line, 'stroke-width':1.5});
+    this.gC=c.el(R,'g',{opacity:0});
+    T(this.gC, 704, 88, 'coordonnées (en u)', 16, C.muted);
+    this.cRows=[0,1,2,3].map(i=>{
+      const t=c.el(this.gC,'text',{x:704, y:120+30*i, 'font-size':19, fill:C.ink});
+      const n=c.el(t,'tspan',{fill:C.c2});
+      const co=c.el(t,'tspan',{});
+      return {n:n, co:co};
+    });
+    this.gD=c.el(R,'g',{opacity:0});
+    T(this.gD, 704, 254, 'distances (en u)', 16, C.muted);
+    this.dRows=[{y:286, cc:C.c2},{y:314, cc:C.c2},{y:342, cc:C.muted}].map(d=>{
+      const t=c.el(this.gD,'text',{x:704, y:d.y, 'font-size':18, fill:C.ink});
+      const v=c.el(this.gD,'text',{x:936, y:d.y, 'font-size':18, fill:d.cc, 'text-anchor':'end', 'font-weight':700});
+      return {t:t, v:v};
+    });
+    this.gV=c.el(R,'g',{opacity:0});
+    const vt=(y,parts,size)=>{
+      const t=c.el(this.gV,'text',{x:704, y:y, 'font-size':size});
+      parts.forEach(p=>{
+        const sp=c.el(t,'tspan',{fill:p[1]});
+        if(p[2]) sp.setAttribute('font-weight',p[2]);
+        sp.textContent=p[0];
+      });
+      return t;
+    };
+    this.v1=vt(392,[['v',C.c1,700],[' = ',C.ink],['reine',C.c2],[' − ',C.ink],['roi',C.c2]],20);
+    this.v2=vt(392,[['v',C.c1,700],[' = ',C.ink],['France',C.c2],[' − ',C.ink],['Paris',C.c2]],20);
+    vt(424,[['v = (1,0 ; 1,0)',C.ink]],18);
+    vt(456,[['|v| = ',C.ink],['1,41\u00A0u',C.c1,700]],18);
+    this.gP=c.el(R,'g',{opacity:0});
+    T(this.gP, 704, 268, 'choisis un couple :', 16, C.muted);
+    this.chips=PAIRS.map((p,i)=>{
+      const g=c.el(this.gP,'g',{});
+      const r=c.el(g,'rect',{x:704, y:284+i*42, width:232, height:34, rx:17, fill:C.panel, stroke:C.line, 'stroke-width':1.5});
+      const tx=c.el(g,'text',{x:820, y:284+i*42+23, 'font-size':17, 'text-anchor':'middle', fill:C.muted});
+      tx.textContent=WORDS[p.a].n+' → '+WORDS[p.b].n;
+      g.addEventListener('click',()=>{
+        if(c.state.handles<0.5) return;
+        pair=i; dragged=false;
+      });
+      return {g:g, r:r, t:tx};
+    });
+    T(this.gP, 704, 469, 'erreur :', 16, C.muted);
+    this.vp=T(this.gP, 704, 434, '', 18, C.ink);
+    this.ev=c.el(this.gP,'text',{x:778, y:470, 'font-size':24, 'font-weight':700, fill:C.c1});
+    this.fx=document.getElementById('fx');
+  },
+
+  render(c,s,t){
+    const C=c.col;
+    const dF=(s.handles>0.5&&c.isDragging())?1:0;   // textes effacés pendant la poignée
+    const kH=c.smooth(0.25,0.75,s.handles);          // bascule vers le jeu
+    if(s.handles<0.5) dragged=false;
+    const pr=PAIRS[pair];
+    const va={x:WORDS[pr.b].x-WORDS[pr.a].x, y:WORDS[pr.b].y-WORDS[pr.a].y};
+    const pred=P(4.6+va.x, 0.9+va.y);                // homme + (b − a)
+    const wp=i=>P(WORDS[i].x, WORDS[i].y);
+
+    // — mots : éparpillés, puis à leur place —
+    WORDS.forEach((w,i)=>{
+      const f=P(w.x, w.y);
+      let x=f.x, y=f.y, op=1;
+      if(w.sc){ x=w.sc[0]+(f.x-w.sc[0])*s.scatter; y=w.sc[1]+(f.y-w.sc[1])*s.scatter; }
+      else if(w.late){ op=c.smooth(0.1,0.9,s.handles); }
+      else { op=s.paris; y=f.y+(1-s.paris)*14; }
+      let col=C.c2;
+      if(s.handles>0.5&&(i===pr.a||i===pr.b)) col=C.c1;
+      else if((i===1&&s.arrow>0.5)||(i===3&&s.transp>0.5)||((i===5||i===7)&&s.paris>0.5)) col=C.c3;
+      c.set(w.dot,{cx:x, cy:y, fill:col, opacity:op});
+      c.set(w.lab,{x:x+w.lp[0], y:y+w.lp[1], fill:col, opacity:op*(1-dF)});
+    });
+
+    // — flèches, tracées progressivement —
+    const grow=(ar,p,A,B,s0,s1)=>{
+      const e2=seg(A,B,s0,s1), e=c.clamp(p,0,1);
+      ar.set(e2[0], {x:e2[0].x+(e2[1].x-e2[0].x)*e, y:e2[0].y+(e2[1].y-e2[0].y)*e}, Math.min(1,p*2.5));
+    };
+    grow(this.aR, s.arrow*(1-kH), wp(0), wp(1), 11, 13);
+    grow(this.aC, c.smooth(0.15,0.9,s.handles), wp(pr.a), wp(pr.b), 11, 13);
+    const tgt=(dragged&&s.handles>0.5)?dragPx:pred;
+    const k=c.smooth(0.1,0.9,s.handles);
+    const Fw=wp(3);
+    const Px=Fw.x+(tgt.x-Fw.x)*k, Py=Fw.y+(tgt.y-Fw.y)*k;
+    grow(this.aT, s.transp, wp(2), {x:Px, y:Py}, 11, 14);
+    grow(this.aP1, c.clamp(s.paris*1.7,0,1)*(1-kH), wp(4), wp(5), 11, 13);
+    grow(this.aP2, c.clamp(s.paris*1.7-0.5,0,1)*(1-kH), wp(6), wp(7), 11, 13);
+
+    // — granules le long des flèches (fonctions pures du temps) —
+    const tv=(d,A,B,vis)=>{
+      const u=(t*0.45)%1, k2=Math.sin(Math.PI*u);
+      c.set(d,{cx:A.x+(B.x-A.x)*u, cy:A.y+(B.y-A.y)*u, opacity:vis*k2});
+    };
+    tv(this.dR, wp(0), wp(1), c.smooth(0.9,1,s.arrow)*(1-kH));
+    tv(this.dC, wp(pr.a), wp(pr.b), c.smooth(0.85,1,s.handles));
+    tv(this.dT, wp(2), {x:Px, y:Py}, c.smooth(0.9,1,s.transp));
+    tv(this.dP1, wp(4), wp(5), c.smooth(0.9,1,s.paris)*(1-kH));
+    tv(this.dP2, wp(6), wp(7), c.smooth(0.9,1,s.paris)*(1-kH));
+
+    c.set(this.vLab,{opacity:c.smooth(0.6,1,s.arrow)*(1-dF)*(1-kH)});
+    c.set(this.gU,{opacity:1-dF});
+
+    // — point prédit et erreur —
+    c.set(this.ring,{cx:Px, cy:Py, opacity:s.transp});
+    c.set(this.hP,{cx:Px, cy:Py, opacity:s.transp});
+    this.hP.style.pointerEvents=(s.handles>0.5)?'auto':'none';
+    const dPx=Math.hypot(Px-Fw.x, Py-Fw.y), err=dPx/U;
+    c.set(this.errLn,{x1:Px, y1:Py, x2:Fw.x, y2:Fw.y, opacity:(dPx>10?1:0)*s.transp*0.9});
+
+    // — biais —
+    c.set(this.gB,{opacity:s.bias*(1-kH)});
+
+    // — panneau : coordonnées et distances selon l'étape —
+    const mode=s.handles>0.5?'game':(s.paris>0.5?'villes':'mots');
+    const list=(mode==='game')?[pr.a,pr.b,2,3]:(mode==='villes'?[4,5,6,7]:[0,1,2,3]);
+    list.forEach((wi,ri)=>{
+      const w=WORDS[wi], r=this.cRows[ri];
+      r.n.textContent=w.n;
+      r.n.setAttribute('fill',(mode==='game'&&(wi===pr.a||wi===pr.b))?C.c1:C.c2);
+      r.co.textContent='  ('+f1(w.x)+' ; '+f1(w.y)+')';
+    });
+    const dp=(mode==='villes')?[[4,5],[6,7],[4,6]]:[[0,1],[2,3],[0,2]];
+    this.dRows.forEach((r,i)=>{
+      const a=WORDS[dp[i][0]], b=WORDS[dp[i][1]];
+      r.t.textContent=a.n+' – '+b.n;
+      r.v.textContent=f2(dU(a,b));
+    });
+    c.set(this.gC,{opacity:s.scatter});
+    c.set(this.gD,{opacity:s.scatter*(1-kH)});
+    c.set(this.gV,{opacity:s.arrow*(1-kH)});
+    c.set(this.v1,{opacity:1-s.paris});
+    c.set(this.v2,{opacity:s.paris});
+    c.set(this.gP,{opacity:s.handles});
+    this.chips.forEach((ch,i)=>{
+      const on=s.handles>0.5&&i===pair;
+      c.set(ch.r,{stroke:on?C.c1:C.line, 'stroke-width':on?2.5:1.5,
+        fill:on?C.c1:C.panel, 'fill-opacity':on?0.12:1});
+      ch.t.setAttribute('fill', on?C.ink:C.muted);
+      ch.g.style.cursor=s.handles>0.5?'pointer':'default';
+      ch.g.style.pointerEvents=s.handles>0.5?'auto':'none';
+    });
+    this.vp.textContent='v = ('+f1(va.x)+' ; '+f1(va.y)+')';
+    this.ev.textContent=f2(err)+'\u00A0u';
+    this.ev.setAttribute('fill', err<0.006?C.good:C.c1);
+
+    // — formule —
+    if(s.formula>0.02){
+      let h;
+      if(s.handles>0.5){
+        const ec=err<0.006?C.good:C.c1;
+        h='<span><span style="color:'+C.c3+'">femme</span> <span class="eq">≈</span> <span style="color:'+C.c2+'">homme</span> + <span style="color:'+C.c1+'">(<span style="color:'+C.c1+'">'+WORDS[pr.b].n+'</span> − <span style="color:'+C.c1+'">'+WORDS[pr.a].n+'</span>)</span></span>'
+        +'<span style="margin-left:26px"><span class="eq">erreur&#8239;:</span> <b style="color:'+ec+'">'+f2(err)+'&nbsp;u</b></span>';
+      } else if(s.paris>0.5){
+        h='<span><span style="color:'+C.c3+'">Italie</span> <span class="eq">≈</span> <span style="color:'+C.c2+'">Rome</span> + <span style="color:'+C.c1+'">(<span style="color:'+C.c2+'">France</span> − <span style="color:'+C.c2+'">Paris</span>)</span></span>';
+      } else if(s.transp>0.5){
+        h='<span><span style="color:'+C.c3+'">femme</span> <span class="eq">≈</span> <span style="color:'+C.c2+'">homme</span> + <span style="color:'+C.c1+'"><b>v</b></span></span>';
+      } else {
+        h='<span><b style="color:'+C.c1+'">v</b> <span class="eq">=</span> <span style="color:'+C.c2+'">reine</span> <span class="eq">−</span> <span style="color:'+C.c2+'">roi</span> <span class="eq">=</span> (1,0 ; 1,0)</span>';
+      }
+      this.fx.innerHTML=h;
+    }
+  }
+});
+</script>
+</body>
+</html>

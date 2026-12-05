@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La respiration cellulaire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Respiration cellulaire (2nde). Deux paramètres :
+   p = avancement de la réaction pour UNE glucose (0→1), g = nombre de glucoses (curseur, 0→10).
+   Bilan : 1 glucose + 6 O₂ → 6 CO₂ + 6 H₂O + énergie (stockée en ATP, rendement ≈ 40 %).
+   Le glucose est d'abord coupé en deux morceaux dans le cytoplasme, puis les morceaux
+   entrent dans la mitochondrie. Toutes les positions sont des fonctions pures de (p, g, t). */
+const hex=r=>{ let d=''; for(let k=0;k<6;k++){ const a=Math.PI/3*k-Math.PI/6;
+  d+=(k?'L':'M')+(r*Math.cos(a)).toFixed(1)+' '+(r*Math.sin(a)).toFixed(1); } return d+'Z'; };
+const walk=(pts,u)=>{ u=Math.max(0,Math.min(1,u)); const n=pts.length-1, w=u*n, i=Math.min(n-1,Math.floor(w)), f=w-i;
+  return {x:pts[i][0]+(pts[i+1][0]-pts[i][0])*f, y:pts[i][1]+(pts[i+1][1]-pts[i][1])*f}; };
+
+VM.run({
+  title:'La respiration cellulaire', level:'2nde',
+  base:{p:0, g:1, formula:0, handles:0},
+  hint:'✋ glisse le curseur « g » (0 à 10 glucoses)',
+  formula:'<span><b style="color:var(--accent)">C₆H₁₂O₆</b> + <b style="color:var(--c1)">6 O₂</b> → <b style="color:var(--c4)">6 CO₂</b> + <b style="color:var(--c2)">6 H₂O</b> + <b style="color:var(--c3)">énergie</b></span><span style="color:var(--muted)">pour <b id="vm-fg" style="color:var(--accent)">1</b> <span id="vm-fgm">glucose</span></span>',
+  steps:[
+    {caption:'Le glucose entre.', state:{p:0.1}, dur:3800},
+    {caption:'Coupé dans la cellule.', state:{p:0.3}, tween:2200, dur:4200},
+    {caption:'Le dioxygène entre aussi.', state:{p:0.45}, tween:2000, dur:4200},
+    {caption:'CO₂ et eau sont rejetés.', state:{p:0.65}, tween:2400, dur:4600},
+    {caption:'De l’énergie est libérée.', state:{p:0.85}, tween:2400, dur:4600},
+    {caption:'Le bilan de la respiration.', state:{p:1, formula:1}, tween:2600, dur:5600},
+    {caption:'À toi de jouer.', state:{p:0.5, g:5, handles:1}, tween:2500, hold:true},
+  ],
+  setup(c){
+    const FIG=c.layer('fig'), LAB=c.layer('lab'), M=c.layer('mol'), LG=c.layer('leg'), PAN=c.layer('panel');
+    // ---------- étiquettes fixes ----------
+    c.el(FIG,'text',{x:60,y:58,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    c.el(FIG,'text',{x:340,y:58,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='une cellule';
+    c.el(LAB,'text',{x:340,y:158,fill:c.col.acc,'font-size':16,'text-anchor':'middle'}).textContent='mitochondrie';
+    c.el(LAB,'text',{x:340,y:452,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='cytoplasme';
+    // ---------- cellule ----------
+    c.el(FIG,'circle',{cx:340,cy:270,r:200,fill:c.col.panel,'fill-opacity':0.55,stroke:c.col.c4,'stroke-width':5});
+    // ---------- mitochondrie : double membrane et crêtes ----------
+    const cp=c.el(FIG,'clipPath',{id:'mitclip'}); c.el(cp,'ellipse',{cx:340,cy:270,rx:132,ry:78});
+    this.glow=c.el(FIG,'ellipse',{cx:340,cy:270,rx:118,ry:60,fill:c.col.c3,opacity:0});
+    c.el(FIG,'ellipse',{cx:340,cy:270,rx:150,ry:95,fill:c.col.acc,'fill-opacity':0.10,stroke:c.col.acc,'stroke-width':4});
+    const cg=c.el(FIG,'g',{'clip-path':'url(#mitclip)'});
+    [262,301,340,379,418].forEach(x=>c.el(cg,'path',{d:`M${x} 196 q 7 15 0 30 q -7 15 0 30 q 7 15 0 30 q -7 15 0 28`,
+      fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0.75,'stroke-linecap':'round'}));
+    c.el(FIG,'ellipse',{cx:340,cy:270,rx:132,ry:78,fill:'none',stroke:c.col.acc,'stroke-width':2.5,opacity:0.9});
+    // ---------- molécules ----------
+    this.hexEl=c.el(M,'path',{d:hex(20),fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    this.pc=[];
+    for(let k=0;k<2;k++) this.pc.push(c.el(M,'path',{d:hex(12),fill:c.col.acc,stroke:c.col.bg,'stroke-width':2,opacity:0}));
+    this.o2=[]; for(let i=0;i<6;i++){ const y0=150+i*28;
+      this.o2.push({b:0.35+0.03*i, pts:[[614,y0],[540,y0+6],[468,198+i*20],[382+(i%3)*30,240+((i/3)|0)*45]],
+        e:c.el(M,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0})}); }
+    this.co2=[]; for(let j=0;j<6;j++)
+      this.co2.push({b:0.5+0.035*j, pts:[[312+(j%3)*30,292],[470,222+j*20],[545,262+j*18],[606,302+j*33]],
+        e:c.el(M,'circle',{r:8,fill:c.col.c4,stroke:c.col.bg,'stroke-width':1.5,opacity:0})});
+    this.h2o=[]; for(let j=0;j<6;j++)
+      this.h2o.push({b:0.52+0.035*j, pts:[[312+(j%3)*30,248],[212,224+j*20],[150,262+j*18],[76,306+j*32]],
+        e:c.el(M,'circle',{r:8,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0})});
+    this.atp=[]; for(let k=0;k<6;k++){ const ph=Math.PI/3*k;
+      this.atp.push({ph,bx:340+178*Math.cos(ph),by:270+178*Math.sin(ph),b:0.72+0.03*k,
+        e:c.el(M,'circle',{r:6,fill:c.col.c3,stroke:c.col.bg,'stroke-width':1.5,opacity:0})}); }
+    // étiquette « coupé en 2 morceaux » + trait de rappel
+    this.cutLab=c.el(LAB,'text',{x:148,y:200,fill:c.col.acc,'font-size':16,'text-anchor':'end',opacity:0});
+    this.cutLab.textContent='en 2 morceaux';
+    this.cutLead=c.el(LAB,'line',{x1:154,y1:206,x2:176,y2:234,stroke:c.col.acc,'stroke-width':2,opacity:0});
+    // ---------- légende ----------
+    c.el(LG,'path',{d:hex(11),fill:c.col.acc,stroke:c.col.bg,'stroke-width':1.5,transform:'translate(80 495)'});
+    c.el(LG,'text',{x:96,y:500,fill:c.col.ink,'font-size':16}).textContent='glucose';
+    c.el(LG,'circle',{cx:200,cy:495,r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+    c.el(LG,'text',{x:214,y:500,fill:c.col.ink,'font-size':16}).textContent='O₂';
+    c.el(LG,'circle',{cx:272,cy:495,r:7,fill:c.col.c4,stroke:c.col.bg,'stroke-width':1.5});
+    c.el(LG,'text',{x:286,y:500,fill:c.col.ink,'font-size':16}).textContent='CO₂';
+    c.el(LG,'circle',{cx:356,cy:495,r:7,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5});
+    c.el(LG,'text',{x:370,y:500,fill:c.col.ink,'font-size':16}).textContent='H₂O';
+    c.el(LG,'circle',{cx:442,cy:495,r:6,fill:c.col.c3,stroke:c.col.bg,'stroke-width':1.5});
+    c.el(LG,'text',{x:456,y:500,fill:c.col.ink,'font-size':16}).textContent='ATP';
+    // ---------- panneau de bilan ----------
+    c.el(PAN,'rect',{x:685,y:46,width:272,height:448,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const T=(x,y,s,attrs)=>{ const e=c.el(PAN,'text',{x:x,y:y,'font-size':s,...attrs}); return e; };
+    T(705,80,20,{fill:c.col.ink,'font-weight':700}).textContent='Bilan';
+    T(705,104,16,{fill:c.col.muted}).textContent='pour g glucoses';
+    this.gV=T(705,138,30,{fill:c.col.acc,'font-weight':700});
+    c.el(PAN,'line',{x1:705,y1:154,x2:937,y2:154,stroke:c.col.line,'stroke-width':1.5});
+    const row=(ly,vy,label,color)=>{ T(705,ly,16,{fill:c.col.muted}).textContent=label;
+      return T(705,vy,21,{fill:color,'font-weight':700}); };
+    this.o2v=row(180,206,'O₂ consommé = 6g',c.col.c1);
+    this.co2v=row(238,264,'CO₂ produit = 6g',c.col.c4);
+    this.h2ov=row(296,322,'H₂O produite = 6g',c.col.c2);
+    this.atpv=row(354,380,'ATP formés ≈ 36g',c.col.c3);
+    c.el(PAN,'line',{x1:705,y1:394,x2:937,y2:394,stroke:c.col.line,'stroke-width':1.5});
+    T(705,416,16,{fill:c.col.muted}).textContent='énergie libérée';
+    T(705,440,17,{fill:c.col.good,'font-weight':700}).textContent='rendement ≈ 40\u00A0%';
+    // ---------- curseur « g » ----------
+    T(705,474,16,{fill:c.col.muted}).textContent='g';
+    c.el(PAN,'line',{x1:730,y1:470,x2:937,y2:470,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(PAN,'line',{x1:730,y1:470,x2:730,y2:470,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    this.sH=c.el(PAN,'circle',{cx:730,cy:470,r:10,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.sGrip=c.el(PAN,'circle',{cx:730,cy:470,r:22,fill:c.col.acc,'fill-opacity':0});
+    c.drag(this.sGrip,pt=>{ c.stop('g'); c.state.g=c.clamp((pt.x-730)/207*10,0,10); });
+  },
+  render(c,s,t){
+    const p=s.p, g=s.g, gr=Math.round(g), on=c.clamp(g,0,1);
+    // glucose : entre par la gauche, puis coupé en deux morceaux dans le cytoplasme
+    const hx=c.lerp(70,168,c.ease(c.clamp(p/0.15,0,1)));
+    c.set(this.hexEl,{transform:`translate(${hx.toFixed(1)} 270)`,opacity:(on*(1-c.smooth(0.18,0.3,p))).toFixed(3)});
+    const sp=c.smooth(0.18,0.28,p), mv=c.smooth(0.34,0.52,p), cons=c.smooth(0.62,0.72,p);
+    for(let k=0;k<2;k++){
+      const ax=c.lerp(168,176,c.ease(sp)), ay=c.lerp(270,k?296:244,c.ease(sp));
+      const qx=c.lerp(ax,322,c.ease(mv)), qy=c.lerp(ay,k?284:256,c.ease(mv));
+      c.set(this.pc[k],{transform:`translate(${qx.toFixed(1)} ${qy.toFixed(1)})`,opacity:(on*sp*(1-cons)).toFixed(3)});
+    }
+    const cutO=on*sp*(1-c.smooth(0.5,0.6,p));
+    c.set(this.cutLab,{opacity:cutO.toFixed(3)}); c.set(this.cutLead,{opacity:cutO.toFixed(3)});
+    // O₂ : entre par la droite, traverse la membrane, puis la mitochondrie, et est consommé
+    for(const m of this.o2){
+      const u=c.clamp((p-m.b)/(1-m.b),0,1), q=walk(m.pts,c.ease(u));
+      c.set(m.e,{cx:q.x.toFixed(1),cy:(q.y+3*Math.sin(t*2.2+m.b*40)).toFixed(1),
+        opacity:(on*c.smooth(m.b,m.b+0.02,p)*(1-c.smooth(0.82,0.96,u))).toFixed(3)});
+    }
+    // CO₂ et H₂O : produits dans la mitochondrie, ressortent de la cellule (CO₂ à droite, eau à gauche)
+    for(const m of this.co2){
+      const u=c.clamp((p-m.b)/(1-m.b),0,1), q=walk(m.pts,c.ease(u));
+      c.set(m.e,{cx:q.x.toFixed(1),cy:q.y.toFixed(1),opacity:(on*c.smooth(m.b,m.b+0.02,p)).toFixed(3)});
+    }
+    for(const m of this.h2o){
+      const u=c.clamp((p-m.b)/(1-m.b),0,1), q=walk(m.pts,c.ease(u));
+      c.set(m.e,{cx:q.x.toFixed(1),cy:q.y.toFixed(1),opacity:(on*c.smooth(m.b,m.b+0.02,p)).toFixed(3)});
+    }
+    // ATP : formés dans la mitochondrie, diffusent dans le cytoplasme
+    for(const a of this.atp){
+      c.set(a.e,{cx:(a.bx+12*VM.tri(t*0.6+a.ph*3,-1,1)).toFixed(1),cy:(a.by+10*VM.tri(t*0.8+a.ph*5,-1,1)).toFixed(1),
+        opacity:(on*c.smooth(a.b,a.b+0.08,p)).toFixed(3)});
+    }
+    // lueur de la réaction dans la mitochondrie
+    c.set(this.glow,{opacity:(on*c.smooth(0.5,0.62,p)*(1-c.smooth(0.88,1,p))*0.16).toFixed(3)});
+    // panneau : valeurs en direct
+    this.gV.textContent='g = '+gr;
+    this.o2v.textContent=VM.fmt(6*gr,0);
+    this.co2v.textContent=VM.fmt(6*gr,0);
+    this.h2ov.textContent=VM.fmt(6*gr,0);
+    this.atpv.textContent=VM.fmt(36*gr,0);
+    const fg=document.getElementById('vm-fg'); if(fg) fg.textContent=gr;
+    const fgm=document.getElementById('vm-fgm'); if(fgm) fgm.textContent=gr>1?'glucoses':'glucose';
+    // curseur
+    const sx=730+g/10*207;
+    c.set(this.sFill,{x2:sx}); c.set(this.sH,{cx:sx}); c.set(this.sGrip,{cx:sx});
+    this.sGrip.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

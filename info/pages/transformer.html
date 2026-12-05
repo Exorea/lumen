@@ -1,0 +1,224 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le transformer</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pile de blocs transformer : chaque bloc = attention (c1) puis petit réseau (c3) ;
+   le signal monte, se redresse, et la probabilité du mot suivant se concentre (barres c4). */
+const SB=432, SX0=130, SX1=422, SXC=276, TOKY=452, TOKH=36, TOKW=66;
+const DX=[152,236,320,404];                    // centres des 4 emplacements de tokens
+const SH=[.21,.21,.20,.20];                    // parts des 4 candidats secondaires
+const ANC=[[1,18],[2,31],[4,52],[12,71]];      // profondeur → % du bon mot (démonstration)
+const P=n=>{ if(n<=1) return 18;
+  for(let i=0;i<ANC.length-1;i++){ const A=ANC[i], B=ANC[i+1];
+    if(n<=B[0]) return A[1]+(n-A[0])/(B[0]-A[0])*(B[1]-A[1]); }
+  return 71; };
+
+let blk=[], arcs=[], dts=[], chev=[], labA, labN,
+    pBase, pWav, pHalo, dot, glow, gFill,
+    gC, gP, gS, knob, cnt, rows=[],
+    pvs, pns, pus;
+
+VM.run({
+  title:'Le transformer', level:'Niveau 8',
+  base:{n:1, formula:0, handles:0, cost:0, paper:0},
+  hint:'✋ glisse le curseur du nombre de blocs',
+  formula:'<span>P(dort) = <span id="pv">18</span>\u00A0%</span><span>après <span id="pn">1</span> <span id="pu">bloc</span></span>',
+  steps:[
+    {caption:"L'attention relie, le réseau affine.", state:{}, dur:5600},
+    {caption:'Deux blocs : 31 %.', state:{n:2, formula:1}, dur:4600},
+    {caption:"Quatre blocs : 52 %, le signal s'affine.", tag:'exemple', state:{n:4}, dur:5200},
+    {caption:'Des dizaines de blocs identiques.', tag:'règle', state:{n:32}, tween:2200, dur:5400},
+    {caption:'Douze blocs : 71 %.', state:{n:12}, tween:1600, dur:4800},
+    {caption:'Chaque bloc relit tout le contexte.', tag:'limite', state:{cost:1}, dur:5400},
+    {caption:"L'article fondateur : 2017.", state:{cost:0, paper:1}, dur:4800},
+    {caption:'À toi : choisis la profondeur.', state:{n:6, paper:0, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const C=c.col;
+    // — la pile de blocs (32 au plus)
+    const LP=c.layer('pile');
+    for(let b=0;b<32;b++){
+      const g=c.el(LP,'g',{opacity:0});
+      const rb=c.el(g,'rect',{x:SX0,width:SX1-SX0,rx:6,fill:C.c2,'fill-opacity':.12,stroke:C.c2,'stroke-width':2});
+      const ra=c.el(g,'rect',{x:SX0,width:SX1-SX0,fill:C.c1,'fill-opacity':.30});
+      const rn=c.el(g,'rect',{x:SX0,width:SX1-SX0,fill:C.c3,'fill-opacity':.30});
+      blk.push({g,rb,ra,rn});
+    }
+    // — interne du bloc du bas : attention (points + arcs) puis réseau (chevrons)
+    const LI=c.layer('inter');
+    for(let i=0;i<4;i++) for(let j=i+1;j<4;j++)
+      arcs.push(c.el(LI,'path',{fill:'none',stroke:C.c1,'stroke-width':2}));
+    dts=DX.map(x=>c.el(LI,'circle',{cx:x,cy:424,r:5.5,fill:C.c1,opacity:0}));
+    chev=DX.map(x=>c.el(LI,'path',{fill:'none',stroke:C.c3,'stroke-width':3.5,
+      'stroke-linecap':'round','stroke-linejoin':'round',opacity:0}));
+    labA=c.el(LI,'text',{x:142,y:394,'font-size':17,'font-weight':700,fill:C.c1,opacity:0});
+    labA.textContent='attention';
+    labN=c.el(LI,'text',{x:142,y:344,'font-size':17,'font-weight':700,fill:C.c3,opacity:0});
+    labN.textContent='réseau';
+    // — le signal qui monte puis part vers les probabilités
+    const LS=c.layer('signal');
+    pBase=c.el(LS,'path',{fill:'none',stroke:C.c4,'stroke-width':2,opacity:.22});
+    pHalo=c.el(LS,'path',{fill:'none',stroke:C.c4,'stroke-width':11,opacity:.10,'stroke-linecap':'round'});
+    pWav=c.el(LS,'path',{fill:'none',stroke:C.c4,'stroke-width':3,opacity:.95,'stroke-linecap':'round'});
+    glow=c.el(LS,'circle',{r:13,fill:C.c4,opacity:.25});
+    dot=c.el(LS,'circle',{r:6,fill:C.c4});
+    c.el(LS,'path',{d:'M664 170 L679 178 L664 186 Z',fill:C.c4,opacity:.9});
+    // — mots d'entrée (+ case du mot à prédire)
+    const LT=c.layer('mots');
+    const wds=['Le','chat','noir'];
+    DX.forEach(x=>c.el(LT,'line',{x1:x,y1:TOKY,x2:x,y2:SB,stroke:C.c2,'stroke-width':2.5,opacity:.7}));
+    DX.forEach((x,i)=>{
+      const g=c.el(LT,'g',{});
+      const last=i===3;
+      const at={x:x-TOKW/2,y:TOKY,width:TOKW,height:TOKH,rx:9,fill:C.panel,
+        stroke:last?C.c4:C.line,'stroke-width':2};
+      if(last) at['stroke-dasharray']='6 5';
+      c.el(g,'rect',at);
+      const tx=c.el(g,'text',{x,y:TOKY+25,'font-size':19,'text-anchor':'middle',
+        fill:last?C.c4:C.ink,'font-weight':last?700:600});
+      tx.textContent=last?'?':wds[i];
+    });
+    // — jauge de netteté du signal
+    const LJ=c.layer('jauge');
+    c.el(LJ,'rect',{x:470,y:460,width:170,height:12,rx:6,fill:C.line,opacity:.35});
+    gFill=c.el(LJ,'rect',{x:470,y:460,width:0,height:12,rx:6,fill:C.c4,opacity:.85});
+    let e=c.el(LJ,'text',{x:470,y:492,'font-size':17,fill:C.muted}); e.textContent='flou';
+    e=c.el(LJ,'text',{x:640,y:492,'font-size':17,'text-anchor':'end',fill:C.muted}); e.textContent='net';
+    // — cartes : coût de l'attention, puis article fondateur
+    const LC=c.layer('cartes');
+    gC=c.el(LC,'g',{opacity:0});
+    e=c.el(gC,'text',{x:560,y:290,'font-size':18,'text-anchor':'middle',fill:C.ink});
+    e.textContent='chaque mot lit les autres';
+    e=c.el(gC,'text',{x:560,y:338,'font-size':18,'text-anchor':'middle',fill:C.muted});
+    e.textContent='4 mots → 16 liens';
+    e=c.el(gC,'text',{x:560,y:378,'font-size':18,'text-anchor':'middle',fill:C.muted});
+    e.textContent='100 mots → 10\u00A0000';
+    e=c.el(gC,'text',{x:560,y:416,'font-size':18,'text-anchor':'middle',fill:C.muted});
+    e.textContent='1\u00A0000 mots →';
+    e=c.el(gC,'text',{x:560,y:446,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:C.c1});
+    e.textContent='1\u00A0000\u00A0000 liens';
+    gP=c.el(LC,'g',{opacity:0,transform:'rotate(-3 560 346)'});
+    c.el(gP,'rect',{x:470,y:252,width:180,height:192,rx:10,fill:C.panel,stroke:C.line,'stroke-width':2});
+    c.el(gP,'rect',{x:470,y:252,width:180,height:12,rx:6,fill:C.c1,opacity:.9});
+    e=c.el(gP,'text',{x:560,y:320,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C.ink});
+    e.textContent='Attention';
+    e=c.el(gP,'text',{x:560,y:348,'font-size':17,'text-anchor':'middle',fill:C.muted});
+    e.textContent='Is All You Need';
+    e=c.el(gP,'text',{x:560,y:386,'font-size':16,'text-anchor':'middle',fill:C.c1});
+    e.textContent='Vaswani et al., 2017';
+    [[130,408],[130,420],[88,432]].forEach(([w,y])=>
+      c.el(gP,'rect',{x:560-w/2,y,width:w,height:4.5,rx:2,fill:C.muted,opacity:.5}));
+    // — panneau droit : compteur + probabilités du mot suivant
+    const LO=c.layer('sortie');
+    c.el(LO,'rect',{x:680,y:132,width:280,height:356,rx:14,fill:C.panel,stroke:C.line,'stroke-width':2});
+    cnt=c.el(LO,'text',{x:700,y:106,'font-size':54,'font-weight':800,fill:C.c2});
+    e=c.el(LO,'text',{x:788,y:102,'font-size':22,fill:C.muted}); e.textContent='blocs';
+    e=c.el(LO,'text',{x:700,y:166,'font-size':19,fill:C.muted}); e.textContent='mot suivant';
+    const cand=['dort','court','joue','mange','un','le'];
+    for(let i=0;i<6;i++){
+      const cy=204+i*50;
+      const lab=c.el(LO,'text',{x:698,y:cy+6,'font-size':18,fill:C.ink}); lab.textContent=cand[i];
+      c.el(LO,'rect',{x:770,y:cy-13,width:142,height:26,rx:7,fill:C.c4,'fill-opacity':.10});
+      const bar=c.el(LO,'rect',{x:770,y:cy-13,width:0,height:26,rx:7,fill:C.c4});
+      const val=c.el(LO,'text',{x:944,y:cy+6,'font-size':18,'font-weight':700,'text-anchor':'end',fill:C.muted});
+      rows.push({lab,bar,val});
+    }
+    e=c.el(LO,'text',{x:820,y:512,'font-size':16,'text-anchor':'middle',fill:C.muted,opacity:.85});
+    e.textContent='valeurs de démonstration';
+    // — curseur du nombre de blocs (dernière étape)
+    const LU=c.layer('curseur');
+    gS=c.el(LU,'g',{opacity:0});
+    c.el(gS,'line',{x1:150,y1:524,x2:450,y2:524,stroke:C.line,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(gS,'line',{x1:150,y1:516,x2:150,y2:532,stroke:C.muted,'stroke-width':3});
+    c.el(gS,'line',{x1:450,y1:516,x2:450,y2:532,stroke:C.muted,'stroke-width':3});
+    e=c.el(gS,'text',{x:150,y:508,'font-size':17,'text-anchor':'middle',fill:C.muted}); e.textContent='1';
+    e=c.el(gS,'text',{x:450,y:508,'font-size':17,'text-anchor':'middle',fill:C.muted}); e.textContent='12';
+    knob=c.el(gS,'circle',{cx:250,cy:524,r:13,fill:C.ink,stroke:C.bg,'stroke-width':3});
+    c.drag(knob,p=>{ c.stop('n'); c.state.n=Math.round(1+c.clamp((p.x-150)/300,0,1)*11); });
+    pvs=document.getElementById('pv'); pns=document.getElementById('pn'); pus=document.getElementById('pu');
+  },
+  render(c,s,t){
+    const C=c.col;
+    const nn=Math.max(1,s.n);
+    const h=Math.min(110,360/nn);
+    const st=SB-h*nn;                            // sommet de la pile
+    const nR=Math.round(c.clamp(s.n,1,99));
+    // blocs (du bas vers le haut, les sous-zones suivent la hauteur)
+    for(let b=0;b<32;b++){
+      const B=blk[b], vis=c.clamp(s.n-b,0,1), yt=SB-(b+1)*h;
+      c.set(B.g,{opacity:vis});
+      c.set(B.rb,{y:yt,height:h,'stroke-width':h>30?2:1});
+      c.set(B.ra,{y:yt+h*.45,height:h*.55});
+      c.set(B.rn,{y:yt,height:h*.45});
+    }
+    // interne du bloc du bas
+    const vA=c.clamp((h-55)/25,0,1), vL=c.clamp((h-100)/10,0,1), yAt=SB-h*.55;
+    let k=0;
+    for(let i=0;i<4;i++) for(let j=i+1;j<4;j++){
+      const pul=.45+.55*(.5+.5*Math.sin(t*2.2+i*3+j*5));
+      c.set(arcs[k],{d:'M'+DX[i]+' 424 Q'+(DX[i]+DX[j])/2+' '+(yAt+8)+' '+DX[j]+' 424',opacity:vA*pul});
+      k++;
+    }
+    dts.forEach((d,i)=>c.set(d,{opacity:vA}));
+    chev.forEach((cv,i)=>{
+      const cy=SB-h*.66+2.5*Math.sin(t*3+i*1.6);
+      c.set(cv,{d:'M'+(DX[i]-8)+' '+(cy+5)+' L'+DX[i]+' '+(cy-5)+' L'+(DX[i]+8)+' '+(cy+5),
+        opacity:vA*(.7+.3*Math.sin(t*3+i*1.6))});
+    });
+    c.set(labA,{y:yAt+20,opacity:vL});
+    c.set(labN,{y:SB-h+21,opacity:vL});
+    // signal : montant, d'autant plus ondulant que la sortie est floue
+    const p=P(s.n), A=(1-p/100)*34, L1=494-st;
+    const pts=[[SXC,st]];
+    for(let i=1;i<=24;i++){ const u=i/24, v=1-u;
+      pts.push([v*v*v*SXC+3*u*v*v*400+3*u*u*v*560+u*u*u*666,
+                v*v*v*st+3*u*v*v*(st+24)+3*u*u*v*240+u*u*u*178]);
+    }
+    const cum=[0];
+    for(let i=1;i<pts.length;i++)
+      cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+    const L2=cum[24], tot=L1+L2;
+    const pos=u=>{ const dd=c.clamp(u,0,1)*tot;
+      if(dd<=L1) return [SXC,494-dd];
+      const s2=dd-L1; let i=1; while(i<24&&cum[i]<s2) i++;
+      const sg=(cum[i]-cum[i-1])||1e-6, f=(s2-cum[i-1])/sg, a=pts[i-1], b2=pts[i];
+      return [a[0]+(b2[0]-a[0])*f, a[1]+(b2[1]-a[1])*f];
+    };
+    const env=u=>c.smooth(.02,.18,u)*(1-.85*c.smooth(.88,1,u));
+    const nor=u=>{ const a=pos(Math.max(0,u-.008)), b2=pos(Math.min(1,u+.008));
+      let tx=b2[0]-a[0], ty=b2[1]-a[1]; const L=Math.hypot(tx,ty)||1; return [-ty/L,tx/L]; };
+    const off=u=>A*(1-.55*u)*Math.sin(u*30-t*2.5)*env(u);
+    let dW='';
+    for(let j2=0;j2<=44;j2++){ const u=j2/44, pt=pos(u), N=nor(u), o=off(u);
+      dW+=(j2?'L':'M')+(pt[0]+N[0]*o).toFixed(1)+' '+(pt[1]+N[1]*o).toFixed(1); }
+    c.set(pWav,{d:dW}); c.set(pHalo,{d:dW});
+    let dB='M'+SXC+' 494';
+    for(let i=0;i<pts.length;i++) dB+=' L'+pts[i][0].toFixed(1)+' '+pts[i][1].toFixed(1);
+    c.set(pBase,{d:dB});
+    const uD=(t*.13)%1, pd=pos(uD), N=nor(uD), o=off(uD);
+    c.set(dot,{cx:pd[0]+N[0]*o, cy:pd[1]+N[1]*o});
+    c.set(glow,{cx:pd[0]+N[0]*o, cy:pd[1]+N[1]*o});
+    // jauge de netteté
+    c.set(gFill,{width:p*1.7});
+    // barres : le total fait toujours 100 %
+    const pR=Math.round(p), r=100-pR, vals=[pR]; let ac=pR;
+    SH.forEach(f=>{ const v=Math.round(r*f); vals.push(v); ac+=v; });
+    vals.push(Math.max(0,100-ac));
+    for(let i=0;i<6;i++){ const R2=rows[i], v=vals[i], gd=i===0;
+      c.set(R2.bar,{width:v*1.42,opacity:gd?1:.45});
+      R2.val.textContent=v+'\u00A0%';
+      c.set(R2.val,{fill:gd?C.c4:C.muted});
+      c.set(R2.lab,{fill:gd?C.c4:C.ink,'font-weight':gd?700:400});
+    }
+    // compteur + formule
+    cnt.textContent=nR;
+    if(pvs){ pvs.textContent=pR; pns.textContent=nR; pus.textContent=nR>1?'blocs':'bloc'; }
+    // cartes et curseur
+    c.set(gC,{opacity:c.clamp(s.cost,0,1)});
+    c.set(gP,{opacity:c.clamp(s.paper,0,1)});
+    c.set(gS,{opacity:c.clamp(s.handles,0,1)});
+    knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(knob,{cx:150+(c.clamp(Math.round(s.n),1,12)-1)/11*300});
+  },
+});
+</script></body></html>

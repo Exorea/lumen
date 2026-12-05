@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · UV mapping</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 6" data-level-fr="Niveau 6">
+<article class="deep">
+
+<h1 lang="en">UV mapping</h1>
+<h1 lang="fr">Application UV</h1>
+<p class="lede" lang="en">Each point of a 3D surface gets an address in a 2D image — two numbers (u, v) — so the image can wrap around the object.</p>
+<p class="lede" lang="fr">Chaque point d’une surface 3D reçoit une adresse dans une image 2D — deux nombres (u, v) — pour emballer l’objet dans l’image.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A <b>texture</b> is a 2D image — in the animation, a 12 × 12 checkerboard. A 3D model is a set of <b>vertices</b> joined by <b>faces</b>. To paint it, each vertex receives a second position, inside the image: two numbers <b>(u, v)</b> between 0 and 1. <span class="c1">u</span> tells how far across the image the point sits (0 = left edge, 1 = right edge), <span class="c2">v</span> how far up (0 = bottom, 1 = top). The pair is the vertex’s <b>UV coordinate</b>; assigning one to every vertex is the <b>UV map</b>.</p>
+<p>Why does this work? A 3D triangle is flat, and so is the image. Send its three corners to three points of the image and the whole triangle lands on the triangle they form there; every interior point keeps the same proportions, because the <b>barycentric weights</b> of the 3D point and of its image are identical. The piece of image is glued onto the 3D triangle and moves with it. The renderer does this for every face, at every pixel.</p>
+</div>
+<div lang="fr">
+<p>Une <b>texture</b> est une image 2D — dans l’animation, un damier 12 × 12. Un modèle 3D est un ensemble de <b>sommets</b> reliés par des <b>faces</b>. Pour le peindre, chaque sommet reçoit une seconde position, dans l’image&nbsp;: deux nombres <b>(u, v)</b> entre 0 et 1. <span class="c1">u</span> dit à quelle distance en largeur se trouve le point (0 = bord gauche, 1 = bord droit), <span class="c2">v</span> à quelle hauteur (0 = bas, 1 = haut). Le couple est la <b>coordonnée UV</b> du sommet&nbsp;; en attribuer une à chaque sommet, c’est construire <b>l’application UV</b>.</p>
+<p>Pourquoi ça marche&nbsp;? Un triangle 3D est plat, et l’image aussi. Envoyez ses trois sommets vers trois points de l’image et tout le triangle se pose sur le triangle qu’ils y forment&nbsp;; chaque point intérieur garde les mêmes proportions, car les <b>poids barycentriques</b> du point 3D et de son image sont identiques. Le morceau d’image est collé sur le triangle 3D et bouge avec lui. Le moteur fait cela pour chaque face, à chaque pixel.</p>
+</div>
+<div class="formula"><span class="c1">u</span> = <span class="frac"><span>x<sub>px</sub></span><span>W</span></span>,&ensp;<span class="c2">v</span> = <span class="frac"><span>y<sub>px</sub></span><span>H</span></span>,&ensp;0 ≤ <span class="c1">u</span>, <span class="c2">v</span> ≤ 1<br>
+<span class="c4">P</span> = λ₁<span class="c4">V₁</span> + λ₂<span class="c4">V₂</span> + λ₃<span class="c4">V₃</span> &nbsp;<span class="acc">⇔</span>&nbsp; (<span class="c1">u</span>, <span class="c2">v</span>) = λ₁(u₁, v₁) + λ₂(u₂, v₂) + λ₃(u₃, v₃),&ensp;λ₁ + λ₂ + λ₃ = 1</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="a 3D face mapped to its cell in UV space">
+  <!-- dashed correspondence lines -->
+  <g stroke="#9b8cff" stroke-width="1.5" stroke-dasharray="5 5" opacity=".75">
+    <line x1="70" y1="195" x2="500" y2="170"/>
+    <line x1="215" y1="195" x2="540" y2="170"/>
+    <line x1="245" y1="75" x2="540" y2="130"/>
+    <line x1="100" y1="75" x2="500" y2="130"/>
+  </g>
+  <line x1="157" y1="135" x2="520" y2="150" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="4 4" opacity=".8"/>
+  <!-- thin leaders from the two left labels to their corners -->
+  <g stroke="#9b8cff" stroke-width="1" opacity=".55">
+    <line x1="456" y1="64" x2="496" y2="128"/>
+    <line x1="456" y1="88" x2="496" y2="168"/>
+  </g>
+  <!-- left: one 3D face -->
+  <polygon points="70,195 215,195 245,75 100,75" fill="#7cc4ff" fill-opacity=".10" stroke="#7cc4ff" stroke-width="2" stroke-linejoin="round"/>
+  <g fill="#7cc4ff">
+    <circle cx="70" cy="195" r="4"/><circle cx="215" cy="195" r="4"/><circle cx="245" cy="75" r="4"/><circle cx="100" cy="75" r="4"/>
+  </g>
+  <circle cx="157" cy="135" r="4" fill="#7cc4ff"/>
+  <g font-size="15" fill="#7cc4ff">
+    <text x="52" y="214">A</text><text x="219" y="214">B</text><text x="251" y="70">C</text><text x="84" y="64">D</text>
+    <text x="165" y="130">P</text>
+  </g>
+  <text lang="en" x="70" y="36" font-size="15" fill="#8a95b3">3D model: one face</text>
+  <text lang="fr" x="70" y="36" font-size="15" fill="#8a95b3">modèle 3D : une face</text>
+  <!-- right: the UV square -->
+  <rect x="460" y="50" width="160" height="160" fill="#0d1220" stroke="#3a4566" stroke-width="1.5"/>
+  <g stroke="#3a4566" stroke-width="1">
+    <line x1="500" y1="50" x2="500" y2="210"/><line x1="540" y1="50" x2="540" y2="210"/><line x1="580" y1="50" x2="580" y2="210"/>
+    <line x1="460" y1="90" x2="620" y2="90"/><line x1="460" y1="130" x2="620" y2="130"/><line x1="460" y1="170" x2="620" y2="170"/>
+  </g>
+  <rect x="500" y="130" width="40" height="40" fill="#9b8cff" fill-opacity=".18" stroke="#9b8cff" stroke-width="2"/>
+  <g fill="#9b8cff">
+    <circle cx="500" cy="170" r="3.5"/><circle cx="540" cy="170" r="3.5"/><circle cx="540" cy="130" r="3.5"/><circle cx="500" cy="130" r="3.5"/>
+  </g>
+  <circle cx="520" cy="150" r="4" fill="#ffd166"/>
+  <!-- corner addresses: left pair outside the UV square, right pair inside, all clear of axes and dashed lines -->
+  <g font-size="11" stroke="#0d1220" stroke-width="3" style="paint-order:stroke">
+    <text x="452" y="62" text-anchor="end" fill="#9b8cff">(0.25, 0.50)</text>
+    <text x="452" y="86" text-anchor="end" fill="#9b8cff">(0.25, 0.25)</text>
+    <text x="546" y="125" fill="#9b8cff">(0.50, 0.50)</text>
+    <text x="546" y="150" fill="#ffd166">(u, v)</text>
+    <text x="546" y="175" fill="#9b8cff">(0.50, 0.25)</text>
+  </g>
+  <!-- axes -->
+  <line x1="460" y1="226" x2="496" y2="226" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="510,226 496,220 496,232" fill="#ff7a59"/>
+  <text x="518" y="232" font-size="16" font-style="italic" fill="#ff7a59">u</text>
+  <line x1="362" y1="210" x2="362" y2="182" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="362,168 356,182 368,182" fill="#4fd1c5"/>
+  <text x="350" y="166" font-size="16" font-style="italic" fill="#4fd1c5" text-anchor="end">v</text>
+  <text lang="en" x="460" y="24" font-size="15" fill="#8a95b3">UV space (the texture)</text>
+  <text lang="fr" x="460" y="24" font-size="15" fill="#8a95b3">espace UV (la texture)</text>
+</svg>
+<figcaption lang="en">Left: one face of the 3D model and its corners. Right: the texture, with the cell reserved for that face — each corner gets an address (u, v).</figcaption>
+<figcaption lang="fr">À gauche&nbsp;: une face du modèle 3D et ses sommets. À droite&nbsp;: la texture et la cellule réservée à cette face — chaque sommet reçoit une adresse (u, v).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Choose the texture: an image of W × H pixels, for example 512 × 512.</li>
+<li>Give every vertex a pair (u, v) between 0 and 1, by <b>unwrapping</b> the surface flat — like the cube’s net in the animation — and laying it on the image; cuts (<b>seams</b>) are sometimes unavoidable.</li>
+<li>Convert to pixels: (u, v) reads the image at x = u·W, y = v·H (v from the bottom); the texel read is (⌊u·W⌋, ⌊v·H⌋).</li>
+<li>Inside each triangle, interpolate: the (u, v) of an interior point is the same weighted average of the corners’ (u, v) as its 3D position — so the texture sticks to the surface when the model moves.</li>
+<li>Paint: for each screen pixel of the triangle, compute its (u, v), look up the colour there (with filtering) and fill the pixel.</li>
+</ol>
+<p><b>Worked example.</b> The animation’s texture is 12 × 12 texels; the front face of the cube occupies u from 0.25 to 0.50 and v from 0.25 to 0.50. Times 12, its corners fall on grid lines 3 and 6: the face samples exactly the 3 × 3 block of texels in columns 3, 4, 5 and rows 3, 4, 5. Drag the movable corner to (0.75, 0.50): the face now spans u from 0.25 to 0.75, columns 3 to 8 — a 6 × 3 block. Still a square in 3D, its checker cells are now rectangles twice as wide as high: the texture is stretched.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On choisit la texture&nbsp;: une image de W × H pixels, par exemple 512 × 512.</li>
+<li>On attribue à chaque sommet un couple (u, v) entre 0 et 1, en <b>dépliant</b> la surface à plat — comme le patron du cube dans l’animation — et en la posant sur l’image&nbsp;; les coupures (<b>coutures</b>) sont parfois inévitables.</li>
+<li>On convertit en pixels&nbsp;: (u, v) lit l’image en x = u·W, y = v·H (v depuis le bas)&nbsp;; le texel lu est (⌊u·W⌋, ⌊v·H⌋).</li>
+<li>À l’intérieur de chaque triangle, on interpole&nbsp;: le (u, v) d’un point intérieur est la même moyenne pondérée des (u, v) des sommets que sa position 3D — la texture reste collée quand le modèle bouge.</li>
+<li>On peint&nbsp;: pour chaque pixel de l’écran couvert par le triangle, on calcule son (u, v), on y lit la couleur (avec filtrage) et on remplit le pixel.</li>
+</ol>
+<p><b>Exemple chiffré.</b> La texture de l’animation fait 12 × 12 texels&nbsp;; la face avant du cube occupe u de 0,25 à 0,50 et v de 0,25 à 0,50. Fois 12, ses sommets tombent sur les lignes de grille 3 et 6&nbsp;: la face échantillonne exactement le bloc 3 × 3 de texels des colonnes 3, 4, 5 et des lignes 3, 4, 5. Déplaçons le coin mobile en (0,75, 0,50)&nbsp;: la face s’étend de u = 0,25 à 0,75, soit les colonnes 3 à 8 — un bloc 6 × 3. Toujours carrée en 3D, ses cases du damier sont devenues des rectangles deux fois plus larges que hauts&nbsp;: la texture est étirée.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>One 3D vertex, one (u, v).</b> On a seam or a sharp edge, the same point needs several image addresses, so modelers duplicate the vertex: a cube is usually 24 vertices (4 per face), not 8. Forget this and the texture welds silently across the edge.</p>
+<p class="note pitfall"><b>v grows upward, image rows grow downward.</b> In an image file, row 0 is the top row, hence v = 1 − y/H. Forget the flip and every texture comes out upside down.</p>
+<p class="note pitfall"><b>Distortion.</b> A UV map need not preserve lengths or areas: a small cell zooms the texture, a large one shrinks it — world maps on a sphere stretch the poles, like Mercator. A checkerboard unwrap exists precisely to spot this.</p>
+<p class="note good"><b>Tip — leaving [0, 1].</b> Nothing forces (u, v) inside the square: the renderer <b>clamps</b> (edge pixels stretch) or <b>repeats</b> the image (tiling) via fract(u) = u − ⌊u⌋, the fractional part. Brick walls rely on repeat; a character’s face on clamp.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Un sommet 3D, un (u, v).</b> Sur une couture ou une arête vive, le même point a besoin de plusieurs adresses dans l’image&nbsp;: on dédouble alors le sommet — un cube se décrit d’habitude avec 24 sommets (4 par face), pas 8. Oubliez cela et la texture se soude en silence le long de l’arête.</p>
+<p class="note pitfall"><b>v croît vers le haut, les lignes d’une image vers le bas.</b> Dans un fichier image, la ligne 0 est celle du haut&nbsp;: v = 1 − y/H. Oubliez ce retournement et toute texture apparaît à l’envers.</p>
+<p class="note pitfall"><b>La distorsion.</b> Une application UV ne conserve pas forcément longueurs ni aires&nbsp;: une petite cellule agrandit la texture, une grande la réduit — les planisphères étirent les pôles, comme Mercator. Le damier sert justement à repérer cet étirement.</p>
+<p class="note good"><b>Astuce — sortir de [0 ; 1].</b> Rien n’oblige (u, v) à rester dans le carré&nbsp;: le moteur <b>borne</b> (les pixels du bord s’étirent) ou <b>répète</b> l’image (pavage) via fract(u) = u − ⌊u⌋, la partie fractionnaire. Les murs de briques comptent sur la répétition&nbsp;; le visage d’un personnage, sur la borne.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Texture mapping was born at the University of Utah in the 1970s: Edwin Catmull’s 1974 PhD thesis wrapped bitmaps around curved 3D surfaces, and Blinn and Newell applied it to the famous Utah teapot. Paul Heckbert’s 1989 survey fixed the name “UV”: x, y, z already denote the 3D point and w the homogeneous coordinate. In the 1990s, 3D games made UV unwrapping a standard artist’s step, packing several objects into one texture atlas. Today every GPU samples textures through UV coordinates billions of times per second.</p>
+</div>
+<div lang="fr">
+<p>Le plaquage de textures est né à l’université de l’Utah dans les années 1970&nbsp;: la thèse d’Edwin Catmull (1974) plaque des images bitmap sur des surfaces 3D courbes, et Blinn et Newell l’appliquent à la célèbre théière de l’Utah. La synthèse de Paul Heckbert (1989) a fixé le nom «&nbsp;UV&nbsp;»&nbsp;: x, y, z désignent déjà le point 3D et w la coordonnée homogène. Dans les années 1990, les jeux 3D font du dépliage UV une étape standard de l’artiste, en regroupant plusieurs objets dans un seul atlas. Aujourd’hui, chaque GPU échantillonne des textures via des coordonnées UV des milliards de fois par seconde.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="mesh.html"><span lang="en">Mesh: vertices, edges, faces</span><span lang="fr">Maillage&nbsp;: sommets, arêtes, faces</span></a></li>
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="texture-filtering.html"><span lang="en">Texture filtering</span><span lang="fr">Filtrage de texture</span></a></li>
+  <li><a href="perspective-correct.html"><span lang="en">Perspective-correct interpolation</span><span lang="fr">Interpolation corrigée en perspective</span></a></li>
+  <li><a href="../../maths/pages/agrandissement.html"><span lang="en">Enlargement and area (maths)</span><span lang="fr">Agrandissement et aire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/uv-mapping.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Diffraction par une fente</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Diffraction par une fente (Tle spé) — laser He-Ne λ = 633 nm, fente de largeur a, écran à D = 1,50 m.
+   Un seul paramètre a (en mm, entre 0,05 et 0,50) pilote toute la figure :
+   demi-angle θ ≈ λ/a, largeur de la tache centrale L = 2λD/a, minima a·sin θ = p·λ,
+   taches latérales de largeur L/2. La lumière (633 nm) est rouge : faisceau, rayons et taches en #ff5a4a.
+   Échelle écran : L max (a = 0,05 mm) = 380 px ; schéma, pas à l'échelle. */
+VM.run({
+  title:'Diffraction par une fente', level:'Tle spé',
+  base:{a:0.50, fig:0, take:0, theta:0, side:0, minima:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « a » dans le panneau',
+  formula:'<span>'
+    +'<span style="color:var(--accent)">θ</span><span class="eq"> ≈ </span>'
+    +VM.frac('<span style="color:var(--c3)">λ</span>','<span style="color:var(--c1)">a</span>')
+    +'<span class="eq"> = </span><span id="fT" style="color:var(--accent)"></span>'
+    +'<span class="eq"> ; </span>'
+    +'<span style="color:var(--c2)">L</span><span class="eq"> = </span>'
+    +VM.frac('2<span style="color:var(--c3)">λ</span><span style="color:var(--ink)">D</span>','<span style="color:var(--c1)">a</span>')
+    +'<span class="eq"> = </span><span id="fL" style="color:var(--c2)"></span>'
+    +'</span>',
+  steps:[
+    {caption:'Fente large : a = 0,50 mm.', state:{fig:1, take:1}, dur:4600},
+    {caption:'On rétrécit : la figure s’étale.', state:{a:0.10}, tween:2600, dur:5400},
+    {caption:'θ ≈ λ/a et L = 2D·tan θ.', state:{theta:1, formula:1}, dur:5200},
+    {caption:'Tâches latérales de largeur L/2.', state:{side:1}, dur:4600},
+    {caption:'Minima : a·sin θ = p·λ.', state:{minima:1}, dur:4600},
+    {caption:'À toi : fais varier a.', state:{a:0.20, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const LAM=633e-9, DD=1.50, AMIN=0.05, AMAX=0.50;   // λ (m), D (m), bornes de a (mm)
+    const RED='#ff5a4a';                               // lumière rouge du laser He-Ne (633 nm)
+    const FX=300, AX=270, SX=600, ST=50, SB=490;       // fente, axe optique, écran
+    Object.assign(this,{LAM,DD,AMIN,AMAX,RED,FX,AX,SX,ST,SB});
+    const txt=(p,x,y,s,f,sz,an,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':sz,'text-anchor':an||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+
+    // ---------- couche base : laser, fente, écran, cotes D et L ----------
+    const B=this.Lb=c.layer('base');
+    txt(B,48,62,'schéma, pas à l’échelle',c.col.muted,16,'start');
+    c.el(B,'rect',{x:56,y:256,width:88,height:28,rx:7,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(B,100,240,'laser He-Ne',c.col.muted,16);
+    txt(B,100,219,'λ = 633\u00A0nm',c.col.c3,17,'middle',700);
+    c.el(B,'line',{x1:150,y1:AX,x2:292,y2:AX,stroke:RED,'stroke-width':11,opacity:.2,'stroke-linecap':'round'});
+    this.beam=c.arrow(B,RED,4.5);
+    this.segU=c.el(B,'line',{stroke:c.col.ink,'stroke-width':9});
+    this.segD=c.el(B,'line',{stroke:c.col.ink,'stroke-width':9});
+    this.aArr=c.el(B,'line',{stroke:c.col.c1,'stroke-width':2.5});
+    this.aT1=c.el(B,'line',{stroke:c.col.c1,'stroke-width':2.5});
+    this.aT2=c.el(B,'line',{stroke:c.col.c1,'stroke-width':2.5});
+    this.labA=txt(B,0,0,'a',c.col.c1,18,'middle',700);
+    txt(B,FX,472,'fente',c.col.muted,16);
+    this.axis=c.el(B,'line',{stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'6 7'});
+    c.el(B,'line',{x1:SX,y1:ST,x2:SX,y2:SB,stroke:c.col.ink,'stroke-width':6,'stroke-linecap':'round'});
+    txt(B,SX,36,'écran',c.col.muted,16);               // en haut : ni l’écran ni la cote D ne le coupent
+    c.el(B,'path',{d:'M'+FX+' 516 H'+SX+' M'+FX+' 509 V523 M'+SX+' 509 V523',stroke:c.col.muted,'stroke-width':2.5,fill:'none'});
+    txt(B,450,501,'D = 1,50\u00A0m',c.col.muted,16);
+    this.lArr=c.el(B,'line',{stroke:c.col.c2,'stroke-width':2.5});
+    this.lT1=c.el(B,'line',{stroke:c.col.c2,'stroke-width':2.5});
+    this.lT2=c.el(B,'line',{stroke:c.col.c2,'stroke-width':2.5});
+    this.labL=txt(B,0,0,'L',c.col.c2,19,'start',700);
+
+    // ---------- couche diffraction : rayons rouges et taches rouges sur l’écran ----------
+    const R=this.Lr=c.layer('diff');
+    this.rU=c.el(R,'line',{stroke:RED,'stroke-width':3,'stroke-linecap':'round'});
+    this.rD=c.el(R,'line',{stroke:RED,'stroke-width':3,'stroke-linecap':'round'});
+    const T=this.Lt=c.layer('tach');
+    this.glow=c.el(T,'rect',{x:586,width:28,rx:13,fill:RED});
+    this.core=c.el(T,'rect',{x:593,width:14,rx:7,fill:RED});
+    this.lat=[]; for(let p=1;p<=3;p++) for(const g of [-1,1]) this.lat.push({p:p,g:g,e:c.el(T,'rect',{x:593,width:14,fill:RED})});
+    this.mins=[]; for(let p=1;p<=3;p++) for(const g of [-1,1]) this.mins.push({p:p,g:g,e:c.el(T,'line',{stroke:c.col.muted,'stroke-width':2.5})});
+
+    // ---------- couche angle θ ----------
+    const A=this.La=c.layer('ang');
+    this.arc=c.el(A,'path',{fill:'none',stroke:c.col.acc,'stroke-width':2.5});
+    this.labT=txt(A,0,0,'θ',c.col.acc,19,'middle',700);
+
+    // ---------- panneau de valeurs (x 680–960) ----------
+    const P=this.Lp=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,66,'Valeurs',c.col.muted,16);
+    const row=(y,lab,lc,vc)=>{txt(P,704,y,lab,lc,16,'start');return txt(P,936,y,'',vc,18,'end',700);};
+    row(94,'λ',c.col.c3,c.col.c3).textContent='633\u00A0nm';
+    this.vA=row(120,'a',c.col.c1,c.col.c1);
+    row(146,'D',c.col.muted,c.col.ink).textContent='1,50\u00A0m';
+    this.vT=row(172,'θ',c.col.acc,c.col.acc);
+    this.vT1=c.el(this.vT,'tspan',{}); this.vT2=c.el(this.vT,'tspan',{dy:-7,'font-size':16}); this.vT3=c.el(this.vT,'tspan',{dy:7});
+    this.vL=row(198,'L',c.col.c2,c.col.c2);
+    c.el(P,'line',{x1:700,y1:216,x2:940,y2:216,stroke:c.col.line,'stroke-width':1.5});
+    this.gSide=c.el(P,'g',{});
+    txt(this.gSide,704,244,'Tâches latérales',c.col.ink,16,'start',700);
+    const ls=c.el(this.gSide,'text',{x:704,y:270,'font-size':16});
+    c.el(ls,'tspan',{fill:c.col.ink}).textContent='largeur ';
+    c.el(ls,'tspan',{fill:c.col.c2,'font-weight':700}).textContent='L';
+    c.el(ls,'tspan',{fill:c.col.ink}).textContent='/2 chacune';
+    this.gMin=c.el(P,'g',{});
+    txt(this.gMin,704,302,'Minima',c.col.ink,16,'start',700);
+    const fm=c.el(this.gMin,'text',{x:704,y:330,'font-size':20});
+    c.el(fm,'tspan',{fill:c.col.c1,'font-weight':700}).textContent='a';
+    c.el(fm,'tspan',{fill:c.col.ink}).textContent='·sin ';
+    c.el(fm,'tspan',{fill:c.col.acc,'font-weight':700}).textContent='θ';
+    c.el(fm,'tspan',{fill:c.col.muted}).textContent=' = ';
+    c.el(fm,'tspan',{fill:c.col.ink}).textContent='p·';
+    c.el(fm,'tspan',{fill:c.col.c3,'font-weight':700}).textContent='λ';
+    txt(this.gMin,704,356,'p = ±1, ±2, ±3…',c.col.muted,16,'start');
+    c.el(P,'line',{x1:700,y1:368,x2:940,y2:368,stroke:c.col.line,'stroke-width':1.5});
+    // curseur de a : n’apparaît qu’à la dernière étape (opacité = handles)
+    this.gSlide=c.el(P,'g',{});
+    c.el(this.gSlide,'rect',{x:700,y:384,width:240,height:8,rx:4,fill:c.col.line});
+    txt(this.gSlide,700,412,'0,05\u00A0mm',c.col.muted,16,'start');
+    txt(this.gSlide,940,412,'0,50\u00A0mm',c.col.muted,16,'end');
+    this.mk=c.el(this.gSlide,'circle',{r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.mk,p=>{ c.stop('a'); c.state.a=c.clamp(this.AMIN+(p.x-700)/240*(this.AMAX-this.AMIN),this.AMIN,this.AMAX); });
+    // à retenir
+    this.gTake=c.el(P,'g',{});
+    txt(this.gTake,704,448,'Plus a est petit,',c.col.ink,17,'start');
+    const tk=c.el(this.gTake,'text',{x:704,y:474,'font-size':17});
+    c.el(tk,'tspan',{fill:c.col.ink}).textContent='plus la figure ';
+    c.el(tk,'tspan',{fill:c.col.c2,'font-weight':700}).textContent='s’étale';
+    c.el(tk,'tspan',{fill:c.col.ink}).textContent='.';
+    this.fT=c.formula.querySelector('#fT'); this.fL=c.formula.querySelector('#fL');
+  },
+  render(c,s,t){
+    const a=c.clamp(s.a,this.AMIN,this.AMAX), am=a*1e-3;
+    const th=this.LAM/am;                                  // θ ≈ λ/a, en rad
+    const L=2*this.LAM*this.DD/am;                         // L = 2λD/a, en m
+    const Lmax=2*this.LAM*this.DD/(this.AMIN*1e-3);
+    const half=L/Lmax*190;                                 // demi-largeur tache centrale, px
+    const hg=(10+(a-this.AMIN)/(this.AMAX-this.AMIN)*70)/2; // demi-ouverture fente, px
+    const FX=this.FX, AX=this.AX, SX=this.SX;
+    // ----- couche base -----
+    c.set(this.Lb,{opacity:s.fig}); c.set(this.Lp,{opacity:s.fig});
+    this.beam.set({x:150,y:AX},{x:294,y:AX},1);
+    c.set(this.segU,{x1:FX,y1:90,x2:FX,y2:AX-hg});
+    c.set(this.segD,{x1:FX,y1:AX+hg,x2:FX,y2:450});
+    c.set(this.aArr,{x1:284,y1:AX-hg,x2:284,y2:AX+hg});
+    c.set(this.aT1,{x1:279,y1:AX-hg,x2:289,y2:AX-hg});
+    c.set(this.aT2,{x1:279,y1:AX+hg,x2:289,y2:AX+hg});
+    c.set(this.labA,{x:284,y:AX-hg-12});
+    c.set(this.axis,{x1:FX+8,y1:AX,x2:SX-8,y2:AX});
+    c.set(this.lArr,{x1:624,y1:AX-half,x2:624,y2:AX+half});
+    c.set(this.lT1,{x1:618,y1:AX-half,x2:630,y2:AX-half});
+    c.set(this.lT2,{x1:618,y1:AX+half,x2:630,y2:AX+half});
+    c.set(this.labL,{x:636,y:AX+7});
+    // ----- rayons et taches -----
+    c.set(this.Lr,{opacity:s.fig}); c.set(this.Lt,{opacity:s.fig}); c.set(this.La,{opacity:s.fig});
+    c.set(this.rU,{x1:FX,y1:AX,x2:SX,y2:AX-half});
+    c.set(this.rD,{x1:FX,y1:AX,x2:SX,y2:AX+half});
+    const gh=Math.min(half*1.06,218);
+    c.set(this.glow,{y:AX-gh,height:2*gh,opacity:.18});
+    c.set(this.core,{y:AX-half,height:Math.max(2*half,6)});
+    const oP=[0,.36,.18,.10];                              // latérales nettement moins intenses que la centrale
+    this.lat.forEach(o=>{ const top=(o.p+1)*half, fits=top<=216;
+      c.set(o.e, fits ? {y:o.g<0?AX-top:AX+o.p*half, height:half, rx:Math.min(7,half/2), opacity:s.side*oP[o.p]}
+                      : {y:AX, height:0, rx:0, opacity:0}); });
+    this.mins.forEach(o=>{ const y=AX+o.g*o.p*half, fits=o.p*half<=216;
+      c.set(o.e,{x1:594,y1:fits?y:AX,x2:606,y2:fits?y:AX,opacity:fits?s.minima*.75:0}); });
+    // ----- angle θ : étiquette à 20 px au-dessus du rayon supérieur, jamais dessus -----
+    const ph=Math.atan2(half,SX-FX);
+    c.set(this.arc,{d:'M'+(FX+40)+' '+AX+' A40 40 0 0 0 '+(FX+40*Math.cos(ph)).toFixed(1)+' '+(AX-40*Math.sin(ph)).toFixed(1),opacity:s.theta});
+    c.set(this.labT,{x:FX+120,y:AX-0.4*half-26,opacity:s.theta});
+    // ----- panneau -----
+    c.set(this.gSide,{opacity:s.side}); c.set(this.gMin,{opacity:s.minima});
+    c.set(this.gTake,{opacity:s.take}); c.set(this.gSlide,{opacity:s.handles});
+    this.vA.textContent=VM.fmt(a,2)+'\u00A0mm';
+    let e=Math.floor(Math.log10(th)), m=Math.round(th/Math.pow(10,e)*10)/10; if(m>=10){m=1;e++;}
+    this.vT1.textContent=VM.fmt(m,1)+'×10';
+    this.vT2.textContent=(e<0?'−'+(-e):''+e);
+    this.vT3.textContent='\u00A0rad';
+    const Lmm=L*1000, lStr=Lmm<10?VM.fmt(Lmm,1)+'\u00A0mm':VM.fmt(L*100,2)+'\u00A0cm';
+    this.vL.textContent=lStr;
+    c.set(this.mk,{cx:700+(a-this.AMIN)/(this.AMAX-this.AMIN)*240, cy:388, r:8+s.handles});
+    this.mk.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ----- formule en direct -----
+    if(this.fT){ this.fT.innerHTML=VM.fmt(m,1)+'×10<sup>'+(e<0?'−'+(-e):e)+'</sup>\u00A0rad'; this.fL.textContent=lStr; }
+  },
+});
+</script></body></html>

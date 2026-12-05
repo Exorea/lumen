@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Cycle de l’eau</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre p (0→1) : l’avancement d’un tour du cycle de l’eau.
+   Toute la figure est fonction pure de p et du temps t (rien n’accumule). */
+const frac=x=>x-Math.floor(x);
+const lerp=(a,b,u)=>a+(b-a)*u;
+const KN=[[260,376],[460,368],[560,366],[628,362],[640,368]]; // profil du sol : montagne à droite, pente descendante vers la mer à gauche
+const surf=x=>{for(let i=1;i<KN.length;i++){if(x<=KN[i][0]){const a=KN[i-1],b=KN[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);}}return KN[KN.length-1][1];};
+
+VM.run({
+  title:'Cycle de l’eau', level:'6e',
+  base:{p:0.05, formula:0, handles:0},
+  hint:'✋ glisse le curseur d’avancement',
+  formula:'<span>L’eau circule : mer → nuage → pluie → mer.</span>',
+  steps:[
+    {caption:'Le Soleil chauffe la mer.', state:{p:0.05}, dur:4000},
+    {caption:'L’eau s’évapore en vapeur.', state:{p:0.22}, tween:2600, dur:4200},
+    {caption:'La vapeur se condense : nuage.', state:{p:0.40}, tween:2600, dur:4600},
+    {caption:'Les gouttes tombent : il pleut.', state:{p:0.60}, tween:3000, dur:5000},
+    {caption:'Ruissellement et infiltration.', state:{p:0.78}, tween:2600, dur:4600},
+    {caption:'L’eau retourne à la mer.', state:{p:1, formula:1}, tween:3200, dur:5200},
+    {caption:'À toi de régler le cycle.', state:{p:0.5, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(11);
+    const txt=(parent,x,y,s,fill,k={})=>{const e=c.el(parent,'text',{x,y,fill:fill||c.col.ink,'font-size':16,...k});e.textContent=s;return e;};
+    // ---------- scène ----------
+    const SC=c.layer('scene');
+    c.el(SC,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,'fill-opacity':0.6,stroke:c.col.line,'stroke-width':2});
+    txt(SC,620,62,'schéma, pas à l’échelle',c.col.muted,{'text-anchor':'end'});
+    // sol (c1) : la pente descend de la droite vers la mer, à gauche
+    c.el(SC,'path',{d:'M260 376 L460 368 L560 366 L628 362 L640 368 L640 432 L260 432 Z',fill:c.col.c1,'fill-opacity':0.30});
+    c.el(SC,'path',{d:'M260 376 L460 368 L560 366 L628 362 L640 368',fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+    txt(SC,310,424,'sol',c.col.ink);
+    // mer (c2)
+    let dw='M40 372'; for(let x=64;x<=256;x+=24) dw+=` Q${x-12} 362 ${x} 372`;
+    dw+=' L260 372 L260 432 L40 432 Z';
+    c.el(SC,'path',{d:dw,fill:c.col.c2,'fill-opacity':0.92,stroke:c.col.c2,'stroke-width':3,'stroke-linejoin':'round'});
+    c.el(SC,'line',{x1:56,y1:408,x2:118,y2:408,stroke:c.col.bg,'stroke-width':3,opacity:0.25,'stroke-dasharray':'10 12'});
+    c.el(SC,'line',{x1:182,y1:422,x2:244,y2:422,stroke:c.col.bg,'stroke-width':3,opacity:0.25,'stroke-dasharray':'10 12'});
+    txt(SC,150,416,'mer',c.col.bg,{'text-anchor':'middle','font-size':22,'font-weight':700});
+    // ---------- Soleil (c3), rayons vers le bas ----------
+    const SU=c.layer('sun');
+    c.el(SU,'circle',{cx:100,cy:100,r:46,fill:c.col.c3,opacity:0.15});
+    this.sun=c.el(SU,'circle',{cx:100,cy:100,r:35,fill:c.col.c3});
+    this.rays=[];
+    for(let k=0;k<8;k++){
+      const a=(40+k*(110/7))*Math.PI/180;
+      this.rays.push({el:c.el(SU,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0.85}),a});
+    }
+    txt(SU,168,105,'Soleil',c.col.c3,{'font-size':17});
+    // ---------- nuage blanc (contour line, gouttelettes c2), taille croissante avec p ----------
+    const CL=c.layer('cloud');
+    this.cloud=c.el(CL,'g',{opacity:0});
+    c.el(this.cloud,'path',{d:'M-118 18 C-122 -2 -104 -22 -78 -24 C-70 -46 -38 -56 -18 -44 C-2 -62 34 -60 48 -40 C76 -50 108 -34 112 -8 C116 12 100 26 76 26 L-92 26 C-110 26 -116 24 -118 18 Z',
+      fill:'#ffffff','fill-opacity':0.96,stroke:c.col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    this.cloudG=c.el(this.cloud,'g',{opacity:0});
+    [[-60,6,5],[-28,-8,6],[4,8,5],[36,-6,6],[64,8,5],[8,-26,5]].forEach(([x,y,r])=>c.el(this.cloudG,'circle',{cx:x,cy:y,r,fill:c.col.c2}));
+    this.cloudLab=txt(CL,292,112,'nuage',c.col.muted,{'text-anchor':'end',opacity:0});
+    // ---------- flux (flèches + particules, fonctions pures de p et t) ----------
+    const FL=c.layer('flux');
+    this.aEvap=c.arrow(FL,c.col.c2,5);
+    this.aCond=c.arrow(FL,c.col.c2,5);
+    this.aRain=c.arrow(FL,c.col.c2,5);
+    this.aRun=c.arrow(FL,c.col.c2,5);
+    this.aInf1=c.arrow(FL,c.col.c2,5);
+    this.aInf2=c.arrow(FL,c.col.c2,5);
+    this.aNap=c.arrow(FL,c.col.c2,5);
+    c.set(this.aNap.g.firstChild,{'stroke-dasharray':'0.1 11','stroke-linecap':'round'}); // écoulement souterrain en pointillés
+    this.vap=[];   // 16 particules de vapeur : de la mer vers le nuage (la vapeur monte)
+    for(let i=0;i<16;i++) this.vap.push({e:c.el(FL,'circle',{r:5,fill:c.col.c2,opacity:0}),x0:60+rnd()*180,xe:330+(i%6)*16,ph:rnd(),sp:0.20+rnd()*0.15});
+    this.rain=[];  // 16 gouttes de pluie : du nuage vers le sol (elles tombent)
+    for(let i=0;i<16;i++){const x0=310+rnd()*190;this.rain.push({e:c.el(FL,'ellipse',{rx:4,ry:7,fill:c.col.c2,opacity:0}),x0,ph:rnd(),sp:0.55+rnd()*0.25});}
+    this.run=[];   // 14 gouttes de ruissellement le long de la pente, vers la mer
+    for(let i=0;i<14;i++) this.run.push({e:c.el(FL,'circle',{r:5,fill:c.col.c2,opacity:0}),ph:rnd()});
+    this.inf=[];   // 8 gouttes d’infiltration vers le bas
+    for(let i=0;i<8;i++) this.inf.push({e:c.el(FL,'circle',{r:5,fill:c.col.c2,opacity:0}),x0:440+(i%2)*30+rnd()*6,ph:rnd()});
+    this.nap=[];   // 6 gouttes du retour souterrain vers la mer
+    for(let i=0;i<6;i++) this.nap.push({e:c.el(FL,'circle',{r:5,fill:c.col.c2,opacity:0}),ph:rnd()});
+    // étiquettes des flux (créées après les particules : peintes au-dessus)
+    this.labEvap=txt(FL,56,300,'évaporation',c.col.c2,{opacity:0});
+    this.labCond=txt(FL,296,150,'condensation',c.col.c2,{'text-anchor':'end',opacity:0});
+    this.labRain=txt(FL,534,280,'pluie',c.col.c2,{opacity:0});
+    this.labRun=txt(FL,624,348,'ruissellement',c.col.c2,{'text-anchor':'end',opacity:0});
+    this.labInf=txt(FL,624,414,'infiltration',c.col.c2,{'text-anchor':'end',opacity:0});
+    // ---------- curseur d’avancement, dans le bas de la scène ----------
+    const SL=c.layer('slider');
+    c.el(SL,'line',{x1:60,y1:482,x2:620,y2:482,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(SL,'line',{x1:60,y1:482,x2:60,y2:482,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    [0,0.25,0.45,0.65,0.85,1].forEach(q=>{const x=60+560*q;c.el(SL,'line',{x1:x,y1:476,x2:x,y2:488,stroke:c.col.line,'stroke-width':2});});
+    [['évaporation',0.125,450],['condensation',0.35,468],['précipitations',0.55,450],['ruissellement',0.75,468],['infiltration',0.925,450]]
+      .forEach(([n,q,y])=>txt(SL,60+560*q,y,n,c.col.muted,{'text-anchor':'middle'}));
+    this.handle=c.el(SL,'circle',{cx:60,cy:482,r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-60)/560,0,1); });
+    // ---------- panneau ----------
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(PA,820,68,'L’eau sur Terre',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    // camembert : 97 % eau salée (c2), 3 % eau douce (c3) — la part de 3 % est à droite, loin du titre
+    c.el(PA,'circle',{cx:820,cy:172,r:60,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    c.el(PA,'path',{d:'M820 172 L880 172 A60 60 0 0 1 878.9 183.2 Z',fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    txt(PA,810,200,'97\u00A0%',c.col.bg,{'text-anchor':'middle','font-size':20,'font-weight':700});
+    c.el(PA,'line',{x1:881,y1:178,x2:898,y2:178,stroke:c.col.c3,'stroke-width':2});
+    txt(PA,902,184,'3\u00A0%',c.col.c3,{'font-size':20,'font-weight':700});
+    c.el(PA,'rect',{x:700,y:240,width:16,height:16,rx:4,fill:c.col.c2});
+    txt(PA,724,253,'eau salée (mers et océans)',c.col.ink);
+    c.el(PA,'rect',{x:700,y:266,width:16,height:16,rx:4,fill:c.col.c3});
+    txt(PA,724,279,'eau douce (lacs, rivières,',c.col.ink);
+    txt(PA,724,299,'nappes, glaces)',c.col.ink);
+    txt(PA,820,332,'97\u00A0% + 3\u00A0% = 100\u00A0%',c.col.ink,{'text-anchor':'middle','font-size':20,'font-weight':700});
+    txt(PA,820,358,'100\u00A0L d’eau →',c.col.ink,{'text-anchor':'middle','font-size':17});
+    txt(PA,820,378,'97\u00A0L salée + 3\u00A0L douce',c.col.ink,{'text-anchor':'middle','font-size':17});
+    txt(PA,820,412,'étape en cours',c.col.muted,{'text-anchor':'middle'});
+    this.stepName=txt(PA,820,438,'',c.col.acc,{'text-anchor':'middle','font-size':20,'font-weight':700});
+    txt(PA,820,462,'la vapeur est invisible ;',c.col.muted,{'text-anchor':'middle'});
+    txt(PA,820,480,'le nuage = gouttelettes',c.col.muted,{'text-anchor':'middle'});
+  },
+  render(c,s,t){
+    const p=s.p;
+    // Soleil : rayons pulsants vers le bas
+    c.set(this.sun,{r:35+1.5*Math.sin(t*2)});
+    this.rays.forEach((r,k)=>{
+      const L=58+5*Math.sin(t*2.2+k*1.7);
+      c.line(r.el,{x:100+44*Math.cos(r.a),y:100+44*Math.sin(r.a)},{x:100+L*Math.cos(r.a),y:100+L*Math.sin(r.a)});
+    });
+    // fenêtres de phase selon p : une fois lancée, chaque phase continue jusqu’au bout du tour
+    const wEvap=c.smooth(0.05,0.12,p);   // l’évaporation continue aux étapes 4 à 6
+    const wCond=c.smooth(0.28,0.36,p);
+    const wRain=c.smooth(0.45,0.52,p);
+    const wRun=c.smooth(0.65,0.72,p);
+    const wInf=c.smooth(0.72,0.80,p);     // à p = 1, toutes les flèches du cycle sont visibles
+    // évaporation : la vapeur monte de la mer vers le nuage
+    this.vap.forEach(v=>{
+      const u=frac(t*v.sp+v.ph);
+      c.set(v.e,{cx:lerp(v.x0,v.xe,u)+12*Math.sin(t*1.5+v.ph*8),cy:lerp(386,172,u),
+        opacity:wEvap*(0.25+0.75*c.smooth(0,0.10,u))*(1-c.smooth(0.90,1,u))});
+    });
+    this.aEvap.set({x:140,y:384},{x:320,y:178},wEvap);
+    c.set(this.labEvap,{opacity:wEvap});
+    // condensation : le nuage grossit avec p
+    const sc=0.35+0.65*c.smooth(0.25,0.5,p), co=c.smooth(0.24,0.32,p);
+    c.set(this.cloud,{opacity:co,transform:`translate(420 ${(140+3*Math.sin(t*0.8)).toFixed(1)}) scale(${sc.toFixed(3)})`});
+    c.set(this.cloudG,{opacity:co*c.smooth(0.32,0.42,p)});
+    c.set(this.cloudLab,{opacity:co});
+    this.aCond.set({x:350,y:205},{x:398,y:172},wCond);
+    c.set(this.labCond,{opacity:wCond});
+    // précipitations : les gouttes tombent du nuage sur le sol
+    this.rain.forEach(v=>{
+      const u=frac(t*v.sp+v.ph);
+      c.set(v.e,{cx:v.x0,cy:lerp(178,surf(v.x0)-4,u),opacity:wRain*(1-c.smooth(0.95,1,u))});
+    });
+    this.aRain.set({x:520,y:180},{x:520,y:surf(520)-6},wRain);
+    c.set(this.labRain,{opacity:wRain});
+    // ruissellement : le long de la pente, vers le bas et vers la mer (à gauche)
+    this.run.forEach(v=>{
+      const u=frac(t*0.4+v.ph), x=lerp(600,272,u);
+      c.set(v.e,{cx:x,cy:surf(x)-7,opacity:wRun});
+    });
+    this.aRun.set({x:600,y:surf(600)-9},{x:272,y:surf(272)-9},wRun);
+    c.set(this.labRun,{opacity:wRun});
+    // infiltration vers le bas, puis retour souterrain vers la mer
+    this.inf.forEach(v=>{
+      const u=frac(t*0.35+v.ph);
+      c.set(v.e,{cx:v.x0,cy:lerp(surf(v.x0)+3,424,u),opacity:wInf*(1-c.smooth(0.95,1,u))});
+    });
+    this.nap.forEach(v=>{
+      const u=frac(t*0.3+v.ph);
+      c.set(v.e,{cx:lerp(495,268,u),cy:426,opacity:wInf});
+    });
+    this.aInf1.set({x:440,y:surf(440)+3},{x:440,y:422},wInf);
+    this.aInf2.set({x:470,y:surf(470)+3},{x:470,y:422},wInf);
+    this.aNap.set({x:500,y:426},{x:256,y:426},wInf);
+    c.set(this.labInf,{opacity:wInf});
+    // curseur d’avancement
+    const hx=60+560*p;
+    c.set(this.prog,{x2:hx});
+    c.set(this.handle,{cx:hx,cy:482});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // panneau : nom de l’étape en cours
+    this.stepName.textContent=p<0.25?'évaporation':p<0.45?'condensation':p<0.65?'précipitations':p<0.85?'ruissellement':p<0.995?'infiltration':'retour à la mer';
+  },
+});
+</script></body></html>

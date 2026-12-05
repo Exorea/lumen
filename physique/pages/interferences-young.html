@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Interférences de Young</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Interférences de Young (Tle spé) : laser He-Ne rouge λ = 633 nm, deux fentes distantes de d = 0,30 mm,
+   écran à D = 2,00 m. Frange brillante si la différence de marche δ = d·x/D = p·λ (sombre si (p + ½)·λ) ;
+   interfrange i = x_{p+1} − x_p = λD/d = 4,22 mm. Dernière étape : on fait varier d entre 0,10 et 0,60 mm. */
+const RED='#ff5a4a';                 // lumière rouge (633 nm) : faisceaux et franges
+const YC=270, SC=10, H0=150;         // axe optique ; échelle écran 10 px pour 1 mm ; demi-largeur tache de diffraction (px)
+const E={};                          // éléments SVG, créés une fois dans setup
+VM.run({
+  title:'Interférences de Young', level:'Tle spé',
+  base:{slit:0, fringes:0, point:0, inter:0, formula:0, handles:0, d:0.30, x:4.22},
+  hint:'✋ glisse une fente (d) ou le point P',
+  formula:'<span><span style="color:var(--c2)">i</span><span class="eq"> = </span>'
+    +VM.frac('<span style="color:var(--c3)">λ</span><span class="eq">·</span><span>D</span>','<span style="color:var(--c1)">d</span>')
+    +'</span><span class="eq"> = </span><span><span id="fi" style="color:var(--c2)">4,22\u00A0mm</span></span>',
+  steps:[
+    {caption:'Une fente : tache centrale étalée (diffraction).', state:{}, dur:4600},
+    {caption:'Deux fentes : franges brillantes et sombres alternées.', state:{slit:1, fringes:1}, tween:2200, dur:5400},
+    {caption:'Frange brillante si δ = p·λ.', state:{point:1}, tween:1500, dur:5600},
+    {caption:'On mesure l’interfrange i = 4,22 mm.', state:{inter:1, formula:1}, tween:1500, dur:5200},
+    {caption:'Glisse une fente : i = λ·D/d change.', state:{handles:1, d:0.45, x:2.80}, tween:2400, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line, bg=c.col.bg;
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+    const sub=(parent,x,y,fill,size,parts,anchor)=>{const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'middle'});
+      parts.forEach((p,i)=>{const a={};if(i===1)a.dy=5;if(i===2)a.dy=-5;const t=c.el(e,'tspan',a);t.textContent=p;});return e;};
+    const halo={stroke:bg,'stroke-width':5,'paint-order':'stroke'};
+
+    // ---------- banc (x 40–660) : laser, faisceau incident, plaque, écran, cote D ----------
+    const B=c.layer('banc');
+    txt(B,48,58,'dispositif de Young',mut,16,'start');
+    c.el(B,'rect',{x:56,y:252,width:60,height:36,rx:8,fill:c.col.panel,stroke:ink,'stroke-width':3});
+    txt(B,86,242,'laser',mut,16);
+    txt(B,50,318,'λ = 633\u00A0nm',c.col.c3,16,'start');
+    E.beamF=c.el(B,'path',{fill:RED,opacity:.10});
+    E.beamU=c.el(B,'line',{stroke:RED,'stroke-width':2,opacity:.55,'stroke-linecap':'round'});
+    E.beamL=c.el(B,'line',{stroke:RED,'stroke-width':2,opacity:.55,'stroke-linecap':'round'});
+    E.beamC=c.el(B,'line',{stroke:RED,'stroke-width':2.5,'stroke-dasharray':'2 14','stroke-linecap':'round',opacity:.8});
+    c.el(B,'rect',{x:274,y:80,width:12,height:380,fill:ink});
+    E.gapU=c.el(B,'rect',{x:274,y:263,width:12,height:14,fill:bg});
+    E.gapL=c.el(B,'rect',{x:274,y:263,width:12,height:14,fill:bg});
+    txt(B,280,64,'fentes',mut,16);
+    c.el(B,'rect',{x:592,y:80,width:24,height:380,fill:c.col.panel,stroke:ink,'stroke-width':3});
+    E.labFr=txt(B,604,64,'franges',RED,16); c.set(E.labFr,{opacity:0});
+    c.el(B,'line',{x1:286,y1:492,x2:592,y2:492,stroke:ink,'stroke-width':2.5});
+    c.el(B,'line',{x1:286,y1:485,x2:286,y2:499,stroke:ink,'stroke-width':2.5});
+    c.el(B,'line',{x1:592,y1:485,x2:592,y2:499,stroke:ink,'stroke-width':2.5});
+    txt(B,439,484,'D = 2,00\u00A0m',ink,17);
+    txt(B,48,524,'schéma, pas à l’échelle',mut,16,'start');
+    // échelle de l’écran : 5 mm
+    c.el(B,'line',{x1:624,y1:470,x2:674,y2:470,stroke:mut,'stroke-width':2.5});
+    c.el(B,'line',{x1:624,y1:464,x2:624,y2:476,stroke:mut,'stroke-width':2.5});
+    c.el(B,'line',{x1:674,y1:464,x2:674,y2:476,stroke:mut,'stroke-width':2.5});
+    txt(B,649,456,'5 mm',mut,16);
+
+    // ---------- faisceaux après la plaque : traits fins, transparents ----------
+    const W=c.layer('ondes');
+    E.wedC={f:c.el(W,'path',{fill:RED,opacity:0}),e1:c.el(W,'line',{stroke:RED,'stroke-width':2,opacity:0}),e2:c.el(W,'line',{stroke:RED,'stroke-width':2,opacity:0})};
+    E.cone=[0,1].map(()=>({f:c.el(W,'path',{fill:RED,opacity:0}),e1:c.el(W,'line',{stroke:RED,'stroke-width':2,opacity:0}),e2:c.el(W,'line',{stroke:RED,'stroke-width':2,opacity:0})}));
+
+    // ---------- écran : tache de diffraction (1 fente) puis franges (2 fentes) ----------
+    const defs=c.el(null,'defs',{});
+    const gr=c.el(defs,'linearGradient',{id:'envGrad',gradientUnits:'userSpaceOnUse',x1:0,y1:YC-H0,x2:0,y2:YC+H0});
+    c.el(gr,'stop',{offset:'0','stop-color':RED,'stop-opacity':0});
+    c.el(gr,'stop',{offset:'.5','stop-color':RED,'stop-opacity':.95});
+    c.el(gr,'stop',{offset:'1','stop-color':RED,'stop-opacity':0});
+    const cp=c.el(defs,'clipPath',{id:'clipEcran'});
+    c.el(cp,'rect',{x:594,y:82,width:20,height:376});
+    const S=c.layer('ecran');
+    E.spot=c.el(S,'rect',{x:594,y:YC-H0,width:20,height:2*H0,fill:'url(#envGrad)','clip-path':'url(#clipEcran)',opacity:0});
+    E.bands=[];
+    for(let k=0;k<47;k++) E.bands.push(c.el(S,'rect',{x:594,y:82+8*k,width:20,height:8,fill:RED,'clip-path':'url(#clipEcran)',opacity:0}));
+
+    // ---------- cote d et étiquettes des fentes ----------
+    const A=c.layer('cotes');
+    E.dArr=c.el(A,'line',{stroke:c.col.c1,'stroke-width':2.5,opacity:0});
+    E.dT1=c.el(A,'line',{stroke:c.col.c1,'stroke-width':2.5,opacity:0});
+    E.dT2=c.el(A,'line',{stroke:c.col.c1,'stroke-width':2.5,opacity:0});
+    E.labD=txt(A,308,276,'d',c.col.c1,20,'start',700); c.set(E.labD,halo); c.set(E.labD,{opacity:0});
+    E.labS1=sub(A,264,250,c.col.c1,16,['S','1'],'end'); c.set(E.labS1,halo); c.set(E.labS1,{opacity:0});
+    E.labS2=sub(A,264,300,c.col.c1,16,['S','2'],'end'); c.set(E.labS2,halo); c.set(E.labS2,{opacity:0});
+
+    // ---------- marques : rayons S1P et S2P, point P, cote x, accolade i ----------
+    const M=c.layer('marques');
+    E.r1=c.el(M,'line',{stroke:mut,'stroke-width':2,opacity:0});
+    E.r2=c.el(M,'line',{stroke:mut,'stroke-width':2,opacity:0});
+    E.labR1=sub(M,445,216,mut,16,['S','1','P']); c.set(E.labR1,halo);
+    E.labR2=sub(M,445,290,mut,16,['S','2','P']); c.set(E.labR2,halo);
+    E.axX=c.arrow(M,ink,2.5);
+    E.labX=txt(M,552,250,'x',ink,16,'end'); c.set(E.labX,halo);
+    E.labP=txt(M,586,248,'P',ink,18,'end',700); c.set(E.labP,halo);
+    E.hP=c.el(M,'circle',{r:7,fill:c.col.c4,stroke:bg,'stroke-width':3,opacity:0});
+    E.brI=c.el(M,'line',{stroke:c.col.c2,'stroke-width':3,opacity:0});
+    E.brT1=c.el(M,'line',{stroke:c.col.c2,'stroke-width':3,opacity:0});
+    E.brT2=c.el(M,'line',{stroke:c.col.c2,'stroke-width':3,opacity:0});
+    E.labI=txt(M,640,210,'i',c.col.c2,22,'start',700); c.set(E.labI,{opacity:0});
+
+    // ---------- poignées ----------
+    const H=c.layer('poignees');
+    E.hU=c.el(H,'circle',{r:11,fill:c.col.c1,stroke:bg,'stroke-width':3,opacity:0});
+    E.hL=c.el(H,'circle',{r:11,fill:c.col.c1,stroke:bg,'stroke-width':3,opacity:0});
+    c.drag(E.hU,p=>{c.stop('d');c.state.d=c.clamp(Math.abs(YC-p.y)/150,0.10,0.60);});
+    c.drag(E.hL,p=>{c.stop('d');c.state.d=c.clamp(Math.abs(YC-p.y)/150,0.10,0.60);});
+    c.drag(E.hP,p=>{c.stop('x');c.state.x=c.clamp((YC-p.y)/SC,-18,18);});
+
+    // ---------- panneau de valeurs (x 680–960) ----------
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:48,width:280,height:444,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,80,'Valeurs',mut,16);
+    const mk=(y,lab,colr,size,op)=>{const g=c.el(P,'g',{opacity:op==null?1:op});
+      txt(g,704,y,lab,mut,16,'start'); const v=txt(g,936,y,'',colr,size,'end',700); return {g:g,v:v};};
+    E.rLam=mk(116,'λ (longueur d’onde)',c.col.c3,18); E.rLam.v.textContent='633\u00A0nm';
+    E.rD=mk(146,'d (écart des fentes)',c.col.c1,18,0);
+    E.rDm=mk(176,'D (fentes – écran)',ink,18); E.rDm.v.textContent='2,00\u00A0m';
+    c.el(P,'line',{x1:704,y1:198,x2:936,y2:198,stroke:ln,'stroke-width':1.5});
+    E.rI=mk(240,'i (interfrange)',c.col.c2,26,0);
+    c.el(P,'line',{x1:704,y1:262,x2:936,y2:262,stroke:ln,'stroke-width':1.5});
+    E.rX=mk(292,'x de P',ink,17,0);
+    E.rDel=mk(322,'δ = d·x/D',ink,17,0);
+    E.gNat=c.el(P,'g',{opacity:0}); E.nat=txt(E.gNat,704,352,'',ink,17,'start',700);
+    E.gNotes=c.el(P,'g',{opacity:0});
+    txt(E.gNotes,704,394,'brillante si δ = p·λ',mut,16,'start');
+    txt(E.gNotes,704,418,'sombre si δ = (p + ½)·λ',mut,16,'start');
+    E.gTip=c.el(P,'g',{opacity:0});
+    txt(E.gTip,704,450,'si d augmente, i diminue :',mut,16,'start');
+    txt(E.gTip,704,472,'les franges se resserrent.',mut,16,'start');
+    E.fi=c.formula.querySelector('#fi');
+  },
+  render(c,s,t){
+    const mut=c.col.muted, D=2.00, LAM=633;           // LAM en nm
+    const d=c.clamp(s.d,0.10,0.60);
+    const sp=c.lerp(0,d*150,s.slit);                  // demi-écart des fentes (px)
+    const i_mm=LAM*1e-9*D/(d*1e-3)*1e3;               // interfrange i = λD/d (mm)
+    const i_px=Math.max(i_mm*SC,1e-9);
+    const x=c.clamp(s.x,-18,18), yP=YC-x*SC;
+    const S1={x:286,y:YC-sp}, S2={x:286,y:YC+sp}, Pt={x:604,y:yP};
+    // faisceau incident : fin au laser, élargi juste assez pour couvrir les deux fentes
+    const w0=4, w1=sp+7;
+    c.set(E.beamF,{d:`M116 ${YC-w0} L274 ${YC-w1} L274 ${YC+w1} L116 ${YC+w0} Z`});
+    c.set(E.beamU,{x1:116,y1:YC-w0,x2:274,y2:YC-w1});
+    c.set(E.beamL,{x1:116,y1:YC+w0,x2:274,y2:YC+w1});
+    c.set(E.beamC,{x1:118,y1:YC,x2:272,y2:YC,'stroke-dashoffset':(-(t*40)%16).toFixed(1)});
+    // ouvertures de la plaque (fusionnées en une seule quand slit = 0)
+    c.set(E.gapU,{y:YC-sp-7}); c.set(E.gapL,{y:YC+sp-7});
+    // cônes diffractés : un cône large et faible (1 fente), deux cônes fins (2 fentes)
+    c.set(E.wedC.f,{d:`M286 ${YC} L592 82 L592 458 Z`,opacity:(1-s.slit)*.07});
+    c.set(E.wedC.e1,{x1:286,y1:YC,x2:592,y2:82,opacity:(1-s.slit)*.5});
+    c.set(E.wedC.e2,{x1:286,y1:YC,x2:592,y2:458,opacity:(1-s.slit)*.5});
+    E.cone.forEach((cn,k)=>{
+      const S=k?S2:S1, o=s.slit;
+      c.set(cn.f,{d:`M${S.x} ${S.y} L592 82 L592 458 Z`,opacity:o*.07});
+      c.set(cn.e1,{x1:S.x,y1:S.y,x2:592,y2:82,opacity:o*.5});
+      c.set(cn.e2,{x1:S.x,y1:S.y,x2:592,y2:458,opacity:o*.5});
+    });
+    // écran : tache de diffraction (1 fente) puis franges cos² modulées par l’enveloppe de diffraction
+    c.set(E.spot,{opacity:(1-s.fringes)*.9});
+    for(let k=0;k<E.bands.length;k++){
+      const xm=YC-(82+8*k+4);                        // position (px) sur l’écran
+      const env=Math.max(0,Math.cos(Math.PI*xm/(2*H0)));
+      const cc=Math.cos(Math.PI*xm/i_px);
+      c.set(E.bands[k],{opacity:(s.fringes*cc*cc*env*env).toFixed(3)});
+    }
+    c.set(E.labFr,{opacity:s.fringes});
+    // cote d entre les fentes
+    c.set(E.dArr,{x1:296,y1:S1.y,x2:296,y2:S2.y,opacity:s.slit});
+    c.set(E.dT1,{x1:290,y1:S1.y,x2:302,y2:S1.y,opacity:s.slit});
+    c.set(E.dT2,{x1:290,y1:S2.y,x2:302,y2:S2.y,opacity:s.slit});
+    c.set(E.labD,{opacity:s.slit});
+    c.set(E.labS1,{x:264,y:S1.y-16,opacity:s.slit});
+    c.set(E.labS2,{x:264,y:S2.y+28,opacity:s.slit});
+    // rayons S1P et S2P, point P, cote x
+    c.set(E.r1,{x1:S1.x,y1:S1.y,x2:Pt.x,y2:Pt.y,opacity:s.point});
+    c.set(E.r2,{x1:S2.x,y1:S2.y,x2:Pt.x,y2:Pt.y,opacity:s.point});
+    c.set(E.labR1,{x:445,y:(S1.y+yP)/2-10,opacity:s.point});
+    c.set(E.labR2,{x:445,y:(S2.y+yP)/2+18,opacity:s.point});
+    E.axX.set({x:560,y:YC},{x:560,y:yP},s.point);
+    c.set(E.labX,{x:552,y:(YC+yP)/2+6,opacity:s.point*c.clamp(Math.abs(yP-YC)/30,0,1)});
+    c.set(E.labP,{x:586,y:yP+22,opacity:s.point});
+    c.set(E.hP,{cx:Pt.x,cy:yP,r:7+5*s.handles,opacity:s.point});
+    E.hP.style.pointerEvents=s.handles>.5?'auto':'none';
+    // accolade i entre deux franges brillantes consécutives (écart visuel = i à l’échelle de l’écran)
+    let y1,y2;
+    if(YC-2*i_px>=88){ y1=YC-2*i_px; y2=YC-i_px; } else { y1=YC-i_px; y2=YC; }
+    c.set(E.brI,{x1:626,y1:y1,x2:626,y2:y2,opacity:s.inter});
+    c.set(E.brT1,{x1:620,y1:y1,x2:632,y2:y1,opacity:s.inter});
+    c.set(E.brT2,{x1:620,y1:y2,x2:632,y2:y2,opacity:s.inter});
+    c.set(E.labI,{x:640,y:(y1+y2)/2+7,opacity:s.inter});
+    // poignées des fentes
+    c.set(E.hU,{cx:280,cy:S1.y,opacity:s.handles});
+    c.set(E.hL,{cx:280,cy:S2.y,opacity:s.handles});
+    E.hU.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.hL.style.pointerEvents=s.handles>.5?'auto':'none';
+    // panneau de valeurs
+    c.set(E.rD.g,{opacity:s.slit}); E.rD.v.textContent=VM.fmt(d,2)+'\u00A0mm';
+    c.set(E.rI.g,{opacity:s.inter}); E.rI.v.textContent=VM.fmt(i_mm,2)+'\u00A0mm';
+    c.set(E.rX.g,{opacity:s.point}); E.rX.v.textContent=VM.fmt(x,2)+'\u00A0mm';
+    const dnm=d*x*1e3/D;                              // δ = d·x/D, en nm
+    c.set(E.rDel.g,{opacity:s.point}); E.rDel.v.textContent=VM.fmt(dnm,0)+'\u00A0nm';
+    const r=dnm/LAM, p=Math.round(r);
+    let nat,colr;
+    if(Math.abs(r-p)<=0.12){ nat='frange brillante (p = '+p+')'; colr=RED; }
+    else if(Math.abs(r-(Math.floor(r)+.5))<=0.12){ nat='frange sombre'; colr=mut; }
+    else { nat='entre deux franges'; colr=mut; }
+    c.set(E.gNat,{opacity:s.point}); E.nat.textContent=nat; E.nat.setAttribute('fill',colr);
+    c.set(E.gNotes,{opacity:s.point});
+    c.set(E.gTip,{opacity:s.handles});
+    if(E.fi) E.fi.textContent=VM.fmt(i_mm,2)+'\u00A0mm';
+  },
+});
+</script></body></html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Back-face culling</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Back-face culling</h1>
+<h1 lang="fr">Culling des faces arrière</h1>
+<p class="lede" lang="en">How a renderer skips the half of a closed object that can never be seen — one dot product per face.</p>
+<p class="lede" lang="fr">Comment un moteur de rendu saute la moitié d'un objet fermé que l'on ne voit jamais — un produit scalaire par face.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A closed object — a sphere, a cube, a 3D character — is a watertight surface. Each face has an inside and an outside: its <b>outward normal</b> n is the unit vector perpendicular to the face, pointing out. The side n points to is the front of the face.</p>
+<p>From outside, you only see faces whose normal points, at least a little, towards you. A <b>back face</b> — its normal points away — is always hidden behind the body of the object: the segment from your eye to it crosses the surface earlier, at a front-facing point. So back faces can be discarded before drawing, without changing the picture. That is <b>back-face culling</b>.</p>
+<p>Why bother? On a closed mesh about half the faces are back faces at any moment, and each face costs time to transform, light and rasterize: skipping them saves about half of that work, in hardware.</p>
+<p>The test needs one vector per face: the <b>view vector</b> v, from the centre of the face to the camera. The dot product n·v equals ‖n‖·‖v‖·cos θ, where θ is the angle between n and v.</p>
+</div>
+<div lang="fr">
+<p>Un objet fermé — sphère, cube, personnage 3D — est une surface étanche. Chaque face a un intérieur et un extérieur : sa <b>normale sortante</b> n, vecteur unitaire perpendiculaire, pointe vers l'extérieur. Le côté qu'elle indique est le « devant » de la face.</p>
+<p>De l'extérieur, on ne voit que les faces dont la normale pointe un peu vers soi. Une <b>face arrière</b>, dont la normale s'éloigne, est toujours cachée derrière le corps de l'objet : le segment qui va de l'œil à elle traverse la surface plus tôt, en un point de face avant. La jeter avant de dessiner ne change pas l'image : c'est le <b>culling des faces arrière</b>.</p>
+<p>Pourquoi s'en soucier ? Sur un maillage fermé, la moitié environ des faces sont arrière à chaque instant, et chaque face coûte du temps à transformer, éclairer et rastériser : les sauter économise la moitié de ce travail, en matériel.</p>
+<p>Le test demande un seul vecteur par face : le <b>vecteur de vue</b> v, qui va du centre de la face jusqu'à la caméra. Le produit scalaire n·v vaut ‖n‖·‖v‖·cos θ, où θ est l'angle entre n et v.</p>
+</div>
+<div class="formula"><span class="c3">n</span>·<span class="c4">v</span> = ‖<span class="c3">n</span>‖·‖<span class="c4">v</span>‖·cos <span class="acc">θ</span>, <span lang="en">so</span><span lang="fr">donc</span> cos <span class="acc">θ</span> = <span class="frac"><span><span class="c3">n</span>·<span class="c4">v</span></span><span>‖<span class="c3">n</span>‖·‖<span class="c4">v</span>‖</span></span> ⇒ <span class="c3">n</span>·<span class="c4">v</span> <span class="good">&gt; 0 <span lang="en">→ keep</span><span lang="fr">→ garder</span></span> · <span class="c3">n</span>·<span class="c4">v</span> <span class="c1">≤ 0 <span lang="en">→ cull</span><span lang="fr">→ jeter</span></span></div>
+<div lang="en">
+<p>If θ &lt; 90°, cos θ is positive and the face looks towards you: keep it. If θ ≥ 90°, the face is edge-on or turned away: cull it. With a unit normal n, the sign of n·v alone decides.</p>
+</div>
+<div lang="fr">
+<p>Si θ &lt; 90°, cos θ est positif et la face te fait face : on la garde. Si θ ≥ 90°, la face est de tranche ou tournée vers l'arrière : on la jette. Avec une normale unitaire n, le seul signe de n·v décide.</p>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="side view of back-face culling">
+  <circle cx="210" cy="130" r="88" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <path d="M 210 42 A 88 88 0 0 1 210 218" fill="none" stroke="#4fd1c5" stroke-width="7" stroke-linecap="round" opacity=".45"/>
+  <path d="M 210 42 A 88 88 0 0 0 210 218" fill="none" stroke="#ff7a59" stroke-width="7" stroke-linecap="round" opacity=".30"/>
+  <line x1="298" y1="130" x2="492" y2="130" stroke="#7cc4ff" stroke-width="1.5" stroke-dasharray="4 5" opacity=".55"/>
+  <circle cx="298" cy="130" r="3.5" fill="#4fd1c5"/>
+  <line x1="298" y1="130" x2="314" y2="130" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="240.1" cy="47.3" r="3.5" fill="#4fd1c5"/>
+  <line x1="240.1" y1="47.3" x2="246.3" y2="30.4" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="240.1" cy="212.7" r="3.5" fill="#4fd1c5"/>
+  <line x1="240.1" y1="212.7" x2="246.3" y2="229.6" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="137.9" cy="79.5" r="3.5" fill="#ff7a59"/>
+  <line x1="137.9" y1="79.5" x2="123.2" y2="69.2" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>
+  <circle cx="122" cy="130" r="3.5" fill="#ff7a59"/>
+  <line x1="122" y1="130" x2="104" y2="130" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>
+  <circle cx="282.1" cy="79.5" r="4.5" fill="#4fd1c5"/>
+  <line x1="282.1" y1="79.5" x2="305.9" y2="62.9" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="314.9,56.6 302.7,58.4 309.0,67.4" fill="#ffd166"/>
+  <line x1="282.1" y1="79.5" x2="326.0" y2="89.6" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="335.7,91.9 327.1,84.7 324.9,94.5" fill="#7cc4ff"/>
+  <path d="M 301.8 65.7 A 24 24 0 0 1 305.5 84.9" fill="none" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="137.9" cy="180.5" r="4.5" fill="#ff7a59"/>
+  <line x1="137.9" y1="180.5" x2="114.1" y2="197.1" stroke="#ffd166" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+  <polygon points="105.1,203.4 117.3,201.6 111.0,192.6" fill="#ffd166" opacity=".5"/>
+  <line x1="137.9" y1="180.5" x2="167.1" y2="187.2" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+  <polygon points="176.8,189.5 168.2,182.4 166.0,192.1" fill="#7cc4ff" opacity=".6"/>
+  <ellipse cx="500" cy="130" rx="16" ry="10" fill="#7cc4ff" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="500" cy="130" r="4" fill="#0d1220"/>
+  <text lang="en" x="322" y="46" font-size="17" font-style="italic" font-weight="700" fill="#ffd166">n</text><text lang="fr" x="322" y="46" font-size="17" font-style="italic" font-weight="700" fill="#ffd166">n</text>
+  <text lang="en" x="344" y="106" font-size="17" font-style="italic" font-weight="700" fill="#7cc4ff">v</text><text lang="fr" x="344" y="106" font-size="17" font-style="italic" font-weight="700" fill="#7cc4ff">v</text>
+  <text x="313" y="78" font-size="15" font-style="italic" fill="#9b8cff">θ</text>
+  <text lang="en" x="350" y="70" font-size="15" fill="#7ee787">n·v = +2 &gt; 0 → keep</text><text lang="fr" x="350" y="70" font-size="15" fill="#7ee787">n·v = +2 &gt; 0 → garder</text>
+  <text lang="en" x="36" y="240" font-size="15" fill="#ff7a59">n·v = −1 ≤ 0 → cull</text><text lang="fr" x="36" y="240" font-size="15" fill="#ff7a59">n·v = −1 ≤ 0 → jeter</text>
+  <text lang="en" x="500" y="170" font-size="15" text-anchor="middle" fill="#7cc4ff">eye</text><text lang="fr" x="500" y="170" font-size="15" text-anchor="middle" fill="#7cc4ff">œil</text>
+  <text lang="en" x="397" y="112" font-size="13" text-anchor="middle" fill="#8a95b3">view axis</text><text lang="fr" x="397" y="112" font-size="13" text-anchor="middle" fill="#8a95b3">axe de vue</text>
+  <text x="224" y="40" font-size="13" fill="#8a95b3">90°</text>
+  <text x="224" y="228" font-size="13" fill="#8a95b3">90°</text>
+</svg>
+<figcaption lang="en">Side view of a closed object: the eye (right) sees only the teal half, whose normals n (yellow) point towards it. The orange half is culled (n·v ≤ 0).</figcaption>
+<figcaption lang="fr">Vue de côté d'un objet fermé : l'œil (à droite) ne voit que la moitié turquoise, dont les normales n (jaune) pointent vers lui. La moitié orange est jetée (n·v ≤ 0).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Load the mesh with a consistent <b>winding order</b> (vertices counter-clockwise seen from outside), so the cross product of two edges, n = (B−A)×(C−A), points outward; divide by its length for a unit normal.</li>
+<li>For each face, compute its centre c (the average of its vertices) and the view vector v = camera − c.</li>
+<li>Compute d = n·v. If d &gt; 0, the angle θ is acute: keep the face. If d ≤ 0, cull it — a face exactly edge-on (d = 0) covers no pixel anyway.</li>
+<li>Send only the kept faces to the rasterizer. On the animation's sphere (60 faces), about 30 are drawn and 30 culled every frame: about 50% of the work saved.</li>
+</ol>
+<p><b>Worked example.</b> A face has centre c = (0, 0, 2) and unit normal n = (0, √3/2, 1/2), tilted 60° from the z-axis. Camera at P₁ = (0, √3, 3): v = P₁ − c = (0, √3, 1) = 2n, so n·v = 2 &gt; 0: keep (θ = 0°). Camera at the origin P₂ = (0, 0, 0): v = (0, 0, −2), n·v = −1 ≤ 0: cull; cos θ = −1/(1×2) = −0.5, so θ = 120° — the face is seen from behind.</p>
+<p>On a real GPU the test runs after projection, on the 2D triangle: projection reverses the apparent winding of exactly the back faces, so the card culls a face by checking which way its projected vertices turn. Even cheaper — and free in hardware.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On charge le maillage avec un <b>sens de parcours</b> cohérent (sommets en sens antihoraire vu de l'extérieur), pour que le produit vectoriel de deux côtés, n = (B−A)×(C−A), pointe vers l'extérieur ; on le divise par sa longueur pour obtenir une normale unitaire.</li>
+<li>Pour chaque face, on calcule son centre c (la moyenne de ses sommets) et le vecteur de vue v = caméra − c.</li>
+<li>On calcule d = n·v. Si d &gt; 0, l'angle θ est aigu : on garde la face. Si d ≤ 0, on la jette — une face exactement de tranche (d = 0) ne couvre de toute façon aucun pixel.</li>
+<li>Seules les faces gardées partent à la rastérisation. Sur la sphère de l'animation (60 faces), environ 30 sont dessinées et 30 jetées à chaque image : environ 50 % de travail économisé.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Une face a pour centre c = (0 ; 0 ; 2) et pour normale unitaire n = (0 ; √3/2 ; 1/2), inclinée de 60° par rapport à l'axe z. Caméra en P₁ = (0 ; √3 ; 3) : v = P₁ − c = (0 ; √3 ; 1) = 2n, donc n·v = 2 &gt; 0 : on garde (θ = 0°). Caméra à l'origine P₂ = (0 ; 0 ; 0) : v = (0 ; 0 ; −2), n·v = −1 ≤ 0 : on jette ; cos θ = −1/(1×2) = −0,5, donc θ = 120° — la face est vue par-derrière.</p>
+<p>Dans un vrai GPU, le test a lieu après la projection, sur le triangle 2D : la projection inverse le sens de parcours apparent exactement pour les faces arrière, donc la carte jette une face en regardant dans quel sens tournent ses sommets projetés. Encore moins cher — et gratuit en matériel.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Flipped normals.</b> Culling trusts the direction of the normal. A mesh with inconsistent winding has faces pointing inward: they get culled while facing you and the object shows holes. Fix the winding at export — do not switch culling off, or you lose the speed-up.</p>
+<p class="note pitfall"><b>Open or double-sided surfaces.</b> A leaf, a flag, a sheet of paper, the inside of a room: both sides must be visible, so culling must be off for them — otherwise you see straight through.</p>
+<p class="note pitfall"><b>Culling is not hidden-surface removal.</b> On a concave object, some front faces are still invisible: the far wall inside a cup faces you but is hidden by the near wall. The per-pixel depth test (z-buffer) removes those, not culling.</p>
+<p class="note good"><b>Reject early, reject cheap.</b> Back-face culling is one of several cheap tests: frustum culling drops whole objects outside the camera's pyramid of vision. Both run before any pixel is shaded — the earlier a face is rejected, the more work is saved.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Normales retournées.</b> Le culling fait confiance à la direction de la normale. Un maillage au sens de parcours incohérent a des faces qui pointent vers l'intérieur : elles sont jetées alors qu'elles te font face et l'objet montre des trous. On corrige le sens à l'export — on ne désactive pas le culling, sinon on perd le gain de vitesse.</p>
+<p class="note pitfall"><b>Surfaces ouvertes ou à double face.</b> Une feuille d'arbre, un drapeau, une feuille de papier, l'intérieur d'une pièce : les deux côtés doivent être visibles, donc il faut désactiver le culling pour elles — sinon on voit directement à travers.</p>
+<p class="note pitfall"><b>Le culling n'est pas la suppression des surfaces cachées.</b> Sur un objet creux, certaines faces avant restent invisibles : le fond d'une tasse te fait face, mais il est caché par la paroi proche. C'est le test de profondeur par pixel (z-buffer) qui les enlève, pas le culling.</p>
+<p class="note good"><b>Rejeter tôt, rejeter pour pas cher.</b> Le culling des faces arrière est l'un de plusieurs tests bon marché : le culling de la pyramide de vue écarte d'un coup les objets entiers hors du champ de la caméra. Tous deux ont lieu avant qu'aucun pixel soit ombré — plus une face est rejetée tôt, plus on économise de travail.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Removing hidden surfaces became a central problem as soon as computers drew in 3D, in the 1960s and 1970s; the 1974 survey by Sutherland, Sproull and Schumacker, <i>A Characterization of Ten Hidden-Surface Algorithms</i>, already listed back-face removal among the standard methods. Workstations of the 1980s ran the test on every triangle, and the graphics API OpenGL exposed a simple switch, <code>glCullFace</code>, from its version 1.0 in 1992. Since the first consumer 3D cards of the late 1990s, the test runs in hardware — and today it still executes in the vertex stage of every GPU, as a winding check on the projected triangle, always paired with the depth test for the cases culling cannot handle.</p>
+</div>
+<div lang="fr">
+<p>La suppression des surfaces cachées est devenue un problème central dès que les ordinateurs ont dessiné en 3D, dans les années 1960 et 1970 ; l'étude de Sutherland, Sproull et Schumacker de 1974, <i>A Characterization of Ten Hidden-Surface Algorithms</i>, classait déjà le rejet des faces arrière parmi les méthodes standard. Les stations de travail des années 1980 exécutaient le test sur chaque triangle, et l'API graphique OpenGL a exposé un simple interrupteur, <code>glCullFace</code>, dès sa version 1.0 en 1992. Depuis les premières cartes 3D grand public de la fin des années 1990, le test tourne en matériel — et aujourd'hui il s'exécute toujours dans l'étage de sommets de chaque GPU, sous forme de vérification du sens de parcours sur le triangle projeté, toujours complété par le test de profondeur pour les cas que le culling ne traite pas.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="normals.html"><span lang="en">Face normals</span><span lang="fr">Normales des faces</span></a></li>
+  <li><a href="mesh.html"><span lang="en">Meshes and winding order</span><span lang="fr">Maillages et sens de parcours</span></a></li>
+  <li><a href="painters-algorithm.html"><span lang="en">Painter's algorithm</span><span lang="fr">Algorithme du peintre</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Pyramide de vue et clipping</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/backface-culling.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

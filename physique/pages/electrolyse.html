@@ -1,0 +1,223 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Électrolyse</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Électrolyse d'un bain de sulfate de cuivre(II) entre électrodes inertes (graphite).
+   Tant que U < seuil (~1,5 V : surtensions aux électrodes), I ≈ 0.
+   Au-delà, I = (U − seuil)/r avec r = 4 Ω. À la cathode (−) : Cu²⁺ + 2e⁻ → Cu ;
+   à l'anode (+) : 2H₂O → O₂ + 4H⁺ + 4e⁻. Les e⁻ ne circulent que dans les fils et les électrodes.
+   q = I·t et m(Cu) = M(Cu)·q/(2F). Dernière étape : curseurs U (0–6 V) et t (5–60 min). */
+VM.run({
+  title:'Électrolyse', level:'Tle spé',
+  base:{u:0, tmin:30, curve:0, dot:0, surt:0, rx:0, qty:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs U et t',
+  formula:'<span>'
+    +'<span style="color:var(--c2)">m(Cu)</span><span class="eq"> = </span>'
+    +VM.frac('<span style="color:var(--c2)">M</span><span class="eq"> · </span><span style="color:var(--c1)">I</span><span class="eq"> · </span><span style="color:var(--c2)">t</span>','2F')
+    +'</span>'
+    +'<span><span class="eq"> · </span><span id="fm" style="color:var(--c2)">m = 0,00\u00A0g</span></span>',
+  steps:[
+    {caption:'Sous le seuil, aucun courant ne passe.', state:{u:1, curve:1, dot:1, surt:1}, tween:2500, dur:4800},
+    {caption:'À 3,5\u00A0V, on mesure 0,50\u00A0A.', state:{u:3.5}, tween:2600, dur:4400},
+    {caption:'Cu rouge à (−), O₂ à (+).', state:{rx:1}, tween:1500, dur:5400},
+    {caption:'Pendant 1\u00A0800\u00A0s, q vaut 900\u00A0C.', state:{qty:1}, tween:1200, dur:4400},
+    {caption:'m(Cu) = M·I·t/(2F) = 0,30\u00A0g.', state:{formula:1}, tween:900, dur:4800},
+    {caption:'Règle U et la durée t.', state:{handles:1}, tween:700, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line, CU='#e2725b'; // cuivre métallique
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+
+    // ---------- bain de CuSO₄ (x 40–640) ----------
+    const B=c.layer('bath');
+    c.el(B,'path',{d:'M230 190 V490 H620 V190',fill:c.col.panel,stroke:ln,'stroke-width':4,'stroke-linejoin':'round'});
+    c.el(B,'rect',{x:236,y:248,width:378,height:236,fill:c.col.c4,opacity:.16});
+    c.el(B,'line',{x1:236,y1:248,x2:614,y2:248,stroke:c.col.c4,'stroke-width':2.5,opacity:.8});
+    txt(B,425,272,'CuSO₄ (aq)',c.col.c4,17,'middle',700);
+    txt(B,262,302,'Cu²⁺',c.col.c4,16,'start',700);
+    txt(B,598,302,'SO₄²⁻',mut,16,'end',700);
+    txt(B,425,170,'électrodes inertes',mut,16);
+    txt(B,48,524,'schéma, pas à l\u2019échelle',mut,16,'start');
+    this.labM=txt(B,616,524,'',c.col.c2,17,'end',700);
+    this.eq=txt(B,330,30,'Cu²⁺ + 2e⁻ → Cu',ink,16);          // au-dessus de la cathode (−)
+    this.eqA=txt(B,510,30,'2 H₂O → O₂ + 4 H⁺ + 4 e⁻',ink,16); // au-dessus de l'anode (+)
+
+    // ---------- ions et bulles (mouvements = f(s,t) uniquement) ----------
+    const D=c.layer('dyn');
+    const rnd=VM.rng(11);
+    this.ions=[];
+    for(let k=0;k<12;k++){
+      let x=250+rnd()*350, y=285+rnd()*180;
+      if(Math.abs(x-330)<24) x+= x<330?-32:32;   // loin de la cathode
+      if(Math.abs(x-510)<24) x+= x<510?-32:32;   // loin de l'anode
+      x=c.clamp(x,244,606);
+      const cu=k<6;
+      // migration : Cu²⁺ vers la cathode (−), SO₄²⁻ vers l'anode (+)
+      const dir=cu?(x<330?1:-1):(x<510?1:-1);
+      this.ions.push({e:c.el(D,'circle',{r:4,fill:cu?c.col.c4:mut,opacity:.9}),bx:x,by:y,dir,ph:rnd()*6.28});
+    }
+    this.bub=[];
+    for(let k=0;k<9;k++) this.bub.push(c.el(D,'circle',{r:3+(k%3),fill:c.col.bg,stroke:ink,'stroke-width':1.5,opacity:0}));
+
+    // ---------- électrodes, dépôt, fils, générateur ----------
+    const G=c.layer('gear');
+    c.el(G,'rect',{x:322,y:150,width:16,height:310,rx:3,fill:'#9aa3b8',stroke:ink,'stroke-width':2});
+    c.el(G,'rect',{x:502,y:150,width:16,height:310,rx:3,fill:'#9aa3b8',stroke:ink,'stroke-width':2});
+    this.dep=c.el(G,'rect',{x:319,y:460,width:22,height:0,rx:4,fill:CU,opacity:0});
+    this.labCu=txt(G,312,460,'Cu',CU,16,'end',700); c.set(this.labCu,{opacity:0});
+    c.el(G,'path',{d:'M154 73 H250 V56 H510 V150',fill:'none',stroke:ink,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(G,'path',{d:'M154 97 H330 V150',fill:'none',stroke:ink,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(G,'circle',{cx:120,cy:84,r:34,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    txt(G,120,74,'+',c.col.c4,20,'middle',700);
+    txt(G,120,102,'−',c.col.c4,20,'middle',700);
+    txt(G,120,142,'générateur',mut,16);
+    this.readU=txt(G,120,168,'',c.col.c4,18,'middle',700);
+    txt(G,316,182,'cathode (−)',mut,16,'end');
+    txt(G,524,182,'anode (+)',mut,16,'start');
+    this.surt1=txt(G,314,232,'surtension',c.col.c3,16,'end');
+    this.surt2=txt(G,526,232,'surtension',c.col.c3,16,'start');
+    this.labO2=txt(G,550,272,'O₂',ink,16,'start'); c.set(this.labO2,{opacity:0});
+
+    // ---------- électrons : fils et électrodes seulement, JAMAIS la solution ----------
+    // sens : − du générateur → cathode ; anode → + du générateur (dans le bain, ce sont les ions qui conduisent)
+    const T=c.layer('dots');
+    const mkPath=pts=>{
+      const cum=[0];
+      for(let i=0;i<pts.length-1;i++) cum.push(cum[i]+Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]));
+      const tot=cum[cum.length-1], arr=[];
+      for(let k=0;k<160;k++){
+        const d=k/160*tot; let i=0; while(i<pts.length-2&&cum[i+1]<d)i++;
+        const a=pts[i], b=pts[i+1], Lg=(cum[i+1]-cum[i])||1, f=(d-cum[i])/Lg;
+        arr.push({x:a[0]+(b[0]-a[0])*f, y:a[1]+(b[1]-a[1])*f});
+      }
+      return {arr,tot};
+    };
+    this.trA=mkPath([[154,97],[330,97],[330,430]]);                  // − du générateur vers la cathode
+    this.trB=mkPath([[510,430],[510,56],[250,56],[250,73],[154,73]]); // de l'anode vers le + du générateur
+    this.dots=[];
+    for(let k=0;k<6;k++) this.dots.push({e:c.el(T,'circle',{r:4,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0}),tr:this.trA,off:k/6});
+    for(let k=0;k<6;k++) this.dots.push({e:c.el(T,'circle',{r:4,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0}),tr:this.trB,off:(k+.5)/6});
+    txt(G,240,122,'e⁻ →',c.col.c1,16,'middle',700);   // vers la cathode
+    txt(G,380,84,'← e⁻',c.col.c1,16,'middle',700);     // vers la borne + du générateur
+
+    // ---------- panneau droit (x 680–960) : I = f(U) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:452,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,74,'caractéristique I = f(U)',mut,16);
+    const L=724, R=936, GT=100, GB=280;
+    const X=v=>L+(v/6)*(R-L), Y=v=>GB-(v/1.2)*(GB-GT);
+    this.gx={L,R,T:GT,B:GB}; this.X=X; this.Y=Y;
+    c.el(P,'line',{x1:L,y1:GB,x2:944,y2:GB,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(P,'line',{x1:L,y1:GB,x2:L,y2:GT-4,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    txt(P,820,320,'U (V)',c.col.c4,16,'middle',700);
+    txt(P,L,88,'I (A)',c.col.c1,16,'middle',700);
+    [0.4,0.8,1.2].forEach(v=>{
+      c.el(P,'line',{x1:L,y1:Y(v),x2:R,y2:Y(v),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,L-8,Y(v)+5,VM.fmt(v,1),c.col.c1,16,'end');
+    });
+    [2,4,6].forEach(v=>{
+      c.el(P,'line',{x1:X(v),y1:GB,x2:X(v),y2:GT,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,X(v),GB+20,VM.fmt(v,0),c.col.c4,16);
+    });
+    txt(P,L-8,GB+5,'0',mut,16,'end');
+    this.seuil=c.el(P,'line',{x1:X(1.5),y1:GB,x2:X(1.5),y2:150,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
+    txt(P,X(1.5)+6,142,'seuil ≈ 1,5\u00A0V',c.col.c3,16,'start');
+    // caractéristique : I = 0 sous le seuil, puis droite de pente 1/4
+    const d='M'+X(0)+' '+Y(0)+'L'+X(1.5)+' '+Y(0)+'L'+X(6)+' '+Y(1.125);
+    this.car=c.el(P,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.len=this.car.getTotalLength();
+    this.gU=c.el(P,'line',{stroke:c.col.c4,'stroke-width':2,'stroke-dasharray':'5 6',opacity:0});
+    this.gI=c.el(P,'line',{stroke:c.col.c1,'stroke-width':2,'stroke-dasharray':'5 6',opacity:0});
+    this.dot=c.el(P,'circle',{r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    // lectures
+    this.pU=txt(P,700,346,'',c.col.c4,17,'start',700);
+    this.pI=txt(P,812,346,'',c.col.c1,17,'start',700);
+    this.pQ=txt(P,700,458,'',c.col.acc,17,'start',700);
+    this.pM=txt(P,806,458,'',c.col.c2,17,'start',700);
+    this.pN=txt(P,700,482,'',mut,16,'start');
+
+    // ---------- curseurs (étape interactive) ----------
+    const S=c.layer('sliders');
+    txt(S,700,376,'U',c.col.c4,20,'start',700);
+    c.el(S,'line',{x1:725,y1:371,x2:870,y2:371,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillU=c.el(S,'line',{x1:725,y1:371,x2:725,y2:371,stroke:c.col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    this.hU=c.el(S,'circle',{cx:725,cy:371,r:11,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.valU=txt(S,888,377,'',c.col.c4,17,'start',700);
+    txt(S,725,393,'0',mut,16); txt(S,870,393,'6\u00A0V',mut,16,'end');
+    txt(S,700,412,'t',c.col.c2,20,'start',700);
+    c.el(S,'line',{x1:725,y1:407,x2:870,y2:407,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillT=c.el(S,'line',{x1:725,y1:407,x2:725,y2:407,stroke:c.col.c2,'stroke-width':7,'stroke-linecap':'round'});
+    this.hT=c.el(S,'circle',{cx:725,cy:407,r:11,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    this.valT=txt(S,888,413,'',c.col.c2,17,'start',700);
+    txt(S,725,429,'5\u00A0min',mut,16); txt(S,870,429,'60\u00A0min',mut,16,'end');
+    c.set(S,{opacity:0}); this.sliders=S;
+    c.drag(this.hU,p=>{ c.stop('u'); c.state.u=c.clamp((p.x-725)/145*6,0,6); });
+    c.drag(this.hT,p=>{ c.stop('tmin'); c.state.tmin=c.clamp(5+(p.x-725)/145*55,5,60); });
+
+    this.fm=c.formula.querySelector('#fm');
+  },
+  render(c,s,t){
+    const Useuil=1.5, r=4, F=96485, M=63.5;      // seuil (V), résistance apparente (Ω), F (C/mol), M(Cu) (g/mol)
+    const U=c.clamp(s.u,0,6);
+    const I=Math.max(0,(U-Useuil)/r);            // I ≈ 0 sous le seuil (surtensions)
+    const ts=s.tmin*60, q=I*ts, m=M*q/(2*F);      // q en C, m en g
+    const oI=c.clamp(I/0.05,0,1);                // présence du courant
+    // ----- bain -----
+    const h=c.clamp(m*150,0,270)*(0.25+0.75*s.qty); // le dépôt grandit quand q est introduite
+    c.set(this.dep,{y:(460-h).toFixed(1),height:h.toFixed(1),opacity:s.rx});
+    c.set(this.labCu,{y:(460-h/2+6).toFixed(1),opacity:s.rx});
+    this.labM.textContent='dépôt de Cu : m = '+VM.fmt(m,2)+'\u00A0g';
+    c.set(this.labM,{opacity:s.rx});
+    c.set(this.eq,{opacity:s.rx}); c.set(this.eqA,{opacity:s.rx});
+    c.set(this.labO2,{opacity:s.rx});
+    c.set(this.surt1,{opacity:s.surt}); c.set(this.surt2,{opacity:s.surt});
+    this.ions.forEach((p,k)=>{
+      const x=p.bx+p.dir*7*oI+3*Math.sin(t*2.1+p.ph+k);   // Cu²⁺ → cathode, SO₄²⁻ → anode
+      const y=p.by+2.5*Math.sin(t*1.3+p.ph*1.7+k*2);
+      c.set(p.e,{cx:x.toFixed(1),cy:y.toFixed(1)});
+    });
+    this.bub.forEach((b,k)=>{
+      const sp=(24+(k%3)*7)*(0.4+0.6*oI);
+      const y=455-((t*sp+k*47)%190);
+      const x=527+3.5*Math.sin(t*1.8+k*2.1);
+      c.set(b,{cx:x.toFixed(1),cy:y.toFixed(1),opacity:(s.rx*oI).toFixed(2)});
+    });
+    // ----- électrons dans les fils et les électrodes (pas dans la solution) -----
+    const v=70+280*oI; // vitesse le long du trajet, en px/s
+    this.dots.forEach(d=>{
+      const W=d.tr.arr.length, u=(((t*v)/d.tr.tot+d.off)%1+1)%1, idx=u*W, i0=Math.floor(idx)%W, fr=idx-Math.floor(idx);
+      const a=d.tr.arr[i0], b=d.tr.arr[(i0+1)%W];
+      c.set(d.e,{cx:(a.x+(b.x-a.x)*fr).toFixed(1),cy:(a.y+(b.y-a.y)*fr).toFixed(1),opacity:oI.toFixed(2)});
+    });
+    this.readU.textContent='U = '+VM.fmt(U,1)+'\u00A0V';
+    // ----- graphe I = f(U) -----
+    const X=this.X, Y=this.Y, L=this.gx.L, B=this.gx.B;
+    c.set(this.car,{'stroke-dasharray':(s.curve*this.len).toFixed(1)+' '+(this.len+2).toFixed(1)});
+    c.set(this.seuil,{opacity:s.curve});
+    const px=X(U), py=Y(I);
+    c.set(this.dot,{cx:px.toFixed(1),cy:py.toFixed(1),opacity:s.dot});
+    c.line(this.gU,{x:px,y:py},{x:px,y:B}); c.set(this.gU,{opacity:s.dot*.9});
+    c.line(this.gI,{x:L,y:py},{x:px,y:py}); c.set(this.gI,{opacity:s.dot*.9});
+    // ----- lectures -----
+    const n=q/(2*F);
+    this.pU.textContent='U = '+VM.fmt(U,1)+'\u00A0V';
+    this.pI.textContent='I = '+VM.fmt(I,2)+'\u00A0A';
+    this.pQ.textContent='q = '+VM.fmt(q,0)+'\u00A0C';
+    this.pM.textContent='m(Cu) = '+VM.fmt(m,2)+'\u00A0g';
+    this.pN.textContent='n(Cu) = '+(n<=0?'0':(n>=.01?VM.fmt(n,3):VM.fmt(n*1e3,2)+'×10⁻³'))+'\u00A0mol';
+    c.set(this.pU,{opacity:s.dot}); c.set(this.pI,{opacity:s.dot});
+    c.set(this.pQ,{opacity:s.qty}); c.set(this.pM,{opacity:s.qty}); c.set(this.pN,{opacity:s.qty});
+    // ----- curseurs -----
+    const hxU=725+U/6*145, hxT=725+(c.clamp(s.tmin,5,60)-5)/55*145;
+    c.set(this.fillU,{x2:hxU.toFixed(1)}); c.set(this.hU,{cx:hxU.toFixed(1)});
+    c.set(this.fillT,{x2:hxT.toFixed(1)}); c.set(this.hT,{cx:hxT.toFixed(1)});
+    this.valU.textContent=VM.fmt(U,1)+'\u00A0V';
+    this.valT.textContent=VM.fmt(s.tmin,0)+'\u00A0min';
+    c.set(this.sliders,{opacity:s.handles});
+    this.hU.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hT.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ----- formule : valeurs en direct -----
+    if(this.fm) this.fm.textContent='m = '+VM.fmt(m,2)+'\u00A0g';
+  },
+});
+</script></body></html>

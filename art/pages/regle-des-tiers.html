@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · La règle des tiers</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Cadres (x,y,w,h) dans le viewBox 1000×540. Positions relevées sur les images (fractions de la largeur/hauteur). */
+const A={x:95,y:24,w:810,h:456};
+const RU={x:130.5,y:24,w:739,h:456,hz:.632,px:.667,py:.344}; // Kensett : horizon marin et sommet du rocher
+const CO={x:90,y:30,w:820,h:444,hx:.505,hy:.49};       // maison rouge
+const HO={x:323,y:24,w:354,h:456,ax:.53};              // axe du visage
+// mode libre : tableau à gauche, recadrage à droite
+const L={x:40,y:150,w:430,h:232.9}, R={x:540,y:120,w:420,h:280}, CW=.5042, CH=.62;
+let crop={l:.253,t:.10};
+const pct=v=>VM.fmt(v*100,0)+' %';
+
+VM.run({
+  title:'La règle des tiers', level:'Composition',
+  base:{abs:1,sx:.5,sy:.5,hz:.5,grid:0,pts:0,ru:0,ruM:0,co:0,coM:0,ho:0,hoM:0,free:0,formula:0,handles:0},
+  steps:[
+    {caption:'Tout au milieu.',state:{}},
+    {caption:'Trois bandes, quatre croisements.',tag:'règle',state:{grid:1,pts:1}},
+    {caption:'Le sujet glisse vers un croisement.',tag:'règle',state:{sx:2/3,sy:1/3}},
+    {caption:'L’horizon descend au tiers.',tag:'règle',state:{hz:2/3}},
+    {caption:'Kensett : le sommet sur un croisement.',tag:'exemple',state:{abs:0,pts:0,ru:1,ruM:1},dur:5200},
+    {caption:'Constable : maison au centre.',tag:'contre-exemple',state:{ru:0,ruM:0,co:1,coM:1},dur:5200},
+    {caption:'Holbein : visage près de l’axe.',tag:'contre-exemple',state:{co:0,coM:0,ho:1,hoM:1},dur:5200},
+    {caption:'Une habitude, pas une loi.',state:{ho:0,hoM:0,grid:0,free:1,formula:1,handles:1},hold:true}
+  ],
+  formula:'<span>maison&nbsp;: <b id="fx"></b> en largeur, <b id="fy"></b> en hauteur</span>',
+  hint:'✋ déplace le cadre',
+  reset(){ crop={l:.253,t:.10}; },
+  setup(c){
+    const {el,col}=c, G=n=>c.layer(n), svg=c.svg;
+    const defs=el(svg,'defs');
+    const clip=(id,r)=>el(el(defs,'clipPath',{id}),'rect',{x:r.x,y:r.y,width:r.w,height:r.h});
+    clip('cA',A); clip('cR',R);
+    const img=(p,r,f,extra={})=>el(p,'image',{href:'../img/'+f,x:r.x,y:r.y,width:r.w,height:r.h,preserveAspectRatio:'none',...extra});
+    const credit=(p,t)=>{const e=el(p,'text',{x:500,y:516,'text-anchor':'middle','font-size':16,fill:col.muted});e.textContent=t;};
+    // scène abstraite
+    const a=this.a={g:G('abs')}; const s=el(a.g,'g',{'clip-path':'url(#cA)'});
+    a.sky=el(s,'rect',{x:A.x,y:A.y,width:A.w,height:A.h,fill:'#24406b'});
+    a.ground=el(s,'rect',{x:A.x,width:A.w,fill:'#2f5d4a'});
+    a.tree=el(s,'circle',{r:50,fill:col.c3});
+    el(a.g,'rect',{x:A.x,y:A.y,width:A.w,height:A.h,fill:'none',stroke:col.line,'stroke-width':2});
+    // tableaux
+    const ru=this.ru=G('ru'); img(ru,RU,'kensett-beacon-rock.jpg'); credit(ru,'John Frederick Kensett, Beacon Rock, Newport Harbor, 1857. National Gallery of Art, Washington, open access');
+    const co=this.co=G('co'); img(co,CO,'constable-wivenhoe-park.jpg'); credit(co,'John Constable, Wivenhoe Park, Essex, 1816. National Gallery of Art, Washington, open access');
+    const ho=this.ho=G('ho'); img(ho,HO,'holbein-edward-vi.jpg'); credit(ho,'Hans Holbein le Jeune, Edward VI as a Child, v. 1538. National Gallery of Art, Washington, open access');
+    // grille
+    const g=this.grid=G('grid'); this.gl=[0,1,2,3].map(()=>el(g,'line',{stroke:'#fff','stroke-width':2,'stroke-opacity':.85}));
+    this.gp=[0,1,2,3].map(()=>el(g,'circle',{r:9,fill:'none',stroke:col.acc,'stroke-width':4}));
+    // mesures
+    const tag=(p,x,y,t,color,anchor='start')=>{const e=el(p,'text',{x,y,'font-size':24,'font-weight':700,fill:color,'text-anchor':anchor});e.textContent=t;return e;};
+    const m=G('mes');
+    this.ruM=el(m,'g'); const hy=RU.y+RU.h*RU.hz; el(this.ruM,'line',{x1:RU.x,x2:RU.x+RU.w,y1:hy,y2:hy,stroke:col.c1,'stroke-width':4});
+    tag(this.ruM,RU.x+RU.w+14,hy+8,pct(RU.hz),col.c1); const rx=RU.x+RU.w*RU.px, ry=RU.y+RU.h*RU.py; el(this.ruM,'circle',{cx:rx,cy:ry,r:26,fill:'none',stroke:col.c1,'stroke-width':4}); tag(this.ruM,RU.x+RU.w+14,ry+8,pct(RU.py),col.c1); tag(this.ruM,rx,RU.y-5,pct(RU.px),col.c1,'middle');
+    this.coM=el(m,'g'); const cx=CO.x+CO.w*CO.hx, cy=CO.y+CO.h*CO.hy; el(this.coM,'circle',{cx,cy,r:40,fill:'none',stroke:col.c1,'stroke-width':4});
+    this.coT=tag(this.coM,cx,cy+72,pct(CO.hx)+' ; '+pct(CO.hy),col.c1,'middle');
+    for(const e of [this.coT]){e.setAttribute('paint-order','stroke');e.setAttribute('stroke',col.bg);e.setAttribute('stroke-width',5);}
+    this.hoM=el(m,'g'); const ax=HO.x+HO.w*HO.ax; el(this.hoM,'line',{x1:ax,x2:ax,y1:HO.y,y2:HO.y+HO.h,stroke:col.c1,'stroke-width':4});
+    tag(this.hoM,HO.x+HO.w+16,HO.y+30,pct(HO.ax),col.c1);
+    // mode libre
+    const f=this.free=G('free'); img(f,L,'constable-wivenhoe-park.jpg');
+    this.shade=el(f,'path',{fill:'#0d1220','fill-opacity':.6,'fill-rule':'evenodd','pointer-events':'none'});
+    this.box=el(f,'rect',{fill:'#fff','fill-opacity':.01,stroke:col.c3,'stroke-width':3});
+    const rg=el(f,'g',{'clip-path':'url(#cR)'}); this.big=el(rg,'image',{href:'../img/constable-wivenhoe-park.jpg',preserveAspectRatio:'none'});
+    for(let i=1;i<3;i++){ el(f,'line',{x1:R.x+R.w*i/3,x2:R.x+R.w*i/3,y1:R.y,y2:R.y+R.h,stroke:'#fff','stroke-opacity':.8,'stroke-width':1.5});
+      el(f,'line',{x1:R.x,x2:R.x+R.w,y1:R.y+R.h*i/3,y2:R.y+R.h*i/3,stroke:'#fff','stroke-opacity':.8,'stroke-width':1.5}); }
+    el(f,'rect',{x:R.x,y:R.y,width:R.w,height:R.h,fill:'none',stroke:col.c3,'stroke-width':3});
+    this.hm=el(f,'circle',{r:24,fill:'none','stroke-width':4});
+    credit(f,'John Constable, Wivenhoe Park, Essex, 1816 (recadrée). National Gallery of Art, Washington, open access');
+    let off={x:0,y:0};
+    c.drag(this.box,p=>{ crop.l=c.clamp((p.x-off.x-L.x)/L.w,CO.hx-.92*CW,CO.hx-.08*CW); crop.t=c.clamp((p.y-off.y-L.y)/L.h,0,1-CH); },
+      p=>{ off={x:p.x-(L.x+crop.l*L.w),y:p.y-(L.y+crop.t*L.h)}; });
+  },
+  render(c,s){
+    const {set,lerp}=c, op=(e,o)=>{e.setAttribute('opacity',o);e.style.display=o<.01?'none':'';};
+    op(this.a.g,s.abs); op(this.ru,s.ru); op(this.co,s.co); op(this.ho,s.ho); op(this.free,s.free);
+    const gy=A.y+A.h*s.hz; set(this.a.ground,{y:gy,height:A.y+A.h-gy});
+    set(this.a.tree,{cx:A.x+A.w*s.sx,cy:A.y+A.h*s.sy});
+    // la grille passe d'un cadre à l'autre selon les opacités
+    const W=s.abs+s.ru+s.co+s.ho||1, mix=k=>(A[k]*s.abs+RU[k]*s.ru+CO[k]*s.co+HO[k]*s.ho)/W;
+    const F={x:mix('x'),y:mix('y'),w:mix('w'),h:mix('h')}; op(this.grid,s.grid);
+    const gx=i=>F.x+F.w*i/3, hy=i=>F.y+F.h*i/3, k=s.grid;
+    [1,2].forEach((i,j)=>{ set(this.gl[j],{x1:gx(i),x2:gx(i),y1:F.y,y2:F.y+F.h*k}); set(this.gl[2+j],{y1:hy(i),y2:hy(i),x1:F.x,x2:F.x+F.w*k}); });
+    [[1,1],[2,1],[1,2],[2,2]].forEach(([i,j],n)=>{ set(this.gp[n],{cx:gx(i),cy:hy(j),opacity:s.pts}); });
+    op(this.ruM,s.ruM); op(this.coM,s.coM); op(this.hoM,s.hoM);
+    // recadrage
+    const b={x:L.x+crop.l*L.w,y:L.y+crop.t*L.h,w:CW*L.w,h:CH*L.h};
+    set(this.box,{x:b.x,y:b.y,width:b.w,height:b.h});
+    this.shade.setAttribute('d',`M${L.x} ${L.y}h${L.w}v${L.h}h${-L.w}ZM${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}Z`);
+    set(this.big,{x:R.x-crop.l/CW*R.w,y:R.y-crop.t/CH*R.h,width:R.w/CW,height:R.h/CH});
+    const u=(CO.hx-crop.l)/CW, v=(CO.hy-crop.t)/CH;
+    const near=Math.min(...[1/3,2/3].flatMap(i=>[1/3,2/3].map(j=>Math.hypot(u-i,v-j))))<.05;
+    set(this.hm,{cx:R.x+u*R.w,cy:R.y+v*R.h,stroke:near?c.col.good:c.col.c1});
+    document.getElementById('fx').textContent=pct(u); document.getElementById('fy').textContent=pct(v);
+  }
+});
+</script></body></html>

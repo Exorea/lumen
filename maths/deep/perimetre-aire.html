@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Même périmètre, aires différentes · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Même périmètre, aires différentes</b></nav><span class="lt-acts"><a href="../pages/perimetre-aire.html">▶ Animation</a><span class="lvl">6e</span></span></div></header>
+
+<article class="deep">
+  <h1>Même périmètre, aires différentes</h1>
+  <p class="lede">Deux rectangles peuvent avoir exactement le même périmètre et pourtant des aires très différentes. Parmi tous les rectangles de même périmètre, c'est toujours le carré qui a la plus grande aire. Voici pourquoi.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Prenons un rectangle de longueur <span class="c1">L</span> et de largeur <span class="c4">ℓ</span>, avec un périmètre fixé à <b>20 unités</b> (sur la grille de l'animation, 1 carreau = 1 unité). Avec le curseur, la largeur <span class="c4">ℓ</span> varie de 1 à 9 et la longueur s'adapte.</p>
+  <div class="formula">P = 2(<span class="c1">L</span> + <span class="c4">ℓ</span>) = 20 &nbsp;donc&nbsp; <span class="c1">L</span> = 10 − <span class="c4">ℓ</span> &nbsp;et&nbsp; <span class="c3">A</span> = <span class="c1">L</span> × <span class="c4">ℓ</span> = <span class="c4">ℓ</span>(10 − <span class="c4">ℓ</span>) = 25 − (<span class="c4">ℓ</span> − 5)<sup>2</sup></div>
+  <p>Or <b>le carré d'un nombre est toujours positif ou nul</b> : (<span class="c4">ℓ</span> − 5)<sup>2</sup> ≥ 0. L'aire <span class="c3">A</span> = 25 − (<span class="c4">ℓ</span> − 5)<sup>2</sup> est donc toujours <b>inférieure ou égale à 25</b>. Elle vaut exactement 25 quand (<span class="c4">ℓ</span> − 5)<sup>2</sup> = 0, c'est-à-dire quand <span class="c4">ℓ</span> = 5 : le rectangle est alors un <b>carré de côté 5</b>, d'aire maximale <span class="c3">A</span> = 25.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <p>Sur le graphique ci-dessous, chaque point correspond à une largeur <span class="c4">ℓ</span> (de 1 à 9) et à l'aire du rectangle de périmètre 20. La courbe monte, atteint un sommet, puis redescend.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Graphique de l'aire A en fonction de la largeur ℓ pour un périmètre de 20 : neuf points en courbe qui monte puis descend, maximum 25 pour ℓ = 5">
+      <line x1="70" y1="262" x2="610" y2="262" stroke="#3a4566" stroke-width="2"/>
+      <line x1="70" y1="262" x2="70" y2="36" stroke="#3a4566" stroke-width="2"/>
+      <g stroke="#3a4566" stroke-width="1.5">
+        <line x1="64" y1="262" x2="70" y2="262"/><line x1="64" y1="219.6" x2="70" y2="219.6"/>
+        <line x1="64" y1="177.2" x2="70" y2="177.2"/><line x1="64" y1="134.8" x2="70" y2="134.8"/>
+        <line x1="64" y1="92.4" x2="70" y2="92.4"/><line x1="64" y1="50" x2="70" y2="50"/>
+        <line x1="100" y1="262" x2="100" y2="268"/><line x1="160" y1="262" x2="160" y2="268"/>
+        <line x1="220" y1="262" x2="220" y2="268"/><line x1="280" y1="262" x2="280" y2="268"/>
+        <line x1="340" y1="262" x2="340" y2="268"/><line x1="400" y1="262" x2="400" y2="268"/>
+        <line x1="460" y1="262" x2="460" y2="268"/><line x1="520" y1="262" x2="520" y2="268"/>
+        <line x1="580" y1="262" x2="580" y2="268"/>
+      </g>
+      <g font-size="12" fill="#8a95b3" text-anchor="end">
+        <text x="58" y="266">0</text><text x="58" y="223.6">5</text><text x="58" y="181.2">10</text>
+        <text x="58" y="138.8">15</text><text x="58" y="96.4">20</text><text x="58" y="54">25</text>
+      </g>
+      <g font-size="12" fill="#8a95b3" text-anchor="middle">
+        <text x="100" y="282">1</text><text x="160" y="282">2</text><text x="220" y="282">3</text>
+        <text x="280" y="282">4</text><text x="340" y="282">5</text><text x="400" y="282">6</text>
+        <text x="460" y="282">7</text><text x="520" y="282">8</text><text x="580" y="282">9</text>
+      </g>
+      <text x="616" y="266" font-size="16" font-weight="700" fill="#7cc4ff">ℓ</text>
+      <text x="70" y="26" font-size="16" font-weight="700" fill="#ffd166" text-anchor="middle">A</text>
+      <path d="M100,185.7 Q340,-85.7 580,185.7" fill="none" stroke="#ffd166" stroke-width="2" opacity=".45"/>
+      <line x1="340" y1="50" x2="340" y2="262" stroke="#7ee787" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>
+      <line x1="70" y1="50" x2="340" y2="50" stroke="#7ee787" stroke-width="2" stroke-dasharray="4 5" opacity=".8"/>
+      <g fill="#ffd166">
+        <circle cx="100" cy="185.7" r="5.5"/><circle cx="160" cy="126.3" r="5.5"/>
+        <circle cx="220" cy="83.9" r="5.5"/><circle cx="280" cy="58.5" r="5.5"/>
+        <circle cx="400" cy="58.5" r="5.5"/><circle cx="460" cy="83.9" r="5.5"/>
+        <circle cx="520" cy="126.3" r="5.5"/><circle cx="580" cy="185.7" r="5.5"/>
+      </g>
+      <circle cx="340" cy="50" r="7" fill="#7ee787" stroke="#0d1220" stroke-width="2"/>
+      <text x="340" y="38" font-size="16" font-weight="700" fill="#7ee787" text-anchor="middle">A = 25</text>
+      <g font-size="11" fill="#8a95b3" text-anchor="middle">
+        <text x="100" y="206">9</text><text x="160" y="146">16</text><text x="220" y="104">21</text>
+        <text x="280" y="78">24</text><text x="400" y="78">24</text><text x="460" y="104">21</text>
+        <text x="520" y="146">16</text><text x="580" y="206">9</text>
+      </g>
+    </svg>
+    <figcaption>Pour un périmètre fixé à 20, l'aire A du rectangle en fonction de sa largeur ℓ : neuf points qui montent puis descendent, avec le maximum A = 25 atteint pour ℓ = 5 (le carré 5 × 5).</figcaption>
+  </figure>
+  <ol>
+    <li><b>Le périmètre fixe la somme L + ℓ.</b> P = 2(L + ℓ) = 20, donc L + ℓ = 10. Si la largeur vaut ℓ, la longueur vaut <span class="c1">L</span> = 10 − <span class="c4">ℓ</span>.</li>
+    <li><b>L'aire s'exprime avec une seule inconnue.</b> <span class="c3">A</span> = <span class="c1">L</span> × <span class="c4">ℓ</span> = (10 − <span class="c4">ℓ</span>) × <span class="c4">ℓ</span> = 10<span class="c4">ℓ</span> − <span class="c4">ℓ</span><sup>2</sup>.</li>
+    <li><b>On compare à 25.</b> Calculons 25 − <span class="c3">A</span> : 25 − (10<span class="c4">ℓ</span> − <span class="c4">ℓ</span><sup>2</sup>) = <span class="c4">ℓ</span><sup>2</sup> − 10<span class="c4">ℓ</span> + 25 = (<span class="c4">ℓ</span> − 5)<sup>2</sup>. Comme un carré est toujours positif ou nul, 25 − <span class="c3">A</span> ≥ 0, donc <span class="c3">A</span> ≤ 25.</li>
+    <li><b>Le maximum est atteint au carré.</b> <span class="c3">A</span> = 25 exactement quand (<span class="c4">ℓ</span> − 5)<sup>2</sup> = 0, donc quand <span class="c4">ℓ</span> = 5. Alors <span class="c1">L</span> = 10 − 5 = 5 : les quatre côtés sont égaux, c'est le carré 5 × 5.</li>
+  </ol>
+  <div class="note good"><b>Exemple chiffré.</b> Avec P = 20 : <span class="c4">ℓ</span> = 1 donne <span class="c1">L</span> = 9 et <span class="c3">A</span> = 9 ; <span class="c4">ℓ</span> = 3 donne <span class="c1">L</span> = 7 et <span class="c3">A</span> = 21 ; <span class="c4">ℓ</span> = 4 donne <span class="c1">L</span> = 6 et <span class="c3">A</span> = 24 ; <span class="c4">ℓ</span> = 5 donne le carré 5 × 5 et <span class="c3">A</span> = 25 ; <span class="c4">ℓ</span> = 9 redonne <span class="c3">A</span> = 9. La formule le confirme : 25 − <span class="c3">A</span> = (<span class="c4">ℓ</span> − 5)<sup>2</sup>, par exemple pour <span class="c4">ℓ</span> = 3 : 25 − 21 = 4 = (3 − 5)<sup>2</sup>.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Périmètre et aire, deux grandeurs différentes.</b> Le périmètre mesure le « tour » du rectangle (en unités de longueur) ; l'aire mesure la surface à l'intérieur (en unités carrées). Deux rectangles de même périmètre n'ont aucune raison d'avoir la même aire : ici, avec P = 20, l'aire varie de 9 à 25.</div>
+  <div class="note pitfall"><b>La somme L + ℓ vaut 10, pas le produit.</b> De P = 20, on déduit <span class="c1">L</span> + <span class="c4">ℓ</span> = 10 (la moitié du périmètre). Le produit <span class="c1">L</span> × <span class="c4">ℓ</span>, lui, change avec <span class="c4">ℓ</span> : c'est l'aire. Ne pas confondre les deux.</div>
+  <div class="note"><b>Le carré, cas particulier « gagnant ».</b> Quand <span class="c1">L</span> = <span class="c4">ℓ</span>, le rectangle a quatre côtés égaux : c'est un carré. Parmi tous les rectangles de périmètre 20, c'est le carré 5 × 5 qui « remplit » le plus de surface, avec A = 25.</div>
+  <div class="note"><b>Avec un autre périmètre, le carré gagne encore.</b> Si P = 2(<span class="c1">L</span> + <span class="c4">ℓ</span>), le même calcul donne <span class="c3">A</span> = (P/4)<sup>2</sup> − (<span class="c4">ℓ</span> − P/4)<sup>2</sup>, maximale quand <span class="c4">ℓ</span> = P/4 : le rectangle est encore un carré. Exemple : avec P = 24, le carré 6 × 6 a une aire de 36, contre 35 pour 5 × 7 et 32 pour 4 × 8.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Cette question — quelle figure enferme la plus grande surface avec un périmètre donné ? — s'appelle le <b>problème isopérimétrique</b>. Les Grecs de l'Antiquité l'étudient déjà : au II<sup>e</sup> siècle av. J.-C., Zenodorus montre que, parmi les polygones réguliers de même périmètre, celui qui a le plus de côtés a la plus grande aire, et que le cercle l'emporte sur tous (son traité est perdu ; on le connaît par Théon d'Alexandrie). Virgile raconte dans l'<i>Énéide</i> une histoire légendaire : la reine Didon aurait obtenu autant de terre qu'une peau de bœuf pouvait enclore, et l'aurait découpée en lanières pour tracer le long de la mer un demi-cercle, la forme qui enferme le plus de surface avec un rivage droit. Mythe ou réalité, l'idée est juste : pour un « tour » fixé, la forme la plus ronde est la plus « généreuse ».</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="aire-parallelogramme.html">Aire du parallélogramme</a></li>
+    <li><a href="agrandissement.html">Agrandissement : aires et volumes</a></li>
+    <li><a href="angles-polygone.html">Somme des angles d'un polygone</a></li>
+    <li><a href="symetrie-axiale.html">Symétrie axiale</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/perimetre-aire.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

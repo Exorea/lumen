@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Coupe franche et hors-champ</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+ART.run({T:'Coupe franche et hors-champ',L:'Cadrage',base:{w:700,h:450,x:500,y:250,gh:0},
+ pics:{to:['manet-dead-toreador'],ba:['manet-masked-ball',(c,g,P,R)=>{ART.ring(c,g,P(.635,.07),R.w*.06,R.h*.09,c.col.c1);ART.ring(c,g,P(.03,.56),R.w*.1,R.h*.38,c.col.c1);}]},
+ S:[
+  ['Le sujet tient dans le cadre.','règle',{}],
+  ['Le cadre coupe : on imagine la suite.',0,{w:330,h:300,x:430,y:190,gh:1},5000],
+  ['Manet : le corps entier.','exemple',{sc:0,to:1},5200],
+  ['Manet : jambes et corps coupés.','contre-exemple',{to:0,ba:1,bao:1},5600],
+  ['Recadre.',0,{ba:0,sc:1,gh:1,fr:1,handles:1}]],
+ hint:'✋ glisse le cadre',
+ setup(c,m){ const draw=(g,o)=>{const e=(t,a)=>c.el(g,t,a); g.setAttribute('opacity',o); e('path',{d:'M470 450L480 330L440 320L430 220Q500 180 570 220L560 320L520 330L530 450L470 450Z',fill:c.col.c1});e('circle',{cx:500,cy:140,r:52,fill:'#f0c9a8'});e('path',{d:'M570 230L680 150L692 168L585 270Z',fill:c.col.c1});e('path',{d:'M430 230L330 320L345 336L440 275Z',fill:c.col.c1});e('circle',{cx:700,cy:140,r:22,fill:c.col.c3});};
+  m.gh=c.el(m.sc,'g',{}); draw(m.gh,.22); m.cl=c.el(c.el(m.defs,'clipPath',{id:'co'}),'rect',{}); const g=c.el(m.sc,'g',{'clip-path':'url(#co)'}); c.el(g,'rect',{width:1000,height:540,fill:'#22365c'}); draw(c.el(g,'g',{}),1); m.f=c.el(m.sc,'rect',{fill:'#fff','fill-opacity':.01,stroke:'#fff','stroke-width':4}); m.p={x:560,y:230}; let o={x:0,y:0}; c.drag(m.f,q=>{if(c.state.fr>.5)m.p={x:c.clamp(q.x-o.x,220,780),y:c.clamp(q.y-o.y,180,370)};},q=>{o={x:q.x-m.p.x,y:q.y-m.p.y};}); },
+ reset(m){m.p={x:560,y:230};},
+ render(c,s,t,m){ const w=c.lerp(s.w,340,s.fr),h=c.lerp(s.h,300,s.fr),x=c.lerp(s.x,m.p.x,s.fr),y=c.lerp(s.y,m.p.y,s.fr),a={x:x-w/2,y:y-h/2,width:w,height:h}; c.set(m.cl,a);c.set(m.f,a); m.gh.setAttribute('opacity',.35*s.gh); }});
+</script></body></html>

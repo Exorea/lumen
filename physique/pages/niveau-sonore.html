@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Niveau sonore en dB</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Niveau sonore en dB (2nde). N sources identiques : I₁ = 1,0×10⁻⁵ W·m⁻², L₁ = 70 dB.
+   L'intensité totale s'ajoute (I = N·I₁) mais on n'additionne pas les dB :
+   L = 70 + 10·log₁₀(N) dB, soit +3 dB pour N = 2 et +10 dB pour N = 10.
+   Niveau 2nde : on n'affiche pas le log, seulement la règle « I × 10 ⇒ L + 10 dB ».
+   Seuil de danger : 85 dB. */
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sci=x=>{ if(!(x>0)) return '0'; let e=Math.floor(Math.log10(x)), m=x/Math.pow(10,e);
+  if(VM.fmt(m,1)==='10,0'){ e++; m/=10; }
+  return VM.fmt(m,1)+'×10'+String(e).split('').map(ch=>SUP[ch]||ch).join(''); };
+const fmtInt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+const I1=1e-5, L1=70;
+const Lof=N=>L1+10*Math.log10(Math.max(N,1));   // niveau total (dB)
+const XofL=L=>60+(L-40)/80*560;                  // barre horizontale, 40→120 dB
+const YofL=L=>400-(L-40)/80*270;                 // jauge verticale, 40→120 dB
+
+VM.run({
+  title:'Niveau sonore en dB', level:'2nde',
+  base:{n:1, lab:0, formula:0, alarm:0, handles:0},
+  hint:'✋ glisse le curseur N',
+  formula:'<span style="color:var(--c2)">I × 10</span>'
+         +'<span class="eq">⇒</span>'
+         +'<span style="color:var(--c3)">L + 10\u00A0dB</span>'
+         +'<span class="eq">·</span>'
+         +'<span style="color:var(--c2)">I = <span id="fI">1,0×10⁻⁵\u00A0W·m⁻²</span></span>'
+         +'<span class="eq">·</span>'
+         +'<span style="color:var(--c3)">L = <span id="fL">70,0\u00A0dB</span></span>',
+  steps:[
+    {caption:'Une source : L = 70\u00A0dB.', state:{n:1, lab:1}, dur:4200},
+    {caption:'Deux sources : +3\u00A0dB seulement.', state:{n:2}, tween:1600, dur:4400},
+    {caption:'I × 10 : L gagne 10\u00A0dB.', state:{n:10, formula:1}, tween:2200, dur:4600},
+    {caption:'Cent sources : L = 90\u00A0dB.', state:{n:100}, tween:2600, dur:4600},
+    {caption:'Au-delà du seuil : danger !', state:{alarm:1}, dur:4200},
+    {caption:'À toi : glisse le curseur N.', state:{n:316, alarm:0, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    // ---------- zone gauche : sources, valeurs, barre de niveau ----------
+    const L=c.layer('left');
+    txt(L,60,66,'chaque source :',c.col.muted,17,'start');
+    txt(L,192,66,'I₁ = 1,0×10⁻⁵\u00A0W·m⁻²',c.col.c2,17,'start');
+    txt(L,358,66,'· L₁ = 70\u00A0dB',c.col.c3,17,'start');
+    this.disks=[];
+    for(let k=0;k<100;k++){ const col=k%10, row=(k/10)|0;
+      this.disks.push(c.el(L,'circle',{cx:90+col*30, cy:120+row*30, r:0, fill:c.col.c4, stroke:c.col.bg,'stroke-width':2, opacity:0})); }
+    this.capMsg=txt(L,60,430,'100 points affichés',c.col.muted,16,'start');
+    txt(L,60,518,'schéma, pas à l’échelle',c.col.muted,16,'start');
+    // barre horizontale ∝ L
+    c.el(L,'line',{x1:60,y1:457,x2:620,y2:457,stroke:c.col.line,'stroke-width':30,'stroke-linecap':'round'});
+    this.bar=c.el(L,'line',{x1:60,y1:457,x2:60,y2:457,stroke:c.col.c3,'stroke-width':26,'stroke-linecap':'round'});
+    [40,70,85,100,120].forEach(v=>{ const x=XofL(v);
+      c.el(L,'line',{x1:x,y1:472,x2:x,y2:480,stroke:v===85?c.col.acc:c.col.line,'stroke-width':2});
+      if(v!==85) txt(L,x,496,String(v),c.col.muted,16); });
+    txt(L,620,432,'niveau L (dB)',c.col.muted,16,'end');
+    // bloc de valeurs
+    const R=c.layer('readout');
+    this.readout=c.el(R,'g',{opacity:0});
+    txt(this.readout,410,150,'nombre de sources N',c.col.muted,17,'start');
+    this.vN=txt(this.readout,410,212,'1',c.col.c4,54,'start',700);
+    txt(this.readout,410,256,'intensité I = N × I₁',c.col.muted,17,'start');
+    this.vI=txt(this.readout,410,290,'',c.col.c2,24,'start',700);
+    txt(this.readout,410,334,'niveau sonore L',c.col.muted,17,'start');
+    this.vL=txt(this.readout,410,372,'',c.col.c3,30,'start',700);
+    this.vD=txt(this.readout,410,404,'',c.col.c1,20,'start',700);
+    // ---------- panneau droit : jauge verticale, seuil, curseur ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:60,width:280,height:440,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,92,'niveau sonore L',c.col.muted,16);
+    txt(P,948,118,'seuil de danger : 85\u00A0dB',c.col.acc,16,'end');
+    this.danger=c.el(P,'rect',{x:726,y:132,width:220,height:114,fill:c.col.acc,opacity:.07});
+    c.el(P,'line',{x1:724,y1:130,x2:724,y2:400,stroke:c.col.line,'stroke-width':3});
+    [40,70,85,100,120].forEach(v=>{ const y=YofL(v);
+      c.el(P,'line',{x1:724,y1:y,x2:736,y2:y,stroke:v===85?c.col.acc:c.col.line,'stroke-width':2});
+      if(v!==85) txt(P,744,y+5,String(v),c.col.muted,16,'start'); });
+    this.thr=c.el(P,'line',{x1:724,y1:248,x2:948,y2:248,stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'9 7'});
+    this.markLine=c.el(P,'line',{x1:732,y1:300,x2:772,y2:300,stroke:c.col.c3,'stroke-width':3});
+    this.mark=c.el(P,'circle',{cx:724,cy:300,r:8,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5});
+    this.labL=txt(P,782,307,'',c.col.c3,22,'start',700);
+    // curseur N (échelle log, 1 → 10 000)
+    this.sld=c.el(P,'g',{opacity:0});
+    txt(this.sld,700,428,'sources N',c.col.muted,16,'start');
+    this.vNrow=txt(this.sld,948,428,'',c.col.c4,20,'end',700);
+    c.el(this.sld,'line',{x1:700,y1:452,x2:940,y2:452,stroke:c.col.line,'stroke-width':10,'stroke-linecap':'round'});
+    this.trk=c.el(this.sld,'line',{x1:700,y1:452,x2:700,y2:452,stroke:c.col.c4,'stroke-width':10,'stroke-linecap':'round'});
+    this.grip=c.el(this.sld,'circle',{cx:700,cy:452,r:12,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    txt(this.sld,700,480,'1',c.col.muted,16,'start');
+    txt(this.sld,940,480,'10\u00A0000',c.col.muted,16,'end');
+    txt(this.sld,800,480,'échelle non linéaire',c.col.muted,16);
+    this.gripZone=c.el(this.sld,'rect',{x:688,y:424,width:264,height:60,fill:'transparent'});
+    c.drag(this.gripZone,p=>{ c.stop('n'); const u=c.clamp((p.x-700)/240,0,1); c.state.n=Math.pow(10,4*u); });
+    this.fI=c.formula.querySelector('#fI');
+    this.fL=c.formula.querySelector('#fL');
+  },
+  render(c,s,t){
+    const N=Math.max(s.n,1), L=Lof(N), I=N*I1, dL=L-L1;
+    // disques : apparition progressive, plafonnée à 100 dessins
+    const nd=Math.min(N,100);
+    for(let k=0;k<100;k++){ const o=c.clamp(nd-k,0,1);
+      c.set(this.disks[k],{opacity:o.toFixed(2), r:(12*o).toFixed(2)}); }
+    c.set(this.capMsg,{opacity:c.smooth(100,140,N).toFixed(2)});
+    // barre ∝ L
+    c.line(this.bar,{x:60,y:457},{x:c.clamp(XofL(L),60,620),y:457});
+    // jauge verticale + marqueur
+    const yL=c.clamp(YofL(L),130,400);
+    c.set(this.mark,{cx:724,cy:yL});
+    c.line(this.markLine,{x:732,y:yL},{x:772,y:yL});
+    let ty=yL+7; if(yL>234&&yL<260) ty=(yL<248)?226:266;   // jamais de texte sur la ligne de seuil
+    c.set(this.labL,{x:782,y:ty});
+    this.labL.textContent='L = '+VM.fmt(L,1)+'\u00A0dB';
+    // bloc de valeurs (gauche)
+    this.vN.textContent=fmtInt(Math.round(N));
+    this.vI.textContent=sci(I)+'\u00A0W·m⁻²';
+    this.vL.textContent='L = '+VM.fmt(L,1)+'\u00A0dB';
+    this.vD.textContent='+ '+VM.fmt(dL,1)+'\u00A0dB';
+    c.set(this.vD,{opacity:c.smooth(.2,.6,dL)});
+    c.set(this.readout,{opacity:s.lab});
+    // seuil de danger : pulsation à l’étape « danger »
+    const pu=.5+.5*Math.sin(t*5);
+    c.set(this.danger,{opacity:.07+s.alarm*.18*pu});
+    c.set(this.thr,{'stroke-width':3+s.alarm*2*pu});
+    // curseur N (échelle log)
+    const gx=700+Math.log10(N)/4*240;
+    c.line(this.trk,{x:700,y:452},{x:gx,y:452});
+    c.set(this.grip,{cx:gx});
+    c.set(this.sld,{opacity:s.handles});
+    this.gripZone.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.vNrow.textContent='N = '+fmtInt(Math.round(N));
+    // formule en direct
+    if(this.fI) this.fI.textContent=sci(I)+'\u00A0W·m⁻²';
+    if(this.fL) this.fL.textContent=VM.fmt(L,1)+'\u00A0dB';
+  },
+});
+</script></body></html>

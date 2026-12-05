@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Shadow mapping</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Shadow mapping (Level 5) — 2D cross-section, two passes. Screen units: 1 unit = 200 px,
+   y down. Floor segment y = FY (460 px) from x 60 to 620 px, box occluder (c4) standing on it,
+   floating sphere (c2), point light (c3 sun) on an arc at the top-left, camera (eye) at the
+   right.
+   Pass 1: from the light, a fan of 24 rays (one per shadow-map cell, uniform in angle over the
+   union of the object cones); each ray stops at the FIRST surface hit and its distance d from
+   the light is stored in the cell, ROUNDED TO 0.05 (depth quantisation) — the shadow map, a 1D
+   depth strip on the right panel (light = near, dark = far).
+   Pass 2: from the camera, rays scan the visible floor points; for a point P, its angle from
+   the light selects a shadow-map cell, and P is shadowed  <=>  d_P > d_map + bias. With bias = 0
+   the 0.05 quantisation makes about half of the lit points read as shadowed (shadow acne
+   speckle on the floor); bias 0.05 removes it. Last step: drag the light along its arc and the
+   bias slider; everything recomputes live. */
+const S=200, RED='#ff7070';
+const FX0=0.3, FX1=3.1, FY=2.3;                       // floor: x 60..620 px, y 460 px
+const BX0=1.4, BX1=1.75, BY0=1.65, BY1=2.3;           // box (occluder): x 280..350, y 330..460
+const SC={x:0.75,y:1.15}, SR=0.16;                    // sphere: (150,230) px, r 32 px
+const AC={x:1.7,y:3.1}, AR=2.5, AMIN=-2.15, AMAX=-1.25; // light arc (top-left)
+const EYE={x:3.05,y:0.55};                            // camera: (610,110) px
+const P={x:1.95,y:2.3};                               // selected visible floor point: (390,460)
+const N1=24, N2=80;                                   // shadow-map cells / camera scan points
+const CW=280/N1;                                      // strip cell width ~11.7 px (strip x 680..960)
+const Q=0.05;                                         // depth quantisation step of the map
+const px=p=>({x:p.x*S, y:p.y*S});
+const lightOf=a=>({x:AC.x+AR*Math.cos(a), y:AC.y+AR*Math.sin(a)});
+const qz=d=>Math.round(d/Q)*Q;                       // depth stored in the map (rounded to 0.05)
+
+/* nearest hit of ray o + t*d (t>0, t<maxT) with floor segment, box, sphere */
+function rayHit(o,d,maxT){
+  let best=null;
+  if(Math.abs(d.y)>1e-12){
+    const t=(FY-o.y)/d.y;
+    if(t>1e-9 && t<maxT){
+      const x=o.x+t*d.x;
+      if(x>=FX0-1e-9 && x<=FX1+1e-9) best={t:t,kind:'floor'};
+    }
+  }
+  let t0=1e-9, t1=maxT, ok=true;
+  const slabs=[[o.x,d.x,BX0,BX1],[o.y,d.y,BY0,BY1]];
+  for(let k=0;k<2;k++){
+    const oi=slabs[k][0], di=slabs[k][1], lo=slabs[k][2], hi=slabs[k][3];
+    if(Math.abs(di)<1e-12){ if(oi<lo-1e-9||oi>hi+1e-9){ ok=false; break; } }
+    else{
+      let a=(lo-oi)/di, b=(hi-oi)/di;
+      if(a>b){ const z=a; a=b; b=z; }
+      if(a>t0) t0=a; if(b<t1) t1=b;
+    }
+  }
+  if(ok && t0<t1 && t0<maxT && t0>1e-9){ if(!best||t0<best.t) best={t:t0,kind:'box'}; }
+  const ox=o.x-SC.x, oy=o.y-SC.y;
+  const b=2*(d.x*ox+d.y*oy), c=ox*ox+oy*oy-SR*SR, disc=b*b-4*c;
+  if(disc>=0){
+    const sq=Math.sqrt(disc);
+    let t=(-b-sq)/2; if(t<1e-9) t=(-b+sq)/2;
+    if(t>1e-9 && t<maxT && (!best||t<best.t)) best={t:t,kind:'sphere'};
+  }
+  return best;
+}
+/* distance to the first surface along the ray from o at angle a (Infinity if none) */
+function firstDist(o,a){
+  const h=rayHit(o,{x:Math.cos(a),y:Math.sin(a)},20);
+  return h?h.t:Infinity;
+}
+const cone=(L,p)=>Math.atan2(p.y-L.y, p.x-L.x);
+/* pass 1 fan: N1 rays uniform in angle over the union of the cones of floor, box, sphere */
+function fan(L){
+  const angs=[cone(L,{x:FX0,y:FY}), cone(L,{x:FX1,y:FY})];
+  const corners=[[BX0,BY0],[BX1,BY0],[BX0,BY1],[BX1,BY1]];
+  for(let k=0;k<4;k++) angs.push(cone(L,{x:corners[k][0],y:corners[k][1]}));
+  const dist=Math.hypot(SC.x-L.x,SC.y-L.y);
+  const base=cone(L,SC), half=Math.asin(Math.min(1,SR/Math.max(dist,1e-9)));
+  angs.push(base-half, base+half);
+  const a0=Math.min.apply(null,angs), a1=Math.max.apply(null,angs);
+  const da=Math.max((a1-a0)/N1,1e-6);
+  const rays=[];
+  for(let i=0;i<N1;i++){
+    const a=a0+(i+0.5)*da, d={x:Math.cos(a), y:Math.sin(a)};
+    const h=rayHit(L,d,20);
+    rays.push({a:a, d:d, t:h?h.t:Infinity, kind:h?h.kind:null});
+  }
+  return {a0:a0, da:da, rays:rays};
+}
+const cellOf=(a,f)=>Math.max(0,Math.min(N1-1,Math.floor((a-f.a0)/f.da)));
+
+let E={};
+
+VM.run({
+  title:'Shadow mapping',
+  level:'Level 5',
+  hint:'✋ drag the light or the bias',
+  formula:`<span style="color:var(--muted);font-style:italic">in shadow</span><span class="eq"> ⇔ </span><span style="color:var(--accent);font-style:italic">d<sub>P</sub></span><span class="eq"> &gt; </span><span style="color:var(--c3);font-style:italic">d<sub>map</sub></span><span class="eq"> + </span><span style="color:var(--c1);font-style:italic">bias</span><span class="mono" style="font-size:.55em;color:var(--muted);margin-left:18px">d<sub>P</sub>=<span id="dpv" style="color:var(--accent)">–</span> · d<sub>map</sub>=<span id="dmv" style="color:var(--c3)">–</span> · bias=<span id="bv" style="color:var(--c1)">–</span> → <span id="res" style="color:var(--good)">–</span></span>`,
+  base:{scene:0, map:0, pass1:0, pass2:0, point:0, bias:0.05, biasCtl:0, formula:0, handles:0, lightAng:-1.85},
+  steps:[
+    {caption:'Floor, box, sphere, light, camera.',   state:{scene:1}},
+    {caption:'Pass 1: the light renders depth.',     state:{map:1}},
+    {caption:'Each ray stops at the first hit.',      state:{pass1:1}, tween:7200, dur:9400},
+    {caption:'Pass 2: test the visible points.',      state:{pass2:1}, tween:7200, dur:9400},
+    {caption:'Point P reads its cell.',               state:{point:1, formula:1}, dur:6200},
+    {caption:'Bias zero: shadow acne appears.',       state:{bias:0, biasCtl:1}, tween:1600, dur:5800},
+    {caption:'A small bias removes it.',              state:{bias:0.05}, tween:1600, dur:5400},
+    {caption:'Your turn: move the light or adjust the bias.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    /* ---------- scene ---------- */
+    const Lsc=layer('scene');
+    E.floor=el(Lsc,'line',{x1:FX0*S,y1:FY*S,x2:FX1*S,y2:FY*S,stroke:col.muted,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    E.floorLab=el(Lsc,'text',{x:FX0*S+16,y:FY*S+36,fill:col.muted,'font-size':16,'font-style':'italic',opacity:0});
+    E.floorLab.textContent='floor';
+    E.box=el(Lsc,'rect',{x:BX0*S,y:BY0*S,width:(BX1-BX0)*S,height:(BY1-BY0)*S,rx:3,fill:col.c4,'fill-opacity':.8,stroke:col.c4,'stroke-width':2.5,opacity:0});
+    E.boxLab=el(Lsc,'text',{x:(BX0+BX1)/2*S,y:(BY0+BY1)/2*S+6,'text-anchor':'middle',fill:col.bg,'font-size':16,'font-weight':700,opacity:0});
+    E.boxLab.textContent='box';
+    E.sph=el(Lsc,'circle',{cx:SC.x*S,cy:SC.y*S,r:SR*S,fill:col.c2,'fill-opacity':.85,stroke:col.c2,'stroke-width':2.5,opacity:0});
+    E.sphLab=el(Lsc,'text',{x:SC.x*S,y:SC.y*S+5,'text-anchor':'middle',fill:col.bg,'font-size':15,'font-weight':700,opacity:0});
+    E.sphLab.textContent='sphere';
+    E.lightG=el(Lsc,'g',{opacity:0});
+    el(E.lightG,'circle',{r:12,fill:col.c3});
+    for(let k=0;k<8;k++){
+      const a=k*Math.PI/4;
+      el(E.lightG,'line',{x1:Math.cos(a)*16,y1:Math.sin(a)*16,x2:Math.cos(a)*24,y2:Math.sin(a)*24,
+        stroke:col.c3,'stroke-width':2.5,'stroke-linecap':'round'});
+    }
+    E.lightLab=el(Lsc,'text',{fill:col.c3,'font-size':17,'font-style':'italic','text-anchor':'middle',opacity:0});
+    E.lightLab.textContent='light';
+    E.camG=el(Lsc,'g',{opacity:0});
+    el(E.camG,'ellipse',{rx:16,ry:10,fill:col.panel,stroke:col.ink,'stroke-width':2});
+    el(E.camG,'circle',{r:4.5,fill:col.ink});
+    E.camLab=el(Lsc,'text',{fill:col.ink,'font-size':16,'font-style':'italic','text-anchor':'middle',opacity:0});
+    E.camLab.textContent='camera';
+    /* ---------- pass 1 rays from the light ---------- */
+    const Lr1=layer('rays1');
+    E.r1=[]; E.d1=[];
+    for(let i=0;i<N1;i++){
+      E.r1.push(el(Lr1,'line',{stroke:col.c3,'stroke-width':2,opacity:0}));
+      E.d1.push(el(Lr1,'circle',{r:4,fill:col.c3,opacity:0}));
+    }
+    /* ---------- pass 2 rays from the camera + floor ticks ---------- */
+    const Lr2=layer('rays2');
+    E.r2=[]; E.d2=[];
+    for(let j=0;j<N2;j++){
+      E.r2.push(el(Lr2,'line',{stroke:col.ink,'stroke-width':1.5,opacity:0}));
+      E.d2.push(el(Lr2,'circle',{r:3,fill:col.ink,opacity:0}));
+    }
+    const Ltk=layer('ticks');
+    E.tk=[];
+    for(let j=0;j<N2;j++) E.tk.push(el(Ltk,'line',{stroke:col.good,'stroke-width':8,'stroke-linecap':'round',opacity:0}));
+    /* ---------- acne arrow (below the floor, points at the speckled lit run) ---------- */
+    const Lac=layer('acne');
+    E.acneG=el(Lac,'g',{opacity:0});
+    E.acneT=el(E.acneG,'text',{fill:RED,'font-size':16,'font-weight':700,'font-style':'italic','text-anchor':'middle'});
+    E.acneT.textContent='acne';
+    E.acneL=el(E.acneG,'path',{stroke:RED,'stroke-width':2.5,'stroke-linecap':'round',fill:'none'});
+    /* ---------- point P ---------- */
+    const Lpt=layer('point');
+    E.pG=el(Lpt,'g',{opacity:0});
+    E.eyeRay=el(E.pG,'line',{stroke:col.ink,'stroke-width':2,opacity:0});
+    E.pLine=el(E.pG,'line',{stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'7 6'});
+    E.pDot=el(E.pG,'circle',{r:7,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    E.pLab=el(E.pG,'text',{fill:col.acc,'font-size':19,'font-weight':700,'font-style':'italic','text-anchor':'middle'});
+    E.pLab.textContent='P';
+    E.pOk=el(E.pG,'path',{d:'M-9,1 L-2,8 L10,-8',fill:'none',stroke:col.good,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.pNo=el(E.pG,'path',{d:'M-8,-8 L8,8 M-8,8 L8,-8',stroke:RED,'stroke-width':4.5,'stroke-linecap':'round'});
+    /* ---------- right panel: shadow map strip + readouts + slider ---------- */
+    const Lpn=layer('panel');
+    E.pg=el(Lpn,'g',{opacity:0});
+    el(E.pg,'rect',{x:674,y:56,width:290,height:448,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.pTitle=el(E.pg,'text',{x:819,y:82,'text-anchor':'middle',fill:col.c3,'font-size':18,'font-weight':700});
+    E.pTitle.textContent='shadow map';
+    E.pSub=el(E.pg,'text',{x:819,y:104,'text-anchor':'middle',fill:col.muted,'font-size':15});
+    E.pSub.textContent='pass 1 · 24 rays from the light';
+    /* strip: 24 cells, x 680..960, y 120..160, coloured by depth only (light = near, dark = far) */
+    E.cells=[];
+    for(let i=0;i<N1;i++){
+      E.cells.push(el(E.pg,'rect',{x:680+i*CW+0.75,y:120,width:CW-1.5,height:40,rx:2,fill:col.panel,stroke:col.line,'stroke-width':1}));
+    }
+    E.pMark=el(E.pg,'path',{d:'M-7,174 L7,174 L0,162',fill:col.acc,opacity:0});
+    E.ro1=el(E.pg,'text',{x:688,y:198,fill:col.ink,'font-size':16});
+    E.ro2=el(E.pg,'text',{x:688,y:222,fill:col.muted,'font-size':15});
+    el(E.pg,'line',{x1:688,y1:238,x2:952,y2:238,stroke:col.line,'stroke-width':1});
+    /* pass-2 readout block for P */
+    E.pb=el(Lpn,'g',{opacity:0});
+    E.pHead=el(E.pb,'text',{x:688,y:264,fill:col.ink,'font-size':16,'font-weight':700});
+    E.pHead.textContent='pass 2 · point P';
+    E.tDP=el(E.pb,'text',{x:688,y:288,fill:col.acc,'font-size':16,'font-style':'italic'});
+    E.tDM=el(E.pb,'text',{x:688,y:312,fill:col.c3,'font-size':16,'font-style':'italic'});
+    E.tB=el(E.pb,'text',{x:688,y:336,fill:col.c1,'font-size':16,'font-style':'italic'});
+    E.tCmp=el(E.pb,'text',{x:688,y:362,fill:col.ink,'font-size':15,'class':'mono'});
+    E.tRes=el(E.pb,'text',{x:688,y:392,'font-size':18,'font-weight':700});
+    el(E.pg,'line',{x1:688,y1:410,x2:952,y2:410,stroke:col.line,'stroke-width':1});
+    /* bias slider (appears at the acne step, draggable on the last step) */
+    E.slG=el(Lpn,'g',{opacity:0});
+    E.slLab=el(E.slG,'text',{x:688,y:438,fill:col.c1,'font-size':16,'font-weight':600});
+    E.slLab.textContent='bias';
+    el(E.slG,'rect',{x:688,y:448,width:264,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    E.slV=el(E.slG,'text',{x:952,y:438,'text-anchor':'end',fill:col.c1,'font-size':15,'class':'mono'});
+    E.slH=el(E.slG,'circle',{r:9,fill:col.c1,stroke:col.ink,'stroke-width':2,cy:452});
+    E.note=el(E.pg,'text',{x:688,y:486,fill:col.muted,'font-size':15,'font-style':'italic',opacity:0});
+    E.note.textContent='drag the light or the bias';
+    /* ---------- handles ---------- */
+    const Lhd=layer('handles');
+    let ad='';
+    for(let k=0;k<=40;k++){
+      const a=AMIN+(AMAX-AMIN)*k/40, p=px(lightOf(a));
+      ad+=(k?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1);
+    }
+    E.arc=el(Lhd,'path',{d:ad,fill:'none',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'4 6',opacity:0});
+    E.lHalo=el(Lhd,'circle',{r:22,fill:col.c3,stroke:col.c3,'stroke-width':2,opacity:0});
+    E.slHalo=el(Lhd,'circle',{r:16,fill:col.c1,stroke:col.c1,'stroke-width':2,opacity:0});
+    c.drag(E.lHalo,p=>{
+      const a=Math.atan2(p.y-AC.y*S, p.x-AC.x*S);
+      c.state.lightAng=c.clamp(a,AMIN,AMAX);
+      c.stop('lightAng');
+    });
+    c.drag(E.slHalo,p=>{
+      c.state.bias=Math.round(c.clamp((p.x-688)/264,0,1)*200)/1000;   // 0..0.2, 3 decimals
+      c.stop('bias');
+    });
+  },
+  render(c,s,t){
+    const {set,col,clamp,line}=c;
+    const L=lightOf(s.lightAng), Lp=px(L), Ep=px(EYE), Pp=px(P);
+    const f=fan(L);
+    const raw=[], stored=[];
+    let dMin=Infinity, dMax=-Infinity;
+    for(let i=0;i<N1;i++){
+      raw.push(f.rays[i].t);
+      stored.push(isFinite(f.rays[i].t)?qz(f.rays[i].t):99);
+      if(isFinite(f.rays[i].t)){ if(f.rays[i].t<dMin)dMin=f.rays[i].t; if(f.rays[i].t>dMax)dMax=f.rays[i].t; }
+    }
+    if(!isFinite(dMin)){ dMin=0; dMax=1; }
+    const dR=(dMax-dMin)>1e-9?(dMax-dMin):1;
+    const k1=s.pass1*N1, k2=s.pass2*N2;
+    /* P in the light's view */
+    const dP=Math.hypot(P.x-L.x,P.y-L.y);
+    const aP=Math.atan2(P.y-L.y,P.x-L.x);
+    const pci=cellOf(aP,f);
+    const dmapRaw=firstDist(L,aP);
+    const dmap=isFinite(dmapRaw)?qz(dmapRaw):99;
+    const psh=dP>dmap+s.bias;
+    /* ---------- scene ---------- */
+    set(E.floor,{opacity:s.scene});
+    set(E.floorLab,{opacity:s.scene});
+    set(E.box,{opacity:s.scene}); set(E.boxLab,{opacity:s.scene});
+    set(E.sph,{opacity:s.scene}); set(E.sphLab,{opacity:s.scene});
+    set(E.lightG,{opacity:s.scene,transform:'translate('+Lp.x.toFixed(1)+','+Lp.y.toFixed(1)+')'});
+    set(E.lightLab,{x:Lp.x,y:Lp.y-40,opacity:s.scene});
+    set(E.camG,{opacity:s.scene,transform:'translate('+Ep.x+','+Ep.y+')'});
+    set(E.camLab,{x:Ep.x,y:Ep.y+36,opacity:s.scene});
+    /* ---------- pass 1 : fan of rays from the light, progress k1 ---------- */
+    const rOp=0.8*(1-0.45*clamp(s.pass2,0,1));
+    const cur1=(k1>0&&k1<N1)?Math.floor(k1):-1;
+    for(let i=0;i<N1;i++){
+      const r=f.rays[i], prog=clamp(k1-i,0,1);
+      if(prog<=0){ set(E.r1[i],{opacity:0}); set(E.d1[i],{opacity:0}); continue; }
+      const len=(isFinite(r.t)?r.t:6)*prog;
+      const ex=Lp.x+r.d.x*len*S, ey=Lp.y+r.d.y*len*S;
+      const cur=i===cur1;
+      line(E.r1[i],Lp,{x:ex,y:ey});
+      set(E.r1[i],{opacity:cur?0.95:rOp,stroke:cur?col.acc:col.c3,'stroke-width':cur?3:2});
+      if(isFinite(r.t)&&prog>=1) set(E.d1[i],{cx:ex,cy:ey,opacity:cur?1:rOp,fill:cur?col.acc:col.c3});
+      else set(E.d1[i],{opacity:0});
+    }
+    /* ---------- shadow map strip: cells coloured by depth, filled progressively ---------- */
+    for(let i=0;i<N1;i++){
+      const done=k1>i, cur=i===cur1, isP=s.point>0&&i===pci;
+      let fill=col.panel;
+      if(done&&isFinite(raw[i])){
+        const kk=clamp(1-(raw[i]-dMin)/dR,0,1);
+        fill=VM.shade(col.c3,0.25+0.75*kk);   // near = light, far = dark
+      }else if(done){ fill='#000000'; }
+      set(E.cells[i],{opacity:s.map>0?1:0,y:120,height:40,fill:fill,stroke:(cur||isP)?col.acc:col.line,'stroke-width':(cur||isP)?3:1});
+    }
+    set(E.pMark,{opacity:s.point,transform:'translate('+(680+pci*CW+CW/2).toFixed(1)+',0)'});
+    /* ---------- pass 2 : scan the visible floor points from the camera ---------- */
+    let nl=0, ns=0, nh=0;
+    const cur2=(k2>0&&k2<N2)?Math.floor(k2):-1;
+    const sp=(3.05-0.35)/(N2-1)*S*0.92;
+    let bestRun=0, bestX=530, run=0, runStart=0;
+    for(let j=0;j<N2;j++){
+      const xj=0.35+(3.05-0.35)*j/(N2-1), tgt={x:xj,y:FY}, tp=px(tgt);
+      const dx=xj-EYE.x, dy=FY-EYE.y, L2=Math.hypot(dx,dy)||1e-9;
+      const d={x:dx/L2,y:dy/L2};
+      const h=rayHit(EYE,d,L2);
+      const blocked=!!(h&&h.t<L2-1e-6);
+      const end=blocked?{x:EYE.x+d.x*h.t,y:EYE.y+d.y*h.t}:tgt;
+      const ep=px(end);
+      const prog=clamp(k2-j,0,1), cur=j===cur2;
+      if(prog<=0){ set(E.r2[j],{opacity:0}); set(E.d2[j],{opacity:0}); set(E.tk[j],{opacity:0}); run=0; continue; }
+      const ex=Ep.x+(ep.x-Ep.x)*prog, ey=Ep.y+(ep.y-Ep.y)*prog;
+      line(E.r2[j],Ep,{x:ex,y:ey});
+      set(E.r2[j],{opacity:cur?0.95:0.4,stroke:cur?col.acc:col.ink,'stroke-width':cur?2.5:1.5});
+      set(E.d2[j],{cx:ex,cy:ey,r:cur?5:3,opacity:cur?0.95:(blocked?0.35:0),fill:cur?col.acc:col.ink});
+      if(blocked){ nh++; run=0; set(E.tk[j],{opacity:0}); continue; }
+      /* shadow test for this visible floor point: its angle from the light selects a cell */
+      const dPj=Math.hypot(xj-L.x,FY-L.y);
+      const aPj=Math.atan2(FY-L.y,xj-L.x);
+      const rawj=firstDist(L,aPj);
+      const dmj=isFinite(rawj)?qz(rawj):99;
+      const sh=dPj>dmj+s.bias;
+      if(sh){ ns++; run=0; } else { nl++; if(run===0) runStart=xj; run++; if(run>bestRun){ bestRun=run; bestX=(runStart+xj)/2; } }
+      line(E.tk[j],{x:tp.x-sp/2,y:tp.y},{x:tp.x+sp/2,y:tp.y});
+      set(E.tk[j],{opacity:clamp((prog-0.7)/0.3,0,1),stroke:sh?RED:col.good});
+      if(cur&&prog>0.5) set(E.d2[j],{fill:sh?RED:col.good,opacity:0.95,r:5});
+    }
+    if(bestRun===0) bestX=530;
+    const acneX=bestX*S;
+    /* ---------- acne arrow under the floor, at the longest lit run ---------- */
+    const acneOp=s.pass2*clamp((0.03-s.bias)/0.03,0,1);
+    set(E.acneG,{opacity:acneOp,transform:'translate('+acneX.toFixed(1)+',0)'});
+    set(E.acneT,{x:0,y:522});
+    set(E.acneL,{d:'M0,500 L0,470 M-6,480 L0,470 L6,480'});
+    /* ---------- point P ---------- */
+    set(E.pG,{opacity:s.point});
+    line(E.eyeRay,Ep,Pp);
+    set(E.eyeRay,{opacity:s.point*0.75});
+    line(E.pLine,Lp,Pp);
+    set(E.pDot,{cx:Pp.x,cy:Pp.y});
+    set(E.pLab,{x:Pp.x,y:Pp.y-20});
+    set(E.pOk,{transform:'translate('+Pp.x+','+(Pp.y+34)+')',opacity:s.point*(psh?0:1)});
+    set(E.pNo,{transform:'translate('+Pp.x+','+(Pp.y+34)+')',opacity:s.point*(psh?1:0)});
+    /* ---------- panel ---------- */
+    set(E.pg,{opacity:s.map});
+    let r1='', r2t='';
+    if(s.point>0){
+      r1='cell '+(pci+1)+'/'+N1+' · d_map = '+dmap.toFixed(2);
+    }else if(k1>0&&k1<N1){
+      const i=Math.floor(k1);
+      r1='ray '+(i+1)+'/'+N1+' · d = '+(isFinite(raw[i])?raw[i].toFixed(2):'–')+' · map '+(isFinite(raw[i])?stored[i].toFixed(2):'∞');
+    }else if(k1>=N1){
+      r1=N1+' depths stored · '+dMin.toFixed(2)+'–'+dMax.toFixed(2);
+    }
+    if(k2>0&&k2<N2) r2t='scanning '+Math.min(N2,Math.floor(k2)+1)+'/'+N2+' points';
+    else if(k2>=N2) r2t='lit '+nl+' · shadow '+ns+' · hidden '+nh;
+    E.ro1.textContent=r1; E.ro2.textContent=r2t;
+    set(E.pb,{opacity:s.point});
+    E.tDP.textContent='d_P = '+dP.toFixed(2);
+    E.tDM.textContent='cell '+(pci+1)+'/'+N1+' · d_map = '+dmap.toFixed(2);
+    E.tB.textContent='bias = '+s.bias.toFixed(2);
+    E.tCmp.textContent=dP.toFixed(2)+' > '+dmap.toFixed(2)+' + '+s.bias.toFixed(2)+' ?';
+    E.tRes.textContent=psh?'shadow ✗':'lit ✓';
+    set(E.tRes,{fill:psh?RED:col.good});
+    /* ---------- bias slider ---------- */
+    set(E.slG,{opacity:s.biasCtl});
+    const hx=688+264*clamp(s.bias,0,0.2)/0.2;
+    set(E.slH,{cx:hx});
+    E.slV.textContent=s.bias.toFixed(2);
+    set(E.note,{opacity:s.handles});
+    set(E.slHalo,{cx:hx,cy:452,opacity:s.handles,'fill-opacity':(s.handles*(0.15+0.07*Math.sin(t*3))).toFixed(3)});
+    E.slHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    /* ---------- light handle + arc ---------- */
+    set(E.arc,{opacity:s.handles*0.7});
+    set(E.lHalo,{cx:Lp.x,cy:Lp.y,opacity:s.handles,'fill-opacity':(s.handles*(0.18+0.08*Math.sin(t*3))).toFixed(3)});
+    E.lHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    /* ---------- live formula values ---------- */
+    const q1=id=>document.getElementById(id);
+    const dpv=q1('dpv'); if(dpv) dpv.textContent=dP.toFixed(2);
+    const dmv=q1('dmv'); if(dmv) dmv.textContent=dmap.toFixed(2);
+    const bv=q1('bv'); if(bv) bv.textContent=s.bias.toFixed(2);
+    const res=q1('res'); if(res){ res.textContent=psh?'shadow ✗':'lit ✓'; res.style.color=psh?RED:col.good; }
+  }
+});
+</script>
+</body>
+</html>

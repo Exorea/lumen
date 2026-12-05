@@ -1,0 +1,181 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La rétropropagation</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La rétropropagation : l'erreur part de la sortie et remonte couche par couche.
+   Parts 0,60 / 0,25 / 0,15 (total 1,00) ; corrections Δw = −η × part d'erreur ;
+   erreur (n) = (1 − 3η)ⁿ à chaque passage — au-delà de η = 1/3, elle oscille puis grandit.
+   Dernière étape : le curseur η (0,01 → 0,5) recalcule corrections et courbe en direct. */
+const PARTS=[0.6,0.25,0.15];            // part d'erreur de la couche 3, 2, 1
+const LCOL=['c2','c3','c4'];            // couleur de la couche 3, 2, 1
+const SUB=['₃','₂','₁'];
+const LX=[150,340,530], LY=[150,272,394], NR=24;
+const xv=n=>728+35.5*n, yv=e=>470-56*e; // courbe : passages 0→6, erreur 0→1
+
+VM.run({
+  title:'La rétropropagation', level:'Niveau 7',
+  base:{err:0, pulse:0, parts:0, corr:0, passes:0, deep:0, formula:0, handles:0, eta:0.1},
+  hint:'✋ glisse le curseur du pas d\u2019apprentissage',
+  formula:'<span>Δw = − η × part d\u2019erreur &nbsp;(η = <b id="feta">0,10</b>)</span>',
+  steps:[
+    {caption:"L'erreur totale en sortie vaut 1,0.", state:{err:1}, dur:4600},
+    {caption:'Elle se répartit couche par couche.', state:{pulse:1, parts:1}, tween:2600, dur:5800},
+    {caption:'Tous les poids se corrigent ensemble.', tag:'règle', state:{corr:1, formula:1}, dur:5600},
+    {caption:'Nouvelle erreur : 0,70 ; 0,49 ; 0,34.', tag:'exemple', state:{passes:3}, tween:4800, dur:7000},
+    {caption:"Très profond : le signal s'affaiblit.", tag:'limite', state:{deep:1}, tween:1800, dur:6600},
+    {caption:"Glisse le pas d'apprentissage.", state:{deep:0, handles:1, eta:0.2}, tween:1500, hold:true},
+  ],
+
+  setup(c){ this.pv=[];
+    const net=c.layer('net');
+    // en-têtes de couches et parts d'erreur
+    for(let a=0;a<3;a++){
+      const h=c.el(net,'text',{x:LX[a],y:64,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col[LCOL[2-a]]});
+      h.textContent='couche '+(a+1);
+      const v=c.el(net,'text',{x:LX[a],y:106,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:c.col[LCOL[2-a]],opacity:0});
+      v.textContent=VM.fmt(PARTS[2-a],2); this.pv.push(v);
+    }
+    // connexions : trait discret de base + surbrillance colorée par couche de poids
+    this.hl=[[],[],[]];
+    for(let j=0;j<3;j++){
+      c.el(net,'circle',{cx:84,cy:LY[j],r:7,fill:c.col.muted});
+      c.el(net,'line',{x1:91,y1:LY[j],x2:126,y2:LY[j],stroke:c.col.line,'stroke-width':1.5,opacity:.5});
+      this.hl[0].push(c.el(net,'line',{x1:91,y1:LY[j],x2:126,y2:LY[j],stroke:c.col.c4,opacity:0,'stroke-linecap':'round'}));
+    }
+    for(let a=0;a<2;a++)for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      const g={x1:LX[a]+NR,y1:LY[i],x2:LX[a+1]-NR,y2:LY[j]};
+      c.el(net,'line',{...g,stroke:c.col.line,'stroke-width':1.5,opacity:.5});
+      this.hl[a+1].push(c.el(net,'line',{...g,stroke:c.col[LCOL[1-a]],opacity:0,'stroke-linecap':'round'}));
+    }
+    // neurones
+    for(let a=0;a<3;a++)for(let j=0;j<3;j++)
+      c.el(net,'circle',{cx:LX[a],cy:LY[j],r:NR,fill:c.col.panel,stroke:c.col[LCOL[2-a]],'stroke-width':2.5});
+    // badge d'erreur en sortie
+    this.badge=c.el(net,'g',{opacity:0});
+    c.el(this.badge,'circle',{cx:600,cy:272,r:36,fill:c.col.c1});
+    this.bv=c.el(this.badge,'text',{x:600,y:281,'font-size':25,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    const bl=c.el(this.badge,'text',{x:600,y:218,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    bl.textContent='erreur';
+    // pulse d'erreur qui remonte (droite → gauche)
+    this.pulse=c.el(net,'g',{opacity:0});
+    this.pg=c.el(this.pulse,'circle',{r:22,fill:c.col.c1,opacity:.22});
+    this.pc=c.el(this.pulse,'circle',{r:13,fill:c.col.c1});
+    this.tr=[0,1].map(i=>c.el(this.pulse,'circle',{r:i?7:10,fill:c.col.c1,opacity:0}));
+    // flèche « sens de la remontée »
+    this.arr=c.arrow(net,c.col.c1,4);
+    this.arrLab=c.el(net,'text',{x:355,y:436,'font-size':16,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.arrLab.textContent='sens de la remontée';
+    // réseau très profond : le signal s'affaiblit d'une couche à l'autre
+    const D=c.layer('deep');
+    this.dg=[]; this.dv=[];
+    for(let i=0;i<8;i++){
+      const x=120+66*i, o=Math.pow(0.7,7-i);
+      this.dg.push(c.el(D,'rect',{x:x-22,y:288,width:44,height:44,rx:10,fill:c.col.c1,opacity:0}));
+      const v=c.el(D,'text',{x,y:362,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+      v.textContent=VM.fmt(o,2); this.dv.push(v);
+    }
+    this.dOut=c.el(D,'text',{x:582,y:268,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.dOut.textContent='sortie';
+    this.dIn=c.el(D,'text',{x:120,y:268,'font-size':16,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.dIn.textContent='entrée';
+    this.dNote=c.el(D,'text',{x:351,y:430,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.dNote.textContent='× 0,70 par couche';
+    // panneau droit
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:668,y:48,width:292,height:452,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':1.5});
+    const t1=c.el(P,'text',{x:684,y:84,'font-size':17,'font-weight':700,fill:c.col.ink});
+    t1.textContent='Part d\u2019erreur par couche';
+    this.rows=[116,148,180].map((y,k)=>{
+      const lab=c.el(P,'text',{x:684,y,'font-size':16,'font-weight':700,fill:c.col[LCOL[k]]});
+      lab.textContent='couche '+(3-k);
+      c.el(P,'rect',{x:792,y:y-12,width:138,height:12,rx:6,fill:c.col.line,opacity:.3});
+      const bar=c.el(P,'rect',{x:792,y:y-12,width:0,height:12,rx:6,fill:c.col[LCOL[k]]});
+      const val=c.el(P,'text',{x:946,y,'font-size':16,'font-weight':700,'text-anchor':'end',fill:c.col[LCOL[k]],opacity:0});
+      val.textContent=VM.fmt(PARTS[k],2);
+      return {bar,val};
+    });
+    this.tot=c.el(P,'text',{x:946,y:206,'font-size':16,'text-anchor':'end',fill:c.col.muted,opacity:0});
+    this.tot.textContent='total 1,00';
+    const t2=c.el(P,'text',{x:684,y:236,'font-size':17,'font-weight':700,fill:c.col.ink});
+    t2.textContent='Correction des poids';
+    this.corr=[312,338,364].map((y,k)=>c.el(P,'text',{x:684,y,'font-size':18,'font-weight':700,fill:c.col[LCOL[k]],opacity:0}));
+    this.note1=c.el(P,'text',{x:684,y:264,'font-size':16,fill:c.col.muted,opacity:0});
+    this.note2=c.el(P,'text',{x:684,y:284,'font-size':16,fill:c.col.muted,opacity:0});
+    // courbe d'erreur, passage par passage
+    this.cg=c.el(P,'g',{opacity:0});
+    const t3=c.el(this.cg,'text',{x:684,y:396,'font-size':17,'font-weight':700,fill:c.col.ink});
+    t3.textContent='Erreur à chaque passage';
+    c.el(this.cg,'line',{x1:716,y1:470,x2:946,y2:470,stroke:c.col.line,'stroke-width':1.5});
+    const yl1=c.el(this.cg,'text',{x:710,y:419,'font-size':16,'text-anchor':'end',fill:c.col.muted}); yl1.textContent='1';
+    const yl0=c.el(this.cg,'text',{x:710,y:475,'font-size':16,'text-anchor':'end',fill:c.col.muted}); yl0.textContent='0';
+    for(let n=0;n<=6;n++){
+      const tk=c.el(this.cg,'text',{x:xv(n),y:486,'font-size':16,'text-anchor':'middle',fill:c.col.muted});
+      tk.textContent=n;
+    }
+    this.seg=[]; for(let i=0;i<6;i++) this.seg.push(c.el(this.cg,'line',{stroke:c.col.c1,'stroke-width':3,'stroke-linecap':'round',opacity:0}));
+    this.pts=[]; for(let i=0;i<7;i++) this.pts.push(c.el(this.cg,'circle',{r:4,fill:c.col.c1,opacity:0}));
+    this.dot=c.el(this.cg,'circle',{r:6,fill:c.col.bg,stroke:c.col.c1,'stroke-width':3,opacity:0});
+    // curseur du pas d'apprentissage
+    const S=c.layer('slider'); c.set(S,{opacity:0});
+    const sl=c.el(S,'text',{x:120,y:458,'font-size':16,fill:c.col.muted});
+    sl.textContent='pas d\u2019apprentissage η';
+    c.el(S,'line',{x1:120,y1:486,x2:560,y2:486,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.knob=c.el(S,'circle',{r:11,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.sval=c.el(S,'text',{x:576,y:492,'font-size':20,'font-weight':700,fill:c.col.c1});
+    this.warn=c.el(S,'text',{x:120,y:522,'font-size':16,'font-weight':700,fill:c.col.c1,opacity:0});
+    c.drag(this.knob,p=>{ c.state.eta=0.01+c.clamp((p.x-120)/440,0,1)*0.49; });
+  },
+
+  render(c,s,t){
+    const f=1-3*s.eta;                       // facteur par passage ; négatif si η > 1/3 : l'erreur oscille
+    const m=Math.abs(f);                     // taille du facteur (l'erreur baisse d'environ 3η × 100 % par passage)
+    const err=Math.pow(m,s.passes);
+    const AP=[c.smooth(.06,.22,s.pulse), c.smooth(.45,.62,s.pulse), c.smooth(.88,1,s.pulse)];
+    c.set(c.layer('net'),{opacity:1-0.88*s.deep});
+    // parts affichées au passage du pulse
+    this.pv.forEach((e,k)=>c.set(e,{opacity:AP[k]*s.parts}));
+    const gw=0.55+0.75*s.corr;   // les poids (traits) s'épaississent tous en même temps à la correction
+    this.hl.forEach((arr,k)=>arr.forEach(l=>c.set(l,{'stroke-width':gw*(2+7*PARTS[2-k]),opacity:.9*AP[k]*s.parts})));
+    // pulse
+    const px=600-480*s.pulse;
+    const vis=c.clamp(s.pulse*8,0,1)*(1-c.smooth(.9,1,s.pulse));
+    c.set(this.pulse,{opacity:vis});
+    c.set(this.pg,{cx:px,cy:272}); c.set(this.pc,{cx:px,cy:272});
+    const visT=vis*c.smooth(.12,.3,s.pulse);
+    this.tr.forEach((e,i)=>c.set(e,{cx:px+26+26*i,cy:272,opacity:(i?.14:.3)*visT}));
+    // flèche de remontée
+    const ao=c.clamp(s.pulse*2,0,1)*(1-s.deep)*(1-s.handles);
+    this.arr.set({x:560,y:452},{x:160,y:452},ao);
+    c.set(this.arrLab,{opacity:ao});
+    // badge d'erreur
+    c.set(this.badge,{opacity:s.err});
+    this.bv.textContent=VM.fmt(err,2);
+    // réseau profond
+    this.dg.forEach((r,i)=>{ const o=Math.pow(m,7-i); c.set(r,{opacity:s.deep*Math.max(o,.05)}); c.set(this.dv[i],{opacity:s.deep*Math.min(1,o+.3)}); this.dv[i].textContent=VM.fmt(o,2); });
+    c.set(this.dOut,{opacity:s.deep}); c.set(this.dIn,{opacity:s.deep}); c.set(this.dNote,{opacity:s.deep});
+    this.dNote.textContent='\u00d7 '+VM.fmt(m,2)+' par couche';
+    // panneau : parts
+    this.rows.forEach((r,k)=>{ c.set(r.bar,{width:138*PARTS[k]*s.parts}); c.set(r.val,{opacity:s.parts}); });
+    c.set(this.tot,{opacity:s.parts});
+    // panneau : corrections (en direct, suivent η)
+    const co=c.clamp(4*(s.corr+s.handles),0,1);
+    this.corr.forEach((e,k)=>{ c.set(e,{opacity:co}); e.textContent='Δw'+SUB[k]+' = '+VM.fmt(-s.eta*PARTS[k],3); });
+    c.set(this.note1,{opacity:co}); c.set(this.note2,{opacity:co});
+    if(s.eta>1/3+0.005){ this.note1.textContent='Exemple : l\u2019erreur oscille'; this.note2.textContent='\u00e0 chaque passage.'; }
+    else { this.note1.textContent='Exemple : l\u2019erreur baisse'; this.note2.textContent='d\u2019environ '+VM.fmt(300*Math.min(s.eta,1/3),0)+' % par passage'; }
+    // panneau : courbe d'erreur (en direct)
+    const reveal=s.passes+7*s.handles;
+    c.set(this.cg,{opacity:c.clamp(s.passes*4+s.handles*4,0,1)});
+    for(let i=0;i<6;i++)
+      c.set(this.seg[i],{x1:xv(i),y1:yv(Math.pow(m,i)),x2:xv(i+1),y2:yv(Math.pow(m,i+1)),opacity:c.smooth(i+.1,i+.9,reveal)});
+    this.pts.forEach((p,i)=>c.set(p,{cx:xv(i),cy:yv(Math.pow(m,i)),opacity:c.smooth(i-.2,i+.35,reveal)}));
+    const nd=c.clamp(s.passes,0,3);
+    c.set(this.dot,{cx:xv(nd),cy:yv(Math.pow(m,nd)),opacity:c.clamp(s.passes*3,0,1)*(1-s.handles)*(1-c.smooth(2.8,3,s.passes))});
+    // curseur η
+    c.set(c.layer('slider'),{opacity:s.handles});
+    c.set(this.knob,{cx:120+440*c.clamp((s.eta-0.01)/0.49,0,1),cy:486});
+    this.sval.textContent=VM.fmt(s.eta,2);
+    const fx=document.getElementById('feta'); if(fx) fx.textContent=VM.fmt(s.eta,2);
+  },
+});
+</script></body></html>

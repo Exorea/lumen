@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Datation au carbone 14</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Datation au carbone 14 : un paramètre maître p (0→1) fixe l'âge, t = 60 000·p ans.
+   N(t) = N₀·e^(−λt) avec N₀ = 16 noyaux de ¹⁴C, t₁/₂ = 5 730 ans, λ = ln 2 / t₁/₂. */
+const TMAX=60000, N0=16, TH=5730, LAM=Math.LN2/TH;
+const GX={l:700,r:950,lo:0,hi:60000}, GY={t:100,b:420,hi:16};   // panneau courbe N(t)
+const gx=a=>GX.l+(a-GX.lo)/(GX.hi-GX.lo)*(GX.r-GX.l);
+const gy=N=>GY.b-N/GY.hi*(GY.b-GY.t);
+const Nof=a=>N0*Math.exp(-LAM*a);
+const fmtT=a=>VM.fmt(Math.round(a),0).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+
+VM.run({
+  title:'Datation au carbone 14', level:'Tle spé',
+  base:{p:0, proj:0, formula:0, handles:0},
+  hint:'✋ glisse le point sur la courbe',
+  formula:'<span>N(t) = N₀·e<sup>−λt</sup> ; t₁/₂ = 5 730 ans</span>',
+  steps:[
+    {caption:'Seize noyaux de carbone 14.', state:{p:0}, dur:4200},
+    {caption:'À 5 730 ans : 8 noyaux.', state:{p:.0955}, tween:2600, dur:4600},
+    {caption:'À 11 460 ans : 4 noyaux.', state:{p:.191}, tween:2600, dur:4600},
+    {caption:'À 17 190 ans : 2 noyaux.', state:{p:.2865}, tween:2600, dur:4600},
+    {caption:'La décroissance est exponentielle.', state:{p:.5, formula:1}, tween:3200, dur:5400},
+    {caption:'Un quart restant : 11 460 ans.', state:{p:.191, proj:1}, tween:2600, dur:5400},
+    {caption:'À toi de jouer.', state:{p:.4, proj:0, handles:1}, tween:2600, hold:true},
+  ],
+  setup(c){
+    // ---------- figure : os et grille 4×4 de 16 noyaux ----------
+    const F=c.layer('os');
+    c.el(F,'path',{d:'M94 226 L306 226 A30 30 0 1 1 324 280 A30 30 0 1 1 306 334 L94 334 A30 30 0 1 1 76 280 A30 30 0 0 1 94 226 Z',
+      fill:c.col.panel, stroke:c.col.line, 'stroke-width':3, 'stroke-linejoin':'round'});
+    c.el(F,'text',{x:200,y:372,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='os fossile';
+    c.el(F,'text',{x:48,y:492,'font-size':16,fill:c.col.muted}).textContent='schéma, pas à l’échelle';
+    c.el(F,'text',{x:48,y:516,'font-size':16,fill:c.col.muted}).textContent='grille : espérance arrondie, pas un tirage aléatoire';
+    this.nLab=c.el(F,'text',{x:200,y:204,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    // ordre de désintégration des 16 noyaux, tiré une fois pour toutes
+    const rnd=VM.rng(2024), idx=[...Array(16).keys()];
+    for(let i=15;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=idx[i]; idx[i]=idx[j]; idx[j]=t; }
+    this.rank=idx;
+    this.pts=[];
+    for(let j=0;j<4;j++) for(let i=0;i<4;i++)
+      this.pts.push({e:c.el(F,'circle',{cx:200+(i-1.5)*28, cy:280+(j-1.5)*28, r:10, fill:c.col.c1})});
+    // ---------- constantes à droite de la figure ----------
+    const K=c.layer('const');
+    c.el(K,'circle',{cx:530,cy:190,r:24,fill:c.col.c1,opacity:.18,stroke:c.col.c1,'stroke-width':2.5});
+    c.el(K,'text',{x:530,y:197,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c1}).textContent='¹⁴C';
+    const kt=(y,s)=>c.el(K,'text',{x:530,y,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent=s;
+    kt(252,'N₀ = 16 noyaux'); kt(282,'t₁/₂ = 5 730 ans'); kt(312,'λ ≈ 1,21 × 10⁻⁴ an⁻¹');
+    // ---------- panneau : courbe N(t) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:820,y:70,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent='Noyaux de ¹⁴C restants';
+    this.ratio=c.el(P,'text',{x:820,y:94,'font-size':16,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.ratio.textContent='N/N₀ = 0,25';
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(P,'line',{...ax,x1:GX.l,y1:GY.t,x2:GX.l,y2:GY.b});
+    c.el(P,'line',{...ax,x1:GX.l,y1:GY.b,x2:GX.r,y2:GY.b});
+    c.el(P,'text',{x:706,y:92,'font-size':16,fill:c.col.muted}).textContent='N';
+    [[16,105],[8,265],[4,345],[2,385]].forEach(ny=>{
+      c.el(P,'text',{x:694,y:ny[1],'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent=ny[0];
+      if(ny[0]<16) c.el(P,'line',{x1:GX.l,y1:gy(ny[0]),x2:GX.r,y2:gy(ny[0]),stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'5 7'});
+    });
+    c.el(P,'text',{x:706,y:440,'font-size':16,fill:c.col.ink}).textContent='0';
+    c.el(P,'text',{x:825,y:440,'font-size':16,'text-anchor':'middle',fill:c.col.ink}).textContent='30 000';
+    c.el(P,'text',{x:946,y:440,'font-size':16,'text-anchor':'end',fill:c.col.ink}).textContent='60 000';
+    c.el(P,'text',{x:946,y:462,'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent='âge (ans)';
+    // courbe N(t), tracée progressivement jusqu'à l'âge courant
+    const NS=121, pts=[];
+    for(let i=0;i<NS;i++){ const a=i/(NS-1)*TMAX; pts.push({x:gx(a),y:gy(Nof(a))}); }
+    const d='M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L');
+    this.curve=c.el(P,'path',{d,fill:'none',stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.len=this.curve.getTotalLength(); this.NS=NS;
+    this.cum=[0]; for(let i=1;i<NS;i++) this.cum.push(this.cum[i-1]+c.dist(pts[i-1],pts[i]));
+    // point mobile sur la courbe
+    this.dot=c.el(P,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(P,'circle',{r:22,fill:'#000',opacity:0,'pointer-events':'all'});
+    const onMove=p=>{ c.stop('p'); c.state.p=c.clamp((p.x-GX.l)/(GX.r-GX.l),0,1); };
+    c.drag(this.dot,onMove); c.drag(this.hit,onMove);
+    // projection du quart restant (N/N₀ = 0,25 → 11 460 ans)
+    const px=gx(11460);
+    this.vproj=c.el(P,'line',{x1:px,y1:gy(4),x2:px,y2:GY.b,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'5 7',opacity:0});
+    this.projLab=c.el(P,'text',{x:px,y:462,'font-size':16,'font-weight':600,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.projLab.textContent='11 460 ans';
+    // valeurs en direct
+    this.pT=c.el(P,'text',{x:700,y:484,'font-size':17,fill:c.col.ink});
+    this.pN=c.el(P,'text',{x:946,y:484,'font-size':17,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+  },
+  render(c,s,t){
+    const age=s.p*TMAX, N=Nof(age), n=Math.round(N);
+    // noyaux visibles : round(N(t)) ; les désintégrés passent en atténué
+    this.pts.forEach((p,i)=>{ const on=this.rank[i]<n;
+      c.set(p.e,{fill:on?c.col.c1:c.col.muted, r:on?10:5, opacity:on?1:.45}); });
+    this.nLab.textContent=n+' noyau'+(n>1?'x':'')+' de ¹⁴C';
+    // tracé progressif de la courbe jusqu'à l'âge courant
+    const fi=c.clamp(age/TMAX,0,1)*(this.NS-1), k=Math.floor(fi), fr=fi-k;
+    const L=this.cum[k]+(this.cum[Math.min(k+1,this.NS-1)]-this.cum[k])*fr;
+    c.set(this.curve,{'stroke-dasharray':L.toFixed(1)+' '+this.len.toFixed(1)});
+    c.set(this.dot,{cx:gx(age),cy:gy(N)}); c.set(this.hit,{cx:gx(age),cy:gy(N)});
+    const hp=s.handles>.5?'auto':'none';
+    this.dot.style.pointerEvents=hp; this.hit.style.pointerEvents=hp;
+    // valeurs en direct
+    this.pT.textContent='t = '+fmtT(age)+' ans';
+    this.pN.textContent='N = '+n;
+    // projection du quart restant
+    c.set(this.vproj,{opacity:s.proj}); c.set(this.projLab,{opacity:s.proj}); c.set(this.ratio,{opacity:s.proj});
+  },
+});
+</script></body></html>

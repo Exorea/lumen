@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Synthèse des couleurs</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Synthèse des couleurs (1re spé).
+   Haut : synthèse additive — projecteurs R, V, B sur écran noir ; R+V=jaune, R+B=magenta,
+   V+B=cyan, R+V+B=blanc (on part du noir, la lumière s'ajoute). Bas : synthèse soustractive —
+   lampe blanche et filtres C, M, J ; cyan = blanc − rouge, etc., C+M+J=noir (on part du blanc,
+   la matière absorbe). Dernière étape : curseurs R, V, B ∈ [0 ; 255] — l'écran additif affiche
+   rgb(R,V,B) et les filtres laissent passer le complémentaire. Disques en mix-blend-mode
+   screen / multiply : les couleurs affichées sont exactement les rgb() indiqués. */
+const G={};
+const DARK='#101018', CARD='#f5f7fc';
+const rgb=(r,g,b)=>`rgb(${r},${g},${b})`;
+const PAL=[['rouge',255,0,0],['orange',255,140,0],['jaune',255,255,0],['vert',0,255,0],['cyan',0,255,255],
+           ['bleu',0,0,255],['magenta',255,0,255],['gris',128,128,128],['blanc',255,255,255],['noir',0,0,0]];
+const nameOf=(r,g,b)=>{let best='gris',bd=1e18;for(const p of PAL){const d=(p[1]-r)**2+(p[2]-g)**2+(p[3]-b)**2;if(d<bd){bd=d;best=p[0];}}return best;};
+
+VM.run({
+  title:'Synthèse des couleurs', level:'1re spé',
+  base:{iR:0, iV:0, iB:0, rouge:0, pair:0, blanc:0, sub:0, abs:0, noir:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs R, V, B',
+  formula:'<span><span style="color:var(--c1)">R</span><span class="eq"> + </span><span style="color:var(--good)">V</span><span class="eq"> + </span><span style="color:var(--c4)">B</span><span class="eq"> = </span><span>blanc</span><span class="eq"> · </span></span><span><span style="color:var(--c2)">C</span><span class="eq"> + </span><span style="color:var(--acc)">M</span><span class="eq"> + </span><span style="color:var(--c3)">J</span><span class="eq"> = </span><span style="background:#000;color:#fff;border:1px solid var(--line);border-radius:8px;padding:0 10px">noir</span><span class="eq"> · </span></span><span class="mono" id="frgb" style="color:var(--muted)">rgb(0, 0, 0)</span>',
+  steps:[
+    {caption:'Un projecteur rouge allumé.', state:{iR:255, rouge:1}, tween:1600, dur:4200},
+    {caption:'Les paires : jaune, magenta, cyan.', state:{iV:255, iB:255, pair:1, rouge:0}, tween:2200, dur:5600},
+    {caption:'R + V + B : blanc au centre.', state:{pair:0, blanc:1, formula:1}, tween:1200, dur:4600},
+    {caption:'Chaque filtre absorbe sa couleur.', state:{sub:1, abs:1}, tween:2200, dur:5600},
+    {caption:'C + M + J : noir au centre.', state:{noir:1}, tween:1200, dur:4600},
+    {caption:'À toi : règle R, V, B.', state:{iR:200, iV:130, iB:60, blanc:0, noir:0, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+
+    // ---------- deux panneaux à gauche ----------
+    const P=c.layer('panels');
+    c.el(P,'rect',{x:40,y:40,width:600,height:246,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'rect',{x:40,y:292,width:600,height:208,rx:16,fill:CARD,stroke:c.col.line,'stroke-width':2});
+    txt(P,56,66,'additif · lumières (schéma, pas à l’échelle)',c.col.muted,16,'start',700);
+    txt(P,56,322,'soustractif · filtres (schéma, pas à l’échelle)',DARK,16,'start',700);
+
+    // ---------- projecteurs R, V, B (haut) ----------
+    const PR=c.layer('proj');
+    const PRJ=[{c:'#ff0000',lc:c.col.c1,lab:'R',name:'rouge',yc:100},
+               {c:'#00ff00',lc:c.col.good,lab:'V',name:'vert',yc:162},
+               {c:'#0000ff',lc:c.col.c4,lab:'B',name:'bleu',yc:224}];
+    G.lenses=[]; G.beams=[];
+    PRJ.forEach(p=>{
+      c.el(PR,'rect',{x:48,y:p.yc-17,width:64,height:34,rx:8,fill:c.col.bg,stroke:c.col.line,'stroke-width':2.5});
+      G.lenses.push(c.el(PR,'rect',{x:112,y:p.yc-11,width:12,height:22,rx:3,fill:p.c,opacity:0.1}));
+      G.beams.push(c.el(PR,'path',{d:`M124 ${p.yc-10}L124 ${p.yc+10}L360 254L360 88Z`,fill:p.c,opacity:0,style:'mix-blend-mode:screen'}));
+      txt(PR,54,p.yc+33,p.lab,p.lc,18,'start',700);
+      txt(PR,74,p.yc+33,p.name,c.col.muted,16,'start');
+    });
+
+    // ---------- écran additif (fond noir) et trois disques ----------
+    const S=c.layer('screen');
+    c.el(S,'rect',{x:356,y:80,width:276,height:182,rx:12,fill:'#000',stroke:c.col.line,'stroke-width':2.5});
+    const CIR=[{x:494,y:147},{x:462,y:202},{x:526,y:202}];
+    G.circles=CIR.map(o=>c.el(S,'circle',{cx:o.x,cy:o.y,r:54,fill:'#000',stroke:'#000','stroke-opacity':0.35,'stroke-width':2.5,style:'mix-blend-mode:screen'}));
+    // étiquettes hors des disques, dans les zones noires de l’écran
+    G.labRouge=txt(S,368,98,'rouge',c.col.c1,16,'start',700);
+    G.gPair=c.el(S,'g',{opacity:0});
+    txt(G.gPair,360,148,'jaune',c.col.c3,16,'start',700);
+    txt(G.gPair,626,148,'magenta',c.col.acc,16,'end',700);
+    txt(G.gPair,626,254,'cyan',c.col.c2,16,'end',700);
+    G.labBlanc=txt(S,494,68,'blanc',c.col.ink,17,'middle',700);
+
+    // ---------- panneau soustractif (bas) : lampe blanche ----------
+    const B=c.layer('sub');
+    G.lampG=c.el(B,'g',{opacity:0});
+    const L=G.lampG;
+    c.el(L,'circle',{cx:100,cy:364,r:15,fill:'#fff',stroke:DARK,'stroke-width':3});
+    c.el(L,'rect',{x:92,y:382,width:16,height:10,rx:3,fill:DARK});
+    G.rays=c.el(L,'g',{stroke:'#d9b64a','stroke-width':3.5,'stroke-linecap':'round'});
+    for(let k=0;k<8;k++){const a=(15+45*k)*Math.PI/180;
+      c.el(G.rays,'line',{x1:100+21*Math.cos(a),y1:364+21*Math.sin(a),x2:100+31*Math.cos(a),y2:364+31*Math.sin(a)});}
+    txt(L,56,412,'lampe blanche',DARK,16,'start');
+    G.beamA=c.arrow(L,'#9aa6bd',7);
+    txt(L,240,408,'lumière blanche','#5a6478',16,'middle');
+
+    // ---------- mur blanc et filtres C, M, J (multiply) ----------
+    G.subG=c.el(B,'g',{opacity:0});
+    c.el(G.subG,'rect',{x:340,y:336,width:296,height:158,rx:12,fill:'#fff',stroke:c.col.line,'stroke-width':2.5});
+    const FC=[{x:497,y:402},{x:472,y:445},{x:522,y:445}];
+    G.dashes=FC.map(o=>c.el(G.subG,'circle',{cx:o.x,cy:o.y,r:42,fill:'none',stroke:'#9aa6bd','stroke-width':2.5,'stroke-dasharray':'5 7',opacity:0.8}));
+    G.filts=FC.map(o=>c.el(G.subG,'circle',{cx:o.x,cy:o.y,r:42,fill:'#fff','fill-opacity':0,style:'mix-blend-mode:multiply'}));
+    // noms des filtres hors des disques
+    txt(G.subG,510,322,'cyan','#0e7490',16,'middle',700);
+    txt(G.subG,344,462,'magenta','#a21caf',16,'start',700);
+    txt(G.subG,626,462,'jaune','#a16207',16,'end',700);
+    // pastille « noir » hors des disques, coin haut-gauche du mur
+    G.gNoir=c.el(G.subG,'g',{opacity:0});
+    c.el(G.gNoir,'rect',{x:344,y:340,width:44,height:22,rx:6,fill:'#000',stroke:c.col.line,'stroke-width':1.5});
+    txt(G.gNoir,366,356,'noir','#fff',16,'middle',700);
+
+    // ---------- ce que chaque filtre absorbe (hors des disques) ----------
+    G.gAbs=c.el(B,'g',{opacity:0});
+    const absLine=(y,name,fc,word,wc)=>{
+      const e=c.el(G.gAbs,'text',{x:56,y,fill:DARK,'font-size':16,'text-anchor':'start'});
+      const t1=document.createElementNS(c.NS,'tspan'); t1.setAttribute('fill',fc); t1.setAttribute('font-weight',700); t1.textContent=name+' ';
+      const t2=document.createElementNS(c.NS,'tspan'); t2.textContent='absorbe le ';
+      const t3=document.createElementNS(c.NS,'tspan'); t3.setAttribute('fill',wc); t3.setAttribute('font-weight',700); t3.textContent=word;
+      e.append(t1,t2,t3); };
+    absLine(436,'cyan','#0e7490','rouge','#c40000');
+    absLine(458,'magenta','#a21caf','vert','#008a00');
+    absLine(480,'jaune','#a16207','bleu','#0000c8');
+
+    // ---------- panneau droit : légendes, couleur obtenue, curseurs ----------
+    const R=c.layer('right');
+    c.el(R,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(R,820,68,'Couleurs produites',c.col.muted,16,'middle',700);
+    const CH=[['rouge','#ff0000','rgb(255, 0, 0)','rouge'],
+              ['jaune','#ffff00','rgb(255, 255, 0)','pair'],
+              ['magenta','#ff00ff','rgb(255, 0, 255)','pair'],
+              ['cyan','#00ffff','rgb(0, 255, 255)','pair'],
+              ['blanc','#ffffff','rgb(255, 255, 255)','blanc'],
+              ['noir','#000000','rgb(0, 0, 0)','noir']];
+    G.chips=CH.map((o,k)=>{
+      const y=96+32*k, g=c.el(R,'g',{opacity:0});
+      c.el(g,'rect',{x:700,y:y-18,width:26,height:26,rx:6,fill:o[1],stroke:o[1]==='#000000'?c.col.line:'none','stroke-width':1.5});
+      txt(g,738,y,o[0],c.col.ink,17,'start');
+      const v=txt(g,940,y,o[2],c.col.muted,16,'end'); v.setAttribute('font-family','ui-monospace,Menlo,monospace');
+      return {g,p:o[3]}; });
+    c.el(R,'line',{x1:700,y1:284,x2:940,y2:284,stroke:c.col.line,'stroke-width':2});
+    // couleur obtenue en direct (dernière étape)
+    G.live=c.el(R,'g',{opacity:0});
+    txt(G.live,700,310,'couleur obtenue',c.col.muted,16,'start');
+    G.pastille=c.el(G.live,'circle',{cx:717,cy:338,r:17,fill:'#000',stroke:c.col.line,'stroke-width':2});
+    G.nameEl=txt(G.live,746,346,'',c.col.ink,18,'start',700);
+    // curseurs R, V, B ∈ [0 ; 255]
+    const SL=c.layer('sliders'); G.slLayer=SL;
+    const SLD=[{k:'iR',y:384,col:c.col.c1,lab:'R'},
+               {k:'iV',y:422,col:c.col.good,lab:'V'},
+               {k:'iB',y:460,col:c.col.c4,lab:'B'}];
+    G.sliders=SLD.map(o=>{
+      c.el(SL,'line',{x1:740,y1:o.y,x2:900,y2:o.y,stroke:c.col.line,'stroke-width':7,'stroke-linecap':'round'});
+      const fill=c.el(SL,'line',{x1:740,y1:o.y,x2:740,y2:o.y,stroke:o.col,'stroke-width':7,'stroke-linecap':'round'});
+      const h=c.el(SL,'circle',{cx:740,cy:o.y,r:11,fill:o.col,stroke:c.col.bg,'stroke-width':3});
+      txt(SL,700,o.y+6,o.lab,o.col,18,'start',700);
+      const val=txt(SL,940,o.y+6,'0',o.col,16,'end',700); val.setAttribute('font-family','ui-monospace,Menlo,monospace');
+      txt(SL,740,o.y+18,'0',c.col.muted,16,'middle');
+      txt(SL,900,o.y+18,'255',c.col.muted,16,'middle');
+      c.drag(h,p=>{ c.stop(o.k); c.state[o.k]=Math.round(c.clamp((p.x-740)/160,0,1)*255); });
+      return {fill,h,val,k:o.k}; });
+    c.set(SL,{opacity:0});
+    G.frgb=c.formula.querySelector('#frgb');
+  },
+  render(c,s,t){
+    const iR=Math.round(s.iR), iV=Math.round(s.iV), iB=Math.round(s.iB), I=[iR,iV,iB];
+    // projecteurs : faisceaux et lentilles suivent l’intensité
+    G.beams.forEach((b,k)=>c.set(b,{opacity:(0.38*I[k]/255).toFixed(3)}));
+    G.lenses.forEach((l,k)=>c.set(l,{opacity:(0.10+0.90*I[k]/255).toFixed(3)}));
+    // écran additif : rgb(R,0,0), rgb(0,V,0), rgb(0,0,B) en screen sur fond noir
+    const cols=[rgb(iR,0,0),rgb(0,iV,0),rgb(0,0,iB)];
+    G.circles.forEach((d,k)=>c.set(d,{fill:cols[k],stroke:cols[k]}));
+    c.set(G.labRouge,{opacity:s.rouge});
+    c.set(G.gPair,{opacity:s.pair});
+    const nearW=iR>240&&iV>240&&iB>240, nearK=iR<15&&iV<15&&iB<15;
+    c.set(G.labBlanc,{opacity:Math.max(s.blanc, s.handles*(nearW?1:0))});
+    // soustractif : lampe, faisceau, filtres (chacun retire sa composante : C = blanc − rouge)
+    c.set(G.lampG,{opacity:s.sub});
+    G.beamA.set({x:122,y:364},{x:330,y:388},s.sub);
+    c.set(G.rays,{opacity:(0.55+0.45*Math.abs(Math.sin(t*2.2))).toFixed(3)});
+    c.set(G.subG,{opacity:s.sub});
+    c.set(G.filts[0],{fill:rgb(255-iR,255,255),'fill-opacity':s.sub});
+    c.set(G.filts[1],{fill:rgb(255,255-iV,255),'fill-opacity':s.sub});
+    c.set(G.filts[2],{fill:rgb(255,255,255-iB),'fill-opacity':s.sub});
+    c.set(G.gAbs,{opacity:s.abs});
+    c.set(G.gNoir,{opacity:Math.max(s.noir, s.handles*(nearK?1:0))});
+    // panneau droit
+    G.chips.forEach(o=>c.set(o.g,{opacity:s[o.p]}));
+    c.set(G.live,{opacity:s.handles});
+    c.set(G.pastille,{fill:rgb(iR,iV,iB)});
+    G.nameEl.textContent=nameOf(iR,iV,iB);
+    G.sliders.forEach(o=>{
+      const hx=740+s[o.k]/255*160;
+      c.set(o.fill,{x2:hx.toFixed(1)});
+      c.set(o.h,{cx:hx.toFixed(1)});
+      o.val.textContent=String(Math.round(s[o.k]));
+      o.h.style.pointerEvents=s.handles>0.5?'auto':'none';
+    });
+    c.set(G.slLayer,{opacity:s.handles});
+    if(G.frgb) G.frgb.textContent=`rgb(${iR}, ${iV}, ${iB})`;
+  },
+});
+</script></body></html>

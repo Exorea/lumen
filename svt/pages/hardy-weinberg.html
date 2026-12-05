@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Hardy-Weinberg</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Équilibre de Hardy-Weinberg : un seul paramètre p (fréquence de l'allèle A, 0→1).
+   q = 1 − p ; fréquences des génotypes p², 2pq, q² appliquées à 100 individus. */
+const COLS=10, ROWS=10, GX0=60, GX1=620, GY0=90, GY1=430, CR=15;
+const SLX0=60, SLX1=620, SLY=482;                 // piste du curseur « p »
+const PX=700, PW=246;                              // panneau de droite
+
+VM.run({
+  title:'Hardy-Weinberg', level:'Tle spé',
+  base:{p:.5, formula:0, handles:0},
+  hint:'✋ glisse le curseur « p »',
+  formula:'<span>p² + 2pq + q² = 1, avec p = <span id="vm-p">0,50</span> et q = <span id="vm-q">0,50</span></span>',
+  steps:[
+    {caption:'Cent individus, deux allèles.', state:{p:.5}, dur:4200},
+    {caption:'Les génotypes se répartissent.', state:{p:.7}, tween:2600, dur:4600},
+    {caption:'Voici p², 2pq et q².', state:{p:.7, formula:1}, tween:1200, dur:5000},
+    {caption:'p + q = 1.', state:{p:.3}, tween:2600, dur:4200},
+    {caption:'Génération suivante : pareil.', state:{p:.7}, tween:2600, dur:4600},
+    {caption:'À toi de jouer.', state:{p:.6, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    // ---------- figure : légende + grille de 100 individus ----------
+    const F=c.layer('fig');
+    const leg=(x,col,txt)=>{ c.el(F,'circle',{cx:x,cy:62,r:8,fill:col}); const e=c.el(F,'text',{x:x+14,y:67,fill:c.col.ink,'font-size':16}); e.textContent=txt; };
+    leg(66,c.col.c1,'AA'); leg(126,c.col.c2,'Aa'); leg(186,c.col.c4,'aa');
+    const eN=c.el(F,'text',{x:620,y:67,fill:c.col.muted,'font-size':15,'text-anchor':'end'}); eN.textContent='100 individus';
+    this.circles=[];
+    const sx=(GX1-GX0)/(COLS-1), sy=(GY1-GY0)/(ROWS-1);
+    for(let k=0;k<COLS*ROWS;k++){
+      this.circles.push(c.el(F,'circle',{cx:GX0+(k%COLS)*sx, cy:GY0+Math.floor(k/COLS)*sy, r:CR, fill:c.col.c2, stroke:c.col.bg, 'stroke-width':2}));
+    }
+    // ---------- panneau : barres des trois génotypes ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:668,y:40,width:300,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const t=(x,y,s,attrs={})=>{const e=c.el(P,'text',{x,y,fill:c.col.ink,'font-size':16,...attrs}); e.textContent=s; return e;};
+    t(PX,78,'Répartition des génotypes',{'font-size':19,'font-weight':700});
+    this.labAA=t(PX,118,'',{fill:c.col.c1,'font-weight':700});
+    this.labAa=t(PX,178,'',{fill:c.col.c2,'font-weight':700});
+    this.labAa2=t(PX,238,'',{fill:c.col.c4,'font-weight':700});
+    [126,186,246].forEach(y=>c.el(P,'rect',{x:PX,y,width:PW,height:16,rx:8,fill:c.col.line,opacity:.35}));
+    this.barAA=c.el(P,'rect',{x:PX,y:126,width:0,height:16,rx:8,fill:c.col.c1});
+    this.barAa=c.el(P,'rect',{x:PX,y:186,width:0,height:16,rx:8,fill:c.col.c2});
+    this.barAa2=c.el(P,'rect',{x:PX,y:246,width:0,height:16,rx:8,fill:c.col.c4});
+    c.el(P,'line',{x1:PX,y1:282,x2:946,y2:282,stroke:c.col.line,'stroke-width':2});
+    t(PX,314,'p + q = 1',{'font-size':18,'font-weight':700});
+    this.vP=t(PX,342,'',{fill:c.col.c1,'font-size':17,'font-weight':700});
+    this.vQ=t(810,342,'',{fill:c.col.c4,'font-size':17,'font-weight':700});
+    t(PX,388,'Génération suivante :',{'font-size':17});
+    t(PX,412,'mêmes proportions.',{'font-size':17,'font-weight':700,fill:c.col.good});
+    t(PX,448,'Grande population, reproduction',{'font-size':14,fill:c.col.muted});
+    t(PX,466,'au hasard, sans sélection,',{'font-size':14,fill:c.col.muted});
+    t(PX,484,'mutation ni migration.',{'font-size':14,fill:c.col.muted});
+    // ---------- curseur « p » ----------
+    this.sl=c.el(P,'g',{opacity:0});
+    this.pLab=c.el(this.sl,'text',{x:SLX0,y:468,fill:c.col.c1,'font-size':17,'font-weight':700});
+    const e=c.el(this.sl,'text',{x:SLX1,y:468,fill:c.col.muted,'font-size':15,'text-anchor':'end'}); e.textContent='p : fréquence de l’allèle A';
+    c.el(this.sl,'line',{x1:SLX0,y1:SLY,x2:SLX1,y2:SLY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.sl,'line',{x1:SLX0,y1:SLY,x2:SLX0,y2:SLY,stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    [['0',SLX0],['0,5',(SLX0+SLX1)/2],['1',SLX1]].forEach(([s,x])=>{
+      const g=c.el(this.sl,'text',{x,y:SLY+26,fill:c.col.muted,'font-size':15,'text-anchor':'middle'}); g.textContent=s; });
+    this.hnd=c.el(this.sl,'circle',{cx:SLX0,cy:SLY,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(this.sl,'rect',{x:SLX0-14,y:SLY-16,width:(SLX1-SLX0)+28,height:32,fill:'#000','fill-opacity':0});
+    const setP=p=>{ const u=c.clamp((p.x-SLX0)/(SLX1-SLX0),0,1); c.stop('p'); c.state.p=u; };
+    c.drag(this.hnd,setP); c.drag(this.hit,setP);
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1), q=1-p, p2=p*p, q2=q*q, pqd=2*p*q;
+    const nAA=Math.round(100*p2), naa=Math.round(100*q2), nAa=100-nAA-naa;
+    // grille : les AA remplissent depuis le début, puis les Aa, le reste en aa
+    for(let k=0;k<100;k++){
+      c.set(this.circles[k],{fill: k<nAA ? c.col.c1 : (k<nAA+nAa ? c.col.c2 : c.col.c4)});
+    }
+    // barres et valeurs du panneau
+    c.set(this.barAA,{width:(p2*PW).toFixed(1)});
+    c.set(this.barAa,{width:(pqd*PW).toFixed(1)});
+    c.set(this.barAa2,{width:(q2*PW).toFixed(1)});
+    this.labAA.textContent='AA = p² = '+VM.fmt(p2,2)+' · '+nAA+' ind.';
+    this.labAa.textContent='Aa = 2pq = '+VM.fmt(pqd,2)+' · '+nAa+' ind.';
+    this.labAa2.textContent='aa = q² = '+VM.fmt(q2,2)+' · '+naa+' ind.';
+    this.vP.textContent='p = '+VM.fmt(p,2);
+    this.vQ.textContent='q = '+VM.fmt(q,2);
+    // curseur « p »
+    const hx=SLX0+p*(SLX1-SLX0);
+    this.pLab.textContent='p = '+VM.fmt(p,2);
+    c.set(this.prog,{x2:hx.toFixed(1)});
+    c.set(this.hnd,{cx:hx.toFixed(1)});
+    c.set(this.sl,{opacity:s.handles});
+    this.hnd.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    // valeurs en direct dans la formule
+    const fp=document.getElementById('vm-p'), fq=document.getElementById('vm-q');
+    if(fp) fp.textContent=VM.fmt(p,2);
+    if(fq) fq.textContent=VM.fmt(q,2);
+  },
+});
+</script></body></html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Dépression et fronts</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre p (0→1) : avancement des fronts en 24 h.
+   Front froid : arc de D vers le sud-ouest, il glisse vers l'est à 30 km/h (720 km en 24 h).
+   Front chaud : arc de D vers le sud-est, plus lent à 15 km/h (360 km en 24 h) : le froid rattrape le chaud.
+   Vent anti-horaire autour du D, légèrement rentrant (il coupe les isobares vers l'intérieur).
+   Pluie : large bande en avant du front chaud, bande étroite le long du front froid.
+   Toute la figure est fonction pure de p (et de t pour la rotation du vent) : retour arrière sans accroc. */
+const NB='\u00A0', CX=340, CY=270;
+const cfTip=p=>({x:100+420*p, y:450});              // extrémité du front froid ; poignée : x de 100 à 520
+const cfCtl=p=>({x:(CX+cfTip(p).x)/2-70, y:358});   // contrôle : départ vers le sud-ouest
+const wfTip=p=>({x:400+210*p, y:465});              // extrémité du front chaud
+const wfCtl=p=>({x:(CX+wfTip(p).x)/2+55, y:372});   // contrôle : départ vers le sud-est
+const bez=(A,B,C,f)=>({x:(1-f)*(1-f)*A.x+2*(1-f)*f*B.x+f*f*C.x, y:(1-f)*(1-f)*A.y+2*(1-f)*f*B.y+f*f*C.y});
+const bezT=(A,B,C,f)=>({x:2*(1-f)*(B.x-A.x)+2*f*(C.x-B.x), y:2*(1-f)*(B.y-A.y)+2*f*(C.y-B.y)});
+const unit=v=>{const d=Math.hypot(v.x,v.y)||1; return {x:v.x/d, y:v.y/d};};
+const nE=T=>{let n={x:T.y,y:-T.x}; if(n.x<0){n.x=-n.x; n.y=-n.y;} return n;}; // normale côté est (sens d'avancement)
+
+VM.run({
+  title:'Dépression et fronts', level:'4e',
+  base:{p:0, iso:0, wind:0, cf:0, wf:0, rain:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée du front froid',
+  formula:'<span>Isobares resserrées = vent fort.</span>',
+  steps:[
+    {caption:'Une dépression : 995 hPa.', state:{p:.05}, dur:4200},
+    {caption:'Cinq isobares, écart 5 hPa.', state:{p:.2, iso:1}, tween:1600, dur:4600},
+    {caption:'Le vent tourne autour du D.', state:{p:.4, wind:1}, tween:1600, dur:4800},
+    {caption:'Le front froid avance.', state:{p:.6, cf:1}, tween:2200, dur:4800},
+    {caption:'Le front chaud avance.', state:{p:.8, wf:1}, tween:2200, dur:4800},
+    {caption:'Pluie près des fronts.', state:{p:1, rain:1, formula:1}, tween:2400, dur:5400},
+    {caption:'À toi de jouer.', state:{p:.5, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('map');
+    const cp=c.el(L,'clipPath',{id:'mapclip'});
+    c.el(cp,'rect',{x:60,y:60,width:560,height:420});
+    c.el(L,'rect',{x:60,y:60,width:560,height:420,rx:12,fill:c.col.panel});
+    const inner=c.el(L,'g',{'clip-path':'url(#mapclip)'});
+
+    // cinq isobares centrées sur D, 995 à 1015 hPa par 5
+    this.isoG=c.el(inner,'g',{opacity:0});
+    [40,80,120,160,200].forEach((r,i)=>{
+      c.el(this.isoG,'circle',{cx:CX,cy:CY,r:r,fill:'none',stroke:c.col.ink,'stroke-width':2.5,'stroke-opacity':.6});
+      const a=-58*Math.PI/180, lr=r+13;
+      const t=c.el(this.isoG,'text',{x:(CX+lr*Math.cos(a)).toFixed(1), y:(CY+lr*Math.sin(a)+5).toFixed(1),
+        'text-anchor':'middle','font-size':16, fill:c.col.ink});
+      t.textContent=String(995+5*i);
+    });
+
+    // centre de la dépression
+    const halo={stroke:c.col.panel,'stroke-width':6,'paint-order':'stroke','stroke-linejoin':'round'};
+    const dg=c.el(inner,'g',{});
+    c.el(dg,'text',{x:CX,y:CY-8,'text-anchor':'middle','font-size':34,'font-weight':700,fill:c.col.c4,...halo}).textContent='D';
+    c.el(dg,'text',{x:CX,y:CY+22,'text-anchor':'middle','font-size':16,fill:c.col.c4,...halo}).textContent='995'+NB+'hPa';
+
+    // vent : 8 flèches tangentes, sens anti-horaire, légèrement rentrantes
+    this.windG=c.el(inner,'g',{opacity:0});
+    for(let k=0;k<8;k++){
+      const a=(-90+k*45)*Math.PI/180;
+      const s0={x:CX+168*Math.cos(a), y:CY+168*Math.sin(a)};
+      const d=unit({x:Math.sin(a)-.45*Math.cos(a), y:-Math.cos(a)-.45*Math.sin(a)});
+      c.arrow(this.windG,c.col.c2,4.5).set(s0,{x:s0.x+d.x*42, y:s0.y+d.y*42},1);
+    }
+
+    // fronts et pluie
+    this.rainG=c.el(inner,'g',{opacity:0});
+    this.cfG=c.el(inner,'g',{opacity:0});
+    this.wfG=c.el(inner,'g',{opacity:0});
+    this.rainWide=c.el(this.rainG,'path',{fill:'none',stroke:c.col.c2,'stroke-width':34,'stroke-linecap':'round','stroke-opacity':.16});
+    this.rainNar=c.el(this.rainG,'path',{fill:'none',stroke:c.col.c2,'stroke-width':15,'stroke-linecap':'round','stroke-opacity':.22});
+    this.streak=[];
+    for(let i=0;i<10;i++) this.streak.push(c.el(this.rainG,'line',{stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round','stroke-opacity':.7}));
+    this.cfPath=c.el(this.cfG,'path',{fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    this.tri=[]; for(let i=0;i<3;i++) this.tri.push(c.el(this.cfG,'path',{fill:c.col.c4}));
+    this.wfPath=c.el(this.wfG,'path',{fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.semi=[]; for(let i=0;i<3;i++) this.semi.push(c.el(this.wfG,'path',{fill:c.col.c1}));
+
+    // cadre de la carte et textes
+    c.el(L,'rect',{x:60,y:60,width:560,height:420,rx:12,fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(L,'line',{x1:80,y1:116,x2:80,y2:94,stroke:c.col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(L,'path',{d:'M80 86 L73 98 L87 98 Z',fill:c.col.ink});
+    c.el(L,'text',{x:80,y:80,'text-anchor':'middle','font-size':16,'font-weight':700,fill:c.col.ink}).textContent='N';
+    c.el(L,'text',{x:96,y:96,'font-size':16,fill:c.col.ink}).textContent='hémisphère Nord';
+    c.el(L,'text',{x:96,y:118,'font-size':16,fill:c.col.muted}).textContent='pas à l’échelle';
+    c.el(L,'text',{x:604,y:86,'text-anchor':'end','font-size':16,fill:c.col.muted}).textContent='isobares (hPa)';
+
+    // poignée du front froid (rail : x de 100 à 520 à y = 450)
+    this.hdlG=c.el(L,'g',{opacity:0});
+    c.el(this.hdlG,'line',{x1:100,y1:450,x2:520,y2:450,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'2 10','stroke-linecap':'round'});
+    this.hdl=c.el(this.hdlG,'circle',{r:13,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.hdl,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-100)/420,0,1); });
+
+    // panneau de droite
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const tx=(x,y,s,k)=>{const e=c.el(P,'text',{x:x,y:y,fill:c.col.muted,'font-size':16,...k}); e.textContent=s; return e;};
+    tx(700,94,'La dépression',{fill:c.col.ink,'font-size':20,'font-weight':700});
+    c.el(P,'line',{x1:700,y1:110,x2:940,y2:110,stroke:c.col.line,'stroke-width':2});
+    tx(700,140,'pression au centre');
+    tx(700,170,'995'+NB+'hPa',{fill:c.col.c4,'font-size':26,'font-weight':700});
+    tx(700,210,'vent autour du D');
+    tx(700,240,'20'+NB+'m/s',{fill:c.col.c2,'font-size':24,'font-weight':700});
+    tx(700,280,'front froid',{fill:c.col.c4,'font-weight':700});
+    tx(700,308,'30'+NB+'km/h',{fill:c.col.c4,'font-size':20,'font-weight':700});
+    this.dF=c.el(P,'text',{x:700,y:334});
+    c.el(this.dF,'tspan',{fill:c.col.muted,'font-size':16}).textContent='avancé de ';
+    this.dFv=c.el(this.dF,'tspan',{fill:c.col.c4,'font-size':18,'font-weight':700});
+    c.el(this.dF,'tspan',{fill:c.col.muted,'font-size':16}).textContent=' en 24'+NB+'h';
+    tx(700,374,'front chaud',{fill:c.col.c1,'font-weight':700});
+    tx(700,402,'15'+NB+'km/h',{fill:c.col.c1,'font-size':20,'font-weight':700});
+    this.dW=c.el(P,'text',{x:700,y:428});
+    c.el(this.dW,'tspan',{fill:c.col.muted,'font-size':16}).textContent='avancé de ';
+    this.dWv=c.el(this.dW,'tspan',{fill:c.col.c1,'font-size':18,'font-weight':700});
+    c.el(this.dW,'tspan',{fill:c.col.muted,'font-size':16}).textContent=' en 24'+NB+'h';
+    this.dT=c.el(P,'text',{x:700,y:458});
+    c.el(this.dT,'tspan',{fill:c.col.muted,'font-size':16}).textContent='durée écoulée : ';
+    this.dTv=c.el(this.dT,'tspan',{fill:c.col.acc,'font-size':18,'font-weight':700});
+    c.el(this.dT,'tspan',{fill:c.col.muted,'font-size':16}).textContent=' sur 24'+NB+'h';
+    c.el(P,'line',{x1:726,y1:474,x2:906,y2:474,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    [726,816,906].forEach(x=>c.el(P,'line',{x1:x,y1:469,x2:x,y2:479,stroke:c.col.muted,'stroke-width':2}));
+    tx(718,479,'0'+NB+'h',{'text-anchor':'end'});
+    tx(914,479,'24'+NB+'h',{});
+    this.tmark=c.el(P,'circle',{r:7,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1);
+    c.set(this.isoG,{opacity:s.iso});
+    c.set(this.windG,{opacity:s.wind, transform:'rotate('+((-t*10)%360).toFixed(2)+' '+CX+' '+CY+')'});
+    const A={x:CX,y:CY}, B=cfCtl(p), C=cfTip(p);
+    const B2=wfCtl(p), C2=wfTip(p);
+    // front froid (arc de D vers le sud-ouest, translaté vers l'est avec p)
+    c.set(this.cfG,{opacity:s.cf});
+    c.set(this.cfPath,{d:'M'+A.x+' '+A.y+' Q'+B.x.toFixed(1)+' '+B.y.toFixed(1)+' '+C.x.toFixed(1)+' '+C.y.toFixed(1)});
+    // front chaud (arc de D vers le sud-est)
+    c.set(this.wfG,{opacity:s.wf});
+    c.set(this.wfPath,{d:'M'+A.x+' '+A.y+' Q'+B2.x.toFixed(1)+' '+B2.y.toFixed(1)+' '+C2.x.toFixed(1)+' '+C2.y.toFixed(1)});
+    // triangles du front froid, côté est, pointe vers l'est
+    [0.28,0.5,0.72].forEach((f,i)=>{
+      const P0=bez(A,B,C,f), n=nE(unit(bezT(A,B,C,f)));
+      const x=P0.x+n.x*10, y=P0.y+n.y*10;
+      c.set(this.tri[i],{d:'M'+(x+12).toFixed(1)+' '+y.toFixed(1)+' L'+(x-6).toFixed(1)+' '+(y-9).toFixed(1)
+        +' L'+(x-6).toFixed(1)+' '+(y+9).toFixed(1)+' Z'});
+    });
+    // demi-cercles du front chaud, côté est
+    [0.3,0.55,0.8].forEach((f,i)=>{
+      const P0=bez(A,B2,C2,f), n=nE(unit(bezT(A,B2,C2,f)));
+      const x=P0.x+n.x*8, y=P0.y+n.y*8;
+      c.set(this.semi[i],{d:'M'+x.toFixed(1)+' '+(y-10).toFixed(1)+' A10 10 0 0 1 '+x.toFixed(1)+' '+(y+10).toFixed(1)+' Z'});
+    });
+    // pluie : large bande en avant (est) du front chaud, bande étroite le long (ouest) du front froid
+    c.set(this.rainG,{opacity:s.rain});
+    let d='';
+    for(let i=0;i<=10;i++){
+      const f=.25+.75*i/10, P0=bez(A,B2,C2,f), n=nE(unit(bezT(A,B2,C2,f)));
+      d+=(i?'L':'M')+(P0.x+n.x*32).toFixed(1)+' '+(P0.y+n.y*32).toFixed(1);
+    }
+    c.set(this.rainWide,{d:d});
+    d='';
+    for(let i=0;i<=10;i++){
+      const f=.2+.75*i/10, P0=bez(A,B,C,f), n=nE(unit(bezT(A,B,C,f)));
+      d+=(i?'L':'M')+(P0.x-n.x*16).toFixed(1)+' '+(P0.y-n.y*16).toFixed(1);
+    }
+    c.set(this.rainNar,{d:d});
+    const fw=[.32,.44,.56,.68,.8,.92], fn=[.35,.5,.65,.8];
+    this.streak.forEach((e,i)=>{
+      let P0,n,x,y;
+      if(i<6){ const f=fw[i]; P0=bez(A,B2,C2,f); n=nE(unit(bezT(A,B2,C2,f))); x=P0.x+n.x*32; y=P0.y+n.y*32; }
+      else   { const f=fn[i-6]; P0=bez(A,B,C,f); n=nE(unit(bezT(A,B,C,f))); x=P0.x-n.x*16; y=P0.y-n.y*16; }
+      c.line(e,{x:x,y:y},{x:x-7,y:y+16});
+    });
+    // poignée du front froid
+    c.set(this.hdlG,{opacity:s.handles});
+    c.set(this.hdl,{cx:C.x, cy:C.y});
+    this.hdl.style.pointerEvents=s.handles>.5?'auto':'none';
+    // valeurs en direct
+    this.dFv.textContent=VM.fmt(720*p,0)+NB+'km';
+    this.dWv.textContent=VM.fmt(360*p,0)+NB+'km';
+    this.dTv.textContent=VM.fmt(24*p,1)+NB+'h';
+    c.set(this.tmark,{cx:726+180*p});
+  },
+});
+</script></body></html>

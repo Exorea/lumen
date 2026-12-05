@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Ray marching and signed distance fields</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Ray marching and signed distance fields (Level 8).
+   2D top view. Three shapes defined by signed distance functions (SDFs): circle (c4),
+   box (c1), rounded box (c2), combined by min (k = 0) or a smooth union smin(a,b,k).
+   The SDF is drawn as contour lines every 0.2 units (20 px) of distance, sampled on a
+   10 px grid (marching squares); the inside (SDF < 0) is tinted and the SDF = 0
+   iso-line is the surface. When k > 0 the circle and the box (gap 20 px) melt into a
+   single blob with a smooth neck: the same smin field drives the contours, the blob
+   outline and the marching. A ray P(t) = eye + t·d marches (sphere tracing): at each
+   point draw the largest empty circle (radius = SDF(P), c3 outline), then jump
+   t <- t + SDF(eye + t·d); stop when SDF < eps (hit, green) or the ray leaves the
+   scene (miss). Near a surface the circles shrink and the steps get small; a grazing
+   ray (B, violet) needs many steps. Everything is clipped to the scene frame.
+   World units: 1 unit = 100 px, scene x in [0,6], y in [0,4.8] -> px x in [40,640],
+   py = 520 - 100·y (y up). */
+const S=100, X0=40, YT=40, YB=520, FW=600, FH=480;
+const W={x0:0,y0:0,x1:6,y1:4.8};
+const O={x:0.55,y:2.55};                                    // eye, left side
+const C10={x:4.3,y:3.05}, RC=0.75;                          // circle (draggable), 20 px above the box top
+const C2={x:4.3,y:1.5},  HB={x:0.85,y:0.6};                 // box
+const C3={x:2.3,y:1.2},  RB={x:0.7,y:0.45}, RR=0.22;         // rounded box
+const ANG0=Math.atan2(C10.y-RC-O.y,C10.x-O.x);              // ray A aims at the circle's bottom point
+const ANGB=Math.atan2(C2.y+HB.y+0.06-O.y,C2.x-O.x);         // ray B grazes the box top edge
+const MAXS=40, EPS=0.01;
+const GS=10, GI=FW/GS+1, GJ=FH/GS+1;                        // field samples every 10 px (61 x 49)
+const LEVELS=[]; for(let L=0;L<=4.0001;L+=0.2) LEVELS.push(+L.toFixed(2)); // iso-distance rings every 20 px
+let C1={x:C10.x,y:C10.y};
+let E={}, curK=0, fieldKey='';
+const F=new Float32Array(GI*GJ);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const PX=x=>X0+x*S, PY=y=>YB-y*S;
+const WX=px=>(px-X0)/S, WY=py=>(YB-py)/S;
+
+function sdfCircle(p){ return Math.hypot(p.x-C1.x,p.y-C1.y)-RC; }
+function sdfBox(p,c,b){ const qx=Math.abs(p.x-c.x)-b.x, qy=Math.abs(p.y-c.y)-b.y;
+  return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0); }
+/* polynomial smooth minimum: h = clamp(1/2 + (b-a)/(2k), 0, 1), smin = mix(b,a,h) - k·h·(1-h) */
+function smin(a,b,k){ if(k<1e-6) return Math.min(a,b);
+  const h=clamp(.5+.5*(b-a)/k,0,1); return b+(a-b)*h-k*h*(1-h); }
+/* the scene SDF: smooth union of the three shapes (plain min when k = 0) */
+function field(p,k){ const f1=sdfCircle(p), f2=sdfBox(p,C2,HB), f3=sdfBox(p,C3,RB)-RR;
+  return smin(smin(f1,f2,k),f3,k); }
+/* sphere tracing: jump by the local distance until SDF < EPS (hit) or out of the scene (miss) */
+function march(d,k){
+  const pts=[{t:0,x:O.x,y:O.y,d:field(O,k)}];
+  let t=0, hit=false, miss=false;
+  for(let i=0;i<MAXS;i++){
+    const p=pts[pts.length-1];
+    if(p.d<EPS){ hit=true; break; }
+    t+=p.d;
+    const np={t:t,x:O.x+d.x*t,y:O.y+d.y*t,d:0};
+    if(np.x>W.x1+0.03||np.x<W.x0-0.03||np.y>W.y1+0.03||np.y<W.y0-0.03){ miss=true; break; }
+    np.d=field(np,k); pts.push(np);
+    if(t>8.5){ miss=true; break; }
+  }
+  return {pts:pts,hit:hit,miss:miss};
+}
+function tExit(d){ let t=8.5;
+  if(Math.abs(d.x)>1e-9) t=Math.min(t,(d.x>0?W.x1-O.x:W.x0-O.x)/d.x);
+  if(Math.abs(d.y)>1e-9) t=Math.min(t,(d.y>0?W.y1-O.y:W.y0-O.y)/d.y);
+  return Math.max(t,0.3); }
+
+/* ---- distance field: sample on the 10 px grid, extract iso-contours (marching squares) ---- */
+function sampleField(k){
+  for(let j=0;j<GJ;j++) for(let i=0;i<GI;i++)
+    F[j*GI+i]=field({x:W.x0+i*GS/S, y:W.y1-j*GS/S},k);
+}
+/* one contour segment, oriented so the inside (f < L) lies on its left (for filling) */
+function seg(ax,ay,bx,by,L){
+  const mx=(ax+bx)/2, my=(ay+by)/2;
+  let ux=bx-ax, uy=by-ay; const l=Math.hypot(ux,uy)||1; ux/=l; uy/=l;
+  if(field({x:WX(mx-uy*3), y:WY(my+ux*3)},curK)>=L){ const tx=ax; ax=bx; bx=tx; const ty=ay; ay=by; by=ty; }
+  return 'M'+ax.toFixed(1)+' '+ay.toFixed(1)+'L'+bx.toFixed(1)+' '+by.toFixed(1);
+}
+function buildField(k){
+  curK=k; sampleField(k);
+  for(let li=0;li<LEVELS.length;li++){
+    const L=LEVELS[li]; let d='';
+    for(let j=0;j<GJ-1;j++) for(let i=0;i<GI-1;i++){
+      const ia=j*GI+i;
+      const fa=F[ia], fb=F[ia+1], fc=F[ia+GI+1], fd=F[ia+GI];
+      const mn=Math.min(fa,fb,fc,fd), mx=Math.max(fa,fb,fc,fd);
+      if(L<mn||L>mx) continue;
+      const cr=[];
+      if((fa<L)!==(fb<L)){const u=(L-fa)/(fb-fa); cr.push({x:X0+(i+u)*GS,y:YT+j*GS,e:0});}
+      if((fb<L)!==(fc<L)){const u=(L-fb)/(fc-fb); cr.push({x:X0+(i+1)*GS,y:YT+(j+u)*GS,e:1});}
+      if((fd<L)!==(fc<L)){const u=(L-fd)/(fc-fd); cr.push({x:X0+(i+u)*GS,y:YT+(j+1)*GS,e:2});}
+      if((fa<L)!==(fd<L)){const u=(L-fa)/(fd-fa); cr.push({x:X0+i*GS,y:YT+(j+u)*GS,e:3});}
+      if(cr.length===2) d+=seg(cr[0].x,cr[0].y,cr[1].x,cr[1].y,L);
+      else if(cr.length===4){
+        const byE=e=>{ for(const q of cr) if(q.e===e) return q; return null; };
+        let p,q;
+        if(fa<L){ p=[byE(3),byE(0)]; q=[byE(1),byE(2)]; } else { p=[byE(0),byE(1)]; q=[byE(2),byE(3)]; }
+        d+=seg(p[0].x,p[0].y,p[1].x,p[1].y,L)+seg(q[0].x,q[0].y,q[1].x,q[1].y,L);
+      }
+    }
+    c_set(E.cont[li],{d:d});
+    if(li===0) c_set(E.blob,{d:d});
+  }
+}
+/* tiny indirection so buildField can run before VM.run hands us ctx.set */
+let c_set=(e,attrs)=>{ for(const a in attrs) e.setAttribute(a,attrs[a]); };
+
+VM.run({
+  title:'Ray marching and signed distance fields',
+  level:'Level 8',
+  hint:'✋ drag the ray, the circle or k',
+  formula:`<span id="fm1"><span style="color:var(--c3);font-style:italic">t</span><span class="eq"> ← </span><span style="color:var(--c3);font-style:italic">t</span><span class="eq"> + </span><span style="color:var(--c2);font-style:italic">SDF</span>(eye + <span style="color:var(--c3);font-style:italic">t·d</span>)<span class="eq"> — hit when </span><span style="color:var(--c2);font-style:italic">SDF</span> &lt; <span style="color:var(--good)">ε</span>
+  <span class="mono" style="font-size:.55em;color:var(--muted)">t = <span id="ft" style="color:var(--c3)">–</span> · SDF = <span id="fs" style="color:var(--c2)">–</span> · steps = <span id="fn">–</span>/40</span></span>
+  <span id="fm2" style="opacity:0"><span style="color:var(--acc);font-style:italic">smin</span>(a, b, k)<span class="eq"> — smooth minimum, k = </span><span id="fk" style="color:var(--acc)">0.00</span></span>`,
+  base:{shapes:0, field:0, ray:0, first:0, march:0, near:0, march2:0, smin:0, k:0, ang:ANG0, formula:0, handles:0},
+  steps:[
+    {caption:'Three shapes, three SDFs.',              state:{shapes:1}, dur:3800},
+    {caption:'Every point stores its distance.',       state:{field:1, formula:1}, tween:1800, dur:5200},
+    {caption:'The largest empty circle, then jump.',   state:{ray:1, first:1}, tween:1400, dur:5600},
+    {caption:'March forward until the hit.',           state:{march:1}, tween:7000, dur:8800},
+    {caption:'Near a surface, steps shrink.',          state:{near:1}, dur:5200},
+    {caption:'A grazing ray needs many steps.',        state:{march2:1}, tween:7000, dur:8800},
+    {caption:'Smooth union melts the shapes.',         state:{smin:1, k:0.5}, tween:2400, dur:6200},
+    {caption:'Your turn: aim the ray, move the circle or raise k.', state:{handles:1}, hold:true},
+  ],
+  reset(){ C1={x:C10.x,y:C10.y}; fieldKey=''; },
+  setup(c){
+    const {el,col,layer}=c;
+    c_set=(e,attrs)=>{ for(const a in attrs) e.setAttribute(a,attrs[a]); };
+    /* ---- scene frame + clip (nothing may leave the frame) ---- */
+    E.scClip=el(c.svg,'clipPath',{id:'sclip'});
+    el(E.scClip,'rect',{x:X0,y:YT,width:FW,height:FH});
+    const Lfr=layer('frame');
+    el(Lfr,'rect',{x:X0,y:YT,width:FW,height:FH,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:.9});
+    /* ---- distance field: contour lines every 20 px, sampled every 10 px ---- */
+    const Lf=layer('field'); c.set(Lf,{'clip-path':'url(#sclip)'});
+    E.gField=el(Lf,'g',{opacity:0});
+    E.cont=LEVELS.map((L,li)=>el(E.gField,'path',{
+      fill:li?'none':col.c2, 'fill-opacity':li?0:0.12,
+      stroke:col.c2, 'stroke-width':li?1:2,
+      opacity:li?Math.max(.10,.38-.07*L):1}));
+    /* smooth-union outline: iso-line SDF = 0 of the same smin field, violet when k > 0 */
+    E.blob=el(E.gField,'path',{fill:'none',stroke:col.acc,'stroke-width':3.5,
+      'stroke-linejoin':'round','stroke-linecap':'round',opacity:0});
+    /* ---- shapes ---- */
+    const Ls=layer('shapes'); c.set(Ls,{'clip-path':'url(#sclip)'});
+    E.circ=el(Ls,'circle',{fill:col.c4,'fill-opacity':.1,stroke:col.c4,'stroke-width':3,opacity:0});
+    E.box=el(Ls,'rect',{fill:col.c1,'fill-opacity':.1,stroke:col.c1,'stroke-width':3,opacity:0});
+    E.rbox=el(Ls,'rect',{fill:col.c2,'fill-opacity':.1,stroke:col.c2,'stroke-width':3,opacity:0});
+    E.cDot=el(Ls,'circle',{r:4.5,fill:col.c4,opacity:0});
+    E.bDot=el(Ls,'circle',{r:4.5,fill:col.c1,opacity:0});
+    E.rDot=el(Ls,'circle',{r:4.5,fill:col.c2,opacity:0});
+    E.cLab=el(Ls,'text',{fill:col.c4,'font-size':15,'font-style':'italic',opacity:0}); E.cLab.textContent='circle';
+    E.bLab=el(Ls,'text',{fill:col.c1,'font-size':15,'font-style':'italic',opacity:0}); E.bLab.textContent='box';
+    E.rLab=el(Ls,'text',{fill:col.c2,'font-size':15,'font-style':'italic',opacity:0}); E.rLab.textContent='rounded box';
+    /* ---- rays (clipped to the scene frame so step circles never spill out) ---- */
+    const Lr=layer('rays'); c.set(Lr,{'clip-path':'url(#sclip)'});
+    E.gB=el(Lr,'g',{opacity:0});
+    E.rB=el(E.gB,'line',{stroke:col.acc,'stroke-width':2,opacity:.85});
+    E.rBrem=el(E.gB,'line',{stroke:col.acc,'stroke-width':1.6,'stroke-dasharray':'7 7',opacity:.4});
+    E.arrB=el(E.gB,'polygon',{fill:col.acc,opacity:.8});
+    E.cB=[]; E.dB=[]; E.sB=[];
+    for(let i=0;i<=MAXS;i++){
+      E.cB.push(el(E.gB,'circle',{fill:'none',stroke:col.acc,'stroke-width':1.5,opacity:0}));
+      E.dB.push(el(E.gB,'circle',{r:3,fill:col.acc,opacity:0}));
+    }
+    for(let i=0;i<MAXS;i++) E.sB.push(el(E.gB,'line',{stroke:col.acc,'stroke-width':2,opacity:0}));
+    E.labB=el(E.gB,'text',{fill:col.acc,'font-size':16,'font-weight':700,opacity:0}); E.labB.textContent='B';
+    E.hitB=el(E.gB,'circle',{r:6,fill:col.good,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.rA=el(Lr,'line',{stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    E.rArem=el(Lr,'line',{stroke:col.c3,'stroke-width':2,'stroke-dasharray':'8 7',opacity:.35});
+    E.arrA=el(Lr,'polygon',{fill:col.c3,opacity:0});
+    E.cA=[]; E.dA=[]; E.sA=[];
+    for(let i=0;i<=MAXS;i++){
+      E.cA.push(el(Lr,'circle',{fill:col.c3,'fill-opacity':.03,stroke:col.c3,'stroke-width':1.5,opacity:0}));
+      E.dA.push(el(Lr,'circle',{r:3,fill:col.c3,opacity:0}));
+    }
+    for(let i=0;i<MAXS;i++) E.sA.push(el(Lr,'line',{stroke:col.c3,'stroke-width':2,opacity:0}));
+    E.labA=el(Lr,'text',{fill:col.c3,'font-size':16,'font-weight':700,opacity:0}); E.labA.textContent='A';
+    E.curLab=el(Lr,'text',{fill:col.c2,'font-size':15,'font-weight':600,opacity:0});
+    E.eye=el(Lr,'circle',{r:5.5,fill:col.ink,opacity:0});
+    E.eyeLab=el(Lr,'text',{fill:col.ink,'font-size':16,'font-style':'italic','text-anchor':'end',opacity:0}); E.eyeLab.textContent='eye';
+    E.hitD=el(Lr,'circle',{r:7,fill:col.good,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.hitR=el(Lr,'circle',{r:13,fill:'none',stroke:col.good,'stroke-width':2,opacity:0});
+    E.hitL=el(Lr,'text',{fill:col.good,'font-size':16,'font-weight':700,opacity:0}); E.hitL.textContent='hit';
+    E.missL=el(Lr,'text',{fill:col.muted,'font-size':16,'font-style':'italic','text-anchor':'end',opacity:0}); E.missL.textContent='miss';
+    /* ---- zoom on the shrinking steps near the hit (magnifier callout, offset from the hit) ---- */
+    const Lz=layer('zoom');
+    E.zClip=el(c.svg,'clipPath',{id:'zclip'}); E.zClipC=el(E.zClip,'circle',{r:48});
+    E.zG=el(Lz,'g',{opacity:0,'clip-path':'url(#zclip)'});
+    E.zc=[]; E.zd=[]; E.zs=[];
+    for(let i=0;i<6;i++){
+      E.zc.push(el(E.zG,'circle',{fill:'none',stroke:col.c3,'stroke-width':1.6,opacity:0}));
+      E.zd.push(el(E.zG,'circle',{r:3,fill:col.c3,opacity:0}));
+    }
+    for(let i=0;i<5;i++) E.zs.push(el(E.zG,'line',{stroke:col.c3,'stroke-width':2,opacity:0}));
+    E.zHit=el(E.zG,'circle',{r:5,fill:col.good,opacity:0});
+    E.zLine=el(Lz,'line',{stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'4 4',opacity:0});
+    E.zRing=el(Lz,'circle',{fill:'none',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'6 5',opacity:0});
+    E.zLab=el(Lz,'text',{fill:col.acc,'font-size':15,'font-weight':700,opacity:0}); E.zLab.textContent='×3';
+    /* ---- right panel ---- */
+    const Lp=layer('panel');
+    E.pg=el(Lp,'g',{opacity:0});
+    el(E.pg,'rect',{x:680,y:56,width:280,height:464,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const tt=el(E.pg,'text',{x:820,y:86,'text-anchor':'middle','font-size':17,'font-weight':600,fill:col.ink}); tt.textContent='ray marching';
+    E.pStatus=el(E.pg,'text',{x:948,y:112,'text-anchor':'end','font-size':16,'font-weight':700,fill:col.muted});
+    const row=(y,lab,cc)=>{ const l=el(E.pg,'text',{x:700,y:y,fill:col.muted,'font-size':16,'font-style':'italic'}); l.textContent=lab;
+      return el(E.pg,'text',{x:948,y:y,'text-anchor':'end','font-size':16,'class':'mono',fill:cc}); };
+    E.pvT=row(140,'t =',col.c3); E.pvS=row(164,'SDF(P) =',col.c2); E.pvN=row(188,'steps',col.ink);
+    el(E.pg,'line',{x1:692,y1:204,x2:948,y2:204,stroke:col.line,'stroke-width':1});
+    E.gBarsA=el(E.pg,'g',{opacity:0});
+    const la=el(E.gBarsA,'text',{x:696,y:226,fill:col.muted,'font-size':15}); la.textContent='step lengths · ray A';
+    E.barsA=[]; for(let i=0;i<MAXS;i++) E.barsA.push(el(E.gBarsA,'rect',{x:696+i*6.4,y:298,width:4.6,height:0,fill:col.c3,opacity:.9}));
+    E.gBarsB=el(E.pg,'g',{opacity:0});
+    const lb=el(E.gBarsB,'text',{x:696,y:326,fill:col.acc,'font-size':15}); lb.textContent='step lengths · ray B';
+    E.barsB=[]; for(let i=0;i<MAXS;i++) E.barsB.push(el(E.gBarsB,'rect',{x:696+i*6.4,y:394,width:4.6,height:0,fill:col.acc,opacity:.9}));
+    E.pBcnt=el(E.gBarsB,'text',{x:948,y:418,'text-anchor':'end','font-size':15,'class':'mono',fill:col.acc});
+    el(E.pg,'line',{x1:692,y1:438,x2:948,y2:438,stroke:col.line,'stroke-width':1});
+    E.gK=el(E.pg,'g',{opacity:0});
+    const kl=el(E.gK,'text',{x:700,y:464,fill:col.muted,'font-size':16,'font-style':'italic'}); kl.textContent='smooth k';
+    E.pvK=el(E.gK,'text',{x:948,y:464,'text-anchor':'end','font-size':16,'class':'mono',fill:col.acc});
+    el(E.gK,'rect',{x:700,y:478,width:250,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    const k0=el(E.gK,'text',{x:700,y:502,'text-anchor':'middle','font-size':15,fill:col.muted}); k0.textContent='0';
+    const k1=el(E.gK,'text',{x:950,y:502,'text-anchor':'middle','font-size':15,fill:col.muted}); k1.textContent='0.5';
+    E.kHand=el(E.gK,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none',opacity:0});
+    /* ---- drag handles ---- */
+    const Lh=layer('handles');
+    E.hRay=el(Lh,'circle',{r:16,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
+    E.hCir=el(Lh,'circle',{r:20,fill:col.c4,'fill-opacity':0,stroke:col.c4,'stroke-width':2,opacity:0});
+    E.hK=el(Lh,'circle',{r:16,fill:col.acc,'fill-opacity':0,opacity:0});
+    c.drag(E.hRay,p=>{ c.state.ang=clamp(Math.atan2(WY(p.y)-O.y,WX(p.x)-O.x),-1.1,1.1); },()=>{ c.stop('ang'); });
+    c.drag(E.hCir,p=>{ C1={x:clamp(WX(p.x),1.0,5.2), y:clamp(WY(p.y),0.85,4.0)}; });
+    c.drag(E.hK,p=>{ c.state.k=Math.round(clamp((p.x-700)/250,0,1)*50)/100; },()=>{ c.stop('k'); });
+    /* ---- formula spans ---- */
+    E.fT=document.getElementById('ft'); E.fS=document.getElementById('fs');
+    E.fN=document.getElementById('fn'); E.fK=document.getElementById('fk'); E.fM2=document.getElementById('fm2');
+  },
+  render(c,s,t){
+    const {set,col}=c;
+    const k=s.k;
+    /* ---- distance field (contours + union blob); recomputed only when k or the circle moved ---- */
+    const fkey=k.toFixed(4)+'|'+C1.x.toFixed(3)+'|'+C1.y.toFixed(3);
+    if(s.field>0.003){
+      set(E.gField,{opacity:s.field});
+      if(fkey!==fieldKey){ fieldKey=fkey; buildField(k); }
+    } else { set(E.gField,{opacity:0}); fieldKey=''; }
+    set(E.blob,{opacity:(s.smin*s.field).toFixed(3)});
+    /* ---- shapes ---- */
+    const shp=s.shapes, fade=1-0.65*s.smin;
+    set(E.circ,{cx:PX(C1.x),cy:PY(C1.y),r:RC*S,opacity:shp,'fill-opacity':(.10*shp).toFixed(3),'stroke-opacity':(shp*fade).toFixed(3)});
+    set(E.box,{x:PX(C2.x-HB.x),y:PY(C2.y+HB.y),width:2*HB.x*S,height:2*HB.y*S,opacity:shp,'fill-opacity':(.10*shp).toFixed(3),'stroke-opacity':(shp*fade).toFixed(3)});
+    set(E.rbox,{x:PX(C3.x-RB.x),y:PY(C3.y+RB.y),width:2*RB.x*S,height:2*RB.y*S,rx:RR*S,opacity:shp,'fill-opacity':(.10*shp).toFixed(3),'stroke-opacity':(shp*fade).toFixed(3)});
+    set(E.cDot,{cx:PX(C1.x),cy:PY(C1.y),opacity:shp});
+    set(E.bDot,{cx:PX(C2.x),cy:PY(C2.y),opacity:shp});
+    set(E.rDot,{cx:PX(C3.x),cy:PY(C3.y),opacity:shp});
+    /* shape names inside (or just below) their shape, 15 px */
+    let clY=PY(C1.y)+26;
+    if(Math.abs(PX(C1.x)-PX(C2.x))<150 && Math.abs(clY-(PY(C2.y)+5))<28) clY=PY(C1.y)-RC*S-12;
+    set(E.cLab,{x:clamp(PX(C1.x),70,600),y:clamp(clY,52,508),'text-anchor':'middle',opacity:shp});
+    set(E.bLab,{x:clamp(PX(C2.x),70,600),y:clamp(PY(C2.y)+5,52,508),'text-anchor':'middle',opacity:shp});
+    set(E.rLab,{x:clamp(PX(C3.x),95,600),y:clamp(PY(C3.y-RB.y)+18,52,508),'text-anchor':'middle',opacity:shp});
+    /* ---- march both rays ---- */
+    const ang = s.handles>0.5 ? s.ang : ANG0;
+    const dA={x:Math.cos(ang),y:Math.sin(ang)};
+    const dB={x:Math.cos(ANGB),y:Math.sin(ANGB)};
+    const mA=march(dA,k), pA=mA.pts, nA=pA.length;
+    const mB=march(dB,k), pB=mB.pts, nB=pB.length;
+    const rayOp=s.ray;
+    const shownA = s.first>0 ? clamp(Math.floor(s.first*2 + s.march*Math.max(nA-2,0)),1,nA) : 0;
+    const gBop = clamp(s.march2*10,0,1);
+    const shownB = s.march2>0 ? clamp(Math.ceil(s.march2*nB),1,nB) : 0;
+    const teA=tExit(dA), teB=tExit(dB);
+    const eA={x:PX(O.x+dA.x*teA),y:PY(O.y+dA.y*teA)};
+    const eB={x:PX(O.x+dB.x*teB),y:PY(O.y+dB.y*teB)};
+    const arrow=(elP,tip,u,op)=>{ const pn={x:-u.y,y:u.x};
+      set(elP,{points:tip.x+','+tip.y+' '+(tip.x-u.x*15+pn.x*6.5)+','+(tip.y-u.y*15+pn.y*6.5)+' '+(tip.x-u.x*15-pn.x*6.5)+','+(tip.y-u.y*15-pn.y*6.5),opacity:op}); };
+    /* ---- ray A ---- */
+    const curA = shownA>0 ? pA[shownA-1] : null;
+    const curAp = curA ? {x:PX(curA.x),y:PY(curA.y)} : {x:PX(O.x),y:PY(O.y)};
+    set(E.rA,{x1:PX(O.x),y1:PY(O.y),x2:curAp.x,y2:curAp.y,opacity:rayOp});
+    set(E.rArem,{x1:curAp.x,y1:curAp.y,x2:eA.x,y2:eA.y,opacity:(rayOp*.35).toFixed(3)});
+    arrow(E.arrA,eA,dA,rayOp*.85);
+    set(E.labA,{x:PX(O.x+dA.x*.45),y:PY(O.y+dA.y*.45)-16,opacity:rayOp});
+    for(let i=0;i<=MAXS;i++){
+      const on = rayOp>0 && i<shownA, cur = i===shownA-1;
+      if(on){ const p=pA[i];
+        set(E.cA[i],{cx:PX(p.x),cy:PY(p.y),r:Math.max(p.d*S,0.8),'stroke-width':cur?3.2:1.5,'fill-opacity':cur?.12:.03,opacity:rayOp});
+        set(E.dA[i],{cx:PX(p.x),cy:PY(p.y),r:cur?5:3,opacity:rayOp});
+      } else { set(E.cA[i],{opacity:0}); set(E.dA[i],{opacity:0}); }
+    }
+    for(let i=0;i<MAXS;i++){
+      if(rayOp>0 && i<shownA-1){ const a=pA[i],b=pA[i+1];
+        set(E.sA[i],{x1:PX(a.x),y1:PY(a.y),x2:PX(b.x),y2:PY(b.y),'stroke-width':(i===shownA-2)?3:2,opacity:rayOp*.9});
+      } else set(E.sA[i],{opacity:0});
+    }
+    const fullA=s.march>0.98;
+    /* while marching: SDF of the current point; at the hit: only the "hit" label */
+    if(curA && rayOp>0 && !(fullA&&mA.hit)){ E.curLab.textContent='SDF = '+curA.d.toFixed(2);
+      set(E.curLab,{x:clamp(curAp.x+14,50,600),y:clamp(curAp.y-14,52,508),opacity:rayOp});
+    } else set(E.curLab,{opacity:0});
+    set(E.eye,{cx:PX(O.x),cy:PY(O.y),opacity:rayOp});
+    set(E.eyeLab,{x:PX(O.x)-12,y:PY(O.y)+22,opacity:rayOp});
+    if(fullA && mA.hit && rayOp>0){ const h=pA[nA-1], hp={x:PX(h.x),y:PY(h.y)};
+      set(E.hitD,{cx:hp.x,cy:hp.y,opacity:rayOp});
+      set(E.hitR,{cx:hp.x,cy:hp.y,r:13+2*Math.sin(t*3),opacity:rayOp});
+      const anch=hp.x>540?'end':'start';
+      set(E.hitL,{x:anch==='end'?clamp(hp.x-14,50,600):clamp(hp.x+14,50,600),y:clamp(hp.y-14,52,508),'text-anchor':anch,opacity:rayOp});
+    } else { set(E.hitD,{opacity:0}); set(E.hitR,{opacity:0}); set(E.hitL,{opacity:0}); }
+    if(fullA && mA.miss && rayOp>0) set(E.missL,{x:clamp(eA.x-8,50,600),y:clamp(eA.y-12,52,508),opacity:rayOp});
+    else set(E.missL,{opacity:0});
+    /* ---- ray B (grazing) ---- */
+    set(E.gB,{opacity:gBop});
+    if(gBop>0){
+      const curB = shownB>0 ? pB[shownB-1] : null;
+      const curBp = curB ? {x:PX(curB.x),y:PY(curB.y)} : {x:PX(O.x),y:PY(O.y)};
+      set(E.rB,{x1:PX(O.x),y1:PY(O.y),x2:curBp.x,y2:curBp.y,opacity:(gBop*.85).toFixed(3)});
+      set(E.rBrem,{x1:curBp.x,y1:curBp.y,x2:eB.x,y2:eB.y,opacity:(gBop*.4).toFixed(3)});
+      arrow(E.arrB,eB,dB,gBop*.8);
+      set(E.labB,{x:PX(O.x+dB.x*.45),y:PY(O.y+dB.y*.45)+24,opacity:gBop});
+      for(let i=0;i<=MAXS;i++){
+        const on = i<shownB, cur = i===shownB-1;
+        if(on){ const p=pB[i];
+          set(E.cB[i],{cx:PX(p.x),cy:PY(p.y),r:Math.max(p.d*S,0.8),'stroke-width':cur?3.2:1.5,opacity:gBop});
+          set(E.dB[i],{cx:PX(p.x),cy:PY(p.y),r:cur?5:3,opacity:gBop});
+        } else { set(E.cB[i],{opacity:0}); set(E.dB[i],{opacity:0}); }
+      }
+      for(let i=0;i<MAXS;i++){
+        if(i<shownB-1){ const a=pB[i],b=pB[i+1];
+          set(E.sB[i],{x1:PX(a.x),y1:PY(a.y),x2:PX(b.x),y2:PY(b.y),'stroke-width':(i===shownB-2)?3:2,opacity:gBop*.9});
+        } else set(E.sB[i],{opacity:0});
+      }
+      if(s.march2>0.98 && mB.hit){ const h=pB[nB-1];
+        set(E.hitB,{cx:PX(h.x),cy:PY(h.y),opacity:gBop});
+      } else set(E.hitB,{opacity:0});
+    }
+    /* ---- zoom on the last (tiny) steps near the hit, as an offset magnifier ---- */
+    if(s.near>0 && fullA && mA.hit){
+      const h=pA[nA-1], hp={x:PX(h.x),y:PY(h.y)};
+      const zx=clamp(hp.x+118,96,584), zy=clamp(hp.y-84,100,464), Z=3*S;
+      set(E.zG,{opacity:s.near}); set(E.zRing,{cx:zx,cy:zy,r:52,opacity:s.near});
+      set(E.zClipC,{cx:zx,cy:zy});
+      set(E.zLine,{x1:hp.x,y1:hp.y,x2:zx,y2:zy,opacity:(s.near*.7).toFixed(3)});
+      set(E.zLab,{x:zx,y:zy-60,'text-anchor':'middle',opacity:s.near});
+      set(E.zHit,{cx:zx,cy:zy,opacity:s.near});
+      const m=Math.min(6,nA);
+      for(let j=0;j<6;j++){
+        if(j<m){ const i=nA-m+j, p=pA[i];
+          const cx=zx+(p.x-h.x)*Z, cy=zy-(p.y-h.y)*Z;
+          set(E.zc[j],{cx:cx,cy:cy,r:Math.max(1.2,p.d*Z),opacity:s.near});
+          set(E.zd[j],{cx:cx,cy:cy,opacity:s.near});
+          if(j<5 && i<nA-1){ const q=pA[i+1];
+            set(E.zs[j],{x1:cx,y1:cy,x2:zx+(q.x-h.x)*Z,y2:zy-(q.y-h.y)*Z,opacity:s.near});
+          } else if(j<5) set(E.zs[j],{opacity:0});
+        } else { set(E.zc[j],{opacity:0}); set(E.zd[j],{opacity:0}); if(j<5) set(E.zs[j],{opacity:0}); }
+      }
+    } else { set(E.zG,{opacity:0}); set(E.zRing,{opacity:0}); set(E.zLine,{opacity:0}); set(E.zLab,{opacity:0}); }
+    /* ---- panel ---- */
+    set(E.pg,{opacity:rayOp});
+    let st='', stc=col.muted;
+    if(rayOp>0){
+      if(!fullA) st='marching…';
+      else if(mA.hit){ st='HIT'; stc=col.good; }
+      else if(mA.miss) st='miss';
+      else st='40 steps, no hit';
+    }
+    E.pStatus.textContent=st; set(E.pStatus,{fill:stc});
+    if(curA){ E.pvT.textContent=curA.t.toFixed(2); E.pvS.textContent=curA.d.toFixed(2); }
+    E.pvN.textContent=Math.min(shownA,MAXS)+' / '+MAXS;
+    set(E.gBarsA,{opacity:s.first});
+    if(s.first>0){
+      let maxD=0.4; for(let i=0;i<nA;i++) maxD=Math.max(maxD,pA[i].d);
+      const sc=58/maxD;
+      for(let i=0;i<MAXS;i++){
+        const on=i<shownA, p=pA[Math.min(i,nA-1)];
+        const hgt=on?Math.max(p.d*sc,1.5):0;
+        set(E.barsA[i],{y:298-hgt,height:hgt,fill:(on&&i===shownA-1)?col.ink:col.c3});
+      }
+    }
+    set(E.gBarsB,{opacity:gBop});
+    if(gBop>0){
+      let maxD=0.4; for(let i=0;i<nB;i++) maxD=Math.max(maxD,pB[i].d);
+      const sc=58/maxD;
+      for(let i=0;i<MAXS;i++){
+        const on=i<shownB, p=pB[Math.min(i,nB-1)];
+        const hgt=on?Math.max(p.d*sc,1.5):0;
+        set(E.barsB[i],{y:394-hgt,height:hgt,fill:(on&&i===shownB-1)?col.ink:col.acc});
+      }
+      E.pBcnt.textContent='ray B · '+Math.min(shownB,MAXS)+' steps';
+    }
+    set(E.gK,{opacity:s.smin});
+    E.pvK.textContent=s.k.toFixed(2);
+    set(E.kHand,{cx:700+s.k/0.5*250,cy:482,opacity:s.smin});
+    /* ---- handles ---- */
+    const h=s.handles;
+    const hr={x:PX(O.x+dA.x*1.3),y:PY(O.y+dA.y*1.3)};
+    set(E.hRay,{cx:hr.x,cy:hr.y,opacity:h,'fill-opacity':(h*(.18+.08*Math.sin(t*3))).toFixed(3)});
+    set(E.hCir,{cx:PX(C1.x),cy:PY(C1.y),opacity:h,'fill-opacity':(h*(.15+.07*Math.sin(t*3+1))).toFixed(3)});
+    set(E.hK,{cx:700+s.k/0.5*250,cy:482,opacity:h,'fill-opacity':(h*.25).toFixed(3)});
+    E.hRay.style.pointerEvents=h>0.5?'auto':'none';
+    E.hCir.style.pointerEvents=h>0.5?'auto':'none';
+    E.hK.style.pointerEvents=h>0.5?'auto':'none';
+    /* ---- formula live values ---- */
+    if(E.fT){
+      E.fT.textContent=curA?curA.t.toFixed(2):'–';
+      E.fS.textContent=curA?curA.d.toFixed(2):'–';
+      E.fN.textContent=String(Math.min(shownA,MAXS));
+      E.fK.textContent=s.k.toFixed(2);
+      E.fM2.style.opacity=s.smin;
+    }
+  }
+});
+</script>
+</body>
+</html>

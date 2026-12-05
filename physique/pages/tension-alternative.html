@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Tension alternative</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Tension alternative du secteur : u(t) sinusoïdale, T = 20 ms, f = 1/T = 50 Hz,
+   crête 325 V, 230 V lus au voltmètre, lampe qui clignote à 2f. */
+const SC={x:64,y:88,w:552,h:280}, Y0=228, AMP=120, PXM=9.2;   // écran, zéro (px), amplitude (px), px par ms
+const PANX=680, TRACK={x0:700,x1:940,y:428};                   // panneau droit, piste du curseur
+const FMIN=20, FMAX=100;                                       // bornes du curseur de fréquence (Hz)
+
+VM.run({
+  title:'Tension alternative', level:'3e',
+  base:{trace:0, showT:0, showF:0, showU:0, lamp:0, formula:0, handles:0, f:50},
+  hint:'✋ glisse le curseur de f',
+  formula:'<span><span style="color:var(--c3);font-weight:700">f</span> <span class="eq">=</span> '+VM.frac('<span style="color:var(--c2)">1</span>','<span style="color:var(--c2);font-weight:700">T</span>')+'</span><span id="vm-live" style="color:var(--c3);font-weight:700"></span>',
+  steps:[
+    {caption:'La tension du secteur change de signe.', state:{trace:1}, tween:3000, dur:5200},
+    {caption:'T = 20 ms et f = 50 Hz.', state:{showT:1, showF:1}, dur:5200},
+    {caption:'Crête 325 V, voltmètre 230 V.', state:{showU:1}, dur:5600},
+    {caption:'La lampe clignote 2f = 100 fois/s.', state:{lamp:1}, dur:4800},
+    {caption:'f = 1/T, en hertz.', state:{formula:1}, dur:4200},
+    {caption:'À toi : glisse le curseur de f.', state:{handles:1, f:65}, tween:2400, hold:true},
+  ],
+  setup(c){
+    // ---------- oscilloscope (x 40–640, y 60–420) ----------
+    const S=c.layer('scope');
+    c.el(S,'rect',{x:40,y:60,width:600,height:360,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    c.el(S,'text',{x:56,y:82,fill:c.col.muted,'font-size':16}).textContent='u (V)';
+    c.el(S,'text',{x:296,y:82,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='oscilloscope';
+    c.el(S,'text',{x:536,y:82,fill:c.col.muted,'font-size':16,'text-anchor':'end'}).textContent='schéma, pas à l’échelle';
+    c.el(S,'circle',{cx:560,cy:76,r:8,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    c.el(S,'circle',{cx:592,cy:76,r:8,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    c.el(S,'rect',{x:SC.x,y:SC.y,width:SC.w,height:SC.h,rx:6,fill:c.col.bg,stroke:c.col.line,'stroke-width':2.5});
+    for(let k=1;k<6;k++) c.el(S,'line',{x1:SC.x+k*92,y1:SC.y,x2:SC.x+k*92,y2:SC.y+SC.h,stroke:c.col.line,'stroke-width':1,'stroke-dasharray':'3 7',opacity:.7});
+    this.ax=c.arrow(S,c.col.muted,2.5); this.ax.set({x:SC.x,y:Y0},{x:SC.x+SC.w-4,y:Y0});
+    this.axV=c.arrow(S,c.col.muted,2.5); this.axV.set({x:SC.x,y:Y0},{x:SC.x,y:SC.y+8});
+    for(let k=1;k<=3;k++) c.el(S,'line',{x1:SC.x+k*184,y1:Y0-5,x2:SC.x+k*184,y2:Y0+5,stroke:c.col.muted,'stroke-width':2});
+    c.el(S,'text',{x:618,y:Y0+4,fill:c.col.muted,'font-size':16}).textContent='t';
+    const tick=(x,s,a)=>c.el(S,'text',{x:x,y:384,fill:c.col.muted,'font-size':16,'text-anchor':a||'middle'}).textContent=s;
+    tick(SC.x+4,'0','start'); tick(SC.x+184,'20'); tick(SC.x+368,'40'); tick(SC.x+SC.w-4,'60 ms','end');
+    // ---------- courbe u(t), révélée progressivement de gauche à droite ----------
+    const C=c.layer('curve');
+    const cp=c.el(c.el(C,'defs',{}),'clipPath',{id:'cclip'});
+    this.clipR=c.el(cp,'rect',{x:SC.x,y:SC.y-8,width:0,height:SC.h+16});
+    this.curveG=c.el(C,'g',{'clip-path':'url(#cclip)'});
+    this.curve=c.el(this.curveG,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.pen=c.el(this.curveG,'circle',{r:6,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2,opacity:0});
+    // ---------- repères : crête U_max (c4) et période T (c2) ----------
+    const M=c.layer('marks');
+    this.crestT=c.el(M,'line',{x1:SC.x,y1:Y0-AMP,x2:SC.x+SC.w,y2:Y0-AMP,stroke:c.col.c4,'stroke-width':2,'stroke-dasharray':'8 7',opacity:0});
+    this.crestB=c.el(M,'line',{x1:SC.x,y1:Y0+AMP,x2:SC.x+SC.w,y2:Y0+AMP,stroke:c.col.c4,'stroke-width':2,'stroke-dasharray':'8 7',opacity:0});
+    this.labT=c.el(M,'text',{x:SC.x+SC.w-6,y:Y0-AMP-4,fill:c.col.c4,'font-size':16,'text-anchor':'end',opacity:0}); this.labT.textContent='+325\u00A0V';
+    this.labB=c.el(M,'text',{x:SC.x+6,y:Y0+AMP+16,fill:c.col.c4,'font-size':16,opacity:0}); this.labB.textContent='−325\u00A0V';
+    this.crestDot=c.el(M,'circle',{r:7,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2,opacity:0});
+    this.brG=c.el(M,'g',{opacity:0});
+    this.brL=c.el(this.brG,'line',{stroke:c.col.c2,'stroke-width':3});
+    this.brE1=c.el(this.brG,'line',{stroke:c.col.c2,'stroke-width':3});
+    this.brE2=c.el(this.brG,'line',{stroke:c.col.c2,'stroke-width':3});
+    this.brLab=c.el(this.brG,'text',{y:406,fill:c.col.c2,'font-size':18,'font-weight':700});
+    // ---------- panneau droit (x 680–960, y 60–500) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:PANX,y:60,width:280,height:440,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    c.el(P,'text',{x:820,y:90,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='mesures';
+    this.lampG=c.el(P,'g',{opacity:0});
+    this.glow=c.el(this.lampG,'circle',{cx:732,cy:146,r:36,fill:c.col.c3,opacity:.2});
+    this.bulb=c.el(this.lampG,'circle',{cx:732,cy:146,r:22,fill:c.col.c3});
+    c.el(this.lampG,'rect',{x:722,y:170,width:20,height:9,rx:3,fill:c.col.line});
+    c.el(this.lampG,'text',{x:778,y:140,fill:c.col.ink,'font-size':17,'font-weight':700}).textContent='lampe';
+    this.lampLab=c.el(this.lampG,'text',{x:778,y:164,fill:c.col.c3,'font-size':17,'font-weight':700});
+    c.el(P,'line',{x1:700,y1:196,x2:940,y2:196,stroke:c.col.line,'stroke-width':1.5});
+    const mkrow=(y,lab,labHTML,col)=>{
+      const g=c.el(P,'g',{opacity:0});
+      const l=c.el(g,'text',{x:700,y:y,fill:c.col.muted,'font-size':16});
+      if(labHTML) l.innerHTML=labHTML; else l.textContent=lab;
+      const v=c.el(g,'text',{x:940,y:y+2,fill:col,'font-size':22,'font-weight':700,'text-anchor':'end'});
+      return {g,v};
+    };
+    this.rT=mkrow(234,'période T',null,c.col.c2);
+    this.rF=mkrow(272,'fréquence f',null,c.col.c3);
+    this.rUm=mkrow(310,'','crête U<tspan dy="3" font-size="12">max</tspan>',c.col.c4);
+    this.rU=mkrow(348,'voltmètre',null,c.col.c4);
+    // curseur de fréquence (étape interactive)
+    this.slideG=c.el(P,'g',{opacity:0});
+    c.el(this.slideG,'line',{x1:700,y1:376,x2:940,y2:376,stroke:c.col.line,'stroke-width':1.5});
+    c.el(this.slideG,'text',{x:820,y:402,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='régler f';
+    c.el(this.slideG,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x1,y2:TRACK.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.slideG,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x0,y2:TRACK.y,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    this.hfat=c.el(this.slideG,'circle',{cx:TRACK.x0,cy:TRACK.y,r:22,fill:'#000','fill-opacity':0});
+    this.handle=c.el(this.slideG,'circle',{cx:TRACK.x0,cy:TRACK.y,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.slideG,'text',{x:TRACK.x0,y:460,fill:c.col.muted,'font-size':16}).textContent=FMIN+' Hz';
+    c.el(this.slideG,'text',{x:TRACK.x1,y:460,fill:c.col.muted,'font-size':16,'text-anchor':'end'}).textContent=FMAX+' Hz';
+    c.el(this.slideG,'text',{x:820,y:486,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='si f diminue, T augmente';
+    const onMove=p=>{ c.stop('f'); c.state.f=c.clamp(Math.round(FMIN+(p.x-TRACK.x0)/(TRACK.x1-TRACK.x0)*(FMAX-FMIN)),FMIN,FMAX); };
+    c.drag(this.handle,onMove); c.drag(this.hfat,onMove);
+    this.live=c.formula.querySelector('#vm-live');
+  },
+  render(c,s,t){
+    const fr=c.clamp(Math.round(s.f),FMIN,FMAX);          // fréquence affichée (Hz, entier)
+    const Tms=1000/fr;                                    // T = 1/f, en ms
+    const Td=Math.abs(Tms-Math.round(Tms))<.05?0:1;
+    // courbe u(t) = U_max · sin(2π·f·t), fenêtre de 60 ms sur l’écran
+    let d='M'+SC.x+' '+Y0;
+    for(let x=SC.x+4;x<SC.x+SC.w-2;x+=4){
+      const u=Math.sin(2*Math.PI*fr*((x-SC.x)/PXM)/1000);
+      d+='L'+x+' '+(Y0-AMP*u).toFixed(1);
+    }
+    { const u=Math.sin(2*Math.PI*fr*(SC.w/PXM)/1000); d+='L'+(SC.x+SC.w)+' '+(Y0-AMP*u).toFixed(1); }
+    c.set(this.curve,{d:d});
+    c.set(this.clipR,{width:(SC.w*s.trace).toFixed(1)});
+    const px=SC.x+SC.w*s.trace, pu=Math.sin(2*Math.PI*fr*((px-SC.x)/PXM)/1000);
+    c.set(this.pen,{cx:px.toFixed(1),cy:(Y0-AMP*pu).toFixed(1),opacity:(s.trace>.001&&s.trace<.995)?1:0});
+    // crête U_max = 325 V (c4)
+    c.set(this.crestT,{opacity:s.showU}); c.set(this.crestB,{opacity:s.showU});
+    c.set(this.labT,{opacity:s.showU}); c.set(this.labB,{opacity:s.showU});
+    c.set(this.crestDot,{cx:(SC.x+PXM*Tms/4).toFixed(1),cy:Y0-AMP,opacity:s.showU});
+    // période T sous l’écran (c2)
+    const x1=SC.x+PXM*Tms;
+    c.set(this.brG,{opacity:s.showT});
+    c.line(this.brL,{x:SC.x,y:402},{x:x1,y:402});
+    c.line(this.brE1,{x:SC.x,y:394},{x:SC.x,y:410});
+    c.line(this.brE2,{x:x1,y:394},{x:x1,y:410});
+    this.brLab.setAttribute('x',(x1+12).toFixed(1));
+    this.brLab.textContent='T = '+VM.fmt(Tms,Td)+'\u00A0ms';
+    // valeurs du panneau
+    c.set(this.rT.g,{opacity:s.showT}); this.rT.v.textContent=VM.fmt(Tms,Td)+'\u00A0ms';
+    c.set(this.rF.g,{opacity:s.showF}); this.rF.v.textContent=VM.fmt(fr,0)+'\u00A0Hz';
+    c.set(this.rUm.g,{opacity:s.showU}); this.rUm.v.textContent='325\u00A0V';
+    c.set(this.rU.g,{opacity:s.showU}); this.rU.v.textContent='230\u00A0V';
+    // lampe : brillance perçue = moyenne de u² sur ~1/60 s → clignotement à 2f
+    c.set(this.lampG,{opacity:s.lamp});
+    const w=4*Math.PI*fr, tau=1/60;
+    const B=c.clamp(.5-(Math.sin(w*t)-Math.sin(w*(t-tau)))/(2*w*tau),0,1);
+    c.set(this.bulb,{opacity:(.15+.85*B).toFixed(3)});
+    c.set(this.glow,{opacity:(.35*B).toFixed(3)});
+    this.lampLab.textContent='2f = '+(2*fr)+'\u00A0fois/s';
+    // curseur de fréquence (c3)
+    c.set(this.slideG,{opacity:s.handles});
+    const hx=TRACK.x0+(fr-FMIN)/(FMAX-FMIN)*(TRACK.x1-TRACK.x0);
+    c.set(this.handle,{cx:hx.toFixed(1)}); c.set(this.hfat,{cx:hx.toFixed(1)}); c.set(this.prog,{x2:hx.toFixed(1)});
+    const pe=s.handles>.5?'auto':'none';
+    this.handle.style.pointerEvents=pe; this.hfat.style.pointerEvents=pe;
+    // formule en direct
+    this.live.textContent='= '+VM.fmt(fr,0)+'\u00A0Hz';
+  },
+});
+</script></body></html>

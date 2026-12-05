@@ -1,0 +1,120 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niveau sonore en dB · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Niveau sonore en dB</b></nav><span class="lt-acts"><a href="../pages/niveau-sonore-log.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+<article class="deep">
+<h1>Niveau sonore en dB</h1>
+<p class="lede">Pourquoi la droite de l’animation monte-t-elle de 10 dB à chaque fois que I est multipliée par 10 ? Cette page creuse la formule L = 10·log<sub>10</sub>(I/I<sub>0</sub>) : d’où vient le logarithme, comment lire la droite L(I), et pourquoi deux sources identiques ne doublent pas L.</p>
+
+<h2>La loi</h2>
+<p>Une source sonore émet une <b>puissance acoustique</b> P, en watts (W). À la distance r d’une source ponctuelle, cette puissance se répartit sur une sphère de surface 4πr² : l’<b>intensité acoustique</b> vaut I = P/(4πr²), en watts par mètre carré (W·m<sup>−2</sup>). Plus I est grande, plus le son paraît fort.</p>
+<p>L’oreille perçoit de I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup> (le <b>seuil d’audibilité</b>, à 1 000 Hz) jusqu’à environ 1 W·m<sup>−2</sup> (le <b>seuil de douleur</b>) : un rapport de 10<sup>12</sup>, soit douze ordres de grandeur. Pour ramener tout cela à des nombres maniables, on définit le <b>niveau sonore L</b>, en <b>décibels</b> (dB), à l’aide du logarithme décimal (base 10) :</p>
+<div class="formula">L = 10·log<sub>10</sub>(I/I<sub>0</sub>) &nbsp;avec&nbsp; I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup><br>
+L en dB &nbsp;·&nbsp; I en W·m<sup>−2</sup> &nbsp;·&nbsp; I × 10 ⇒ L + 10 dB &nbsp;·&nbsp; I × 2 ⇒ L + 3 dB</div>
+<p>Le rapport I/I<sub>0</sub> est <b>sans unité</b> (les W·m<sup>−2</sup> se simplifient) : c’est lui qu’on passe au logarithme, jamais I tout seul. La formule se retourne : I = I<sub>0</sub>×10<sup>L/10</sup>. Elle vaut pour toute I &gt; 0 ; si I &lt; I<sub>0</sub>, alors L est négatif, ce qui signifie simplement un son inaudible. Avec plusieurs sources identiques et indépendantes, au même point, on additionne d’abord les intensités : I = I<sub>1</sub> + I<sub>2</sub> + …</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Reprenons l’animation : quand l’axe des I est gradué en puissances de 10 (échelle log), la courbe L(I) devient une droite.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Droite L(I) : niveau sonore L en dB en fonction de l’intensité I graduée en échelle log de 10⁻¹² à 1 W·m⁻² ; la droite passe par 0 dB et monte de 10 dB par décade ; repères : chuchotement 20 dB, conversation 60 dB, marteau-piqueur 100 dB, seuil de douleur 120 dB">
+  <g stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 7" opacity="0.55">
+    <line x1="70" y1="213.3" x2="600" y2="213.3"/>
+    <line x1="70" y1="176.7" x2="600" y2="176.7"/>
+    <line x1="70" y1="140" x2="600" y2="140"/>
+    <line x1="70" y1="103.3" x2="600" y2="103.3"/>
+    <line x1="70" y1="66.7" x2="600" y2="66.7"/>
+    <line x1="70" y1="30" x2="600" y2="30"/>
+  </g>
+  <line x1="70" y1="258" x2="70" y2="26" stroke="#3a4566" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="70,16 63,29 77,29" fill="#3a4566"/>
+  <line x1="70" y1="250" x2="606" y2="250" stroke="#3a4566" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="616,250 603,243 603,257" fill="#3a4566"/>
+  <g stroke="#3a4566" stroke-width="2">
+    <line x1="64" y1="250" x2="70" y2="250"/>
+    <line x1="64" y1="213.3" x2="70" y2="213.3"/>
+    <line x1="64" y1="176.7" x2="70" y2="176.7"/>
+    <line x1="64" y1="140" x2="70" y2="140"/>
+    <line x1="64" y1="103.3" x2="70" y2="103.3"/>
+    <line x1="64" y1="66.7" x2="70" y2="66.7"/>
+    <line x1="64" y1="30" x2="70" y2="30"/>
+  </g>
+  <g font-size="14" fill="#ff7a59" text-anchor="end">
+    <text x="58" y="255">0</text>
+    <text x="58" y="218.3">20</text>
+    <text x="58" y="181.7">40</text>
+    <text x="58" y="145">60</text>
+    <text x="58" y="108.3">80</text>
+    <text x="58" y="71.7">100</text>
+    <text x="58" y="35">120</text>
+  </g>
+  <text x="80" y="18" font-size="15" font-weight="700" fill="#ff7a59">L (dB)</text>
+  <g stroke="#3a4566" stroke-width="2">
+    <line x1="70" y1="250" x2="70" y2="259"/>
+    <line x1="114.2" y1="250" x2="114.2" y2="255"/>
+    <line x1="158.3" y1="250" x2="158.3" y2="259"/>
+    <line x1="202.5" y1="250" x2="202.5" y2="255"/>
+    <line x1="246.7" y1="250" x2="246.7" y2="259"/>
+    <line x1="290.8" y1="250" x2="290.8" y2="255"/>
+    <line x1="335" y1="250" x2="335" y2="259"/>
+    <line x1="379.2" y1="250" x2="379.2" y2="255"/>
+    <line x1="423.3" y1="250" x2="423.3" y2="259"/>
+    <line x1="467.5" y1="250" x2="467.5" y2="255"/>
+    <line x1="511.7" y1="250" x2="511.7" y2="259"/>
+    <line x1="600" y1="250" x2="600" y2="259"/>
+  </g>
+  <g font-size="14" text-anchor="middle">
+    <text x="70" y="272" fill="#ffd166">10⁻¹²</text>
+    <text x="158.3" y="272" fill="#4fd1c5">10⁻¹⁰</text>
+    <text x="246.7" y="272" fill="#4fd1c5">10⁻⁸</text>
+    <text x="335" y="272" fill="#4fd1c5">10⁻⁶</text>
+    <text x="423.3" y="272" fill="#4fd1c5">10⁻⁴</text>
+    <text x="511.7" y="272" fill="#4fd1c5">10⁻²</text>
+    <text x="600" y="272" fill="#4fd1c5" font-weight="700">10⁰</text>
+  </g>
+  <text x="610" y="292" text-anchor="end" font-size="14" fill="#4fd1c5">I (W·m⁻²) — échelle log</text>
+  <line x1="70" y1="250" x2="600" y2="30" stroke="#7cc4ff" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="70" cy="250" r="7" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="158.3" cy="213.3" r="6" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="335" cy="140" r="6" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="511.7" cy="66.7" r="6" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="600" cy="30" r="7" fill="#9b8cff" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="84" cy="46" r="6" fill="#ffd166"/>
+  <text x="98" y="51" font-size="14" fill="#ffd166">I₀ = 1,0×10⁻¹² W·m⁻² : L = 0 dB (seuil d’audibilité)</text>
+  <text x="98" y="73" font-size="14" fill="#7cc4ff">la droite monte de +10 dB par décade (I × 10)</text>
+  <text x="172" y="234" font-size="13" fill="#8a95b3">chuchotement · 20 dB</text>
+  <text x="345" y="158" font-size="13" fill="#8a95b3">conversation · 60 dB</text>
+  <text x="604" y="96" text-anchor="end" font-size="13" fill="#8a95b3">marteau-piqueur · 100 dB</text>
+  <text x="600" y="20" text-anchor="end" font-size="13" fill="#9b8cff">seuil de douleur · 120 dB (I = 1 W·m⁻²)</text>
+</svg>
+<figcaption>Niveau sonore L (en dB) en fonction de l’intensité acoustique I, graduée en échelle log de 10<sup>−12</sup> à 1 W·m<sup>−2</sup> : la droite L = 10·log<sub>10</sub>(I/I<sub>0</sub>) passe par (I<sub>0</sub> ; 0 dB) et monte de 10 dB par décade. Repères : chuchotement 20 dB, conversation 60 dB, marteau-piqueur 100 dB, seuil de douleur 120 dB (I = 1 W·m<sup>−2</sup>).</figcaption>
+</figure>
+<ol>
+  <li>Sur l’axe log, les graduations 10<sup>−12</sup>, 10<sup>−10</sup>, …, 10<sup>0</sup> W·m<sup>−2</sup> sont équidistantes : entre deux graduations, I est multipliée par 100, soit deux <b>décades</b> (une décade = I × 10).</li>
+  <li>log<sub>10</sub>(I/I<sub>0</sub>) compte ces décades : si I = 10<sup>−6</sup> W·m<sup>−2</sup>, alors I/I<sub>0</sub> = 10<sup>6</sup> et log<sub>10</sub>(10<sup>6</sup>) = 6.</li>
+  <li>Donc L = 10 × 6 = 60 dB : chaque décade ajoute 10 dB. La droite passe par (I<sub>0</sub> ; 0 dB) et monte de <b>10 dB par décade</b>, jusqu’à 120 dB pour I = 1 W·m<sup>−2</sup>.</li>
+  <li>À l’envers, pour trouver I connaissant L : I = I<sub>0</sub>×10<sup>L/10</sup>. À L = 100 dB, I = 10<sup>−12</sup>×10<sup>10</sup> = 10<sup>−2</sup> W·m<sup>−2</sup>.</li>
+  <li>Deux sources identiques au même point doublent I, donc L gagne 10·log<sub>10</sub>(2) ≈ 3 dB : ce n’est pas L qui double.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Un marteau-piqueur donne, à 1 m, I = 10<sup>−2</sup> W·m<sup>−2</sup> : L = 10·log<sub>10</sub>(10<sup>−2</sup>/10<sup>−12</sup>) = 10·log<sub>10</sub>(10<sup>10</sup>) = 100 dB. À 2 m, la puissance se répartit sur une sphère 4 fois plus grande : I = 2,5×10<sup>−3</sup> W·m<sup>−2</sup>, donc L = 10·log<sub>10</sub>(2,5×10<sup>9</sup>) = 10 × 9,40 = 94 dB. Doubler la distance fait perdre 10·log<sub>10</sub>(4) ≈ 6 dB.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« 60 dB, c’est 60 W/m². » Non.</b> Le <b>niveau sonore</b> L s’exprime en <b>dB</b> ; c’est l’<b>intensité</b> I qui s’exprime en W·m<sup>−2</sup>. Ici, 60 dB correspond à I = 10<sup>−6</sup> W·m<sup>−2</sup>. Les deux unités ne se mélangent jamais.</div>
+<div class="note pitfall"><b>« Deux sources de 60 dB font 120 dB. » Faux.</b> On n’additionne jamais des dB, et on ne double pas L : deux sources identiques doublent I, donc L gagne 10·log<sub>10</sub>(2) ≈ 3 dB (63 dB ici). 120 dB serait le seuil de douleur.</div>
+<div class="note pitfall"><b>log<sub>10</sub>(I) tout seul n’a pas de sens.</b> I a une unité (W·m<sup>−2</sup>) ; seul le rapport I/I<sub>0</sub>, sans unité, passe au logarithme. Vérifie aussi que I et I<sub>0</sub> sont dans la même unité avant de diviser.</div>
+<div class="note"><b>Distance, perception, seuils.</b> Pour une source ponctuelle, I ∝ 1/r² : r doublée ⇒ I divisée par 4 ⇒ L − 6 dB. Côté oreille, +10 dB (I × 10) sonne environ « deux fois plus fort ». Seuils usuels : 85 dB (danger en cas d’exposition prolongée, lésions possibles de l’oreille) et 120 dB (douleur, I = 1 W·m<sup>−2</sup>).</div>
+
+<h2>Un peu d’histoire</h2>
+<p>L’unité doit son nom à l’inventeur écossais <b>Alexander Graham Bell</b>, qui dépose le brevet du <b>téléphone</b> en <b>1876</b>. Dans les <b>années 1920</b>, les laboratoires de sa compagnie cherchent à mesurer les pertes de signal sur les longues lignes téléphoniques : ils donnent son nom à une unité, le <b>bel</b>, et le <b>décibel</b> (dB) en est le dixième, grâce au préfixe « déci- ». Pour les sons, la référence I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup> a été choisie parce qu’elle est proche du seuil d’audibilité de l’oreille humaine à 1 000 Hz.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="niveau-sonore.html">Niveau sonore : la règle I × 10 ⇒ L + 10 dB (2nde)</a></li>
+  <li><a href="propagation-du-son.html">Propagation du son (v ≈ 340 m/s dans l’air)</a></li>
+  <li><a href="puissance-energie.html">Puissance et énergie (le watt)</a></li>
+  <li><a href="onde-vitesse.html">Ondes périodiques (v = λ·f)</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/niveau-sonore-log.html">▶ Revoir l’animation</a>
+</article>
+</body></html>

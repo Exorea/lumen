@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Résoudre une équation</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Résoudre une équation (4e) — balance à deux plateaux : 3x + 4 = 19.
+   On retire 4 billes de chaque côté (3x = 15), on partage chaque plateau en 3 (x = 5).
+   Étape finale interactive : un curseur teste une valeur de x, la balance penche sauf en x = 5. */
+const P={x:340,y:150}, L=210, SL=135;   // pivot, demi-fléau, longueur des fils
+const SX0=700, SX1=940, SY=440;         // curseur de x (panneau droit)
+const BS=28, MR=7;                      // taille des boîtes x et des billes
+const BX0=[-70.5,-37.5,-4.5], BXC=[-33,0,33], MX0=[26.5,43.5,60.5,77.5]; // positions relatives plateau gauche
+const fmt=x=>{const r=Math.round(x*100)/100;return r.toFixed(2).replace(/\.?0+$/,'').replace('.',',');};
+const FV=inner=>`<span class="fv" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap;opacity:0">${inner}</span>`;
+let E={};
+
+VM.run({
+  title:'Résoudre une équation', level:'4e', hint:'✋ glisse le curseur de x',
+  formula:
+    FV('<span style="color:var(--c1)">3x</span><span class="eq"> + </span><span style="color:var(--c2)">4</span><span class="eq"> = </span><span style="color:var(--c2)">19</span>')+
+    FV('<span style="color:var(--c1)">3x</span><span class="eq"> + </span><span style="color:var(--c2)">4</span><span class="eq"> − </span><span style="color:var(--c2)">4</span><span class="eq"> = </span><span style="color:var(--c2)">19</span><span class="eq"> − </span><span style="color:var(--c2)">4</span>')+
+    FV('<span style="color:var(--c1)">3x</span><span class="eq"> = </span><span style="color:var(--c2)">15</span>')+
+    FV(`${VM.frac('3x','3','var(--c1)')}<span class="eq"> = </span>${VM.frac('15','3','var(--c2)')}`)+
+    FV('<span style="color:var(--c1)">x</span><span class="eq"> = </span><span style="color:var(--good)">5</span>')+
+    FV('<span style="color:var(--c1)">3 × <span id="fx">5</span></span><span class="eq"> + </span><span style="color:var(--c2)">4</span><span class="eq"> = </span><span id="fvv" style="color:var(--c2)">19</span><span class="eq" id="fvc"> ≠ 19</span>'),
+  base:{bal:0, full:0, sub4:0, eq15:0, div3:0, one:0, formula:0, handles:0, x:5},
+  steps:[
+    {caption:'Une balance à deux plateaux.',            state:{bal:1}, dur:4200},
+    {caption:'Les plateaux sont chargés, en équilibre.', state:{full:1, formula:1}, dur:5600},
+    {caption:'On retire 4 billes de chaque côté.',       state:{sub4:1}, dur:6000},
+    {caption:'On simplifie : 3x = 15.',                 state:{eq15:1}, dur:5000},
+    {caption:'On partage chaque plateau en 3.',         state:{div3:1}, dur:5600},
+    {caption:'Il reste x = 5.',                         state:{one:1}, dur:5200},
+    {caption:'À toi : glisse le curseur.',              state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    c.formula.style.position='relative';
+    E.fv=[...document.querySelectorAll('#vm-formula .fv')];
+    /* pied et pivot */
+    const Ls=layer('stand');
+    E.stand=el(Ls,'g',{opacity:0});
+    el(E.stand,'line',{x1:P.x,y1:P.y,x2:P.x-22,y2:P.y+100,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
+    el(E.stand,'line',{x1:P.x,y1:P.y,x2:P.x+22,y2:P.y+100,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
+    el(E.stand,'line',{x1:P.x-32,y1:P.y+100,x2:P.x+32,y2:P.y+100,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.piv=el(Ls,'circle',{cx:P.x,cy:P.y,r:7,fill:col.ink,opacity:0});
+    /* fléau et plateaux */
+    const Lb=layer('bal');
+    E.beam=el(Lb,'line',{stroke:col.ink,'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    E.pans={};
+    ['L','R'].forEach(k=>{
+      const g=el(Lb,'g'), p={};
+      p.s1=el(g,'line',{stroke:col.muted,'stroke-width':2,opacity:0});
+      p.s2=el(g,'line',{stroke:col.muted,'stroke-width':2,opacity:0});
+      p.plate=el(g,'rect',{width:180,height:10,rx:5,fill:col.panel,stroke:col.line,'stroke-width':2,opacity:0});
+      E.pans[k]=p;
+    });
+    /* plateau gauche : 3 boîtes x + 4 billes */
+    const Li=layer('items');
+    E.boxes=[0,1,2].map(()=>{
+      const g=el(Li,'g');
+      const r=el(g,'rect',{width:BS,height:BS,rx:5,fill:col.c1,'fill-opacity':.25,stroke:col.c1,'stroke-width':2.5,opacity:0});
+      const t=el(g,'text',{fill:col.c1,'font-size':20,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central',opacity:0});
+      t.textContent='x';
+      return {r,t};
+    });
+    E.lm=[0,1,2,3].map(()=>el(Li,'circle',{r:MR,fill:col.c2,opacity:0}));
+    /* plateau droit : 19 billes (5 + 5 + 5 + 4) */
+    E.rm=[];
+    for(let r=0;r<4;r++){ const n=r<3?5:4;
+      for(let j=0;j<n;j++){ const m=el(Li,'circle',{r:MR,fill:col.c2,opacity:0}); E.rm.push({e:m,r,j,n}); } }
+    /* groupes du partage en 3 */
+    const Lg=layer('groups');
+    E.gl=[0,1,2].map(()=>el(Lg,'ellipse',{rx:19,ry:16,fill:'none',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'5 5',opacity:0}));
+    E.gr=[0,1,2].map(()=>el(Lg,'ellipse',{rx:47,ry:12.5,fill:'none',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'5 5',opacity:0}));
+    /* étiquettes sous les plateaux */
+    const Ll=layer('labs');
+    const lab=parts=>{ const t=el(Ll,'text',{'font-size':22,'font-weight':700,'text-anchor':'middle',opacity:0});
+      parts.forEach(([txt,fill])=>{ const sp=el(t,'tspan',{fill}); sp.textContent=txt; }); return t; };
+    E.pans.L.lab0=lab([['3x',col.c1],[' + 4',col.c2]]);
+    E.pans.L.lab1=lab([['3x',col.c1]]);
+    E.pans.L.lab2=lab([['x',col.c1]]);
+    E.pans.R.lab0=lab([['19',col.c2]]);
+    E.pans.R.lab1=lab([['15',col.c2]]);
+    E.pans.R.lab2=lab([['5',col.c2]]);
+    /* panneau droit : test d'une valeur de x */
+    const Lp=layer('panel');
+    E.ptitle=el(Lp,'text',{x:820,y:84,fill:col.muted,'font-size':17,'text-anchor':'middle',opacity:0});
+    E.ptitle.textContent='On teste une valeur de x :';
+    E.ptest=el(Lp,'text',{x:820,y:140,'font-size':27,'font-weight':700,'text-anchor':'middle',opacity:0});
+    el(E.ptest,'tspan',{fill:col.c1}).textContent='3x';
+    el(E.ptest,'tspan',{fill:col.muted}).textContent=' + ';
+    el(E.ptest,'tspan',{fill:col.c2}).textContent='4';
+    el(E.ptest,'tspan',{fill:col.muted}).textContent=' = ';
+    E.pv=el(E.ptest,'tspan',{fill:col.c2}); E.pv.textContent='19';
+    E.pcmp=el(E.ptest,'tspan',{fill:col.acc}); E.pcmp.textContent=' ≠ 19';
+    E.pverd=el(Lp,'text',{x:820,y:186,'font-size':20,'font-weight':700,'text-anchor':'middle',opacity:0});
+    E.track=el(Lp,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:col.line,'stroke-width':4,'stroke-linecap':'round',opacity:0});
+    E.ticks=[];
+    for(let i=0;i<=10;i++){ const x=SX0+i*(SX1-SX0)/10;
+      E.ticks.push(el(Lp,'line',{x1:x,y1:SY-6,x2:x,y2:SY+6,stroke:col.muted,'stroke-width':2,opacity:0}));
+      const t=el(Lp,'text',{x,y:SY+26,fill:col.muted,'font-size':12,'text-anchor':'middle',opacity:0});
+      t.textContent=i; E.ticks.push(t);
+    }
+    E.pslab=el(Lp,'text',{y:SY-32,fill:col.c1,'font-size':20,'font-weight':700,'text-anchor':'middle',opacity:0});
+    const hg=el(Lp,'g');
+    E.halo=el(hg,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    E.core=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none',opacity:0});
+    c.drag(E.halo,p=>{ const raw=c.clamp((p.x-SX0)/(SX1-SX0)*10,0,10); c.state.x=Math.round(raw*10)/10; },()=>{ c.stop('x'); });
+  },
+  render(c,s,t){
+    const {set,clamp,lerp}=c, col=c.col;
+    const h=s.handles, sub=s.sub4*(1-h), one=s.one*(1-h);
+    const x=clamp(s.x,0,10), v=3*x+4, eq=Math.abs(v-19)<0.01;
+    const tilt=h*clamp((19-v)*1.4,-13,13);           // penche selon le poids testé
+    const th=tilt*Math.PI/180, co=Math.cos(th), si=Math.sin(th);
+    const BL={x:P.x-L*co,y:P.y-L*si}, BR={x:P.x+L*co,y:P.y+L*si};
+    set(E.beam,{x1:BL.x,y1:BL.y,x2:BR.x,y2:BR.y,opacity:s.bal});
+    set(E.stand,{opacity:s.bal}); set(E.piv,{opacity:s.bal});
+    const pcL={x:BL.x,y:BL.y+SL}, pcR={x:BR.x,y:BR.y+SL};
+    [['L',BL,pcL],['R',BR,pcR]].forEach(([k,A,pc])=>{
+      const p=E.pans[k];
+      set(p.s1,{x1:A.x,y1:A.y,x2:pc.x-80,y2:pc.y+4,opacity:s.bal});
+      set(p.s2,{x1:A.x,y1:A.y,x2:pc.x+80,y2:pc.y+4,opacity:s.bal});
+      set(p.plate,{x:pc.x-90,y:pc.y,opacity:s.bal});
+    });
+    /* plateau gauche */
+    E.boxes.forEach((b,i)=>{
+      let cx=lerp(BX0[i],BXC[i],sub); if(i===0) cx=lerp(cx,0,one);
+      const op=s.full*(i===0?1:(1-one));
+      set(b.r,{x:pcL.x+cx-BS/2,y:pcL.y-BS,opacity:op});
+      set(b.t,{x:pcL.x+cx,y:pcL.y-BS/2,opacity:op});
+    });
+    E.lm.forEach((m,j)=>{
+      set(m,{cx:pcL.x+MX0[j]+sub*(j-1.5)*8, cy:pcL.y-MR-44*sub, opacity:s.full*(1-sub)});
+    });
+    /* plateau droit */
+    E.rm.forEach(m=>{
+      const rem=m.r===3;
+      const rel=m.n===5?(m.j-2)*17:(m.j-1.5)*17;
+      const op=rem? s.full*(1-sub) : s.full*(m.r===0?1:(1-one));
+      set(m.e,{cx:pcR.x+rel+(rem?sub*(m.j-1.5)*8:0), cy:pcR.y-MR-m.r*17+(rem?-44*sub:0), opacity:op});
+    });
+    /* groupes du partage en 3 */
+    E.gl.forEach((e,i)=>{
+      let cx=lerp(BX0[i],BXC[i],sub); if(i===0) cx=lerp(cx,0,one);
+      set(e,{cx:pcL.x+cx, cy:pcL.y-BS/2, opacity:s.div3*(1-h)*(i===0?1:(1-s.one))});
+    });
+    E.gr.forEach((e,r)=>{
+      set(e,{cx:pcR.x, cy:pcR.y-MR-r*17, opacity:s.div3*(1-h)*(r===0?1:(1-s.one))});
+    });
+    /* étiquettes */
+    set(E.pans.L.lab0,{x:pcL.x,y:pcL.y+32,opacity:s.full*(1-sub)});
+    set(E.pans.L.lab1,{x:pcL.x,y:pcL.y+32,opacity:s.full*sub*(1-one)});
+    set(E.pans.L.lab2,{x:pcL.x,y:pcL.y+32,opacity:s.full*one});
+    set(E.pans.R.lab0,{x:pcR.x,y:pcR.y+32,opacity:s.full*(1-sub)});
+    set(E.pans.R.lab1,{x:pcR.x,y:pcR.y+32,opacity:s.full*sub*(1-one)});
+    set(E.pans.R.lab2,{x:pcR.x,y:pcR.y+32,opacity:s.full*one});
+    /* panneau droit */
+    const pop=h;
+    set(E.ptitle,{opacity:pop}); set(E.ptest,{opacity:pop});
+    E.pv.textContent=fmt(v);
+    E.pcmp.textContent=eq?' ✓':' ≠ 19';
+    set(E.pcmp,{fill:eq?col.good:col.acc});
+    set(E.pverd,{opacity:pop,fill:eq?col.good:col.acc});
+    E.pverd.textContent=eq?'équilibre !':(v<19?'trop léger…':'trop lourd…');
+    set(E.track,{opacity:pop});
+    E.ticks.forEach(e=>set(e,{opacity:pop}));
+    const hx=SX0+x/10*(SX1-SX0);
+    set(E.pslab,{x:hx,opacity:pop}); E.pslab.textContent='x = '+fmt(x);
+    set(E.halo,{cx:hx,cy:SY,opacity:pop,'fill-opacity':pop*(.2+.1*Math.sin(t*3))});
+    set(E.core,{cx:hx,cy:SY,opacity:pop,fill:eq?col.good:col.acc});
+    E.halo.style.pointerEvents=pop>.5?'auto':'none';
+    /* formule du bas */
+    const fo=s.formula;
+    const ops=[fo*(1-s.sub4)*(1-h), fo*s.sub4*(1-s.eq15)*(1-h), fo*s.eq15*(1-s.div3)*(1-h),
+               fo*s.div3*(1-s.one)*(1-h), fo*s.one*(1-h), fo*h];
+    E.fv.forEach((e,i)=>e.style.opacity=ops[i]);
+    const fx=document.getElementById('fx'); if(fx) fx.textContent=fmt(x);
+    const fvv=document.getElementById('fvv'); if(fvv) fvv.textContent=fmt(v);
+    const fvc=document.getElementById('fvc'); if(fvc){ fvc.textContent=eq?' = 19':' ≠ 19'; fvc.style.color=eq?'var(--good)':'var(--accent)'; }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Texture filtering</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 6" data-level-fr="Niveau 6">
+<article class="deep">
+
+<h1 lang="en">Texture filtering</h1>
+<h1 lang="fr">Filtrage de texture</h1>
+<p class="lede" lang="en">When a texture is magnified, each pixel lands between texel centres: take the nearest texel, or blend the four around it.</p>
+<p class="lede" lang="fr">Quand une texture est agrandie, chaque pixel tombe entre les centres des texels : prendre le plus proche, ou mélanger les quatre autour.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A <b>texture</b> is a grid of colour cells, the <b>texels</b>, wrapped around 3D surfaces (the animation’s 8×8 smiley is one). Magnified, each pixel maps to a tiny spot of the texture, almost never exactly on a texel centre — yet the renderer must pick a colour for every pixel. That rule is the <b>texture filter</b>.</p>
+<p>Two classic answers: <span class="c4">nearest</span> — the colour of the texel containing the point, crisp but blocky — and <b>bilinear</b> — a blend of the four surrounding texels weighted by the point’s position, turning hard edges into smooth gradients. Pixel-art games want nearest on purpose.</p>
+<p>Both start from the pixel’s texture coordinates <code>(u, v)</code> in texel units: texel <code>(i, j)</code> has its centre at <code>(i + 0.5, j + 0.5)</code>. Nearest reads texel <code>(⌊u⌋, ⌊v⌋)</code>; bilinear reads the four texels around the point and mixes them with two fractions <span class="c1">fu</span> and <span class="c2">fv</span>:</p>
+</div>
+<div lang="fr">
+<p>Une <b>texture</b> est une grille de cellules de couleur, les <b>texels</b>, plaquée sur les surfaces 3D (le smiley 8×8 de l’animation en est une). Agrandie, chaque pixel tombe sur un petit point de la texture, presque jamais sur un centre de texel — et le moteur doit choisir une couleur pour chaque pixel. Cette règle s’appelle le <b>filtrage de texture</b>.</p>
+<p>Deux réponses : <span class="c4">au plus proche</span> — la couleur du texel contenant le point, net mais en blocs — et <b>bilinéaire</b> — le mélange des quatre texels voisins pondéré par le point, qui adoucit les bords. Le pixel art veut « au plus proche » exprès.</p>
+<p>Tout part des coordonnées de texture <code>(u, v)</code> du pixel, en texels : le texel <code>(i, j)</code> a son centre en <code>(i + 0,5, j + 0,5)</code>. Au plus proche : le texel <code>(⌊u⌋, ⌊v⌋)</code> ; en bilinéaire, les quatre texels autour du point, mélangés avec deux fractions <span class="c1">fu</span> et <span class="c2">fv</span> :</p>
+</div>
+<div class="formula"><span class="c4"><span lang="en">nearest</span><span lang="fr">au plus proche</span></span>: c = texel(⌊u⌋, ⌊v⌋)<br>
+<span class="acc">c</span> = lerp( lerp(c00, c10, <span class="c1">fu</span>), lerp(c01, c11, <span class="c1">fu</span>), <span class="c2">fv</span> ) &nbsp;·&nbsp; <span class="c1">fu</span> = <span class="frac"><span>u − i0</span><span>i1 − i0</span></span>, &nbsp;<span class="c2">fv</span> = <span class="frac"><span>v − j0</span><span>j1 − j0</span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="bilinear filtering between four texels">
+  <!-- four texel cells: three background blue, one face yellow -->
+  <rect x="180" y="40" width="120" height="90" fill="#2a4357"/>
+  <rect x="300" y="40" width="120" height="90" fill="#2a4357"/>
+  <rect x="180" y="130" width="120" height="90" fill="#2a4357"/>
+  <rect x="300" y="130" width="120" height="90" fill="#ffd166"/>
+  <g stroke="#3a4566" stroke-width="1.5">
+    <line x1="180" y1="40" x2="180" y2="220"/><line x1="300" y1="40" x2="300" y2="220"/><line x1="420" y1="40" x2="420" y2="220"/>
+    <line x1="180" y1="40" x2="420" y2="40"/><line x1="180" y1="130" x2="420" y2="130"/><line x1="180" y1="220" x2="420" y2="220"/>
+  </g>
+  <text lang="en" x="300" y="28" font-size="13" text-anchor="middle" fill="#8a95b3">four texel centres</text>
+  <text lang="fr" x="300" y="28" font-size="13" text-anchor="middle" fill="#8a95b3">quatre centres de texels</text>
+  <!-- texel centres -->
+  <circle cx="240" cy="85" r="7" fill="#2a4357" stroke="#e8ecf6" stroke-width="1.5"/>
+  <circle cx="360" cy="85" r="7" fill="#2a4357" stroke="#e8ecf6" stroke-width="1.5"/>
+  <circle cx="240" cy="175" r="7" fill="#2a4357" stroke="#e8ecf6" stroke-width="1.5"/>
+  <circle cx="360" cy="175" r="7" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+  <text x="240" y="68" font-size="14" text-anchor="middle">c00</text>
+  <text x="360" y="68" font-size="14" text-anchor="middle">c10</text>
+  <text x="240" y="200" font-size="14" text-anchor="middle">c01</text>
+  <text x="360" y="200" font-size="14" text-anchor="middle" fill="#0d1220">c11</text>
+  <!-- sample point at fu = fv = 0.75 -->
+  <circle cx="330" cy="152.5" r="14" fill="#9b8cff" fill-opacity=".18"/>
+  <g stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="3 4">
+    <line x1="330" y1="152.5" x2="240" y2="85"/><line x1="330" y1="152.5" x2="360" y2="85"/>
+    <line x1="330" y1="152.5" x2="240" y2="175"/><line x1="330" y1="152.5" x2="360" y2="175"/>
+  </g>
+  <circle cx="330" cy="152.5" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="1.5"/>
+  <text lang="en" x="344" y="158" font-size="13" fill="#9b8cff" style="paint-order:stroke" stroke="#151c2f" stroke-width="3">sample point</text>
+  <text lang="fr" x="344" y="158" font-size="13" fill="#9b8cff" style="paint-order:stroke" stroke="#151c2f" stroke-width="3">point d’échantillon</text>
+  <!-- fu bar -->
+  <line x1="240" y1="243" x2="360" y2="243" stroke="#3a4566" stroke-width="3" stroke-linecap="round"/>
+  <line x1="240" y1="243" x2="330" y2="243" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <line x1="240" y1="237" x2="240" y2="249" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="360" y1="237" x2="360" y2="249" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="330" y1="239" x2="330" y2="247" stroke="#ff7a59" stroke-width="1.5"/>
+  <text lang="en" x="300" y="232" font-size="15" font-style="italic" text-anchor="middle" fill="#ff7a59">fu = 0.75</text>
+  <text lang="fr" x="300" y="232" font-size="15" font-style="italic" text-anchor="middle" fill="#ff7a59">fu = 0,75</text>
+  <!-- fv bar -->
+  <line x1="155" y1="85" x2="155" y2="175" stroke="#3a4566" stroke-width="3" stroke-linecap="round"/>
+  <line x1="155" y1="85" x2="155" y2="152.5" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <line x1="149" y1="85" x2="161" y2="85" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="149" y1="175" x2="161" y2="175" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="149" y1="152.5" x2="161" y2="152.5" stroke="#4fd1c5" stroke-width="1.5"/>
+  <text lang="en" x="143" y="135" font-size="15" font-style="italic" text-anchor="end" fill="#4fd1c5">fv = 0.75</text>
+  <text lang="fr" x="143" y="135" font-size="15" font-style="italic" text-anchor="end" fill="#4fd1c5">fv = 0,75</text>
+  <!-- results for this sample point -->
+  <text lang="en" x="543" y="28" font-size="13" text-anchor="middle" fill="#8a95b3">result for this point</text>
+  <text lang="fr" x="543" y="28" font-size="13" text-anchor="middle" fill="#8a95b3">résultat pour ce point</text>
+  <rect x="470" y="55" width="64" height="64" rx="6" fill="#ffd166" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="552" y="55" width="64" height="64" rx="6" fill="#a2935f" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="502" y="45" font-size="13" text-anchor="middle" fill="#8a95b3">nearest</text>
+  <text lang="fr" x="502" y="45" font-size="13" text-anchor="middle" fill="#8a95b3">au plus proche</text>
+  <text lang="en" x="584" y="45" font-size="13" text-anchor="middle" fill="#8a95b3">bilinear</text>
+  <text lang="fr" x="584" y="45" font-size="13" text-anchor="middle" fill="#8a95b3">bilinéaire</text>
+  <text x="502" y="140" font-size="13" text-anchor="middle" fill="#ffd166">#ffd166</text>
+  <text x="584" y="140" font-size="13" text-anchor="middle" fill="#a2935f">#a2935f</text>
+</svg>
+<figcaption lang="en">Sample point at fu = fv = 0.75 between four texel centres. Nearest: the containing texel c11, pure yellow #ffd166. Bilinear: 0.4375 blue + 0.5625 yellow = #a2935f.</figcaption>
+<figcaption lang="fr">Point à fu = fv = 0,75 entre quatre centres de texels. Au plus proche : le texel c11, jaune pur #ffd166. Bilinéaire : 0,4375 de bleu + 0,5625 de jaune = #a2935f.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>The pixel’s centre gets texture coordinates <code>(u, v)</code> in texel units — texel <code>(i, j)</code> occupies [i, i+1] × [j, j+1], centre <code>(i + 0.5, j + 0.5)</code>. In the animation the magnified view covers u, v ∈ [0, 4].</li>
+<li><b>Nearest:</b> the pixel takes the colour of texel <code>(⌊u⌋, ⌊v⌋)</code>, the one containing the point. Magnified, each pixel becomes a solid block: crisp, but blocky.</li>
+<li><b>Bilinear:</b> find the four texel centres around the point (<code>i0 = ⌊u − 0.5⌋</code>, <code>j0 = ⌊v − 0.5⌋</code>, <code>i1 = i0 + 1</code>, <code>j1 = j0 + 1</code>) and the fractions <code>fu = u − 0.5 − i0</code>, <code>fv = v − 0.5 − j0</code>, both in [0, 1].</li>
+<li>Blend twice: horizontally <code>top = lerp(c00, c10, fu)</code>, <code>bottom = lerp(c01, c11, fu)</code>, with <code>lerp(a, b, t) = (1 − t)·a + t·b</code>; then vertically <code>c = lerp(top, bottom, fv)</code>. Unrolled: <code>c = (1−fu)(1−fv)·c00 + fu·(1−fv)·c10 + (1−fu)·fv·c01 + fu·fv·c11</code> — four weights that always sum to 1.</li>
+</ol>
+<p><b>Worked example.</b> Sample point u = 1.25, v = 1.25 in the magnified smiley: i0 = ⌊1.25 − 0.5⌋ = 0, fu = 0.75, and likewise j0 = 0, fv = 0.75. The four texels are c00 = c10 = c01 = background <span class="c4">#2a4357</span> and c11 = face <span class="c3">#ffd166</span>. Weights: 0.0625, 0.1875, 0.1875, 0.5625 — they sum to 1. Bilinear: c = 0.4375·rgb(42, 67, 87) + 0.5625·rgb(255, 209, 102) = rgb(162, 147, 95) = <span class="acc">#a2935f</span>. Nearest: texel (⌊1.25⌋, ⌊1.25⌋) = (1, 1), pure yellow <span class="c3">#ffd166</span>. Same point, two colours: nearest keeps the texel edge hard, bilinear smooths it.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Le centre du pixel reçoit des coordonnées de texture <code>(u, v)</code> en texels — le texel <code>(i, j)</code> occupe [i, i+1] × [j, j+1], centre <code>(i + 0,5, j + 0,5)</code> ; la vue agrandie couvre u, v ∈ [0, 4].</li>
+<li><b>Au plus proche :</b> couleur du texel <code>(⌊u⌋, ⌊v⌋)</code>, celui qui contient le point ; agrandi, chaque pixel devient un bloc uni, net mais en escalier.</li>
+<li><b>Bilinéaire :</b> les quatre centres autour du point (<code>i0 = ⌊u − 0,5⌋</code>, <code>j0 = ⌊v − 0,5⌋</code>, <code>i1 = i0 + 1</code>, <code>j1 = j0 + 1</code>) et les fractions <code>fu = u − 0,5 − i0</code>, <code>fv = v − 0,5 − j0</code>, entre 0 et 1.</li>
+<li>On mélange deux fois : horizontalement <code>haut = lerp(c00, c10, fu)</code>, <code>bas = lerp(c01, c11, fu)</code>, avec <code>lerp(a, b, t) = (1 − t)·a + t·b</code> ; puis verticalement <code>c = lerp(haut, bas, fv)</code>. Tout déplié : <code>c = (1−fu)(1−fv)·c00 + fu·(1−fv)·c10 + (1−fu)·fv·c01 + fu·fv·c11</code> — quatre poids de somme 1.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Point u = 1,25, v = 1,25 dans le smiley agrandi : i0 = ⌊1,25 − 0,5⌋ = 0, fu = 0,75, et de même j0 = 0, fv = 0,75. Quatre texels : c00 = c10 = c01 = fond <span class="c4">#2a4357</span>, c11 = visage <span class="c3">#ffd166</span>. Poids : 0,0625, 0,1875, 0,1875, 0,5625 (somme 1). Bilinéaire : c = 0,4375 × rgb(42, 67, 87) + 0,5625 × rgb(255, 209, 102) = rgb(162, 147, 95) = <span class="acc">#a2935f</span>. Au plus proche : texel (1, 1), jaune pur <span class="c3">#ffd166</span>. Même point, deux couleurs : bord du texel net au plus proche, adouci en bilinéaire.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Nearest magnified = big blocks.</b> Each texel becomes a square of many pixels: the smiley’s outline turns into a texel-scale staircase. A deliberate aesthetic in pixel-art games, wrong for photos or text.</p>
+<p class="note pitfall"><b>Bilinear can only blur.</b> Its weights are all ≥ 0 and sum to 1, so the result stays “between” the four texel colours: a one-texel-wide bright line fades to grey, never sharpens; at high zoom only a finer texture adds detail.</p>
+<p class="note pitfall"><b>Texture borders.</b> Near an edge the four neighbours may not exist; the animation clamps (border texel stretched), wrapping would tile seamlessly. Mixing both leaves visible seams.</p>
+<p class="note good"><b>Cost.</b> Nearest reads 1 texel per pixel, bilinear 4 plus 3 blends — done in hardware, essentially free, hence the default everywhere (trilinear adds mipmaps). But when one pixel spans many texels, bilinear alone still shimmers: that moiré is what mipmaps fix.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Agrandir au plus proche = gros blocs.</b> Chaque texel devient un carré de plusieurs pixels, le contour du smiley vire à l’escalier. Esthétique du pixel art, mauvaise pour photos et textes.</p>
+<p class="note pitfall"><b>Le bilinéaire ne peut que flouter.</b> Poids positifs de somme 1 : le résultat reste « entre » les quatre couleurs ; une ligne d’un texel s’estompe vers le gris, jamais ne s’aiguise. À fort zoom, seule une texture plus fine crée du détail.</p>
+<p class="note pitfall"><b>Les bords de la texture.</b> Près d’un bord, les quatre voisins peuvent manquer : l’animation borne (texel étiré), le « wrap » paverait sans couture. Mélanger les deux laisse des coutures.</p>
+<p class="note good"><b>Le coût.</b> Au plus proche : 1 texel lu par pixel ; bilinéaire : 4 texels et 3 mélanges, en matériel, presque gratuit — d’où le défaut partout. Quand un pixel couvre de nombreux texels, le bilinéaire seul miroite encore : c’est le moiré que les mipmaps corrigent (trilinéaire).</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Texture mapping was introduced by Edwin Catmull in his 1974 PhD thesis (University of Utah): a bitmap wrapped around a curved 3D surface, the ancestor of today’s textured models.</p>
+<p>Bilinear filtering spread with mid-1990s texture-mapped 3D games and was standard on consumer graphics cards by the late 1990s (NVIDIA RIVA TNT, 3dfx Voodoo2, 1998).</p>
+<p>Today every GPU performs bilinear and trilinear filtering in hardware; choosing nearest is usually an artistic decision, as in pixel art.</p>
+</div>
+<div lang="fr">
+<p>Edwin Catmull a introduit la représentation de textures dans sa thèse de 1974 (université de l’Utah) : une image plaquée sur une surface 3D courbe.</p>
+<p>Le bilinéaire s’est répandu avec les jeux 3D texturés du milieu des années 1990 ; standard sur les cartes grand public dès la fin des années 1990 (NVIDIA RIVA TNT, 3dfx Voodoo2, 1998).</p>
+<p>Aujourd’hui, chaque GPU fait bilinéaire et trilinéaire en matériel ; « au plus proche » reste un choix artistique.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="mipmapping.html"><span lang="en">Mipmapping</span><span lang="fr">Mipmapping</span></a></li>
+  <li><a href="uv-mapping.html"><span lang="en">UV mapping</span><span lang="fr">Application UV</span></a></li>
+  <li><a href="perspective-correct.html"><span lang="en">Perspective-correct interpolation</span><span lang="fr">Interpolation corrigée en perspective</span></a></li>
+  <li><a href="antialiasing.html"><span lang="en">Aliasing and anti-aliasing</span><span lang="fr">Crénelage et anticrénelage</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales' theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/texture-filtering.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

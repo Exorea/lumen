@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Réciproque de Pythagore</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Réciproque de Pythagore (4e) — côtés a et b articulés en C, l'angle en C varie. */
+const LA=6, LB=5, U=34;                 // côtés a et b (unités) et échelle (px/unité)
+const C0={x:230,y:400};                 // sommet C fixe ; B horizontal, A tourne autour de C
+const APX=LA*U, BPX=LB*U;
+const THMIN=30, THMAX=150;              // bornes de l'angle en C (degrés)
+const SL={x0:140,x1:580,y:498};         // curseur d'angle
+const BX=690, BW=265, IL=BX+2, SC=(BW-4)/121;  // panneau des aires (121 = (a+b)², pire cas)
+let E={};
+
+VM.run({
+  title:'Réciproque de Pythagore', level:'4e', hint:'✋ glisse le curseur d’angle',
+  formula:`<span style="color:var(--muted)">si</span> <span style="color:var(--c3);font-weight:700">c²</span><span class="eq">=</span><span style="color:var(--c1);font-weight:700">a²</span><span class="eq">+</span><span style="color:var(--c2);font-weight:700">b²</span> <span style="color:var(--muted)">alors</span> <span style="color:var(--good);font-weight:700">rectangle en C</span> <span id="fvals" class="mono" style="font-size:.66em;color:var(--muted)"></span>`,
+  base:{tri:0,labels:0,bars:0,theta:60,right:0,formula:0,handles:0},
+  steps:[
+    {caption:'Côtés a et b articulés en C.',         state:{tri:1,labels:1}, dur:5000},
+    {caption:'Comparons a² + b² et c².',             state:{bars:1}, dur:5500},
+    {caption:'Angle aigu : c² est plus petit.',      state:{theta:40}, tween:1800, dur:5500},
+    {caption:'Angle obtus : c² est plus grand.',     state:{theta:140}, tween:1800, dur:5500},
+    {caption:'À 90°, les deux barres sont égales.',  state:{theta:90,right:1}, tween:2000, dur:6000},
+    {caption:'Le triangle est rectangle en C.',      state:{formula:1}, dur:6500},
+    {caption:'Glisse le curseur d’angle.',           state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig'), pan=layer('panel');
+    /* figure : triangle, côtés colorés, codage de l'angle droit, arc, étiquettes */
+    E.poly=el(fig,'polygon',{class:'nss',fill:col.ink,'fill-opacity':.10,'stroke-linejoin':'round'});
+    E.sa=el(fig,'line',{class:'nss',stroke:col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    E.sb=el(fig,'line',{class:'nss',stroke:col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    E.sc=el(fig,'line',{class:'nss',stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    E.ra=el(fig,'path',{class:'nss',fill:'none',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    E.arc=el(fig,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.thl=el(fig,'text',{fill:col.acc,'font-size':23,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'}); E.thl.textContent='θ';
+    const T=(fill,size,w)=>{const e=el(fig,'text',{fill,'font-size':size,'font-weight':w||700,'text-anchor':'middle','dominant-baseline':'central'});return e;};
+    E.la=T(col.c1,25); E.la.textContent='a';
+    E.lb=T(col.c2,25); E.lb.textContent='b';
+    E.lc=T(col.c3,25); E.lc.textContent='c';
+    E.va=T(col.ink,22,600); E.va.textContent='A';
+    E.vb=T(col.ink,22,600); E.vb.textContent='B';
+    E.vc=T(col.ink,22,600); E.vc.textContent='C';
+    E.pA=el(fig,'circle',{r:5,fill:col.ink}); E.pB=el(fig,'circle',{r:5,fill:col.ink}); E.pC=el(fig,'circle',{r:5,fill:col.ink});
+    /* curseur d'angle */
+    E.track=el(fig,'line',{stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.slFill=el(fig,'line',{stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    E.tick90=el(fig,'line',{stroke:col.muted,'stroke-width':3,'stroke-linecap':'round'});
+    E.ticks=[SL.x0,(SL.x0+SL.x1)/2,SL.x1].map((x,i)=>{const e=el(fig,'text',{x,y:SL.y+26,fill:col.muted,'font-size':16,'text-anchor':'middle'});e.textContent=['30°','90°','150°'][i];return e;});
+    E.thv=el(fig,'text',{x:(SL.x0+SL.x1)/2,y:SL.y-22,fill:col.acc,'font-size':24,'font-weight':700,'text-anchor':'middle',class:'mono'});
+    const hg=el(fig,'g');
+    E.halo=el(hg,'circle',{r:20,fill:col.acc,'fill-opacity':0});
+    E.hcore=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    c.drag(E.halo,p=>{
+      let v=THMIN+c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1)*(THMAX-THMIN);
+      if(Math.abs(v-90)<2) v=90;               // aimant sur l'angle droit
+      c.state.theta=v;
+    },()=>{ c.stop('theta'); });
+    /* panneau : barre a²+b² empilée (c1+c2) et barre c² (c3) */
+    E.ph=el(pan,'text',{x:BX,y:72,fill:col.muted,'font-size':19}); E.ph.textContent='a = 6, b = 5 · aires en u²';
+    E.g1=el(pan,'g');
+    E.tA2=el(E.g1,'text',{x:BX,y:118,fill:col.c1,'font-size':24,'font-weight':700}); E.tA2.textContent='a²';
+    E.tP=el(E.g1,'text',{x:BX+36,y:118,fill:col.muted,'font-size':24}); E.tP.textContent='+';
+    E.tB2=el(E.g1,'text',{x:BX+58,y:118,fill:col.c2,'font-size':24,'font-weight':700}); E.tB2.textContent='b²';
+    E.v1=el(E.g1,'text',{x:955,y:118,fill:col.ink,'font-size':20,'text-anchor':'end',class:'mono'});
+    E.tr1=el(E.g1,'rect',{x:BX,y:130,width:BW,height:22,rx:11,fill:col.panel,stroke:col.line,'stroke-width':2});
+    E.segB=el(E.g1,'rect',{x:IL,y:130,width:0,height:22,fill:col.c2,'fill-opacity':.85});
+    E.segA=el(E.g1,'rect',{x:IL,y:130,width:0,height:22,fill:col.c1,'fill-opacity':.9});
+    E.g2=el(pan,'g');
+    E.tC2=el(E.g2,'text',{x:BX,y:210,fill:col.c3,'font-size':24,'font-weight':700}); E.tC2.textContent='c²';
+    E.v2=el(E.g2,'text',{x:955,y:210,fill:col.ink,'font-size':20,'text-anchor':'end',class:'mono'});
+    E.tr2=el(E.g2,'rect',{x:BX,y:222,width:BW,height:22,rx:11,fill:col.panel,stroke:col.line,'stroke-width':2});
+    E.fillC=el(E.g2,'rect',{x:IL,y:222,width:0,height:22,fill:col.c3,'fill-opacity':.85});
+    E.green=el(E.g2,'rect',{x:IL,y:222,width:0,height:22,fill:col.good,'fill-opacity':.9});
+    E.cval=el(E.g2,'text',{x:955,y:270,fill:col.muted,'font-size':17,'text-anchor':'end',class:'mono'});
+    E.cmpLine=el(E.g2,'line',{stroke:col.muted,'stroke-width':2,'stroke-dasharray':'4 5'});
+    E.cmp=el(E.g2,'text',{x:822,y:318,fill:col.muted,'font-size':26,'font-weight':700,'text-anchor':'middle',class:'mono'});
+  },
+  render(c,s,t){
+    const {set,line,clamp}=c, col=c.col;
+    const th=clamp(s.theta,THMIN,THMAX), rad=th*Math.PI/180, cos=Math.cos(rad), sin=Math.sin(rad);
+    const C=C0, B={x:C0.x+APX,y:C0.y}, A={x:C0.x+BPX*cos,y:C0.y-BPX*sin};
+    const sum=LA*LA+LB*LB, cu2=Math.max(sum-2*LA*LB*cos,1e-9), cu=Math.sqrt(cu2);   // c² = a²+b²-2ab·cos(C)
+    const d90=Math.abs(th-90), mark=clamp(1-d90/.5,0,1), g=clamp(1-d90/1.5,0,1), isEq=d90<.5;
+    const cmp=isEq?'=':(th<90?'<':'>');
+    const fmt=x=>(Math.round(x*10)/10).toString().replace('.',',');
+    const fx=v=>+v.toFixed(1);
+    /* triangle */
+    set(E.poly,{points:`${fx(A.x)},${fx(A.y)} ${fx(B.x)},${fx(B.y)} ${fx(C.x)},${fx(C.y)}`,opacity:s.tri});
+    line(E.sa,C,B); line(E.sb,C,A); line(E.sc,A,B);
+    [E.sa,E.sb,E.sc].forEach(e=>set(e,{opacity:s.tri}));
+    /* codage de l'angle droit en C */
+    const r=26;
+    const p1={x:C.x+r,y:C.y}, p2={x:C.x+r+r*cos,y:C.y-r*sin}, p3={x:C.x+r*cos,y:C.y-r*sin};
+    set(E.ra,{d:`M${fx(p1.x)} ${fx(p1.y)} L${fx(p2.x)} ${fx(p2.y)} L${fx(p3.x)} ${fx(p3.y)}`,opacity:s.tri*s.right*mark});
+    /* arc de l'angle et étiquette θ */
+    const ra=46;
+    set(E.arc,{d:`M${C.x+ra} ${C.y} A${ra} ${ra} 0 0 0 ${fx(C.x+ra*cos)} ${fx(C.y-ra*sin)}`,opacity:s.labels*.9*(1-s.right*mark)});
+    set(E.thl,{x:fx(C.x+64*Math.cos(rad/2)),y:fx(C.y-64*Math.sin(rad/2)),opacity:s.labels});
+    /* étiquettes des côtés et des sommets */
+    const put=(e,x,y,op)=>{ set(e,{x:fx(x),y:fx(y),opacity:op}); };
+    put(E.la,C.x+APX/2,C.y+30,s.labels);
+    const mb={x:(C.x+A.x)/2,y:(C.y+A.y)/2};
+    put(E.lb,mb.x-26*sin,mb.y-26*cos,s.labels);
+    const mc={x:(A.x+B.x)/2,y:(A.y+B.y)/2}, dc={x:mc.x-C.x,y:mc.y-C.y}, lc=Math.hypot(dc.x,dc.y)||1;
+    put(E.lc,mc.x+26*dc.x/lc,mc.y+26*dc.y/lc,s.labels);
+    put(E.va,A.x+22*cos,A.y-22*sin,s.labels);
+    put(E.vb,B.x+22,B.y+30,s.labels);
+    put(E.vc,C.x-16,C.y+32,s.labels);
+    set(E.pA,{cx:fx(A.x),cy:fx(A.y),opacity:s.labels});
+    set(E.pB,{cx:fx(B.x),cy:fx(B.y),opacity:s.labels});
+    set(E.pC,{cx:C.x,cy:C.y,opacity:s.labels});
+    /* curseur d'angle */
+    const hx=SL.x0+(th-THMIN)/(THMAX-THMIN)*(SL.x1-SL.x0), x90=SL.x0+(90-THMIN)/(THMAX-THMIN)*(SL.x1-SL.x0);
+    const sop=s.tri*(.45+.55*s.handles);
+    line(E.track,{x:SL.x0,y:SL.y},{x:SL.x1,y:SL.y}); set(E.track,{opacity:sop});
+    line(E.slFill,{x:SL.x0,y:SL.y},{x:hx,y:SL.y}); set(E.slFill,{opacity:s.tri});
+    line(E.tick90,{x:x90,y:SL.y-8},{x:x90,y:SL.y+8}); set(E.tick90,{opacity:sop});
+    E.ticks.forEach(e=>set(e,{opacity:sop}));
+    set(E.thv,{opacity:s.labels}); E.thv.textContent='θ = '+Math.round(th)+'°';
+    set(E.halo,{cx:fx(hx),cy:SL.y,opacity:s.handles*(.2+.1*Math.sin(t*3))});
+    set(E.hcore,{cx:fx(hx),cy:SL.y,opacity:s.handles});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    /* panneau : barres comparées */
+    const pop=s.bars, wA=LA*LA*SC, wB=LB*LB*SC, wC=Math.min(cu2*SC,BW-4), wSum=wA+wB;
+    set(E.g1,{opacity:pop,transform:`translate(${fx((1-pop)*40)},0)`});
+    set(E.g2,{opacity:pop,transform:`translate(${fx((1-pop)*40)},0)`});
+    set(E.ph,{opacity:pop});
+    set(E.segA,{x:IL,width:fx(wA)});
+    set(E.segB,{x:fx(IL+wA),width:fx(wB)});
+    set(E.fillC,{x:IL,width:fx(wC)});
+    set(E.green,{x:IL,width:fx(wC),opacity:pop*s.right*g});
+    set(E.cmpLine,{x1:fx(IL+wSum),x2:fx(IL+wSum),y1:124,y2:252,opacity:pop*.7});
+    E.v1.textContent=fmt(LA*LA)+' + '+fmt(LB*LB)+' = '+fmt(sum);
+    E.v2.textContent=fmt(cu2); set(E.v2,{fill:(isEq&&s.right>=1)?col.good:col.ink});
+    E.cval.textContent='c = '+fmt(cu);
+    E.cmp.textContent='c² '+cmp+' a² + b²';
+    set(E.cmp,{fill:(isEq&&s.right>=1)?col.good:col.muted});
+    /* formule : valeurs en direct */
+    const fv=document.getElementById('fvals');
+    if(fv){ fv.textContent='c² = '+fmt(cu2)+'  '+cmp+'  a² + b² = '+fmt(sum);
+      fv.style.color=(isEq&&s.right>=1)?'var(--good)':'var(--muted)'; }
+  }
+});
+</script>
+</body>
+</html>

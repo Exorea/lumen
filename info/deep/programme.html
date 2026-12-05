@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Des machines à calculer au programme · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Des machines à calculer au programme</b></nav><span class="lt-acts"><a href="../pages/programme.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>Des machines à calculer au programme</h1>
+<p class="lede">Dans l'animation, la Pascaline additionne 123 + 456 sans effort, mais ne sait pas multiplier. Puis des cartes perforées changent tout : la même machine enchaîne multiplier, additionner, noter. Cette page explique ce qu'est un programme, comment une machine lit des instructions, et pourquoi cette idée est née avant les ordinateurs.</p>
+
+<h2>L'idée</h2>
+<p>Une machine à calculer mécanique n'exécute que les gestes que sa construction lui permet. Les roues dentées de la Pascaline tournent, s'arrêtent, se transmettent des crans : elles savent additionner et soustraire, et c'est tout. Pour obtenir autre chose, il faudrait reconstruire la machine.</p>
+<p>L'idée du <b>programme</b> renverse cette contrainte. On garde la machine fixe, et on lui fournit la liste des actions à enchaîner, sous une forme qu'elle sait lire : une carte perforée. Changer d'actions ne coûte alors qu'une carte, pas une machine.</p>
+<div class="formula">
+Une <b>instruction</b> est une action élémentaire : multiplier, additionner, noter…<br>
+Un <b>programme</b> est une suite finie d'instructions, exécutées l'une après l'autre.<br>
+Machine fixe + programme changeable = machine <b>programmable</b>
+</div>
+<p>Aucune instruction n'est intelligente : chacune est un geste simple et mécanique. C'est leur enchaînement qui produit un résultat utile.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Une machine à roues dentées avec affichage 579, une carte perforée qui entre dans le lecteur, et le programme courant : multiplier, additionner, noter">
+  <text x="200" y="30" text-anchor="middle" font-size="13" fill="#8a95b3">la machine : roues dentées + affichage</text>
+  <rect x="60" y="40" width="280" height="190" rx="10" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <rect x="88" y="58" width="56" height="42" rx="5" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="152" y="58" width="56" height="42" rx="5" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="216" y="58" width="56" height="42" rx="5" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="116" y="88" text-anchor="middle" font-size="26" fill="#ffd166">5</text>
+  <text x="180" y="88" text-anchor="middle" font-size="26" fill="#ffd166">7</text>
+  <text x="244" y="88" text-anchor="middle" font-size="26" fill="#ffd166">9</text>
+  <text x="180" y="135" text-anchor="middle" font-size="13" fill="#7cc4ff">la retenue passe d'une roue à la suivante</text>
+  <circle cx="116" cy="180" r="30" fill="none" stroke="#ff7a59" stroke-width="6" stroke-dasharray="7 7"/>
+  <circle cx="116" cy="180" r="13" fill="none" stroke="#ff7a59" stroke-width="3"/>
+  <circle cx="116" cy="180" r="4" fill="#ff7a59"/>
+  <circle cx="180" cy="180" r="30" fill="none" stroke="#ff7a59" stroke-width="6" stroke-dasharray="7 7"/>
+  <circle cx="180" cy="180" r="13" fill="none" stroke="#ff7a59" stroke-width="3"/>
+  <circle cx="180" cy="180" r="4" fill="#ff7a59"/>
+  <circle cx="244" cy="180" r="30" fill="none" stroke="#ff7a59" stroke-width="6" stroke-dasharray="7 7"/>
+  <circle cx="244" cy="180" r="13" fill="none" stroke="#ff7a59" stroke-width="3"/>
+  <circle cx="244" cy="180" r="4" fill="#ff7a59"/>
+  <rect x="70" y="246" width="170" height="36" rx="5" fill="#4fd1c5"/>
+  <circle cx="88" cy="264" r="4" fill="#3a4566"/>
+  <circle cx="112" cy="264" r="4" fill="#3a4566"/>
+  <circle cx="136" cy="264" r="4" fill="#3a4566"/>
+  <circle cx="160" cy="264" r="4" fill="#3a4566"/>
+  <circle cx="184" cy="264" r="4" fill="#3a4566"/>
+  <circle cx="208" cy="264" r="4" fill="#3a4566"/>
+  <line x1="245" y1="264" x2="286" y2="234" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="294,226 288,235 283.5,228.7" fill="#3a4566"/>
+  <text x="155" y="296" text-anchor="middle" font-size="13" fill="#8a95b3">carte perforée</text>
+  <rect x="400" y="50" width="210" height="180" rx="8" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="505" y="78" text-anchor="middle" font-size="13" fill="#8a95b3">programme en cours</text>
+  <text x="418" y="112" font-size="16" fill="#ffd166">1. multiplier</text>
+  <text x="418" y="142" font-size="16" fill="#ffd166">2. additionner</text>
+  <text x="418" y="172" font-size="16" fill="#ffd166">3. noter</text>
+  <text x="418" y="206" font-size="12" fill="#8a95b3">chaque ligne = une instruction</text>
+  <text x="505" y="258" text-anchor="middle" font-size="12" fill="#8a95b3">carte suivante :</text>
+  <text x="505" y="280" text-anchor="middle" font-size="13" fill="#4fd1c5">1. soustraire · 2. noter</text>
+</svg>
+<figcaption>À gauche, la machine à roues (affichage 579, résultat de 123 + 456) et la carte perforée qui s'engage dans le lecteur. À droite, le programme courant, puis la carte suivante : la machine reste la même, seules les instructions changent.</figcaption>
+</figure>
+<ol>
+  <li>La machine n'a aucun jugement : elle lit une instruction, l'exécute entièrement, puis passe à la suivante. Elle recommence jusqu'à la fin de la carte, puis s'arrête.</li>
+  <li>La carte perforée code les instructions par des trous. Chaque position est trouée ou ne l'est pas : deux états possibles, exactement comme un bit. Le lecteur détecte les trous et les traduit en actions.</li>
+  <li>Exécuter une instruction, c'est déclencher un mécanisme : dans l'animation, multiplier et additionner utilisent les mêmes roues dentées, enchaînées différemment.</li>
+  <li>On change de carte : la même machine rejoue une autre série. Ce n'est pas la machine qui change, c'est le programme : c'est la définition même d'une machine programmable.</li>
+  <li>Un programme peut aussi contenir des répétitions et des tests : « refaire ces instructions tant que… », « si le résultat dépasse 10, alors… ». La machine suit alors des chemins différents selon ses résultats intermédiaires.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Faisons additionner 375 + 168 par les roues, de droite à gauche. Unités : 5 + 8 = 13 ; la roue affiche 3 et transmet 1 cran à la suivante : c'est la <b>retenue</b>. Dizaines : 7 + 6 + 1 (la retenue) = 14 ; on affiche 4, on retient 1. Centaines : 3 + 1 + 1 = 5. Affichage : 543. Cas extrême : 999 + 1 = 1 000. Chaque roue passe de 9 à 0 et pousse la suivante : la retenue traverse les trois roues, comme quand tu poses une addition.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La Pascaline sait multiplier, il suffit d'insister. » Non.</b> Elle n'exécute que l'addition et la soustraction. Pour multiplier, l'utilisateur répète lui-même des additions : 23 × 4, c'est additionner 23, puis 23, puis 23, puis 23, soit 92. La machine ne fait pas cet enchaînement toute seule : elle n'a ni carte, ni programme, ni mémoire des instructions.</div>
+<div class="note pitfall"><b>« Quand on change de programme, on change de machine. » C'est le piège central.</b> Le programme est une suite d'instructions lues par la machine ; la machine, elle, est bâtie une fois pour toutes. La Pascaline reste une additionneuse : elle n'a même pas de lecteur de cartes. Sur la machine analytique, en revanche, changer de carte change bien la série d'actions.</div>
+<div class="note"><b>Un trou, c'est un bit.</b> Une position de carte ne peut valoir que « troué » ou « pas troué » : deux états, comme un bit qui vaut 1 ou 0. Une carte est donc une rangée de bits, et une pile de cartes un long programme. C'est le même principe que le codage binaire, appliqué à des instructions au lieu de nombres.</div>
+<div class="note"><b>Du programme sur cartes au programme en mémoire.</b> Les cartes restent à l'extérieur de la machine : il faut les lire pendant toute l'exécution. Les ordinateurs actuels font mieux : le programme est rangé dans la même mémoire que les données, et changer de programme revient à réécrire des cases mémoire. C'est l'architecture von Neumann, et plus aucune carte n'est nécessaire.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Vers 1642, le Français Blaise Pascal fait construire une machine à roues, la Pascaline, pour aider son père, alors responsable des impôts en Normandie : elle additionne et soustrait, mais ne fait rien d'autre. En 1804, le métier à tisser de Joseph-Marie Jacquard lit des cartes perforées pour commander les motifs du tissu : ces cartes ne calculent pas, elles dictent une suite d'actions. Le Britannique Charles Babbage reprend cette idée pour le calcul : à partir de 1834, il conçoit la machine analytique, pilotée par des cartes perforées ; elle ne sera jamais achevée. Dans les notes publiées en 1843 avec la traduction d'un article de Luigi Menabrea, Ada Lovelace décrit une table d'instructions pour cette machine, souvent considérée comme le premier programme publié.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="machine-turing.html">La machine de Turing</a></li>
+  <li><a href="von-neumann.html">L'architecture von Neumann</a></li>
+  <li><a href="processeur.html">Le processeur</a></li>
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/programme.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

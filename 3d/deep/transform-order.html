@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Transform order matters</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 2" data-level-fr="Niveau 2">
+<article class="deep">
+
+<h1 lang="en">Transform order matters</h1>
+<h1 lang="fr">L’ordre des transformations compte</h1>
+<p class="lede" lang="en">Same two moves, opposite orders, two landing spots — because a rotation also rotates the displacement.</p>
+<p class="lede" lang="fr">Deux mêmes mouvements, dans l’ordre inverse, deux atterrissages différents — parce qu’une rotation fait aussi tourner le déplacement.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A composite transform applies its factors one after another to a point. With column vectors, the matrix <b>closest to the point acts first</b>: in <code>M = T·R</code>, <code>R</code> acts first, then <code>T</code> — swapping the letters swaps the chronology.</p>
+<p>Why do the results differ? Because a rotation rotates <b>every vector</b>, including a displacement already applied: <code>R(p + t) = R(p) + R(t)</code> — the rotation distributes over addition. “Translate, then rotate” therefore ends with the shift turned into <code>R(t)</code>; “rotate, then translate” keeps the shift <code>t</code>. The two poses differ by the fixed vector <code>t − R(t)</code>, of length <code>2|t|·sin(θ/2)</code> — zero only if θ = 0 or t = 0.</p>
+<p>The dot product gives the same length: <code>t·R(t) = |t|² cos θ</code>, so <code>Δ² = 4|t|² sin²(θ/2)</code>.</p>
+</div>
+<div lang="fr">
+<p>Une transformation composée applique ses facteurs l’un après l’autre à un point. Avec des vecteurs colonnes, la matrice <b>la plus proche du point agit en premier</b> : dans <code>M = T·R</code>, c’est <code>R</code> qui agit d’abord, puis <code>T</code> — échanger les lettres échange la chronologie.</p>
+<p>Pourquoi les résultats diffèrent-ils ? Parce qu’une rotation fait tourner <b>tout vecteur</b>, même un déplacement déjà appliqué : <code>R(p + t) = R(p) + R(t)</code>. « Translater, puis tourner » finit donc avec le déplacement changé en <code>R(t)</code> ; « tourner, puis translater » garde <code>t</code>. Les deux poses diffèrent du vecteur fixe <code>t − R(t)</code>, de longueur <code>2|t|·sin(θ/2)</code> — nul seulement si θ = 0 ou t = 0.</p>
+<p>Le produit scalaire donne la même longueur : <code>t·R(t) = |t|² cos θ</code>, donc <code>Δ² = 4|t|² sin²(θ/2)</code>.</p>
+</div>
+<div class="formula">
+<b>M</b> = <span class="c2">T</span> · <span class="c1">R</span> <span class="acc">≠</span> <span class="c1">R</span> · <span class="c2">T</span><br>
+(<span class="c2">T</span>·<span class="c1">R</span>)(<span class="c4">p</span>) = <span class="c1">R</span>(<span class="c4">p</span>) + <span class="c2">t</span> &nbsp;&nbsp; (<span class="c1">R</span>·<span class="c2">T</span>)(<span class="c4">p</span>) = <span class="c1">R</span>(<span class="c4">p</span> + <span class="c2">t</span>) = <span class="c1">R</span>(<span class="c4">p</span>) + <span class="c1">R</span>(<span class="c2">t</span>)<br>
+Δ = |<span class="c2">t</span> − <span class="c1">R</span>(<span class="c2">t</span>)| = 2·|<span class="c2">t</span>|·sin(<span class="frac"><span>θ</span><span>2</span></span>)<br>
+(<span class="c3">S</span>·<span class="c2">T</span>)(<span class="c4">p</span>) = <span class="c3">s</span>·<span class="c4">p</span> + <span class="c3">s</span>·<span class="c2">t</span> <span class="acc">≠</span> (<span class="c2">T</span>·<span class="c3">S</span>)(<span class="c4">p</span>) = <span class="c3">s</span>·<span class="c4">p</span> + <span class="c2">t</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="Two panels, same house, theta 90 degrees and T = (2, 0). Left: rotate about O then translate, the house lands at (2, 0). Right: translate then rotate about O, the house lands at (0, 2). The two results are Delta = 2 times square root of 2 apart.">
+  <rect x="36" y="56" width="264" height="188" rx="14" fill="#151c2f" stroke="#3a4566"/>
+  <rect x="340" y="56" width="264" height="188" rx="14" fill="#151c2f" stroke="#3a4566"/>
+  <line x1="200" y1="204" x2="404" y2="104" stroke="#9b8cff" stroke-width="2.5" stroke-dasharray="8 6"/>
+  <!-- left panel: R then T -->
+  <g transform="translate(100,204)">
+    <polygon points="-28,22 28,22 28,-11 0,-39 -28,-11" fill="none" stroke="#8a95b3" stroke-width="2" stroke-dasharray="7 6"/>
+  </g>
+  <g transform="translate(100,204) rotate(-90)">
+    <polygon points="-28,22 28,22 28,-11 0,-39 -28,-11" fill="#9b8cff" fill-opacity=".07" stroke="#9b8cff" stroke-width="2" stroke-dasharray="7 6"/>
+  </g>
+  <path d="M140,204 A40,40 0 0 0 100,164" fill="none" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="100,164 112,159 112,169" fill="#ff7a59"/>
+  <line x1="100" y1="204" x2="190" y2="204" stroke="#4fd1c5" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="200,204 188,199 188,209" fill="#4fd1c5"/>
+  <g transform="translate(200,204) rotate(-90)">
+    <polygon points="-28,22 28,22 28,-11 0,-39 -28,-11" fill="#7cc4ff" fill-opacity=".88" stroke="#4a7fb8" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M0,14 L0,-26 M-6,-15 L0,-26 L6,-15" fill="none" stroke="#e8ecf6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- right panel: T then R -->
+  <g transform="translate(404,204)">
+    <polygon points="-28,22 28,22 28,-11 0,-39 -28,-11" fill="none" stroke="#8a95b3" stroke-width="2" stroke-dasharray="7 6"/>
+  </g>
+  <g transform="translate(504,204)">
+    <polygon points="-28,22 28,22 28,-11 0,-39 -28,-11" fill="#9b8cff" fill-opacity=".07" stroke="#9b8cff" stroke-width="2" stroke-dasharray="7 6"/>
+  </g>
+  <line x1="404" y1="204" x2="494" y2="204" stroke="#4fd1c5" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="504,204 492,199 492,209" fill="#4fd1c5"/>
+  <path d="M504,204 A100,100 0 0 0 404,104" fill="none" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+  <polygon points="404,104 416,99 416,109" fill="#ff7a59"/>
+  <g transform="translate(404,104) rotate(-90)">
+    <polygon points="-28,22 28,22 28,-11 0,-39 -28,-11" fill="#7cc4ff" fill-opacity=".88" stroke="#4a7fb8" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M0,14 L0,-26 M-6,-15 L0,-26 L6,-15" fill="none" stroke="#e8ecf6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- origins and results -->
+  <circle cx="100" cy="204" r="3.5" fill="#e8ecf6"/>
+  <circle cx="404" cy="204" r="3.5" fill="#e8ecf6"/>
+  <circle cx="200" cy="204" r="4.5" fill="#9b8cff"/>
+  <circle cx="404" cy="104" r="4.5" fill="#9b8cff"/>
+  <!-- language-neutral labels -->
+  <text x="64" y="210" font-size="15" font-style="italic" text-anchor="end" fill="#8a95b3">O</text>
+  <text x="368" y="210" font-size="15" font-style="italic" text-anchor="end" fill="#8a95b3">O</text>
+  <text x="158" y="168" font-size="14" fill="#ff7a59">θ = 90°</text>
+  <text x="144" y="232" font-size="15" font-weight="700" fill="#4fd1c5">T</text>
+  <text x="452" y="150" font-size="14" fill="#ff7a59">θ = 90°</text>
+  <text x="454" y="228" font-size="15" font-weight="700" fill="#4fd1c5">T</text>
+  <!-- bilingual labels: en and fr at the same position, only one shows -->
+  <text lang="en" x="320" y="32" font-size="15" font-weight="600" text-anchor="middle" fill="#9b8cff">Δ = 2√2 ≈ 2.83</text>
+  <text lang="fr" x="320" y="32" font-size="15" font-weight="600" text-anchor="middle" fill="#9b8cff">Δ = 2√2 ≈ 2,83</text>
+  <text lang="en" x="168" y="32" font-size="20" font-weight="700" text-anchor="middle"><tspan fill="#ff7a59">R</tspan><tspan fill="#e8ecf6"> then </tspan><tspan fill="#4fd1c5">T</tspan><tspan fill="#8a95b3"> = </tspan><tspan fill="#4fd1c5">T</tspan><tspan fill="#8a95b3">·</tspan><tspan fill="#ff7a59">R</tspan></text>
+  <text lang="fr" x="168" y="32" font-size="20" font-weight="700" text-anchor="middle"><tspan fill="#ff7a59">R</tspan><tspan fill="#e8ecf6"> puis </tspan><tspan fill="#4fd1c5">T</tspan><tspan fill="#8a95b3"> = </tspan><tspan fill="#4fd1c5">T</tspan><tspan fill="#8a95b3">·</tspan><tspan fill="#ff7a59">R</tspan></text>
+  <text lang="en" x="472" y="32" font-size="20" font-weight="700" text-anchor="middle"><tspan fill="#4fd1c5">T</tspan><tspan fill="#e8ecf6"> then </tspan><tspan fill="#ff7a59">R</tspan><tspan fill="#8a95b3"> = </tspan><tspan fill="#ff7a59">R</tspan><tspan fill="#8a95b3">·</tspan><tspan fill="#4fd1c5">T</tspan></text>
+  <text lang="fr" x="472" y="32" font-size="20" font-weight="700" text-anchor="middle"><tspan fill="#4fd1c5">T</tspan><tspan fill="#e8ecf6"> puis </tspan><tspan fill="#ff7a59">R</tspan><tspan fill="#8a95b3"> = </tspan><tspan fill="#ff7a59">R</tspan><tspan fill="#8a95b3">·</tspan><tspan fill="#4fd1c5">T</tspan></text>
+</svg>
+<figcaption lang="en">Same house, θ = 90°, T = (2, 0). Left, M = T·R: rotate about O (orange arc), then translate by T (teal arrow) — the house lands at (2, 0). Right, M = R·T: translate, then rotate about O — it swings along the big orange arc to (0, 2). The two results sit Δ = 2√2 ≈ 2.83 apart (violet dashes).</figcaption>
+<figcaption lang="fr">Même maison, θ = 90°, T = (2 ; 0). À gauche, M = T·R : on tourne autour de O (arc orange), puis on translate par T (flèche sarcelle) — la maison atterrit en (2 ; 0). À droite, M = R·T : on translate, puis on tourne autour de O — elle balaie le grand arc orange jusqu’en (0 ; 2). Les deux résultats sont à Δ = 2√2 ≈ 2,83 (pointillés violets).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Write each move as a matrix acting on a column vector <code>p</code>: <code>R(θ)</code>, the rotation about the origin O, and <code>T</code>, the translation by <code>t</code>.</li>
+<li>Read a product <b>right to left</b>: in <code>T·R</code> the point is rotated first, then translated; in <code>R·T</code>, the other way round.</li>
+<li>Apply both to the same point: <code>(T·R)(p) = R(p) + t</code>, but <code>(R·T)(p) = R(p + t) = R(p) + R(t)</code> — only the final shift differs, <code>t</code> versus <code>R(t)</code>.</li>
+<li>That difference <code>R(t) − t</code> is the same for every point, so the two images differ by a pure translation and each point is off by the same <code>Δ = 2|t| sin(θ/2)</code>.</li>
+<li>To rotate about another centre <code>c</code>, sandwich the rotation: <code>M = T(c)·R·T(−c)</code> — bring c to O, rotate, move back.</li>
+</ol>
+<p><b>Worked example.</b> θ = 90° counterclockwise (R sends (x, y) to (−y, x)), T = (2, 0), house centred at O = (0, 0) with a vertex at p = (1, 0). <b>R then T</b>: p → R(p) = (0, 1) → + (2, 0) = <b>(2, 1)</b>; the centre goes to (2, 0). <b>T then R</b>: p + t = (3, 0) → R(3, 0) = <b>(0, 3)</b>; the centre goes to (0, 2). The results differ by (2, −2), of length 2√2 ≈ 2.83 — the same Δ = 2·2·sin(45°) for every point, the dashed segment. The animation’s default handles (θ = 90°, T = (3, 0)) give Δ = 3√2 ≈ 4.24.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On écrit chaque mouvement comme une matrice agissant sur un vecteur colonne <code>p</code> : <code>R(θ)</code>, la rotation autour de l’origine O, et <code>T</code>, la translation de <code>t</code>.</li>
+<li>On lit un produit <b>de droite à gauche</b> : dans <code>T·R</code>, le point est d’abord tourné, puis translaté ; dans <code>R·T</code>, c’est l’inverse.</li>
+<li>On applique les deux au même point : <code>(T·R)(p) = R(p) + t</code>, mais <code>(R·T)(p) = R(p + t) = R(p) + R(t)</code> — seul le déplacement final diffère, <code>t</code> contre <code>R(t)</code>.</li>
+<li>Cette différence <code>R(t) − t</code> vaut pour chaque point : les deux images ne diffèrent que par une translation, chaque point étant décalé du même <code>Δ = 2|t| sin(θ/2)</code>.</li>
+<li>Pour tourner autour d’un autre centre <code>c</code>, on encadre la rotation : <code>M = T(c)·R·T(−c)</code> — on amène c en O, on tourne, on revient.</li>
+</ol>
+<p><b>Exemple chiffré.</b> θ = 90° dans le sens antihoraire (R envoie (x, y) sur (−y, x)), T = (2 ; 0), maison centrée en O = (0 ; 0) avec un sommet en p = (1 ; 0). <b>D’abord R, puis T</b> : p → R(p) = (0 ; 1) → + (2 ; 0) = <b>(2 ; 1)</b> ; le centre va en (2 ; 0). <b>D’abord T, puis R</b> : p + t = (3 ; 0) → R(3 ; 0) = <b>(0 ; 3)</b> ; le centre va en (0 ; 2). Les résultats diffèrent de (2 ; −2), de longueur 2√2 ≈ 2,83 : même Δ = 2·2·sin(45°) pour chaque point (les pointillés de la figure). Les réglages par défaut de l’animation (θ = 90°, T = (3 ; 0)) donnent Δ = 3√2 ≈ 4,24.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>When do they commute?</b> Two translations commute, two rotations about the same centre commute, and a uniform scale <code>sI</code> commutes with every matrix. A rotation and a translation commute only if <code>R(t) = t</code> — in 2D, t = 0 or θ = 0; in 3D, t must lie along the rotation axis (a screw motion).</p>
+<p class="note pitfall"><b>Scale disagrees with translate too.</b> <code>(S·T)(p) = s·p + s·t</code> but <code>(T·S)(p) = s·p + t</code>: the shift is scaled in one order only. The animation’s mini panel uses s = 1.5 and t = (1.1, 0.35), a gap of |t|·(s − 1) ≈ 0.58.</p>
+<p class="note pitfall"><b>The classic bug: orbiting instead of spinning.</b> A plain <code>T·R</code> rotates about the world origin O, so an object far from O swings along a big arc — the right panel of the animation. To spin an object around its own centre <code>c</code>, use <code>T(c)·R·T(−c)</code>; forget the <code>T(−c)</code> and it orbits.</p>
+<p class="note good"><b class="good">Fix one convention.</b> Engines compose each object transform as <code>M = T·R·S</code> — scale, then rotate, then translate — in the object’s local frame. In 3D, rotations about different axes do not commute either (<code>R_x·R_y ≠ R_y·R_x</code>): that is why Euler angles come with a stated order, such as yaw–pitch–roll.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Quand est-ce que ça commute ?</b> Deux translations commutent, deux rotations autour du même centre commutent, et une échelle uniforme <code>sI</code> commute avec toute matrice. Une rotation et une translation commutent seulement si <code>R(t) = t</code> : en 2D, t = 0 ou θ = 0 ; en 3D, t le long de l’axe de rotation (mouvement hélicoïdal).</p>
+<p class="note pitfall"><b>L’échelle discute avec la translation, elle aussi.</b> <code>(S·T)(p) = s·p + s·t</code> mais <code>(T·S)(p) = s·p + t</code> : le déplacement n’est mis à l’échelle que dans un seul ordre. Le mini-panneau de l’animation utilise s = 1,5 et t = (1,1 ; 0,35), soit un écart de |t|·(s − 1) ≈ 0,58.</p>
+<p class="note pitfall"><b>Le piège classique : orbiter au lieu de tourner sur soi-même.</b> Un simple <code>T·R</code> tourne autour de l’origine O du monde : un objet loin de O balaie un grand arc, comme au panneau droit de l’animation. Pour tourner autour de son propre centre <code>c</code>, on utilise <code>T(c)·R·T(−c)</code> ; oubliez le <code>T(−c)</code> et l’objet orbite.</p>
+<p class="note good"><b class="good">Une seule convention, toujours la même.</b> Les moteurs composent chaque objet en <code>M = T·R·S</code> — échelle, puis rotation, puis translation — dans son repère local. En 3D, les rotations autour d’axes différents ne commutent pas non plus (<code>R_x·R_y ≠ R_y·R_x</code>) : d’où les angles d’Euler avec leur ordre annoncé, par exemple lacet–tangage–roulis.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Matrix multiplication was systematized by Cayley in his 1858 memoir, after Hamilton had introduced the algebra; before that, geometers composed rotations and translations case by case. Euler had already proved in 1776 that every 3D rotation of a rigid body keeps one axis fixed, and Rodrigues published the explicit axis–angle formula in 1840. In computer graphics, Sutherland’s Sketchpad (1963) transformed drawings hierarchically, and the fixed “scale, rotate, translate” order became standard in APIs such as OpenGL (1992), which post-multiplies matrices — the last transform specified is the first applied to each vertex.</p>
+</div>
+<div lang="fr">
+<p>La multiplication des matrices a été systématisée par Cayley dans son mémoire de 1858, après l’introduction de cette algèbre par Hamilton ; auparavant, les géomètres composaient rotations et translations au cas par cas. Dès 1776, Euler avait démontré que toute rotation d’un solide en 3D conserve un axe fixe, et Rodrigues a publié la formule axe–angle explicite en 1840. En informatique graphique, le Sketchpad de Sutherland (1963) transformait les dessins de façon hiérarchique, et l’ordre fixe « échelle, rotation, translation » s’est imposé dans les API comme OpenGL (1992), qui post-multiplie les matrices : la dernière transformation spécifiée agit la première sur chaque sommet.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="matrix-transform.html"><span lang="en">Matrix as a transformation</span><span lang="fr">La matrice comme transformation</span></a></li>
+  <li><a href="trs.html"><span lang="en">Translate, rotate, scale</span><span lang="fr">Translation, rotation, échelle</span></a></li>
+  <li><a href="homogeneous-coords.html"><span lang="en">Homogeneous coordinates</span><span lang="fr">Coordonnées homogènes</span></a></li>
+  <li><a href="scene-graph.html"><span lang="en">Scene graph</span><span lang="fr">Graphe de scène</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/transform-order.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Charge d’un condensateur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Charge d’un condensateur dans un circuit RC série (Tle spé).
+   À la fermeture de l’interrupteur (t = 0), la tension aux bornes du condensateur
+   vaut E·(1 − e^(−t/τ)) avec τ = R·C, et i(t) = (E/R)·e^(−t/τ). L’axe des temps va
+   de 0 à 6τ : en coordonnées normalisées la courbe a une forme fixe, seules les
+   graduations en secondes dépendent de τ. */
+const fTau=x=> x>=1 ? VM.fmt(x,1) : x>=0.1 ? VM.fmt(x,2) : VM.fmt(x,3);
+
+VM.run({
+  title:'Charge d’un condensateur', level:'Tle spé',
+  base:{closed:0, tc:0, curve:0, tauMark:0, perm:0, formula:0, handles:0, r:10, cap:100},
+  hint:'✋ glisse les curseurs R et C',
+  formula:'<span><span style="color:var(--c1)">u<sub>C</sub>(t)</span><span class="eq"> = </span><span style="color:var(--c4)">E</span><span class="eq"> · (1 − e<sup>−t/τ</sup>)</span></span><span class="eq">;</span><span><span style="color:var(--c3)">τ</span><span class="eq"> = </span><span id="fR" style="color:var(--c3)">10\u00A0kΩ</span><span class="eq"> × </span><span id="fC" style="color:var(--c3)">100\u00A0µF</span><span class="eq"> = </span><span id="fTau" style="color:var(--c3)">1,0\u00A0s</span></span>',
+  steps:[
+    {caption:'Interrupteur ouvert, aucun courant.', state:{closed:0, tc:0, curve:0}, dur:4000},
+    {caption:'On ferme à t = 0.', state:{closed:1}, tween:1400, dur:3800},
+    {caption:'La tension du condensateur monte vers E.', state:{curve:1, tc:1}, tween:6500, dur:8000},
+    {caption:'À t = τ, 7,6 V.', state:{tc:1/6, tauMark:1, formula:1}, tween:2800, dur:5800},
+    {caption:'À t = 5τ, régime permanent.', state:{tc:5/6, perm:1}, tween:2800, dur:5400},
+    {caption:'Glisse R ou C, τ change.', state:{handles:1, tc:1/6, perm:0}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line, bg=c.col.bg;
+    const halo={stroke:bg,'stroke-width':5,'paint-order':'stroke'};
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'middle'}); if(w)e.setAttribute('font-weight',700); e.textContent=str; return e;};
+
+    // ---------- circuit série (x 40–640) ----------
+    const C=c.layer('circuit');
+    c.el(C,'path',{d:'M110 254 V172 H190 M252 172 H335 M445 172 H560 V262 M560 286 V398 H110 V326',
+      fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // générateur E = 12 V
+    c.el(C,'circle',{cx:110,cy:290,r:36,fill:bg,stroke:ink,'stroke-width':3.5});
+    txt(C,110,300,'G',ink,28,'middle',700);
+    txt(C,138,262,'+',c.col.c4,22,'start',700);
+    txt(C,138,332,'−',c.col.c4,22,'start',700);
+    txt(C,152,366,'E = 12\u00A0V',c.col.c4,18,'start',700);
+    // interrupteur (pivot 190,172 ; contact 252,172)
+    c.el(C,'circle',{cx:190,cy:172,r:5,fill:ink});
+    c.el(C,'circle',{cx:252,cy:172,r:5,fill:ink});
+    this.blade=c.el(C,'line',{x1:190,y1:172,x2:236,y2:136,stroke:ink,'stroke-width':4.5,'stroke-linecap':'round'});
+    txt(C,221,120,'interrupteur',mut,16);
+    // résistor R
+    c.el(C,'rect',{x:335,y:154,width:110,height:36,rx:4,fill:'none',stroke:c.col.c3,'stroke-width':4});
+    this.labR=txt(C,390,226,'R = 10\u00A0kΩ',c.col.c3,18,'middle',700);
+    // condensateur C (branche droite) et charges accumulées sur les armatures
+    c.el(C,'line',{x1:538,y1:262,x2:582,y2:262,stroke:ink,'stroke-width':5.5,'stroke-linecap':'round'});
+    c.el(C,'line',{x1:538,y1:286,x2:582,y2:286,stroke:ink,'stroke-width':5.5,'stroke-linecap':'round'});
+    this.labC=txt(C,528,250,'C = 100\u00A0µF',c.col.c3,16,'end');
+    this.readU=c.el(C,'text',{x:528,y:294,'text-anchor':'end',fill:c.col.c1,'font-size':18,'font-weight':700});
+    c.el(this.readU,'tspan',{}).textContent='u';
+    c.el(this.readU,'tspan',{dy:5,'font-size':12}).textContent='C';
+    c.el(this.readU,'tspan',{dy:-5}).textContent=' = ';
+    this.readUval=c.el(this.readU,'tspan',{}); this.readUval.textContent='0,0\u00A0V';
+    txt(C,592,268,'+',c.col.c1,18,'start',700);
+    txt(C,592,294,'−',ink,18,'start',700);
+    this.qp=[]; this.qm=[];
+    for(let i=0;i<10;i++){
+      this.qp.push(c.el(C,'circle',{cx:544+i*3.6,cy:254,r:3.5,fill:c.col.c1,opacity:0}));
+      this.qm.push(c.el(C,'circle',{cx:544+i*3.6,cy:294,r:3.5,fill:c.col.c1,opacity:0}));
+    }
+    // ampèremètre en série (branche du bas)
+    c.el(C,'circle',{cx:335,cy:398,r:28,fill:bg,stroke:ink,'stroke-width':3.5});
+    txt(C,335,407,'A',ink,24,'middle',700);
+    txt(C,373,384,'ampèremètre',mut,16,'start');
+    this.readI=txt(C,335,452,'i = 0,00\u00A0mA',c.col.c2,18,'middle',700);
+    txt(C,48,526,'schéma, pas à l’échelle',mut,16,'start');
+    // courant : flèche de sens + charges mobiles le long de la boucle
+    const AR=c.layer('arr');
+    this.aI=c.arrow(AR,c.col.c2,4);
+    const DT=c.layer('dots');
+    this.dots=[];
+    for(let k=0;k<14;k++) this.dots.push(c.el(DT,'circle',{r:5,fill:c.col.c2,stroke:bg,'stroke-width':1.5,opacity:0}));
+    const loop=[[110,254],[110,172],[560,172],[560,398],[110,398],[110,326]];
+    const cum=[0];
+    for(let i=0;i<loop.length;i++){const a=loop[i],b=loop[(i+1)%loop.length]; cum.push(cum[i]+Math.hypot(b[0]-a[0],b[1]-a[1]));}
+    const tot=cum[cum.length-1];
+    this.path=[];
+    for(let k=0;k<100;k++){
+      const d=k/100*tot; let i=0;
+      while(i<loop.length-1 && cum[i+1]<d) i++;
+      const a=loop[i],b=loop[(i+1)%loop.length],Lg=(cum[i+1]-cum[i])||1,fr=(d-cum[i])/Lg;
+      this.path.push({x:a[0]+(b[0]-a[0])*fr, y:a[1]+(b[1]-a[1])*fr});
+    }
+
+    // ---------- panneau graphe u(t) (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:452,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,74,'charge du condensateur',mut,16);
+    const L=716,Rr=940,T=108,B=336;
+    this.gx={L:L,Rr:Rr,T:T,B:B};
+    c.el(P,'line',{x1:L,y1:B,x2:Rr+6,y2:B,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(P,'line',{x1:L,y1:B,x2:L,y2:T-6,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    this.labU=c.el(P,'text',{x:L,y:96,'text-anchor':'start',fill:c.col.c1,'font-size':16,'font-weight':700});
+    c.el(this.labU,'tspan',{}).textContent='u';
+    c.el(this.labU,'tspan',{dy:4,'font-size':11}).textContent='C';
+    c.el(this.labU,'tspan',{dy:-4}).textContent=' (V)';
+    this.labAsym=txt(P,Rr,96,'E = 12\u00A0V',c.col.c4,16,'end',700);
+    txt(P,L-8,B+5,'0',mut,16,'end');
+    [4,8].forEach(u=>{const y=B-u/12*(B-T);
+      c.el(P,'line',{x1:L,y1:y,x2:Rr,y2:y,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,L-8,y+5,VM.fmt(u,0),c.col.c1,16,'end');});
+    this.asym=c.el(P,'line',{x1:L,y1:T,x2:Rr,y2:T,stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'7 7',opacity:0});
+    for(let f=0;f<=6;f++){const x=L+f/6*(Rr-L); c.el(P,'line',{x1:x,y1:B,x2:x,y2:B+5,stroke:ln,'stroke-width':2});}
+    txt(P,Rr,B+38,'t (s)',mut,16,'end');
+    // courbe u(t) : géométrie fixe en coordonnées normalisées (axe 0 → 6τ)
+    let d='M';
+    for(let i=0;i<=80;i++){const f=i/80; d+=(i?'L':'')+(L+f*(Rr-L)).toFixed(1)+' '+(B-(1-Math.exp(-6*f))*(B-T)).toFixed(1);}
+    this.curve=c.el(P,'path',{d:d,fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':'0 9999'});
+    this.curveLen=this.curve.getTotalLength();
+    // tangente à l’origine (coupe l’asymptote en t = τ) et point u(τ) = 0,632·E
+    const GT=c.layer('tau'); this.gTau=GT;
+    const xTau=L+(Rr-L)/6, y63=B-0.632*(B-T);
+    c.el(GT,'line',{x1:L,y1:B,x2:xTau,y2:T,stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'8 7'});
+    c.el(GT,'line',{x1:xTau,y1:T,x2:xTau,y2:B,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    c.el(GT,'circle',{cx:xTau,cy:y63,r:7,fill:c.col.c3,stroke:bg,'stroke-width':2.5});
+    this.labUtau=c.el(GT,'text',{x:xTau+12,y:y63+5,'text-anchor':'start',fill:c.col.c3,'font-size':16,'font-weight':700});
+    c.el(this.labUtau,'tspan',{}).textContent='u';
+    c.el(this.labUtau,'tspan',{dy:4,'font-size':11}).textContent='C';
+    c.el(this.labUtau,'tspan',{dy:-4}).textContent='(τ) = 7,6\u00A0V';
+    c.set(this.labUtau,halo);
+    this.labTau=txt(GT,xTau,B+18,'τ',c.col.c3,16);
+    c.set(GT,{opacity:0});
+    // marqueur 5τ (régime permanent atteint à 99,3 %)
+    const GP=c.layer('perm'); this.gPerm=GP;
+    const x5=L+5/6*(Rr-L);
+    c.el(GP,'line',{x1:x5,y1:B,x2:x5,y2:T+6,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    this.lab5=txt(GP,x5,B+18,'5τ',c.col.c3,16);
+    c.set(GP,{opacity:0});
+    // curseur temporel
+    const GC=c.layer('cursor');
+    this.curLine=c.el(GC,'line',{stroke:ink,'stroke-width':2,'stroke-dasharray':'5 5',opacity:0});
+    this.curDot=c.el(GC,'circle',{r:8,fill:c.col.c1,stroke:bg,'stroke-width':3,opacity:0});
+    this.curLab=txt(GC,0,B-12,'',ink,16,'start',700); c.set(this.curLab,halo);
+
+    // ---------- curseurs R et C (étape interactive) ----------
+    const S=c.layer('sliders'); this.sliders=S;
+    txt(S,700,406,'R',c.col.c3,20,'start',700);
+    c.el(S,'line',{x1:740,y1:400,x2:880,y2:400,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillR=c.el(S,'line',{x1:740,y1:400,x2:740,y2:400,stroke:c.col.c3,'stroke-width':7,'stroke-linecap':'round'});
+    this.hR=c.el(S,'circle',{cx:740,cy:400,r:11,fill:c.col.c3,stroke:bg,'stroke-width':3});
+    this.valR=txt(S,892,406,'10\u00A0kΩ',c.col.c3,17,'start',700);
+    txt(S,740,426,'1\u00A0kΩ',mut,16); txt(S,880,426,'50\u00A0kΩ',mut,16);
+    txt(S,700,454,'C',c.col.c3,20,'start',700);
+    c.el(S,'line',{x1:740,y1:448,x2:880,y2:448,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillC=c.el(S,'line',{x1:740,y1:448,x2:740,y2:448,stroke:c.col.c3,'stroke-width':7,'stroke-linecap':'round'});
+    this.hC=c.el(S,'circle',{cx:740,cy:448,r:11,fill:c.col.c3,stroke:bg,'stroke-width':3});
+    this.valC=txt(S,892,454,'100\u00A0µF',c.col.c3,17,'start',700);
+    txt(S,740,474,'10\u00A0µF',mut,16); txt(S,880,474,'470\u00A0µF',mut,16);
+    c.set(S,{opacity:0});
+    c.drag(this.hR,p=>{ c.stop('r'); c.state.r=Math.round(c.clamp(1+(p.x-740)/140*49,1,50)); });
+    c.drag(this.hC,p=>{ c.stop('cap'); c.state.cap=Math.round(c.clamp(10+(p.x-740)/140*460,10,470)); });
+
+    this.fR=c.formula.querySelector('#fR');
+    this.fC=c.formula.querySelector('#fC');
+    this.fTauEl=c.formula.querySelector('#fTau');
+  },
+  render(c,s,t){
+    const E=12;
+    const r=Math.max(s.r,1), cap=Math.max(s.cap,1);
+    const tau=r*cap/1000;                        // τ = R·C, en secondes
+    const tc=c.clamp(s.tc,0,1);                   // curseur : t = 6τ·tc
+    const uC=E*(1-Math.exp(-6*tc));               // tension u au curseur
+    const i_mA=s.closed*(E/r)*Math.exp(-6*tc);    // i au curseur, en mA (E/R donne des mA si R en kΩ)
+    const L=this.gx.L, Rr=this.gx.Rr, T=this.gx.T, B=this.gx.B;
+    const X=f=>L+f*(Rr-L), Y=u=>B-u/E*(B-T);
+
+    // ----- circuit -----
+    c.line(this.blade,{x:190,y:172},c.lerp({x:236,y:136},{x:252,y:172},s.closed));
+    this.readUval.textContent=VM.fmt(uC,1)+'\u00A0V';
+    this.readI.textContent='i = '+VM.fmt(i_mA,2)+'\u00A0mA';
+    this.labR.textContent='R = '+VM.fmt(s.r,0)+'\u00A0kΩ';
+    this.labC.textContent='C = '+VM.fmt(s.cap,0)+'\u00A0µF';
+    const oI=c.clamp(i_mA/(E/r),0,1);             // 0 quand l’interrupteur est ouvert
+    const sp=0.03+0.45*oI, M=this.path.length, N=this.dots.length;
+    for(let k=0;k<N;k++){
+      const u=((t*sp+k/N)%1+1)%1, idx=u*M, i0=Math.floor(idx)%M, fr=idx-Math.floor(idx);
+      const a=this.path[i0], b=this.path[(i0+1)%M];
+      const px=a.x+(b.x-a.x)*fr, py=a.y+(b.y-a.y)*fr;
+      const fade=Math.max(1-c.smooth(240,262,py), c.smooth(286,308,py));  // pas de courant à travers C
+      c.set(this.dots[k],{cx:px.toFixed(1), cy:py.toFixed(1), opacity:(oI*fade).toFixed(3)});
+    }
+    this.aI.set({x:285,y:172},{x:325,y:172},oI);
+    const nq=Math.round(10*uC/E);                 // charges accumulées sur les armatures, q ∝ u
+    for(let i=0;i<10;i++){ c.set(this.qp[i],{opacity:i<nq?1:0}); c.set(this.qm[i],{opacity:i<nq?1:0}); }
+
+    // ----- graphe -----
+    c.set(this.curve,{'stroke-dasharray':(s.curve*this.curveLen).toFixed(1)+' '+(this.curveLen+2).toFixed(1)});
+    c.set(this.asym,{opacity:s.curve});
+    c.set(this.labAsym,{opacity:s.curve});
+    c.set(this.gTau,{opacity:s.tauMark});
+    c.set(this.gPerm,{opacity:s.perm});
+    this.labTau.textContent='τ = '+fTau(tau)+'\u00A0s';
+    this.lab5.textContent='5τ = '+fTau(5*tau)+'\u00A0s';
+    const x=X(tc), y=Y(uC);
+    c.set(this.curLine,{x1:x,y1:y,x2:x,y2:B,opacity:s.closed});
+    c.set(this.curDot,{cx:x,cy:y,opacity:s.closed});
+    this.curLab.textContent='t = '+fTau(tc*6*tau)+'\u00A0s';
+    if(x>Rr-110) c.set(this.curLab,{x:x-8,y:B-12,'text-anchor':'end',opacity:s.closed});
+    else c.set(this.curLab,{x:x+8,y:B-12,'text-anchor':'start',opacity:s.closed});
+
+    // ----- curseurs -----
+    const hxR=740+(r-1)/49*140, hxC=740+(cap-10)/460*140;
+    c.set(this.fillR,{x2:hxR}); c.set(this.hR,{cx:hxR});
+    c.set(this.fillC,{x2:hxC}); c.set(this.hC,{cx:hxC});
+    this.valR.textContent=VM.fmt(s.r,0)+'\u00A0kΩ';
+    this.valC.textContent=VM.fmt(s.cap,0)+'\u00A0µF';
+    c.set(this.sliders,{opacity:s.handles});
+    this.hR.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.hC.style.pointerEvents=s.handles>0.5?'auto':'none';
+
+    // ----- formule : valeurs en direct -----
+    if(this.fR){ this.fR.textContent=VM.fmt(s.r,0)+'\u00A0kΩ';
+      this.fC.textContent=VM.fmt(s.cap,0)+'\u00A0µF';
+      this.fTauEl.textContent=fTau(tau)+'\u00A0s'; }
+  },
+});
+</script></body></html>

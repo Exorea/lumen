@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Principe d’inertie</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Principe d'inertie (2nde) — palet (disque) sur piste verglacée, vue de dessus.
+   Le mouvement boucle sur T = 4 s : position et vitesse sont des fonctions pures
+   de l'état (F) et du temps t, donc rejouables à l'envers.
+   F ⊥ v, constante : x = x0 + v0·t et u = ½·(F/m)·t², v = (v0, (F/m)·t).
+   Si F = 0 : mouvement rectiligne uniforme, le vecteur vitesse est conservé (pas la position).
+   Échelles écran : 36 px/m selon x, 1,05 px/m selon la perpendiculaire (schéma, pas à l'échelle). */
+const M=0.5, V0=3, T=4, X0=1, SX=36, SY=1.05;   // masse (kg), v0 (m/s), boucle (s), échelles px/m
+const vec=(s,col)=>`<span style="color:${col};font-weight:700;position:relative;display:inline-block">${s}<span style="position:absolute;left:0;right:0;top:-.5em;font-size:.55em;line-height:1;text-align:center">→</span></span>`;
+
+VM.run({
+  title:'Principe d’inertie', level:'2nde',
+  base:{F:0, f:0, trail:0, vel:0, vals:0, live:0, mru:0, space:0, formula:0, handles:0},
+  hint:'✋ glisse la pointe de la flèche F (0 – 10 N)',
+  formula:'<span>si '+vec('Σ\u00A0F','var(--c1)')+'<span class="eq"> = 0, alors </span>'+vec('v','var(--c2)')+'<span class="eq"> = constante</span></span>',
+  steps:[
+    {caption:'Palet lancé : trajectoire rectiligne.', state:{trail:1, vel:1, vals:1}, dur:4600},
+    {caption:'Sans force, mouvement rectiligne uniforme.', state:{mru:1}, dur:4600},
+    {caption:'Une force F courbe la trajectoire.', state:{f:1, F:6, live:1}, tween:1600, dur:5400},
+    {caption:'On cesse F : v = constante.', state:{f:0, F:0}, tween:1200, dur:4600},
+    {caption:'Dans l’espace, v = constante indéfiniment.', state:{space:1}, tween:2200, dur:5200},
+    {caption:'À toi : glisse la pointe de F.', state:{space:0, f:1, F:5, live:1, formula:1, handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const txt=(p,x,y,s,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    const S=c.layer('stars'), Fg=c.layer('fig'), P=c.layer('panel'), H=c.layer('hnd');
+    this.S=S;
+    // champ d'étoiles (étape « espace »)
+    const rnd=VM.rng(11);
+    for(let i=0;i<60;i++) c.el(S,'circle',{cx:52+rnd()*580, cy:52+rnd()*420, r:1.2+rnd()*1.7, fill:c.col.ink});
+    txt(S,400,84,'aucune force',c.col.muted,20);
+    // surface verglacée (vue de dessus)
+    this.band=c.el(Fg,'rect',{x:44,y:44,width:596,height:440,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.bandLab=txt(Fg,62,462,'glace, frottements négligeables · vue de dessus',c.col.muted,16,'start');
+    txt(Fg,48,516,'schéma, pas à l’échelle',c.col.muted,16,'start');
+    // trajectoires : pointillée (boucle prévue) + pleine (parcourue jusqu'à t)
+    this.ghost=c.el(Fg,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round','stroke-dasharray':'1 10'});
+    this.trail=c.el(Fg,'path',{fill:'none',stroke:c.col.c3,'stroke-width':4.5,'stroke-linecap':'round'});
+    // palet et vecteurs
+    this.puck=c.el(Fg,'circle',{r:16,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.av=c.arrow(Fg,c.col.c2,5); this.aF=c.arrow(Fg,c.col.c1,6);
+    this.vLab=txt(Fg,0,0,'v',c.col.c2,24,'start',700);
+    this.fLab=txt(Fg,0,0,'F',c.col.c1,24,'end',700);
+    // étiquette « v = constante »
+    this.chip=c.el(Fg,'g',{opacity:0});
+    c.el(this.chip,'rect',{x:48,y:50,width:180,height:38,rx:19,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(this.chip,138,75,'v = constante',c.col.c2,17,'middle',700);
+    this.tLab=txt(Fg,636,76,'',c.col.muted,18,'end');
+    // poignée : la pointe de la flèche F règle son intensité (10 px par newton)
+    this.hnd=c.el(H,'circle',{r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.hnd,p=>{ const py=this._py||400; c.stop('F'); c.state.F=c.clamp((py-p.y)/10,0,10); });
+    // panneau de valeurs
+    c.el(P,'rect',{x:680,y:56,width:280,height:408,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.pT=txt(P,820,94,'Valeurs',c.col.muted,17);
+    this.pM=txt(P,700,142,'m = 0,50\u00A0kg',c.col.c4,21,'start',700);
+    this.pV0=txt(P,700,184,'v₀ = 3,0\u00A0m·s⁻¹',c.col.c2,21,'start',700);
+    this.pF=txt(P,700,236,'',c.col.c1,22,'start',700);
+    this.pV=txt(P,700,292,'',c.col.c2,28,'start',700);
+    c.el(P,'line',{x1:700,y1:330,x2:940,y2:330,stroke:c.col.line,'stroke-width':1.5});
+    txt(P,700,364,'F = 0 ⇒ v = constante',c.col.muted,16,'start');
+    txt(P,700,394,'F ≠ 0 ⇒ trajectoire courbe',c.col.muted,16,'start');
+  },
+  render(c,s,t){
+    const tau=((t%T)+T)%T;
+    const a=s.F/M;                                    // F/m en m·s⁻² (M = 0,50 kg, jamais nul)
+    const px=64+SX*(X0+V0*tau);
+    const pyBase=c.lerp(400,230,s.space);
+    const py=pyBase-SY*.5*a*tau*tau;                  // u = ½·(F/m)·t² selon la perpendiculaire
+    this._py=py;
+    // trajectoires
+    const N=48, full=[], done=[];
+    for(let i=0;i<=N;i++){
+      const ti=T*i/N, xi=64+SX*(X0+V0*ti), yi=pyBase-SY*.5*a*ti*ti, p=(i?'L':'M')+xi.toFixed(1)+' '+yi.toFixed(1);
+      full.push(p); if(ti<=tau) done.push(p);
+    }
+    done.push('L'+px.toFixed(1)+' '+py.toFixed(1));
+    c.set(this.ghost,{d:full.join(''),opacity:.3*s.trail});
+    c.set(this.trail,{d:done.join(''),opacity:s.trail});
+    // palet et vecteur vitesse v = (v0, (F/m)·t)
+    c.set(this.puck,{cx:px,cy:py,opacity:1});
+    const vx=SX*V0, vy=-SY*a*tau, vl=Math.hypot(vx,vy)||1;
+    const vsi=Math.hypot(V0,a*tau);
+    const L=Math.min(105,Math.max(40,30+12*vsi));
+    const bx=Math.min(px+vx/vl*L,632), by=Math.max(py+vy/vl*L,44);
+    this.av.set({x:px,y:py},{x:bx,y:by},s.vel);
+    const right=bx<=560;
+    c.set(this.vLab,{x:right?Math.min(bx+18,620):bx-18, y:Math.max(by-12,44), opacity:s.vel, 'text-anchor':right?'start':'end'});
+    // force F perpendiculaire, étiquette et poignée (pointe bornée dans le cadre)
+    const fLen=Math.min(10*s.F, Math.max(0, py-54));
+    this.aF.set({x:px,y:py},{x:px,y:py-fLen},s.f);
+    c.set(this.fLab,{x:px-18,y:py-fLen/2+8,opacity:s.f*(fLen>=6?1:0)});
+    c.set(this.hnd,{cx:px,cy:py-fLen,opacity:s.handles});
+    this.hnd.style.pointerEvents=s.handles>.5?'auto':'none';
+    // puce « v = constante » (s'efface quand F ≠ 0), fond « espace », glace
+    c.set(this.chip,{opacity:s.mru*(1-c.smooth(.3,1.2,s.F))});
+    c.set(this.S,{opacity:s.space});
+    c.set(this.band,{opacity:1-s.space});
+    c.set(this.bandLab,{opacity:1-s.space});
+    this.tLab.textContent='t = '+VM.fmt(tau,1)+'\u00A0s';
+    // panneau : valeurs en direct
+    c.set(this.pT,{opacity:s.vals}); c.set(this.pM,{opacity:s.vals}); c.set(this.pV0,{opacity:s.vals});
+    c.set(this.pF,{opacity:s.live}); c.set(this.pV,{opacity:s.live});
+    this.pF.textContent='F = '+VM.fmt(s.F,1)+'\u00A0N';
+    this.pV.textContent='v = '+VM.fmt(vsi,1)+'\u00A0m·s⁻¹';
+  },
+});
+</script></body></html>

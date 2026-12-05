@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Loi binomiale</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Planche de Galton à n = 6 rangées (Tle spé) : X = nombre de « droite » suit B(6 ; p).
+   Aléatoire à graine fixe (mulberry32) ; le curseur p biaise la chute des billes. */
+const N=6, NB=64, SEED=20250607;
+const CX=330, DX=58, Y0=100, DY=44, BIN_TOP=346, FLOOR=500, SCALE=150/26;
+const SL={x0:700,x1:940,y:330};
+const fmt=(v,d)=>v.toFixed(d).replace('.',',');
+const nail=(r,j)=>({x:CX+(j-r/2)*DX, y:Y0+r*DY});
+const binX=k=>CX+(k-3)*DX;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* triangle de Pascal (nombre de chemins menant à chaque clou) */
+const PASC=[]; for(let r=0;r<=N;r++){PASC.push([]);for(let j=0;j<=r;j++)PASC[r][j]=(j===0||j===r)?1:PASC[r-1][j-1]+PASC[r-1][j];}
+const binomK=k=>PASC[N][k];
+
+/* graines : N tirages uniformes par bille, à graine fixe */
+const rng=mulberry32(SEED);
+const U=[]; for(let b=0;b<NB;b++){const row=[]; for(let r=0;r<N;r++) row.push(rng()); U.push(row);}
+
+let pT=-10, refall=false;
+const E={};
+
+VM.run({
+  title:'Loi binomiale', level:'Tle spé', hint:'✋ glisse le curseur p',
+  formula:`<span><b style="color:var(--c2)">P</b>(X = k)<span class="eq"> = </span><span style="color:var(--c3)">C</span>(<span id="fn">6</span> ; k)<span class="eq"> · </span><span style="color:var(--accent)">p</span><sup>k</sup><span class="eq"> · </span>(1 − <span style="color:var(--accent)">p</span>)<sup><span id="fnk">6 − k</span></sup><span class="eq">, avec </span><span id="fpv" class="mono" style="color:var(--accent)">p = 0,50</span></span>`,
+  base:{board:0,arrows:0,pascal:0,drop:0,klabels:0,theo:0,panel:0,formula:0,handles:0,p:.5},
+  steps:[
+    {caption:'Une planche de Galton à six rangées.',       state:{board:1}},
+    {caption:'À chaque clou, gauche ou droite.',           state:{arrows:1}},
+    {caption:'Chaque clou porte son nombre de chemins.',   state:{pascal:1}, dur:5200},
+    {caption:'On lâche 64 billes, une par une.',           state:{drop:1}, tween:9000, dur:11000},
+    {caption:'Sept cases, sept valeurs possibles pour X.', state:{klabels:1}},
+    {caption:'La loi binomiale prévoit l’histogramme.',    state:{theo:1,panel:1,formula:1}, dur:6000},
+    {caption:'Biaise la chute en réglant p.',              state:{handles:1}, hold:true},
+  ],
+  reset(){ pT=-10; refall=false; },
+  setup(c){
+    const {el,col,layer}=c;
+    /* déflecteur, clous, cases */
+    const Lb=E.gBoard=layer('board');
+    el(Lb,'line',{class:'nss',x1:CX-24,y1:44,x2:CX-7,y2:86,stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round'});
+    el(Lb,'line',{class:'nss',x1:CX+24,y1:44,x2:CX+7,y2:86,stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round'});
+    for(let r=0;r<N;r++) for(let j=0;j<=r;j++){const q=nail(r,j);
+      el(Lb,'circle',{cx:q.x,cy:q.y,r:5,fill:col.muted});}
+    for(let k=0;k<=N+1;k++){const x=CX+(k-(N+1)/2)*DX;
+      el(Lb,'line',{class:'nss',x1:x,y1:BIN_TOP,x2:x,y2:FLOOR,stroke:col.line,'stroke-width':2.5});}
+    el(Lb,'line',{class:'nss',x1:CX-(N+1)/2*DX,y1:FLOOR,x2:CX+(N+1)/2*DX,y2:FLOOR,stroke:col.line,'stroke-width':3,'stroke-linecap':'round'});
+    /* flèches gauche / droite sous deux clous */
+    const defs=el(null,'defs');
+    const mk=el(defs,'marker',{id:'garr',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:6.5,markerHeight:6.5,orient:'auto-start-reverse'});
+    el(mk,'path',{d:'M0 0L10 5L0 10z',fill:col.muted});
+    const La=E.gArrows=layer('arrows');
+    [[0,0],[2,1]].forEach(([r,j])=>{
+      const a=nail(r,j), l=nail(r+1,j), rr=nail(r+1,j+1);
+      el(La,'line',{class:'nss',x1:a.x,y1:a.y,x2:l.x,y2:l.y,stroke:col.muted,'stroke-width':2.5,'marker-end':'url(#garr)'});
+      el(La,'line',{class:'nss',x1:a.x,y1:a.y,x2:rr.x,y2:rr.y,stroke:col.muted,'stroke-width':2.5,'marker-end':'url(#garr)'});
+    });
+    E.labL=el(La,'text',{x:314,y:128,'text-anchor':'end','font-size':16,'font-weight':600,fill:col.muted});
+    E.labR=el(La,'text',{x:346,y:128,'text-anchor':'start','font-size':16,'font-weight':600,fill:col.acc});
+    /* histogramme observé + compteurs */
+    const Lbars=layer('bars');
+    E.barObs=[]; E.barCnt=[];
+    for(let k=0;k<=N;k++){const x=binX(k);
+      E.barObs.push(el(Lbars,'rect',{x:x-25,y:FLOOR,width:50,height:0,rx:4,fill:col.c1,'fill-opacity':.85}));
+      E.barCnt.push(el(Lbars,'text',{x:x,y:FLOOR+18,'text-anchor':'middle','font-size':13,fill:col.c1,class:'mono',opacity:0}));}
+    /* barres théoriques de B(n ; p) */
+    const Lt=E.gTheo=layer('theo');
+    E.barTheo=[];
+    for(let k=0;k<=N;k++) E.barTheo.push(el(Lt,'rect',{x:binX(k)-25,y:FLOOR,width:50,height:0,rx:4,fill:col.c2,'fill-opacity':.08,stroke:col.c2,'stroke-width':2,'stroke-dasharray':'6 4'}));
+    /* billes */
+    const Lbl=layer('balls');
+    E.balls=[]; for(let b=0;b<NB;b++) E.balls.push(el(Lbl,'circle',{r:5,fill:col.c1,stroke:col.bg,'stroke-width':1.5,opacity:0}));
+    /* triangle de Pascal sur les clous */
+    const Lp=layer('pascal');
+    E.pasc=[];
+    for(let r=0;r<N;r++) for(let j=0;j<=r;j++){const q=nail(r,j);
+      const tx=el(Lp,'text',{x:q.x+13,y:q.y-11,'font-size':15,'font-weight':600,fill:col.c3,stroke:col.bg,'stroke-width':4,'paint-order':'stroke'});
+      tx.textContent=PASC[r][j]; E.pasc.push({t:tx,r});}
+    /* étiquettes k sous les cases */
+    const Lk=E.gKlab=layer('klab');
+    for(let k=0;k<=N;k++){const tx=el(Lk,'text',{x:binX(k),y:524,'text-anchor':'middle','font-size':16,fill:col.muted});
+      tx.textContent=k;}
+    const tk=el(Lk,'text',{x:binX(N)+34,y:524,'font-size':16,'font-style':'italic',fill:col.muted}); tk.textContent='k';
+    /* panneau de droite */
+    const Lpan=layer('panel');
+    E.panelG=el(Lpan,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:64,width:280,height:404,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const lab=(x,y,s)=>{const tx=el(E.panelG,'text',{x,y,'font-size':15,fill:col.muted}); tx.textContent=s;};
+    lab(700,102,'rangées de clous');
+    E.pn=el(E.panelG,'text',{x:940,y:108,'text-anchor':'end','font-size':26,'font-weight':700,fill:col.c3,class:'mono'}); E.pn.textContent='n = '+N;
+    el(E.panelG,'line',{class:'nss',x1:700,y1:130,x2:940,y2:130,stroke:col.line,'stroke-width':1});
+    lab(700,162,'billes lancées');
+    E.pb=el(E.panelG,'text',{x:940,y:168,'text-anchor':'end','font-size':26,'font-weight':700,fill:col.c1,class:'mono'}); E.pb.textContent='N = '+NB;
+    el(E.panelG,'line',{class:'nss',x1:700,y1:190,x2:940,y2:190,stroke:col.line,'stroke-width':1});
+    lab(700,222,'espérance E(X) = n·p');
+    E.ev=el(E.panelG,'text',{x:940,y:228,'text-anchor':'end','font-size':26,'font-weight':700,fill:col.acc,class:'mono'});
+    el(E.panelG,'line',{class:'nss',x1:700,y1:250,x2:940,y2:250,stroke:col.line,'stroke-width':1});
+    lab(700,284,'proba. de « droite »');
+    E.pv=el(E.panelG,'text',{x:940,y:290,'text-anchor':'end','font-size':24,'font-weight':700,fill:col.acc,class:'mono'});
+    /* curseur p */
+    E.sliderG=el(E.panelG,'g',{opacity:0});
+    el(E.sliderG,'line',{class:'nss',x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.sfill=el(E.sliderG,'line',{class:'nss',x1:SL.x0,y1:SL.y,x2:SL.x0,y2:SL.y,stroke:col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    [[0,'0'],[.5,'0,5'],[1,'1']].forEach(([v,s])=>{const x=SL.x0+(SL.x1-SL.x0)*v;
+      el(E.sliderG,'line',{class:'nss',x1:x,y1:SL.y-6,x2:x,y2:SL.y+6,stroke:col.line,'stroke-width':2});
+      const tx=el(E.sliderG,'text',{x,y:SL.y+26,'text-anchor':'middle','font-size':12,fill:col.muted}); tx.textContent=s;});
+    E.halo=el(E.sliderG,'circle',{cx:SL.x0,cy:SL.y,r:20,fill:col.acc,'fill-opacity':0});
+    E.grip=el(E.sliderG,'circle',{cx:SL.x0,cy:SL.y,r:11,fill:col.acc,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    c.drag(E.halo,pt=>{
+      const x=c.clamp(pt.x,SL.x0,SL.x1);
+      c.state.p=.05+(x-SL.x0)/(SL.x1-SL.x0)*.9;
+      c.stop('p');
+    },()=>{c.stop('p');},()=>{refall=true;});
+    el(E.panelG,'line',{class:'nss',x1:700,y1:384,x2:940,y2:384,stroke:col.line,'stroke-width':1});
+    E.law=el(E.panelG,'text',{x:820,y:424,'text-anchor':'middle','font-size':22,'font-weight':700,fill:col.c2,class:'mono'});
+    /* spans vivants de la formule */
+    E.fn=document.getElementById('fn'); E.fnk=document.getElementById('fnk'); E.fpv=document.getElementById('fpv');
+  },
+  render(c,s,t){
+    const {set,clamp}=c;
+    const p=clamp(s.p,.02,.98);
+    if(refall){ pT=t; refall=false; }
+    const reDrop=pT<0?1:clamp((t-pT)/2.2,0,1);
+    const eff=Math.min(s.drop,reDrop);
+    set(E.gBoard,{opacity:s.board});
+    set(E.gArrows,{opacity:s.arrows});
+    set(E.gTheo,{opacity:s.theo});
+    set(E.gKlab,{opacity:s.klabels});
+    set(E.panelG,{opacity:s.panel});
+    set(E.sliderG,{opacity:s.handles});
+    /* chutes des billes (trajectoire à graine fixe, biaisée par p) */
+    const cnt=[0,0,0,0,0,0,0];
+    for(let b=0;b<NB;b++){
+      const row=U[b]; let k=0;
+      for(let r=0;r<N;r++) if(row[r]<p) k++;
+      const loc=clamp((eff*(NB+7)-b)/7,0,1);
+      if(loc>=1){ cnt[k]++; set(E.balls[b],{opacity:0}); }
+      else if(loc>0){
+        const pts=[{x:CX,y:60},nail(0,0)];
+        let j=0;
+        for(let r=0;r<N-1;r++){ if(row[r]<p) j++; pts.push(nail(r+1,j)); }
+        if(row[N-1]<p) j++;
+        pts.push({x:binX(j),y:FLOOR-6});
+        const seg=loc*7, i=Math.min(pts.length-2,Math.floor(seg)), f=seg-i, q=c.lerp(pts[i],pts[i+1],f);
+        set(E.balls[b],{cx:q.x,cy:q.y,opacity:.95});
+      } else set(E.balls[b],{opacity:0});
+    }
+    /* histogramme observé + barres théoriques */
+    /* une seule échelle pour observé et théorique, réduite si besoin : jamais de barre plafonnée */
+    let top=0; for(let k=0;k<=N;k++) top=Math.max(top,cnt[k],NB*binomK(k)*Math.pow(p,k)*Math.pow(1-p,N-k));
+    const sc=Math.min(SCALE,(FLOOR-BIN_TOP-22)/Math.max(top,1));
+    for(let k=0;k<=N;k++){
+      const h=cnt[k]*sc;
+      set(E.barObs[k],{y:FLOOR-h,height:Math.max(0,h)});
+      const tc=E.barCnt[k];
+      tc.textContent=cnt[k]>0?cnt[k]:'';
+      set(tc,{y:FLOOR-h-8,opacity:(cnt[k]>0&&eff>0)?.95:0});
+      const pk=binomK(k)*Math.pow(p,k)*Math.pow(1-p,N-k);
+      const hT=NB*pk*sc;
+      set(E.barTheo[k],{y:FLOOR-hT,height:Math.max(0,hT)});
+    }
+    /* triangle de Pascal en cascade */
+    E.pasc.forEach(o=>set(o.t,{opacity:clamp(s.pascal*(N+2)-o.r,0,1)}));
+    /* étiquettes des flèches : p et 1 − p */
+    const half=Math.abs(p-.5)<.005;
+    E.labR.textContent=half?'1/2':fmt(p,2);
+    E.labL.textContent=half?'1/2':fmt(1-p,2);
+    /* panneau + curseur */
+    E.ev.textContent=fmt(N*p,2);
+    E.pv.textContent='p = '+fmt(p,2);
+    E.law.textContent='X ∼ B('+N+' ; '+fmt(p,2)+')';
+    const hx=SL.x0+(clamp(p,.05,.95)-.05)/.9*(SL.x1-SL.x0);
+    set(E.sfill,{x2:hx});
+    set(E.grip,{cx:hx});
+    set(E.halo,{cx:hx,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    /* valeurs en direct dans la formule */
+    if(E.fpv){ E.fpv.textContent='p = '+fmt(p,2); E.fn.textContent=N; E.fnk.textContent=N+' − k'; }
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · 3D coordinate system</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 1" data-level-fr="Niveau 1">
+<article class="deep">
+
+<h1 lang="en">The 3D coordinate system</h1>
+<h1 lang="fr">Le repère 3D</h1>
+<p class="lede" lang="en">Three perpendicular axes and one origin turn any point of space into three numbers — the address every 3D scene is written in.</p>
+<p class="lede" lang="fr">Trois axes perpendiculaires et une origine transforment tout point de l’espace en trois nombres — l’adresse dans laquelle s’écrit toute scène 3D.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Every 3D scene — a game world, a CAD part, a flight simulator — starts the same way: someone chooses a point called the <b>origin</b> and three perpendicular directions called the <b>axes</b>. Once that frame exists, every point in space gets an address of exactly three numbers, and every direction, every movement and every measurement is written with them. It is the foundation everything else in this series stands on.</p>
+<p>The key trick is that the axes are <b>unit directions</b>: e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>, each of length 1. Because they are perpendicular, each coordinate of a point P is simply the projection of the vector OP onto its axis — a dot product: <code>x = OP · e<sub>1</sub></code>, <code>y = OP · e<sub>2</sub></code>, <code>z = OP · e<sub>3</sub></code>. The vertical drop onto the floor in the animation is exactly this projection, seen from the side.</p>
+<p>Two consequences are worth knowing early. The distance from the origin is <code>|OP| = √(x² + y² + z²)</code> — Pythagoras’ theorem in three dimensions — and the angle α between OP and the x-axis satisfies <code>cos α = x / |OP|</code>. The orientation of the frame is fixed once and for all by the <b>right-hand rule</b>: the three axes cannot be picked independently.</p>
+</div>
+<div lang="fr">
+<p>Toute scène 3D — un monde de jeu, une pièce de CAO, un simulateur de vol — commence pareil : on choisit un point, l’<b>origine</b>, et trois directions perpendiculaires, les <b>axes</b>. Une fois ce repère posé, chaque point de l’espace reçoit une adresse de exactement trois nombres, et chaque direction, chaque déplacement, chaque mesure s’écrit avec eux. C’est le socle sur lequel repose toute cette série.</p>
+<p>L’astuce clé : les axes sont des <b>directions unitaires</b> e<sub>1</sub>, e<sub>2</sub>, e<sub>3</sub>, de longueur 1. Comme ils sont perpendiculaires, chaque coordonnée d’un point P est simplement la projection du vecteur OP sur son axe — un produit scalaire : <code>x = OP · e<sub>1</sub></code>, <code>y = OP · e<sub>2</sub></code>, <code>z = OP · e<sub>3</sub></code>. La chute verticale sur le sol, dans l’animation, est exactement cette projection vue de côté.</p>
+<p>Deux conséquences valent la peine d’être connues tôt. La distance à l’origine vaut <code>|OP| = √(x² + y² + z²)</code> — le théorème de Pythagore en trois dimensions — et l’angle α entre OP et l’axe des x vérifie <code>cos α = x / |OP|</code>. Quant à l’orientation du repère, elle est fixée une fois pour toutes par la <b>règle de la main droite</b> : on ne peut pas choisir les trois axes indépendamment.</p>
+</div>
+<div class="formula">
+<span class="acc">P</span> = (<span class="c1">x</span>, <span class="c2">y</span>, <span class="c4">z</span>) = <span class="c1">x</span>·e<sub>1</sub> + <span class="c2">y</span>·e<sub>2</sub> + <span class="c4">z</span>·e<sub>3</sub>
+&nbsp;&nbsp;·&nbsp;&nbsp; <span class="c3">e<sub>1</sub> × e<sub>2</sub> = e<sub>3</sub></span><br>
+<span class="c1">x</span> = <span class="acc">OP</span> · e<sub>1</sub> = |OP| · cos α, &nbsp; cos α = <span class="frac"><span class="c1">x</span><span>√(x² + y² + z²)</span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="3D frame with point P = (2, 3, 1.5), its shadow on the floor and the dashed coordinate box">
+  <line x1="280" y1="185" x2="563.8" y2="252.4" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="563.8,252.4 548.8,254.9 551.6,243.3" fill="#ff7a59"/>
+  <line x1="280" y1="185" x2="280" y2="13" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="280,13 274,27 286,27" fill="#4fd1c5"/>
+  <line x1="280" y1="185" x2="42.4" y2="242.6" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="42.4,242.6 54.6,233.5 57.4,245.1" fill="#7cc4ff"/>
+  <text x="576" y="252" font-size="20" font-weight="700" font-style="italic" fill="#ff7a59">x</text>
+  <text x="292" y="20" font-size="20" font-weight="700" font-style="italic" fill="#4fd1c5">y</text>
+  <text x="26" y="248" font-size="20" font-weight="700" font-style="italic" fill="#7cc4ff" text-anchor="middle">z</text>
+  <text x="268" y="203" font-size="16" font-style="italic" text-anchor="end">O</text>
+  <g stroke="#9b8cff" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round" opacity=".9">
+    <line x1="313" y1="241" x2="412" y2="217"/>
+    <line x1="313" y1="241" x2="181" y2="209"/>
+    <line x1="412" y1="217" x2="412" y2="97"/>
+    <line x1="181" y1="209" x2="181" y2="89"/>
+    <line x1="412" y1="97" x2="313" y2="121"/>
+    <line x1="181" y1="89" x2="313" y2="121"/>
+    <line x1="280" y1="65" x2="412" y2="97"/>
+    <line x1="280" y1="65" x2="181" y2="89"/>
+  </g>
+  <line x1="313" y1="121" x2="313" y2="241" stroke="#9b8cff" stroke-width="3" stroke-dasharray="8 7" stroke-linecap="round"/>
+  <circle cx="412" cy="217" r="4" fill="#ff7a59"/>
+  <circle cx="280" cy="65" r="4" fill="#4fd1c5"/>
+  <circle cx="181" cy="209" r="4" fill="#7cc4ff"/>
+  <circle cx="313" cy="241" r="5" fill="#9b8cff"/>
+  <circle cx="313" cy="121" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="2"/>
+  <text x="324" y="110" font-size="18" font-weight="700" font-style="italic" fill="#9b8cff">P</text>
+  <path d="M 318.9 194.4 A 40 40 0 0 0 280 145" fill="none" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="272,145 282,140 282,150" fill="#ffd166"/>
+  <text x="420" y="244" font-size="15" font-weight="600" fill="#ff7a59">x = 2</text>
+  <text x="292" y="58" font-size="15" font-weight="600" fill="#4fd1c5">y = 3</text>
+  <text x="150" y="202" font-size="15" font-weight="600" fill="#7cc4ff" text-anchor="middle">z = 1.5</text>
+  <text lang="en" x="322" y="150" font-size="14">drop</text>
+  <text lang="fr" x="322" y="150" font-size="14">descente</text>
+  <text lang="en" x="322" y="252" font-size="14">shadow (x, z)</text>
+  <text lang="fr" x="322" y="252" font-size="14">ombre (x, z)</text>
+  <text lang="en" x="266" y="158" font-size="14" fill="#ffd166" text-anchor="end">right-hand rule</text>
+  <text lang="fr" x="266" y="158" font-size="14" fill="#ffd166" text-anchor="end">règle de la main droite</text>
+</svg>
+<figcaption lang="en">Read P = (2, 3, 1.5): drop it to the floor for the shadow (x, z) = (2, 1.5), keep the height y = 3; the dashed box has sides x, y, z.</figcaption>
+<figcaption lang="fr">Lire P = (2 ; 3 ; 1,5) : on le rabat sur le sol pour l’ombre (x, z) = (2 ; 1,5), on garde la hauteur y = 3 ; la boîte en pointillés a pour côtés x, y, z.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Choose the origin O and three mutually perpendicular unit axes — in the animation, x in orange, y in teal, z in blue.</li>
+<li>Drop a vertical line from P to the floor plane (y = 0). Its foot is the <b>shadow</b> of P, and the shadow’s own coordinates are (x, z).</li>
+<li>The length of that drop is the missing coordinate y. Equivalently, each coordinate is the shadow of OP on its axis: <code>x = OP · e<sub>1</sub></code>, and so on.</li>
+<li>Join the corners to draw the dashed box whose sides are exactly x, y, z. Orbit the camera and the flat picture becomes a real box: coordinates are lengths, not just labels.</li>
+<li>Check the orientation with your right hand: fingers from x towards y, the thumb points along z — algebraically, <code>e<sub>1</sub> × e<sub>2</sub> = e<sub>3</sub></code>.</li>
+</ol>
+<p><b>Worked example.</b> Take P = (2, 3, 1.5), the starting point of the animation. Its shadow on the floor is (2, 1.5) and the drop has length 3. The distance from the origin is <code>|OP| = √(2² + 3² + 1.5²) = √15.25 ≈ 3.90</code>. The angle with the x-axis follows from <code>cos α = x / |OP| = 2 / 3.90 ≈ 0.512</code>, so α ≈ 59°. Check: <code>|OP| · cos α = 3.90 × 0.512 ≈ 2.00 = x</code>, as it must be.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Choisir l’origine O et trois axes unitaires perpendiculaires deux à deux — dans l’animation, x en orange, y en turquoise, z en bleu.</li>
+<li>Abaisser une verticale de P jusqu’au plan du sol (y = 0). Son pied est l’<b>ombre</b> de P, et les coordonnées de cette ombre sont (x, z).</li>
+<li>La longueur de cette chute est la coordonnée manquante y. Autrement dit, chaque coordonnée est l’ombre de OP sur son axe : <code>x = OP · e<sub>1</sub></code>, et ainsi de suite.</li>
+<li>Relier les coins pour tracer la boîte en pointillés dont les côtés valent exactement x, y, z. Faisons tourner la caméra : l’image plate devient une vraie boîte, les coordonnées sont des longueurs, pas seulement des étiquettes.</li>
+<li>Vérifier l’orientation avec la main droite : les doigts de x vers y, le pouce donne z — en formules, <code>e<sub>1</sub> × e<sub>2</sub> = e<sub>3</sub></code>.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons P = (2 ; 3 ; 1,5), le point de départ de l’animation. Son ombre sur le sol est (2 ; 1,5) et la chute mesure 3. La distance à l’origine vaut <code>|OP| = √(2² + 3² + 1,5²) = √15,25 ≈ 3,90</code>. L’angle avec l’axe des x se lit dans <code>cos α = x / |OP| = 2 / 3,90 ≈ 0,51</code>, donc α ≈ 59°. Vérification&nbsp;: <code>|OP| · cos α = 3,90 × 0,51 ≈ 2,00 = x</code>, comme il se doit.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Same point, different addresses.</b> Coordinates are not absolute: translate or rotate the frame and (x, y, z) changes even though P has not moved. Always say which frame you are working in — world, camera or object.</p>
+<p class="note pitfall"><b>Right hand or left hand?</b> Reflect one axis (for example z pointing towards you) and the cross product changes sign: e<sub>1</sub> × e<sub>2</sub> = −e<sub>3</sub>. Mixing the two conventions is a classic source of mirrored scenes and inverted normals.</p>
+<p class="note pitfall"><b>The floor is only a convention.</b> Dropping onto y = 0 is a reading trick; in CAD and in many maths classes, z is the vertical axis and the “drop” happens onto the x-y plane instead.</p>
+<p class="note good"><b>Your hand is the best tool.</b> Point your fingers along x, curl them towards y: your thumb gives z. And since each coordinate is a dot product with a unit axis, projections read coordinates directly — no ruler needed.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Même point, adresses différentes.</b> Les coordonnées ne sont pas absolues : translatez ou tournez le repère et (x, y, z) change sans que P ait bougé. Précisez toujours dans quel repère vous travaillez — monde, caméra ou objet.</p>
+<p class="note pitfall"><b>Main droite ou main gauche ?</b> Reflétez un axe (par exemple z vers vous) et le produit vectoriel change de signe : e<sub>1</sub> × e<sub>2</sub> = −e<sub>3</sub>. Mélanger les deux conventions est une source classique de scènes miroir et de normales inversées.</p>
+<p class="note pitfall"><b>Le sol n’est qu’une convention.</b> Se rabattre sur y = 0 n’est qu’une astuce de lecture ; en CAO et dans beaucoup de cours de maths, c’est z qui est vertical, et la « chute » se fait alors sur le plan x-y.</p>
+<p class="note good"><b>La main suffit.</b> Doigts pointés suivant x, on les courbe vers y : le pouce donne z. Et comme chaque coordonnée est un produit scalaire avec un axe unitaire, les projections lisent les coordonnées directement — pas besoin de règle.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>René Descartes gave points of the plane their two coordinates in 1637, in the appendix <i>La Géométrie</i> of his <i>Discours de la méthode</i>. During the 18th century, mathematicians — Euler above all — extended the idea to space: three coordinates for a point, equations for curves and surfaces. In the 1880s, Josiah Willard Gibbs and Oliver Heaviside formalised the cross product and fixed the right-hand orientation still used today. When Ivan Sutherland drew a 3D scene on a computer screen with Sketchpad in 1963, these conventions became the everyday toolbox of computer graphics.</p>
+</div>
+<div lang="fr">
+<p>En 1637, René Descartes donne aux points du plan leurs deux coordonnées dans l’appendice <i>La Géométrie</i> de son <i>Discours de la méthode</i>. Au XVIII<sup>e</sup> siècle, les mathématiciens — Euler en tête — étendent l’idée à l’espace : trois coordonnées pour un point, des équations pour les courbes et les surfaces. Dans les années 1880, Josiah Willard Gibbs et Oliver Heaviside formalisent le produit vectoriel et fixent l’orientation de la main droite encore utilisée aujourd’hui. Quand Ivan Sutherland dessine en 1963 une scène 3D sur un écran d’ordinateur avec Sketchpad, ces conventions deviennent la boîte à outils quotidienne de l’informatique graphique.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="coordinate-spaces.html"><span lang="en">Coordinate spaces</span><span lang="fr">Espaces de coordonnées</span></a></li>
+  <li><a href="trs.html"><span lang="en">Translate, rotate, scale</span><span lang="fr">Translation, rotation, échelle</span></a></li>
+  <li><a href="matrix-transform.html"><span lang="en">Matrix as a transformation</span><span lang="fr">La matrice comme transformation</span></a></li>
+  <li><a href="perspective.html"><span lang="en">Perspective projection</span><span lang="fr">Projection perspective</span></a></li>
+  <li><a href="normals.html"><span lang="en">Face normals</span><span lang="fr">Normales aux faces</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/axes-3d.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

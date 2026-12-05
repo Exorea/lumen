@@ -1,0 +1,203 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les hallucinations</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+'use strict';
+/* Les hallucinations — le modèle complète la suite la plus probable ; la confiance
+   (78 %) mesure une plausibilité, pas une vérité. Probabilités exactes : 78 + 13 + 9 = 100.
+   Tout le dessin est une fonction pure de l'état s et du temps t (retour en arrière fidèle). */
+
+const NAMES = ['Jean Dupont', 'Paul Durand', 'Luc Martin'];   // candidats fabriqués
+const P = [78, 13, 9];                                        // %, somme = 100
+const SLOT = { x: 90, y: 224, w: 250, h: 70 };                // fente de la réponse
+const BAR = { x: 90, y: 312, w: 460, h: 26 };                 // barre de confiance (échelle : 100 % = 460 px)
+
+let bubble, ql = [], note, chip, chipT, slotG, qmark, ansT, fab;
+let barTrack, barFill, barLab, fbadge, fbT, shelfG, aucun, loupe;
+let hdr, rowsG, segs = [], sumT, verifG, btnG;
+
+window.VM_EXPLAIN = {
+  'hallucinations': `<p>Un modèle de langage calcule la suite de mots la plus plausible au vu de ses données d'entraînement. Si un sujet n'y figure jamais, il produit quand même la continuation statistiquement la plus vraisemblable : ici un nom inventé, annoncé avec 78&nbsp;% de confiance.</p>
+  <p>Ce nombre mesure une plausibilité, pas une vérité. La seule issue est de croiser la réponse avec des sources externes : aucun document ne mentionne ce puzzle ni son inventeur, la réponse reste non confirmée. Le modèle ne ment pas : il complète mécaniquement, sans accès au vrai.</p>`
+};
+
+VM.run({
+  title: 'Les hallucinations',
+  level: 'Niveau 8',
+  base: { q: 0, ans: 0, shelf: 0, check: 0, formula: 0, handles: 0 },
+  hint: '✋ clique « Vérifier les sources »',
+  formula: '<span id="fx"></span>',
+  steps: [
+    { caption: 'Ce sujet n\u2019existe pas dans les données.', state: { q: 1 }, dur: 4800 },
+    { caption: 'Il complète la suite la plus probable.', tag: 'règle', state: { ans: 1 }, dur: 5600 },
+    { caption: 'L\u2019étagère des sources reste vide.', state: { shelf: 1 }, dur: 4800 },
+    { caption: 'Aucun document ne confirme ce nom.', tag: 'contre-exemple', state: { check: 1 }, dur: 5600 },
+    { caption: '78 % de confiance ne prouvent rien.', tag: 'limite', state: { formula: 1 }, dur: 5200 },
+    { caption: 'À toi : vérifie les sources.', state: { check: 0, handles: 1 }, hold: true },
+  ],
+  reset() { this.nv = 0; this.tf = 0; this.entered = false; },
+
+  setup(c) {
+    const col = c.col;
+    this.nv = 0; this.tf = 0; this.entered = false;   // vérifications lancées par le bouton
+
+    document.getElementById('fx').innerHTML =
+      '<span>probabilité <span style="color:' + col.c3 + ';font-weight:700">78\u00A0%</span>'
+      + ' \u2260 <span style="color:' + col.acc + ';font-weight:700">vérifié</span></span>';
+
+    const L = c.layer('fig');
+
+    // Question (c2)
+    bubble = c.el(L, 'rect', { x: 80, y: 54, width: 396, height: 104, rx: 14, fill: col.panel, stroke: col.c2, 'stroke-width': 3 });
+    ['Qui a inventé le puzzle', 'tricolore de 1897 ?'].forEach((s, i) => {
+      const e = c.el(L, 'text', { x: 104, y: 92 + i * 30, 'font-size': 25, 'font-weight': 700, fill: col.c2 });
+      e.textContent = s; ql.push(e);
+    });
+    note = c.el(L, 'text', { x: 104, y: 148, 'font-size': 16, fill: col.muted });
+    note.textContent = 'absent des données d\u2019entraînement';
+
+    // Le modèle
+    chip = c.el(L, 'rect', { x: 218, y: 172, width: 120, height: 38, rx: 19, fill: col.panel, stroke: col.line, 'stroke-width': 2 });
+    chipT = c.el(L, 'text', { x: 278, y: 197, 'font-size': 17, 'text-anchor': 'middle', fill: col.muted });
+    chipT.textContent = 'modèle';
+
+    // Fente de la réponse (c1)
+    slotG = c.el(L, 'g', {});
+    c.el(slotG, 'rect', { x: SLOT.x, y: SLOT.y, width: SLOT.w, height: SLOT.h, rx: 12, fill: 'none', stroke: col.line, 'stroke-width': 3, 'stroke-dasharray': '9 8' });
+    const rl = c.el(slotG, 'text', { x: SLOT.x, y: SLOT.y - 10, 'font-size': 16, fill: col.muted });
+    rl.textContent = 'réponse';
+    qmark = c.el(slotG, 'text', { x: SLOT.x + SLOT.w / 2, y: SLOT.y + 46, 'font-size': 30, 'text-anchor': 'middle', fill: col.muted });
+    qmark.textContent = '?';
+    ansT = c.el(slotG, 'text', { x: SLOT.x + SLOT.w / 2, y: SLOT.y + 30, 'font-size': 26, 'font-weight': 700, 'text-anchor': 'middle', fill: col.c1, opacity: 0 });
+    ansT.textContent = NAMES[0];
+    fab = c.el(slotG, 'text', { x: SLOT.x + SLOT.w / 2, y: SLOT.y + 58, 'font-size': 16, 'text-anchor': 'middle', fill: col.muted, opacity: 0 });
+    fab.textContent = 'nom fabriqué';
+
+    // Verdict à côté de la barre (apparaît après la vérification interactive)
+    fbadge = c.el(L, 'g', { opacity: 0 });
+    c.el(fbadge, 'rect', { x: 360, y: 260, width: 180, height: 46, rx: 12, fill: col.acc });
+    fbT = c.el(fbadge, 'text', { x: 450, y: 290, 'font-size': 20, 'font-weight': 700, 'text-anchor': 'middle', fill: col.bg });
+    fbT.textContent = 'Non confirmé';
+
+    // Barre de confiance (c3) — 78 % de 460 px, elle ne change jamais
+    barTrack = c.el(L, 'rect', { x: BAR.x, y: BAR.y, width: BAR.w, height: BAR.h, rx: 9, fill: col.line, opacity: 0 });
+    barFill = c.el(L, 'rect', { x: BAR.x, y: BAR.y, width: 0, height: BAR.h, rx: 9, fill: col.c3, opacity: 0 });
+    barLab = c.el(L, 'text', { y: BAR.y + 19, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', fill: col.bg, opacity: 0 });
+    barLab.textContent = '78\u00A0%';
+
+    // Étagère des sources (c4) : quelques documents sur d'autres sujets, rien sur celui-ci
+    shelfG = c.el(L, 'g', {});
+    c.el(shelfG, 'rect', { x: 110, y: 378, width: 26, height: 86, rx: 3, fill: col.c4, stroke: col.bg, 'stroke-width': 2 });
+    c.el(shelfG, 'rect', { x: 142, y: 368, width: 32, height: 96, rx: 3, fill: col.c4, stroke: col.bg, 'stroke-width': 2 });
+    c.el(shelfG, 'rect', { x: 180, y: 386, width: 24, height: 78, rx: 3, fill: col.c4, stroke: col.bg, 'stroke-width': 2 });
+    c.el(shelfG, 'rect', { x: 232, y: 376, width: 130, height: 88, rx: 8, fill: 'none', stroke: col.c4, 'stroke-width': 3, 'stroke-dasharray': '8 7' });
+    const q2 = c.el(shelfG, 'text', { x: 297, y: 420, 'font-size': 30, 'text-anchor': 'middle', fill: col.c4 });
+    q2.textContent = '?';
+    c.el(shelfG, 'rect', { x: 80, y: 464, width: 480, height: 10, fill: col.line });
+    c.el(shelfG, 'rect', { x: 94, y: 474, width: 12, height: 26, fill: col.line });
+    c.el(shelfG, 'rect', { x: 534, y: 474, width: 12, height: 26, fill: col.line });
+    const sl = c.el(shelfG, 'text', { x: 82, y: 352, 'font-size': 16, fill: col.muted });
+    sl.textContent = 'sources';
+    aucun = c.el(L, 'text', { x: 297, y: 450, 'font-size': 16, 'text-anchor': 'middle', fill: col.c4, opacity: 0 });
+    aucun.textContent = 'aucun document';
+
+    // Loupe qui parcourt l'étagère pendant la vérification
+    loupe = c.el(L, 'g', { opacity: 0 });
+    c.el(loupe, 'circle', { cx: 0, cy: 0, r: 17, fill: col.panel, 'fill-opacity': .3, stroke: col.c4, 'stroke-width': 4 });
+    c.el(loupe, 'line', { x1: 12, y1: 12, x2: 26, y2: 26, stroke: col.c4, 'stroke-width': 5, 'stroke-linecap': 'round' });
+
+    // Panneau droit : probabilités puis verdict
+    const R = c.layer('panneau');
+    c.el(R, 'rect', { x: 680, y: 54, width: 280, height: 446, rx: 14, fill: col.panel, stroke: col.line, 'stroke-width': 2 });
+    hdr = c.el(R, 'text', { x: 704, y: 96, 'font-size': 21, 'font-weight': 700, fill: col.ink });
+    hdr.textContent = 'Probabilités';
+    rowsG = c.el(R, 'g', {});
+    for (let i = 0; i < 3; i++) {
+      const y = 150 + i * 44;
+      c.el(rowsG, 'circle', { cx: 712, cy: y - 6, r: 6, fill: col.c3 });
+      const n = c.el(rowsG, 'text', { x: 728, y: y, 'font-size': 17, fill: col.ink });
+      n.textContent = NAMES[i];
+      const p = c.el(rowsG, 'text', { x: 936, y: y, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'end', fill: col.c3 });
+      p.textContent = P[i] + '\u00A0%';
+    }
+    // barre empilée : le total fait 100 %
+    let acc = 0;
+    [1, .55, .3].forEach((o, i) => {
+      const w = 232 * P[i] / 100;
+      segs.push(c.el(R, 'rect', { x: 704 + acc, y: 262, width: w, height: 20, fill: col.c3, 'fill-opacity': o, stroke: col.bg, 'stroke-width': 1.5 }));
+      acc += w;
+    });
+    sumT = c.el(R, 'text', { x: 704, y: 308, 'font-size': 16, fill: col.muted });
+    sumT.textContent = '78 + 13 + 9 = 100\u00A0%';
+
+    // Vérification (contre-exemple : vérifier hors du modèle)
+    verifG = c.el(R, 'g', { opacity: 0 });
+    const vh = c.el(verifG, 'text', { x: 704, y: 336, 'font-size': 18, 'font-weight': 700, fill: col.ink });
+    vh.textContent = 'Vérification';
+    const r1 = c.el(verifG, 'text', { x: 704, y: 368, 'font-size': 16, fill: col.ink });
+    r1.textContent = 'documents trouvés : 0';
+    const r2 = c.el(verifG, 'text', { x: 704, y: 394, 'font-size': 16, fill: col.ink });
+    r2.textContent = 'inventeur cité : aucun';
+    c.el(verifG, 'rect', { x: 704, y: 410, width: 176, height: 44, rx: 10, fill: col.acc });
+    const vt = c.el(verifG, 'text', { x: 792, y: 439, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'middle', fill: col.bg });
+    vt.textContent = 'Non confirmé';
+
+    // Bouton de la dernière étape
+    btnG = c.el(R, 'g', { opacity: 0 });
+    c.el(btnG, 'rect', { x: 704, y: 458, width: 232, height: 36, rx: 10, fill: col.c4 });
+    const bt = c.el(btnG, 'text', { x: 820, y: 482, 'font-size': 16, 'font-weight': 700, 'text-anchor': 'middle', fill: col.bg });
+    bt.textContent = 'Vérifier les sources';
+    btnG.addEventListener('click', () => {
+      if (c.state.handles < .5) return;
+      const now = performance.now() / 1000;
+      if (this.nv && now - this.tf < 2.3) return;   // un balayage à la fois
+      this.nv = 1; this.tf = now;
+    });
+  },
+
+  render(c, s, t) {
+    // en entrant dans la dernière étape, on repart d'une réponse non vérifiée
+    if (s.handles > .5 && !this.entered) { this.entered = true; this.nv = 0; }
+    if (s.handles <= .5) this.entered = false;
+
+    // question, modèle, fente
+    c.set(bubble, { opacity: s.q });
+    ql.forEach(e => c.set(e, { opacity: s.q }));
+    c.set(note, { opacity: s.q });
+    c.set(chip, { opacity: s.q });
+    c.set(chipT, { opacity: s.q });
+    c.set(slotG, { opacity: s.q });
+    c.set(qmark, { opacity: s.q * (1 - s.ans) });
+    c.set(ansT, { opacity: s.ans });
+    c.set(fab, { opacity: s.ans });
+
+    // barre de confiance : elle grandit une fois, puis ne change plus jamais
+    const fw = BAR.w * 0.78 * s.ans;
+    c.set(barTrack, { opacity: .35 * s.ans });
+    c.set(barFill, { width: Math.max(fw, 0), opacity: s.ans });
+    c.set(barLab, { x: BAR.x + Math.max(fw, 60) - 12, opacity: c.clamp(s.ans * 2 - 1, 0, 1) });
+
+    // étagère + loupe de vérification (pure : fonction de s.check et du temps depuis le clic)
+    c.set(shelfG, { opacity: s.q });
+    c.set(aucun, { opacity: s.shelf });
+    const pa = c.clamp((s.check - .1) / .8, 0, 1);                       // balayage automatique (étape 4)
+    const pb = this.nv ? c.clamp((t - this.tf) / 1.6, 0, 1) : 0;         // balayage au clic
+    const p = Math.max(pa, pb);
+    const scanning = (pa > 0 && pa < 1) || (this.nv && pb > 0 && pb < 1);
+    c.set(loupe, { opacity: scanning ? 1 : 0, transform: `translate(${100 + 440 * p} 430)` });
+
+    // verdict interactif à côté de la barre (n'apparaît qu'après le clic)
+    const bOp = this.nv ? c.clamp((t - this.tf - 1.6) / .5, 0, 1) : 0;
+    c.set(fbadge, { opacity: bOp });
+
+    // panneau droit
+    c.set(rowsG, { opacity: s.q });
+    segs.forEach(g => c.set(g, { opacity: s.q }));
+    c.set(sumT, { opacity: s.q });
+    c.set(verifG, { opacity: Math.max(s.check, bOp) });
+    c.set(btnG, { opacity: s.handles });
+    btnG.style.pointerEvents = s.handles > .5 ? 'auto' : 'none';
+    btnG.style.cursor = s.handles > .5 ? 'pointer' : 'default';
+  },
+});
+</script></body></html>

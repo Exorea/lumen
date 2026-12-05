@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Ray tracing</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Ray tracing (Level 7).
+   Left: top-down view of the scene (x right, z up-screen; we look down -y). The eye sits at
+   the bottom, the image plane (24 pixels across, at z = ZP, centred on the eye's height) in
+   front of it, three spheres resting on the floor y = 0. Right: the rendered image, a 24x16
+   pixel grid. Pinhole camera: for pixel (i,j) one ray goes from the eye E through the pixel
+   centre P on the plane: d = norm(P - E),  ray = E + t*d. Each sphere gives a t^2 + b t + c = 0
+   with b = 2 d·(E - C), c = |E - C|^2 - r^2 (a = d·d = 1); the smallest positive root is the
+   hit. The floor y = 0 is hit when d.y < 0, t = -E.y/d.y. Nearest hit wins; no hit = sky.
+   Shading: colour = base * (0.25 + 0.75*max(0, n·L)), with L = norm(-0.3, 0.8, -0.5)
+   (light above, slightly in front of the camera). Rows render top to bottom: 384 rays for
+   384 pixels. Last step: drag the spheres in the top view — the image re-renders live. */
+const COLS=24, ROWS=16, N=COLS*ROWS;
+const SC=40, OX=280, OY=360;                 // top view: X(x)=OX+SC*x, Y(z)=OY-SC*z
+const X=x=>OX+SC*x, Y=z=>OY-SC*z;
+const EYE={x:0,y:1.15,z:-3.2}, ZP=-1.6;       // eye position and image-plane depth (D=1.6)
+const HW=0.95, HH=0.633;                      // image-plane half width/height (square pixels)
+const xOf=i=>-HW+(i+0.5)*(2*HW/COLS);         // pixel column centre on the plane
+const yOf=j=>EYE.y+HH-(j+0.5)*(2*HH/ROWS);    // pixel row centre (j=0 = top of image)
+const FLOOR={xmin:-5.8,xmax:5.8,zmin:-1.3,zmax:7.5}; // floor rect as drawn in the top view
+const S0=[
+  {x:-1.7,y:0.95,z:2.2,r:0.95,col:'c1',name:'sphere 1'},
+  {x: 0.3,y:1.25,z:3.8,r:1.25,col:'c2',name:'sphere 2'},
+  {x: 1.6,y:0.85,z:1.8,r:0.85,col:'c4',name:'sphere 3'},
+];
+let sph=S0.map(s=>({...s}));                 // working copy (draggable)
+const norm=v=>{const l=Math.hypot(v.x,v.y,v.z)||1;return{x:v.x/l,y:v.y/l,z:v.z/l};};
+const L=norm({x:-0.3,y:0.8,z:-0.5});          // direction towards the light
+const SEL={i:13,j:7}, FANJ=8;                 // demo pixel, fan row
+const SKY=[4,8,12,16,20];                     // sky-dash columns (row 0)
+const GX=590,GY=80,CW=15,CH=15;               // rendered-image grid (right)
+const RES=new Array(N);
+const E={};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* Ray against the 3 spheres and the floor plane y=0 (infinite). d must be unit. Returns the
+   nearest hit with its point, normal and Lambert factor, or {hit:false} (sky). */
+function trace(O,d){
+  let best=null;
+  for(const s of sph){
+    const oc={x:O.x-s.x,y:O.y-s.y,z:O.z-s.z};
+    const b=2*(d.x*oc.x+d.y*oc.y+d.z*oc.z), c=oc.x*oc.x+oc.y*oc.y+oc.z*oc.z-s.r*s.r;
+    const D=b*b-4*c;
+    if(D>=0){
+      const sq=Math.sqrt(D);
+      let t=(-b-sq)/2; if(t<1e-4) t=(-b+sq)/2;
+      if(t>1e-4 && (!best||t<best.t)) best={t:t,kind:'s',s:s};
+    }
+  }
+  if(d.y<-1e-9){
+    const t=-O.y/d.y;
+    if(!best||t<best.t) best={t:t,kind:'f'};
+  }
+  if(!best) return {hit:false};
+  const p={x:O.x+d.x*best.t,y:O.y+d.y*best.t,z:O.z+d.z*best.t};
+  const n=best.kind==='s'?norm({x:p.x-best.s.x,y:p.y-best.s.y,z:p.z-best.s.z}):{x:0,y:1,z:0};
+  return {hit:true,t:best.t,kind:best.kind,s:best.s||null,p:p,n:n,
+          ndl:Math.max(0,n.x*L.x+n.y*L.y+n.z*L.z)};
+}
+/* Where does the ray of pixel (i,j) stop in the top view: at its hit, or clipped to the
+   drawn floor rectangle (rays escaping beyond it go to the sky). World coords. */
+function rayEndPt(i,j){
+  const r=RES[j*COLS+i];
+  const u={x:xOf(i)-EYE.x,y:yOf(j)-EYE.y,z:ZP-EYE.z};
+  let s=r.hit?r.t/r.ul:1e9;
+  const M=0.8;                                // small margin past the drawn rect for sky rays
+  if(Math.abs(u.x)>1e-9) s=Math.min(s,((u.x>0?FLOOR.xmax+M:-FLOOR.xmax-M)-EYE.x)/u.x);
+  s=Math.min(s,(FLOOR.zmax+M-EYE.z)/u.z);     // u.z = ZP-EYE.z > 0 always
+  s=clamp(s,0.05,60);
+  return {x:EYE.x+u.x*s, z:EYE.z+u.z*s};
+}
+
+VM.run({
+  title:'Ray tracing',
+  level:'Level 7',
+  hint:'✋ drag the spheres',
+  formula:`<span style="color:var(--accent)">ray</span><span class="eq"> = </span>eye<span class="eq"> + </span>t·<span style="color:var(--accent)">d</span><span class="eq"> · </span>t = first hit<span class="eq"> · </span>colour = shade(<span style="color:var(--good)">n</span>, <span style="color:var(--c3)">L</span>)`,
+  base:{scene:0,plane:0,panel:0,ray:0,shade:0,rowp:0,imgp:0,sky:0,cost:0,formula:0,handles:0},
+  steps:[
+    {caption:'Three spheres, a floor, an eye.',   state:{scene:1}},
+    {caption:'The image plane: 24 pixels.',       state:{plane:1,panel:1}, tween:1600},
+    {caption:'One ray through one pixel.',         state:{ray:1}, tween:1800, dur:5200},
+    {caption:'Shaded by max(0, n·L).',            state:{shade:1,formula:1}, tween:2200, dur:5600},
+    {caption:'The row fills, ray by ray.',        state:{rowp:1}, tween:6500, dur:8200},
+    {caption:'The full image, row by row.',       state:{imgp:1}, tween:12000, dur:13500},
+    {caption:'Misses get the sky colour.',        state:{sky:1}, tween:2600, dur:5200},
+    {caption:'384 rays: drag the spheres.',       state:{cost:1,handles:1}, hold:true},
+  ],
+  reset(){ sph=S0.map(q=>({...q})); },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lbg=layer('bg'), Lsc=layer('scene'), Lpl=layer('plane'), Lry=layer('rays'),
+          Lht=layer('hits'), Lgr=layer('grid'), Lst=layer('stats'), Lhd=layer('handles');
+    [Lbg,Lsc,Lpl,Lry,Lht,Lgr,Lst].forEach(g=>g.setAttribute('pointer-events','none'));
+    /* ---- left chrome: frame, floor, sky, light, labels ---- */
+    E.frame=el(Lbg,'rect',{x:40,y:24,width:480,height:510,rx:8,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.floor=el(Lbg,'rect',{x:X(FLOOR.xmin),y:Y(FLOOR.zmax),width:(FLOOR.xmax-FLOOR.xmin)*SC,height:(FLOOR.zmax-FLOOR.zmin)*SC,fill:col.muted,'fill-opacity':.07,stroke:col.line,'stroke-width':1.2,opacity:0});
+    E.floorLab=el(Lbg,'text',{x:500,y:82,'text-anchor':'end',fill:col.muted,'font-size':16,opacity:0}); E.floorLab.textContent='floor';
+    E.skyLab=el(Lbg,'text',{x:508,y:48,'text-anchor':'end',fill:VM.shade(col.c4,1.15),'font-size':16,'font-style':'italic',opacity:0}); E.skyLab.textContent='sky';
+    E.sun=el(Lbg,'g',{opacity:0});
+    el(E.sun,'circle',{cx:100,cy:470,r:11,fill:col.c3});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;
+      el(E.sun,'line',{x1:100+15*Math.cos(a),y1:470+15*Math.sin(a),x2:100+19*Math.cos(a),y2:470+19*Math.sin(a),stroke:col.c3,'stroke-width':2.5,'stroke-linecap':'round'});}
+    E.sunLab=el(Lbg,'text',{x:126,y:476,fill:col.c3,'font-size':16,'font-style':'italic',opacity:0}); E.sunLab.textContent='light';
+    E.tvLab=el(Lbg,'text',{x:48,y:518,fill:col.muted,'font-size':16,opacity:0}); E.tvLab.textContent='top view (x →, z ↑)';
+    /* static L arrow (top-view direction towards the light) */
+    E.lArr=el(Lbg,'g',{opacity:0});
+    E.lArrL=el(E.lArr,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    E.lArrH=el(E.lArr,'polygon',{fill:col.c3});
+    E.lArrT=el(E.lArr,'text',{fill:col.c3,'font-size':17,'font-weight':600,'font-style':'italic'}); E.lArrT.textContent='L';
+    /* ---- spheres + drag halos ---- */
+    E.sph=[];E.sDot=[];E.halo=[];
+    sph.forEach((sp,k)=>{
+      E.sph.push(el(Lsc,'circle',{fill:col[sp.col],'fill-opacity':.85,stroke:col.bg,'stroke-width':1.5,opacity:0}));
+      E.sDot.push(el(Lsc,'circle',{r:3,fill:col.bg,opacity:0}));
+      E.halo.push(el(Lhd,'circle',{fill:col[sp.col],'fill-opacity':0,stroke:col[sp.col],'stroke-width':2,opacity:0}));
+      c.drag(E.halo[k],p=>{
+        sp.x=clamp((p.x-OX)/SC,-(5.5-sp.r),5.5-sp.r);
+        sp.z=clamp((OY-p.y)/SC,0.2,7.5-sp.r);
+      });
+    });
+    /* ---- image plane (row of 24 pixels) + eye ---- */
+    E.plane=el(Lpl,'g',{opacity:0});
+    E.pCell=[];
+    for(let i=0;i<COLS;i++)
+      E.pCell.push(el(E.plane,'rect',{x:X(xOf(i))-1.35,y:417,width:2.7,height:14,rx:1,fill:col.acc,'fill-opacity':.12,stroke:col.line,'stroke-width':1}));
+    E.plLab=el(E.plane,'text',{x:330,y:429,fill:col.muted,'font-size':16}); E.plLab.textContent='image plane';
+    E.eye=el(Lpl,'circle',{r:7,fill:col.ink,opacity:0});
+    E.eyeLab=el(Lpl,'text',{x:298,y:494,fill:col.ink,'font-size':16,'font-weight':600,opacity:0}); E.eyeLab.textContent='eye';
+    /* ---- rays ---- */
+    E.fan=[];E.fanDot=[];
+    for(let i=0;i<COLS;i++){
+      E.fan.push(el(Lry,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0}));
+      E.fanDot.push(el(Lht,'circle',{r:2.5,opacity:0}));
+    }
+    E.curRay=el(Lry,'line',{stroke:col.acc,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    E.selRay=el(Lry,'line',{stroke:col.acc,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    E.skyRay=SKY.map(()=>el(Lry,'line',{stroke:VM.shade(col.c4,1.25),'stroke-width':2,'stroke-dasharray':'8 7',opacity:0}));
+    /* ---- hit marker + n / L arrows at the demo hit ---- */
+    E.hitDot=el(Lht,'circle',{r:6,fill:col.good,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.hitRing=el(Lht,'circle',{r:11,fill:'none',stroke:col.good,'stroke-width':2,opacity:0});
+    E.nL=el(Lht,'line',{stroke:col.good,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    E.nH=el(Lht,'polygon',{fill:col.good,opacity:0});
+    E.nT=el(Lht,'text',{fill:col.good,'font-size':17,'font-weight':700,'font-style':'italic',opacity:0}); E.nT.textContent='n';
+    E.lL=el(Lht,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+    E.lH=el(Lht,'polygon',{fill:col.c3,opacity:0});
+    E.lT=el(Lht,'text',{fill:col.c3,'font-size':17,'font-weight':700,'font-style':'italic',opacity:0}); E.lT.textContent='L';
+    /* ---- right: rendered image grid ---- */
+    E.gTitle=el(Lgr,'text',{x:GX+COLS*CW/2,y:GY-18,'text-anchor':'middle',fill:col.muted,'font-size':16,opacity:0});
+    E.gTitle.textContent='rendered image · 24 × 16 pixels';
+    E.gFrame=el(Lgr,'rect',{x:GX-7,y:GY-7,width:COLS*CW+14,height:ROWS*CH+14,rx:6,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.gG=el(Lgr,'g',{opacity:0});
+    E.cell=[];
+    for(let m=0;m<N;m++){const i=m%COLS,j=(m/COLS)|0;
+      E.cell.push(el(E.gG,'rect',{x:GX+i*CW+0.75,y:GY+j*CH+0.75,width:CW-1.5,height:CH-1.5,rx:1.5,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
+    }
+    /* ---- right: stats panel ---- */
+    E.stG=el(Lst,'g',{opacity:0});
+    el(E.stG,'rect',{x:583,y:340,width:374,height:102,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.rLab=el(E.stG,'text',{x:599,y:366,fill:col.muted,'font-size':16}); E.rLab.textContent='rays traced';
+    E.rVal=el(E.stG,'text',{x:941,y:366,'text-anchor':'end',fill:col.ink,'font-size':17,'class':'mono'});
+    el(E.stG,'rect',{x:599,y:374,width:342,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1});
+    E.rBar=el(E.stG,'rect',{x:599,y:374,width:0,height:8,rx:4,fill:col.acc});
+    E.pixT=el(E.stG,'text',{x:599,y:400,fill:col.ink,'font-size':16});
+    E.hitT=el(E.stG,'text',{x:599,y:426,fill:col.good,'font-size':16});
+    E.costT=el(Lst,'text',{x:770,y:478,'text-anchor':'middle',fill:col.muted,'font-size':17,opacity:0});
+    E.costT.textContent='one ray per pixel ⇒ 384 rays';
+  },
+  render(c,s,t){
+    const {set,col}=c, clamp=c.clamp;
+    /* ---- trace one ray per pixel (384 rays, cheap) ---- */
+    for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
+      const u={x:xOf(i)-EYE.x,y:yOf(j)-EYE.y,z:ZP-EYE.z};
+      const ul=Math.hypot(u.x,u.y,u.z)||1;
+      const d={x:u.x/ul,y:u.y/ul,z:u.z/ul};
+      const r=trace(EYE,d);
+      r.i=i;r.j=j;r.d=d;r.ul=ul;
+      RES[j*COLS+i]=r;
+    }
+    const skyFill=r=>VM.shade(col.c4,1.08+0.3*clamp(r.d.y,0,1));
+    /* ---- progress bookkeeping ---- */
+    const kImg=clamp(Math.floor(s.imgp*N),0,N);
+    const cntRow=clamp(Math.floor(s.rowp*COLS),0,COLS);
+    const selM=SEL.j*COLS+SEL.i;
+    const prog=s.imgp>0?s.imgp:s.rowp;
+    const fanActive=(s.imgp>0&&s.imgp<1)||(s.rowp>0&&s.imgp===0);
+    const fanRow=s.imgp>0?clamp(Math.floor(kImg/COLS),0,ROWS-1):FANJ;
+    const fanCnt=s.imgp>0?clamp(kImg-fanRow*COLS,0,COLS):cntRow;
+    let curM=-1;
+    if(s.imgp>0){ if(s.imgp<1) curM=clamp(kImg,0,N-1); }
+    else if(s.rowp>0&&s.rowp<1) curM=FANJ*COLS+clamp(cntRow,0,COLS-1);
+    else if(s.ray>0) curM=selM;
+    if(s.handles>0.5) curM=selM;
+    const nRays=s.imgp>0?kImg:(s.rowp>0&&s.imgp===0?cntRow:(s.ray>0?1:0));
+    /* ---- left chrome ---- */
+    set(E.frame,{opacity:s.scene});
+    set(E.floor,{opacity:s.scene});
+    set(E.floorLab,{opacity:s.scene});
+    set(E.sun,{opacity:s.scene});
+    set(E.sunLab,{opacity:s.scene});
+    set(E.tvLab,{opacity:s.scene});
+    set(E.skyLab,{opacity:s.sky});
+    { const hx=Math.hypot(L.x,L.z)||1, ux=L.x/hx, uy=-L.z/hx, sx=352, sy=96, ex=sx+ux*42, ey=sy+uy*42;
+      set(E.lArr,{opacity:s.shade});
+      set(E.lArrL,{x1:sx,y1:sy,x2:ex-ux*8,y2:ey-uy*8});
+      set(E.lArrH,{points:`${ex},${ey} ${ex-ux*13-uy*6},${ey-uy*13+ux*6} ${ex-ux*13+uy*6},${ey-uy*13-ux*6}`});
+      set(E.lArrT,{x:ex+ux*16,y:ey+uy*16+6});
+    }
+    /* ---- spheres + halos ---- */
+    sph.forEach((sp,k)=>{
+      set(E.sph[k],{cx:X(sp.x),cy:Y(sp.z),r:sp.r*SC,opacity:s.scene});
+      set(E.sDot[k],{cx:X(sp.x),cy:Y(sp.z),opacity:s.scene});
+      set(E.halo[k],{cx:X(sp.x),cy:Y(sp.z),r:sp.r*SC+9,opacity:s.handles,
+        'fill-opacity':(s.handles*(.15+.08*Math.sin(t*3+k))).toFixed(3)});
+      E.halo[k].style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+    /* ---- eye + image plane cells ---- */
+    set(E.eye,{cx:X(EYE.x),cy:Y(EYE.z),opacity:s.scene});
+    set(E.eyeLab,{x:X(EYE.x)+18,y:Y(EYE.z)+6,opacity:s.scene});
+    set(E.plane,{opacity:s.plane});
+    const curI=curM>=0?curM%COLS:(s.ray>0?SEL.i:-1);
+    for(let i=0;i<COLS;i++)
+      set(E.pCell[i],{stroke:i===curI?col.acc:col.line,'stroke-width':i===curI?2:1,'fill-opacity':i===curI?.4:.12});
+    /* ---- right grid: one rect per pixel, filled by what its ray hit ---- */
+    set(E.gTitle,{opacity:s.panel}); set(E.gFrame,{opacity:s.panel}); set(E.gG,{opacity:s.panel});
+    for(let m=0;m<N;m++){
+      const i=m%COLS, j=(m/COLS)|0, r=RES[m];
+      let on=(s.ray>0&&m===selM);
+      if(s.imgp>0) on=on||m<kImg||(s.rowp>0&&j===FANJ);
+      else if(s.rowp>0) on=on||(j===FANJ&&i<cntRow);
+      let fill='none';
+      if(on){
+        if(!r.hit){ if(s.sky>0) fill=skyFill(r); }
+        else if(r.kind==='f') fill=VM.shade(col.muted,.25+.75*r.ndl);
+        else{
+          let k=.25+.75*r.ndl;
+          if(m===selM&&s.imgp===0&&s.rowp===0) k=c.lerp(1,k,clamp(s.shade,0,1));
+          fill=VM.shade(col[r.s.col],k);
+        }
+      }
+      set(E.cell[m],{fill:fill,stroke:m===curM?col.acc:col.line,'stroke-width':m===curM?2:1,'stroke-opacity':m===curM?1:.35});
+    }
+    /* ---- top view rays ---- */
+    const a={x:X(EYE.x),y:Y(EYE.z)};
+    for(let i=0;i<COLS;i++){
+      const ln=E.fan[i], dot=E.fanDot[i];
+      if(fanActive&&i<fanCnt){
+        const e=rayEndPt(i,fanRow), r=RES[fanRow*COLS+i];
+        set(ln,{x1:a.x,y1:a.y,x2:X(e.x),y2:Y(e.z),stroke:col.muted,'stroke-width':1.5,opacity:.5});
+        if(r.hit) set(dot,{cx:X(e.x),cy:Y(e.z),r:2.5,fill:r.kind==='s'?VM.shade(col[r.s.col],.25+.75*r.ndl):VM.shade(col.muted,.85),opacity:.9});
+        else set(dot,{opacity:0});
+      } else { set(ln,{opacity:0}); set(dot,{opacity:0}); }
+    }
+    if(fanActive&&prog<1){
+      const ci=clamp(fanCnt,0,COLS-1), e=rayEndPt(ci,fanRow);
+      set(E.curRay,{x1:a.x,y1:a.y,x2:X(e.x),y2:Y(e.z),opacity:1});
+    } else set(E.curRay,{opacity:0});
+    const selOn=s.ray>0&&!fanActive, selR=RES[selM];
+    if(selOn){
+      const e=rayEndPt(SEL.i,SEL.j);
+      set(E.selRay,{x1:a.x,y1:a.y,x2:X(e.x),y2:Y(e.z),opacity:s.ray,'stroke-dasharray':selR.hit?'none':'8 7'});
+    } else set(E.selRay,{opacity:0});
+    for(let k=0;k<SKY.length;k++){
+      if(s.sky>0){ const e=rayEndPt(SKY[k],0);
+        set(E.skyRay[k],{x1:a.x,y1:a.y,x2:X(e.x),y2:Y(e.z),opacity:s.sky});
+      } else set(E.skyRay[k],{opacity:0});
+    }
+    /* ---- demo hit marker + n / L arrows ---- */
+    if(selOn&&selR.hit){
+      set(E.hitDot,{cx:X(selR.p.x),cy:Y(selR.p.z),opacity:s.ray});
+      set(E.hitRing,{cx:X(selR.p.x),cy:Y(selR.p.z),r:11+2*Math.sin(t*3),opacity:s.ray*s.shade});
+    } else { set(E.hitDot,{opacity:0}); set(E.hitRing,{opacity:0}); }
+    if(selOn&&s.shade>0&&selR.hit&&selR.kind==='s'){
+      const hp={x:X(selR.p.x),y:Y(selR.p.z)};
+      const hn=Math.hypot(selR.n.x,selR.n.z)||1, nx=selR.n.x/hn, ny=-selR.n.z/hn;
+      const lh=Math.hypot(L.x,L.z)||1, lx=L.x/lh, ly=-L.z/lh;
+      const ne={x:hp.x+nx*48,y:hp.y+ny*48}, le={x:hp.x+lx*48,y:hp.y+ly*48};
+      set(E.nL,{x1:hp.x,y1:hp.y,x2:ne.x-nx*9,y2:ne.y-ny*9,opacity:s.shade});
+      set(E.nH,{points:`${ne.x},${ne.y} ${ne.x-nx*14-ny*6},${ne.y-ny*14+nx*6} ${ne.x-nx*14+ny*6},${ne.y-ny*14-nx*6}`,opacity:s.shade});
+      set(E.nT,{x:ne.x+nx*15,y:ne.y+ny*15+6,opacity:s.shade});
+      set(E.lL,{x1:hp.x,y1:hp.y,x2:le.x-lx*9,y2:le.y-ly*9,opacity:s.shade});
+      set(E.lH,{points:`${le.x},${le.y} ${le.x-lx*14-ly*6},${le.y-ly*14+lx*6} ${le.x-lx*14+ly*6},${le.y-ly*14-lx*6}`,opacity:s.shade});
+      set(E.lT,{x:le.x+lx*15,y:le.y+ly*15+6,opacity:s.shade});
+    } else {
+      [E.nL,E.nH,E.nT,E.lL,E.lH,E.lT].forEach(e=>set(e,{opacity:0}));
+    }
+    /* ---- stats panel (live values) ---- */
+    set(E.stG,{opacity:s.ray});
+    E.rVal.textContent=nRays+' / '+N;
+    set(E.rVal,{fill:s.cost>0?col.good:col.ink});
+    set(E.rBar,{width:342*nRays/N});
+    const cr=RES[curM>=0?curM:selM];
+    E.pixT.textContent='pixel ('+cr.i+', '+cr.j+') · t = '+(cr.hit?cr.t.toFixed(2):'—');
+    E.hitT.textContent=!cr.hit?'miss → sky colour'
+      :(cr.kind==='f'?'hit floor · n·L = '+cr.ndl.toFixed(2):'hit '+cr.s.name+' · n·L = '+cr.ndl.toFixed(2));
+    set(E.hitT,{fill:!cr.hit?VM.shade(col.c4,1.15):col.good});
+    set(E.costT,{opacity:s.cost});
+  }
+});
+</script>
+</body>
+</html>

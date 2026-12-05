@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Somme des entiers (Gauss) · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Somme des entiers (Gauss)</b></nav><span class="lt-acts"><a href="../pages/somme-gauss.html">▶ Animation</a><span class="lvl">1re spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Somme des entiers (Gauss)</h1>
+  <p class="lede">Additionner les entiers de 1 à n, c'est compter les carrés d'un escalier. En emboîtant deux copies de cet escalier, on fait apparaître un rectangle : la somme devient un produit, divisé par 2.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit <i>n</i> un entier supérieur ou égal à 1, et notons <b>S</b> la somme des entiers de 1 à <i>n</i>. Alors :</p>
+  <div class="formula"><b>S</b> = 1 + 2 + 3 + … + <i>n</i> = <span class="frac c1"><span>n(n + 1)</span><span>2</span></span></div>
+  <p>Pour calculer S, on multiplie <i>n</i> par le nombre qui le suit, <i>n</i> + 1, puis on divise par 2. Parmi deux entiers consécutifs, l'un au moins est pair : le produit <i>n</i>(<i>n</i> + 1) est toujours divisible par 2, donc S est bien un entier.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Un escalier de 5 colonnes et sa copie tournée de 180 degrés, emboîtés dans un rectangle de 5 par 6">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill="#9b8cff"/>
+        </marker>
+      </defs>
+      <!-- escalier original S (n = 5) -->
+      <g fill="#ff7a59" fill-opacity=".85" stroke="#3a4566" stroke-width="1.5">
+        <rect x="70" y="230" width="30" height="30"/><rect x="100" y="230" width="30" height="30"/><rect x="100" y="200" width="30" height="30"/><rect x="130" y="230" width="30" height="30"/><rect x="130" y="200" width="30" height="30"/><rect x="130" y="170" width="30" height="30"/><rect x="160" y="230" width="30" height="30"/><rect x="160" y="200" width="30" height="30"/><rect x="160" y="170" width="30" height="30"/><rect x="160" y="140" width="30" height="30"/><rect x="190" y="230" width="30" height="30"/><rect x="190" y="200" width="30" height="30"/><rect x="190" y="170" width="30" height="30"/><rect x="190" y="140" width="30" height="30"/><rect x="190" y="110" width="30" height="30"/>
+      </g>
+      <g fill="#0d1220" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">
+        <text x="85" y="245">1</text><text x="115" y="245">2</text><text x="145" y="245">3</text><text x="175" y="245">4</text><text x="205" y="245">5</text>
+      </g>
+      <text x="145" y="215" text-anchor="middle" dominant-baseline="central" font-size="20" font-weight="700" fill="#0d1220">S</text>
+      <text x="145" y="285" text-anchor="middle" font-size="14" fill="#8a95b3">S = 1 + 2 + 3 + 4 + 5</text>
+      <!-- demi-tour de la copie -->
+      <line x1="240" y1="150" x2="364" y2="150" stroke="#9b8cff" stroke-width="3" stroke-linecap="round" marker-end="url(#arr)"/>
+      <text x="302" y="130" text-anchor="middle" font-size="16" font-weight="700" fill="#9b8cff">180°</text>
+      <text x="302" y="172" text-anchor="middle" font-size="13" fill="#8a95b3">la copie</text>
+      <!-- escalier + copie emboîtés -->
+      <g stroke="#3a4566" stroke-width="1.5">
+        <g fill="#ff7a59" fill-opacity=".85">
+          <rect x="380" y="226" width="34" height="34"/><rect x="414" y="226" width="34" height="34"/><rect x="414" y="192" width="34" height="34"/><rect x="448" y="226" width="34" height="34"/><rect x="448" y="192" width="34" height="34"/><rect x="448" y="158" width="34" height="34"/><rect x="482" y="226" width="34" height="34"/><rect x="482" y="192" width="34" height="34"/><rect x="482" y="158" width="34" height="34"/><rect x="482" y="124" width="34" height="34"/><rect x="516" y="226" width="34" height="34"/><rect x="516" y="192" width="34" height="34"/><rect x="516" y="158" width="34" height="34"/><rect x="516" y="124" width="34" height="34"/><rect x="516" y="90" width="34" height="34"/>
+        </g>
+        <g fill="#4fd1c5" fill-opacity=".8">
+          <rect x="380" y="192" width="34" height="34"/><rect x="380" y="158" width="34" height="34"/><rect x="380" y="124" width="34" height="34"/><rect x="380" y="90" width="34" height="34"/><rect x="380" y="56" width="34" height="34"/><rect x="414" y="158" width="34" height="34"/><rect x="414" y="124" width="34" height="34"/><rect x="414" y="90" width="34" height="34"/><rect x="414" y="56" width="34" height="34"/><rect x="448" y="124" width="34" height="34"/><rect x="448" y="90" width="34" height="34"/><rect x="448" y="56" width="34" height="34"/><rect x="482" y="90" width="34" height="34"/><rect x="482" y="56" width="34" height="34"/><rect x="516" y="56" width="34" height="34"/>
+        </g>
+      </g>
+      <rect x="380" y="56" width="170" height="204" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="7 6"/>
+      <g fill="#0d1220" font-size="14" font-weight="700" text-anchor="middle" dominant-baseline="central">
+        <text x="397" y="243">1</text><text x="431" y="243">2</text><text x="465" y="243">3</text><text x="499" y="243">4</text><text x="533" y="243">5</text>
+      </g>
+      <text x="465" y="209" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="700" fill="#0d1220">S</text>
+      <text x="465" y="107" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="700" fill="#0d1220">S</text>
+      <text x="465" y="38" text-anchor="middle" font-size="15" font-weight="700" fill="#7cc4ff">2S = n(n + 1)</text>
+      <!-- cotations du rectangle -->
+      <line x1="380" y1="274" x2="550" y2="274" stroke="#ffd166" stroke-width="2"/>
+      <text x="465" y="293" text-anchor="middle" font-size="17" font-weight="700" fill="#ffd166">n</text>
+      <line x1="564" y1="56" x2="564" y2="260" stroke="#ffd166" stroke-width="2"/>
+      <text x="588" y="158" text-anchor="middle" font-size="17" font-weight="700" fill="#ffd166" transform="rotate(-90 588 158)">n + 1</text>
+    </svg>
+    <figcaption>À gauche, l'escalier S (ici n = 5). À droite, sa copie tournée de 180° s'emboîte sans trou ni chevauchement : on obtient un rectangle de n colonnes et n + 1 lignes, qui contient 2S carrés.</figcaption>
+  </figure>
+  <ol>
+    <li><b>On dessine S sous forme d'escalier.</b> La colonne numéro k contient k carrés, posés les uns sur les autres, pour k allant de 1 à n. Le nombre total de carrés est 1 + 2 + … + n, c'est-à-dire S.</li>
+    <li><b>On recopie l'escalier et on le retourne d'un demi-tour (180°).</b> La copie contient toujours S carrés, mais elle est « la tête en bas » : sa plus haute colonne se retrouve en haut.</li>
+    <li><b>On emboîte la copie sur l'original.</b> Dans la colonne k, l'original occupe les k carrés du bas et la copie les n + 1 - k carrés du haut. Au total, chaque colonne contient k + (n + 1 - k) = n + 1 carrés : aucun trou, aucun chevauchement.</li>
+    <li><b>On compte autrement.</b> Le rectangle obtenu a n colonnes de n + 1 carrés, donc n(n + 1) carrés au total. Mais il est formé de deux copies de l'escalier, donc il contient 2S carrés. D'où 2S = n(n + 1), puis S = n(n + 1)/2.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Pour n = 8 : S = 8 × 9 / 2 = 72 / 2 = 36, et l'on vérifie que 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 = 36. Pour n = 100 : S = 100 × 101 / 2 = 5 050.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Ne pas oublier de diviser par 2.</b> Le rectangle compte chaque terme deux fois (une fois dans chaque copie) : il contient 2S carrés, pas S. C'est l'erreur la plus fréquente : écrire S = n(n + 1) au lieu de S = n(n + 1)/2.</div>
+  <div class="note pitfall"><b>n doit être un entier.</b> « 1 + 2 + … + n » n'a de sens que si n est un entier naturel non nul. On ne peut pas « sommer jusqu'à 2,5 » : la formule, appliquée à n = 2,5, donnerait 4,375, qui n'est le début d'aucune somme d'entiers.</div>
+  <div class="note"><b>Les petits rangs.</b> Pour n = 1, la formule donne 1 × 2 / 2 = 1 : c'est bien la somme réduite au seul terme « 1 ». Pour n = 0 (somme vide), elle donne 0 × 1 / 2 = 0, ce qui est cohérent.</div>
+  <div class="note"><b>Somme de a à b.</b> Pour additionner les entiers de a à b (avec a ≤ b), on enlève à la somme de 1 à b la somme de 1 à a - 1 : a + (a + 1) + … + b = b(b + 1)/2 - (a - 1)a/2. Exemple : 10 + 11 + … + 20 = 20 × 21 / 2 - 9 × 10 / 2 = 210 - 45 = 165.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>L'anecdote la plus célèbre attribue ce calcul au jeune Carl Friedrich Gauss (1777-1855) : son instituteur aurait demandé à la classe de calculer 1 + 2 + … + 100 pour l'occuper, et Gauss aurait répondu en quelques instants 5 050, en remarquant que 1 + 100 = 101, 2 + 99 = 101, et ainsi de suite jusqu'à 50 + 51 = 101, soit 50 paires égales à 101. <b>Cette histoire est légendaire</b> : elle circule depuis le XIXe siècle, mais aucun document d'époque ne la confirme. Ce qui est attesté, en revanche, c'est que Gauss est devenu l'un des plus grands mathématiciens de l'histoire, et que la formule porte souvent son nom en Allemagne. La méthode des paires, elle, est bien plus ancienne : on trouve déjà des formules de sommes d'entiers très proches chez le mathématicien indien Aryabhata, au Ve siècle.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="somme-geometrique.html">Somme géométrique</a></li>
+    <li><a href="recurrence.html">Raisonnement par récurrence</a></li>
+    <li><a href="fractions-egales.html">Fractions égales</a></li>
+    <li><a href="aire-parallelogramme.html">Aire du parallélogramme</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/somme-gauss.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La température et l'échantillonnage · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La température et l'échantillonnage</b></nav><span class="lt-acts"><a href="../pages/temperature.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>La température et l'échantillonnage</h1>
+<p class="lede">Un modèle de langage ne sort pas toujours le mot le plus probable : il le tire au sort, dans une distribution que l'on peut régler. Cette page creuse ce que montre l'animation : la température, le curseur qui écrase ou aplatit les probabilités avant chaque tirage.</p>
+
+<h2>L'idée</h2>
+<p>Avant de choisir le token suivant, le modèle calcule un score pour chaque candidat, puis convertit ces scores en probabilités dont le total vaut 100 %. Dans l'animation, trois candidats restent en lice : <b>canapé</b> 60 %, <b>tapis</b> 25 %, <b>nuage</b> 15 %. La température T agit ensuite, en deux temps : elle élève chaque probabilité à la puissance 1/T, puis on <b>renormalise</b> en divisant par la somme, pour retrouver un total de 100 %.</p>
+<div class="formula">p′<sub>i</sub> = p<sub>i</sub><sup>1/T</sup> / (p<sub>1</sub><sup>1/T</sup> + p<sub>2</sub><sup>1/T</sup> + … + p<sub>n</sub><sup>1/T</sup>)<br>
+T = 1 : rien ne change<br>
+T &lt; 1 : la puissance 1/T dépasse 1, les écarts se creusent<br>
+T &gt; 1 : la puissance 1/T est entre 0 et 1, les écarts se resserrent</div>
+<p>À T = 0,5, la puissance 1/T vaut 2 : on élève au carré. À T = 2, elle vaut 0,5 : on prend la racine carrée. Dans les deux cas, l'<b>ordre</b> des candidats ne change jamais : le favori reste le favori. Seul l'écart entre eux se creuse ou se resserre. (Dans un vrai modèle, la température divise les scores bruts avant leur conversion en probabilités ; appliquée après coup à des probabilités déjà calculées, comme ici, cela revient à élever à la puissance 1/T.)</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Deux histogrammes des mêmes candidats : à température 0,5 les probabilités 81, 14 et 5 pour cent forment un pic ; à température 2, les probabilités 47, 30 et 23 pour cent sont presque égales">
+  <text x="62" y="92" font-size="18" font-weight="700" fill="#4fd1c5">T = 0,5</text>
+  <text x="62" y="112" font-size="12" fill="#8a95b3">pic tranchant</text>
+  <line x1="150" y1="130" x2="470" y2="130" stroke="#3a4566" stroke-width="2"/>
+  <rect x="170" y="45" width="70" height="85" rx="4" fill="#ff7a59"/>
+  <rect x="280" y="115" width="70" height="15" rx="3" fill="#ffd166"/>
+  <rect x="390" y="125" width="70" height="5" fill="#7cc4ff"/>
+  <text x="205" y="38" text-anchor="middle" font-size="15" font-weight="700">81 %</text>
+  <text x="315" y="108" text-anchor="middle" font-size="15" font-weight="700">14 %</text>
+  <text x="425" y="118" text-anchor="middle" font-size="15" font-weight="700">5 %</text>
+  <text x="205" y="152" text-anchor="middle" font-size="14" fill="#ff7a59">canapé</text>
+  <text x="315" y="152" text-anchor="middle" font-size="14" fill="#ffd166">tapis</text>
+  <text x="425" y="152" text-anchor="middle" font-size="14" fill="#7cc4ff">nuage</text>
+  <text x="555" y="88" text-anchor="middle" font-size="13" fill="#8a95b3">écarts creusés</text>
+  <line x1="60" y1="172" x2="580" y2="172" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <text x="62" y="232" font-size="18" font-weight="700" fill="#4fd1c5">T = 2</text>
+  <text x="62" y="252" font-size="12" fill="#8a95b3">presque équilibré</text>
+  <line x1="150" y1="270" x2="470" y2="270" stroke="#3a4566" stroke-width="2"/>
+  <rect x="170" y="185" width="70" height="85" rx="4" fill="#ff7a59"/>
+  <rect x="280" y="216" width="70" height="54" rx="3" fill="#ffd166"/>
+  <rect x="390" y="228" width="70" height="42" rx="3" fill="#7cc4ff"/>
+  <text x="205" y="178" text-anchor="middle" font-size="15" font-weight="700">47 %</text>
+  <text x="315" y="209" text-anchor="middle" font-size="15" font-weight="700">30 %</text>
+  <text x="425" y="221" text-anchor="middle" font-size="15" font-weight="700">23 %</text>
+  <text x="205" y="292" text-anchor="middle" font-size="14" fill="#ff7a59">canapé</text>
+  <text x="315" y="292" text-anchor="middle" font-size="14" fill="#ffd166">tapis</text>
+  <text x="425" y="292" text-anchor="middle" font-size="14" fill="#7cc4ff">nuage</text>
+  <text x="555" y="232" text-anchor="middle" font-size="13" fill="#8a95b3">écarts resserrés</text>
+</svg>
+<figcaption>Le même trio de candidats, parti de 60 %, 25 % et 15 %. En haut, T = 0,5 creuse les écarts : canapé domine à 81 %. En bas, T = 2 les resserre : les trois candidats se rapprochent de 33 % chacun. Dans les deux cas, le total vaut 100 %.</figcaption>
+</figure>
+<ol>
+  <li>Le modèle produit sa distribution de départ : canapé 60 %, tapis 25 %, nuage 15 %. À température 1, c'est exactement cette distribution qui pilote le tirage.</li>
+  <li>On règle T = 0,5. Chaque probabilité est élevée au carré : 0,60 devient 0,36 ; 0,25 devient 0,0625 ; 0,15 devient 0,0225.</li>
+  <li>On renormalise : la somme vaut 0,36 + 0,0625 + 0,0225 = 0,445. En divisant chaque terme par 0,445, on obtient 81 %, 14 % et 5 %. Le pic autour de canapé devient tranchant.</li>
+  <li>Le tirage a lieu : canapé sort dans 81 % des tirages, tapis dans 14 %, nuage dans 5 %. Sur dix réponses, canapé sort environ huit fois : le texte devient prévisible, voire répétitif.</li>
+  <li>On passe à T = 2 : racine carrée, puis renormalisation. L'histogramme s'aplatit : 47 %, 30 %, 23 %. Les trois candidats se partagent la mise, et les réponses varient d'un tirage à l'autre.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> À T = 0,5 : 0,60² = 0,36 ; 0,25² = 0,0625 ; 0,15² = 0,0225. Somme : 0,36 + 0,0625 + 0,0225 = 0,445. Donc 0,36/0,445 ≈ 0,81, puis 0,0625/0,445 ≈ 0,14 et 0,0225/0,445 ≈ 0,05 : 81 %, 14 %, 5 %. À T = 2 : la racine carrée de 0,60 vaut environ 0,775, celle de 0,25 vaut 0,5, celle de 0,15 environ 0,387. Somme : environ 1,662. Donc 0,775/1,662 ≈ 0,47, puis 0,5/1,662 ≈ 0,30 et 0,387/1,662 ≈ 0,23 : 47 %, 30 %, 23 %. Dans les deux cas, le total revient bien à 100 %.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La température change les probabilités calculées par le modèle. » Non.</b> Les probabilités de départ, 60 %, 25 % et 15 %, restent les mêmes : la température ne touche qu'à leur <b>écrasement</b> avant le tirage. Et après renormalisation, le total revient toujours à 100 % : la température ne crée ni ne détruit de probabilité, elle redistribue.</div>
+<div class="note"><b>Les extrêmes des deux côtés.</b> Quand T tend vers 0, la puissance 1/T devient énorme : le favori écrase tout, sa probabilité tend vers 100 %, et le tirage choisit à chaque fois le candidat le plus probable. Quand T devient très grande, la puissance tend vers 0 : toutes les probabilités se rapprochent de la même valeur, 33 % chacune ici, et le tirage devient presque uniforme. L'animation limite le curseur entre 0,3 et 2, la plage réellement utile.</div>
+<div class="note pitfall"><b>« La température corrige les erreurs du modèle. » Non.</b> Elle ne change rien aux calculs du modèle : elle règle seulement l'aléa du tirage. Trop haute, elle multiplie les erreurs, car des candidats improbables sortent souvent ; trop basse, elle rend les réponses répétitives, car le même favori sort presque toujours.</div>
+<div class="note"><b>Température, top-k, top-p.</b> La température n'est pas le seul réglage du tirage. D'autres méthodes coupent d'abord la liste : <b>top-k</b> ne garde que les k candidats les plus probables ; <b>top-p</b> ne garde que le plus petit ensemble de candidats dont les probabilités totalisent au moins p. On combine souvent les deux idées : couper la liste, appliquer la température, puis tirer au sort.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le nom et la formule viennent de la physique statistique. À la fin du XIX<sup>e</sup> siècle, <b>Ludwig Boltzmann</b> décrit un gaz par une distribution de probabilités dans laquelle la température règle le resserrement : à basse température, les particules se concentrent dans les états de faible énergie ; à haute température, elles se répartissent presque uniformément. Les informaticiens ont repris ce réglage dans les années 1980 : la <b>machine de Boltzmann</b>, un réseau de neurones proposé en <b>1985</b> par <b>David Ackley</b>, <b>Geoffrey Hinton</b> et <b>Terrence Sejnowski</b>, utilise une température pour doser l'aléa. Les modèles de langage actuels ont gardé le curseur, désormais appliqué au tirage des tokens.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="predire-token.html">Prédire le mot suivant</a></li>
+  <li><a href="hallucinations.html">Les hallucinations</a></li>
+  <li><a href="transformer.html">Le transformer</a></li>
+  <li><a href="pre-entrainement.html">Pré-entraînement et ajustement</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/temperature.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Composition en triangle</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+ART.run({T:'Composition en triangle',L:'Regard',base:{k:0,r:0},
+ pics:{al:['raphael-alba',(c,g,P)=>ART.poly(c,g,[P(.46,.15),P(.05,.83),P(.88,.83),P(.46,.15)],c.col.c1,5)],mu:['manet-old-musician',(c,g,P)=>ART.poly(c,g,[P(.13,.27),P(.33,.29),P(.44,.28),P(.62,.28),P(.86,.16),P(.98,.17)],c.col.c1,5)]},
+ S:[
+  ['Trois figures.',0,{}],
+  ['Un triangle : stable.','règle',{k:1}],
+  ['Renversé : instable.','limite',{r:180}],
+  ['Raphaël : pyramide dans un cercle.','exemple',{sc:0,al:1,alo:1},5200],
+  ['Manet : une frise de têtes.','contre-exemple',{al:0,alo:0,mu:1,muo:1},5200],
+  ['Bouge les sommets.',0,{mu:0,muo:0,sc:1,r:0,fr:1,handles:1}]],
+ hint:'✋ glisse une figure',
+ setup(c,m){ m.g=c.el(m.sc,'g',{}); m.P=[{x:500,y:100},{x:290,y:390},{x:710,y:390}]; m.t=c.el(m.g,'path',{fill:c.col.c4,'fill-opacity':.25,stroke:c.col.c4,'stroke-width':5}); m.d=m.P.map((p,i)=>{const d=c.el(m.g,'circle',{r:42,fill:[c.col.c1,c.col.c2,c.col.c3][i]}); c.drag(d,q=>{if(c.state.fr>.5)m.P[i]={x:c.clamp(q.x,110,890),y:c.clamp(q.y,70,430)};}); return d;}); },
+ reset(m){m.P=[{x:500,y:100},{x:290,y:390},{x:710,y:390}];},
+ render(c,s,t,m){ m.g.setAttribute('transform',`rotate(${s.r} 500 250)`); m.P.forEach((p,i)=>c.set(m.d[i],{cx:p.x,cy:p.y})); m.t.setAttribute('d','M'+m.P.map(p=>p.x+' '+p.y).join('L')+'Z'); ART.op(m.t,s.k); }});
+</script></body></html>

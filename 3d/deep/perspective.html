@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Perspective projection</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 3" data-level-fr="Niveau 3">
+<article class="deep">
+
+<h1 lang="en">Perspective projection</h1>
+<h1 lang="fr">Projection perspective</h1>
+<p class="lede" lang="en">How a 3D point becomes a point on the screen: one ray to the eye, one division by depth.</p>
+<p class="lede" lang="fr">Comment un point 3D devient un point de l'écran : un rayon vers l'œil, une division par la profondeur.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A camera, an eye or a renderer all do the same job: turn a 3D scene into a flat picture. The simplest model is a <b>pinhole camera</b>: every point of the scene sends a straight ray towards one point, the eye (or the pinhole), and the picture is where those rays cross a flat screen placed in between.</p>
+<p>Put the eye at the origin, looking along the depth axis <code>z</code>, and the screen at distance <code>d</code>. A point at height <code>y</code> and depth <code>z</code> lands on the screen at height:</p>
+</div>
+<div lang="fr">
+<p>Un appareil photo, un œil ou un moteur de rendu font le même travail : transformer une scène 3D en image plate. Le modèle le plus simple est la <b>chambre noire</b> (sténopé) : chaque point de la scène envoie un rayon rectiligne vers un seul point, l'œil (ou le trou), et l'image se forme là où ces rayons traversent un écran plat placé entre les deux.</p>
+<p>Plaçons l'œil à l'origine, regardant le long de l'axe de profondeur <code>z</code>, et l'écran à la distance <code>d</code>. Un point de hauteur <code>y</code> et de profondeur <code>z</code> arrive sur l'écran à la hauteur :</p>
+</div>
+<div class="formula">y′ = d · y / z &nbsp;&nbsp;&nbsp; x′ = d · x / z</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="similar triangles">
+  <line x1="40" y1="200" x2="610" y2="200" stroke="#7f8aa8" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <circle cx="50" cy="200" r="7" fill="#e8ecf6"/>
+  <line x1="190" y1="40" x2="190" y2="230" stroke="#4fd1c5" stroke-width="3"/>
+  <line x1="500" y1="200" x2="500" y2="60" stroke="#7cc4ff" stroke-width="6" stroke-linecap="round"/>
+  <line x1="50" y1="200" x2="500" y2="60" stroke="#ffd166" stroke-width="2" stroke-dasharray="6 5"/>
+  <line x1="190" y1="200" x2="190" y2="156.4" stroke="#ff7a59" stroke-width="6" stroke-linecap="round"/>
+  <polygon points="50,200 190,200 190,156.4" fill="#4fd1c5" fill-opacity=".18"/>
+  <polygon points="50,200 500,200 500,60" fill="#7cc4ff" fill-opacity=".08"/>
+  <text lang="en" x="44" y="228" font-size="15">eye</text><text lang="fr" x="44" y="228" font-size="15">œil</text>
+  <text lang="en" x="196" y="36" font-size="15" fill="#4fd1c5">screen</text><text lang="fr" x="196" y="36" font-size="15" fill="#4fd1c5">écran</text>
+  <text x="516" y="135" font-size="17" fill="#7cc4ff">y</text>
+  <text x="200" y="183" font-size="17" fill="#ff7a59">y′</text>
+  <text x="112" y="222" font-size="17" fill="#4fd1c5">d</text>
+  <text x="340" y="222" font-size="17">z</text>
+</svg>
+<figcaption lang="en">The small triangle (eye, screen) and the big one (eye, object) have the same angles.</figcaption>
+<figcaption lang="fr">Le petit triangle (œil, écran) et le grand (œil, objet) ont les mêmes angles.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Draw the ray from the top of the object to the eye.</li>
+<li>The eye, the foot of the screen and the image point form a small right triangle; the eye, the foot of the object and the object's top form a big one. They share the angle at the eye, so they are <b>similar</b>.</li>
+<li>Similar triangles have proportional sides (Thales' theorem): <code>y′ / d = y / z</code>, hence <code>y′ = d · y / z</code>. The same reasoning seen from above gives <code>x′</code>.</li>
+<li>Do this for every vertex, then join the projected vertices: you get the picture of the object.</li>
+</ol>
+<p><b>Worked example.</b> A post 2 m tall stands 10 m away; the screen is at d = 0.5 m. Its image is 0.5 × 2 / 10 = 0.1 m tall. Move the post to 20 m: 0.05 m. Twice as far, half as big.</p>
+<p>In a real renderer this division is split in two: a 4 × 4 <b>projection matrix</b> puts the depth into a fourth coordinate <code>w</code>, then the graphics card divides x and y by w (the <b>perspective divide</b>).</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On trace le rayon qui va du haut de l'objet jusqu'à l'œil.</li>
+<li>L'œil, le pied de l'écran et le point image forment un petit triangle rectangle ; l'œil, le pied de l'objet et son sommet en forment un grand. Ils partagent l'angle en l'œil : ils sont <b>semblables</b>.</li>
+<li>Des triangles semblables ont des côtés proportionnels (théorème de Thalès) : <code>y′ / d = y / z</code>, donc <code>y′ = d · y / z</code>. Le même raisonnement vu de dessus donne <code>x′</code>.</li>
+<li>On fait de même pour chaque sommet, puis on relie les sommets projetés : on obtient l'image de l'objet.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Un poteau de 2 m se trouve à 10 m ; l'écran est à d = 0,5 m. Son image mesure 0,5 × 2 / 10 = 0,1 m. Reculons le poteau à 20 m : 0,05 m. Deux fois plus loin, deux fois plus petit.</p>
+<p>Dans un vrai moteur de rendu, cette division se fait en deux temps : une <b>matrice de projection</b> 4 × 4 range la profondeur dans une quatrième coordonnée <code>w</code>, puis la carte graphique divise x et y par w (la <b>division perspective</b>).</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Points behind the eye.</b> If z ≤ 0 the formula divides by zero or flips the point upside down. Renderers therefore cut triangles against a <b>near plane</b> before projecting (clipping).</p>
+<p class="note pitfall"><b>Zoom is d, not z.</b> Moving the screen (changing d, the focal length) scales the whole picture uniformly. Moving the camera changes z, and nearby objects grow much faster than far ones: that is why a wide-angle close-up distorts faces.</p>
+<p class="note pitfall"><b>Parallel lines meet.</b> Lines going away from the eye converge to a <b>vanishing point</b>. With the eye infinitely far, they stay parallel: that is the orthographic projection.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Points derrière l'œil.</b> Si z ≤ 0, la formule divise par zéro ou retourne le point. Les moteurs découpent donc les triangles contre un <b>plan proche</b> avant de projeter (clipping).</p>
+<p class="note pitfall"><b>Le zoom, c'est d, pas z.</b> Déplacer l'écran (changer d, la focale) agrandit toute l'image de la même façon. Déplacer la caméra change z, et les objets proches grossissent bien plus vite que les lointains : c'est pourquoi un gros plan au grand-angle déforme les visages.</p>
+<p class="note pitfall"><b>Les parallèles se rejoignent.</b> Les droites qui s'éloignent de l'œil convergent vers un <b>point de fuite</b>. Avec un œil infiniment loin, elles restent parallèles : c'est la projection orthographique.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Renaissance painters rediscovered perspective around 1415–1435: Brunelleschi demonstrated it with a painted panel and a mirror, and Alberti wrote the rules down in <i>De pictura</i>. Dürer later drew artists tracing a scene through a grid, which is exactly a screen between eye and object. Computer graphics adopted the same model in the 1960s, with homogeneous coordinates turning it into matrix arithmetic.</p>
+</div>
+<div lang="fr">
+<p>Les peintres de la Renaissance ont redécouvert la perspective vers 1415–1435 : Brunelleschi l'a démontrée avec un panneau peint et un miroir, et Alberti en a écrit les règles dans <i>De pictura</i>. Plus tard, Dürer a dessiné des artistes traçant une scène à travers une grille : exactement un écran entre l'œil et l'objet. L'informatique graphique a repris ce modèle dans les années 1960, les coordonnées homogènes le transformant en calcul matriciel.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="perspective-divide.html"><span lang="en">Perspective divide</span><span lang="fr">Division perspective</span></a></li>
+  <li><a href="ortho-vs-perspective.html"><span lang="en">Orthographic vs perspective</span><span lang="fr">Orthographique ou perspective</span></a></li>
+  <li><a href="homogeneous-coords.html"><span lang="en">Homogeneous coordinates</span><span lang="fr">Coordonnées homogènes</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Pyramide de vue et clipping</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales' theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/perspective.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

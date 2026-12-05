@@ -1,0 +1,335 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Scene graph (transform hierarchy)</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Scene graph (transform hierarchy). 2D side view of a robot arm: a fixed grey base, an upper
+   arm (c1) pivoting at the shoulder, a forearm (c2) at the elbow, a gripper (c3) at the wrist.
+   Each pivot carries a small local frame (two short axes). With column vectors the world pose
+   of a part is the parent pose times its local transform, so M_hand = M_shoulder · M_elbow ·
+   M_wrist, i.e. p_hand = R(a1)·(L1 + R(a2)·(L2 + R(a3)·L3)). Right panel: the tree
+   base → shoulder → elbow → hand. The chain step walks a dot down the tree from the root while
+   the local matrices light up. Last step: drag the handle at the end of each part (joint angle
+   bounded to ±150° and to whatever keeps the arm inside the scene rect). */
+const OX=300, OY=350, U=100;                 // scene origin (SVG px), px per world unit (y up)
+const L1=1.5, L2=1.2, L3=0.55;               // part lengths in world units → 150, 120, 55 px
+const LIM=150, D2R=Math.PI/180;              // joint bound (deg), deg→rad
+const FR={x0:60,x1:620,y0:60,y1:480};        // allowed box for pivots/tip (handle halos r=17 stay inside)
+const OUT={x0:42,x1:638,y0:42,y1:498};       // outer box for the gripper claw corners
+const NX=770, NY=[120,200,280,360];          // tree node centres in the right panel
+const E={};
+let dragJoint=0;                             // joint currently dragged (0 = none)
+
+const fk=(a1,a2,a3)=>{                       // forward kinematics, world coords (y up)
+  const A1=a1*D2R, A12=(a1+a2)*D2R, A123=(a1+a2+a3)*D2R;
+  const P1={x:L1*Math.cos(A1), y:L1*Math.sin(A1)};
+  const P2={x:P1.x+L2*Math.cos(A12), y:P1.y+L2*Math.sin(A12)};
+  const P3={x:P2.x+L3*Math.cos(A123), y:P2.y+L3*Math.sin(A123)};
+  return {P1,P2,P3};
+};
+const S=p=>({x:OX+U*p.x, y:OY-U*p.y});      // world → screen
+const head=(T,u)=>{const nx=-u.y, ny=u.x;    // small arrowhead at tip T along dir u (screen coords)
+  return `${T.x.toFixed(1)},${T.y.toFixed(1)} ${(T.x-9*u.x+4.5*nx).toFixed(1)},${(T.y-9*u.y+4.5*ny).toFixed(1)} ${(T.x-9*u.x-4.5*nx).toFixed(1)},${(T.y-9*u.y-4.5*ny).toFixed(1)}`;};
+const clawPts=(p3,a)=>{                      // two-finger gripper corners around tip p3, heading a (rad)
+  const fx=Math.cos(a), fy=-Math.sin(a), nx=-fy, ny=fx;
+  const q=(l,w)=>({x:p3.x+fx*l+nx*w, y:p3.y+fy*l+ny*w});
+  return [q(24,11),q(4,11),q(4,-11),q(24,-11)];
+};
+const poseOK=(a1,a2,a3)=>{                   // does the whole arm stay inside the scene rect?
+  const F=fk(a1,a2,a3), p1=S(F.P1), p2=S(F.P2), p3=S(F.P3);
+  for(const p of [p1,p2,p3]) if(p.x<FR.x0||p.x>FR.x1||p.y<FR.y0||p.y>FR.y1) return false;
+  for(const q of clawPts(p3,(a1+a2+a3)*D2R))
+    if(q.x<OUT.x0||q.x>OUT.x1||q.y<OUT.y0||q.y>OUT.y1) return false;
+  return true;
+};
+
+VM.run({
+  title:'Scene graph (transform hierarchy)',
+  level:'Level 2',
+  hint:'✋ drag the joint handles',
+  formula:`<span class="mono"><b style="color:var(--ink)">M</b><sub>world</sub><span class="eq"> = </span><b style="color:var(--c4)">M</b><sub>parent</sub><span class="eq"> · </span><b style="color:var(--accent)">M</b><sub>local</sub></span><span class="eq"> — hand =</span> <span id="handxy" class="mono" style="color:var(--accent);font-weight:700">(0.00, 0.00)</span>`,
+  base:{intro:0, focus:0, chain:0, mats:0, ghost:0, formula:0, handles:0, a1:30, a2:-70, a3:40},
+  steps:[
+    {caption:'A robot arm and its tree.',                  state:{intro:1}, dur:4600},
+    {caption:'Shoulder turns: all children follow.',        state:{focus:1, a1:105}, dur:5200},
+    {caption:'Elbow turns: forearm and hand follow.',       state:{focus:2, a2:-120}, dur:5200},
+    {caption:'Wrist turns: only the hand follows.',        state:{focus:3, a3:110}, dur:5200},
+    {caption:'The hand pose is a matrix product.',          state:{focus:0, a1:30, a2:-70, a3:40, chain:1, mats:1, formula:1}, tween:6800, dur:7800},
+    {caption:'Sweeping the shoulder traces the hand path.', state:{ghost:1, a1:150}, tween:7200, dur:8400},
+    {caption:'Drag the joint handles.',                     state:{ghost:0, a1:30, a2:-70, a3:40, handles:1}, hold:true},
+  ],
+  reset(){ dragJoint=0; },
+  setup(c){
+    const {el,col,layer}=c;
+    const CC=[col.c1,col.c2,col.c3];
+    // scene layers are clipped to the scene rect: nothing can ever leave it
+    const defs=el(c.svg,'defs',{});
+    const cp=el(defs,'clipPath',{id:'sceneClip'});
+    el(cp,'rect',{x:40,y:40,width:600,height:460});
+    const Lbg=layer('bg'), Lfx=layer('fx'), Larm=layer('arm'), Larc=layer('arc'),
+          Lfr=layer('frames'), LT=layer('tree'), LH=layer('handles');
+    [Lbg,Lfx,Larm,Larc,Lfr].forEach(L=>L.setAttribute('clip-path','url(#sceneClip)'));
+
+    // ---- main scene (x 40–640) ----
+    E.bg=el(Lbg,'rect',{x:40,y:40,width:600,height:460,rx:18,fill:col.panel,stroke:col.line,'stroke-opacity':.9,opacity:0});
+    let d='';
+    for(const x of [100,200,400,500,600]) d+=`M${x} 40V500`;
+    for(const y of [50,150,250,450]) d+=`M40 ${y}H640`;
+    E.grid=el(Lbg,'path',{d:d,stroke:col.line,'stroke-width':1,fill:'none',opacity:0});
+    E.axX=el(Lbg,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0});
+    E.axY=el(Lbg,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0});
+    E.axXh=el(Lbg,'polygon',{fill:col.muted,opacity:0});
+    E.axYh=el(Lbg,'polygon',{fill:col.muted,opacity:0});
+    E.axXt=el(Lbg,'text',{x:616,y:OY-9,'font-size':15,fill:col.muted,'text-anchor':'end',opacity:0}); E.axXt.textContent='x';
+    E.axYt=el(Lbg,'text',{x:OX+9,y:64,'font-size':15,fill:col.muted,opacity:0}); E.axYt.textContent='y';
+    E.ground=el(Lbg,'line',{x1:60,y1:490,x2:620,y2:490,stroke:col.muted,'stroke-width':2.5,opacity:0});
+    E.base=el(Lbg,'polygon',{points:'283,358 317,358 338,490 262,490',fill:col.muted,'fill-opacity':.28,stroke:col.muted,'stroke-width':2,opacity:0});
+    E.foot=el(Lbg,'rect',{x:250,y:477,width:100,height:13,rx:5,fill:col.muted,'fill-opacity':.28,stroke:col.muted,'stroke-width':2,opacity:0});
+    E.ghost=el(Lfx,'polyline',{fill:'none',stroke:col.acc,'stroke-width':3,'stroke-dasharray':'9 7','stroke-linecap':'round',opacity:0});
+    E.cxL=el(Lfx,'line',{stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
+    E.cyL=el(Lfx,'line',{stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
+
+    // ---- arm parts (glow underlay, dark edge, main bar) ----
+    const CW=[16,13,10];
+    E.part=[];
+    for(let n=0;n<3;n++){
+      const g={};
+      g.glow=el(Larm,'line',{stroke:CC[n],'stroke-width':CW[n]+9,'stroke-linecap':'round',opacity:0});
+      g.dark=el(Larm,'line',{stroke:VM.shade(CC[n],.5),'stroke-width':CW[n]+4,'stroke-linecap':'round',opacity:0});
+      g.seg=el(Larm,'line',{stroke:CC[n],'stroke-width':CW[n],'stroke-linecap':'round',opacity:0});
+      E.part.push(g);
+    }
+    E.claw=el(Larm,'path',{fill:'none',stroke:col.c3,'stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    E.joint=[0,1,2].map(n=>el(Larm,'circle',{r:[10,9,8][n],fill:CC[n],stroke:col.bg,'stroke-width':2.5,opacity:0}));
+    E.tip=el(Larm,'circle',{r:4.5,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
+
+    // ---- rotation arc + arrowhead at the driven joint ----
+    E.arc=[]; E.arcH=[];
+    for(let n=0;n<3;n++){
+      E.arc.push(el(Larc,'path',{fill:'none',stroke:CC[n],'stroke-width':3,'stroke-linecap':'round',opacity:0}));
+      E.arcH.push(el(Larc,'polygon',{fill:CC[n],opacity:0}));
+    }
+
+    // ---- local frames (two short axes) at each pivot ----
+    E.fr=[];
+    for(let n=0;n<3;n++){
+      const g={};
+      g.x=el(Lfr,'line',{stroke:CC[n],'stroke-width':2.5,'stroke-linecap':'round',opacity:0});
+      g.y=el(Lfr,'line',{stroke:CC[n],'stroke-width':2.5,'stroke-linecap':'round',opacity:0});
+      g.hx=el(Lfr,'polygon',{fill:CC[n],opacity:0});
+      g.hy=el(Lfr,'polygon',{fill:CC[n],opacity:0});
+      E.fr.push(g);
+    }
+    E.frB={};
+    E.frB.x=el(Lfr,'line',{stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round',opacity:0});
+    E.frB.y=el(Lfr,'line',{stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round',opacity:0});
+    E.frB.hx=el(Lfr,'polygon',{fill:col.muted,opacity:0});
+    E.frB.hy=el(Lfr,'polygon',{fill:col.muted,opacity:0});
+
+    // ---- drag handles at the end of each part ----
+    E.han=[];
+    for(let n=0;n<3;n++){
+      const g={};
+      g.halo=el(LH,'circle',{r:17,fill:CC[n],'fill-opacity':0});
+      g.grip=el(LH,'circle',{r:8.5,fill:'none',stroke:CC[n],'stroke-width':4,opacity:0,'pointer-events':'none'});
+      E.han.push(g);
+      const jn=n+1;
+      c.drag(g.halo,p=>{
+        p.x=c.clamp(p.x,50,630); p.y=c.clamp(p.y,50,490);
+        const st=c.state, F=fk(st.a1,st.a2,st.a3);
+        const pv=jn===1?{x:0,y:0}:jn===2?F.P1:F.P2;
+        const wp={x:(p.x-OX)/U, y:(OY-p.y)/U};
+        let a=Math.atan2(wp.y-pv.y,wp.x-pv.x)/D2R;
+        if(jn===2)a-=st.a1; else if(jn===3)a-=st.a1+st.a2;
+        a=c.clamp(a,-LIM,LIM);
+        const key=jn===1?'a1':jn===2?'a2':'a3';
+        const cur=st[key];
+        const test=v=>{const t=[st.a1,st.a2,st.a3]; t[jn-1]=v; return poseOK(t[0],t[1],t[2]);};
+        if(test(a)) st[key]=a;
+        else if(test(cur)){ let lo=cur, hi=a;
+          for(let i=0;i<16;i++){ const m=(lo+hi)/2; if(test(m)) lo=m; else hi=m; }
+          st[key]=lo;
+        }
+      },()=>{ c.stop('a1','a2','a3'); dragJoint=jn; },()=>{ dragJoint=0; });
+    }
+
+    // ---- tree panel (x 684–960), all text ≥ 15 px ----
+    E.treeG=el(LT,'g',{opacity:0});
+    el(E.treeG,'rect',{x:684,y:55,width:276,height:440,rx:18,fill:col.panel,stroke:col.line,'stroke-opacity':.9});
+    const tt=el(E.treeG,'text',{x:822,y:90,'font-size':16,fill:col.muted,'letter-spacing':'2','text-anchor':'middle','font-weight':600});
+    tt.textContent='SCENE GRAPH';
+    const NC=[col.muted,col.c1,col.c2,col.c3], NL=['base','shoulder','elbow','hand'];
+    E.node=[];E.nGlow=[];E.nLab=[];E.nAng=[];E.edgeB=[];E.edgeL=[];E.arrB=[];E.arrL=[];
+    for(let i=0;i<4;i++){
+      E.nGlow.push(el(E.treeG,'circle',{cx:NX,cy:NY[i],r:21,fill:'none',stroke:NC[i],'stroke-width':3,opacity:0}));
+      E.node.push(el(E.treeG,'circle',{cx:NX,cy:NY[i],r:15,fill:NC[i],'fill-opacity':i===0?.4:.92,stroke:col.bg,'stroke-width':2,opacity:0}));
+      const lb=el(E.treeG,'text',{x:NX+27,y:NY[i]-5,'font-size':16,fill:col.ink,'font-weight':600,opacity:0});
+      lb.textContent=NL[i]; E.nLab.push(lb);
+      const an=el(E.treeG,'text',{x:NX+27,y:NY[i]+15,'font-size':15,class:'mono',fill:NC[i],opacity:0});
+      an.textContent=i===0?'fixed':'θ = 0°'; E.nAng.push(an);
+    }
+    for(let i=1;i<4;i++){
+      E.edgeB.push(el(E.treeG,'line',{x1:NX,y1:NY[i-1]+20,x2:NX,y2:NY[i]-22,stroke:col.line,'stroke-width':2.5,opacity:0}));
+      E.edgeL.push(el(E.treeG,'line',{x1:NX,y1:NY[i-1]+20,x2:NX,y2:NY[i]-22,stroke:NC[i],'stroke-width':3.5,opacity:0}));
+      E.arrB.push(el(E.treeG,'polygon',{points:`${NX},${NY[i]-18} ${NX-6},${NY[i]-30} ${NX+6},${NY[i]-30}`,fill:col.line,opacity:0}));
+      E.arrL.push(el(E.treeG,'polygon',{points:`${NX},${NY[i]-18} ${NX-6},${NY[i]-30} ${NX+6},${NY[i]-30}`,fill:NC[i],opacity:0}));
+    }
+    // matrix chain row + live hand coordinates
+    E.chainG=el(LT,'g',{opacity:0});
+    const ct=el(E.chainG,'text',{x:700,y:414,'font-size':18});
+    const t0=el(ct,'tspan',{fill:col.ink,'font-weight':700}); t0.textContent='M';
+    const t1=el(ct,'tspan',{dy:5,'font-size':15,fill:col.ink}); t1.textContent='hand';
+    const t2=el(ct,'tspan',{dy:-5,fill:col.muted}); t2.textContent=' = ';
+    E.chip=[];
+    ['1','2','3'].forEach((dg,n)=>{
+      const m=el(ct,'tspan',{fill:CC[n],'font-weight':700,opacity:0}); m.textContent='M';
+      const su=el(ct,'tspan',{dy:5,'font-size':15,fill:CC[n],opacity:0}); su.textContent=dg;
+      E.chip.push({m:m,su:su});
+      if(n<2){ const sp=el(ct,'tspan',{dy:-5,fill:col.muted}); sp.textContent=' · '; }
+    });
+    const cq=el(E.chainG,'text',{x:700,y:452,'font-size':16});
+    const c0=el(cq,'tspan',{fill:col.muted}); c0.textContent='hand = ';
+    E.hxy=el(cq,'tspan',{class:'mono',fill:col.acc,'font-weight':700}); E.hxy.textContent='(0.00, 0.00)';
+    E.note=el(E.chainG,'text',{x:700,y:484,'font-size':15,fill:col.muted});
+    E.note.textContent='M = T · R(θ), column vectors';
+    // moving dot along the tree edges
+    E.dotH=el(LT,'circle',{r:11,fill:col.acc,'fill-opacity':.18,opacity:0});
+    E.dot=el(LT,'circle',{r:6,fill:col.acc,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.hxyF=document.getElementById('handxy');
+  },
+  render(c,s,t){
+    const {set,line,clamp,col}=c;
+    const CC=[col.c1,col.c2,col.c3];
+    const vis=clamp(s.intro*1.5,0,1);
+    set(E.bg,{opacity:vis});
+    set(E.grid,{opacity:vis*.5});
+    line(E.axX,{x:50,y:OY},{x:626,y:OY});
+    line(E.axY,{x:OX,y:484},{x:OX,y:54});
+    set(E.axX,{opacity:vis*.7}); set(E.axY,{opacity:vis*.7});
+    set(E.axXh,{points:`626,${OY} 614,${OY-5} 614,${OY+5}`,opacity:vis*.7});
+    set(E.axYh,{points:`${OX},54 ${OX-5},66 ${OX+5},66`,opacity:vis*.7});
+    set(E.axXt,{opacity:vis*.7}); set(E.axYt,{opacity:vis*.7});
+    set(E.ground,{opacity:vis*.8});
+    set(E.base,{opacity:vis}); set(E.foot,{opacity:vis});
+
+    // forward kinematics → screen
+    const F=fk(s.a1,s.a2,s.a3);
+    const p0={x:OX,y:OY}, p1=S(F.P1), p2=S(F.P2), p3=S(F.P3);
+
+    // ghost: locus of the hand tip while the shoulder sweeps 30°…150°
+    if(s.ghost>.01){
+      let pts='';
+      for(let a=30;a<=150.01;a+=2.5){
+        const q=S(fk(a,s.a2,s.a3).P3);
+        pts+=(pts?' ':'')+q.x.toFixed(1)+','+q.y.toFixed(1);
+      }
+      set(E.ghost,{points:pts,opacity:s.ghost});
+    } else set(E.ghost,{opacity:0});
+
+    // dashed world-coordinate lines from the tip to the axes
+    const mOp=clamp(s.mats*1.4,0,1);
+    line(E.cxL,{x:p3.x,y:p3.y},{x:p3.x,y:OY});
+    line(E.cyL,{x:p3.x,y:p3.y},{x:OX,y:p3.y});
+    set(E.cxL,{opacity:mOp*.75}); set(E.cyL,{opacity:mOp*.75});
+
+    // highlight: focused joint (steps) or dragged joint (handles); the chain walk adds root→hand
+    const eff=Math.max(s.focus,dragJoint);
+    const cgVis=s.chain*(1-s.handles);
+    const glow=[0,0,0], tLit=[0,0,0], driven=[0,0,0];
+    for(let n=1;n<=3;n++){
+      const fg=eff>0?clamp(n-eff+1,0,1):0;        // subtree of the driven joint
+      const cg=clamp(s.chain*3-(n-1),0,1)*cgVis;  // chain traversal root → hand
+      glow[n-1]=clamp(fg+cg,0,1);
+      tLit[n-1]=glow[n-1];
+      driven[n-1]=eff>0?clamp(1-Math.abs(eff-n),0,1):0;
+    }
+
+    // parts
+    const segs=[[p0,p1],[p1,p2],[p2,p3]];
+    E.part.forEach((g,n)=>{
+      line(g.glow,segs[n][0],segs[n][1]); set(g.glow,{opacity:vis*glow[n]*.4});
+      line(g.dark,segs[n][0],segs[n][1]); set(g.dark,{opacity:vis});
+      line(g.seg,segs[n][0],segs[n][1]);  set(g.seg,{opacity:vis});
+    });
+    // two-finger gripper at the tip
+    const a123=(s.a1+s.a2+s.a3)*D2R;
+    const cs=clawPts(p3,a123);
+    set(E.claw,{d:`M${cs[0].x.toFixed(1)} ${cs[0].y.toFixed(1)}L${cs[1].x.toFixed(1)} ${cs[1].y.toFixed(1)}L${cs[2].x.toFixed(1)} ${cs[2].y.toFixed(1)}L${cs[3].x.toFixed(1)} ${cs[3].y.toFixed(1)}`,opacity:vis});
+    set(E.tip,{cx:p3.x,cy:p3.y,opacity:vis});
+    const jp=[p0,p1,p2];
+    E.joint.forEach((j,n)=>set(j,{cx:jp[n].x,cy:jp[n].y,opacity:vis}));
+
+    // rotation arc at the driven joint (from the parent direction to the part direction)
+    const CUM=[s.a1*D2R,(s.a1+s.a2)*D2R,a123];
+    E.arc.forEach((e,n)=>{
+      if(driven[n]<=0.01){ set(e,{opacity:0}); set(E.arcH[n],{opacity:0}); return; }
+      const C0=n===0?0:CUM[n-1], C1=CUM[n], R=26, P=jp[n];
+      const pA={x:P.x+R*Math.cos(C0),y:P.y-R*Math.sin(C0)};
+      const pB={x:P.x+R*Math.cos(C1),y:P.y-R*Math.sin(C1)};
+      const dA=C1-C0, sgn=dA>=0?1:-1;
+      set(e,{d:`M${pA.x.toFixed(1)} ${pA.y.toFixed(1)}A${R} ${R} 0 ${Math.abs(dA)>Math.PI?1:0} ${sgn>0?0:1} ${pB.x.toFixed(1)} ${pB.y.toFixed(1)}`,opacity:driven[n]*.9});
+      const tx=-Math.sin(C1)*sgn, ty=-Math.cos(C1)*sgn, nx=-ty, ny=tx;
+      set(E.arcH[n],{points:`${pB.x.toFixed(1)},${pB.y.toFixed(1)} ${(pB.x-13*tx+5*nx).toFixed(1)},${(pB.y-13*ty+5*ny).toFixed(1)} ${(pB.x-13*tx-5*nx).toFixed(1)},${(pB.y-13*ty-5*ny).toFixed(1)}`,opacity:driven[n]*.9});
+    });
+
+    // local frames at the pivots, rotated by the accumulated angle
+    const FL=30, frP=[p0,p1,p2];
+    E.fr.forEach((g,n)=>{
+      const ca=Math.cos(CUM[n]), sa=Math.sin(CUM[n]);
+      const ux={x:ca,y:-sa}, uy={x:-sa,y:-ca};
+      const tX={x:frP[n].x+ux.x*FL,y:frP[n].y+ux.y*FL};
+      const tY={x:frP[n].x+uy.x*FL,y:frP[n].y+uy.y*FL};
+      line(g.x,frP[n],tX); line(g.y,frP[n],tY);
+      set(g.hx,{points:head(tX,ux)}); set(g.hy,{points:head(tY,uy)});
+      const op=vis*(glow[n]>.5?1:.65);
+      [g.x,g.y,g.hx,g.hy].forEach(e=>set(e,{opacity:op}));
+    });
+    // fixed world frame on the pedestal
+    const bp={x:OX,y:430};
+    line(E.frB.x,bp,{x:bp.x+FL,y:bp.y});
+    line(E.frB.y,bp,{x:bp.x,y:bp.y-FL});
+    set(E.frB.hx,{points:head({x:bp.x+FL,y:bp.y},{x:1,y:0})});
+    set(E.frB.hy,{points:head({x:bp.x,y:bp.y-FL},{x:0,y:-1})});
+    [E.frB.x,E.frB.y,E.frB.hx,E.frB.hy].forEach(e=>set(e,{opacity:vis*.8}));
+
+    // ---- tree panel ----
+    set(E.treeG,{opacity:vis});
+    const ang=[s.a1,s.a2,s.a3];
+    for(let i=0;i<4;i++){
+      set(E.node[i],{opacity:vis});
+      set(E.nLab[i],{opacity:vis});
+      set(E.nAng[i],{opacity:vis});
+      if(i>0){
+        E.nAng[i].textContent='θ = '+ang[i-1].toFixed(0)+'°';
+        set(E.nGlow[i],{opacity:vis*tLit[i-1]});
+      } else set(E.nGlow[0],{opacity:vis*clamp(s.chain*3,0,1)*cgVis});
+    }
+    for(let i=1;i<4;i++){
+      set(E.edgeB[i-1],{opacity:vis});
+      set(E.edgeL[i-1],{opacity:vis*tLit[i-1]});
+      set(E.arrB[i-1],{opacity:vis});
+      set(E.arrL[i-1],{opacity:vis*tLit[i-1]});
+    }
+
+    // matrix chain row + live hand coordinates
+    set(E.chainG,{opacity:clamp(s.mats*1.5,0,1)});
+    E.chip.forEach((ch,n)=>{ const o=clamp(s.chain*3-n,0,1); set(ch.m,{opacity:o}); set(ch.su,{opacity:o}); });
+    const htxt='('+F.P3.x.toFixed(2)+', '+F.P3.y.toFixed(2)+')';
+    E.hxy.textContent=htxt;
+    if(E.hxyF) E.hxyF.textContent=htxt;
+    // moving dot along the tree edges, root → hand
+    const seg=clamp(s.chain,0,1)*3, si=Math.min(2,Math.floor(seg)), u=seg-si;
+    const dcy=NY[si]+(NY[si+1]-NY[si])*u;
+    const dOp=s.mats*clamp(s.chain*6,0,1)*(1-s.handles);
+    set(E.dot,{cx:NX,cy:dcy,opacity:dOp});
+    set(E.dotH,{cx:NX,cy:dcy,opacity:dOp});
+
+    // drag handles at the ends of the parts
+    const hp=[p1,p2,p3];
+    E.han.forEach((g,n)=>{
+      set(g.grip,{cx:hp[n].x,cy:hp[n].y,opacity:s.handles});
+      set(g.halo,{cx:hp[n].x,cy:hp[n].y,'fill-opacity':(s.handles*(0.14+0.08*Math.sin(t*3+n*2))).toFixed(3)});
+      g.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+  }
+});
+</script></body></html>

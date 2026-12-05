@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Shadow rays</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 7" data-level-fr="Niveau 7">
+<article class="deep">
+
+<h1 lang="en">Shadow rays</h1>
+<h1 lang="fr">Rayons d'ombre</h1>
+<p class="lede" lang="en">One extra ray per point decides lit or shadow — and a handful of rays turn hard shadows into soft ones.</p>
+<p class="lede" lang="fr">Un rayon de plus par point décide éclairé ou ombre — et quelques rayons rendent les ombres douces.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>When a ray from the eye lands on a surface at P, the renderer must decide how bright P is. A point light at L contributes only if nothing blocks the straight path from P to L. The <b>shadow ray</b> asks exactly that: from P, shoot towards L and see whether you arrive.</p>
+<p>The answer is one bit: if the segment P→L meets an object before L, P is in <b>shadow</b>; otherwise it is <b>lit</b>. Sweeping P across a floor paints each object's shadow. A real lamp is a small glowing surface, not a point: renderers send several shadow rays to different spots of it and count the survivors. The fraction <b>visible/N</b> blends the lit and shadow colours into the soft <b>penumbra</b>.</p>
+</div>
+<div lang="fr">
+<p>Quand un rayon parti de l'œil atterrit sur une surface en P, le moteur doit décider de la luminosité de P. Une lumière ponctuelle en L n'éclaire P que si rien ne bloque le trajet rectiligne de P vers L. Le <b>rayon d'ombre</b> pose exactement cette question : depuis P, on tire vers L et l'on voit si l'on arrive.</p>
+<p>La réponse tient en un bit : si le segment P→L rencontre un objet avant L, P est <b>à l'ombre</b> ; sinon il est <b>éclairé</b>. En balayant P sur le sol, on peint l'ombre de chaque objet. Une vraie lampe est une petite surface brillante : on envoie plusieurs rayons d'ombre vers différents points de la lampe et l'on compte les survivants. La fraction <b>visibles/N</b> mélange « éclairé » et « ombre » en une <b>pénombre</b> douce.</p>
+</div>
+<div class="formula">
+<span class="c4">P</span> → <span class="c3">L</span> :
+<span lang="en"><span class="good">lit</span> ⇔ the segment hits nothing</span><span lang="fr"><span class="good">éclairé</span> ⇔ le segment ne touche rien</span><br>
+<span class="c1" lang="en">shadow</span><span class="c1" lang="fr">ombre</span> ⇔ ∃ <span class="acc">u</span> ∈ (0, 1) : |<span class="c4">P</span> + <span class="acc">u</span>(<span class="c3">L</span> − <span class="c4">P</span>) − <span class="c2">C</span>|² = <span class="c2">r²</span>
+&nbsp;·&nbsp; <span lang="en">penumbra</span><span lang="fr">pénombre</span> = <span class="frac"><span class="good" lang="en">visible</span><span class="good" lang="fr">visibles</span><span class="acc">N</span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="shadow ray from P to the light, blocked by a sphere">
+  <!-- shadow cone (tangent lines from L to the sphere, clipped at the floor) -->
+  <polygon points="480,60 320,210 -80,210" fill="#ff7a59" fill-opacity=".07"/>
+  <line x1="480" y1="60" x2="334" y2="196" stroke="#ff7a59" stroke-width="1.5" stroke-dasharray="4 5" opacity=".6"/>
+  <line x1="480" y1="60" x2="287" y2="112" stroke="#ff7a59" stroke-width="1.5" stroke-dasharray="4 5" opacity=".6"/>
+  <!-- floor and its shadowed part -->
+  <line x1="40" y1="210" x2="600" y2="210" stroke="#7f8aa8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="60" y1="210" x2="318" y2="210" stroke="#ff7a59" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+  <!-- sphere -->
+  <circle cx="300" cy="160" r="50" fill="#4fd1c5" fill-opacity=".88" stroke="#4fd1c5" stroke-width="2.5"/>
+  <text lang="en" x="300" y="165" font-size="12" font-weight="700" fill="#0d1220" text-anchor="middle">sphere</text><text lang="fr" x="300" y="165" font-size="12" font-weight="700" fill="#0d1220" text-anchor="middle">sphère</text>
+  <!-- primary ray eye -> P -->
+  <line x1="80" y1="50" x2="200" y2="210" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+  <text lang="en" x="118" y="84" font-size="12.5" font-style="italic" fill="#7cc4ff">primary ray</text><text lang="fr" x="118" y="84" font-size="12.5" font-style="italic" fill="#7cc4ff">rayon primaire</text>
+  <!-- shadow ray P -> L, stopped at the hit -->
+  <line x1="200" y1="210" x2="254" y2="181" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <line x1="254" y1="181" x2="480" y2="60" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="9 8" opacity=".55"/>
+  <circle cx="254" cy="181" r="6.5" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <text lang="en" x="246" y="168" font-size="12.5" font-style="italic" fill="#ff7a59" text-anchor="end">blocked</text><text lang="fr" x="246" y="168" font-size="12.5" font-style="italic" fill="#ff7a59" text-anchor="end">bloqué</text>
+  <text lang="en" x="338" y="134" font-size="12.5" font-style="italic" fill="#ffd166">shadow ray</text><text lang="fr" x="338" y="134" font-size="12.5" font-style="italic" fill="#ffd166">rayon d'ombre</text>
+  <!-- P -->
+  <circle cx="200" cy="210" r="7" fill="#7cc4ff" stroke="#0d1220" stroke-width="2"/>
+  <text x="212" y="204" font-size="16" font-weight="700" font-style="italic" fill="#7cc4ff">P</text>
+  <!-- light -->
+  <g transform="translate(480,60)">
+    <circle r="10" fill="#ffd166"/>
+    <g stroke="#ffd166" stroke-width="2.5" stroke-linecap="round">
+      <line x1="14" y1="0" x2="22" y2="0"/><line x1="-14" y1="0" x2="-22" y2="0"/>
+      <line x1="0" y1="14" x2="0" y2="22"/><line x1="0" y1="-14" x2="0" y2="-22"/>
+      <line x1="10" y1="10" x2="15.6" y2="15.6"/><line x1="-10" y1="-10" x2="-15.6" y2="-15.6"/>
+      <line x1="10" y1="-10" x2="15.6" y2="-15.6"/><line x1="-10" y1="10" x2="-15.6" y2="15.6"/>
+    </g>
+  </g>
+  <text x="480" y="36" font-size="16" font-weight="700" font-style="italic" fill="#ffd166" text-anchor="middle">L</text>
+  <text lang="en" x="516" y="50" font-size="13" font-style="italic" fill="#ffd166">light</text><text lang="fr" x="516" y="50" font-size="13" font-style="italic" fill="#ffd166">lumière</text>
+  <!-- eye -->
+  <g transform="translate(80,50)">
+    <ellipse rx="13" ry="8" fill="#151c2f" stroke="#e8ecf6" stroke-width="2"/>
+    <circle r="4" fill="#e8ecf6"/>
+  </g>
+  <text lang="en" x="80" y="30" font-size="13" font-style="italic" fill="#e8ecf6" text-anchor="middle">eye</text><text lang="fr" x="80" y="30" font-size="13" font-style="italic" fill="#e8ecf6" text-anchor="middle">œil</text>
+  <!-- floor and shadow labels -->
+  <text lang="en" x="572" y="234" font-size="13" font-style="italic" fill="#8a95b3" text-anchor="middle">floor</text><text lang="fr" x="572" y="234" font-size="13" font-style="italic" fill="#8a95b3" text-anchor="middle">sol</text>
+  <text lang="en" x="120" y="196" font-size="13" font-style="italic" fill="#ff7a59">shadow</text><text lang="fr" x="120" y="196" font-size="13" font-style="italic" fill="#ff7a59">ombre</text>
+</svg>
+<figcaption lang="en">The eye's ray (blue) finds P on the floor. The shadow ray (yellow) from P towards the light L is cut by the sphere at the red dot: P is in shadow, inside the red umbra on the floor.</figcaption>
+<figcaption lang="fr">Le rayon de l'œil (bleu) trouve P sur le sol ; le rayon d'ombre (jaune) vers L est coupé par la sphère (point rouge) : P est à l'ombre, dans l'umbra rouge.</figcaption>
+</figure>
+<div lang="en">
+<p>The test is the same quadratic as a ray–sphere intersection, restricted to the segment.</p>
+<ol>
+<li>A primary ray from the eye hits the floor at P — the point whose lighting we want.</li>
+<li>Parametrise the segment from P to the light: X(u) = P + u·(L − P), with u from 0 (at P) to 1 (at L).</li>
+<li>For each occluder (a sphere of centre C, radius r), solve |X(u) − C|² = r², a quadratic a·u² + b·u + c = 0. Only roots with 0 &lt; u &lt; 1 count: u ≥ 1 would lie beyond the light.</li>
+<li>If an occluder has such a root, take the smallest u: P is in shadow. If none does, P is lit. One boolean decides the light's contribution at P.</li>
+<li>For an area light, repeat at N sample points on its surface. If k rays arrive, the visibility is k/N and the pixel is mixed: (k/N)·lit + (1 − k/N)·shadow.</li>
+</ol>
+<p><b>Worked example.</b> Floor y = 0, point light L = (4, 3), sphere C = (2, 1), r = 0.5, and P = (1, 0). Here d = L − P = (3, 3), so a = d·d = 18, b = 2·(P − C)·d = −12, c = |P − C|² − r² = 1.75. The discriminant is Δ = b² − 4ac = 144 − 126 = 18 &gt; 0, with first root u₁ = (12 − √18)/36 ≈ 0.215 ∈ (0, 1): the segment enters the sphere before L, so P is in shadow. Move P to (3.5, 0): Δ = −90.75 &lt; 0, no root, P is lit. With an area light sampled at 5 points and only 3 rays arriving, visibility = 3/5 = 0.6: the pixel is 60% lit.</p>
+</div>
+<div lang="fr">
+<p>Le test est la même équation quadratique qu'une intersection rayon-sphère, restreinte au segment.</p>
+<ol>
+<li>Un rayon primaire parti de l'œil frappe le sol en P, le point dont on veut connaître l'éclairement.</li>
+<li>On paramétrise le segment de P vers la lumière : X(u) = P + u·(L − P), avec u de 0 (en P) à 1 (en L).</li>
+<li>Pour chaque obstacle (une sphère de centre C, de rayon r), on résout |X(u) − C|² = r², une équation du second degré a·u² + b·u + c = 0. Seules les racines telles que 0 &lt; u &lt; 1 comptent : u ≥ 1 serait au-delà de la lumière.</li>
+<li>Si un obstacle a une telle racine, on prend la plus petite : P est à l'ombre ; sinon P est éclairé. Un booléen décide de la contribution de la lumière en P.</li>
+<li>Pour une lumière surfacique, on recommence en N points de sa surface : si k rayons arrivent, la visibilité vaut k/N, pixel mélangé (k/N)·éclairé + (1 − k/N)·ombre.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Sol y = 0, lumière ponctuelle L = (4 ; 3), sphère C = (2 ; 1), r = 0,5, et P = (1 ; 0). Ici d = L − P = (3 ; 3), donc a = d·d = 18, b = 2·(P − C)·d = −12, c = |P − C|² − r² = 1,75. Le discriminant vaut Δ = b² − 4ac = 144 − 126 = 18 &gt; 0, de première racine u₁ = (12 − √18)/36 ≈ 0,215 ∈ (0 ; 1) : le segment entre dans la sphère avant L, donc P est à l'ombre. Déplaçons P en (3,5 ; 0) : Δ = −90,75 &lt; 0, aucune racine, P est éclairé. Avec une lumière échantillonnée en 5 points dont seuls 3 rayons arrivent, la visibilité vaut 3/5 = 0,6 : le pixel est éclairé à 60 %.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>The u ∈ (0, 1) restriction is the whole trick.</b> Testing the full ray instead of the segment is the classic bug: objects behind the light would cast shadows backwards.</p>
+<p class="note pitfall"><b>Don't let P shadow itself.</b> Rounding can make the shadow ray graze the surface P lies on, leaving black speckles (<b>shadow acne</b>). Renderers start the ray a tiny distance ε above the surface, or ignore hits closer than ε.</p>
+<p class="note pitfall"><b>The cost adds up fast.</b> Each point costs one intersection test per occluder per light — hence shadow maps in real-time engines, and BVHs.</p>
+<p class="note good"><b>Soft shadows almost for free.</b> Jitter the single shadow-ray target a little around L and average over frames: the hard edge blurs into a penumbra and the motion hides the noise.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>La restriction u ∈ (0 ; 1) est toute l'astuce.</b> Tester le rayon complet au lieu du segment est le bug classique : les objets derrière la lumière projetteraient des ombres à l'envers.</p>
+<p class="note pitfall"><b>Attention à l'auto-ombrage.</b> Les arrondis peuvent faire frôler au rayon la surface même de P, laissant des taches noires (<b>shadow acne</b>) : on lance le rayon à une distance ε au-dessus de la surface, ou on ignore les touchers plus proches que ε.</p>
+<p class="note pitfall"><b>Le coût grimpe vite.</b> Chaque point coûte un test d'intersection par obstacle et par lumière — d'où les shadow maps en temps réel et les BVH.</p>
+<p class="note good"><b>Ombres douces presque gratuites.</b> On décale la cible du rayon autour de L et on moyenne sur plusieurs images : le bord net se brouille en pénombre, le mouvement cache le bruit.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The shadow ray was introduced by Arthur Appel in 1968, in a short paper on shading machine renderings of solids: from each visible point he cast a ray towards the light. In 1980, Turner Whitted's article "An improved illumination model for shaded display" made recursive ray tracing — with a shadow ray per light at every hit — the reference for realistic images. Real-time graphics had taken a cheaper route in 1978, when Lance Williams invented shadow maps, which answer the same question from a depth image rendered at the light. In 1986, James Kajiya's rendering equation showed that penumbras come naturally when light paths are traced backwards, at the price of noise that path tracing averages away. Today both coexist: shadow maps in games, shadow rays in ray-traced films and modern GPU ray-tracing cores.</p>
+</div>
+<div lang="fr">
+<p>Le rayon d'ombre a été introduit par Arthur Appel en 1968, dans un court article sur l'ombrage des rendus d'objets solides : depuis chaque point visible, un rayon vers la lumière. En 1980, l'article de Turner Whitted, « An improved illumination model for shaded display », a fait de la récursion de rayons — un rayon d'ombre par lumière à chaque intersection — la référence des images réalistes. Le temps réel avait dès 1978 préféré les shadow maps de Lance Williams, qui répondent à la même question depuis une image de profondeurs rendue à la lumière. En 1986, l'équation de rendu de James Kajiya a montré que les pénombres apparaissent naturellement en suivant les chemins de lumière à l'envers, au prix d'un bruit que le path tracing moyenne. Aujourd'hui, les deux coexistent : shadow maps dans les jeux, rayons d'ombre dans les films en ray tracing et les GPU récents.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-sphere.html"><span lang="en">Ray–sphere intersection</span><span lang="fr">Intersection rayon-sphère</span></a></li>
+  <li><a href="ray-tracing.html"><span lang="en">Ray tracing</span><span lang="fr">Lancer de rayons</span></a></li>
+  <li><a href="shadow-mapping.html"><span lang="en">Shadow mapping</span><span lang="fr">Shadow mapping</span></a></li>
+  <li><a href="path-tracing.html"><span lang="en">Path tracing</span><span lang="fr">Path tracing</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/shadow-rays.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

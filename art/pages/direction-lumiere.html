@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · La direction de la lumière</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let a=.22;
+ART.run({T:'La direction de la lumière',L:'Lumière',base:{a:.25,tr:0},
+ pics:{re:['rembrandt-self-portrait'],pa:['monet-parasol',(c,g,P,R)=>ART.ring(c,g,P(.57,.36),R.w*.2,R.h*.3,c.col.c1)]},
+ S:[
+  ['De face : le visage est plat.',0,{}],
+  ['De trois quarts : le volume.','règle',{a:.1}],
+  ['De côté : moitié dans l’ombre.','règle',{a:0}],
+  ['À contre-jour : une silhouette.','limite',{a:-.25}],
+  ['Rembrandt : éclairé d’en haut, de biais.','exemple',{sc:0,re:1},5200],
+  ['Monet : le soleil est derrière.','contre-exemple',{re:0,pa:1,pao:1},5200],
+  ['Tourne autour du visage.',0,{pa:0,pao:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse la lampe',
+ setup(c,m){ m.bg=c.el(m.sc,'rect',{x:60,y:24,width:540,height:440}); m.cv=c.el(m.sc,'image',{x:150,y:44,width:360,height:400}); m.k=document.createElement('canvas'); m.k.width=90;m.k.height=100; m.x=m.k.getContext('2d'); m.last=null;
+  ART.text(c,m.sc,770,70,'vu de dessus',{fill:c.col.muted}); c.el(m.sc,'circle',{cx:770,cy:244,r:46,fill:'#e0a982'}); c.el(m.sc,'path',{d:'M758 288L770 306L782 288Z',fill:'#e0a982'}); c.el(m.sc,'circle',{cx:770,cy:244,r:140,fill:'none',stroke:c.col.line,'stroke-width':2}); ART.text(c,m.sc,770,440,'nous',{fill:c.col.muted}); m.l=ART.mk(c,m.sc,0,0,18); c.drag(m.l,p=>{if(c.state.fr>.5)a=Math.atan2(p.y-244,p.x-770)/(2*Math.PI);});
+  // relief du visage : hauteur z(x,y)
+  m.z=(x,y)=>{const e=1-(x*x/.62+y*y); if(e<=0)return null; let z=Math.sqrt(e)*.8; const G=(cx,cy,sx,sy,h)=>h*Math.exp(-(((x-cx)/sx)**2)-((y-cy)/sy)**2); return z+G(0,.08,.1,.22,.3)+G(0,.2,.15,.08,.12)-G(-.28,-.1,.15,.09,.14)-G(.28,-.1,.15,.09,.14)+G(-.28,-.24,.2,.06,.07)+G(.28,-.24,.2,.06,.07)+G(0,.46,.2,.05,.09)+G(0,.53,.17,.05,.07)-G(0,.495,.22,.02,.05)+G(0,.75,.2,.12,.09)+G(-.42,.22,.17,.16,.06)+G(.42,.22,.17,.16,.06);}; },
+ reset(){a=.22;},
+ render(c,s,t,m){ const th=c.lerp(s.a,a,s.fr)*2*Math.PI; c.set(m.l,{cx:770+140*Math.cos(th),cy:244+140*Math.sin(th)}); const key=th.toFixed(3); if(key===m.last)return; m.last=key;
+  const l=[Math.cos(th)*.9,-.42,Math.sin(th)*.9],ll=Math.hypot(...l),im=m.x.createImageData(90,100),h=.02; const back=Math.max(0,-Math.sin(th)); m.bg.setAttribute('fill',`hsl(215 20% ${10+back*48}%)`);
+  for(let j=0;j<100;j++)for(let i=0;i<90;i++){const x=(i-44.5)/49,y=(j-49.5)/49,z=m.z(x,y),q=(j*90+i)*4; if(z===null)continue; const zx=((m.z(x+h,y)??z-.06)-(m.z(x-h,y)??z-.06))/(2*h),zy=((m.z(x,y+h)??z-.06)-(m.z(x,y-h)??z-.06))/(2*h),n=Math.hypot(zx,zy,1),d=Math.max(0,(-zx*l[0]-zy*l[1]+l[2])/n/ll),v=.09+.95*d; im.data[q]=255*Math.min(1,v*.95);im.data[q+1]=255*Math.min(1,v*.74);im.data[q+2]=255*Math.min(1,v*.58);im.data[q+3]=255;}
+  m.x.putImageData(im,0,0); m.cv.setAttribute('href',m.k.toDataURL()); }});
+</script></body></html>

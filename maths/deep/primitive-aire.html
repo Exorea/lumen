@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Primitive et aire · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Primitive et aire</b></nav><span class="lt-acts"><a href="../pages/primitive-aire.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Primitive et aire</h1>
+  <p class="lede">Quand x avance, l'aire coloriée sous la courbe de f s'accumule et définit une fonction F. Surprise : la pente de F en chaque point redonne exactement f. C'est le lien fondamental entre intégrale et dérivée, que l'animation montre en direct.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit f une fonction continue sur un intervalle I et a un réel de I. On définit la fonction F sur I par :</p>
+  <div class="formula"><span class="c2">F(x)</span> = ∫<sub>a</sub><sup>x</sup> <span class="c1">f(t)</span> dt</div>
+  <p>F(x) est l'<b>aire algébrique</b> comprise entre la courbe de f et l'axe des abscisses, de a à x : elle compte positivement là où f est au-dessus de l'axe, et négativement là où f est en dessous. Alors F est dérivable sur I et :</p>
+  <div class="formula"><span class="c2">F′(x)</span> = <span class="c1">f(x)</span> pour tout x de I</div>
+  <p>Autrement dit, <b>dériver et intégrer sont deux opérations inverses</b>. Et si F est n'importe quelle primitive de f (une fonction telle que F′ = f), alors pour tous réels a et b de I :</p>
+  <div class="formula">∫<sub>a</sub><sup>b</sup> <span class="c1">f(t)</span> dt = <span class="c2">F(b) − F(a)</span></div>
+  <p>C'est la <b>formule de Leibniz–Newton</b> : elle ramène le calcul d'une intégrale à une simple différence de valeurs. Toutes les primitives de f s'écrivent x ↦ ∫<sub>a</sub><sup>x</sup> f(t) dt + C, où C est une constante.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="En haut, la parabole f avec l'aire de a à x coloriée ; en bas, la courbe de F avec sa tangente de pente f(x)">
+      <path d="M178.8,75L178.8,57.2L185.7,54.9L192.7,52.6L199.6,50.4L206.5,48.4L213.5,46.4L220.4,44.6L227.3,42.9L234.2,41.3L241.2,39.8L248.1,38.4L255,37.1L262,36L268.9,35L275.8,34L282.8,33.2L289.7,32.5L296.6,31.9L303.5,31.4L310.5,31L317.4,30.8L324.3,30.6L331.3,30.6L338.2,30.7L345.1,30.9L352.1,31.2L359,31.6L365.9,32.1L372.8,32.7L379.8,33.5L386.7,34.3L393.6,35.3L400.6,36.4L407.5,37.6L414.4,38.9L421.4,40.3L428.3,41.9L435.2,43.5L442.1,45.3L449.1,47.1L456,49.1L456,75Z" fill="#4fd1c5" fill-opacity=".3" stroke="#4fd1c5" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M40.2,128.5L49.9,122L59.5,115.9L69.2,109.9L78.8,104.1L88.5,98.6L98.2,93.2L107.8,88.1L117.5,83.2L127.1,78.6L136.8,74.1L146.5,69.9L156.1,65.8L165.8,62L175.4,58.4L185.1,55.1L194.8,51.9L204.4,49L214.1,46.3L223.7,43.8L233.4,41.5L243.1,39.4L252.7,37.6L262.4,35.9L272,34.5L281.7,33.3L291.4,32.3L301,31.6L310.7,31L320.3,30.7L330,30.6L339.7,30.7L349.3,31L359,31.6L368.6,32.3L378.3,33.3L388,34.5L397.6,35.9L407.3,37.6L416.9,39.4L426.6,41.5L436.3,43.8L445.9,46.3L455.6,49L465.2,51.9L474.9,55.1L484.6,58.4L494.2,62L503.9,65.8L513.5,69.9L523.2,74.1L532.9,78.6L542.5,83.2L552.2,88.1L561.8,93.2L571.5,98.6L581.2,104.1L590.8,109.9L600.5,115.9L610.1,122L619.8,128.5" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+      <line x1="40" y1="75" x2="614" y2="75" stroke="#3a4566" stroke-width="2"/>
+      <polygon points="622,75 610,70 610,80" fill="#3a4566"/>
+      <line x1="330" y1="130" x2="330" y2="26" stroke="#3a4566" stroke-width="2"/>
+      <polygon points="330,18 325,30 335,30" fill="#3a4566"/>
+      <path d="M178.8,260L185.7,258.9L192.7,257.6L199.6,256.2L206.5,254.7L213.5,253L220.4,251.3L227.3,249.4L234.2,247.5L241.2,245.4L248.1,243.3L255,241.1L262,238.8L268.9,236.4L275.8,234L282.8,231.6L289.7,229.1L296.6,226.5L303.5,223.9L310.5,221.3L317.4,218.7L324.3,216.1L331.3,213.4L338.2,210.8L345.1,208.2L352.1,205.6L359,203L365.9,200.4L372.8,197.9L379.8,195.4L386.7,192.9L393.6,190.5L400.6,188.2L407.5,186L414.4,183.8L421.4,181.7L428.3,179.6L435.2,177.7L442.1,175.9L449.1,174.2L456,172.6" fill="none" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+      <line x1="40" y1="260" x2="614" y2="260" stroke="#3a4566" stroke-width="2"/>
+      <polygon points="622,260 610,255 610,265" fill="#3a4566"/>
+      <line x1="330" y1="285" x2="330" y2="166" stroke="#3a4566" stroke-width="2"/>
+      <polygon points="330,158 325,170 335,170" fill="#3a4566"/>
+      <line x1="348.9" y1="196.4" x2="563.1" y2="148.8" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/>
+      <line x1="178.8" y1="24" x2="178.8" y2="130" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <line x1="178.8" y1="160" x2="178.8" y2="285" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <line x1="456" y1="24" x2="456" y2="130" stroke="#9b8cff" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <line x1="456" y1="160" x2="456" y2="285" stroke="#9b8cff" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <circle cx="456" cy="49.1" r="6" fill="#9b8cff"/>
+      <circle cx="456" cy="172.6" r="6" fill="#9b8cff"/>
+      <text x="48" y="30" font-size="15" font-style="italic" fill="#ff7a59">f(x)</text>
+      <text x="250" y="62" font-size="14" font-style="italic" text-anchor="middle" fill="#4fd1c5">aire de a à x = F(x)</text>
+      <text x="474" y="164" font-size="15" font-weight="600" font-style="italic" fill="#4fd1c5">F(x)</text>
+      <text x="559" y="141" font-size="13.5" font-style="italic" text-anchor="end" fill="#7ee787">pente = f(x)</text>
+      <text x="178.8" y="92" font-size="14" font-style="italic" text-anchor="middle" fill="#8a95b3">a</text>
+      <text x="456" y="92" font-size="14" font-style="italic" text-anchor="middle" fill="#9b8cff">x</text>
+      <text x="178.8" y="277" font-size="14" font-style="italic" text-anchor="middle" fill="#8a95b3">a</text>
+      <text x="456" y="277" font-size="14" font-style="italic" text-anchor="middle" fill="#9b8cff">x</text>
+      <text x="616" y="70" font-size="14" font-style="italic" fill="#8a95b3">x</text>
+      <text x="338" y="28" font-size="14" font-style="italic" fill="#8a95b3">y</text>
+      <text x="318" y="90" font-size="13" text-anchor="end" fill="#8a95b3">O</text>
+      <text x="616" y="255" font-size="14" font-style="italic" fill="#8a95b3">x</text>
+      <text x="338" y="172" font-size="14" font-style="italic" fill="#8a95b3">y</text>
+      <text x="318" y="275" font-size="13" text-anchor="end" fill="#8a95b3">O</text>
+    </svg>
+    <figcaption>Haut : l'aire algébrique de a à x se colorie sous la courbe de f. Bas : la fonction F, qui à x associe cette aire, se trace ; sa tangente en x a pour pente f(x).</figcaption>
+  </figure>
+  <ol>
+    <li><b>On découpe [a ; x] en tranches très fines.</b> Une tranche située en t, d'épaisseur dx, a une aire proche de f(t) × dx : c'est presque un rectangle de hauteur f(t) et de largeur dx.</li>
+    <li><b>On additionne toutes les tranches.</b> F(x) est la somme de ces petites aires. Quand dx tend vers 0, cette somme tend vers une limite exacte, notée ∫<sub>a</sub><sup>x</sup> f(t) dt.</li>
+    <li><b>On fait avancer x d'une petite quantité dx.</b> L'aire ajoutée vaut environ f(x) × dx, donc F(x + dx) − F(x) ≈ f(x) × dx.</li>
+    <li><b>On passe à la limite.</b> Le taux d'accroissement (F(x + dx) − F(x))/dx tend alors vers f(x) : F est dérivable en x et F′(x) = f(x).</li>
+  </ol>
+  <p>Sur l'animation, cela se lit directement : la courbe de F monte quand f &gt; 0, descend quand f &lt; 0 (aire négative), et sa tangente au point d'abscisse x a pour pente f(x).</p>
+  <div class="note good"><b>Exemple.</b> Avec la fonction de l'animation, f(x) = 1,2 − 0,5x<sup>2</sup>, et a = −1,2 : la primitive de f qui s'annule en a est F(x) = 1,2x − x<sup>3</sup>/6 + 1,152. En x = 1, F(1) = 1,2 − 1/6 + 1,152 ≈ 2,19 : c'est l'aire sous la parabole entre a et 1. La pente de F en ce point vaut F′(1) = f(1) = 1,2 − 0,5 = 0,7.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Aire algébrique, pas aire géométrique.</b> Quand f est négative, la zone coloriée compte <i>négativement</i> : F descend. L'aire au sens usuel (toujours positive) entre a et b se calcule avec ∫<sub>a</sub><sup>b</sup> |f(t)| dt, et non ∫<sub>a</sub><sup>b</sup> f(t) dt.</div>
+  <div class="note pitfall"><b>Attention à la constante.</b> La fonction x ↦ ∫<sub>a</sub><sup>x</sup> f(t) dt est l'unique primitive de f qui vaut 0 en a. Changer la borne a décale la courbe de F verticalement : deux primitives d'une même fonction diffèrent toujours d'une constante.</div>
+  <div class="note"><b>Signe de f, sens de variation de F.</b> Puisque F′ = f, F croît là où f &gt; 0 et décroît là où f &lt; 0. Là où f s'annule en changeant de signe, F admet un maximum ou un minimum : pour la parabole de l'animation, F atteint son maximum en x = √2,4 ≈ 1,55, là où f change de signe.</div>
+  <div class="note"><b>Calculer une intégrale avec une primitive.</b> Si F′ = f, alors ∫<sub>a</sub><sup>b</sup> f(t) dt = F(b) − F(a). Exemple : ∫<sub>0</sub><sup>3</sup> 2t dt = [t<sup>2</sup>]<sub>0</sub><sup>3</sup> = 9 − 0 = 9, ce qui est bien l'aire du triangle de base 3 et de hauteur 6 : 3 × 6 / 2 = 9.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Dès l'Antiquité, Archimède calcule l'aire du cercle et celle d'un segment de parabole par la <b>méthode d'exhaustion</b> : des sommes qui encadrent la figure de plus en plus étroitement. Au XVII<sup>e</sup> siècle, Bonaventura Cavalieri compare les aires à des sommes d'« indivisibles », et Pierre de Fermat établit que l'aire sous la courbe y = x<sup>n</sup> vaut x<sup>n+1</sup>/(n+1). Le lien décisif est compris indépendamment par Isaac Newton et Gottfried Wilhelm Leibniz vers 1665-1675 : dériver et intégrer sont deux opérations inverses l'une de l'autre, ce qu'on appelle le <b>théorème fondamental de l'analyse</b>. C'est Leibniz qui introduit en 1675 la notation ∫, un « S » allongé pour « somme », encore utilisée aujourd'hui.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="derivee-tangente.html">Nombre dérivé et tangente</a></li>
+    <li><a href="signe-trinome.html">Signe d'un trinôme</a></li>
+    <li><a href="aire-parallelogramme.html">Aire du parallélogramme</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/primitive-aire.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

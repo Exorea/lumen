@@ -1,0 +1,273 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · La récursivité</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La récursivité — poupées russes posées côte à côte (x 40–640). Descente (c1) : la poupée
+   s'ouvre (le haut se soulève) et laisse sortir la poupée n−1, qui glisse à droite.
+   Cas de base (c2) : factorielle(1) = 1. Remontée (c3) : chaque poupée reste alignée,
+   se referme et affiche son résultat dessous ; des flèches « × k » portent le résultat
+   de l'une au résultat suivant. Panneau droit (c4) : pile d'appels et valeur remontée.
+   Contre-exemple : sans cas de base la pile continue f(0), f(−1)… sort par le haut du
+   panneau en rougissant ; poupées fantômes 0, −1, −2 apparaissent au-dessus de la poupée 1. */
+const GY=468, F=[1,1,2,6,24,120,720,5040,40320];
+const SLX=140, SLW=330, SLY=514, RED='#e5484d';
+const fmtG=x=>String(x).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
+const kStr=k=>String(k).replace('-','\u2212');
+const hx=h=>{ if(typeof h!=='string') return [238,238,238];
+  h=h.trim(); if(h[0]==='#') return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+  const m=h.match(/(\d+)[, ]+(\d+)[, ]+(\d+)/); return m?[+m[1],+m[2],+m[3]]:[238,238,238]; };
+const mix=(a,b,q)=>{ q=Math.max(0,Math.min(1,q)); const A=hx(a),B=hx(b);
+  return 'rgb('+Math.round(A[0]+(B[0]-A[0])*q)+','+Math.round(A[1]+(B[1]-A[1])*q)+','+Math.round(A[2]+(B[2]-A[2])*q)+')'; };
+const geoOf=n=>{ const H=Math.min(240,(560-(n-1)*14)/(0.68*(0.725*n+0.275)));
+  const h=[0],X=[0]; let acc=40+(600-(0.68*H*(0.725*n+0.275)+(n-1)*14))/2;
+  for(let k=1;k<=n;k++){ h[k]=H*(0.45+0.55*k/n); X[k]=acc+0.34*h[k]; acc+=0.68*h[k]+14; }
+  return {h,X}; };
+const dollBody=(h,w)=>`M${-w} ${-0.45*h}`+
+ ` C${-w} ${-0.30*h} ${-0.92*w} ${-0.12*h} ${-0.70*w} ${-0.045*h}`+
+ ` Q${-0.55*w} 0 0 0 Q${0.55*w} 0 ${0.70*w} ${-0.045*h}`+
+ ` C${0.92*w} ${-0.12*h} ${w} ${-0.30*h} ${w} ${-0.45*h} Z`;
+const dollLid=(h,w)=>{ const nY=-0.54*h, wN=0.55*w;
+ return `M${-w} ${-0.45*h} C${-w} ${-0.50*h} ${-wN} ${nY} 0 ${nY} C${wN} ${nY} ${w} ${-0.50*h} ${w} ${-0.45*h} Z`; };
+
+VM.run({
+  title:'La récursivité', level:'Niveau 4',
+  base:{d:0, u:0, bc:0, nf:0, n:4, nT:-1, rep:0, formula:0, handles:0},
+  hint:'\u270b glisse le curseur n',
+  formula:'<span id="fdef">factorielle(n) = n × factorielle(n−1)</span><span> ; </span><span id="fbase">factorielle(1) = 1</span>',
+  steps:[
+    {caption:'On appelle factorielle(4).', state:{d:1}, dur:4600},
+    {caption:'Descente : 3, puis 2, puis 1.', state:{d:4}, tween:3600, dur:6600},
+    {caption:'Cas de base + appel à soi-même.', tag:'règle', state:{bc:1, formula:1}, dur:5600},
+    {caption:'Chaque appel multiplie le résultat.', tag:'exemple', state:{u:4}, tween:6400, dur:7600},
+    {caption:'Sans cas de base, la pile déborde.', tag:'contre-exemple', state:{nf:1, bc:0, u:0}, tween:1400, dur:8000},
+    {caption:'À toi : glisse le curseur n.', state:{nf:0, bc:0, d:0, u:0, rep:1, handles:1, n:5}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('fig');
+    this.dolls=[];
+    for(let k=8;k>=1;k--){
+      const g=c.el(L,'g',{opacity:0});
+      const body=c.el(g,'path',{'stroke-width':2.5,'stroke-linejoin':'round'});
+      const hollow=c.el(g,'ellipse',{fill:c.col.ink,'fill-opacity':0.14,opacity:0});
+      const lid=c.el(g,'g',{});
+      const collar=c.el(lid,'path',{'stroke-width':2.5,'stroke-linejoin':'round'});
+      const head=c.el(lid,'circle',{'stroke-width':2.5});
+      const qm=c.el(g,'text',{'text-anchor':'middle','font-weight':700,opacity:0});
+      qm.textContent='?';
+      const num=c.el(g,'text',{'text-anchor':'middle','font-weight':700});
+      const badge=c.el(g,'text',{'text-anchor':'middle','font-weight':700,opacity:0});
+      this.dolls[k]={g,body,hollow,lid,collar,head,qm,num,badge};
+    }
+    this.glow=c.el(L,'ellipse',{fill:'none',stroke:c.col.c2,'stroke-width':3,opacity:0});
+    this.gh=[];
+    for(let m=0;m<3;m++){
+      const g=c.el(L,'g',{opacity:0});
+      const body=c.el(g,'path',{fill:'none',stroke:c.col.acc,'stroke-width':2,'stroke-dasharray':'5 4'});
+      const head=c.el(g,'circle',{fill:'none',stroke:c.col.acc,'stroke-width':2,'stroke-dasharray':'5 4'});
+      const tx=c.el(g,'text',{'text-anchor':'middle','font-weight':700,'font-size':16,fill:c.col.acc});
+      this.gh.push({g,body,head,tx});
+    }
+    this.dots=c.el(L,'text',{'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.dots.textContent='\u2026';
+    this.opT=c.el(L,'text',{x:340,y:80,'font-size':26,'font-weight':700,'text-anchor':'middle',opacity:0});
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.pt=c.el(P,'text',{x:820,y:74,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c4});
+    this.pt.textContent='pile d\u2019appels';
+    this.FR=[];
+    for(let i=0;i<16;i++){
+      const g=c.el(P,'g',{opacity:0});
+      const r=c.el(g,'rect',{x:702,width:236,height:38,rx:8,'fill-opacity':0.10,'stroke-width':2});
+      const a=c.el(g,'text',{x:716,'font-size':17});
+      const v=c.el(g,'text',{x:924,'font-size':17,'font-weight':700,'text-anchor':'end'});
+      this.FR.push({g,r,a,v});
+    }
+    this.banner=c.el(P,'g',{opacity:0});
+    c.el(this.banner,'rect',{x:684,y:50,width:272,height:52,rx:12,fill:c.col.panel,stroke:RED,'stroke-width':2.5});
+    const bt=c.el(this.banner,'text',{x:820,y:84,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:RED});
+    bt.textContent='d\u00e9bordement de pile';
+    this.fin1=c.el(P,'text',{x:820,y:252,'font-size':19,'text-anchor':'middle',fill:c.col.ink,opacity:0});
+    this.fin2=c.el(P,'text',{x:820,y:304,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    // résultats de la remontée, sous chaque poupée, et flèches « × k » entre résultats
+    this.res=[];
+    for(let k=1;k<=8;k++){
+      const tx=c.el(L,'text',{y:504,'font-size':18,'font-weight':700,'text-anchor':'middle',opacity:0});
+      this.res.push(tx);
+    }
+    this.ar=[];
+    for(let k=1;k<=7;k++){
+      const g=c.el(L,'g',{opacity:0});
+      const a=c.arrow(g,c.col.c3,4);
+      const lb=c.el(g,'text',{'font-size':16,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+      this.ar.push({g,a,lb});
+    }
+    const S=c.layer('ui'); this.ui=S;
+    c.el(S,'line',{x1:SLX,y1:SLY,x2:SLX+SLW,y2:SLY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    for(let i=1;i<=8;i++){ const x=SLX+(i-1)*SLW/7;
+      c.el(S,'line',{x1:x,y1:SLY-7,x2:x,y2:SLY+7,stroke:c.col.line,'stroke-width':2}); }
+    const l1=c.el(S,'text',{x:SLX-16,y:SLY+6,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); l1.textContent='1';
+    const l8=c.el(S,'text',{x:SLX+SLW+16,y:SLY+6,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); l8.textContent='8';
+    this.nv=c.el(S,'text',{x:SLX+SLW+62,y:SLY+6,'font-size':18,'font-weight':700,fill:c.col.ink});
+    this.knob=c.el(S,'circle',{r:13,cy:SLY,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.knob,p=>{
+      const v=Math.round(1+7*c.clamp((p.x-SLX)/SLW,0,1));
+      if(v!==Math.round(c.state.n)){ c.stop('n'); c.stop('nT'); c.state.n=v; c.state.nT=-2; }
+    });
+    document.getElementById('fdef').style.color=c.col.c1;
+    document.getElementById('fbase').style.color=c.col.c2;
+  },
+  render(c,s,t){
+    const nR=Math.round(c.clamp(s.n,1,8));
+    const G=geoOf(nR);
+    const nfV=c.clamp(s.nf,0,1);
+    let D,U,bcV;
+    if(s.rep>0.5){
+      if(s.nT===-2) s.nT=t;
+      const pr=(s.nT<=-1)?2*nR+1:c.clamp((t-s.nT)*1.8,0,2*nR+1);
+      if(nR===1){ D=0; bcV=c.clamp(pr,0,1); U=c.clamp(pr-1,0,1); }
+      else{
+        D=c.clamp(pr,0,nR);
+        bcV=pr<=nR?0:c.clamp(pr-nR,0,1);
+        U=pr<=nR+1?0:c.clamp(pr-(nR+1),0,nR);
+      }
+    }else{
+      D=c.clamp(s.d,0,8); U=c.clamp(s.u,0,8); bcV=c.clamp(s.bc,0,1);
+    }
+    // E[ci] : la poupée ci est sortie de sa parente (descente) ; Q : idem, net de la remontée
+    const E=[0],Q=[0];
+    for(let ci=1;ci<nR;ci++){
+      E[ci]=c.clamp((D-(nR-ci+0.25))/0.75,0,1);
+      Q[ci]=E[ci]+(1-E[ci])*nfV;
+    }
+    const childPos=(p,ci,q)=>{ const qe=c.ease(q), seam=GY-0.45*G.h[p];
+      return {x:c.lerp(G.X[p],G.X[ci],qe),
+        yb:c.lerp(seam-0.06*G.h[p],GY,qe)-Math.sin(Math.PI*qe)*0.12*G.h[p]}; };
+    for(let k=1;k<=8;k++){
+      const d8=this.dolls[k];
+      if(k>nR){ c.set(d8.g,{opacity:0}); continue; }
+      let vis=1, pos={x:G.X[k],yb:GY};
+      if(k<nR){
+        const q=Q[k];
+        vis=c.smooth(0.02,0.25,q);
+        pos=(q>0.003&&q<0.997)?childPos(k+1,k,q):(q>=0.997?{x:G.X[k],yb:GY}:null);
+      }
+      if(vis<=0.01||!pos){ c.set(d8.g,{opacity:0}); continue; }
+      const h=G.h[k], w=0.34*h;
+      let O=0;
+      if(k>=2){
+        const oLid=(k===nR)?c.clamp(D,0,1):c.clamp((D-(nR-k+1.05))/0.4,0,1);
+        const closeLid=c.clamp((U-(k-1))/0.5,0,1);
+        O=oLid*(1-closeLid);
+        O=O+(1-O)*nfV;
+      }
+      const bA=(k===1)?bcV*(1-c.clamp(U*3,0,1))*(1-nfV):0;
+      const stCol=mix(mix(c.col.line,c.col.c1,O*0.8),c.col.c3,bA*0.6);
+      c.set(d8.g,{opacity:vis,transform:'translate('+pos.x+' '+pos.yb+')'});
+      c.set(d8.body,{d:dollBody(h,w),fill:c.col.panel,stroke:stCol});
+      c.set(d8.hollow,{cx:0,cy:-0.45*h,rx:0.80*w,ry:0.10*h,opacity:O,stroke:c.col.c1,'stroke-width':3});
+      c.set(d8.lid,{transform:'translate(0 '+(-0.35*h*O)+')'});
+      c.set(d8.collar,{d:dollLid(h,w),fill:c.col.panel,stroke:stCol});
+      c.set(d8.head,{cx:0,cy:-0.76*h,r:0.24*h,fill:c.col.panel,stroke:stCol});
+      c.set(d8.qm,{y:-1.5*h,'font-size':Math.max(16,Math.round(0.26*h)),fill:c.col.c1,
+        opacity:O*(k>1?1-E[k-1]:0)});
+      d8.num.textContent=k;
+      c.set(d8.num,{y:-0.18*h,'font-size':Math.max(16,Math.round(0.20*h)),fill:c.col.ink,opacity:1-bA});
+      const bTxt=fmtG(F[k]);
+      d8.badge.textContent=bTxt;
+      c.set(d8.badge,{y:-0.18*h,'font-size':Math.max(16,Math.min(Math.round(0.26*h),Math.round(1.8*w/(0.62*bTxt.length)))),
+        fill:k===1?c.col.c2:c.col.c3,opacity:bA});
+    }
+    const q1=nR>1?Q[1]:1;
+    c.set(this.glow,{cx:G.X[1],cy:GY-G.h[1]/2,rx:0.34*G.h[1]+16,ry:G.h[1]/2+12,
+      opacity:bcV*c.smooth(0.8,0.98,q1)*(1-nfV)*(1-c.clamp(U*1.5,0,1))*(0.6+0.4*Math.sin(4*t))});
+    const tl=t%11;
+    let gb=GY-G.h[1]-8;
+    for(let m=0;m<3;m++){
+      const GH=this.gh[m], hG=46-9*m;
+      const dt=tl-0.8*(m+1);
+      const al=nfV*(dt>0?c.clamp(dt/0.3,0,1):0)*(1-c.clamp((tl-9.8)/0.8,0,1));
+      c.set(GH.g,{opacity:al,transform:'translate('+G.X[1]+' '+gb+')'});
+      GH.body.setAttribute('d',dollBody(hG,0.34*hG));
+      c.set(GH.head,{cx:0,cy:-0.76*hG,r:0.24*hG});
+      GH.tx.textContent=kStr(-m);
+      c.set(GH.tx,{y:-0.20*hG});
+      gb-=hG+8;
+    }
+    c.set(this.dots,{x:G.X[1]+32,y:GY-G.h[1]-14,
+      opacity:nfV*c.clamp((tl-3)/0.3,0,1)*(1-c.clamp((tl-9.8)/0.8,0,1))*(0.6+0.4*Math.sin(5*t))});
+    let txt='',tc=c.col.ink,show=0;
+    if(nfV>0.25){ txt='la descente ne s\u2019arrête plus'; tc=RED; show=nfV; }
+    else if(U>0.001&&U>=nR-0.02){ txt='factorielle('+nR+') = '+fmtG(F[nR]); tc=c.col.c3; show=1; }
+    else if(U>0.001){
+      const j=Math.min(nR,Math.floor(U+1e-9)+1), p=U-(j-1);
+      if(p<=0.95){ txt=(j===1)?'factorielle(1) = 1':(j+' × '+fmtG(F[j-1])+' = '+fmtG(F[j]));
+        tc=(j===1)?c.col.c2:c.col.c3; show=1; }
+    }else if(bcV>0.05){ txt='factorielle(1) = 1'; tc=c.col.c2; show=bcV; }
+    this.opT.textContent=txt;
+    c.set(this.opT,{opacity:show,fill:tc});
+    // remontée : résultat sous chaque poupée, flèche « × k » de résultat en résultat
+    for(let k=1;k<=8;k++){
+      const R=this.res[k-1];
+      if(k>nR){ c.set(R,{opacity:0}); continue; }
+      const ap=(nfV>0)?0:c.clamp((U-(k-1))/0.35,0,1);
+      R.textContent=fmtG(F[k]);
+      c.set(R,{x:G.X[k],opacity:ap,fill:k===1?c.col.c2:c.col.c3});
+    }
+    for(let k=1;k<=7;k++){
+      const A=this.ar[k-1];
+      if(k+1>nR||nfV>0){ c.set(A.g,{opacity:0}); continue; }
+      const ap=c.clamp((U-(k-0.6))/0.4,0,1);
+      const x1=G.X[k]+4.7*fmtG(F[k]).length+6, x2=G.X[k+1]-4.7*fmtG(F[k+1]).length-6;
+      A.a.set({x:x1,y:497},{x:x2,y:497},ap);
+      A.lb.textContent='× '+(k+1);
+      c.set(A.lb,{x:(G.X[k]+G.X[k+1])/2,y:485,opacity:ap});
+    }
+    for(let i=0;i<16;i++){
+      const FR=this.FR[i];
+      let yTop=450-44*i;
+      const tf=c.smooth(60,100,yTop);
+      let ap=0,pp=0,vs=0,rf=0,label='',vk=null,isOf=false;
+      if(i<nR){
+        const k=nR-i; vk=k;
+        ap=(k===nR)?c.clamp(D*2,0,1):c.clamp((D-(nR-k))/0.5,0,1);
+        if(nfV>0) ap=Math.max(ap,nfV);
+        if(k===1) vs=bcV;
+        if(U>0.001) vs=Math.max(vs,c.clamp((U-(k-1))/0.35,0,1));
+        vs*=(1-nfV);
+        pp=(U>0.001)?c.clamp((U-(k-1)-0.8)/0.2,0,1)*(1-nfV):0;
+        label='factorielle('+k+')';
+      }else if(nfV>0.5&&(i-nR)<7){
+        const m=i-nR, dt=tl-0.8*(m+1);
+        if(dt>0){
+          yTop=450-44*nR-55*dt;
+          ap=c.clamp(dt/0.25,0,1)*c.clamp((yTop-62)/48,0,1);
+          rf=c.clamp((240-yTop)/90,0,1);
+          isOf=true;
+        }
+        label='factorielle('+kStr(-m)+')';
+      }
+      const op=ap*(1-pp)*(isOf?1:tf);
+      const yy=yTop-pp*26+(1-ap)*18;
+      const bc=isOf?mix(c.col.acc,RED,rf):c.col.c4;
+      c.set(FR.g,{opacity:op});
+      c.set(FR.r,{y:yy,fill:bc,stroke:bc,'fill-opacity':0.10});
+      FR.a.textContent=label;
+      c.set(FR.a,{y:yy+25,fill:vk!==null?c.col.ink:mix(c.col.acc,RED,rf)});
+      FR.v.textContent=vk!==null?'\u2192 '+fmtG(F[vk]):'';
+      c.set(FR.v,{y:yy+25,opacity:vs,fill:vk===1?c.col.c2:c.col.c3});
+    }
+    const bOn=nfV*c.clamp((tl-3.4)/0.4,0,1)*(1-c.clamp((tl-9.8)/0.8,0,1));
+    c.set(this.banner,{opacity:bOn*(0.85+0.15*Math.sin(9*t))});
+    c.set(this.pt,{opacity:1-nfV});
+    const fin=c.smooth(nR-0.35,nR-0.02,U)*(1-nfV);
+    this.fin1.textContent='factorielle('+nR+')';
+    this.fin2.textContent='= '+fmtG(F[nR]);
+    c.set(this.fin1,{opacity:fin});
+    c.set(this.fin2,{opacity:fin});
+    c.set(this.ui,{opacity:s.handles});
+    this.knob.style.pointerEvents=s.handles>0.5?'auto':'none';
+    c.set(this.knob,{cx:SLX+(nR-1)*SLW/7,cy:SLY});
+    this.nv.textContent='n = '+nR;
+  },
+});
+</script></body></html>

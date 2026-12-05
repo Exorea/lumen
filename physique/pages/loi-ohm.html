@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Loi d’Ohm</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Loi d’Ohm : pour un conducteur ohmique (résistor R), la tension U à ses bornes est
+   proportionnelle à l’intensité I qui le traverse : U = R × I.
+   Le graphe U = f(I) est une droite passant par l’origine, de pente R.
+   Dernière étape : deux curseurs (U et R) pilotent le circuit et le point (I ; U). */
+VM.run({
+  title:'Loi d’Ohm', level:'4e',
+  base:{u:0, r:100, line:0, slope:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs U et R',
+  formula:'<span><span style="color:var(--c1)">U</span><span class="eq"> = </span><span style="color:var(--c3)">R</span><span class="eq"> × </span><span style="color:var(--c2)">I</span></span><span class="eq"> · </span><span><span id="fU" style="color:var(--c1)">0,0\u00A0V</span><span class="eq"> = </span><span id="fR" style="color:var(--c3)">100\u00A0Ω</span><span class="eq"> × </span><span id="fI" style="color:var(--c2)">0,00\u00A0A</span></span>',
+  steps:[
+    {caption:'Tension nulle, courant nul.', state:{u:0}, dur:3800},
+    {caption:'Quand U augmente, I augmente.', state:{u:24}, tween:2600, dur:5200},
+    {caption:'Une droite passe par l’origine.', state:{line:1}, tween:1800, dur:4600},
+    {caption:'Pente = R = 100 Ω.', state:{slope:1}, tween:1300, dur:4600},
+    {caption:'Voici la loi d’Ohm.', state:{formula:1}, tween:900, dur:4400},
+    {caption:'À toi de régler U et R.', state:{u:12, r:200, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+    const halo={stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'};
+
+    // ---------- circuit série (x 40–640) ----------
+    const C=c.layer('circuit');
+    c.el(C,'path',{d:'M110 254 V172 H280 M390 172 H560 V260 M560 320 V398 H110 V326',
+      fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // générateur (alimentation réglable)
+    c.el(C,'circle',{cx:110,cy:290,r:36,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    txt(C,110,300,'G',ink,28,'middle',700);
+    txt(C,154,270,'+',c.col.c4,20,'start',700);
+    txt(C,154,294,'générateur',mut,16,'start');
+    txt(C,154,318,'−',c.col.c4,22,'start',700);
+    // résistor (conducteur ohmique), symbole rectangle
+    c.el(C,'rect',{x:280,y:154,width:110,height:36,rx:4,fill:'none',stroke:c.col.c3,'stroke-width':4});
+    this.labR=txt(C,335,226,'R = 100\u00A0Ω',c.col.c3,20,'middle',700);
+    txt(C,335,248,'résistor',mut,16);
+    // voltmètre aux bornes de R
+    c.el(C,'path',{d:'M280 172 V104 H309 M361 104 H390 V172',fill:'none',stroke:ink,'stroke-width':3});
+    c.el(C,'circle',{cx:335,cy:104,r:26,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    txt(C,335,113,'V',ink,24,'middle',700);
+    txt(C,335,148,'voltmètre',mut,16);
+    this.readU=txt(C,335,62,'U = 0,0\u00A0V',c.col.c1,21,'middle',700);
+    // ampèremètre en série
+    c.el(C,'circle',{cx:560,cy:290,r:30,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+    txt(C,560,299,'A',ink,26,'middle',700);
+    this.readI=txt(C,514,284,'I = 0,00\u00A0A',c.col.c2,19,'end',700);
+    txt(C,514,308,'ampèremètre',mut,16,'end');
+    // sens du courant (conventionnel, depuis la borne +) et charges en mouvement
+    const AR=c.layer('arr');
+    this.aT=c.arrow(AR,c.col.c2,4); this.aB=c.arrow(AR,c.col.c2,4);
+    const DT=c.layer('dots');
+    this.dots=[]; for(let k=0;k<14;k++) this.dots.push(c.el(DT,'circle',{r:5,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    const sample=(pts,M)=>{
+      const n=pts.length, cum=[0];
+      for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];cum.push(cum[i]+Math.hypot(b[0]-a[0],b[1]-a[1]));}
+      const tot=cum[n], out=[];
+      for(let k=0;k<M;k++){
+        const d=k/M*tot; let i=0;
+        while(i<n-1&&cum[i+1]<d) i++;
+        const a=pts[i], b=pts[(i+1)%n], Lg=(cum[i+1]-cum[i])||1, f=(d-cum[i])/Lg;
+        out.push({x:a[0]+(b[0]-a[0])*f, y:a[1]+(b[1]-a[1])*f});
+      }
+      return out;
+    };
+    this.path=sample([[110,254],[110,172],[560,172],[560,398],[110,398],[110,326]],100);
+    txt(C,48,524,'schéma, pas à l’échelle',mut,16,'start');
+
+    // ---------- panneau droit (x 680–960) : caractéristique U = f(I) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:444,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,76,'caractéristique U = f(I)',mut,16);
+    const L=736, B=296, T=112, Rr=936;                 // cadre du graphe : I de 0 à 0,5 A, U de 0 à 24 V
+    const X=I=>L+400*I, Y=U=>B-(U/24)*(B-T);
+    c.el(P,'line',{x1:L,y1:B,x2:944,y2:B,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(P,'line',{x1:L,y1:B,x2:L,y2:104,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    txt(P,L,96,'U (V)',c.col.c1,17,'middle',700);
+    txt(P,944,344,'I (A)',c.col.c2,17,'end',700);
+    [6,12,18,24].forEach(U=>{
+      c.el(P,'line',{x1:L,y1:Y(U),x2:Rr,y2:Y(U),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,L-8,Y(U)+5,VM.fmt(U,0),c.col.c1,16,'end');
+    });
+    for(let k=1;k<=5;k++){ const I=k/10;
+      c.el(P,'line',{x1:X(I),y1:B,x2:X(I),y2:T,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,X(I),B+20,VM.fmt(I,1),c.col.c2,16);
+    }
+    txt(P,L-8,B+5,'0',mut,16,'end');
+    // droite caractéristique (pente R), tracée progressivement
+    this.car=c.el(P,'line',{x1:L,y1:B,x2:L,y2:T,stroke:c.col.c3,'stroke-width':4.5,'stroke-linecap':'round'});
+    // points de mesure (I ; U) et point de fonctionnement
+    this.pts=[]; for(let k=1;k<=6;k++) this.pts.push(c.el(P,'circle',{r:5.5,fill:ink,stroke:c.col.bg,'stroke-width':2,opacity:0}));
+    this.dot=c.el(P,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    // triangle de pente (étape 4)
+    const SL=c.layer('slope');
+    this.legI=c.el(SL,'line',{stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
+    this.legU=c.el(SL,'line',{stroke:c.col.c1,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
+    this.labDI=txt(SL,0,0,'',c.col.c2,16,'start'); c.set(this.labDI,halo);
+    this.labDU=txt(SL,0,0,'',c.col.c1,16,'start',700); c.set(this.labDU,halo);
+    this.labP=txt(SL,0,0,'pente = R',c.col.c3,16,'start',700); c.set(this.labP,halo);
+    this.labP2=c.el(SL,'tspan',{x:0,dy:20}); this.labP.appendChild(this.labP2);
+
+    // ---------- curseurs (étape interactive) ----------
+    const S=c.layer('sliders');
+    c.el(S,'line',{x1:700,y1:354,x2:940,y2:354,stroke:ln,'stroke-width':1.5});
+    txt(S,700,393,'U',c.col.c1,20,'start',700);
+    c.el(S,'line',{x1:725,y1:386,x2:870,y2:386,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillU=c.el(S,'line',{x1:725,y1:386,x2:725,y2:386,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.hU=c.el(S,'circle',{cx:725,cy:386,r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.valU=txt(S,888,393,'0,0\u00A0V',c.col.c1,18,'start',700);
+    txt(S,725,410,'0',mut,16); txt(S,870,410,'24\u00A0V',mut,16);
+    txt(S,700,449,'R',c.col.c3,20,'start',700);
+    c.el(S,'line',{x1:725,y1:442,x2:870,y2:442,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillR=c.el(S,'line',{x1:725,y1:442,x2:725,y2:442,stroke:c.col.c3,'stroke-width':7,'stroke-linecap':'round'});
+    this.hR=c.el(S,'circle',{cx:725,cy:442,r:12,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.valR=txt(S,888,449,'100\u00A0Ω',c.col.c3,18,'start',700);
+    txt(S,725,466,'50\u00A0Ω',mut,16); txt(S,870,466,'500\u00A0Ω',mut,16);
+    this.sliders=S; c.set(S,{opacity:0});
+    c.drag(this.hU,p=>{ c.stop('u'); c.state.u=c.clamp((p.x-725)/145*24,0,24); });
+    c.drag(this.hR,p=>{ c.stop('r'); c.state.r=c.clamp(50+(p.x-725)/145*450,50,500); });
+
+    this.fU=c.formula.querySelector('#fU');
+    this.fR=c.formula.querySelector('#fR');
+    this.fI=c.formula.querySelector('#fI');
+    this.gx={L,B,T};
+  },
+  render(c,s,t){
+    const R=Math.max(s.r,1e-6), I=s.u/R;                 // I = U / R, exact
+    // ----- circuit : charges, flèches, lectures -----
+    const oI=c.clamp(I/0.03,0,1);
+    const M=this.path.length, N=this.dots.length, sp=0.04+0.30*(I/0.48);
+    for(let k=0;k<N;k++){
+      const u=((t*sp+k/N)%1+1)%1, idx=u*M, i0=Math.floor(idx)%M, fr=idx-Math.floor(idx);
+      const a=this.path[i0], b=this.path[(i0+1)%M];
+      c.set(this.dots[k],{cx:(a.x+(b.x-a.x)*fr).toFixed(1), cy:(a.y+(b.y-a.y)*fr).toFixed(1), opacity:oI});
+    }
+    this.aT.set({x:445,y:172},{x:495,y:172},oI);
+    this.aB.set({x:305,y:398},{x:255,y:398},oI);
+    this.readU.textContent='U = '+VM.fmt(s.u,1)+'\u00A0V';
+    this.readI.textContent='I = '+VM.fmt(I,2)+'\u00A0A';
+    this.labR.textContent='R = '+VM.fmt(s.r,0)+'\u00A0Ω';
+    // ----- graphe U = f(I) -----
+    const L=this.gx.L, B=this.gx.B, T=this.gx.T;
+    const X=v=>L+400*v, Y=v=>B-(v/24)*(B-T);
+    const Ie=Math.min(0.5,24/R), Ue=Math.min(24,R*Ie);      // la droite sort par le haut du graphe
+    const ex=X(Ie), ey=Y(Ue), len=Math.hypot(ex-L,ey-B)||1;
+    c.set(this.car,{x1:L,y1:B,x2:ex.toFixed(1),y2:ey.toFixed(1),
+      'stroke-dasharray':(s.line*len).toFixed(1)+' '+(len+2).toFixed(1)});
+    for(let k=1;k<=6;k++){
+      const Uk=4*k, Ik=Uk/R;
+      c.set(this.pts[k-1],{cx:X(Ik).toFixed(1),cy:Y(Uk).toFixed(1),opacity:c.clamp((s.u-Uk)/3+1,0,1)});
+    }
+    c.set(this.dot,{cx:X(I).toFixed(1),cy:Y(s.u).toFixed(1)});
+    // ----- pente de la droite (masquée quand les curseurs prennent la main) -----
+    const so=s.slope*(1-s.handles)*c.smooth(70,100,s.r);
+    const dI=20/R, x2=X(dI), y2=Y(20), xp=x2+10;                     // ΔU = 20 V, ΔI = 20/R : l’hypoténuse reste sur la droite
+    c.line(this.legI,{x:L,y:B},{x:x2,y:B}); c.set(this.legI,{opacity:so});
+    c.line(this.legU,{x:x2,y:B},{x:x2,y:y2}); c.set(this.legU,{opacity:so});
+    this.labDU.textContent='ΔU = 20\u00A0V'; c.set(this.labDU,{x:xp,y:(B+y2)/2+5,opacity:so});
+    this.labDI.textContent='ΔI = '+VM.fmt(dI,2)+'\u00A0A'; c.set(this.labDI,{x:xp,y:B-12,opacity:so});
+    this.labP2.textContent='= '+VM.fmt(R,0)+'\u00A0Ω'; c.set(this.labP,{x:xp,y:158,opacity:so}); c.set(this.labP2,{x:xp});
+    // ----- curseurs -----
+    const hxU=725+s.u/24*145, hxR=725+(s.r-50)/450*145;
+    c.set(this.fillU,{x2:hxU}); c.set(this.hU,{cx:hxU});
+    c.set(this.fillR,{x2:hxR}); c.set(this.hR,{cx:hxR});
+    this.valU.textContent=VM.fmt(s.u,1)+'\u00A0V';
+    this.valR.textContent=VM.fmt(s.r,0)+'\u00A0Ω';
+    c.set(this.sliders,{opacity:s.handles});
+    this.hU.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hR.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ----- formule : valeurs en direct -----
+    if(this.fU){ this.fU.textContent=VM.fmt(s.u,1)+'\u00A0V';
+      this.fR.textContent=VM.fmt(s.r,0)+'\u00A0Ω';
+      this.fI.textContent=VM.fmt(I,2)+'\u00A0A'; }
+  },
+});
+</script></body></html>

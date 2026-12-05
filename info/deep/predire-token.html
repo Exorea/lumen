@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prédire le mot suivant · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Prédire le mot suivant</b></nav><span class="lt-acts"><a href="../pages/predire-token.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>Prédire le mot suivant</h1>
+<p class="lede">« Le chat dort sur le… » et le modèle propose canapé, tapis, toit. Cette page creuse ce que montre l'animation : d'où viennent les pourcentages, comment le tirage se fait, et pourquoi la même phrase peut se compléter différemment d'une fois sur l'autre.</p>
+
+<h2>L'idée</h2>
+<p>Un modèle de langage n'écrit pas une phrase d'un coup. Il avance <b>token par token</b> : un token est un morceau de texte, un mot, un morceau de mot ou un signe de ponctuation (voir la page sur les tokens). À chaque étape, il examine la phrase déjà écrite et attribue un <b>score</b> à chaque token de son vocabulaire, qui compte environ 100 000 entrées. Ces scores sont ensuite transformés en <b>probabilités</b>.</p>
+<p>L'ensemble forme une <b>distribution de probabilités</b> sur le token suivant : une liste de pourcentages qui <b>totalise toujours 100 %</b>. Une probabilité se lit ainsi : 43 % signifie « ce token sort dans 43 tirages sur 100, en moyenne ».</p>
+<div class="formula">
+Le chat dort sur le →<br>
+canapé 43 % &nbsp;·&nbsp; tapis 31 % &nbsp;·&nbsp; toit 12 % &nbsp;·&nbsp; autres 14 %<br>
+43 + 31 + 12 + 14 = 100 %
+</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Après la phrase Le chat dort sur le, quatre barres de probabilités : canapé 43 %, tapis 31 %, toit 12 %, autres 14 %">
+  <text x="60" y="48" font-size="20" font-weight="bold" fill="#4fd1c5">Le chat dort sur le <tspan fill="#ffd166">?</tspan></text>
+  <text x="160" y="108" text-anchor="end" font-size="15" fill="#ff7a59">canapé</text>
+  <rect x="170" y="88" width="344" height="30" rx="4" fill="#ff7a59"/>
+  <text x="524" y="108" font-size="15" fill="#ff7a59">43 %</text>
+  <text x="160" y="158" text-anchor="end" font-size="15" fill="#ffd166">tapis</text>
+  <rect x="170" y="138" width="248" height="30" rx="4" fill="#ffd166"/>
+  <text x="428" y="158" font-size="15" fill="#ffd166">31 %</text>
+  <text x="160" y="208" text-anchor="end" font-size="15" fill="#7cc4ff">toit</text>
+  <rect x="170" y="188" width="96" height="30" rx="4" fill="#7cc4ff"/>
+  <text x="276" y="208" font-size="15" fill="#7cc4ff">12 %</text>
+  <text x="160" y="258" text-anchor="end" font-size="15" fill="#9b8cff">autres</text>
+  <rect x="170" y="238" width="112" height="30" rx="4" fill="#9b8cff"/>
+  <text x="292" y="258" font-size="15" fill="#9b8cff">14 %</text>
+  <text x="60" y="288" font-size="13" fill="#8a95b3">probabilités du token suivant (total 100 %)</text>
+</svg>
+<figcaption>Distribution de probabilités après « Le chat dort sur le » : chaque candidat du vocabulaire reçoit une part, et les parts totalisent 100 %.</figcaption>
+</figure>
+<ol>
+  <li>La phrase est découpée en tokens, et chaque token est remplacé par son numéro. Le modèle ne voit que ces numéros.</li>
+  <li>Pour chaque token du vocabulaire, le réseau calcule un <b>score</b> : un nombre qui mesure à quel point ce token est compatible avec le contexte. Ce calcul n'est qu'une longue suite d'additions et de multiplications, fixée par les <b>poids</b> du réseau.</li>
+  <li>Les scores sont transformés en probabilités : on les convertit en pourcentages qui totalisent 100 %, en donnant un gros avantage aux scores les plus élevés. Un score deux fois plus grand ne donne pas deux fois plus de chances, mais beaucoup plus.</li>
+  <li>Un token est <b>tiré au sort, pondéré</b> par ces pourcentages : canapé tombe 43 fois sur 100 en moyenne, mais pas à coup sûr.</li>
+  <li>Le token tiré est ajouté à la phrase, puis tout est recalculé pour le token d'après. Écrire une phrase, c'est répéter ce cycle autant de fois que nécessaire.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Avec la distribution canapé 43 %, tapis 31 %, toit 12 %, autres 14 %, on fait 100 tirages. On observe par exemple 46 canapés, 29 tapis, 13 toits et 12 autres : une série possible, proche mais pas exactement égale aux pourcentages. Sur beaucoup de tirages, les fréquences observées se rapprochent de 43, 31, 12 et 14.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le modèle choisit le mot le plus probable. » Pas forcément.</b> Le tirage <b>échantillonne</b> la distribution : il pioche au sort, avec plus de chances pour les scores élevés. Toit, à 12 %, sort environ une fois sur 8. On peut imposer de toujours prendre le plus probable, mais les réponses deviennent alors répétitives ; la température règle justement cet équilibre entre prévisible et varié.</div>
+<div class="note pitfall"><b>« Les pourcentages sont tirés au hasard. » Non.</b> Ils sortent d'un calcul fixé par les poids du réseau, ajustés pendant l'entraînement. À contexte égal, les mêmes poids donnent les mêmes pourcentages. Ce qui varie d'une fois sur l'autre, c'est seulement le tirage au sort, pas la distribution.</div>
+<div class="note"><b>La somme fait toujours 100 %.</b> Chaque token du vocabulaire reçoit une part, même minuscule, et la case « autres » regroupe ici les milliers de candidats restants. Si un candidat monte, les autres baissent d'autant : on répartit des parts, on n'ajoute rien.</div>
+<div class="note"><b>Plausible ne veut pas dire vrai.</b> La probabilité mesure une <b>plausibilité statistique</b>, pas la vérité du token. Un token faux mais très attendu dans le contexte peut sortir avec une forte probabilité : c'est une source d'hallucinations.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>En 1951, le mathématicien américain <b>Claude Shannon</b> publie une expérience sur la prédiction de l'anglais imprimé : il fait deviner à des lecteurs la lettre suivante d'un texte, lettre après lettre, et compte le nombre de devinettes nécessaires en moyenne. Ce compte lui permet d'estimer la quantité d'information portée par l'anglais écrit, de l'ordre de <b>1 bit par lettre</b> en moyenne. L'idée de prédire le suivant pour mesurer et modéliser une langue est directement l'ancêtre des modèles de langage actuels, entraînés à prédire le token suivant sur des milliards de textes.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="tokens.html">Les tokens</a></li>
+  <li><a href="temperature.html">La température et l'échantillonnage</a></li>
+  <li><a href="transformer.html">Le transformer</a></li>
+  <li><a href="hallucinations.html">Les hallucinations</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/predire-token.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

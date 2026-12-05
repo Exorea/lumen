@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Somme des angles d'un polygone · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Somme des angles d'un polygone</b></nav><span class="lt-acts"><a href="../pages/angles-polygone.html">▶ Animation</a><span class="lvl">5e</span></span></div></header>
+
+<article class="deep">
+  <h1>Somme des angles d'un polygone</h1>
+  <p class="lede">Dans l'animation, on découpe un polygone en triangles depuis l'un de ses sommets. Ici, on explique pourquoi ce découpage marche à tous les coups : la somme des angles d'un polygone ne dépend que de son nombre de côtés.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit un <b>polygone convexe</b> à <b>n côtés</b>, avec n supérieur ou égal à 3. Un polygone est convexe quand aucun de ses sommets ne rentre vers l'intérieur : tous ses angles « pointent vers l'extérieur », comme ceux des polygones de l'animation. Alors la somme des mesures de ses angles intérieurs vaut :</p>
+  <div class="formula">Somme des angles = (<span class="c4">n</span> − <span class="acc">2</span>) × <span class="c3">180°</span></div>
+  <p>Avec les premiers polygones de l'animation : un quadrilatère (n = 4) donne (4 − 2) × 180° = <b>360°</b>, un pentagone (n = 5) donne (5 − 2) × 180° = <b>540°</b> et un hexagone (n = 6) donne (6 − 2) × 180° = <b>720°</b>.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Pentagone ABCDE découpé en trois triangles depuis le sommet A, chacun de 180 degrés, soit 540 degrés au total">
+      <polygon points="280,40 385,116 345,239" fill="#ff7a59" fill-opacity=".16" stroke="#ff7a59" stroke-opacity=".9" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="280,40 345,239 215,239" fill="#4fd1c5" fill-opacity=".16" stroke="#4fd1c5" stroke-opacity=".9" stroke-width="2" stroke-linejoin="round"/>
+      <polygon points="280,40 215,239 175,116" fill="#ffd166" fill-opacity=".16" stroke="#ffd166" stroke-opacity=".9" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="280" y1="40" x2="345" y2="239" stroke="#8a95b3" stroke-width="3" stroke-linecap="round"/>
+      <line x1="280" y1="40" x2="215" y2="239" stroke="#8a95b3" stroke-width="3" stroke-linecap="round"/>
+      <text x="337" y="138" text-anchor="middle" font-size="16" font-weight="700">180°</text>
+      <text x="280" y="179" text-anchor="middle" font-size="16" font-weight="700">180°</text>
+      <text x="223" y="138" text-anchor="middle" font-size="16" font-weight="700">180°</text>
+      <circle cx="280" cy="40" r="6.5" fill="#9b8cff"/>
+      <circle cx="385" cy="116" r="5" fill="#e8ecf6"/>
+      <circle cx="345" cy="239" r="5" fill="#e8ecf6"/>
+      <circle cx="215" cy="239" r="5" fill="#e8ecf6"/>
+      <circle cx="175" cy="116" r="5" fill="#e8ecf6"/>
+      <text x="280" y="26" text-anchor="middle" font-weight="600">A</text>
+      <text x="400" y="121">B</text>
+      <text x="357" y="262">C</text>
+      <text x="193" y="262">D</text>
+      <text x="156" y="121">E</text>
+      <rect x="455" y="55" width="175" height="190" rx="14" fill="none" stroke="#3a4566" stroke-width="2"/>
+      <text x="542" y="84" text-anchor="middle" font-size="12" letter-spacing="3" fill="#8a95b3">COMPTEUR</text>
+      <text x="542" y="120" text-anchor="middle" font-size="20" font-weight="700" fill="#7cc4ff">5 côtés</text>
+      <text x="542" y="150" text-anchor="middle" font-size="18" fill="#8a95b3">↓</text>
+      <text x="542" y="180" text-anchor="middle" font-size="20" font-weight="700" fill="#9b8cff">3 triangles</text>
+      <text x="542" y="210" text-anchor="middle" font-size="18" fill="#8a95b3">↓</text>
+      <text x="542" y="238" text-anchor="middle" font-size="17" font-weight="700" fill="#ffd166">3 × 180° = 540°</text>
+    </svg>
+    <figcaption>Depuis le sommet A du pentagone ABCDE, les deux diagonales [AC] et [AD] découpent le polygone en 3 triangles : 3 × 180° = 540°.</figcaption>
+  </figure>
+  <ol>
+    <li><b>On choisit un sommet.</b> Prenons A. Ses deux voisins (B et E) ne comptent pas : les relier à A, ce sont déjà les côtés [AB] et [AE], pas des diagonales.</li>
+    <li><b>On trace toutes les diagonales issues de A.</b> Une diagonale relie A à un sommet qui n'est pas son voisin : il y en a <b>n − 3</b> (2 dans un pentagone, 3 dans un hexagone…).</li>
+    <li><b>Le polygone se découpe en triangles.</b> Ces diagonales, qui partent toutes de A, découpent le polygone en <b>n − 2 triangles</b> qui se touchent sans se chevaucher.</li>
+    <li><b>On additionne les 180°.</b> Chaque triangle a une somme d'angles de 180° (vu en 6e). Aux sommets du polygone, les angles des triangles recouvrent exactement les angles du polygone, ni plus ni moins. La somme totale vaut donc (n − 2) × 180°.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Un octogone a n = 8 côtés, donc (8 − 2) × 180° = 6 × 180° = <b>1080°</b>. Avec le curseur de l'animation réglé sur n = 8, le compteur affiche bien 1080°.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Ce n'est pas n × 180°.</b> Un quadrilatère ne vaut pas 4 × 180° = 720°, mais 360°. Le « − 2 » vient du découpage : depuis un sommet, on ne trace que n − 3 diagonales, ce qui donne n − 2 triangles et non n.</div>
+  <div class="note pitfall"><b>Ne pas confondre diagonales et triangles.</b> Dans un hexagone (n = 6), on trace 6 − 3 = 3 diagonales depuis un sommet, et l'on obtient 6 − 2 = 4 triangles : la somme vaut 4 × 180° = 720°. Compter « 3 triangles » parce qu'il y a 3 diagonales est l'erreur la plus fréquente.</div>
+  <div class="note"><b>Deux cas de base.</b> Pour n = 3, la formule redonne (3 − 2) × 180° = 180° : c'est le résultat du triangle, vu en 6e. Pour n = 4, elle donne 360° : les quatre angles d'un quadrilatère remplissent un tour complet, comme les quatre angles autour d'un point.</div>
+  <div class="note"><b>La réciproque : retrouver n.</b> Si la somme des angles d'un polygone vaut 1440°, on résout (n − 2) × 180 = 1440 : n − 2 = 1440 ÷ 180 = 8, donc n = 10. C'est un décagone, le plus grand polygone proposé par le curseur de l'animation.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Ce résultat remonte à la Grèce antique. Dans ses <i>Éléments</i>, rédigés vers 300 av. J.-C., Euclide démontre au livre I (proposition 32) que les trois angles d'un triangle valent ensemble deux angles droits, soit 180°. Pour un polygone quelconque, il suffit de le découper en triangles depuis un sommet, exactement comme dans l'animation : Proclus, un commentateur d'Euclide du V<sup>e</sup> siècle apr. J.-C., énonce d'ailleurs ce résultat pour les polygones.</p>
+  <p>Les arpenteurs utilisent encore cette formule pour contrôler leurs mesures : sur un terrain ayant la forme d'un polygone à n côtés, la somme des angles mesurés doit être égale à (n − 2) × 180°. Si ce n'est pas le cas, une mesure est fausse.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="angles-triangle.html">Somme des angles d'un triangle</a></li>
+    <li><a href="angles-paralleles.html">Angles et droites parallèles</a></li>
+    <li><a href="symetrie-axiale.html">Symétrie axiale</a></li>
+    <li><a href="thales.html">Théorème de Thalès</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/angles-polygone.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

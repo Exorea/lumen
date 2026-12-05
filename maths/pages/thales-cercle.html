@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Triangle inscrit dans un demi-cercle</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Thalès au cercle (4e) — un triangle inscrit dans un demi-cercle est rectangle. */
+const O={x:330,y:285}, R=185;
+const A={x:O.x-R,y:O.y}, B={x:O.x+R,y:O.y};
+const D2R=Math.PI/180, AMIN=10*D2R;
+let E={};
+
+VM.run({
+  title:'Triangle inscrit dans un demi-cercle', level:'4e', hint:'✋ glisse M sur le cercle',
+  formula:`<span style="color:var(--c1)">α</span><span class="eq"> + </span><span style="color:var(--c1)">α</span><span class="eq"> + </span><span style="color:var(--c2)">β</span><span class="eq"> + </span><span style="color:var(--c2)">β</span><span class="eq"> = 180°</span><span class="eq"> ⟹ </span><span style="color:var(--c1)">α</span><span class="eq"> + </span><span style="color:var(--c2)">β</span><span class="eq"> = </span><span id="f90" style="color:var(--good);font-weight:700">90,0°</span>`,
+  base:{cercle:0,tri:0,droit:0,rayons:0,iso:0,angles:0,parcours:0,formula:0,handles:0,ang:60},
+  steps:[
+    {caption:'Un cercle de diamètre [AB].',          state:{cercle:1}, dur:4600},
+    {caption:'Un point M sur le cercle.',            state:{tri:1}, dur:4600},
+    {caption:'Le triangle AMB est rectangle en M.', state:{droit:1}, dur:5400},
+    {caption:'Trois rayons de même longueur.',       state:{rayons:1}, dur:5400},
+    {caption:'Deux triangles isocèles en O.',        state:{iso:1}, dur:5400},
+    {caption:'Alors α + β vaut 90°.',                state:{angles:1,formula:1}, dur:6400},
+    {caption:'Où que soit M, toujours 90°.',         state:{parcours:1,ang:150}, tween:3600, dur:7200},
+    {caption:'Glisse M le long du cercle.',          state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig');
+    const Lf=el(fig,'g');
+    E.pTri=el(Lf,'polygon',{fill:col.ink,'fill-opacity':.07,stroke:'none'});
+    E.isoA=el(Lf,'polygon',{class:'nss',fill:col.c1,'fill-opacity':0,stroke:col.c1,'stroke-width':2,'stroke-linejoin':'round'});
+    E.isoB=el(Lf,'polygon',{class:'nss',fill:col.c2,'fill-opacity':0,stroke:col.c2,'stroke-width':2,'stroke-linejoin':'round'});
+    const Lc=el(fig,'g');
+    E.circ=el(Lc,'circle',{class:'nss',cx:O.x,cy:O.y,r:R,fill:'none',stroke:col.muted,'stroke-width':2.5});
+    E.diam=el(Lc,'line',{class:'nss',stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    const Ls=el(fig,'g');
+    E.AM=el(Ls,'line',{class:'nss',stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    E.MB=el(Ls,'line',{class:'nss',stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    E.OA=el(Ls,'line',{class:'nss',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.OM=el(Ls,'line',{class:'nss',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.OB=el(Ls,'line',{class:'nss',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.ticks=[0,1,2].map(()=>el(Ls,'path',{class:'nss',fill:'none',stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'}));
+    E.rlab=[0,1,2].map(()=>el(Ls,'text',{fill:col.c3,'font-size':20,'font-style':'italic','font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'}));
+    const Lm=el(fig,'g');
+    E.sq=el(Lm,'path',{class:'nss',fill:col.good,'fill-opacity':.18,stroke:col.good,'stroke-width':2.5,'stroke-linejoin':'round'});
+    E.arcA=el(Lm,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.arcB=el(Lm,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.arcM1=el(Lm,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.arcM2=el(Lm,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':2.5,'stroke-linecap':'round'});
+    const mkLab=(fill,txt)=>{const t=el(Lm,'text',{fill,'font-size':23,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});t.textContent=txt;return t;};
+    E.labA=mkLab(col.c1,'α'); E.labB=mkLab(col.c2,'β'); E.labM1=mkLab(col.c1,'α'); E.labM2=mkLab(col.c2,'β');
+    const Lg=el(fig,'g');
+    E.ghosts=[...Array(18)].map(()=>el(Lg,'circle',{r:4,fill:col.acc}));
+    const Lp=el(fig,'g');
+    E.P={};
+    const mkPt=(n,fill,r,lab,dx,dy)=>{
+      const g=el(Lp,'g');
+      const halo=el(g,'circle',{r:20,fill:col.acc,'fill-opacity':0});
+      const cc=el(g,'circle',{r,fill,'pointer-events':'none'});
+      const t=el(g,'text',{fill:col.ink,'font-size':22,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});
+      t.textContent=lab;
+      E.P[n]={g,halo,c:cc,t,dx,dy};
+    };
+    mkPt('A',col.ink,5.5,'A',-24,0);
+    mkPt('B',col.ink,5.5,'B',24,0);
+    mkPt('O',col.ink,5,'O',0,28);
+    mkPt('M',col.acc,7,'M',0,0);
+    c.drag(E.P.M.halo,p=>{
+      let ph=Math.atan2(O.y-p.y,p.x-O.x);
+      if(ph<0) ph+=2*Math.PI;
+      c.state.ang=Math.round(c.clamp(ph,AMIN,Math.PI-AMIN)/D2R);
+    },()=>{ c.stop('ang'); });
+    /* panneau des angles (droite) */
+    const pb=layer('panel');
+    E.panel=el(pb,'rect',{x:680,y:115,width:280,height:320,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const row=(y,lab,labFill,valFill,big)=>{
+      const g=el(pb,'g');
+      const l=el(g,'text',{x:706,y,fill:labFill,'font-size':big?24:23,'font-weight':700,'dominant-baseline':'central'}); l.textContent=lab;
+      const v=el(g,'text',{x:944,y,fill:valFill,'font-size':big?26:24,'font-weight':700,'text-anchor':'end','dominant-baseline':'central',class:'mono'});
+      return {g,v};
+    };
+    E.rAMB=row(172,'∠AMB',col.good,col.good,true);
+    E.rA=row(242,'α',col.c1,col.c1,false);
+    E.rB=row(312,'β',col.c2,col.c2,false);
+    E.rS=row(382,'α + β',col.good,col.good,false);
+  },
+  render(c,s,t){
+    const {set,line,clamp,lerp,dist}=c;
+    const fmt=x=>x.toFixed(1).replace('.',',');
+    const rad=s.ang*D2R;
+    const M={x:O.x+R*Math.cos(rad),y:O.y-R*Math.sin(rad)};
+    const nrm=(P,Q)=>{const d=dist(P,Q);return d>1e-6?{x:(Q.x-P.x)/d,y:(Q.y-P.y)/d}:{x:0,y:0};};
+    const vAng=(P,Q)=>Math.atan2(P.y-Q.y,Q.x-P.x);
+    const P2=(cx,cy,r,a)=>({x:cx+r*Math.cos(a),y:cy-r*Math.sin(a)});
+    /* cercle et diamètre [AB] */
+    const C=2*Math.PI*R;
+    set(E.circ,{'stroke-dasharray':C.toFixed(1),'stroke-dashoffset':(C*(1-s.cercle)).toFixed(1)});
+    line(E.diam,A,B);
+    set(E.diam,{'stroke-dasharray':(2*R).toFixed(1),'stroke-dashoffset':(2*R*(1-s.cercle)).toFixed(1)});
+    /* triangle AMB */
+    set(E.pTri,{points:`${A.x},${A.y} ${M.x},${M.y} ${B.x},${B.y}`,opacity:s.tri});
+    const dAM=dist(A,M), dMB=dist(M,B);
+    line(E.AM,A,M); set(E.AM,{'stroke-dasharray':dAM.toFixed(1),'stroke-dashoffset':(dAM*(1-s.tri)).toFixed(1)});
+    line(E.MB,M,B); set(E.MB,{'stroke-dasharray':dMB.toFixed(1),'stroke-dashoffset':(dMB*(1-s.tri)).toFixed(1)});
+    /* codage de l'angle droit en M */
+    const uA=nrm(M,A), uB=nrm(M,B), q=17;
+    set(E.sq,{d:`M${(M.x+uA.x*q).toFixed(1)} ${(M.y+uA.y*q).toFixed(1)} L${(M.x+uA.x*q+uB.x*q).toFixed(1)} ${(M.y+uA.y*q+uB.y*q).toFixed(1)} L${(M.x+uB.x*q).toFixed(1)} ${(M.y+uB.y*q).toFixed(1)}`,opacity:s.droit});
+    /* rayons OA, OM, OB (même couleur, mêmes tirets) */
+    [[A,O,0],[O,M,1],[O,B,2]].forEach(([p1,p2,i])=>{
+      const L=dist(p1,p2), u=nrm(p1,p2), m={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2}, n={x:-u.y,y:u.x}, qq=6;
+      const e=[E.OA,E.OM,E.OB][i];
+      line(e,p1,p2); set(e,{'stroke-dasharray':L.toFixed(1),'stroke-dashoffset':(L*(1-s.rayons)).toFixed(1)});
+      set(E.ticks[i],{d:`M${(m.x-n.x*qq).toFixed(1)} ${(m.y-n.y*qq).toFixed(1)} L${(m.x+n.x*qq).toFixed(1)} ${(m.y+n.y*qq).toFixed(1)}`,opacity:s.rayons});
+      set(E.rlab[i],{x:(m.x+n.x*17).toFixed(1),y:(m.y+n.y*17).toFixed(1),opacity:s.rayons});
+      E.rlab[i].textContent='r';
+    });
+    /* les deux triangles isocèles */
+    set(E.isoA,{points:`${A.x},${A.y} ${O.x},${O.y} ${M.x},${M.y}`,'fill-opacity':(.13*s.iso).toFixed(3),'stroke-opacity':(.55*s.iso).toFixed(3)});
+    set(E.isoB,{points:`${M.x},${M.y} ${O.x},${O.y} ${B.x},${B.y}`,'fill-opacity':(.13*s.iso).toFixed(3),'stroke-opacity':(.55*s.iso).toFixed(3)});
+    /* angles α et β */
+    const al=Math.max(0,vAng(A,M)), be=Math.max(0,Math.PI-vAng(B,M));
+    const uMA=vAng(M,A), uMO=vAng(M,O), uMB=vAng(M,B);
+    const arc=(e,cx,cy,r,a0,a1,op)=>{
+      if(a1-a0<.02||op<=0){ set(e,{opacity:0}); return; }
+      const p0=P2(cx,cy,r,a0), p1=P2(cx,cy,r,a1);
+      set(e,{d:`M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} A${r} ${r} 0 0 0 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,opacity:op});
+    };
+    arc(E.arcA,A.x,A.y,34,0,al,s.angles);
+    arc(E.arcB,B.x,B.y,34,Math.PI-be,Math.PI,s.angles);
+    arc(E.arcM1,M.x,M.y,30,uMA,uMO,s.angles);
+    arc(E.arcM2,M.x,M.y,30,uMO,uMB,s.angles);
+    const lab=(e,cx,cy,r,a,txt,op)=>{ const p=P2(cx,cy,r,a); set(e,{x:p.x.toFixed(1),y:p.y.toFixed(1),opacity:op}); e.textContent=txt; };
+    lab(E.labA,A.x,A.y,52,al/2,'α',s.angles);
+    lab(E.labB,B.x,B.y,52,Math.PI-be/2,'β',s.angles);
+    lab(E.labM1,M.x,M.y,47,(uMA+uMO)/2,'α',s.angles);
+    lab(E.labM2,M.x,M.y,47,(uMO+uMB)/2,'β',s.angles);
+    /* trace du parcours de M */
+    E.ghosts.forEach((g,k)=>{
+      const aa=lerp(60,s.ang,k/(E.ghosts.length-1))*D2R;
+      set(g,{cx:(O.x+R*Math.cos(aa)).toFixed(1),cy:(O.y-R*Math.sin(aa)).toFixed(1),opacity:(s.parcours*.5*k/(E.ghosts.length-1)).toFixed(3)});
+    });
+    /* points et étiquettes */
+    const pos={A,B,O,M};
+    for(const n in E.P){
+      const o=E.P[n], P=pos[n];
+      set(o.c,{cx:P.x,cy:P.y});
+      let dx=o.dx, dy=o.dy;
+      if(n==='M'){ const d=nrm(O,M); dx=d.x*27; dy=d.y*27; }
+      set(o.t,{x:P.x+dx,y:P.y+dy});
+      set(o.halo,{cx:P.x,cy:P.y,'fill-opacity':n==='M'?s.handles*(.18+.1*Math.sin(t*3)):0});
+      o.g.setAttribute('opacity',n==='M'?s.tri:s.cercle);
+      o.halo.style.pointerEvents=(n==='M'&&s.handles>.5)?'auto':'none';
+    }
+    /* valeurs en direct */
+    const dAB=dist(A,B);
+    let angM=90, alv=0, bev=0;
+    if(dAM>1e-6&&dMB>1e-6) angM=Math.acos(clamp(((A.x-M.x)*(B.x-M.x)+(A.y-M.y)*(B.y-M.y))/(dAM*dMB),-1,1))/D2R;
+    if(dAM>1e-6&&dAB>1e-6) alv=Math.acos(clamp(((B.x-A.x)*(M.x-A.x)+(B.y-A.y)*(M.y-A.y))/(dAB*dAM),-1,1))/D2R;
+    if(dMB>1e-6&&dAB>1e-6) bev=Math.acos(clamp(((A.x-B.x)*(M.x-B.x)+(A.y-B.y)*(M.y-B.y))/(dAB*dMB),-1,1))/D2R;
+    set(E.panel,{opacity:clamp(Math.max(s.droit,s.angles,s.formula)*1.5,0,1)});
+    set(E.rAMB.g,{opacity:s.droit}); E.rAMB.v.textContent=fmt(angM)+'°';
+    set(E.rA.g,{opacity:s.angles});   E.rA.v.textContent=fmt(alv)+'°';
+    /* β affiché = 90 − α affiché : la somme affichée tombe juste même en cours de glissement */
+    const r1=v=>Math.round(v*10)/10;
+    const sumS=r1(alv+bev), bevD=Math.round((sumS-r1(alv))*10)/10;
+    set(E.rB.g,{opacity:s.angles});   E.rB.v.textContent=fmt(bevD)+'°';
+    set(E.rS.g,{opacity:s.formula});  E.rS.v.textContent=fmt(sumS)+'°';
+    const f90=document.getElementById('f90'); if(f90) f90.textContent=fmt(angM)+'°';
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Énergie cinétique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Énergie cinétique (3e). Voiture m = 1200 kg sur route sèche. v (turquoise) lu au compteur,
+   E_c (orange) à la jauge, d_r (jaune) et d_f (bleu) sur la route et en barres.
+   E_c = ½mv² et d_f = v²/(2a) avec a = 8,0 m/s² sont proportionnelles à v² : si v double, ×4.
+   Le freinage dissipe E_c en chaleur (disques rouges). d_r = v × 1 s (pas d'accélération affichée).
+   Dernière étape : curseur v de 5 à 40 m/s. Indices affichés en tspan (dy), jamais de « _ ». */
+const X0=170, S=3.2;                          // origine des distances (pare-chocs), échelle de la route
+const M=1200;                                 // masse (kg)
+const VMIN=5, VMAX=40, ECMAX=960, DMAX=140;   // bornes du curseur (m/s), de la jauge (kJ), des barres (m)
+const EC=v=>0.5*M*v*v/1000;                   // énergie cinétique (kJ)
+const DF=v=>v*v/16;                           // distance de freinage (m) : v²/(2a), a = 8,0 m/s², route sèche
+const DR=v=>v;                                // distance de réaction (m) = v × 1 s
+
+VM.run({
+  title:'Énergie cinétique', level:'3e',
+  base:{v:10, brake:0, heat:0, showDF:0, showDR:0, gauge:0, quad:0, div4:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de vitesse',
+  formula:'<span>'
+    +'<span style="color:var(--c1);font-weight:700">E<sub>c</sub></span>'
+    +' = '+VM.frac('1','2')+'·m·'
+    +'<span style="color:var(--c2);font-weight:700">v<sup>2</sup></span>'
+    +' = <span id="fec" style="color:var(--c1);font-weight:700">60\u00A0kJ</span>'
+    +' · '
+    +'<span style="color:var(--ink);font-weight:700">d<sub>arrêt</sub></span>'
+    +' = <span style="color:var(--c3);font-weight:700">d<sub>r</sub></span>'
+    +' + '
+    +'<span style="color:var(--c4);font-weight:700">d<sub>f</sub></span>'
+    +' = <span id="fda" style="color:var(--ink);font-weight:700">16,3\u00A0m</span>'
+    +'</span>',
+  steps:[
+    {caption:'La voiture roule à 10\u00A0m/s.', state:{v:10, gauge:1}, dur:4600},
+    {caption:'L’énergie cinétique × 4.', state:{v:20, quad:1}, tween:2600, dur:5400},
+    {caption:'L’énergie se dissipe en chaleur.', state:{quad:0, brake:1, heat:1, showDF:1}, tween:3000, dur:5800},
+    {caption:'À 10\u00A0m/s : 6,3\u00A0m.', state:{v:10, div4:1}, tween:2600, dur:5400},
+    {caption:'Arrêt = réaction + freinage.', state:{v:20, div4:0, showDR:1, formula:1}, tween:2600, dur:6200},
+    {caption:'À toi : fais varier v.', state:{v:25, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line, RED='#e5484d';
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'start'});if(w)e.setAttribute('font-weight',w);e.textContent=str;return e;};
+    /* étiquette avec indice en tspan (font-size réduit + dy compensé) :
+       ex. mk(p,x,y,[{t:'d'},{t:'f',sub:1},{t:' = '},{t:'25,0 m',id:'v'}],couleur,19,'start',700) */
+    const mk=(parent,x,y,parts,fill,size,anchor,w)=>{
+      const e=c.el(parent,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'start'});
+      if(w)e.setAttribute('font-weight',w);
+      const out={e:e}, sh=size*0.24;
+      parts.forEach((p,i)=>{
+        const ts=c.el(e,'tspan',{});
+        let dy=0;
+        if(p.sub){ts.setAttribute('font-size',(size*0.72).toFixed(1));dy+=sh;}
+        else if(i>0&&parts[i-1].sub)dy-=sh;
+        if(dy)ts.setAttribute('dy',dy.toFixed(1));
+        if(p.fill)ts.setAttribute('fill',p.fill);
+        ts.textContent=p.t;
+        if(p.id)out[p.id]=ts;
+      });
+      return out;
+    };
+
+    /* ---------- route (gauche) ---------- */
+    const LR=c.layer('road');
+    c.el(LR,'rect',{x:40,y:385,width:600,height:115,rx:8,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    c.el(LR,'line',{x1:40,y1:385,x2:640,y2:385,stroke:ln,'stroke-width':3});
+    this.dash=c.el(LR,'line',{x1:44,y1:455,x2:636,y2:455,stroke:c.col.bg,'stroke-width':4,'stroke-dasharray':'16 14'});
+    this.sk1=c.el(LR,'line',{stroke:RED,'stroke-width':3,opacity:0});
+    this.sk2=c.el(LR,'line',{stroke:RED,'stroke-width':3,opacity:0});
+    this.waves=[46,54].map(x=>c.el(LR,'path',{d:'M'+x+' 410 q4 -6 0 -12 q-4 -6 0 -12',fill:'none',stroke:RED,'stroke-width':3.5,'stroke-linecap':'round',opacity:0}));
+    txt(LR,340,482,'route sèche',mut,16,'middle');
+    txt(LR,45,36,'schéma, pas à l’échelle',mut,16);
+
+    /* ---------- compteur ---------- */
+    const LC=c.layer('compteur');
+    c.el(LC,'circle',{cx:120,cy:150,r:54,fill:c.col.panel,stroke:ln,'stroke-width':3});
+    txt(LC,120,84,'compteur',mut,16,'middle');
+    for(let k=0;k<=4;k++){
+      const a=(-225+k*10/40*270)*Math.PI/180;
+      c.el(LC,'line',{x1:120+44*Math.cos(a),y1:150+44*Math.sin(a),x2:120+51*Math.cos(a),y2:150+51*Math.sin(a),stroke:mut,'stroke-width':2.5});
+    }
+    this.needle=c.el(LC,'line',{x1:120,y1:150,x2:120,y2:106,stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(LC,'circle',{cx:120,cy:150,r:5,fill:c.col.c2});
+    for(let k=0;k<=4;k++){
+      const a=(-225+k*10/40*270)*Math.PI/180;
+      txt(LC,120+33*Math.cos(a),150+33*Math.sin(a)+6,String(k*10),ink,16,'middle');
+    }
+    txt(LC,120,222,'m/s',mut,16,'middle');
+    this.vT=txt(LC,196,160,'v = 10\u00A0m/s',c.col.c2,26,'start',700);
+    this.vT.setAttribute('font-style','italic');
+    this.quadT=mk(LC,560,100,[{t:'E'},{t:'c',sub:1},{t:' × 4'}],c.col.c1,30,'middle',700).e;
+    this.div4T=mk(LC,560,148,[{t:'d'},{t:'f',sub:1},{t:' ÷ 4'}],c.col.c4,26,'middle',700).e;
+    this.modeT=txt(LC,430,212,'roulement à vitesse constante',mut,18,'middle');
+
+    /* ---------- voiture ---------- */
+    const LB=c.layer('car');
+    this.car=c.el(LB,'g',{transform:'translate(170 385)'});
+    c.el(this.car,'rect',{x:-112,y:-52,width:112,height:36,rx:10,fill:c.col.panel,stroke:ink,'stroke-width':3});
+    c.el(this.car,'path',{d:'M-88 -52 L-78 -76 L-40 -76 L-30 -52 Z',fill:c.col.panel,stroke:ink,'stroke-width':3,'stroke-linejoin':'round'});
+    txt(this.car,-60,-100,'m = 1200\u00A0kg',ink,16,'middle',700);   /* au-dessus de la voiture */
+    [-92,-32].forEach(wx=>c.el(this.car,'circle',{cx:wx,cy:-16,r:16,fill:c.col.bg,stroke:ink,'stroke-width':4}));
+    this.disc1=c.el(this.car,'circle',{cx:-92,cy:-16,r:10,fill:RED,opacity:0});
+    this.disc2=c.el(this.car,'circle',{cx:-32,cy:-16,r:10,fill:RED,opacity:0});
+    [-92,-32].forEach(wx=>c.el(this.car,'circle',{cx:wx,cy:-16,r:4,fill:ink}));
+    this.bl=c.el(this.car,'circle',{cx:-112,cy:-40,r:4.5,fill:RED,opacity:0});
+
+    /* ---------- flèche vitesse ---------- */
+    const AR=c.layer('fleche');
+    this.varr=c.arrow(AR,c.col.c2,5);
+    this.vlab=txt(AR,0,0,'v',c.col.c2,20,'middle',700);
+    this.vlab.setAttribute('font-style','italic');
+
+    /* ---------- distances tracées au-dessus de la route ---------- */
+    const SG=c.layer('distances');
+    this.gDF=c.el(SG,'g',{opacity:0});
+    this.segF=c.el(this.gDF,'line',{stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    this.tk0=c.el(this.gDF,'line',{stroke:mut,'stroke-width':2.5});
+    this.tkR=c.el(this.gDF,'line',{stroke:mut,'stroke-width':2.5});
+    this.tkF=c.el(this.gDF,'line',{stroke:mut,'stroke-width':2.5});
+    this.labF=mk(this.gDF,0,306,[{t:'d'},{t:'f',sub:1},{t:' = '},{t:'25,0\u00A0m',id:'v'}],c.col.c4,19,'start',700);
+    this.gDR=c.el(SG,'g',{opacity:0});
+    this.segR=c.el(this.gDR,'line',{stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    this.labR=mk(this.gDR,0,306,[{t:'d'},{t:'r',sub:1},{t:' = '},{t:'20,0\u00A0m',id:'v'}],c.col.c3,19,'end',700);
+    this.brk=c.el(this.gDR,'line',{stroke:mut,'stroke-width':2.5});
+    this.brkL=c.el(this.gDR,'line',{stroke:mut,'stroke-width':2.5});
+    this.brkR=c.el(this.gDR,'line',{stroke:mut,'stroke-width':2.5});
+    this.labT=mk(this.gDR,0,262,[{t:'d'},{t:'arrêt',sub:1},{t:' = '},{t:'45,0\u00A0m',id:'v'}],ink,20,'middle',700);
+
+    /* ---------- panneau droit ---------- */
+    const GP=c.layer('panneau');
+    c.el(GP,'rect',{x:680,y:50,width:280,height:444,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    /* jauge E_c */
+    this.gG=c.el(GP,'g',{opacity:0});
+    txt(this.gG,700,80,'énergie cinétique',mut,16);
+    this.ecV=mk(this.gG,940,118,[{t:'E'},{t:'c',sub:1},{t:' = '},{t:'60\u00A0kJ',id:'v'}],c.col.c1,26,'end',700);
+    c.el(this.gG,'rect',{x:700,y:130,width:240,height:20,rx:10,fill:c.col.bg,stroke:ln,'stroke-width':2});
+    this.ecBar=c.el(this.gG,'rect',{x:700,y:130,width:0,height:20,rx:10,fill:c.col.c1});
+    txt(this.gG,700,170,'0',mut,16);
+    txt(this.gG,820,170,'480',mut,16,'middle');
+    txt(this.gG,940,170,'960\u00A0kJ',mut,16,'end');
+    /* barres de distances */
+    this.dfG=c.el(GP,'g',{opacity:0});
+    txt(this.dfG,700,206,'distances',mut,16);
+    this.dfLab=mk(this.dfG,700,238,[{t:'d'},{t:'f',sub:1},{t:' = '},{t:'25,0\u00A0m',id:'v'}],c.col.c4,18,'start',700);
+    c.el(this.dfG,'rect',{x:700,y:246,width:240,height:13,rx:6,fill:c.col.bg,stroke:ln,'stroke-width':1.5});
+    this.dfBar=c.el(this.dfG,'rect',{x:700,y:246,width:0,height:13,rx:6,fill:c.col.c4});
+    this.drG=c.el(GP,'g',{opacity:0});
+    this.drLab=mk(this.drG,700,283,[{t:'d'},{t:'r',sub:1},{t:' = '},{t:'20,0\u00A0m',id:'v'}],c.col.c3,18,'start',700);
+    c.el(this.drG,'rect',{x:700,y:291,width:240,height:13,rx:6,fill:c.col.bg,stroke:ln,'stroke-width':1.5});
+    this.drBar=c.el(this.drG,'rect',{x:700,y:291,width:0,height:13,rx:6,fill:c.col.c3});
+    this.daLab=mk(this.drG,700,328,[{t:'d'},{t:'arrêt',sub:1},{t:' = '},{t:'45,0\u00A0m',id:'v'}],ink,18,'start',700);
+    c.el(this.drG,'rect',{x:700,y:336,width:240,height:13,rx:6,fill:c.col.bg,stroke:ln,'stroke-width':1.5});
+    this.daBar=c.el(this.drG,'rect',{x:700,y:336,width:0,height:13,rx:6,fill:ink});
+    txt(this.drG,700,370,'0',mut,16);
+    txt(this.drG,940,370,'140\u00A0m',mut,16,'end');
+    /* curseur de vitesse */
+    txt(GP,700,404,'vitesse v',c.col.c2,17);
+    this.vV=txt(GP,940,406,'25,0\u00A0m/s',c.col.c2,26,'end',700);
+    c.el(GP,'line',{x1:700,y1:428,x2:940,y2:428,stroke:ln,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(GP,'line',{x1:700,y1:428,x2:700,y2:428,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    txt(GP,700,458,'5\u00A0m/s',mut,16);
+    txt(GP,940,458,'40\u00A0m/s',mut,16,'end');
+    mk(GP,820,480,[{t:'d'},{t:'r',sub:1},{t:' = v × 1\u00A0s'}],mut,16,'middle');
+    this.grip=c.el(GP,'rect',{x:690,y:400,width:260,height:54,fill:'transparent'});
+    this.sHandle=c.el(GP,'circle',{cx:700,cy:428,r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.grip,p=>{
+      c.stop('v');
+      const u=c.clamp((p.x-700)/240,0,1);
+      c.state.v=VMIN+0.5*Math.round(u*70);
+    });
+  },
+  render(c,s,t){
+    const v=s.v, ec=EC(v), df=DF(v), dr=DR(v), da=dr+df;
+    const split=X0+dr*S, stop=X0+da*S;
+    /* compteur */
+    const a=(-225+v/VMAX*270)*Math.PI/180;
+    c.line(this.needle,{x:120,y:150},{x:120+46*Math.cos(a),y:150+46*Math.sin(a)});
+    this.vT.textContent='v = '+VM.fmt(v,1)+'\u00A0m/s';
+    c.set(this.quadT,{opacity:s.quad});
+    c.set(this.div4T,{opacity:s.div4});
+    this.modeT.textContent=s.brake>0.5?'l’énergie se dissipe en chaleur':'roulement à vitesse constante';
+    c.set(this.modeT,{fill:s.brake>0.5?'#e5484d':c.col.muted});
+    /* route qui défile (à l’arrêt quand on freine) */
+    c.set(this.dash,{'stroke-dashoffset':((t*v*(1-s.brake)*S)%30).toFixed(1)});
+    /* freinage : disques rouges, feu arrière, chaleur */
+    c.set(this.disc1,{opacity:s.heat}); c.set(this.disc2,{opacity:s.heat}); c.set(this.bl,{opacity:s.heat});
+    this.waves.forEach((w,i)=>c.set(w,{opacity:s.heat*(0.55+0.45*Math.sin(t*5+i*2.1))}));
+    /* flèche vitesse */
+    const tip={x:185+v/VMAX*150,y:368};
+    this.varr.set({x:185,y:368},tip,1);
+    c.set(this.vlab,{x:tip.x+16,y:374});
+    /* distances sur la route */
+    c.set(this.gDF,{opacity:s.showDF});
+    c.set(this.segF,{x1:split,y1:326,x2:stop,y2:326});
+    c.set(this.tk0,{x1:X0,y1:318,x2:X0,y2:334});
+    c.set(this.tkR,{x1:split,y1:318,x2:split,y2:334});
+    c.set(this.tkF,{x1:stop,y1:318,x2:stop,y2:334});
+    c.set(this.labF.e,{x:split+6});
+    this.labF.v.textContent=VM.fmt(df,1)+'\u00A0m';
+    c.set(this.gDR,{opacity:s.showDR});
+    c.set(this.segR,{x1:X0,y1:326,x2:split,y2:326});
+    c.line(this.brk,{x:X0,y:272},{x:stop,y:272});
+    c.line(this.brkL,{x:X0,y:272},{x:X0,y:280});
+    c.line(this.brkR,{x:stop,y:272},{x:stop,y:280});
+    c.set(this.labR.e,{x:split-6});
+    this.labR.v.textContent=VM.fmt(dr,1)+'\u00A0m';
+    c.set(this.labT.e,{x:(X0+stop)/2});
+    this.labT.v.textContent=VM.fmt(da,1)+'\u00A0m';
+    /* traces de freinage sur la route */
+    c.set(this.sk1,{x1:split,y1:393,x2:stop,y2:393,opacity:s.brake*0.55});
+    c.set(this.sk2,{x1:split,y1:400,x2:stop,y2:400,opacity:s.brake*0.55});
+    /* jauge E_c */
+    c.set(this.gG,{opacity:s.gauge});
+    this.ecV.v.textContent=VM.fmt(ec,0)+'\u00A0kJ';
+    c.set(this.ecBar,{width:Math.max(0,ec/ECMAX*240)});
+    /* barres de distances */
+    c.set(this.dfG,{opacity:s.showDF});
+    this.dfLab.v.textContent=VM.fmt(df,1)+'\u00A0m';
+    c.set(this.dfBar,{width:df/DMAX*240});
+    c.set(this.drG,{opacity:s.showDR});
+    this.drLab.v.textContent=VM.fmt(dr,1)+'\u00A0m';
+    c.set(this.drBar,{width:dr/DMAX*240});
+    this.daLab.v.textContent=VM.fmt(da,1)+'\u00A0m';
+    c.set(this.daBar,{width:da/DMAX*240});
+    /* curseur */
+    const hx=700+(v-VMIN)/(VMAX-VMIN)*240;
+    c.set(this.sFill,{x2:hx});
+    c.set(this.sHandle,{cx:hx});
+    this.vV.textContent=VM.fmt(v,1)+'\u00A0m/s';
+    this.grip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    /* valeurs numériques de la formule */
+    const fec=document.getElementById('fec'); if(fec) fec.textContent=VM.fmt(ec,0)+'\u00A0kJ';
+    const fda=document.getElementById('fda'); if(fda) fda.textContent=VM.fmt(da,1)+'\u00A0m';
+  },
+});
+</script></body></html>

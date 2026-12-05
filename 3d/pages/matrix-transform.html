@@ -1,0 +1,204 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Matrix as a transformation</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Matrix as a transformation. M = [[a b],[c d]] sends i to (a,c) and j to (b,d).
+   Every grid point p = x·i + y·j is drawn at x·i' + y·j' = M·p — the F shape too,
+   vertex by vertex, so det < 0 mirrors it. det M = ad − bc = signed area of the
+   image of the unit square spanned by i' and j'. */
+const OX=330, OY=270, S=45, G=5;                        // scene origin (SVG px), px per grid unit, grid half-range
+const FOUT=[[0.5,0.5],[1.5,0.5],[1.5,1.5],[2.5,1.5],[2.5,2.5],[1.5,2.5],[1.5,3.5],[0.5,3.5]]; // letter F outline, in grid units
+const FIN=[[1.5,0.5,1.5,3.5],[0.5,1.5,2.5,1.5],[0.5,2.5,2.5,2.5]];                             // inner edges of the F unit cells
+const fmt=v=>(Math.abs(v)<0.005?0:v).toFixed(2);
+const E={};
+
+VM.run({
+  title:'Matrix as a transformation',
+  level:'Level 2',
+  hint:'✋ drag the tips of i′ and j′',
+  formula:
+    '<span class="mono" style="color:var(--muted)">[x′ y′] =</span>'
+    +'<span class="mono" style="display:inline-flex;align-items:center;gap:5px">'
+      +'<span style="color:var(--muted);font-size:1.3em">[</span>'
+      +'<span style="display:inline-flex;flex-direction:column;line-height:1.3;text-align:center;color:var(--c1)"><span id="ma">1.00</span><span id="mc">0.00</span></span>'
+      +'<span style="display:inline-flex;flex-direction:column;line-height:1.3;text-align:center;color:var(--c2);margin-left:14px"><span id="mb">0.00</span><span id="md">1.00</span></span>'
+      +'<span style="color:var(--muted);font-size:1.3em">]</span>'
+    +'</span>'
+    +'<span class="mono" style="color:var(--muted)">· [x y]</span>'
+    +'<span class="eq">,</span>'
+    +'<span style="color:var(--muted)">det M =</span>'
+    +'<span class="mono"><span style="color:var(--c1)">a</span><span style="color:var(--c2)">d</span><span style="color:var(--muted)"> − </span><span style="color:var(--c2)">b</span><span style="color:var(--c1)">c</span></span>'
+    +'<span class="eq">=</span>'
+    +'<span id="detval" class="mono" style="color:var(--accent);font-weight:700">1.00</span>',
+  base:{grid:0, vecs:0, shape:0, formula:0, det:0, rot:0, handles:0, a:1, b:0, c:0, d:1},
+  steps:[
+    {caption:'A grid, i, j, and a shape.',        state:{grid:1, vecs:1, shape:1}, dur:4800},
+    {caption:'i moves to (1.5, 0.5).',            state:{a:1.5, c:0.5, formula:1}, dur:5400},
+    {caption:'Then j moves to (−0.5, 1).',        state:{b:-0.5}, dur:4800},
+    {caption:'A rotation of 60°.',                state:{a:0.5, b:-0.8660254037844386, c:0.8660254037844386, d:0.5, rot:1}, dur:6200},
+    {caption:'A shear: j tilts along x.',         state:{a:1, b:0.8, c:0, d:1, rot:0}, dur:5400},
+    {caption:'Its area is |ad − bc|.',            state:{det:1, a:1.5}, dur:6000},
+    {caption:'A negative determinant flips it.',  state:{a:1, b:0, c:0, d:-1}, dur:5600},
+    {caption:'Drag the tips of i and j.',         state:{handles:1}, hold:true, dur:9000},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    // scene clip: the deformed world never leaves x 40–640, y 40–500
+    const defs=el(c.svg,'defs',{});
+    const cp=el(defs,'clipPath',{id:'sceneClip'});
+    el(cp,'rect',{x:40, y:40, width:600, height:460});
+    const W=layer('world'); W.setAttribute('clip-path','url(#sceneClip)');
+    // grid lines (c4 faint) + axes, all drawn through M in render
+    E.gv={}; E.gh={};
+    for(let i=-G;i<=G;i++){
+      if(i!==0){
+        E.gv[i]=el(W,'line',{class:'nss', stroke:col.c4, 'stroke-width':1.2, 'stroke-opacity':0});
+        E.gh[i]=el(W,'line',{class:'nss', stroke:col.c4, 'stroke-width':1.2, 'stroke-opacity':0});
+      }
+    }
+    E.axV=el(W,'line',{class:'nss', stroke:col.c4, 'stroke-width':2, 'stroke-opacity':0});
+    E.axH=el(W,'line',{class:'nss', stroke:col.c4, 'stroke-width':2, 'stroke-opacity':0});
+    // image of the unit square (parallelogram spanned by i' and j'), violet
+    E.para=el(W,'polygon',{class:'nss', fill:col.acc, stroke:col.acc, 'stroke-width':2, 'stroke-dasharray':'7 6',
+      'fill-opacity':0, 'stroke-opacity':0});
+    // the F shape: every vertex goes through M in render
+    const fCol=VM.shade(col.c3,.55);
+    E.fPoly=el(W,'polygon',{class:'nss', fill:col.c3, 'fill-opacity':.88, stroke:fCol, 'stroke-width':2,
+      'stroke-linejoin':'round', opacity:0});
+    E.fLine=FIN.map(()=>el(W,'line',{class:'nss', stroke:fCol, 'stroke-width':1.5, opacity:0}));
+    // example point p = (2, 1) and its image M·p
+    E.ptLink=el(W,'line',{class:'nss', stroke:col.c4, 'stroke-width':1.6, 'stroke-dasharray':'4 5', opacity:0});
+    E.pt0=el(W,'circle',{r:5, fill:'none', stroke:col.c4, 'stroke-width':2, opacity:0});
+    E.pt1=el(W,'circle',{r:5.5, fill:col.c4, opacity:0});
+    // arrows i' = (a, c) and j' = (b, d)
+    E.arrI=el(W,'line',{class:'nss', stroke:col.c1, 'stroke-width':7, 'stroke-linecap':'round', opacity:0});
+    E.arrJ=el(W,'line',{class:'nss', stroke:col.c2, 'stroke-width':7, 'stroke-linecap':'round', opacity:0});
+    E.headI=el(W,'polygon',{fill:col.c1, opacity:0});
+    E.headJ=el(W,'polygon',{fill:col.c2, opacity:0});
+    E.labI=el(W,'text',{fill:col.c1, 'font-size':20, 'font-weight':700, 'text-anchor':'middle', 'dominant-baseline':'central', opacity:0}); E.labI.textContent='i';
+    E.labJ=el(W,'text',{fill:col.c2, 'font-size':20, 'font-weight':700, 'text-anchor':'middle', 'dominant-baseline':'central', opacity:0}); E.labJ.textContent='j';
+    // coordinate labels, placed just beyond the arrow tips in render (font 16)
+    E.coI=el(W,'text',{fill:col.c1, 'font-size':16, class:'mono', 'text-anchor':'middle', 'dominant-baseline':'central', opacity:0});
+    E.coJ=el(W,'text',{fill:col.c2, 'font-size':16, class:'mono', 'text-anchor':'middle', 'dominant-baseline':'central', opacity:0});
+    E.org=el(W,'circle',{r:4, fill:col.ink, opacity:0});
+    // draggable tips (halo = hit area, grip = visible knob)
+    const H=layer('handles');
+    E.hI=el(H,'g'); E.haloI=el(E.hI,'circle',{r:18, fill:col.acc, 'fill-opacity':0});
+    E.gripI=el(E.hI,'circle',{r:8, fill:col.c1, stroke:col.bg, 'stroke-width':2.5, 'pointer-events':'none', opacity:0});
+    E.hJ=el(H,'g'); E.haloJ=el(E.hJ,'circle',{r:18, fill:col.acc, 'fill-opacity':0});
+    E.gripJ=el(E.hJ,'circle',{r:8, fill:col.c2, stroke:col.bg, 'stroke-width':2.5, 'pointer-events':'none', opacity:0});
+    const bind=(halo,isI)=>c.drag(halo,p=>{
+      p.x=c.clamp(p.x,58,622); p.y=c.clamp(p.y,58,482);
+      const ex=c.clamp((p.x-OX)/S,-4,4), ey=c.clamp((OY-p.y)/S,-4,4);
+      if(isI){ c.state.a=ex; c.state.c=ey; } else { c.state.b=ex; c.state.d=ey; }
+    },()=>c.stop('a','b','c','d'));
+    bind(E.haloI,true); bind(E.haloJ,false);
+    // right panel (x 680–960), all text ≥ 16 px
+    const P=layer('panel');
+    E.pg=el(P,'g',{opacity:0});
+    el(E.pg,'rect',{x:680, y:55, width:280, height:385, rx:18, fill:col.panel, stroke:col.line, 'stroke-opacity':.9});
+    const T=(x,y,txt,at)=>{const e=el(E.pg,'text',Object.assign({x:x, y:y},at)); e.textContent=txt; return e;};
+    T(700,92,'MATRIX M',{fill:col.muted, 'font-size':16, 'letter-spacing':'2'});
+    E.labA=T(700,128,'i′ = (a, c)',{fill:col.c1, 'font-size':16, opacity:0});
+    E.valA=el(E.pg,'text',{x:940, y:128, 'text-anchor':'end', fill:col.c1, 'font-size':16, class:'mono', opacity:0});
+    E.labB=T(700,160,'j′ = (b, d)',{fill:col.c2, 'font-size':16, opacity:0});
+    E.valB=el(E.pg,'text',{x:940, y:160, 'text-anchor':'end', fill:col.c2, 'font-size':16, class:'mono', opacity:0});
+    E.labDet=T(700,208,'det M = ad − bc',{fill:col.muted, 'font-size':16, opacity:0});
+    E.valDet=el(E.pg,'text',{x:940, y:208, 'text-anchor':'end', fill:col.acc, 'font-size':18, 'font-weight':700, class:'mono', opacity:0});
+    E.labAr=T(700,240,'area = |det M|',{fill:col.acc, 'font-size':16, opacity:0});
+    E.valAr=el(E.pg,'text',{x:940, y:240, 'text-anchor':'end', fill:col.acc, 'font-size':16, class:'mono', opacity:0});
+    E.note=el(E.pg,'text',{x:700, y:268, 'font-size':16, opacity:0});
+    E.barBg=el(E.pg,'rect',{x:700, y:280, width:240, height:10, rx:5, fill:col.line, 'fill-opacity':.45, opacity:0});
+    E.barFl=el(E.pg,'rect',{x:700, y:280, width:0, height:10, rx:5, fill:col.acc, opacity:0});
+    E.rotT=el(E.pg,'text',{x:700, y:326, 'font-size':16, class:'mono', fill:col.muted, opacity:0});
+    const r1=el(E.rotT,'tspan',{x:700}); r1.textContent='R(θ) = [ cos θ  −sin θ ]';
+    const r2=el(E.rotT,'tspan',{x:700, dy:22}); r2.textContent='       [ sin θ   cos θ ]';
+    E.theta=el(E.pg,'text',{x:700, y:380, 'font-size':17, 'font-weight':700, fill:col.ink, class:'mono', opacity:0});
+    E.labP=T(700,414,'(2, 1) ↦',{fill:col.c4, 'font-size':16, class:'mono', opacity:0});
+    E.valP=el(E.pg,'text',{x:940, y:414, 'text-anchor':'end', fill:col.c4, 'font-size':16, class:'mono', opacity:0});
+    // cache the formula spans (formula HTML is already in the DOM when setup runs)
+    E.ma=document.getElementById('ma'); E.mb=document.getElementById('mb');
+    E.mc=document.getElementById('mc'); E.md=document.getElementById('md');
+    E.detval=document.getElementById('detval');
+  },
+  render(c,s,t){
+    const {set,line,clamp,col}=c;
+    const a=s.a, b=s.b, q=s.c, d=s.d;                    // q = matrix entry "c" (c is the ctx)
+    const det=a*d-b*q, ad=Math.abs(det);
+    const P=(x,y)=>({x:OX+S*(a*x+b*y), y:OY-S*(q*x+d*y)}); // grid point p ↦ M·p, y up
+    const O={x:OX,y:OY};
+    const pts=arr=>arr.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+    // grid + axes, deformed by M
+    for(let i=-G;i<=G;i++){
+      if(E.gv[i]){ line(E.gv[i],P(i,-G),P(i,G)); set(E.gv[i],{'stroke-opacity':(0.3*s.grid).toFixed(3)}); }
+      if(E.gh[i]){ line(E.gh[i],P(-G,i),P(G,i)); set(E.gh[i],{'stroke-opacity':(0.3*s.grid).toFixed(3)}); }
+    }
+    line(E.axV,P(0,-G),P(0,G)); line(E.axH,P(-G,0),P(G,0));
+    set(E.axV,{'stroke-opacity':(0.55*s.grid).toFixed(3)});
+    set(E.axH,{'stroke-opacity':(0.55*s.grid).toFixed(3)});
+    // image of the unit square spanned by i' and j'
+    set(E.para,{points:pts([P(0,0),P(1,0),P(1,1),P(0,1)]),
+      'fill-opacity':(0.22*s.det).toFixed(3), 'stroke-opacity':(0.9*s.det).toFixed(3)});
+    // the F: every vertex drawn at M·p
+    set(E.fPoly,{points:pts(FOUT.map(p=>P(p[0],p[1]))), opacity:s.shape});
+    FIN.forEach((ln,k)=>{ line(E.fLine[k],P(ln[0],ln[1]),P(ln[2],ln[3])); set(E.fLine[k],{opacity:s.shape}); });
+    // example point (2, 1) ↦ M·(2, 1)
+    const Q0={x:OX+2*S, y:OY-S}, Q1=P(2,1);
+    line(E.ptLink,Q0,Q1);
+    set(E.ptLink,{opacity:(0.85*s.formula).toFixed(3)});
+    set(E.pt0,{cx:Q0.x, cy:Q0.y, opacity:s.formula});
+    set(E.pt1,{cx:Q1.x, cy:Q1.y, opacity:s.formula});
+    // arrows i' and j'
+    const Ti=P(1,0), Tj=P(0,1);
+    line(E.arrI,O,Ti); line(E.arrJ,O,Tj);
+    set(E.arrI,{opacity:s.vecs}); set(E.arrJ,{opacity:s.vecs});
+    const dir=T=>{const dx=T.x-O.x, dy=T.y-O.y, l=Math.hypot(dx,dy)||1;
+      return {ux:dx/l, uy:dy/l, nx:-dy/l, ny:dx/l, l:l};};
+    const head=(e,T)=>{const u=dir(T), hl=Math.min(16,Math.max(7,u.l*0.5));
+      set(e,{points:`${T.x},${T.y} ${(T.x-hl*u.ux+8*u.nx).toFixed(1)},${(T.y-hl*u.uy+8*u.ny).toFixed(1)} ${(T.x-hl*u.ux-8*u.nx).toFixed(1)},${(T.y-hl*u.uy-8*u.ny).toFixed(1)}`,
+        opacity:s.vecs});};
+    head(E.headI,Ti); head(E.headJ,Tj);
+    let u=dir(Ti);
+    set(E.labI,{x:O.x+u.ux*u.l*0.5-u.nx*16, y:O.y+u.uy*u.l*0.5-u.ny*16, opacity:s.vecs});
+    u=dir(Tj);
+    set(E.labJ,{x:O.x+u.ux*u.l*0.5-u.nx*16, y:O.y+u.uy*u.l*0.5-u.ny*16, opacity:s.vecs});
+    // coordinate labels just beyond each arrow tip, offset outward along the arrow
+    u=dir(Ti);
+    set(E.coI,{x:Ti.x+u.ux*26, y:Ti.y+u.uy*26, opacity:s.vecs});
+    E.coI.textContent=`(${fmt(a)}, ${fmt(q)})`;
+    u=dir(Tj);
+    set(E.coJ,{x:Tj.x+u.ux*26, y:Tj.y+u.uy*26, opacity:s.vecs});
+    E.coJ.textContent=`(${fmt(b)}, ${fmt(d)})`;
+    set(E.org,{cx:OX, cy:OY, opacity:s.vecs});
+    // draggable tips
+    set(E.hI,{transform:`translate(${Ti.x.toFixed(1)},${Ti.y.toFixed(1)})`});
+    set(E.hJ,{transform:`translate(${Tj.x.toFixed(1)},${Tj.y.toFixed(1)})`});
+    set(E.gripI,{opacity:s.handles}); set(E.gripJ,{opacity:s.handles});
+    set(E.haloI,{'fill-opacity':(s.handles*(0.16+0.08*Math.sin(t*3))).toFixed(3)});
+    set(E.haloJ,{'fill-opacity':(s.handles*(0.16+0.08*Math.sin(t*3+2))).toFixed(3)});
+    const pe=s.handles>0.5?'auto':'none';
+    E.haloI.style.pointerEvents=pe; E.haloJ.style.pointerEvents=pe;
+    // panel
+    set(E.pg,{opacity:s.vecs});
+    set(E.labA,{opacity:s.vecs}); set(E.valA,{opacity:s.vecs});
+    set(E.labB,{opacity:s.vecs}); set(E.valB,{opacity:s.vecs});
+    E.valA.textContent=`(${fmt(a)}, ${fmt(q)})`;
+    E.valB.textContent=`(${fmt(b)}, ${fmt(d)})`;
+    [E.labDet,E.valDet,E.labAr,E.valAr,E.note,E.barBg,E.barFl].forEach(e=>set(e,{opacity:s.det}));
+    E.valDet.textContent=fmt(det);
+    E.valAr.textContent=fmt(ad);
+    set(E.barFl,{width:clamp(ad,0,3)/3*240});
+    if(ad<0.005){ E.note.textContent='the plane collapses to a line'; set(E.note,{fill:col.muted}); }
+    else if(det>0){ E.note.textContent='orientation kept'; set(E.note,{fill:col.good}); }
+    else { E.note.textContent='orientation flips (mirror)'; set(E.note,{fill:col.c1}); }
+    set(E.rotT,{opacity:s.rot}); set(E.theta,{opacity:s.rot});
+    E.theta.textContent=`θ = ${(Math.atan2(q,a)*180/Math.PI).toFixed(1)}°`;
+    set(E.labP,{opacity:s.formula}); set(E.valP,{opacity:s.formula});
+    E.valP.textContent=`(${fmt(2*a+b)}, ${fmt(2*q+d)})`;
+    // live formula values (matrix coloured by columns: (a, c) c1, (b, d) c2)
+    E.ma.textContent=fmt(a); E.mb.textContent=fmt(b);
+    E.mc.textContent=fmt(q); E.md.textContent=fmt(d);
+    E.detval.textContent=fmt(det);
+  }
+});
+</script></body></html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le neurone et le perceptron</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le neurone et le perceptron. Deux entrées x1, x2 pondérées par w1, w2 : somme comparée au seuil 0,5,
+   lampe de sortie. En dessous, la frontière droite w1·x1 + w2·x2 = 0,5 classe quatre points binaires
+   (classes cibles = OU logique). Contre-exemple XOR : les classes se réorganisent, aucune droite ne suffit.
+   Dernière étape : curseurs de poids w1, w2 (−1 à 1), frontière, lampe et classement en direct. */
+const OX=150, OY=460, UX=230, UY=150;            // plan (x1, x2) : origine et unités en px
+const X1=v=>OX+v*UX, X2=v=>OY-v*UY;
+const r2=x=>Math.round(x*100)/100;
+const f2=x=>VM.fmt(x,2);
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(h1,h2,u)=>{const a=hx(h1),b=hx(h2);return '#'+a.map((v,i)=>Math.round(v+(b[i]-v)*u).toString(16).padStart(2,'0')).join('');};
+const PTS=[[0,0],[1,0],[0,1],[1,1]];             // les quatre entrées binaires
+const orC=p=>(p[0]|p[1])?1:0, xoC=p=>p[0]^p[1];  // classes cibles : OU, puis XOR
+const SL={l:726, r:936, c:831, y1:398, y2:452};  // curseurs de poids (panneau droit)
+
+VM.run({
+  title:'Le neurone et le perceptron', level:'Niveau 7',
+  base:{x1:1, x2:0, w1:0.6, w2:0.3, pts:0, xor:0, sweep:0, sliders:0, formula:0, handles:0},
+  hint:'✋ glisse les poids w₁ et w₂',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'La somme dépasse le seuil : lampe allumée.', tag:'règle', state:{formula:1}, dur:5200},
+    {caption:'Somme sous le seuil : lampe éteinte.', state:{x1:0, x2:1}, dur:4800},
+    {caption:'Les poids tournent et séparent les groupes.', tag:'exemple', state:{pts:1, w2:0.6}, tween:2600, dur:6200},
+    {caption:'Le XOR : aucune droite ne les sépare.', tag:'contre-exemple', state:{xor:1, sweep:1}, dur:7200},
+    {caption:'À toi : glisse les poids.', state:{xor:0, sweep:0, x1:1, x2:1, w2:0.3, sliders:1, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const defs=c.el(c.svg,'defs');
+    const clip=c.el(defs,'clipPath',{id:'clipPlan'});
+    c.el(clip,'rect',{x:110,y:286,width:512,height:208});
+    // ----- plan de classification -----
+    const P=c.layer('plan');
+    this.shade=c.el(c.el(P,'g',{'clip-path':'url(#clipPlan)'}),'polygon',{fill:col.acc,opacity:0});
+    const seg=(x1,y1,x2,y2,st)=>c.el(P,'line',{x1,y1,x2,y2,...st});
+    seg(120,290,120,480,{stroke:col.line,'stroke-width':2,'stroke-linecap':'round'});
+    seg(110,480,600,480,{stroke:col.line,'stroke-width':2,'stroke-linecap':'round'});
+    seg(380,292,380,474,{stroke:col.line,'stroke-width':1.5,'stroke-dasharray':'3 6',opacity:.55});
+    seg(126,310,600,310,{stroke:col.line,'stroke-width':1.5,'stroke-dasharray':'3 6',opacity:.55});
+    seg(150,475,150,485,{stroke:col.muted,'stroke-width':2});
+    seg(380,475,380,485,{stroke:col.muted,'stroke-width':2});
+    seg(115,460,125,460,{stroke:col.muted,'stroke-width':2});
+    seg(115,310,125,310,{stroke:col.muted,'stroke-width':2});
+    const txt=(x,y,str,size,anchor)=>{const e=c.el(P,'text',{x,y,'font-size':size,'text-anchor':anchor||'middle',fill:col.muted}); e.textContent=str; return e;};
+    txt(150,508,'0',16); txt(380,508,'1',16); txt(104,466,'0',16,'end'); txt(104,316,'1',16,'end');
+    const nm=(x,y,a,b)=>{const e=c.el(P,'text',{x,y,'font-size':20,'text-anchor':'middle',fill:col.muted}); c.el(e,'tspan',{}).textContent=a; c.el(e,'tspan',{dy:5,'font-size':16}).textContent=b;};
+    nm(622,508,'x','1'); nm(120,268,'x','2');
+    // diagonales du XOR (contre-exemple)
+    this.dg=c.el(P,'g',{opacity:0});
+    c.el(this.dg,'line',{x1:X1(0),y1:X2(1),x2:X1(1),y2:X2(0),stroke:col.c3,'stroke-width':3,'stroke-dasharray':'8 8','stroke-linecap':'round'});
+    c.el(this.dg,'line',{x1:X1(0),y1:X2(0),x2:X1(1),y2:X2(1),stroke:col.c4,'stroke-width':3,'stroke-dasharray':'8 8','stroke-linecap':'round'});
+    // frontière
+    this.sep=c.el(c.el(P,'g',{'clip-path':'url(#clipPlan)'}),'line',{stroke:col.acc,'stroke-width':4.5,'stroke-linecap':'round'});
+    // points et anneaux d'erreur
+    this.pts=PTS.map(p=>{
+      const x=X1(p[0]), y=X2(p[1]);
+      const ring=c.el(P,'circle',{cx:x,cy:y,r:19,fill:'none',stroke:col.c1,'stroke-width':3.5,opacity:0});
+      const dot=c.el(P,'circle',{cx:x,cy:y,r:14,stroke:col.bg,'stroke-width':2.5,opacity:0});
+      return {p,ring,dot};
+    });
+    this.mark=c.el(P,'circle',{r:25,fill:'none',stroke:col.ink,'stroke-width':2,'stroke-dasharray':'5 6',opacity:.9});
+    // ----- neurone -----
+    const N=c.layer('net');
+    this.a1=c.arrow(N,col.c1,4); this.a1.set({x:142,y:98},{x:321,y:139},1);
+    this.a2=c.arrow(N,col.c2,4); this.a2.set({x:142,y:206},{x:321,y:165},1);
+    this.ao=c.arrow(N,col.muted,4); this.ao.set({x:444,y:152},{x:536,y:152},1);
+    this.d1=c.el(N,'circle',{r:6,fill:col.c1,opacity:0});
+    this.d2=c.el(N,'circle',{r:6,fill:col.c2,opacity:0});
+    this.do=c.el(N,'circle',{r:6,fill:col.c3,opacity:0});
+    const node=(x,y,colr,sub)=>{
+      c.el(N,'circle',{cx:x,cy:y,r:36,fill:col.panel,stroke:colr,'stroke-width':3.5});
+      const e=c.el(N,'text',{x,y:y-6,'font-size':22,'text-anchor':'middle',fill:colr,'font-weight':700});
+      c.el(e,'tspan',{}).textContent='x'; c.el(e,'tspan',{dy:5,'font-size':16}).textContent=sub;
+      return c.el(N,'text',{x,y:y+26,'font-size':20,'text-anchor':'middle','font-weight':700});
+    };
+    this.v1=node(105,90,col.c1,'1'); this.v2=node(105,215,col.c2,'2');
+    c.el(N,'circle',{cx:380,cy:152,r:58,fill:col.panel,stroke:col.line,'stroke-width':3.5});
+    c.el(N,'text',{x:380,y:166,'font-size':42,'text-anchor':'middle',fill:col.ink}).textContent='Σ';
+    const wlab=(x,y,colr,sub)=>{
+      const e=c.el(N,'text',{x,y,'font-size':22,'text-anchor':'middle',fill:colr,'font-weight':600});
+      c.el(e,'tspan',{}).textContent='w'; c.el(e,'tspan',{dy:5,'font-size':16}).textContent=sub;
+      return c.el(e,'tspan',{dy:-5});
+    };
+    this.W1t=wlab(212,82,col.c1,'1'); this.W2t=wlab(212,240,col.c2,'2');
+    this.glow=c.el(N,'circle',{cx:575,cy:152,r:46,fill:col.c3,opacity:0});
+    this.bulb=c.el(N,'circle',{cx:575,cy:152,r:30,fill:col.panel,stroke:col.line,'stroke-width':3.5});
+    c.el(N,'path',{d:'M563 184h24v11h-24z',fill:col.line});
+    c.el(N,'text',{x:575,y:218,'font-size':16,'text-anchor':'middle',fill:col.muted}).textContent='sortie';
+    // ----- panneau droit -----
+    const R=c.layer('panneau');
+    c.el(R,'rect',{x:680,y:50,width:280,height:450,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const T=(g,x,y,size,fill,w)=>{const e=c.el(g,'text',{x,y,'font-size':size,fill,'text-anchor':'start'}); if(w)e.setAttribute('font-weight',w); return e;};
+    T(R,698,96,'somme pondérée',col.muted).textContent='somme pondérée';
+    this.pSum=T(R,698,140,23,col.ink);
+    this.pEq=T(R,698,198,42,col.ink,700);
+    T(R,698,258,'seuil : 0,5',col.muted).textContent='seuil : 0,5';
+    this.gN=c.el(R,'g',{});
+    this.pCmp=T(this.gN,698,316,26,col.ink);
+    T(this.gN,698,380,20,col.muted).textContent='sortie';
+    this.pLamp=c.el(this.gN,'circle',{cx:820,cy:372,r:15,fill:col.panel,stroke:col.line,'stroke-width':2.5});
+    this.pOut=T(this.gN,862,386,38,col.c3,700); this.pOut.setAttribute('text-anchor','middle');
+    this.gX=c.el(R,'g',{opacity:0});
+    T(this.gX,698,310,20,col.c1,700).textContent='aucune droite';
+    T(this.gX,698,338,20,col.c1,700).textContent='ne les sépare';
+    this.pErr=T(this.gX,698,380,22,col.c1,700);
+    // ----- curseurs de poids -----
+    this.gS=c.el(R,'g',{opacity:0});
+    const slider=(y,colr,sub)=>{
+      const e=c.el(this.gS,'text',{x:708,y:y+6,'font-size':20,'text-anchor':'middle',fill:colr,'font-weight':600});
+      c.el(e,'tspan',{}).textContent='w'; c.el(e,'tspan',{dy:5,'font-size':16}).textContent=sub;
+      c.el(this.gS,'line',{x1:SL.l,y1:y,x2:SL.r,y2:y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+      const fill=c.el(this.gS,'line',{y1:y,y2:y,stroke:colr,'stroke-width':6,'stroke-linecap':'round'});
+      [-1,0,1].forEach(v=>{const tx=c.el(this.gS,'text',{x:SL.l+(v+1)/2*(SL.r-SL.l),y:y+26,'font-size':16,'text-anchor':'middle',fill:col.muted}); tx.textContent=v<0?'−1':''+v;});
+      const knob=c.el(this.gS,'circle',{r:12,fill:colr,stroke:col.bg,'stroke-width':3});
+      return {fill,knob};
+    };
+    this.s1=slider(SL.y1,col.c1,'1'); this.s2=slider(SL.y2,col.c2,'2');
+    c.drag(this.s1.knob,p=>{ if(c.state.handles<.5) return; c.stop('w1'); c.state.w1=r2(c.clamp((p.x-SL.l)/105-1,-1,1)); });
+    c.drag(this.s2.knob,p=>{ if(c.state.handles<.5) return; c.stop('w2'); c.state.w2=r2(c.clamp((p.x-SL.l)/105-1,-1,1)); });
+    this.fx=document.getElementById('fx');
+  },
+  render(c,s,t){
+    const col=c.col;
+    const m=c.clamp(s.sweep,0,1);                       // balayage du contre-exemple
+    const th=-Math.PI/4+Math.PI*VM.tri(t*0.25,0,1); // balayage borné : droite toujours dans le cadre
+    const W1=r2((1-m)*s.w1+m*Math.cos(th));
+    const W2=r2((1-m)*s.w2+m*Math.sin(th));
+    const x1=Math.round(s.x1), x2=Math.round(s.x2);
+    const S=r2(W1*x1+W2*x2), out=S>0.5?1:0;
+    // entrées et flux
+    this.v1.textContent=x1; this.v1.setAttribute('fill',x1?col.c1:col.muted);
+    this.v2.textContent=x2; this.v2.setAttribute('fill',x2?col.c2:col.muted);
+    const u=(t*0.7)%1, k=Math.sin(Math.PI*u);
+    const mv=(d,a,b,o)=>c.set(d,{cx:a.x+(b.x-a.x)*u, cy:a.y+(b.y-a.y)*u, opacity:o*k});
+    mv(this.d1,{x:142,y:98},{x:321,y:139},x1);
+    mv(this.d2,{x:142,y:206},{x:321,y:165},x2);
+    mv(this.do,{x:444,y:152},{x:536,y:152},out);
+    this.W1t.textContent='\u00A0= '+f2(W1);
+    this.W2t.textContent='\u00A0= '+f2(W2);
+    this.bulb.setAttribute('fill',out?col.c3:col.panel);
+    this.bulb.setAttribute('stroke',out?col.c3:col.line);
+    this.glow.setAttribute('opacity',out*0.22);
+    // marqueur de l'entrée courante dans le plan
+    c.set(this.mark,{cx:X1(x1),cy:X2(x2)});
+    // frontière w1·x1 + w2·x2 = 0,5 et zone de classe 1
+    const a=W1, b=W2, xa=-0.174, xb=2.052, ya=-0.227, yb=1.16;
+    const Q=[];
+    if(Math.abs(a)+Math.abs(b)>0.02){
+      if(Math.abs(b)>1e-9) for(const x of [xa,xb]){const y=(0.5-a*x)/b; if(y>ya&&y<yb) Q.push([x,y]);}
+      if(Math.abs(a)>1e-9) for(const y of [ya,yb]){const x=(0.5-b*y)/a; if(x>xa&&x<xb) Q.push([x,y]);}
+    }
+    let A=null, B=null, best=0;
+    for(let i=0;i<Q.length;i++) for(let j=i+1;j<Q.length;j++){
+      const d=(Q[i][0]-Q[j][0])*(Q[i][0]-Q[j][0])+(Q[i][1]-Q[j][1])*(Q[i][1]-Q[j][1]);
+      if(d>best){best=d; A=Q[i]; B=Q[j];}
+    }
+    if(A&&best>1e-9){
+      const ax=X1(A[0]), ay=X2(A[1]), bx=X1(B[0]), by=X2(B[1]);
+      c.set(this.sep,{x1:ax,y1:ay,x2:bx,y2:by,opacity:1});
+      let gx=a/UX, gy=-b/UY; const gl=Math.hypot(gx,gy)||1; gx/=gl; gy/=gl;
+      this.shade.setAttribute('points',ax+','+ay+' '+bx+','+by+' '+(bx+2200*gx)+','+(by+2200*gy)+' '+(ax+2200*gx)+','+(ay+2200*gy));
+      this.shade.setAttribute('opacity',0.08);
+    } else {
+      c.set(this.sep,{opacity:0}); this.shade.setAttribute('opacity',0);
+    }
+    // points, classes cibles et erreurs
+    this.pts.forEach(o=>{
+      const p=o.p, side=(W1*p[0]+W2*p[1]>0.5)?1:0;
+      const cOr=orC(p)?col.c3:col.c4, cXo=xoC(p)?col.c3:col.c4;
+      o.dot.setAttribute('fill',mix(cOr,cXo,s.xor));
+      o.dot.setAttribute('opacity',s.pts);
+      const err=(1-s.xor)*(side!==orC(p)?1:0)+s.xor*(side!==xoC(p)?1:0);
+      o.ring.setAttribute('opacity',s.pts*Math.min(1,err));
+    });
+    this.dg.setAttribute('opacity',s.xor*0.75);
+    // panneau
+    const expr=f2(W1)+'·'+x1+' '+(W2<0?'−':'+')+' '+f2(Math.abs(W2))+'·'+x2;
+    this.pSum.textContent=expr;
+    this.pEq.textContent='= '+f2(S);
+    this.pCmp.textContent=f2(S)+' '+(out?'>':'≤')+' 0,5';
+    this.pCmp.setAttribute('fill',out?col.good:col.muted);
+    this.pLamp.setAttribute('fill',out?col.c3:col.panel);
+    this.pLamp.setAttribute('stroke',out?col.c3:col.line);
+    this.pOut.textContent=out;
+    this.pOut.setAttribute('fill',out?col.c3:col.c4);
+    let nerr=0; PTS.forEach(p=>{ if(((W1*p[0]+W2*p[1]>0.5)?1:0)!==xoC(p)) nerr++; });
+    this.pErr.textContent=nerr>1?nerr+' erreurs sur 4 points':'1 erreur sur 4 points';
+    const gx=c.clamp(s.xor*1.5,0,1);
+    this.gN.setAttribute('opacity',1-gx);
+    this.gX.setAttribute('opacity',gx);
+    // curseurs
+    this.gS.setAttribute('opacity',s.sliders);
+    const kx=w=>SL.l+(w+1)/2*(SL.r-SL.l);
+    c.set(this.s1.fill,{x1:Math.min(SL.c,kx(s.w1)),x2:Math.max(SL.c,kx(s.w1))});
+    c.set(this.s2.fill,{x1:Math.min(SL.c,kx(s.w2)),x2:Math.max(SL.c,kx(s.w2))});
+    c.set(this.s1.knob,{cx:kx(s.w1),cy:SL.y1});
+    c.set(this.s2.knob,{cx:kx(s.w2),cy:SL.y2});
+    const pe=s.handles>.5?'auto':'none';
+    this.s1.knob.style.pointerEvents=pe; this.s2.knob.style.pointerEvents=pe;
+    // formule
+    if(s.formula>0.02){
+      if(s.xor>0.5){
+        this.fx.innerHTML=(nerr>1?nerr+' erreurs':'1 erreur')+' sur 4 points <span class="eq">→</span> aucune droite ne suffit';
+      } else {
+        const lit='<span style="color:'+col.c1+'">w₁</span>·x₁ <span class="eq">+</span> <span style="color:'+col.c2+'">w₂</span>·x₂';
+        this.fx.innerHTML=lit+' <span class="eq">=</span> '+expr+' <span class="eq">=</span> <b style="color:'+(out?col.c3:col.c4)+'">'+f2(S)+'</b> <span class="eq">→</span> '+out;
+      }
+    }
+  },
+});
+</script></body></html>

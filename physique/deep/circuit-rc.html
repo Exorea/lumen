@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charge d’un condensateur · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Charge d’un condensateur</b></nav><span class="lt-acts"><a href="../pages/circuit-rc.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+<article class="deep">
+<h1>Charge d’un condensateur</h1>
+<p class="lede">Pourquoi la tension aux bornes d’un condensateur ne passe-t-elle pas instantanément à 12 V quand on ferme l’interrupteur ? Cette page creuse la loi de charge et la constante de temps τ = R·C.</p>
+
+<h2>La loi</h2>
+<p>Circuit série : générateur de tension continue <b>E</b>, résistor <b>R</b>, condensateur de capacité <b>C</b>, interrupteur fermé à t = 0, condensateur initialement déchargé.</p>
+<div class="formula">u<sub>C</sub>(t) = E·(1 − e<sup>−t/τ</sup>) avec τ = R·C<br>
+i(t) = (E/R)·e<sup>−t/τ</sup> et q(t) = C·u<sub>C</sub>(t)<br>
+<span style="font-size:17px">E et u<sub>C</sub> en V, i en A, q en C, R en Ω, C en F, donc τ en s</span></div>
+<p>Validité : <b>E constante</b>, condensateur <b>initialement déchargé</b> (u<sub>C</sub>(0) = 0). Au départ i(0) = E/R ; au bout d’un temps long devant τ, u<sub>C</sub> tend vers E et i vers 0 (<b>régime permanent</b>). La charge stockée vaut <b>q = C·u<sub>C</sub></b>.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Deux armatures métalliques séparées par un isolant : les charges ne traversent pas le condensateur, elles s’accumulent d’un côté.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Courbe uC(t) = E·(1 − e^(−t/τ)) montant de 0 vers l’asymptote E = 12 V ; la tangente à l’origine coupe l’asymptote en t = τ, où uC = 0,632·E = 7,6 V ; à t = 5τ, uC ≈ E et i ≈ 0">
+  <line x1="70" y1="265" x2="70" y2="30" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="70,18 64,30 76,30" fill="#3a4566"/>
+  <line x1="70" y1="260" x2="615" y2="260" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="623,260 611,254 611,266" fill="#3a4566"/>
+  <text x="78" y="28" font-size="13" fill="#8a95b3">uC (V)</text>
+  <text x="615" y="282" text-anchor="end" font-size="13" fill="#8a95b3">t (s)</text>
+  <text x="60" y="264" text-anchor="end" font-size="13" fill="#8a95b3">0</text>
+  <text x="60" y="65" text-anchor="end" font-size="14" fill="#7cc4ff">E</text>
+  <line x1="70" y1="60" x2="615" y2="60" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="300" y="48" text-anchor="middle" font-size="14" fill="#7cc4ff">E = 12 V (asymptote)</text>
+  <line x1="70" y1="260" x2="176" y2="60" stroke="#ffd166" stroke-width="2.5"/>
+  <text x="112" y="150" transform="rotate(-62 112 150)" text-anchor="middle" font-size="13" fill="#ffd166">tangente à l’origine</text>
+  <path d="M70.0 260.0 L96.5 215.8 L123.0 181.3 L149.5 154.5 L176.0 133.6 L202.5 117.3 L229.0 104.6 L255.5 94.8 L282.0 87.1 L308.5 81.1 L335.0 76.4 L361.5 72.8 L388.0 70.0 L414.5 67.8 L441.0 66.0 L467.5 64.7 L494.0 63.7 L520.5 62.9 L547.0 62.2 L573.5 61.7 L600.0 61.3" fill="none" stroke="#ff7a59" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="300" y="215" text-anchor="middle" font-size="15" font-weight="700" fill="#ff7a59">uC(t)</text>
+  <line x1="176" y1="260" x2="176" y2="133.6" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="70" y1="133.6" x2="176" y2="133.6" stroke="#ff7a59" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.6"/>
+  <text x="64" y="138" text-anchor="end" font-size="12" fill="#8a95b3">0,632·E</text>
+  <circle cx="176" cy="133.6" r="6" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <text x="196" y="152" font-size="14" fill="#ff7a59">uC(τ) = 0,632·E = 7,6 V</text>
+  <text x="176" y="280" text-anchor="middle" font-size="13" fill="#ffd166">τ = 1,0 s</text>
+  <line x1="600" y1="260" x2="600" y2="61.3" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <circle cx="600" cy="61.3" r="5" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <text x="600" y="280" text-anchor="middle" font-size="13" fill="#8a95b3">5τ = 5 s</text>
+  <text x="445" y="95" text-anchor="middle" font-size="13" fill="#4fd1c5">régime permanent : uC ≈ E, i ≈ 0</text>
+</svg>
+<figcaption>Charge d’un condensateur (E = 12 V, R = 10 kΩ, C = 100 µF, τ = 1,0 s) : u<sub>C</sub> monte de 0 vers E en exponentielle ; la tangente à l’origine coupe l’asymptote E en t = τ ; à t = 5τ, u<sub>C</sub> ≈ E (régime permanent).</figcaption>
+</figure>
+<ol>
+  <li><b>Interrupteur ouvert :</b> i = 0, condensateur déchargé : q = 0 et u<sub>C</sub> = q/C = 0.</li>
+  <li><b>À t = 0, on ferme :</b> un courant i apparaît, limité par R (u<sub>R</sub> = R·i) ; les charges s’accumulent sur une armature, q et u<sub>C</sub> augmentent.</li>
+  <li><b>La charge ralentit toute seule :</b> la loi des mailles donne E = R·i + u<sub>C</sub>. Plus u<sub>C</sub> est grande, plus i est faible.</li>
+  <li><b>La solution :</b> avec i = dq/dt = C·(du<sub>C</sub>/dt), on obtient E = R·C·(du<sub>C</sub>/dt) + u<sub>C</sub>, dont la solution est u<sub>C</sub>(t) = E·(1 − e<sup>−t/τ</sup>) avec <b>τ = R·C</b>, et i(t) = (E/R)·e<sup>−t/τ</sup>.</li>
+  <li><b>Régime permanent :</b> quand u<sub>C</sub> = E, i = 0 ; le condensateur est chargé (q = C·E) et se comporte comme un interrupteur ouvert en continu.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> E = 12 V, R = 10 kΩ, C = 100 µF : τ = R·C = 1,0 s. À t = τ : u<sub>C</sub> = 12 × (1 − e<sup>−1</sup>) = 12 × 0,632 = <b>7,6 V</b> et i = 1,2 mA × 0,368 ≈ <b>0,44 mA</b>. À t = 5τ = 5,0 s : u<sub>C</sub> ≈ <b>11,9 V ≈ 12 V</b>, i ≈ 0.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« À t = τ, u<sub>C</sub> vaut la moitié de E. » Faux :</b> u<sub>C</sub>(τ) = 0,632·E, soit <b>63 %</b> de E, pas 50 % (la moitié est atteinte à t = τ·ln 2 ≈ 0,69τ).</div>
+<div class="note pitfall"><b>Lire τ à mi-hauteur de la courbe : faux.</b> On le lit sur la <b>tangente à l’origine</b>, qui coupe l’asymptote E exactement en t = τ (figure).</div>
+<div class="note"><b>Unités :</b> τ = R·C en secondes si R en Ω et C en F — 10 kΩ × 100 µF = 10<sup>4</sup> Ω × 10<sup>−4</sup> F = 1,0 s (1 µF = 10<sup>−6</sup> F).</div>
+<div class="note"><b>Charge jamais instantanée :</b> c’est R qui limite le courant, plus R est grand plus la charge est lente. Quelle que soit R, la moitié de l’énergie fournie est dissipée en chaleur dans R ; l’autre moitié, ½·C·E<sup>2</sup> = 7,2×10<sup>−3</sup> J ici, est stockée dans le condensateur.</div>
+
+<h2>Un peu d’histoire</h2>
+<p>Le condensateur naît avec la <b>bouteille de Leyde</b>, inventée en <b>1745</b> par l’Allemand <b>Ewald Georg von Kleist</b> et retrouvée peu après, indépendamment, par <b>Pieter van Musschenbroek</b> à l’université de Leyde (Pays-Bas). En <b>1800</b>, la <b>pile de Volta</b> fournit une tension continue stable. En <b>1845</b>, <b>Gustav Kirchhoff</b> énonce les lois des circuits (nœuds, mailles) ; appliquées au circuit RC, elles mènent à la loi exponentielle u<sub>C</sub>(t) = E·(1 − e<sup>−t/τ</sup>).</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="loi-ohm.html">Loi d’Ohm</a></li>
+  <li><a href="lois-associations.html">Série ou dérivation ?</a></li>
+  <li><a href="puissance-energie.html">Puissance et énergie</a></li>
+  <li><a href="decroissance-radioactive.html">Décroissance radioactive</a></li>
+  <li><a href="cinetique-chimique.html">Cinétique chimique</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/circuit-rc.html">▶ Revoir l’animation</a>
+</article>
+</body></html>

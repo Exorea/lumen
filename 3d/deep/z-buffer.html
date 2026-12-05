@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Z-buffer (depth buffer)</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Z-buffer (depth buffer)</h1>
+<h1 lang="fr">Tampon de profondeur (z-buffer)</h1>
+<p class="lede" lang="en">Why the picture always shows the nearest surface: a second image, the depth buffer, stores each pixel's depth, and only nearer fragments may overwrite it.</p>
+<p class="lede" lang="fr">Pourquoi l'image montre toujours la surface la plus proche : une seconde image, le tampon de profondeur, mémorise la profondeur de chaque pixel ; seuls les plus proches l'écrasent.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>To draw a 3D scene, the renderer must answer one question at every pixel: which surface is visible here? The painter's algorithm answers per triangle, by sorting — and fails when triangles interlock. The <b>z-buffer</b> answers <b>per pixel</b>, with a second image stored beside the picture: the <b>depth buffer</b>, which keeps at each pixel the depth of the nearest surface so far.</p>
+<p>Each fragment's depth is compared with the stored value; only a nearer one overwrites the pixel. The camera looks along <code>−z</code>, so smaller <code>z</code> means nearer: draw triangles in any order, and interpenetrating surfaces come out right automatically. Cost: one extra image in memory, one comparison per fragment — in hardware.</p>
+</div>
+<div lang="fr">
+<p>Pour dessiner une scène 3D, le moteur doit répondre à une question à chaque pixel : quelle surface est visible ici ? L'algorithme du peintre répond par triangle, en triant — et échoue quand les triangles s'entrelacent. Le <b>z-buffer</b> répond <b>par pixel</b>, avec une seconde image à côté de l'image : le <b>tampon de profondeur</b>, qui retient en chaque pixel la profondeur de la surface la plus proche.</p>
+<p>Chaque fragment voit sa profondeur comparée à la valeur stockée ; seul un plus proche écrase le pixel. La caméra regarde selon <code>−z</code> : z plus petit = plus proche, les triangles se dessinent dans n'importe quel ordre et les surfaces qui se pénètrent sortent correctes. Coût : une image de plus, une comparaison par fragment, en matériel.</p>
+</div>
+<div class="formula" lang="en">if <span class="c3">z</span> &lt; <span class="c4">z<sub>buf</sub>[x,y]</span> then <span class="c1">colour[x,y]</span> = c and <span class="c4">z<sub>buf</sub>[x,y] = <span class="c3">z</span></span>, else keep the old pixel<br>
+<span class="acc">clear:</span> <span class="c4">z<sub>buf</sub>[x,y] = +∞</span> everywhere · in a triangle, screen coords (u,v): <span class="c3">z</span> = a + b·u + c·v = α·z₁+β·z₂+γ·z₃, with α = <span class="frac"><span>area(PBC)</span><span>area(ABC)</span></span></div>
+<div class="formula" lang="fr">si <span class="c3">z</span> &lt; <span class="c4">z<sub>buf</sub>[x,y]</span> alors <span class="c1">couleur[x,y]</span> = c et <span class="c4">z<sub>buf</sub>[x,y] = <span class="c3">z</span></span> ; sinon garder l'ancien pixel<br>
+<span class="acc">vidage :</span> <span class="c4">z<sub>buf</sub>[x,y] = +∞</span> partout · dans un triangle (u,v) : <span class="c3">z</span> = a + b·u + c·v = α·z₁+β·z₂+γ·z₃, α = <span class="frac"><span>aire(PBC)</span><span>aire(ABC)</span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="z-buffer: the screen with two overlapping triangles, the depth test at one pixel, and the depth buffer">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9b8cff"/>
+    </marker>
+  </defs>
+  <!-- left panel: the screen (colour buffer) -->
+  <rect x="14" y="12" width="292" height="224" rx="10" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="26" y="32" font-size="12.5" style="fill:#8a95b3">screen — colour buffer</text>
+  <text lang="fr" x="26" y="32" font-size="12.5" style="fill:#8a95b3">écran — tampon couleur</text>
+  <g stroke="#3a4566" stroke-width="1" stroke-opacity=".35">
+    <line x1="72" y1="42" x2="72" y2="222"/><line x1="116" y1="42" x2="116" y2="222"/><line x1="160" y1="42" x2="160" y2="222"/><line x1="204" y1="42" x2="204" y2="222"/><line x1="248" y1="42" x2="248" y2="222"/>
+    <line x1="28" y1="87" x2="292" y2="87"/><line x1="28" y1="132" x2="292" y2="132"/><line x1="28" y1="177" x2="292" y2="177"/>
+  </g>
+  <rect x="28" y="42" width="264" height="180" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <polygon points="50,66 270,78 160,210" fill="#ff7a59" fill-opacity=".16" stroke="#ff7a59" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="61,198 259,186 171,66" fill="#4fd1c5" fill-opacity=".16" stroke="#4fd1c5" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="158" y1="66" x2="217" y2="210" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>
+  <text x="262" y="92" font-size="15" font-weight="700" style="fill:#ff7a59">T1</text>
+  <text x="66" y="217" font-size="14" font-weight="700" style="fill:#4fd1c5">T2</text>
+  <text x="224" y="217" font-size="13" font-weight="700" style="fill:#ffd166">z₁ = z₂</text>
+  <rect x="160" y="138" width="11" height="12" fill="#9b8cff" fill-opacity=".45" stroke="#9b8cff" stroke-width="2"/>
+  <line x1="173" y1="144" x2="316" y2="140" stroke="#9b8cff" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="26" y="245" width="10" height="10" fill="#9b8cff" fill-opacity=".45" stroke="#9b8cff" stroke-width="1.5"/>
+  <text lang="en" x="44" y="254" font-size="12" style="fill:#9b8cff">pixel (12, 8) — covered by both triangles</text>
+  <text lang="fr" x="44" y="254" font-size="12" style="fill:#9b8cff">pixel (12, 8) — couvert par les deux triangles</text>
+  <!-- middle panel: the depth test -->
+  <rect x="322" y="12" width="118" height="224" rx="10" fill="#151c2f" fill-opacity=".55" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="381" y="36" font-size="12.5" text-anchor="middle" style="fill:#8a95b3">depth test</text>
+  <text lang="fr" x="381" y="36" font-size="12.5" text-anchor="middle" style="fill:#8a95b3">test de profondeur</text>
+  <text lang="en" x="381" y="68" font-size="16" font-weight="700" text-anchor="middle" style="fill:#ffd166">z = 0.55</text>
+  <text lang="fr" x="381" y="68" font-size="16" font-weight="700" text-anchor="middle" style="fill:#ffd166">z = 0,55</text>
+  <text lang="en" x="381" y="88" font-size="12" text-anchor="middle" style="fill:#4fd1c5">new fragment, T2</text>
+  <text lang="fr" x="381" y="88" font-size="12" text-anchor="middle" style="fill:#4fd1c5">fragment nouveau, T2</text>
+  <text lang="en" x="381" y="118" font-size="16" font-weight="700" text-anchor="middle" style="fill:#7cc4ff">z_buf = 0.42</text>
+  <text lang="fr" x="381" y="118" font-size="16" font-weight="700" text-anchor="middle" style="fill:#7cc4ff">z_buf = 0,42</text>
+  <text lang="en" x="381" y="138" font-size="12" text-anchor="middle" style="fill:#ff7a59">stored, T1</text>
+  <text lang="fr" x="381" y="138" font-size="12" text-anchor="middle" style="fill:#ff7a59">stocké, T1</text>
+  <text lang="en" x="381" y="168" font-size="13.5" text-anchor="middle">0.55 &lt; 0.42 ?</text>
+  <text lang="fr" x="381" y="168" font-size="13.5" text-anchor="middle">0,55 &lt; 0,42 ?</text>
+  <text lang="en" x="381" y="190" font-size="13.5" font-weight="700" text-anchor="middle" style="fill:#7ee787">no → keep T1</text>
+  <text lang="fr" x="381" y="190" font-size="13.5" font-weight="700" text-anchor="middle" style="fill:#7ee787">non → garder T1</text>
+  <text lang="en" x="381" y="216" font-size="11" text-anchor="middle" style="fill:#8a95b3">smaller z = nearer</text>
+  <text lang="fr" x="381" y="216" font-size="11" text-anchor="middle" style="fill:#8a95b3">z petit = proche</text>
+  <!-- right panel: the depth buffer -->
+  <rect x="452" y="12" width="174" height="224" rx="10" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="464" y="32" font-size="12.5" style="fill:#8a95b3">depth buffer</text>
+  <text lang="fr" x="464" y="32" font-size="12.5" style="fill:#8a95b3">tampon de profondeur</text>
+  <g stroke="#0d1220" stroke-width="1">
+    <rect x="466" y="46" width="26" height="26" fill="rgb(178,178,178)"/><rect x="492" y="46" width="26" height="26" fill="rgb(148,148,148)"/><rect x="518" y="46" width="26" height="26" fill="#000000"/><rect x="544" y="46" width="26" height="26" fill="rgb(102,102,102)"/><rect x="570" y="46" width="26" height="26" fill="#000000"/>
+    <rect x="466" y="72" width="26" height="26" fill="rgb(158,158,158)"/><rect x="492" y="72" width="26" height="26" fill="rgb(128,128,128)"/><rect x="518" y="72" width="26" height="26" fill="rgb(114,114,114)"/><rect x="544" y="72" width="26" height="26" fill="#000000"/><rect x="570" y="72" width="26" height="26" fill="rgb(77,77,77)"/>
+    <rect x="466" y="98" width="26" height="26" fill="rgb(140,140,140)"/><rect x="492" y="98" width="26" height="26" fill="rgb(114,114,114)"/><rect x="518" y="98" width="26" height="26" fill="rgb(148,148,148)"/><rect x="544" y="98" width="26" height="26" fill="rgb(87,87,87)"/><rect x="570" y="98" width="26" height="26" fill="rgb(56,56,56)"/>
+    <rect x="466" y="124" width="26" height="26" fill="rgb(122,122,122)"/><rect x="492" y="124" width="26" height="26" fill="rgb(107,107,107)"/><rect x="518" y="124" width="26" height="26" fill="rgb(73,73,73)"/><rect x="544" y="124" width="26" height="26" fill="rgb(38,38,38)"/><rect x="570" y="124" width="26" height="26" fill="#000000"/>
+    <rect x="466" y="150" width="26" height="26" fill="rgb(102,102,102)"/><rect x="492" y="150" width="26" height="26" fill="rgb(82,82,82)"/><rect x="518" y="150" width="26" height="26" fill="rgb(61,61,61)"/><rect x="544" y="150" width="26" height="26" fill="rgb(26,26,26)"/><rect x="570" y="150" width="26" height="26" fill="rgb(13,13,13)"/>
+    <rect x="466" y="176" width="26" height="26" fill="rgb(77,77,77)"/><rect x="492" y="176" width="26" height="26" fill="rgb(51,51,51)"/><rect x="518" y="176" width="26" height="26" fill="#000000"/><rect x="544" y="176" width="26" height="26" fill="#000000"/><rect x="570" y="176" width="26" height="26" fill="#000000"/>
+  </g>
+  <rect x="518" y="98" width="26" height="26" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <text lang="en" x="539" y="222" font-size="11.5" text-anchor="middle" style="fill:#8a95b3">light = near · black = ∞</text>
+  <text lang="fr" x="539" y="222" font-size="11.5" text-anchor="middle" style="fill:#8a95b3">clair = près · noir = ∞</text>
+</svg>
+<figcaption lang="en">Left: screen with two overlapping triangles, crossing line z₁ = z₂; the highlighted pixel (labelled below) is covered by both. Middle: the depth test there, new z = 0.55 vs stored z_buf = 0.42 — it fails, T1 stays. Right: the depth buffer, one cell per pixel, light = near, black = ∞; the outlined cell holds 0.42.</figcaption>
+<figcaption lang="fr">À gauche : l'écran, deux triangles qui se chevauchent et leur ligne de croisement z₁ = z₂ ; le pixel surligné (légende dessous) est couvert par les deux. Au milieu : le test là, z = 0,55 contre z_buf = 0,42 — il échoue, T1 reste. À droite : le tampon de profondeur, une cellule par pixel, clair = près, noir = ∞ ; la cellule encadrée contient 0,42.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Clear both buffers: <code>colour[x,y]</code> = background and <code>z_buf[x,y] = +∞</code> for every pixel.</li>
+<li>Rasterize the triangles one by one, pixel by pixel; each covered pixel produces a <b>fragment</b> with its interpolated depth <code>z = α·z₁ + β·z₂ + γ·z₃</code> (<code>α + β + γ = 1</code>).</li>
+<li>Depth test: if <code>z &lt; z_buf[x,y]</code>, write <code>colour[x,y] = c</code> and <code>z_buf[x,y] = z</code>; else discard the fragment.</li>
+<li>Per pixel, draw order does not matter: interpenetrating triangles come out right, with their crossing line <code>z₁ = z₂</code>.</li>
+<li>On a GPU the test is hardware, per pixel in parallel (early-z): almost free.</li>
+</ol>
+<p><b>Worked example.</b> The camera looks along <code>−z</code>: smaller z = nearer. At pixel (12, 8), centre (u, v) = (12.5, 8.5), both triangles overlap. Triangle 1's depth plane is z₁ ≈ 0.299 + 0.0289·u − 0.0283·v, so z₁ ≈ 0.299 + 0.361 − 0.241 = 0.42; triangle 2's is z₂ ≈ 0.918 − 0.0279·u − 0.0027·v, so z₂ ≈ 0.55. Scanning triangle 1 first: 0.42 &lt; ∞, so orange is written and z_buf = 0.42. Triangle 2's fragment then fails (0.55 &lt; 0.42 is false): discarded, the pixel stays orange — a painter drawing triangle 2 last would wrongly show teal there.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On vide les tampons : <code>couleur[x,y]</code> = fond et <code>z_buf[x,y] = +∞</code> pour chaque pixel.</li>
+<li>On rasterise les triangles, pixel par pixel ; chaque pixel couvert produit un <b>fragment</b> avec sa profondeur interpolée <code>z = α·z₁ + β·z₂ + γ·z₃</code> (<code>α + β + γ = 1</code>).</li>
+<li>Test : si <code>z &lt; z_buf[x,y]</code>, on écrit <code>couleur[x,y] = c</code> et <code>z_buf[x,y] = z</code> ; sinon on jette.</li>
+<li>Par pixel, l'ordre n'a pas d'importance : les triangles qui se pénètrent sortent corrects, ligne <code>z₁ = z₂</code>.</li>
+<li>Sur une carte graphique, le test est matériel et parallèle (early-z) : presque gratuit.</li>
+</ol>
+<p><b>Exemple chiffré.</b> La caméra regarde selon <code>−z</code> : z petit = proche. Au pixel (12, 8), de centre (u, v) = (12,5 ; 8,5), les deux triangles se chevauchent. Le plan de profondeur du triangle 1 : z₁ ≈ 0,299 + 0,0289·u − 0,0283·v, donc z₁ ≈ 0,299 + 0,361 − 0,241 = 0,42 ; celui du triangle 2 : z₂ ≈ 0,918 − 0,0279·u − 0,0027·v, donc z₂ ≈ 0,55. Triangle 1 balayé d'abord : 0,42 &lt; ∞, on écrit l'orange, z_buf = 0,42. Le fragment du triangle 2 échoue (0,55 &lt; 0,42) : jeté, le pixel reste orange — un peintre dessinant le triangle 2 en dernier montrerait du turquoise à tort.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Z-fighting.</b> Two surfaces at almost the same depth — a wall and a poster on it — flicker in stripes as the test alternates pixel by pixel. Separate coplanar surfaces, or use a more precise buffer (32-bit, logarithmic).</p>
+<p class="note pitfall"><b>Precision is not uniform.</b> A z-buffer has far more precision near the camera than far away; a huge far/near ratio (1:100,000) makes distant surfaces fight. Choose the near/far planes with care — or use a reversed depth buffer.</p>
+<p class="note pitfall"><b>Transparency needs care.</b> A semi-transparent fragment must blend with the pixel, not replace it. Draw transparent objects after the opaque ones, back to front, with depth writes off.</p>
+<p class="note good"><b>Draw order is free — but not cost-free.</b> Near objects first lets the hardware discard hidden fragments early (early-z), saving fill rate. Correctness never depends on order, only speed.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Z-fighting.</b> Deux surfaces à presque la même profondeur — un mur et une affiche dessus — clignotent en rayures, le test passant tantôt d'un côté tantôt de l'autre. Éloignez les surfaces coplanaires, ou prenez un tampon 32 bits logarithmique.</p>
+<p class="note pitfall"><b>Précision non uniforme.</b> Un z-buffer a bien plus de précision près que loin ; un rapport loin/près de 1:100 000 fait se battre les surfaces lointaines. Choisissez bien les plans proche/loin, ou tampon inversé.</p>
+<p class="note pitfall"><b>Transparence.</b> Un fragment semi-transparent se mélange au pixel, ne le remplace pas : transparents dessinés après les opaques, de l'arrière vers l'avant, écriture de profondeur désactivée.</p>
+<p class="note good"><b>L'ordre de dessin est libre, mais pas gratuit.</b> Dessiner d'abord les proches permet au matériel de rejeter tôt les fragments cachés (early-z). La correction ne dépend jamais de l'ordre — seulement la vitesse.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Hidden-surface removal was among computer graphics' first problems. Ed Catmull's 1974 PhD thesis (University of Utah) describes the z-buffer; that same year, Sutherland, Sproull and Schumacker surveyed ten such algorithms, and the z-buffer stood out for its simplicity. Through the 1980s it ran mostly in software; by the late 1990s, consumer 3D cards all did the depth test in hardware, pixel by pixel. Today it is a fixed GPU stage. The name comes from the z axis, depth.</p>
+</div>
+<div lang="fr">
+<p>Éliminer les surfaces cachées fut l'un des premiers problèmes de l'informatique graphique. La thèse d'Ed Catmull (Utah, 1974) décrit le z-buffer ; la même année, Sutherland, Sproull et Schumacker passent en revue dix algorithmes, et le z-buffer s'en distingue par sa simplicité. Dans les années 1980 il tourne en logiciel ; à la fin des années 1990, les cartes 3D grand public font toutes le test en matériel. Aujourd'hui, c'est une étape fixe du GPU. Le nom vient de l'axe z, la profondeur.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="painters-algorithm.html"><span lang="en">Painter's algorithm</span><span lang="fr">Algorithme du peintre</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Remplissage des triangles</span></a></li>
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Back-face culling</span><span lang="fr">Élimination des faces arrière</span></a></li>
+  <li><a href="perspective-correct.html"><span lang="en">Perspective-correct interpolation</span><span lang="fr">Interpolation corrigée de la perspective</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/z-buffer.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

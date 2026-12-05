@@ -1,0 +1,163 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Méiose et brassages</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Tout dépend d'un seul paramètre p (0→1), l'avancement de la méiose :
+   positions, formes et opacités sont des fonctions pures de p. */
+const CX=330, CY=275;
+const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dir=a=>({x:Math.cos(a),y:Math.sin(a)});
+/* 4 chromosomes, 2 paires : grande (L=100) et petite (L=66), orange (c1) et turquoise (c2).
+   sep = position après méiose I ; gA/gB = gamètes d'arrivée des chromatides A et B. */
+const CH=[
+ {col:'c1',L:100,w:12,x0:280,y0:190,a0:1.75,p1:[288,205],eq:[302,215],sep:[190,222],gA:[120,245],gB:[260,245],aF:28,co:'A1',coCol:'c2'},
+ {col:'c2',L:100,w:12,x0:380,y0:230,a0:1.40,p1:[352,245],eq:[358,215],sep:[480,222],gA:[410,245],gB:[550,245],aF:28,co:'B2',coCol:'c1'},
+ {col:'c2',L:66, w:10,x0:275,y0:320,a0:1.30,p1:[295,320],eq:[310,335],sep:[190,328],gA:[120,305],gB:[260,305],aF:20},
+ {col:'c1',L:66, w:10,x0:385,y0:360,a0:1.60,p1:[345,355],eq:[350,335],sep:[480,328],gA:[410,305],gB:[550,305],aF:20},
+];
+/* membrane = enveloppe de 4 lobes (1 cellule → 2 cellules → 4 gamètes), regroupés par recouvrement */
+function membraneD(u,v){
+  const Rm=lerp(200,140,u), CL=lerp(CX,190,u), CR=lerp(CX,480,u), Rg=lerp(Rm,65,v);
+  const cs=[
+    {x:lerp(CL,120,v),y:CY,r:Rg},{x:lerp(CL,260,v),y:CY,r:Rg},
+    {x:lerp(CR,410,v),y:CY,r:Rg},{x:lerp(CR,550,v),y:CY,r:Rg}].sort((a,b)=>a.x-b.x);
+  const groups=[[cs[0]]];
+  for(let i=1;i<cs.length;i++){const g=groups[groups.length-1],r=Math.max(...g.map(c=>c.x+c.r));
+    if(cs[i].x-cs[i].r<=r+0.5)g.push(cs[i]);else groups.push([cs[i]]);}
+  let d='';
+  for(const g of groups){
+    const L=Math.min(...g.map(c=>c.x-c.r)), R=Math.max(...g.map(c=>c.x+c.r)), N=110, top=[];
+    for(let i=0;i<=N;i++){const x=L+(R-L)*i/N; let yt=Infinity;
+      for(const c of g){const dx=x-c.x; if(Math.abs(dx)<=c.r) yt=Math.min(yt,c.y-Math.sqrt(c.r*c.r-dx*dx));}
+      top.push({x,y:yt===Infinity?CY:yt});}
+    d+='M'+top.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L');
+    for(let i=N;i>=0;i--) d+='L'+top[i].x.toFixed(1)+' '+(2*CY-top[i].y).toFixed(1);
+    d+='Z';
+  }
+  return d;
+}
+
+VM.run({
+  title:'Méiose et brassages', level:'Tle spé',
+  base:{p:0.05, formula:0, handles:0},
+  hint:'✋ glisse le point sur la barre',
+  formula:'<span>1 cellule (2n = 4) → 4 gamètes (n = 2)</span>',
+  steps:[
+    {caption:'Une cellule, 4 chromosomes.', state:{p:0.05}, dur:4200},
+    {caption:'Chaque chromosome est copié.', state:{p:0.24}, tween:2800, dur:4400},
+    {caption:'Les homologues s’apparient.', state:{p:0.34}, tween:2400, dur:4400},
+    {caption:'Échange de segments.', state:{p:0.43}, tween:1800, dur:4400},
+    {caption:'Les paires se séparent.', state:{p:0.72}, tween:3000, dur:5400},
+    {caption:'Quatre gamètes différents.', state:{p:1, formula:1}, tween:3600, dur:5600},
+    {caption:'À toi de jouer.', state:{p:0.5, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    // ---------- cellule ----------
+    const L=c.layer('cell');
+    this.nuc=c.el(L,'circle',{cx:CX,cy:CY,r:150,fill:c.col.c4,'fill-opacity':0.06,stroke:c.col.c4,'stroke-width':3,'stroke-dasharray':'8 8'});
+    this.mem=c.el(L,'path',{fill:c.col.c4,'fill-opacity':0.10,stroke:c.col.c4,'stroke-width':5,'stroke-linejoin':'round'});
+    c.el(L,'text',{x:60,y:522,fill:c.col.muted,'font-size':16}).textContent='schéma 2n = 4 (46 chez l’humain), pas à l’échelle';
+    // ---------- fuseaux ----------
+    const S1=c.layer('spin1');
+    this.fib1=[]; for(let i=0;i<8;i++) this.fib1.push(c.el(S1,'line',{stroke:c.col.muted,'stroke-width':1.5}));
+    this.pol1=[c.el(S1,'circle',{r:7,fill:c.col.muted}),c.el(S1,'circle',{r:7,fill:c.col.muted})];
+    const S2=c.layer('spin2');
+    this.fib2=[]; for(let i=0;i<8;i++) this.fib2.push(c.el(S2,'line',{stroke:c.col.muted,'stroke-width':1.5}));
+    this.pol2=[]; for(let i=0;i<4;i++) this.pol2.push(c.el(S2,'circle',{r:6,fill:c.col.muted}));
+    // ---------- chromosomes ----------
+    const G=c.layer('chrom');
+    this.ch=CH.map(def=>{
+      const g=c.el(G,'g',{});
+      return {def,
+        pA:c.el(g,'path',{fill:'none','stroke-linecap':'round'}),
+        pB:c.el(g,'path',{fill:'none','stroke-linecap':'round'}),
+        ov:c.el(g,'path',{fill:'none','stroke-linecap':'round',opacity:0}),
+        chi:c.el(g,'circle',{r:6,fill:c.col.c3,opacity:0}),
+        dC:c.el(g,'circle',{fill:c.col.c3}),
+        dA:c.el(g,'circle',{fill:c.col.c3,opacity:0}),
+        dB:c.el(g,'circle',{fill:c.col.c3,opacity:0})};
+    });
+    // ---------- panneau ----------
+    const P=c.layer('panel');
+    const txt=(x,y,s,f,k)=>{const e=c.el(P,'text',{x,y,fill:f,'font-size':16,...k});e.textContent=s;return e;};
+    txt(700,72,'Au fil de la méiose',c.col.muted,{'font-size':17,'font-weight':600});
+    c.el(P,'circle',{cx:710,cy:100,r:6,fill:c.col.c1}); txt(724,105,'d’un parent',c.col.muted);
+    c.el(P,'circle',{cx:710,cy:126,r:6,fill:c.col.c2}); txt(724,131,'de l’autre parent',c.col.muted);
+    txt(700,178,'cellules',c.col.muted,{'font-size':17});
+    txt(700,248,'chromosomes / cellule',c.col.muted,{'font-size':17});
+    txt(700,318,'chromatides / chromosome',c.col.muted,{'font-size':17});
+    txt(700,388,'gamètes différents',c.col.muted,{'font-size':17});
+    this.vCell=c.el(P,'text',{x:940,y:186,fill:c.col.ink,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    this.vChr =c.el(P,'text',{x:940,y:256,fill:c.col.ink,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    this.vChrom=c.el(P,'text',{x:940,y:326,fill:c.col.ink,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    this.vGam =c.el(P,'text',{x:940,y:396,fill:c.col.good,'font-size':28,'font-weight':700,'text-anchor':'end'});
+    txt(700,442,'avancement de la méiose',c.col.muted);
+    c.el(P,'line',{x1:700,y1:468,x2:940,y2:468,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    [700,940].forEach(x=>c.el(P,'line',{x1:x,y1:460,x2:x,y2:476,stroke:c.col.muted,'stroke-width':2}));
+    this.dot=c.el(P,'circle',{r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(P,'rect',{x:688,y:446,width:264,height:44,fill:c.col.ink,'fill-opacity':0.001});
+    c.drag(this.hit,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-700)/240,0,1); });
+  },
+  render(c,s){
+    const p=s.p;
+    const dup=sm((p-0.10)/0.15), app=sm((p-0.25)/0.13), co=sm((p-0.38)/0.07),
+          al=sm((p-0.55)/0.10), s1=sm((p-0.65)/0.13), u=sm((p-0.78)/0.07),
+          sp2=sm((p-0.85)/0.07), s2=sm((p-0.92)/0.08);
+    // ----- membrane et noyau -----
+    c.set(this.mem,{d:membraneD(u,s2)});
+    c.set(this.nuc,{opacity:1-sm((p-0.45)/0.10)});
+    // ----- fuseaux -----
+    c.set(c.layer('spin1'),{opacity:sm((p-0.45)/0.10)*(1-sm((p-0.80)/0.05))});
+    c.set(this.pol1[0],{cx:160,cy:CY}); c.set(this.pol1[1],{cx:500,cy:CY});
+    c.set(c.layer('spin2'),{opacity:sp2*(1-sm((p-0.95)/0.05))});
+    [135,245,425,535].forEach((x,i)=>c.set(this.pol2[i],{cx:x,cy:CY}));
+    // ----- chromosomes -----
+    const rot=sm((p-0.25)/0.40), dlt=0.38*sm((p-0.12)/0.12)*(1-sm((p-0.92)/0.05));
+    const growB=sm((p-0.12)/0.13), split=sm((p-0.92)/0.04);
+    this.ch.forEach((el,i)=>{
+      const ch=el.def, col=c.col[ch.col];
+      let Cx=lerp(ch.x0,ch.p1[0],app), Cy=lerp(ch.y0,ch.p1[1],app);
+      Cx=lerp(Cx,ch.eq[0],al); Cy=lerp(Cy,ch.eq[1],al);
+      Cx=lerp(Cx,ch.sep[0],s1); Cy=lerp(Cy,ch.sep[1],s1);
+      const a=lerp(ch.a0,Math.PI/2,rot), ah=lerp(ch.L/2,ch.aF,s2);
+      const uA=dir(a-dlt), uB=dir(a+dlt);
+      const CA={x:lerp(Cx,ch.gA[0],s2), y:lerp(Cy,ch.gA[1],s2)};
+      const CB={x:lerp(Cx,ch.gB[0],s2), y:lerp(Cy,ch.gB[1],s2)};
+      const A1={x:CA.x-ah*uA.x, y:CA.y-ah*uA.y}, A2={x:CA.x+ah*uA.x, y:CA.y+ah*uA.y};
+      const B1={x:CB.x-ah*uB.x*growB, y:CB.y-ah*uB.y*growB}, B2={x:CB.x+ah*uB.x*growB, y:CB.y+ah*uB.y*growB};
+      c.set(el.pA,{d:'M'+A1.x.toFixed(1)+' '+A1.y.toFixed(1)+'L'+CA.x.toFixed(1)+' '+CA.y.toFixed(1)+'L'+A2.x.toFixed(1)+' '+A2.y.toFixed(1),
+        stroke:col,'stroke-width':ch.w});
+      c.set(el.pB,{d:'M'+B1.x.toFixed(1)+' '+B1.y.toFixed(1)+'L'+CB.x.toFixed(1)+' '+CB.y.toFixed(1)+'L'+B2.x.toFixed(1)+' '+B2.y.toFixed(1),
+        stroke:col,'stroke-width':ch.w,opacity:growB>0.02?1:0});
+      // crossing-over : segment distal échangé, de couleur de l’autre parent
+      if(ch.co){
+        let Xp,E;
+        if(ch.co==='A1'){ Xp={x:lerp(CA.x,A1.x,0.55),y:lerp(CA.y,A1.y,0.55)}; E={x:lerp(Xp.x,A1.x,co),y:lerp(Xp.y,A1.y,co)}; }
+        else             { Xp={x:lerp(CB.x,B2.x,0.55),y:lerp(CB.y,B2.y,0.55)}; E={x:lerp(Xp.x,B2.x,co),y:lerp(Xp.y,B2.y,co)}; }
+        c.set(el.ov,{d:'M'+Xp.x.toFixed(1)+' '+Xp.y.toFixed(1)+'L'+E.x.toFixed(1)+' '+E.y.toFixed(1),
+          stroke:c.col[ch.coCol],'stroke-width':ch.w,opacity:co});
+        c.set(el.chi,{cx:Xp.x,cy:Xp.y,opacity:co});
+      }
+      const dr=Math.max(3.5,ch.w*0.45);
+      c.set(el.dC,{cx:(CA.x+CB.x)/2, cy:(CA.y+CB.y)/2, r:dr, opacity:1-split});
+      c.set(el.dA,{cx:CA.x, cy:CA.y, r:dr, opacity:split});
+      c.set(el.dB,{cx:CB.x, cy:CB.y, r:dr, opacity:split});
+      // fibres : méiose I, un fuseau pour toute la cellule
+      c.line(this.fib1[2*i],  {x:160,y:CY},{x:Cx,y:Cy});
+      c.line(this.fib1[2*i+1],{x:500,y:CY},{x:Cx,y:Cy});
+      // fibres : méiose II, un fuseau par cellule fille
+      const left=(i===0||i===2), pA=left?135:425, pB=left?245:535;
+      c.line(this.fib2[2*i],  {x:pA,y:CY},CA);
+      c.line(this.fib2[2*i+1],{x:pB,y:CY},CB);
+    });
+    // ----- panneau -----
+    this.vCell.textContent = u>0.5 ? (s2>0.5?'4':'2') : '1';
+    this.vChr.textContent  = s1>0.5 ? '2' : '4';
+    this.vChrom.textContent= (dup>0.5 && s2<0.5) ? '2' : '1';
+    this.vGam.textContent  = s2>0.9 ? '4' : '—';
+    c.set(this.dot,{cx:700+p*240, cy:468});
+    this.hit.style.pointerEvents = s.handles>0.5 ? 'auto':'none';
+  },
+});
+</script></body></html>

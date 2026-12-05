@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Pyramide des énergies</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pyramide des énergies (1re spé). Paramètre maître p : nombre d'étages construits (l'étage n s'achève quand 4p ≥ n),
+   la pyramide se construit de bas en haut. Rendement r (1 % à 20 %, réglable à la dernière étape) :
+   E_n = 10 000 × r^(n−1) unités arbitraires u ; à chaque transfert, le reste est perdu (chaleur, déchets, non consommé).
+   Tout est fonction pure de l'état s et du temps t : revenir en arrière donne la même figure. */
+const fN=(x,d)=>{ let s=VM.fmt(x,d); if(s.indexOf(',')>=0) s=s.replace(/0+$/,'').replace(/,$/,''); return s; };
+const fU=x=>{ const d=x>=100?0:(x>=1?(x<10?2:1):2); return fN(x,d).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0')+'\u00A0u'; };
+const fPc=x=>fN(100*x,0)+'\u00A0%';
+
+VM.run({
+  title:'Pyramide des énergies', level:'1re spé',
+  base:{p:0.05, r:0.10, full:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de rendement',
+  formula:'<span>Environ <b id="vm-r" style="color:var(--c3)">10</b>&nbsp;% transmis à chaque étage.</span>',
+  steps:[
+    {caption:'Le Soleil envoie l’énergie.', state:{p:0.05}, dur:4000},
+    {caption:'Les producteurs la captent.', state:{p:0.3}, tween:2400, dur:4200},
+    {caption:'Dix pour cent passent.', state:{p:0.55}, tween:2400, dur:4200},
+    {caption:'La pyramide se rétrécit.', state:{p:0.8}, tween:2600, dur:4400},
+    {caption:'Quatre étages, dix unités.', state:{p:1, full:1, formula:1}, tween:3000, dur:5200},
+    {caption:'À toi de régler le rendement.', state:{p:0.5, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    // flèche maison : épaisseur réglable (le curseur r n'agit que sur les valeurs et l'épaisseur des flèches)
+    const mkA=(parent,color)=>{
+      const g=c.el(parent,'g',{});
+      const l=c.el(g,'line',{stroke:color,'stroke-linecap':'round'});
+      const h=c.el(g,'path',{fill:color});
+      return {set(a,b,w,o){
+        const d=c.dist(a,b); g.setAttribute('opacity',d<4?0:o); if(d<4) return;
+        const ux=(b.x-a.x)/d, uy=(b.y-a.y)/d, s=Math.min(15,5+w*1.3), bx=b.x-ux*s, by=b.y-uy*s;
+        c.line(l,a,{x:bx,y:by}); l.setAttribute('stroke-width',w);
+        h.setAttribute('d','M'+b.x+' '+b.y+'L'+(bx-uy*s*.45).toFixed(1)+' '+(by+ux*s*.45).toFixed(1)+'L'+(bx+uy*s*.45).toFixed(1)+' '+(by-ux*s*.45).toFixed(1)+'Z');
+      }};
+    };
+
+    // ---------- cadre de la figure ----------
+    const FIG=c.layer('fig');
+    c.el(FIG,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,'fill-opacity':0.6,stroke:c.col.line,'stroke-width':2});
+    c.el(FIG,'text',{x:60,y:490,fill:c.col.muted,'font-size':16}).textContent='largeurs schématiques, pas à l’échelle';
+
+    // ---------- Soleil (c3), en haut à gauche ----------
+    const SU=c.layer('sun');
+    this.sunG=c.el(SU,'g',{});
+    c.el(this.sunG,'circle',{cx:110,cy:110,r:25,fill:c.col.c3,opacity:0.16});
+    this.sun=c.el(this.sunG,'circle',{cx:110,cy:110,r:18,fill:c.col.c3});
+    this.rays=[];
+    for(let k=0;k<8;k++){ const a=k*Math.PI/4;
+      this.rays.push({a,el:c.el(this.sunG,'line',{stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round',opacity:0.9})}); }
+    c.el(this.sunG,'text',{x:110,y:154,'text-anchor':'middle',fill:c.col.c3,'font-size':16,'font-weight':700}).textContent='Soleil';
+
+    // ---------- flux ----------
+    const FL=c.layer('flux');
+    this.arrSun=mkA(FL,c.col.c3);                       // lumière du Soleil vers la base (producteurs)
+    this.labLum=c.el(FL,'text',{x:172,y:292,'text-anchor':'end',fill:c.col.c3,'font-size':16,opacity:0});
+    this.labLum.textContent='lumière';
+
+    // ---------- les 4 étages (construction de bas en haut) ----------
+    const DEF=[
+      {name:'producteurs',    col:c.col.c2, w:400, bot:470},
+      {name:'herbivores',     col:c.col.c1, w:200, bot:375},
+      {name:'carnivores',     col:c.col.c4, w:100, bot:280},
+      {name:'superprédateurs',col:c.col.acc,w:50,  bot:185},
+    ];
+    const H=75;                                          // hauteur d'un étage ; base y=470, sommet y=110
+    const ST=c.layer('stages');
+    this.stages=DEF.map(d=>({d, rect:c.el(ST,'rect',{x:340-d.w/2,y:d.bot-H,width:d.w,height:H,rx:6,fill:d.col})}));
+    // étiquettes : nom + valeur écrite sur l'étage (à droite avec trait de rappel pour les étages étroits)
+    this.labName=[]; this.labVal=[]; this.lead=[];
+    DEF.forEach((d,i)=>{
+      const mid=d.bot-H/2, xr=340+d.w/2;
+      if(i<2){
+        const n=c.el(ST,'text',{x:340,y:mid-5,'text-anchor':'middle',fill:c.col.bg,'font-size':16,'font-weight':700,opacity:0});
+        n.textContent=d.name;
+        const v=c.el(ST,'text',{x:340,y:mid+19,'text-anchor':'middle',fill:c.col.bg,'font-size':18,'font-weight':700,opacity:0});
+        this.labName.push(n); this.labVal.push(v); this.lead.push(null);
+      }else{
+        const ld=c.el(ST,'line',{x1:xr,y1:mid,x2:xr+7,y2:mid,stroke:d.col,'stroke-width':2,opacity:0});
+        const n=c.el(ST,'text',{x:xr+13,y:mid-4,'text-anchor':'start',fill:d.col,'font-size':16,'font-weight':700,opacity:0});
+        n.textContent=d.name;
+        const v=c.el(ST,'text',{x:xr+13,y:mid+18,'text-anchor':'start',fill:d.col,'font-size':18,'font-weight':700,opacity:0});
+        this.labName.push(n); this.labVal.push(v); this.lead.push(ld);
+      }
+    });
+
+    // transferts d'énergie d'un étage à l'autre (vers le haut, dans les interstices)
+    this.gaps=[
+      {a:{x:340,y:392},b:{x:340,y:378},col:c.col.c2,ly:390},
+      {a:{x:340,y:297},b:{x:340,y:283},col:c.col.c1,ly:295},
+      {a:{x:340,y:202},b:{x:340,y:188},col:c.col.c4,ly:200},
+    ];
+    this.arrT=this.gaps.map(g=>mkA(FL,g.col));
+    this.labT=this.gaps.map(g=>c.el(FL,'text',{x:352,y:g.ly,'text-anchor':'start',fill:c.col.c3,'font-size':16,'font-weight':700,opacity:0}));
+
+    // pertes en chaleur (c1, vers le haut, à droite de la pyramide)
+    this.hpos=[
+      {a:{x:546,y:400},b:{x:578,y:360}},
+      {a:{x:446,y:305},b:{x:478,y:265}},
+      {a:{x:398,y:212},b:{x:430,y:172}},
+      {a:{x:370,y:116},b:{x:406,y:82}},
+    ];
+    this.arrH=this.hpos.map(h=>mkA(FL,c.col.c1));
+    this.labCh=c.el(FL,'text',{x:492,y:262,'text-anchor':'start',fill:c.col.c1,'font-size':16,'font-weight':700,opacity:0});
+    this.labCh.textContent='pertes';
+
+    // ---------- panneau de droite : valeurs en direct + curseur ----------
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'text',{x:820,y:72,'text-anchor':'middle',fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='Énergie par étage';
+    c.el(PA,'text',{x:820,y:96,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='u : unité d’énergie arbitraire';
+    this.rows=DEF.map((d,i)=>{
+      const y=130+40*i, g=c.el(PA,'g',{opacity:0});
+      c.el(g,'circle',{cx:706,cy:y-5,r:6,fill:d.col});
+      c.el(g,'text',{x:722,y:y,'font-size':16,fill:d.col}).textContent=d.name;
+      const val=c.el(g,'text',{x:940,y:y,'text-anchor':'end','font-size':18,'font-weight':700,fill:d.col});
+      return {g,val};
+    });
+    c.el(PA,'line',{x1:700,y1:278,x2:940,y2:278,stroke:c.col.line,'stroke-width':2,opacity:0.7});
+    this.perteG=c.el(PA,'g',{opacity:0});
+    c.el(this.perteG,'text',{x:700,y:308,'font-size':16,fill:c.col.muted}).textContent='perte par transfert :';
+    this.perteVal=c.el(this.perteG,'text',{x:940,y:308,'text-anchor':'end','font-size':18,'font-weight':700,fill:c.col.c1});
+    c.el(this.perteG,'text',{x:700,y:330,'font-size':16,fill:c.col.muted}).textContent='le reste : chaleur, déchets,';
+    c.el(this.perteG,'text',{x:700,y:350,'font-size':16,fill:c.col.muted}).textContent='non consommé';
+    c.el(PA,'text',{x:820,y:366,'text-anchor':'middle','font-size':17,fill:c.col.muted}).textContent='E\u2099 = 10\u00A0000 \u00D7 r\u207F\u207B\u00B9';
+    // curseur de rendement r (1 % à 20 %)
+    this.sliderG=c.el(PA,'g',{opacity:0});
+    c.el(this.sliderG,'text',{x:700,y:410,'font-size':17,fill:c.col.ink}).textContent='rendement :';
+    this.rVal=c.el(this.sliderG,'text',{x:814,y:410,'font-size':17,'font-weight':700,fill:c.col.c3});
+    c.el(this.sliderG,'line',{x1:700,y1:434,x2:940,y2:434,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.sliderG,'line',{x1:700,y1:434,x2:700,y2:434,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    this.handle=c.el(this.sliderG,'circle',{cx:712,cy:434,r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.sliderG,'text',{x:700,y:466,'font-size':16,fill:c.col.muted}).textContent='1\u00A0%';
+    c.el(this.sliderG,'text',{x:940,y:466,'text-anchor':'end','font-size':16,fill:c.col.muted}).textContent='20\u00A0%';
+    c.drag(this.handle,pt=>{
+      const u=c.clamp((pt.x-700)/240,0,1);
+      c.stop('r');
+      c.state.r=(1+Math.round(u*19))/100;   // de 1 % à 20 %, par pas de 1 %
+    });
+  },
+  render(c,s,t){
+    const p=s.p, r=s.r;
+    // avancement de chaque étage : étape 1 (p=0,05) base vide, étape 2 (p=0,3) base seule construite
+    const vis=[1,2,3,4].map(n=>Math.max(c.clamp((4*p-0.2-(n-1))/0.6,0,1), s.full));
+    // Soleil : disque et rayons pulsants
+    const oSun=c.smooth(0,0.04,p);
+    c.set(this.sunG,{opacity:oSun});
+    c.set(this.sun,{r:18+1.2*Math.sin(t*2)});
+    this.rays.forEach((ry,k)=>{ const a=ry.a, o=27+4*Math.sin(t*2.2+k*1.3);
+      c.line(ry.el,{x:110+23*Math.cos(a),y:110+23*Math.sin(a)},{x:110+o*Math.cos(a),y:110+o*Math.sin(a)}); });
+    const top1=470-75*vis[0];
+    this.arrSun.set({x:140,y:128},{x:230,y:top1-4},5,oSun*(0.85+0.15*Math.sin(t*3)));
+    c.set(this.labLum,{opacity:oSun});
+    // étages : construction de bas en haut (hauteur ∝ avancement)
+    this.stages.forEach((st,i)=>{
+      const h=75*vis[i];
+      c.set(st.rect,{x:340-st.d.w/2, y:st.d.bot-h, width:st.d.w, height:Math.max(h,0), rx:Math.min(6,h/2)});
+    });
+    const labOp=vis.map(v=>c.smooth(0.55,1,v));
+    this.labName.forEach((e,i)=>c.set(e,{opacity:labOp[i]}));
+    this.labVal.forEach((e,i)=>c.set(e,{opacity:labOp[i]}));
+    this.lead.forEach((e,i)=>{ if(e) c.set(e,{opacity:labOp[i]}); });
+    // énergies par étage, en direct : E_n = 10 000 × r^(n−1)
+    const E=[1,2,3,4].map(n=>10000*Math.pow(r,n-1));
+    this.labVal.forEach((e,i)=>{ e.textContent=fU(E[i]); });
+    // transferts : flèche vers le haut, épaisseur ∝ r, étiquette = rendement (c3)
+    const wT=1.5+22*r;
+    this.arrT.forEach((ar,k)=>{
+      const op=c.smooth(0.08,0.4,vis[k+1]);
+      ar.set(this.gaps[k].a,this.gaps[k].b,wT,op*(0.8+0.2*Math.sin(t*3+k)));
+      c.set(this.labT[k],{opacity:op});
+      this.labT[k].textContent=fPc(r);
+    });
+    // pertes en chaleur
+    this.arrH.forEach((ar,k)=>{
+      ar.set(this.hpos[k].a,this.hpos[k].b,4.5,c.smooth(0.45,0.95,vis[k])*(0.7+0.3*Math.sin(t*2.5+k*1.1)));
+    });
+    c.set(this.labCh,{opacity:c.smooth(0.45,0.95,vis[1])});
+    // panneau : valeurs en direct
+    this.rows.forEach((row,i)=>{
+      c.set(row.g,{opacity:c.smooth(0.25,0.9,vis[i])});
+      row.val.textContent=fU(E[i]);
+    });
+    c.set(this.perteG,{opacity:c.smooth(0.6,1,vis[1])});
+    this.perteVal.textContent=fPc(1-r);      // part non transmise, partie en pertes
+    // curseur de rendement
+    const hx=700+(r-0.01)/0.19*240;
+    c.set(this.prog,{x2:hx});
+    c.set(this.handle,{cx:hx});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    c.set(this.sliderG,{opacity:s.handles});
+    this.rVal.textContent=fPc(r);
+    // formule : pourcentage en direct
+    const fr=document.getElementById('vm-r');
+    if(fr) fr.textContent=fN(100*r,0);
+  },
+});
+</script></body></html>

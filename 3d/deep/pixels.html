@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Pixels and raster images</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 1" data-level-fr="Niveau 1">
+<article class="deep">
+
+<h1 lang="en">Pixels and raster images</h1>
+<h1 lang="fr">Pixels et images matricielles</h1>
+<p class="lede" lang="en">Everything a screen shows ends up as a grid of tiny coloured squares; the whole art of digital images is filling each square well.</p>
+<p class="lede" lang="fr">Tout ce qu'un écran affiche finit en une grille de petits carrés colorés ; tout l'art des images numériques est de bien remplir chaque carré.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A screen can only light up its own grid of cells: whatever you show — a photo, a drawing, a 3D scene — must end up as one colour per cell. A picture stored that way, row by row, is a <b>raster image</b> (or bitmap). A <b>vector image</b> does the opposite: it stores drawing instructions — "a circle here, a line there" — and can be redrawn perfectly at any size. The animation shows this switch: the smooth vector house becomes a grid of coloured squares.</p>
+<p>Each cell, the <b>pixel</b>, holds three numbers, the intensities of its red, green and blue emitters: <code>(R, G, B)</code>. Each is stored in one <b>byte</b> (8 bits), so it runs from 0 to 255 — 256 levels per channel, and 2<sup>24</sup> = 16,777,216 colours in all, the <b>24-bit "true colour"</b>. The image is just W × H pixels; its memory size follows:</p>
+</div>
+<div lang="fr">
+<p>Un écran ne peut allumer que sa propre grille de cellules : photo, dessin ou scène 3D, il faut une couleur par cellule. Une image enregistrée ainsi, ligne par ligne, s'appelle une <b>image matricielle</b> (bitmap). Une <b>image vectorielle</b> fait l'inverse : elle enregistre des instructions — « un cercle ici, un trait là » — et se redessine parfaitement à toute taille. L'animation montre ce passage : la maison lisse devient une grille de carrés colorés.</p>
+<p>Chaque cellule, le <b>pixel</b>, contient trois nombres, les intensités de ses émetteurs rouge, vert et bleu : <code>(R, G, B)</code>. Chacun tient dans un <b>octet</b> (8 bits) et va de 0 à 255 — 256 niveaux par canal, soit 2<sup>24</sup> = 16 777 216 couleurs, le <b>« vrai couleur » 24 bits</b>. L'image n'est que W × H pixels ; sa taille en mémoire suit :</p>
+</div>
+<div class="formula">
+<span lang="en">one pixel</span><span lang="fr">un pixel</span> = (<span class="c1">R</span>, <span class="good">G</span>, <span class="c4">B</span>), <span lang="en">each 0–255 = 1 byte</span><span lang="fr">chacun de 0 à 255 = 1 octet</span><br>
+<span lang="en">image size</span><span lang="fr">taille de l'image</span> = W × H × <span class="c3">3</span> = <span class="frac"><span>W · H · 24 bits</span><span>8</span></span> <span lang="en">bytes</span><span lang="fr">octets</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="rasterizing a slanted edge into a pixel grid">
+  <rect x="41.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="81.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="121.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="161.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="201.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="241.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="281.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="321.5" y="51.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="41.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="81.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="121.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="161.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="201.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="241.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="281.5" y="81.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="321.5" y="81.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="41.5" y="111.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="81.5" y="111.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="121.5" y="111.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="161.5" y="111.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="201.5" y="111.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="241.5" y="111.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="281.5" y="111.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="321.5" y="111.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="41.5" y="141.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="81.5" y="141.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="121.5" y="141.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="161.5" y="141.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="201.5" y="141.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="241.5" y="141.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="281.5" y="141.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="321.5" y="141.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="41.5" y="171.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="81.5" y="171.5" width="37" height="27" rx="2" fill="#7cc4ff" fill-opacity="0.75"/>
+  <rect x="121.5" y="171.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="161.5" y="171.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="201.5" y="171.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="241.5" y="171.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="281.5" y="171.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="321.5" y="171.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="41.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="81.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="121.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="161.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="201.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="241.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="281.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="321.5" y="201.5" width="37" height="27" rx="2" fill="#ff7a59" fill-opacity="0.9"/>
+  <rect x="40" y="50" width="320" height="180" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="40" y1="210" x2="360" y2="80" stroke="#e8ecf6" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="96" y="180" font-size="13" style="fill:#8a95b3" lang="en">ideal edge</text>
+  <text x="96" y="180" font-size="13" style="fill:#8a95b3" lang="fr">bord idéal</text>
+  <text x="40" y="36" font-size="15" style="fill:#8a95b3" lang="en">the smooth vector picture</text>
+  <text x="40" y="36" font-size="15" style="fill:#8a95b3" lang="fr">l'image vectorielle lisse</text>
+  <text x="40" y="244" font-size="15" style="fill:#8a95b3" lang="en">the raster image (8 × 6 grid)</text>
+  <text x="40" y="244" font-size="15" style="fill:#8a95b3" lang="fr">l'image matricielle (grille 8 × 6)</text>
+  <line x1="372" y1="126" x2="404" y2="126" stroke="#9b8cff" stroke-width="2.5"/>
+  <polygon points="404,126 393,120 393,132" fill="#9b8cff"/>
+  <text x="388" y="110" font-size="15" text-anchor="middle" style="fill:#9b8cff" font-weight="700">×3</text>
+  <rect x="424" y="56" width="140" height="140" rx="6" fill="#ff7a59" fill-opacity="0.9" stroke="#9b8cff" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <circle cx="494" cy="126" r="5.5" fill="#9b8cff"/>
+  <text x="494" y="214" font-size="15" text-anchor="middle" lang="en">one pixel seen ×3</text>
+  <text x="494" y="214" font-size="15" text-anchor="middle" lang="fr">un pixel vu ×3</text>
+  <text x="494" y="246" font-size="14" text-anchor="middle" style="fill:#8a95b3" lang="en">colour read at the centre</text>
+  <text x="494" y="246" font-size="14" text-anchor="middle" style="fill:#8a95b3" lang="fr">couleur lue au centre</text>
+</svg>
+<figcaption lang="en">Rasterizing a slanted edge: each cell takes the colour at its centre, turning the smooth line into a staircase of pixels.</figcaption>
+<figcaption lang="fr">Rasteriser un bord penché : chaque cellule prend la couleur en son centre, et la ligne lisse devient un escalier de pixels.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Choose the grid W × H. The animation cuts its 560 × 420 frame into grids from 8 × 6 to 64 × 48 — both are 4:3, so cells stay square.</li>
+<li>For each cell (i, j), compute its centre: x = (i + ½) × 560/W, y = (j + ½) × 420/H.</li>
+<li>Ask the vector scene which shape covers that point — <span class="c1">roof or wall</span>, <span class="c3">sun</span>, <span class="c2">ground</span>, <span class="c4">sky</span> — and take its colour: this lookup is the <b>sample</b>.</li>
+<li>Store that (R, G, B) in the cell, row by row; the vector picture can then fade away — only the grid remains.</li>
+<li>Zoom in: each cell becomes a big square and slanted edges turn into staircases — the magnified raster image.</li>
+</ol>
+<p><b>Worked example.</b> At 32 × 24, the 560 × 420 frame is cut into cells of 560/32 = 17.5 px: 768 pixels, so 768 × 3 = 2304 bytes. At 64 × 48, cells shrink to 560/64 = 8.75 px: 3072 pixels, 9216 bytes — twice the resolution each way, four times the memory. The <span class="acc">highlighted pixel</span> (12, 10) lies on the roof, the wall colour dimmed to 72%: (255, 122, 89) × 0.72 ≈ (184, 88, 64), as in the panel.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On choisit la grille W × H. L'animation découpe son cadre de 560 × 420 en grilles de 8 × 6 à 64 × 48 — toutes en 4:3, donc des cellules carrées.</li>
+<li>Pour chaque cellule (i, j), on calcule son centre : x = (i + ½) × 560/W, y = (j + ½) × 420/H.</li>
+<li>On demande à la scène quelle forme couvre ce point — <span class="c1">toit ou mur</span>, <span class="c3">soleil</span>, <span class="c2">sol</span>, <span class="c4">ciel</span> — et on prend sa couleur : c'est l'<b>échantillon</b>.</li>
+<li>On range ce (R, G, B) dans la cellule, ligne par ligne ; l'image vectorielle peut alors s'effacer — il ne reste que la grille.</li>
+<li>En zoomant, chaque cellule devient un grand carré : les bords penchés font des escaliers.</li>
+</ol>
+<p><b>Exemple chiffré.</b> En 32 × 24, le cadre de 560 × 420 est découpé en cellules de 560/32 = 17,5 px : 768 pixels, donc 768 × 3 = 2 304 octets. En 64 × 48, les cellules passent à 8,75 px : 3 072 pixels, 9 216 octets — résolution doublée dans chaque sens, mémoire quadruplée. Le <span class="acc">pixel surligné</span> (12, 10) tombe sur le toit, le mur assombri à 72 % : (255, 122, 89) × 0,72 ≈ (184, 88, 64), comme dans le panneau.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Staircase edges.</b> A slanted edge is approximated by whole cells only, so it looks like a staircase (the <b>jaggies</b>). More pixels shrink the steps; antialiasing (below) smooths them with intermediate shades.</p>
+<p class="note pitfall"><b>Thin objects can vanish.</b> Sampling only the centre means a stripe thinner than a cell, between two centres, is never seen.</p>
+<p class="note pitfall"><b>0 to 255, not 1 to 256.</b> Eight bits count from 0, so the maximum is 2<sup>8</sup> − 1 = 255 — "one byte = 256 values" counts from 0.</p>
+<p class="note pitfall"><b>Memory grows with area.</b> Doubling W and H multiplies the bytes by 4, not 2: an uncompressed 4K image (3840 × 2160) is 8,294,400 pixels ≈ 24.9 MB. Hence JPEG compression and streaming video.</p>
+<p class="note good"><b>Match the screen, not more.</b> Cells smaller than the screen's own pixels are invisible: the 64 × 48 grid (8.75 px cells) looks smooth, the 8 × 6 grid (70 px cells) looks blocky.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Bords en escalier.</b> Un bord penché n'est approché que par des cellules entières : d'où l'escalier (les <b>crénelures</b>, « jaggies »). Plus de pixels réduit les marches ; l'antanticrénelage les adoucit.</p>
+<p class="note pitfall"><b>Les objets fins peuvent disparaître.</b> Lire seulement le centre, c'est manquer une bande plus mince qu'une cellule entre deux centres.</p>
+<p class="note pitfall"><b>De 0 à 255, pas de 1 à 256.</b> Huit bits comptent à partir de 0 : le maximum est 2<sup>8</sup> − 1 = 255 (« un octet = 256 valeurs » compte à partir de 0).</p>
+<p class="note pitfall"><b>La mémoire croît avec la surface.</b> Doubler W et H multiplie les octets par 4, pas 2 : une image 4K non compressée fait 8 294 400 pixels, soit 24,9 Mo — d'où JPEG et la vidéo en flux.</p>
+<p class="note good"><b>Aligne-toi sur l'écran, pas plus.</b> Des cellules plus petites que les pixels de l'écran sont invisibles : la grille 64 × 48 (8,75 px) paraît lisse, celle de 8 × 6 (70 px) découpée.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The word <b>raster</b> comes from the Latin <i>rastrum</i>, a rake: the picture is drawn line by line, like the teeth of a rake. Television already worked this way, the cathode-ray tube painting the screen line by line, 25 or 30 times per second. When computers gained screens in the 1960s–70s, storing a full grid became affordable; the Xerox Alto (1973) made the bitmap display mainstream. 24-bit "true colour" became standard on personal computers in the 1990s, and file formats followed — GIF in 1987, JPEG in 1992, PNG in 1996. Today a phone screen is a raster of a few million pixels, refreshed 60 to 120 times per second.</p>
+</div>
+<div lang="fr">
+<p>Le mot <b>raster</b> vient du latin <i>rastrum</i>, un râteau : l'image est dessinée ligne par ligne, comme les dents d'un râteau. La télévision fonctionnait déjà ainsi, le tube cathodique peignant l'écran 25 ou 30 fois par seconde. Quand les ordinateurs ont eu des écrans, dans les années 1960–1970, enregistrer une grille complète est devenu abordable ; le Xerox Alto (1973) a popularisé l'écran bitmap. Le « vrai couleur » 24 bits est devenu standard sur les PC dans les années 1990, suivi des formats GIF (1987), JPEG (1992) et PNG (1996). Aujourd'hui, l'écran d'un téléphone est une matrice de millions de pixels rafraîchie 60 à 120 fois par seconde.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="rgb.html"><span lang="en">Additive RGB colour</span><span lang="fr">La couleur RVB additive</span></a></li>
+  <li><a href="bresenham.html"><span lang="en">Line drawing (Bresenham)</span><span lang="fr">Tracé de lignes (Bresenham)</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Rasterisation des triangles</span></a></li>
+  <li><a href="antialiasing.html"><span lang="en">Anti-aliasing</span><span lang="fr">Anticrénelage</span></a></li>
+  <li><a href="mipmapping.html"><span lang="en">Mipmapping</span><span lang="fr">Mipmapping</span></a></li>
+  <li><a href="../../maths/pages/grands-nombres.html"><span lang="en">Big numbers (maths)</span><span lang="fr">Grands nombres (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/pixels.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

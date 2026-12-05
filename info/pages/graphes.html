@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les graphes</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Six villes, sept routes : l'onde du plus court chemin (parcours en largeur).
+   Tout dépend de w (rayon de l'onde en routes, 0→3), de la source (indice 0–5,
+   cliquable à la dernière étape) et de kbg (figure de Königsberg). */
+const LET=['A','B','C','D','E','F'];
+const P=[{x:140,y:120},{x:400,y:95},{x:560,y:190},{x:120,y:340},{x:360,y:270},{x:230,y:440}];
+const EDGES=[[0,1],[1,2],[0,3],[1,4],[2,4],[3,4],[4,5]];
+const ADJ=[[1,3],[0,2,4],[1,4],[0,4],[1,2,3,5],[4]];
+const DISTS=LET.map((_,src)=>{ const d=LET.map(()=>Infinity); d[src]=0; const q=[src];
+  while(q.length){ const u=q.shift(); for(const v of ADJ[u]) if(d[v]===Infinity){ d[v]=d[u]+1; q.push(v); } }
+  return d; });
+const LAB=[{x:86,y:126},{x:400,y:55},{x:610,y:196},{x:120,y:398},{x:415,y:302},{x:182,y:472}];
+const RY=[146,186,226,266,306,346];
+const KW=1/1.3;                       // vitesse de l'onde : 1 route par 1,3 s
+let src=0, clickT=0, tNow=0, live=false;
+
+VM.run({
+  title:'Les graphes', level:'Niveau 4',
+  base:{net:0, s0:0, wave:0, tbl:0, formula:0, kbg:0, handles:0},
+  hint:'✋ clique une ville : elle devient la source',
+  formula:'<span id="fwrap" style="display:flex;gap:18px;align-items:baseline"><span>d(voisine) = d(ville) + 1</span><span id="f2"></span></span>',
+  steps:[
+    {caption:'Six villes, sept routes.', state:{net:1}, dur:3600},
+    {caption:'La source A émet une onde.', state:{s0:1, tbl:1}, dur:4200},
+    {caption:'Les voisines directes : distance 1.', state:{wave:1, formula:1}, tween:2000, dur:5200},
+    {caption:'Puis leurs voisines : distance 2.', state:{wave:2}, tween:2200, dur:5200},
+    {caption:'Nœuds + liens : cartes, réseaux, Internet.', tag:'règle', state:{wave:3}, tween:2200, dur:5600},
+    {caption:'Königsberg, 1736 : Euler fonde la théorie.', tag:'exemple', state:{kbg:1}, tween:1500, dur:6000},
+    {caption:'À toi : clique une ville.', state:{kbg:0, handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const C=c.col;
+    const t=(parent,txt,x,y,size,w,fill,anchor)=>{ const e=c.el(parent,'text',{x,y,'font-size':size,'font-weight':w,fill,'text-anchor':anchor||'start'}); e.textContent=txt; return e; };
+    // ---- réseau des villes (gauche) ----
+    const N=c.layer('net'); this.net=N;
+    this.roads=EDGES.map(([a,b])=>c.el(N,'line',{x1:P[a].x,y1:P[a].y,x2:P[b].x,y2:P[b].y,stroke:C.line,'stroke-width':5,'stroke-linecap':'round'}));
+    this.flux=EDGES.map(()=>c.el(N,'line',{stroke:C.c1,'stroke-width':8,'stroke-linecap':'round',opacity:0}));
+    this.pulse=LET.map(()=>c.el(N,'circle',{fill:'none',stroke:C.c1,'stroke-width':5,opacity:0}));
+    this.node=LET.map((L,i)=>{
+      const g=c.el(N,'g',{});
+      const circ=c.el(g,'circle',{cx:P[i].x,cy:P[i].y,r:26,fill:C.c2,stroke:C.line,'stroke-width':3});
+      const over=c.el(g,'circle',{cx:P[i].x,cy:P[i].y,r:26,fill:C.c4,opacity:0});
+      const ring=c.el(g,'circle',{cx:P[i].x,cy:P[i].y,r:26,fill:'none',stroke:C.c1,'stroke-width':4,opacity:0});
+      const tx=c.el(g,'text',{x:P[i].x,y:P[i].y+8,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C.bg});
+      tx.textContent=L;
+      return {circ,over,ring,tx};
+    });
+    this.dlab=LAB.map(()=>c.el(N,'text',{'font-size':19,'font-weight':700,'text-anchor':'middle',fill:C.c3,opacity:0}));
+    this.hits=LET.map((L,i)=>{
+      const h=c.el(N,'circle',{cx:P[i].x,cy:P[i].y,r:34,fill:'transparent',opacity:0});
+      const pick=(p,fresh)=>{ if(c.state.handles<.5||c.dist(p,P[i])>=48) return; if(fresh||src!==i){ src=i; clickT=tNow; } };
+      c.drag(h,p=>pick(p,false),p=>pick(p,true));
+      return h;
+    });
+    // ---- panneau droit : table des distances + légende ----
+    const R=c.layer('side');
+    c.el(R,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:C.panel,stroke:C.line,'stroke-width':2});
+    t(R,'Distance à la source',820,76,17,700,C.ink,'middle');
+    t(R,'en nombre de routes',820,100,16,400,C.muted,'middle');
+    c.el(R,'line',{x1:700,y1:114,x2:940,y2:114,stroke:C.line,'stroke-width':1.5});
+    this.rows=LET.map((L,i)=>{
+      const g=c.el(R,'g',{opacity:0});
+      const bg=c.el(g,'rect',{x:694,y:RY[i]-25,width:252,height:36,rx:8,fill:C.c4,opacity:0});
+      const lt=c.el(g,'text',{x:712,y:RY[i],'font-size':20,'font-weight':700,fill:C.ink}); lt.textContent=L;
+      const vl=c.el(g,'text',{x:928,y:RY[i],'font-size':18,'font-weight':600,'text-anchor':'end',fill:C.c3});
+      return {g,bg,lt,vl};
+    });
+    c.el(R,'line',{x1:700,y1:372,x2:940,y2:372,stroke:C.line,'stroke-width':1.5});
+    t(R,'Légende',820,398,16,700,C.muted,'middle');
+    c.el(R,'circle',{cx:708,cy:425,r:9,fill:C.c4});
+    t(R,'source',726,430,16,400,C.ink);
+    c.el(R,'circle',{cx:846,cy:425,r:9,fill:C.c2,stroke:C.line,'stroke-width':2});
+    t(R,'ville',864,430,16,400,C.ink);
+    c.el(R,'line',{x1:698,y1:461,x2:720,y2:461,stroke:C.c1,'stroke-width':5,'stroke-linecap':'round'});
+    t(R,'onde',730,466,16,400,C.ink);
+    t(R,'2',848,466,18,700,C.c3,'middle');
+    t(R,'distance',866,466,16,400,C.ink);
+    // ---- Königsberg : 4 régions nommées, rivière continue, 7 ponts en arcs (Euler, 1736) ----
+    const K=c.layer('koenigs');
+    c.el(K,'rect',{x:40,y:220,width:600,height:130,fill:C.c4,opacity:.3});   // la rivière
+    const land=(x,y,w,h,rx)=>c.el(K,'rect',{x,y,width:w,height:h,rx,fill:C.panel,stroke:C.line,'stroke-width':2});
+    land(40,40,600,180,12);            // rive nord
+    land(40,350,600,150,12);           // rive sud
+    land(235,262,150,46,10);           // île
+    land(465,262,130,46,10);           // rive est
+    const br=d=>c.el(K,'path',{d,fill:'none',stroke:C.line,'stroke-width':7,'stroke-linecap':'round'});
+    br('M 268 220 Q 254 241 266 262');   // nord – île (1)
+    br('M 330 220 Q 344 241 332 262');   // nord – île (2)
+    br('M 268 350 Q 254 329 266 308');   // sud – île (1)
+    br('M 330 350 Q 344 329 332 308');   // sud – île (2)
+    br('M 385 270 Q 425 252 465 270');   // île – est
+    br('M 520 220 Q 506 241 518 262');   // nord – est
+    br('M 520 350 Q 506 329 518 308');   // sud – est
+    t(K,'rive nord',400,130,20,700,C.ink,'middle');
+    t(K,'île',310,292,18,700,C.ink,'middle');
+    t(K,'est',530,292,18,700,C.ink,'middle');
+    t(K,'rive sud',400,432,20,700,C.ink,'middle');
+    t(K,'rivière',125,294,16,400,C.ink,'middle');
+    t(K,'4 degrés impairs :',540,78,17,700,C.acc,'middle');
+    t(K,'parcours impossible',540,104,17,700,C.acc,'middle');
+    // graphe équivalent : 4 nœuds, 7 arêtes, degrés 5, 3, 3, 3
+    const G=c.layer('kgraph'); this.kg=G;
+    c.el(G,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:C.panel,stroke:C.line,'stroke-width':2});
+    t(G,'Graphe équivalent',820,76,17,700,C.ink,'middle');
+    t(G,'4 régions, 7 ponts',820,100,16,400,C.muted,'middle');
+    c.el(G,'line',{x1:700,y1:114,x2:940,y2:114,stroke:C.line,'stroke-width':1.5});
+    ['M 778 178 Q 750 230 778 282','M 802 178 Q 830 230 802 282',
+     'M 778 402 Q 750 350 778 298','M 802 402 Q 830 350 802 298',
+     'M 810 290 L 888 290','M 802 180 Q 872 200 895 276','M 802 400 Q 872 380 895 304']
+      .forEach(d=>c.el(G,'path',{d,fill:'none',stroke:C.line,'stroke-width':5,'stroke-linecap':'round'}));
+    [[790,170,'nord',740,175,752,175,'3'],
+     [790,290,'île',740,295,752,295,'5'],
+     [790,410,'sud',740,415,752,415,'3']].forEach(([x,y,nm,nx,ny,dx,dy,dg])=>{
+      c.el(G,'circle',{cx:x,cy:y,r:20,fill:C.c2,stroke:C.line,'stroke-width':3});
+      t(G,nm,nx,ny,17,700,C.ink,'end');
+      t(G,dg,dx,dy,19,700,C.acc,'start');
+    });
+    c.el(G,'circle',{cx:905,cy:290,r:20,fill:C.c2,stroke:C.line,'stroke-width':3});
+    t(G,'est',905,340,17,700,C.ink,'middle');
+    t(G,'3',905,364,19,700,C.acc,'middle');
+    t(G,'le chiffre = degré (nombre de ponts)',820,465,15,400,C.muted,'middle');
+  },
+  render(c,s,t){
+    const C=c.col;
+    tNow=t;
+    if(s.handles>.5&&!live){ live=true; src=0; clickT=t-3.5/KW; }   // onde déjà terminée depuis A
+    if(s.handles<=.5) live=false;
+    const sel=s.handles>.5?src:0;
+    const d=DISTS[sel];
+    const hb=c.smooth(.2,.8,s.handles);
+    const wI=c.clamp((t-clickT)*KW,0,3);
+    const w=s.wave*(1-hb)+wI*hb;
+    const s0=s.s0;
+    c.set(this.net,{opacity:s.net*(1-s.kbg)});
+    // routes traversées par l'onde (jamais la ligne droite : on suit les routes)
+    EDGES.forEach(([a,b],k)=>{
+      let o=a; if(d[b]<d[a]||(d[a]===d[b]&&b<a)) o=b;
+      const q=o===a?b:a;
+      const p=c.clamp(w-d[o],0,1);
+      const pt=c.lerp(P[o],P[q],p);
+      c.set(this.flux[k],{x1:P[o].x,y1:P[o].y,x2:pt.x,y2:pt.y,opacity:Math.min(1,p*8)*s0});
+    });
+    // villes : atteintes une seule fois, au moment où l'onde arrive
+    LET.forEach((L,i)=>{
+      const di=d[i], isS=i===sel;
+      const reach=c.smooth(di-0.15,di,w)*s0;
+      const n=this.node[i];
+      c.set(n.circ,{opacity:.45+.55*Math.max(reach,isS?s0:0)});
+      c.set(n.over,{opacity:isS?s0:0});
+      c.set(n.ring,{opacity:isS?0:reach*.9});
+      const u=c.clamp(w-di,0,1), vis=c.smooth(di,di+.05,w);
+      c.set(this.pulse[i],{cx:P[i].x,cy:P[i].y,r:26+30*u,opacity:(1-u)*.9*vis*s0});
+      const dl=this.dlab[i];
+      dl.textContent='d = '+di;
+      c.set(dl,{x:LAB[i].x,y:LAB[i].y,opacity:(isS?s0:c.smooth(di-0.15,di,w)*s0)});
+    });
+    this.hits.forEach(h=>{ h.setAttribute('opacity',s.handles>.5?1:0); h.style.cursor=s.handles>.5?'pointer':'default'; });
+    // table des distances (recalculée en direct)
+    this.rows.forEach((r,i)=>{
+      const di=d[i], isS=i===sel;
+      c.set(r.g,{opacity:(isS?s0:c.smooth(di-0.15,di,w)*s0)*s.tbl});
+      r.vl.textContent=di+(di>1?' routes':' route');
+      c.set(r.lt,{fill:isS?C.c4:C.ink});
+      c.set(r.bg,{opacity:isS?.15:0});
+    });
+    // Königsberg : la carte et le graphe équivalent remplacent réseau et table
+    c.set(c.layer('koenigs'),{opacity:s.kbg});
+    c.set(this.kg,{opacity:s.kbg});
+    c.set(c.layer('side'),{opacity:1-s.kbg});
+    // formule : littéral + compteur en direct
+    let n=0; LET.forEach((_,i)=>{ if(i===sel? s0>.5 : c.smooth(d[i]-.15,d[i],w)>.5) n++; });
+    document.getElementById('f2').textContent='villes atteintes : '+n+' sur 6';
+    document.getElementById('fwrap').style.opacity=s.formula*(1-s.kbg);
+  },
+});
+</script></body></html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les plongements (embeddings) · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Les plongements (embeddings)</b></nav><span class="lt-acts"><a href="../pages/embeddings.html">▶ Animation</a><span class="lvl">Niveau 7</span></span></div></header>
+<article class="deep">
+
+<h1>Les plongements (embeddings)</h1>
+<p class="lede">Comment un modèle informatique peut-il rapprocher « roi » de « reine », ou deviner que « Rome » va avec « Italie » ? Il ne le « comprend » pas : il remplace chaque mot par une liste de nombres, et travaille sur les distances entre ces listes. Cette page creuse ce mécanisme, appelé plongement (ou <i>embedding</i> en anglais).</p>
+
+<h2>L'idée</h2>
+<p>Un <b>plongement</b> associe à chaque mot une liste fixe de nombres, par exemple 300 nombres. Cette liste joue le rôle de coordonnées : le mot devient un point dans un espace à 300 dimensions (un dessin ne peut en montrer que deux, mais le principe est le même). Ce point s'appelle un <b>vecteur</b> : une liste de nombres qu'on peut additionner, soustraire, comparer.</p>
+<p>La règle d'or vient d'une idée de linguistique : un mot se caractérise par les mots qui l'entourent. Pendant l'entraînement, on lit des milliards de phrases ; on rapproche les coordonnées des mots qui s'emploient dans les mêmes contextes. Résultat : « roi » et « reine » finissent voisins, et les relations entre mots deviennent des directions, c'est-à-dire des déplacements d'un point à l'autre.</p>
+<div class="formula">flèche de A vers B = vecteur = B − A (coordonnée par coordonnée)<br>
+femme ≈ homme + (reine − roi)</div>
+<p>Le signe « ≈ » dit que le résultat tombe <b>près</b> de femme, rarement dessus exactement : on mesure l'erreur, c'est-à-dire la distance entre le point calculé et le point réel.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Plan avec les points roi, reine, homme et femme ; le déplacement de roi à reine est transposé sur homme et tombe près de femme">
+  <line x1="45" y1="270" x2="45" y2="45" stroke="#3a4566" stroke-width="2"/>
+  <line x1="45" y1="270" x2="615" y2="270" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="45,38 40,48 50,48" fill="#3a4566"/>
+  <polygon points="622,270 612,265 612,275" fill="#3a4566"/>
+  <circle cx="95" cy="120" r="4" fill="#3a4566"/>
+  <circle cx="140" cy="95" r="4" fill="#3a4566"/>
+  <text x="100" y="112" font-size="12" fill="#8a95b3">chat</text>
+  <text x="148" y="92" font-size="12" fill="#8a95b3">chien</text>
+  <line x1="196" y1="209" x2="310" y2="126" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="321,119 314,131 307,122" fill="#ff7a59"/>
+  <text x="150" y="170" text-anchor="middle" font-size="13" fill="#ff7a59">vecteur roi → reine</text>
+  <line x1="406" y1="229" x2="521" y2="147" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="532,139 525,151 518,143" fill="#ff7a59"/>
+  <text x="585" y="200" text-anchor="end" font-size="13" fill="#ff7a59">même déplacement</text>
+  <circle cx="190" cy="215" r="7" fill="#4fd1c5"/>
+  <circle cx="400" cy="235" r="7" fill="#4fd1c5"/>
+  <circle cx="320" cy="120" r="7" fill="#ffd166"/>
+  <circle cx="545" cy="205" r="7" fill="#ffd166"/>
+  <circle cx="530" cy="140" r="8" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <line x1="530" y1="140" x2="545" y2="205" stroke="#9b8cff" stroke-width="2.5" stroke-dasharray="5 5"/>
+  <text x="575" y="165" font-size="13" fill="#9b8cff">erreur</text>
+  <text x="190" y="242" text-anchor="middle" font-size="15" fill="#4fd1c5">roi</text>
+  <text x="320" y="102" text-anchor="middle" font-size="15" fill="#ffd166">reine</text>
+  <text x="400" y="260" text-anchor="middle" font-size="15" fill="#4fd1c5">homme</text>
+  <text x="530" y="122" text-anchor="middle" font-size="14" fill="#ff7a59">femme prédite</text>
+  <text x="552" y="228" text-anchor="middle" font-size="15" fill="#ffd166">femme réelle</text>
+  <text x="340" y="293" text-anchor="middle" font-size="12" fill="#8a95b3">vue aplatie d'un espace à beaucoup plus de dimensions</text>
+</svg>
+<figcaption>Le déplacement de roi vers reine (orange) est transposé sur homme : il tombe près de femme. La distance entre le point prédit et le point réel (violet, en pointillés) mesure l'erreur.</figcaption>
+</figure>
+<ol>
+  <li>Au départ, chaque mot reçoit des coordonnées choisies au hasard : les mots sont éparpillés sans logique.</li>
+  <li>L'entraînement lit des milliards de phrases. À chaque lecture, on ajuste un peu les coordonnées pour que les mots qui s'emploient dans des contextes voisins (roi et reine, homme et femme) deviennent voisins.</li>
+  <li>On obtient une carte où les <b>distances</b> entre points mesurent la ressemblance d'emploi des mots, et où les relations deviennent des directions.</li>
+  <li>On mesure la flèche qui va de roi à reine, puis on la pose sur homme : elle tombe près de femme. En coordonnées, cela s'écrit femme ≈ homme + (reine − roi).</li>
+  <li>Même principe pour Paris → France : transposé sur Rome, ce déplacement tombe près de Italie. Le calcul est une simple addition de coordonnées.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Dans une version à deux dimensions pour l'exemple : homme (1 ; 1), roi (4 ; 2), reine (6 ; 5). Le déplacement vaut reine − roi = (6 − 4 ; 5 − 2) = (2 ; 3), et sa longueur vaut √(2<sup>2</sup> + 3<sup>2</sup>) = √13 ≈ 3,6. On le transpose sur homme : (1 + 2 ; 1 + 3) = (3 ; 4). Or le point réel de femme est (3 ; 3). L'erreur vaut la distance entre (3 ; 4) et (3 ; 3) : √((3 − 3)<sup>2</sup> + (4 − 3)<sup>2</sup>) = √1 = 1. La prédiction tombe à 1 unité du point réel.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le modèle comprend que roi et reine se ressemblent. »</b> Non. Il n'y a ici que des distances entre des listes de nombres, et des additions. Si roi et reine deviennent voisins, c'est uniquement parce que leurs contextes d'emploi se ressemblent : les mêmes mots (couronne, trône, royaume…) apparaissent autour des deux. Aucun sens humain n'intervient dans le calcul.</div>
+<div class="note pitfall"><b>« L'espace des mots est un plan comme sur le dessin. »</b> Non. Le dessin est une vue aplatie d'un espace à beaucoup plus de dimensions : en pratique, de 50 à plusieurs centaines de coordonnées par mot. Deux mots peuvent donc être voisins selon une direction et éloignés selon une autre, ce qu'un dessin en deux dimensions ne peut pas montrer.</div>
+<div class="note"><b>La règle ne marche pas toujours.</b> La formule femme ≈ homme + (reine − roi) est une régularité statistique, pas une loi exacte. Sur d'autres couples, comme oncle/tante ou acteur/actrice, le point calculé tombe parfois loin du point réel : c'est pour cela que l'animation affiche une distance d'erreur, qui peut être grande.</div>
+<div class="note"><b>L'espace hérite des biais des textes.</b> L'entraînement lit des textes écrits par des humains, avec leurs stéréotypes. Si les textes associent plus souvent certains métiers à un genre qu'à l'autre, les points correspondants s'éloignent ou se rapprochent en suivant. Ces biais sont mesurés dans les coordonnées, et les chercheurs doivent ensuite les corriger.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'idée de départ vient de la linguistique : en 1957, John Rupert Firth écrit qu'on connaît un mot par les mots qui l'accompagnent. En 2013, une équipe menée par Tomáš Mikolov chez Google publie l'outil word2vec, qui construit des plongements à grande échelle et rend populaire l'égalité roi − homme + femme ≈ reine. En 2016, une étude menée par Aylin Caliskan et ses collègues montre que ces espaces reproduisent aussi des stéréotypes présents dans les textes d'entraînement : les biais deviennent un objet de recherche à part entière.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="knn.html">Les k plus proches voisins</a></li>
+  <li><a href="descente-gradient.html">La descente de gradient</a></li>
+  <li><a href="tokens.html">Les tokens</a></li>
+  <li><a href="attention.html">L'attention</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/embeddings.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

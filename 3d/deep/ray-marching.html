@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Ray marching and signed distance fields</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 8" data-level-fr="Niveau 8">
+<article class="deep">
+
+<h1 lang="en">Ray marching and signed distance fields</h1>
+<h1 lang="fr">Ray marching et champs de distance signée</h1>
+<p class="lede" lang="en">Render formulas, not triangles: each ray advances in jumps equal to the distance to the nearest surface.</p>
+<p class="lede" lang="fr">Rendre des formules plutôt que des triangles : chaque rayon avance par sauts égaux à la distance à la plus proche surface.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>Most 3D scenes are meshes: thousands of triangles, each with its own intersection test. Ray marching inverts this: one formula gives, for any point <code>P</code>, the <b>signed distance to the nearest surface</b> — positive outside, negative inside. This <b>signed distance function (SDF)</b> stores the scene as one number per point.</p>
+<p>Why powerful? At <code>P</code>, no surface is closer than <code>SDF(P)</code>: a ray may jump forward by exactly that amount without crossing anything. Repeat until the value reaches zero and you have the hit — no triangles, no case-by-case algebra — and shapes combine with <code>min</code> or a smooth minimum. One short loop renders the animation's shapes.</p>
+<p>The update rule and the two building blocks:</p>
+</div>
+<div lang="fr">
+<p>La plupart des scènes 3D sont des maillages : des milliers de triangles, chacun avec son test d'intersection. Le ray marching inverse cela : une seule formule donne, pour tout point <code>P</code>, la <b>distance signée à la surface la plus proche</b> — positive dehors, négative dedans. Cette <b>fonction de distance signée (SDF)</b> stocke la scène en un nombre par point.</p>
+<p>Pourquoi ? En <code>P</code>, aucune surface n'est plus proche que <code>SDF(P)</code> : un rayon peut sauter en avant de cette quantité sans rien traverser. Répéter jusqu'à zéro trouve le touché, sans triangles ni algèbre au cas par cas ; les formes se combinent par <code>min</code> ou un minimum lisse.</p>
+<p>La règle de mise à jour et les deux briques :</p>
+</div>
+<div class="formula">
+<span class="c3"><i>t</i></span> ← <span class="c3"><i>t</i></span> + <span class="c2"><i>SDF</i></span>(eye + <span class="c3"><i>t·d</i></span>) &nbsp;·&nbsp; <span lang="en">hit when</span><span lang="fr">touché quand</span> <span class="c2"><i>SDF</i></span> &lt; <span class="good">ε</span><br>
+<span class="c2"><i>SDF</i></span>(P) = |P − <span class="c4">C</span>| − <span class="c4">r</span> <span lang="en">(circle)</span><span lang="fr">(cercle)</span> &nbsp;·&nbsp; <span class="acc"><i>smin</i></span>(a,b,k) = b + (a−b)·h − k·h·(1−h), h = <span class="frac"><span>1</span><span>2</span></span> + <span class="frac"><span>b − a</span><span>2k</span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="sphere tracing on a circle">
+  <defs><clipPath id="figclip"><rect x="4" y="4" width="632" height="252" rx="10"/></clipPath></defs>
+  <!-- surface: circle of centre C = (5, 0.5) and radius 1, at 80 px per unit -->
+  <circle cx="440" cy="170" r="80" fill="#7cc4ff" fill-opacity=".08" stroke="#7cc4ff" stroke-width="3"/>
+  <circle cx="440" cy="170" r="96" fill="none" stroke="#4fd1c5" stroke-width="1" stroke-dasharray="4 5" opacity=".55"/>
+  <!-- largest empty circle at the eye: radius = SDF = 4.02 units = 322 px -->
+  <g clip-path="url(#figclip)">
+    <circle cx="40" cy="210" r="322" fill="none" stroke="#ffd166" stroke-width="1.5" opacity=".75"/>
+  </g>
+  <!-- ray P(t) = eye + t·d with d = (1, 0): solid until the hit, dashed after -->
+  <line x1="40" y1="210" x2="371" y2="210" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="371" y1="210" x2="612" y2="210" stroke="#ffd166" stroke-width="2" stroke-dasharray="8 7" opacity=".35"/>
+  <polygon points="620,210 604,202.5 604,217.5" fill="#ffd166"/>
+  <!-- marching points: t = 4.02 (empty circle of radius 0.10), t = 4.12, hit at t = 4.13 -->
+  <circle cx="362" cy="210" r="7.7" fill="#ffd166" fill-opacity=".06" stroke="#ffd166" stroke-width="1.5"/>
+  <circle cx="362" cy="210" r="3" fill="#ffd166"/>
+  <circle cx="370" cy="210" r="2.5" fill="#ffd166"/>
+  <circle cx="40" cy="210" r="5.5" fill="#e8ecf6"/>
+  <circle cx="371" cy="210" r="5.5" fill="#7ee787" stroke="#0d1220" stroke-width="2"/>
+  <text x="40" y="242" font-size="14" lang="en">eye</text>
+  <text x="40" y="242" font-size="14" lang="fr">œil</text>
+  <text x="135" y="242" font-size="13" fill="#ffd166" text-anchor="middle" lang="en">jump 4.02</text>
+  <text x="135" y="242" font-size="13" fill="#ffd166" text-anchor="middle" lang="fr">saut 4,02</text>
+  <text x="285" y="242" font-size="13" fill="#7ee787" text-anchor="middle" lang="en">hit: SDF &lt; ε</text>
+  <text x="285" y="242" font-size="13" fill="#7ee787" text-anchor="middle" lang="fr">touché : SDF &lt; ε</text>
+  <text x="612" y="242" font-size="14" fill="#ffd166" text-anchor="end" lang="en">ray d</text>
+  <text x="612" y="242" font-size="14" fill="#ffd166" text-anchor="end" lang="fr">rayon d</text>
+  <text x="315" y="188" font-size="12.5" fill="#ffd166" text-anchor="middle" lang="en">SDF ≈ 0.10</text>
+  <text x="315" y="188" font-size="12.5" fill="#ffd166" text-anchor="middle" lang="fr">SDF ≈ 0,10</text>
+  <text x="318" y="150" font-size="12.5" fill="#4fd1c5" text-anchor="end" lang="en">ring: SDF = 0.2</text>
+  <text x="318" y="150" font-size="12.5" fill="#4fd1c5" text-anchor="end" lang="fr">anneau : SDF = 0,2</text>
+  <text x="150" y="22" font-size="13" fill="#ffd166" text-anchor="middle" lang="en">empty circle (radius = SDF)</text>
+  <text x="150" y="22" font-size="13" fill="#ffd166" text-anchor="middle" lang="fr">cercle vide (rayon = SDF)</text>
+  <text x="440" y="44" font-size="13" fill="#7cc4ff" text-anchor="middle" lang="en">circle: SDF = 0</text>
+  <text x="440" y="44" font-size="13" fill="#7cc4ff" text-anchor="middle" lang="fr">cercle : SDF = 0</text>
+</svg>
+<figcaption lang="en">Sphere tracing with the worked example's numbers: from the eye the ray jumps by the SDF value (4.02), then 0.10, then 0.01 — the empty circles shrink until SDF &lt; ε = 0.01 at the green hit.</figcaption>
+<figcaption lang="fr">Le sphere tracing avec les nombres de l'exemple : depuis l'œil le rayon saute de la valeur de la SDF (4,02), puis 0,10, puis 0,01 — les cercles vides rétrécissent jusqu'à SDF &lt; ε = 0,01 au touché vert.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li><b>Describe the scene as one SDF.</b> A circle of centre <code>C</code>, radius <code>r</code> gives <code>SDF(P) = |P − C| − r</code>; a <span class="c1">box</span> of centre <code>C</code>, half-sizes <code>b</code> sets <code>q = |P − C| − b</code> and returns <code>‖max(q, 0)‖ + min(max(q<sub>x</sub>, q<sub>y</sub>), 0)</code>, negative inside. Combine shapes with <code>min</code> (hard union) or <code>smin</code> (smooth union): the animation's contours are its level curves.</li>
+<li><b>Cast one ray per pixel:</b> <code>P(t) = eye + t·d</code>, with <code>d</code> a unit vector and <code>t</code> the distance travelled.</li>
+<li><b>Jump by the local distance:</b> <code>t ← t + SDF(P(t))</code>. The circle of radius <code>SDF(P)</code> around <code>P</code> is empty, so the jump cannot skip a surface — this is <b>sphere tracing</b>, and the animation's circles are these.</li>
+<li><b>Repeat until hit or miss.</b> Near a surface the SDF shrinks, so the steps shrink by themselves; stop when <code>SDF &lt; ε</code> (hit, green), or when the ray leaves the scene or has used its 40 steps.</li>
+<li><b>Shade the hit:</b> the surface normal is the gradient of the SDF (a few extra evaluations), then lighting such as Lambert's <code>n·L</code>.</li>
+</ol>
+<p><b>Worked example.</b> Eye at <code>(0, 0)</code>, ray along <code>d = (1, 0)</code>, one circle of radius 1 centred at <code>C = (5, 0.5)</code>, <code>ε = 0.01</code>, so <code>SDF(x, 0) = √((x−5)² + 0.25) − 1</code>. Start: <code>SDF(0, 0) = √25.25 − 1 ≈ 4.02</code>, jump to <code>t = 4.02</code>; there <code>SDF ≈ 0.10</code>, jump to <code>t = 4.12</code>; there <code>SDF ≈ 0.01</code>, jump to <code>t = 4.13</code>; there <code>SDF ≈ 0.0015 &lt; ε</code>: hit at <code>(4.13, 0)</code> in 3 jumps. The exact intersection solves <code>(x−5)² + 0.25 = 1</code>, i.e. <code>x = 5 − √0.75 ≈ 4.134</code> — within ε of the truth; and the jumps 4.02 → 0.10 → 0.01 shrink as in the animation's zoom.</p>
+</div>
+<div lang="fr">
+<ol>
+<li><b>Décrire la scène par une seule SDF.</b> Un cercle de centre <code>C</code> et de rayon <code>r</code> donne <code>SDF(P) = |P − C| − r</code> ; une <span class="c1">boîte</span> de centre <code>C</code> et de demi-tailles <code>b</code> pose <code>q = |P − C| − b</code> et renvoie <code>‖max(q, 0)‖ + min(max(q<sub>x</sub>, q<sub>y</sub>), 0)</code>, négatif dedans. On combine par <code>min</code> (union dure) ou <code>smin</code> (union lisse) : les contours de l'animation en sont les lignes de niveau.</li>
+<li><b>Lancer un rayon par pixel :</b> <code>P(t) = œil + t·d</code>, avec <code>d</code> vecteur unitaire et <code>t</code> la distance parcourue.</li>
+<li><b>Sauter de la distance locale :</b> <code>t ← t + SDF(P(t))</code>. Le cercle de rayon <code>SDF(P)</code> autour de <code>P</code> est vide : le saut ne peut franchir aucune surface — c'est le <b>sphere tracing</b>, et les cercles de l'animation sont ceux-là.</li>
+<li><b>Répéter jusqu'au touché ou au manqué.</b> Près d'une surface, la SDF diminue, donc les pas rétrécissent seuls ; on s'arrête à <code>SDF &lt; ε</code> (touché, vert), ou quand le rayon sort de la scène ou a brûlé ses 40 pas.</li>
+<li><b>Ombrager le touché :</b> la normale est le gradient de la SDF (quelques évaluations de plus), puis un éclairage de Lambert, <code>n·L</code>.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Œil en <code>(0 ; 0)</code>, rayon selon <code>d = (1 ; 0)</code>, un cercle de rayon 1 centré en <code>C = (5 ; 0,5)</code>, <code>ε = 0,01</code>, donc <code>SDF(x, 0) = √((x − 5)² + 0,25) − 1</code>. Au départ, <code>SDF(0, 0) = √25,25 − 1 ≈ 4,02</code>, saut à <code>t = 4,02</code> ; là <code>SDF ≈ 0,10</code>, saut à <code>t = 4,12</code> ; là <code>SDF ≈ 0,01</code>, saut à <code>t = 4,13</code> ; là <code>SDF ≈ 0,0015 &lt; ε</code> : touché en <code>(4,13 ; 0)</code> en 3 sauts. L'intersection exacte, <code>(x − 5)² + 0,25 = 1</code>, donne <code>x = 5 − √0,75 ≈ 4,134</code> — à moins de ε de la vérité ; les sauts 4,02 → 0,10 → 0,01 rétrécissent comme dans le zoom.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Never overestimate the distance.</b> The jump is safe only if <code>SDF(P) ≤ true distance</code>; a formula that returns more lets the ray leap through a surface. Distorting space (scale, bend, repeat) changes distances: for a uniform scale <code>s</code>, evaluate the primitive at <code>P/s</code> and multiply by <code>s</code>. <code>min</code> and <code>smin</code> never overestimate, so combinations stay safe.</p>
+<p class="note pitfall"><b>Grazing rays are slow.</b> Ray B barely skims the box: the SDF decreases very slowly along it, so many tiny steps are needed — hence the 40-step budget and the stop at <code>SDF &lt; ε</code>, which locates the hit only to within ε.</p>
+<p class="note pitfall"><b>ε is a trade-off.</b> Too large and the ray stops early — surfaces look eroded, thin walls vanish; too small and the step count explodes. A good ε is a small fraction of the scene (0.01 in a scene 6 units wide, as in the animation).</p>
+<p class="note good"><b>Blending stays safe.</b> Since <code>smin(a, b, k) ≤ min(a, b)</code>, the smooth union underestimates the distance and the march takes smaller steps in the neck (visible when k &gt; 0). The SDF gradient gives the normal, and a second short march toward the light gives soft shadows.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Ne jamais surestimer la distance.</b> Le saut n'est sûr que si <code>SDF(P) ≤ distance réelle</code> ; une formule qui renvoie plus laisse le rayon traverser une surface. Distordre l'espace change les distances : pour une échelle uniforme <code>s</code>, évaluer en <code>P/s</code> et multiplier par <code>s</code>. <code>min</code> et <code>smin</code> ne surestiment jamais : les combinaisons restent sûres.</p>
+<p class="note pitfall"><b>Les rayons rasants sont lents.</b> Le rayon B frôle à peine la boîte : la SDF y diminue très lentement, d'où de nombreux petits pas — d'où le budget de 40 pas et l'arrêt à <code>SDF &lt; ε</code> (touché localisé à ε près).</p>
+<p class="note pitfall"><b>ε est un compromis.</b> Trop grand, le rayon s'arrête tôt — les surfaces semblent érodées, les parois minces disparaissent ; trop petit, les pas explosent. Un bon ε est une petite fraction de la scène (0,01 pour 6 unités de large, comme dans l'animation).</p>
+<p class="note good"><b>Mélanger reste sûr.</b> Comme <code>smin(a, b, k) ≤ min(a, b)</code>, l'union lisse sous-estime la distance : la marche prend des pas plus petits dans le col (visible quand k &gt; 0). Le gradient de la SDF donne la normale, et une seconde marche vers la lumière donne des ombres douces.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Ray marching grew out of two communities. In the late 1980s, John C. Hart ray-traced 3D fractals by estimating the distance from each point to the surface — the same lower-bound idea. Around 2007–2009, on the Fractal Forums, Daniel White and others turned it into a full rendering method for those fractals. From 2008, Iñigo Quilez published articles on SDFs for real-time graphics; the 2013 launch of Shadertoy, which he co-created, made it a demoscene art form. Today the same loop runs in shaders for soft shadows.</p>
+</div>
+<div lang="fr">
+<p>Le ray marching est né de deux communautés. À la fin des années 1980, John C. Hart trace des fractales 3D en estimant la distance de chaque point à la surface — la même idée de borne inférieure. Vers 2007–2009, sur les forums Fractal Forums, Daniel White et d'autres en font un rendu complet. Dès 2008, Iñigo Quilez publie des articles sur les SDF en temps réel ; le lancement de Shadertoy en 2013, qu'il a co-créé, en fait un art de la démoscène. Aujourd'hui, la même boucle tourne dans les shaders.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-tracing.html"><span lang="en">Ray tracing (principle)</span><span lang="fr">Lancer de rayons (principe)</span></a></li>
+  <li><a href="ray-sphere.html"><span lang="en">Ray–sphere intersection</span><span lang="fr">Intersection rayon-sphère</span></a></li>
+  <li><a href="path-tracing.html"><span lang="en">Path tracing</span><span lang="fr">Traçage de chemins</span></a></li>
+  <li><a href="shadow-rays.html"><span lang="en">Shadow rays</span><span lang="fr">Rayons d'ombre</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/ray-marching.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

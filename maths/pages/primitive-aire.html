@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Primitive et aire</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Primitive et aire (Tle spé) — f(x) = 1,2 − 0,5x², a = −1,2 fixé.
+   Graphique du haut : courbe de f et aire algébrique de a à x colorée (x se déplace).
+   Graphique du bas : F(x) = aire de a à x tracée en direct.
+   f > 0 => F monte, f < 0 => F descend (aire algébrique), pente de F en x = f(x) : F′(x) = f(x).
+   Dernière étape : x est déplaçable, tout se met à jour en direct. */
+const A=-1.2;                    // borne a fixée
+const R=Math.sqrt(2.4);          // racines de f : ±R
+const U=130, OX=340;             // échelle et origine communes en abscisse
+const P1={x0:40,y0:30,x1:640,y1:258}, O1Y=143, U1Y=78;   // repère du haut (f)
+const P2={x0:40,y0:278,x1:640,y1:508}, O2Y=501, U2Y=80;  // repère du bas (F)
+const X=v=>OX+U*v, Y1=v=>O1Y-U1Y*v, Y2=v=>O2Y-U2Y*v;
+const f=x=>1.2-0.5*x*x;
+const F=x=>1.2*x-x*x*x/6+1.152;  // primitive de f nulle en a = −1,2
+const fr=v=>(v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
+let E={};
+
+function fPath(x0,x1){ let d=''; const N=150;
+  for(let i=0;i<=N;i++){ const x=x0+(x1-x0)*i/N; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y1(f(x)).toFixed(1); }
+  return d; }
+function FPath(x0,x1){ let d=''; const N=120;
+  for(let i=0;i<=N;i++){ const x=x0+(x1-x0)*i/N; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y2(F(x)).toFixed(1); }
+  return d; }
+function areaPaths(x){ // [positif, négatif] : aire de a à x découpée aux racines de f
+  const lo=Math.min(A,x), hi=Math.max(A,x);
+  if(hi-lo<1e-6) return ['',''];
+  const cuts=[lo]; [-R,R].forEach(r=>{ if(r>lo+1e-9&&r<hi-1e-9) cuts.push(r); }); cuts.push(hi);
+  let dp='',dn='';
+  for(let k=0;k<cuts.length-1;k++){ const u=cuts[k],v=cuts[k+1],mid=(u+v)/2,N=40;
+    let d='M'+X(u).toFixed(1)+' '+Y1(0)+'L'+X(v).toFixed(1)+' '+Y1(0);
+    for(let i=1;i<=N;i++){ const t=v+(u-v)*i/N; d+='L'+X(t).toFixed(1)+' '+Y1(f(t)).toFixed(1); }
+    d+='Z'; if(f(mid)>0) dp+=d; else dn+=d; }
+  return [dp,dn];
+}
+
+VM.run({
+  title:'Primitive et aire', level:'Tle spé', hint:'✋ glisse le point x',
+  formula:`<span id="fdef"><span style="color:var(--c2)">F(x) = ∫<sub>a</sub><sup>x</sup> </span><span style="color:var(--c1)">f(t) dt</span></span><span id="fder"><span style="color:var(--c2)">F<sup>′</sup>(x)</span><span class="eq">=</span><span style="color:var(--c1)">f(x)</span><span class="eq">=</span><span id="fv" class="mono" style="color:var(--c1)"></span></span>`,
+  base:{axes:0,grad:0,curve:0,marks:0,area:0,panel:0,axes2:0,grad2:0,draw:0,tan:0,formula:0,handles:0,x:-0.2},
+  steps:[
+    {caption:'Repère et courbe de f.',            state:{axes:1,grad:1,curve:1}, tween:2600, dur:5400},
+    {caption:"L'aire de a à x se colorie.",       state:{marks:1,area:1,panel:1,x:0.6}, tween:2200, dur:5200},
+    {caption:"Cette aire s'appelle F(x).",        state:{axes2:1,grad2:1,formula:1,draw:1,x:1.2}, tween:2600, dur:5600},
+    {caption:'f > 0 : F augmente.',               state:{x:1.45}, tween:1800, dur:4200},
+    {caption:'f < 0 : aire négative, F descend.', state:{x:2.25}, tween:2600, dur:5400},
+    {caption:'La pente de F vaut f(x).',          state:{x:0.5,tan:1}, tween:2400, dur:6000},
+    {caption:'À toi : glisse le point x !',       state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const cl1=el(c.svg,'clipPath',{id:'clip1'}); el(cl1,'rect',{x:P1.x0,y:P1.y0,width:P1.x1-P1.x0,height:P1.y1-P1.y0});
+    const cl2=el(c.svg,'clipPath',{id:'clip2'}); el(cl2,'rect',{x:P2.x0,y:P2.y0,width:P2.x1-P2.x0,height:P2.y1-P2.y0});
+    // --- grille et étiquettes du repère du haut ---
+    const G1=layer('g1');
+    E.gr1=[]; [-2,-1,1,2].forEach(k=>E.gr1.push(el(G1,'line',{class:'nss',x1:X(k),y1:P1.y0,x2:X(k),y2:P1.y1,stroke:col.line,'stroke-width':1})));
+    [-1,1].forEach(k=>E.gr1.push(el(G1,'line',{class:'nss',x1:P1.x0,y1:Y1(k),x2:P1.x1,y2:Y1(k),stroke:col.line,'stroke-width':1})));
+    E.tk1=[]; E.tl1=[];
+    [-2,-1,1,2].forEach(k=>{ const x=X(k);
+      E.tk1.push(el(G1,'line',{class:'nss',x1:x,y1:O1Y-6,x2:x,y2:O1Y+6,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(G1,'text',{x:x,y:O1Y+22,'text-anchor':'middle','font-size':12.5,fill:col.muted}); t.textContent=(k<0?'−':'')+k; E.tl1.push(t); });
+    [-1,1].forEach(k=>{ const y=Y1(k);
+      E.tk1.push(el(G1,'line',{class:'nss',x1:OX-6,y1:y,x2:OX+6,y2:y,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(G1,'text',{x:OX-10,y:y+4.5,'text-anchor':'end','font-size':12.5,fill:col.muted}); t.textContent=(k<0?'−':'')+Math.abs(k); E.tl1.push(t); });
+    let t1=el(G1,'text',{x:OX-10,y:O1Y+22,'text-anchor':'end','font-size':13,fill:col.muted}); t1.textContent='O'; E.tl1.push(t1);
+    t1=el(G1,'text',{x:P1.x1+10,y:O1Y+6,'font-size':16,fill:col.muted,'font-style':'italic'}); t1.textContent='x'; E.tl1.push(t1);
+    t1=el(G1,'text',{x:OX+10,y:P1.y0-8,'font-size':16,fill:col.muted,'font-style':'italic'}); t1.textContent='y'; E.tl1.push(t1);
+    E.fLbl=el(G1,'text',{x:52,y:52,'font-size':16,'font-weight':600,fill:col.c1}); E.fLbl.textContent='f(x) = 1,2 − 0,5x²';
+    // --- grille et étiquettes du repère du bas ---
+    const G2=layer('g2');
+    E.gr2=[]; [-2,-1,1,2].forEach(k=>E.gr2.push(el(G2,'line',{class:'nss',x1:X(k),y1:P2.y0,x2:X(k),y2:P2.y1,stroke:col.line,'stroke-width':1})));
+    [1,2].forEach(k=>E.gr2.push(el(G2,'line',{class:'nss',x1:P2.x0,y1:Y2(k),x2:P2.x1,y2:Y2(k),stroke:col.line,'stroke-width':1})));
+    E.tk2=[]; E.tl2=[];
+    [-2,-1,1,2].forEach(k=>{ const x=X(k);
+      E.tk2.push(el(G2,'line',{class:'nss',x1:x,y1:O2Y-6,x2:x,y2:O2Y+6,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(G2,'text',{x:x,y:O2Y+22,'text-anchor':'middle','font-size':12.5,fill:col.muted}); t.textContent=(k<0?'−':'')+k; E.tl2.push(t); });
+    [1,2].forEach(k=>{ const y=Y2(k);
+      E.tk2.push(el(G2,'line',{class:'nss',x1:OX-6,y1:y,x2:OX+6,y2:y,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(G2,'text',{x:OX-10,y:y+4.5,'text-anchor':'end','font-size':12.5,fill:col.muted}); t.textContent=k; E.tl2.push(t); });
+    let t2=el(G2,'text',{x:OX-10,y:O2Y+22,'text-anchor':'end','font-size':13,fill:col.muted}); t2.textContent='O'; E.tl2.push(t2);
+    t2=el(G2,'text',{x:P2.x1+10,y:O2Y+6,'font-size':16,fill:col.muted,'font-style':'italic'}); t2.textContent='x'; E.tl2.push(t2);
+    t2=el(G2,'text',{x:OX+10,y:P2.y0-8,'font-size':16,fill:col.muted,'font-style':'italic'}); t2.textContent='y'; E.tl2.push(t2);
+    E.FLbl=el(G2,'text',{x:52,y:P2.y0+20,'font-size':18,'font-weight':700,fill:col.c2}); E.FLbl.textContent='F(x)';
+    // --- courbes (coupées aux zones de tracé) ---
+    const Lc=el(layer('c1'),'g',{'clip-path':'url(#clip1)'});
+    E.areaPos=el(Lc,'path',{fill:col.c2,stroke:col.c2,'stroke-width':1.5,'stroke-linejoin':'round'});
+    E.areaNeg=el(Lc,'path',{fill:col.c2,stroke:col.c2,'stroke-width':1.5,'stroke-dasharray':'5 4','stroke-linejoin':'round'});
+    E.fCurve=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    const Ld=el(layer('c2'),'g',{'clip-path':'url(#clip2)'});
+    E.FCurve=el(Ld,'path',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    E.tan=el(Ld,'line',{class:'nss',stroke:col.good,'stroke-width':3.5,'stroke-linecap':'round'});
+    E.tanLbl=el(Ld,'text',{'font-size':15,'font-style':'italic',fill:col.good,'text-anchor':'middle'});
+    E.tanLbl.textContent='pente = f(x)';
+    // --- axes ---
+    const La=layer('ax');
+    E.ax1x=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.ax1y=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.ar1x=el(La,'polygon',{fill:col.ink}); E.ar1y=el(La,'polygon',{fill:col.ink});
+    E.ax2x=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.ax2y=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.ar2x=el(La,'polygon',{fill:col.ink}); E.ar2y=el(La,'polygon',{fill:col.ink});
+    // --- marques : a, verticale en x ---
+    const Lm=layer('mk');
+    E.vx1=el(Lm,'line',{class:'nss',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'5 5'});
+    E.vx2=el(Lm,'line',{class:'nss',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'5 5'});
+    E.aTk=el(Lm,'line',{class:'nss',stroke:col.muted,'stroke-width':2});
+    E.aL1=el(Lm,'text',{'text-anchor':'middle','font-size':15,'font-style':'italic',fill:col.muted}); E.aL1.textContent='a';
+    E.aL2=el(Lm,'text',{'text-anchor':'middle','font-size':15,'font-style':'italic',fill:col.muted}); E.aL2.textContent='a';
+    E.xL1=el(Lm,'text',{'text-anchor':'middle','font-size':15,'font-style':'italic',fill:col.acc}); E.xL1.textContent='x';
+    E.xL2=el(Lm,'text',{'text-anchor':'middle','font-size':15,'font-style':'italic',fill:col.acc}); E.xL2.textContent='x';
+    E.aDot=el(Lm,'circle',{r:4,fill:col.c2});
+    // --- points déplaçables en x ---
+    const Lp=layer('pts');
+    E.ptTop=el(Lp,'g');
+    E.haloTop=el(E.ptTop,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.dotTop=el(E.ptTop,'circle',{r:6.5,fill:col.acc,'pointer-events':'none'});
+    E.ptBot=el(Lp,'g');
+    E.haloBot=el(E.ptBot,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.dotBot=el(E.ptBot,'circle',{r:6,fill:col.acc,'pointer-events':'none'});
+    const setX=p=>{ c.state.x=c.clamp((p.x-OX)/U,-2.3,2.3); };
+    c.drag(E.haloTop,p=>setX(p),()=>c.stop('x'));
+    c.drag(E.haloBot,p=>setX(p),()=>c.stop('x'));
+    // --- panneau de valeurs ---
+    const Lb=layer('panel');
+    E.panelG=el(Lb,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:80,width:280,height:232,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const ti=el(E.panelG,'text',{x:820,y:112,'text-anchor':'middle','font-size':15,fill:col.muted}); ti.textContent='Valeurs en direct';
+    const mkRow=(y,label,cc)=>{
+      const l=el(E.panelG,'text',{x:704,y:y,'font-size':20,'font-weight':700,fill:col[cc]}); l.textContent=label;
+      return el(E.panelG,'text',{x:936,y:y,'text-anchor':'end','font-size':19,class:'mono',fill:col[cc]});
+    };
+    E.vX=mkRow(152,'x','acc');
+    E.vF=mkRow(194,'f(x)','c1');
+    E.vA=mkRow(236,'F(x)','c2');
+    E.vD=mkRow(278,'F′(x)','good');
+    [173,215,257].forEach(y=>el(E.panelG,'line',{x1:704,y1:y,x2:936,y2:y,stroke:col.line,'stroke-width':1}));
+    E.fdef=document.getElementById('fdef'); E.fder=document.getElementById('fder'); E.fv=document.getElementById('fv');
+  },
+  render(c,s,t){
+    const {set,line,clamp}=c;
+    const x=clamp(s.x,-2.3,2.3), fx=f(x), Fx=F(x);
+    // repère du haut
+    E.gr1.forEach(g=>set(g,{opacity:.22*s.grad}));
+    E.tk1.forEach(k=>set(k,{opacity:s.grad}));
+    E.tl1.forEach(k=>set(k,{opacity:s.grad}));
+    set(E.fLbl,{opacity:s.curve});
+    line(E.ax1x,{x:P1.x0,y:O1Y},{x:P1.x1,y:O1Y}); line(E.ax1y,{x:OX,y:P1.y1},{x:OX,y:P1.y0});
+    set(E.ar1x,{points:`${P1.x1-11},${O1Y-5} ${P1.x1+9},${O1Y} ${P1.x1-11},${O1Y+5}`});
+    set(E.ar1y,{points:`${OX-5},${P1.y0+11} ${OX},${P1.y0-9} ${OX+5},${P1.y0+11}`});
+    [E.ax1x,E.ax1y,E.ar1x,E.ar1y].forEach(e=>set(e,{opacity:s.axes}));
+    set(E.fCurve,{d:fPath(-2.3,-2.3+4.6*s.curve),opacity:Math.min(1,s.curve*1.2)});
+    // aire algébrique de a à x
+    const ap=areaPaths(x);
+    set(E.areaPos,{d:ap[0],'fill-opacity':.32*s.area,opacity:s.area});
+    set(E.areaNeg,{d:ap[1],'fill-opacity':.13*s.area,opacity:s.area});
+    // repère du bas
+    E.gr2.forEach(g=>set(g,{opacity:.22*s.grad2}));
+    E.tk2.forEach(k=>set(k,{opacity:s.grad2}));
+    E.tl2.forEach(k=>set(k,{opacity:s.grad2}));
+    set(E.FLbl,{opacity:s.axes2});
+    line(E.ax2x,{x:P2.x0,y:O2Y},{x:P2.x1,y:O2Y}); line(E.ax2y,{x:OX,y:P2.y1},{x:OX,y:P2.y0});
+    set(E.ar2x,{points:`${P2.x1-11},${O2Y-5} ${P2.x1+9},${O2Y} ${P2.x1-11},${O2Y+5}`});
+    set(E.ar2y,{points:`${OX-5},${P2.y0+11} ${OX},${P2.y0-9} ${OX+5},${P2.y0+11}`});
+    [E.ax2x,E.ax2y,E.ar2x,E.ar2y].forEach(e=>set(e,{opacity:s.axes2}));
+    const xe=A+(x-A)*s.draw;
+    set(E.FCurve,{d:Math.abs(xe-A)<1e-6?'':FPath(A,xe),opacity:s.axes2});
+    // tangente à F en x, de pente f(x)
+    const PF={x:X(x),y:Y2(Fx)};
+    const tl=Math.hypot(U,-U2Y*fx)||1, ux=U/tl, uy=-U2Y*fx/tl;
+    line(E.tan,{x:PF.x-ux*150,y:PF.y-uy*150},{x:PF.x+ux*150,y:PF.y+uy*150});
+    set(E.tan,{opacity:s.tan});
+    set(E.tanLbl,{x:clamp(PF.x+ux*168,60,620),y:clamp(PF.y+uy*168,P2.y0+14,P2.y1-10),opacity:s.tan});
+    // marques
+    set(E.vx1,{x1:X(x),y1:P1.y0,x2:X(x),y2:P1.y1,opacity:s.marks});
+    set(E.vx2,{x1:X(x),y1:P2.y0,x2:X(x),y2:P2.y1,opacity:s.axes2});
+    line(E.aTk,{x:X(A),y:O1Y-6},{x:X(A),y:O1Y+6}); set(E.aTk,{opacity:s.marks});
+    set(E.aL1,{x:X(A),y:O1Y+22,opacity:s.marks});
+    set(E.aL2,{x:X(A),y:O2Y+22,opacity:s.axes2});
+    set(E.xL1,{x:X(x),y:O1Y+22,opacity:s.marks});
+    set(E.xL2,{x:X(x),y:O2Y+22,opacity:s.axes2});
+    set(E.aDot,{cx:X(A),cy:O2Y,opacity:s.axes2});
+    // points
+    const PT={x:X(x),y:Y1(fx)};
+    set(E.ptTop,{opacity:s.marks});
+    set(E.dotTop,{cx:PT.x,cy:PT.y});
+    set(E.haloTop,{cx:PT.x,cy:PT.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    set(E.ptBot,{opacity:s.axes2});
+    set(E.dotBot,{cx:PF.x,cy:PF.y});
+    set(E.haloBot,{cx:PF.x,cy:PF.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.haloTop.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.haloBot.style.pointerEvents=s.handles>.5?'auto':'none';
+    // panneau et valeurs en direct
+    set(E.panelG,{opacity:s.panel,transform:`translate(${(1-s.panel)*30},0)`});
+    E.vX.textContent=fr(x); E.vF.textContent=fr(fx); E.vA.textContent=fr(Fx); E.vD.textContent=fr(fx);
+    // formule : définition de F, puis F′(x) = f(x)
+    E.fdef.style.display=(s.draw>.5&&s.tan<.5)?'inline':'none';
+    E.fder.style.display=s.tan>.5?'inline':'none';
+    if(E.fv) E.fv.textContent=fr(fx);
+  }
+});
+</script>
+</body>
+</html>

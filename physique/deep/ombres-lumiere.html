@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ombres et lumière · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Ombres et lumière</b></nav><span class="lt-acts"><a href="../pages/ombres-lumiere.html">▶ Animation</a><span class="lvl">6e</span></span></div></header>
+<article class="deep">
+<h1>Ombres et lumière</h1>
+<p class="lede">Pourquoi l'ombre d'un même objet change-t-elle de taille quand on déplace la lampe ? Cette page creuse ce que montre l'animation : l'ombre nette produite par une source ponctuelle, et le calcul exact de sa hauteur.</p>
+
+<h2>La loi</h2>
+<p>Dans l'air, milieu transparent et homogène, la lumière se propage en ligne droite. Un objet opaque éclairé — une balle, un arbre, ton corps — bloque les rayons qui le frappent : derrière lui apparaît une zone privée de lumière, le <b>cône d'ombre</b>.</p>
+<p>Le calcul ci-dessous suppose une <b>source ponctuelle</b> (toute petite, comme une lampe vue de très loin), un objet opaque et un mur parallèle, placé derrière : l'ombre est alors <b>nette</b>, aux bords bien francs.</p>
+<div class="formula"><span class="c4">H</span> / <span class="c2">h</span> = <span class="c1">D</span> / <span class="c1">d</span><br>
+donc <span class="c4">H</span> = <span class="c2">h</span> × <span class="c1">D</span> / <span class="c1">d</span></div>
+<p><b>h</b> = hauteur de l'objet, <b>d</b> = distance source-objet, <b>D</b> = distance source-mur, <b>H</b> = hauteur de l'ombre. Les quatre longueurs dans la même unité (en cm par exemple) : <b>H</b> est alors en cm. On a aussi D = d + L, où <b>L</b> = distance objet-mur.</p>
+<p>Ce rapport vient de deux triangles semblables (figure ci-dessous) : plus la source est proche de l'objet (d petit), plus l'ombre H est grande.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Regardons la scène en vue de profil, à l'échelle.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Source ponctuelle S, balle opaque et mur : les deux rayons tangents délimitent l'ombre de hauteur H sur le mur">
+  <line x1="200" y1="150" x2="576" y2="150" stroke="#3a4566" stroke-width="2" stroke-dasharray="3 8"/>
+  <polygon points="200,150 360,130 360,170" fill="#ffd166" opacity="0.16"/>
+  <polygon points="360,130 560,105 560,195 360,170" fill="#04060c" opacity="0.55"/>
+  <rect x="560" y="40" width="16" height="220" fill="#2a3352" stroke="#3a4566" stroke-width="2"/>
+  <rect x="560" y="40" width="16" height="65" fill="#ffd166" opacity="0.28"/>
+  <rect x="560" y="195" width="16" height="65" fill="#ffd166" opacity="0.28"/>
+  <rect x="560" y="105" width="16" height="90" fill="#04060c"/>
+  <line x1="200" y1="150" x2="560" y2="105" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <line x1="200" y1="150" x2="560" y2="195" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <line x1="186" y1="145" x2="166" y2="134" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="184" y1="150" x2="162" y2="150" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="186" y1="155" x2="166" y2="166" stroke="#ffd166" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="200" cy="150" r="11" fill="#ffd166" opacity="0.3"/>
+  <circle cx="200" cy="150" r="5.5" fill="#ffd166"/>
+  <text x="200" y="116" text-anchor="middle" font-size="15" fill="#ffd166">source S</text>
+  <circle cx="360" cy="150" r="20" fill="#222b47" stroke="#e8ecf6" stroke-width="3"/>
+  <text x="360" y="100" text-anchor="middle" font-size="15" fill="#8a95b3">balle opaque</text>
+  <text x="584" y="60" font-size="15" fill="#8a95b3">mur</text>
+  <text x="552" y="140" text-anchor="end" font-size="13" fill="#8a95b3">ombre</text>
+  <line x1="396" y1="130" x2="396" y2="170" stroke="#4fd1c5" stroke-width="3"/>
+  <path d="M388 130H404M388 170H404" fill="none" stroke="#4fd1c5" stroke-width="2.5"/>
+  <text x="410" y="156" font-size="18" font-weight="700" fill="#4fd1c5">h</text>
+  <line x1="200" y1="158" x2="200" y2="240" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="360" y1="172" x2="360" y2="240" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="200" y1="240" x2="360" y2="240" stroke="#ff7a59" stroke-width="3"/>
+  <path d="M200 232V248M360 232V248" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="280" y="266" text-anchor="middle" font-size="18" font-weight="700" fill="#ff7a59">d</text>
+  <line x1="200" y1="70" x2="560" y2="70" stroke="#ff7a59" stroke-width="2.5" stroke-dasharray="8 6"/>
+  <path d="M200 62V78M560 62V78" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="380" y="56" text-anchor="middle" font-size="18" font-weight="700" fill="#ff7a59">D</text>
+  <line x1="596" y1="105" x2="596" y2="195" stroke="#7cc4ff" stroke-width="3"/>
+  <path d="M588 105H604M588 195H604" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="610" y="156" font-size="20" font-weight="700" fill="#7cc4ff">H</text>
+  <text x="40" y="288" font-size="13" fill="#8a95b3">vue de profil, à l'échelle </text>
+</svg>
+<figcaption>Source ponctuelle S, balle opaque de hauteur h, mur : les deux rayons tangents (jaunes) délimitent l'ombre de hauteur H. Ici d = 80 cm, D = 180 cm, h = 20 cm, donc H = 45 cm.</figcaption>
+</figure>
+<ol>
+  <li>La source ponctuelle S émet de la lumière dans toutes les directions, en ligne droite.</li>
+  <li>La balle arrête les rayons qui la frappent. Les deux rayons qui frôlent ses bords — les <b>rayons tangents</b> — délimitent le cône d'ombre, en sombre derrière la balle.</li>
+  <li>Ces rayons continuent tout droit jusqu'au mur et y tracent les bords de l'ombre. Source proche : le cône s'ouvre, l'ombre s'allonge. Source loin : l'ombre raccourcit.</li>
+  <li>Le petit triangle (hauteur h, base d) et le grand (hauteur H, base D) sont <b>semblables</b> : le grand est un agrandissement du petit, donc leurs côtés sont proportionnels : H/h = D/d, d'où H = h × D/d.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Balle de h = 20 cm à L = 100 cm d'un mur, source à d = 40 cm de la balle : D = d + L = 40 + 100 = 140 cm, donc H = h × D/d = 20 × 140/40 = 70 cm. L'ombre fait 70 cm sur le mur, soit 3,5 fois la hauteur de la balle. Source éloignée à d = 100 cm : D = 200 cm et H = 20 × 200/100 = 40 cm, l'ombre a rétréci.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Les rayons de lumière sont des courbes. » Faux.</b> Dans l'air, chaque rayon est un <b>segment droit</b> issu de la source : on le dessine toujours droit, jamais courbé.</div>
+<div class="note pitfall"><b>« H = h × d/D. » Non, c'est l'inverse :</b> H = h × D/d. d = distance source-objet, D = distance source-mur (D = d + 100 cm dans l'animation). Quand la source se rapproche, d diminue, D/d augmente et H grandit. Toutes les longueurs dans la même unité, sinon le rapport D/d n'a pas de sens.</div>
+<div class="note"><b>Source non ponctuelle = pénombre.</b> Avec une ampoule classique ou le Soleil, chaque point de la source projette sa propre ombre, légèrement décalée : le bord de l'ombre devient flou, c'est la <b>pénombre</b>. Ce cas sort du cadre de cette page, consacrée à l'ombre nette d'une source ponctuelle.</div>
+<div class="note"><b>Cas limites.</b> Source très loin (d très grand) : H = h × (1 + L/d) tend vers h, l'ombre a presque la taille de l'objet. Source très proche : avec h = 20 cm, L = 100 cm et d = 20 cm, H = 20 × 120/20 = 120 cm, l'ombre devient immense.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dès le IVe siècle avant J.-C., des textes attribués à Aristote, les Problèmes que la lumière du Soleil passant par une petite ouverture d'une pièce sombre y dessine une image ronde du Soleil, en croissant pendant une éclipse. Au XIe siècle, Ibn al-Haytham, dit Alhazen (vers 965-1040), démontre dans son Traité d'optique que la lumière va en ligne droite et explique la chambre noire. En 1558, Giovanni Battista della Porta décrit à son tour la chambre noire dans Magia naturalis : l'image du dehors s'y projette renversée.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="../deep/refraction-snell.html">Réfraction de la lumière</a></li>
+  <li><a href="../deep/dispersion-prisme.html">Dispersion par un prisme</a></li>
+  <li><a href="../deep/synthese-couleurs.html">Synthèse des couleurs</a></li>
+  <li><a href="../deep/lentille-convergente.html">Lentille convergente</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/ombres-lumiere.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

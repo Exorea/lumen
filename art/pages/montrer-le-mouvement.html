@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Montrer le mouvement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+const P={x:97,y:24,w:806,h:461}, MU={x:60,y:40,w:880,h:436.5}, C={x:130,y:24,w:705,h:450.6};
+const N=11, L={x:40,y:110,w:450,h:257.4}, R={x:530,y:110,w:430,h:274.8};
+let sel=6;
+VM.run({
+  title:'Montrer le mouvement', level:'Dépasser la règle',
+  base:{po:0.999,ring:0,mu:0,an:0,fz:0,duo:0,fr:0,handles:0,formula:0},
+  steps:[
+    {caption:'Comment galope un cheval ?',state:{}},
+    {caption:'Dessiner le galop : jambes tendues.',tag:'règle',state:{ring:1},dur:5200},
+    {caption:'Muybridge, 1878 : la photo.',tag:'contre-exemple',state:{po:0,ring:0,mu:1},dur:5200},
+    {caption:'Onze instants, un galop.',tag:'contre-exemple',state:{mu:0,an:1},dur:6000},
+    {caption:'En l’air : jambes repliées !',tag:'contre-exemple',state:{fz:1},dur:5200},
+    {caption:'Faux, mais on y lit la vitesse.',state:{an:0,fz:0,duo:1},dur:5200},
+    {caption:'Cherche l’instant en l’air.',state:{fr:1,handles:1,formula:1},hold:true}
+  ],
+  formula:'<span>vue <b id="fn"></b> sur 11&nbsp;: <b id="fa"></b></span>', hint:'✋ glisse le curseur',
+  setup(c){
+    const {el,col}=c, G=n=>c.layer(n);
+    const frames=(g,r)=>Array.from({length:N},(_,i)=>ART.pic(c,g,r,`muybridge-${String(i+1).padStart(2,'0')}.jpg`));
+    const PT='James Pollard, Doncaster Race for the Great St. Leger Stakes, 1839 (détail). National Gallery of Art, Washington, open access';
+    const MT='Eadweard Muybridge, The Horse in Motion, 1878. National Gallery of Art, Washington, open access';
+    this.po=G('po'); ART.pic(c,this.po,P,'pollard-st-leger-detail.jpg'); ART.credit(c,this.po,PT);
+    this.ring=el(this.po,'ellipse',{cx:P.x+.376*P.w,cy:P.y+.755*P.h,rx:.31*P.w,ry:.125*P.h,fill:'none',stroke:col.c1,'stroke-width':4});
+    this.mu=G('mu'); ART.pic(c,this.mu,MU,'muybridge-horse-in-motion.jpg'); ART.credit(c,this.mu,MT);
+    this.an=G('an'); this.fa=frames(this.an,C); ART.credit(c,this.an,MT);
+    this.ok=el(this.an,'ellipse',{cx:C.x+.53*C.w,cy:C.y+.69*C.h,rx:165,ry:70,fill:'none',stroke:col.good,'stroke-width':4});
+    this.duo=G('duo'); ART.pic(c,this.duo,L,'pollard-st-leger-detail.jpg'); this.fd=frames(this.duo,R);
+    ART.text(c,this.duo,L.x+L.w/2,90,'dessiné (1839)'); ART.text(c,this.duo,R.x+R.w/2,90,'photographié (1878)');
+    ART.text(c,this.duo,500,506,'James Pollard, Doncaster Race for the Great St. Leger Stakes, 1839 (détail)',{'font-size':16,fill:col.muted});
+    ART.text(c,this.duo,500,528,'Eadweard Muybridge, The Horse in Motion, 1878. National Gallery of Art, Washington, open access',{'font-size':16,fill:col.muted});
+    this.ctl=G('ctl'); el(this.ctl,'rect',{x:R.x+20,y:430,width:R.w-40,height:10,rx:5,fill:col.line});
+    this.kn=el(this.ctl,'circle',{cy:435,r:15,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    c.drag(this.kn,p=>{sel=Math.round(c.clamp((p.x-R.x-20)/(R.w-40),0,1)*(N-1));});
+  },
+  reset(){sel=6;},
+  render(c,s,t){
+    ART.op(this.po,s.po); ART.op(this.ring,s.ring); ART.op(this.mu,s.mu); ART.op(this.an,s.an); ART.op(this.duo,s.duo); ART.op(this.ctl,s.fr);
+    const k=s.fz>.5?2:Math.floor(t*8)%N; this.fa.forEach((e,i)=>e.style.display=i===k?'':'none'); ART.op(this.ok,s.fz>.5?1:0);
+    const j=s.fr>.5?sel:2; this.fd.forEach((e,i)=>e.style.display=i===j?'':'none');
+    this.kn.setAttribute('cx',R.x+20+(R.w-40)*sel/(N-1));
+    document.getElementById('fn').textContent=j+1; const f=document.getElementById('fa'), air=j===1||j===2; f.textContent=air?'en l’air':'au sol'; f.style.color=air?c.col.good:'';
+  }
+});
+</script></body></html>

@@ -1,0 +1,258 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les fonctions d'activation</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Les fonctions d'activation. En haut : deux couches linéaires (×3 puis ×2) qui s'écrasent en une droite 6x.
+   En bas : la même chaîne avec un coude ReLU (puis une sigmoïde) qui plie la sortie.
+   À droite : la courbe de sortie de chaque version ; à la dernière étape, la courbe se plie en direct.
+   Tout est recalculé à chaque image depuis l'état (fold, relu, sig, mille, kc, kk) : revenir en arrière
+   ou sauter à une étape donne une figure juste. Couleurs : signal c1, ReLU c2, sigmoïde c3. */
+const sig = x => 1/(1+Math.exp(-x));
+const pxG = x => 730+(x+3)*35;            // graphes droits : x ∈ [−3 ; 3] → 730..940
+const pyT = y => 180-y*70/18;             // graphe haut  : y ∈ [−18 ; 18]
+const pyS = y => 460-y*130;               // sigmoïde     : y ∈ [0 ; 1]
+const pyB = y => 460-y*130/18;            // graphe bas   : y ∈ [0 ; 18]
+const pxL = x => 120+(x+3)*80;            // ligne de signal : x ∈ [−3 ; 3] → 120..600
+const L1 = Math.hypot(210,140);           // longueur de la droite 6x
+const PT = [[-2.5,0],[-1.5,0],[-0.5,0],[0.5,3],[1.5,9],[2.5,15]]; // points du couloir en L (sur 6·ReLU(x))
+const fmtS = v => { const r = Math.round(v*100)/100; if(Math.abs(r)<1e-9) return '0';
+  return Number.isInteger(r) ? String(r).replace('-','−') : VM.fmt(r, Number.isInteger(r*10)?1:2); };
+
+VM.run({
+  title:"Les fonctions d'activation", level:'Niveau 7',
+  base:{lin:0, fold:0, relu:0, ex:0, sig:0, mille:0, draw1:0, draw2:0, draw3:0,
+        kc:0, kk:6, formula:0, handles:0, flin:0, fdef:0, frelu:0, fsig:0},
+  hint:'✋ glisse le coude et la pente',
+  formula:`<span id="flin">2 · (3 · x) = 6x</span>`+
+          `<span id="fdef">ReLU(x) = x si x &gt; 0, sinon 0</span>`+
+          `<span id="flt">f(x) = k · ReLU(x − c)</span><span id="fv"></span>`+
+          `<span id="fsig">σ(x) = ${VM.frac('1','1 + e<sup>−x</sup>')}</span>`,
+  steps:[
+    {caption:'Deux couches : ×3 puis ×2.', state:{lin:1, draw1:1, formula:1, flin:1}, dur:5200},
+    {caption:'Deux couches linéaires = une seule droite.', tag:'contre-exemple', state:{fold:1}, tween:1600, dur:5600},
+    {caption:'Le coude ReLU coupe les négatifs.', tag:'règle', state:{relu:1, draw2:1, flin:0, fdef:1}, tween:1400, dur:5600},
+    {caption:'Un couloir en L : aucune droite.', tag:'exemple', state:{ex:1, fdef:0, frelu:1}, tween:1400, dur:5800},
+    {caption:'Pente douce : sortie entre 0 et 1.', state:{sig:1, ex:0, frelu:0, fsig:1, draw3:1}, tween:1500, dur:6000},
+    {caption:'Sans coude, 1000 couches = 6x.', tag:'limite', state:{mille:1, fsig:0, flin:1, sig:0}, tween:1800, dur:6000},
+    {caption:'À toi : plie la courbe.', state:{mille:0, flin:0, frelu:1, handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const C=c.col;
+    const txt=(p,x,y,s,fs,fill,anch,w)=>{ const e=c.el(p,'text',{x,y,'font-size':fs,fill,'text-anchor':anch||'start','font-weight':w||400}); e.textContent=s; return e; };
+    const mkArr=(parent,color)=>{ const l=c.el(parent,'line',{stroke:color,'stroke-width':3,'stroke-linecap':'round'});
+      const h=c.el(parent,'path',{fill:color});
+      return {set(ax,ay,bx,by,o=1){ const dx=bx-ax, dy=by-ay, d=Math.hypot(dx,dy); if(d<11){ c.set(l,{opacity:0}); c.set(h,{opacity:0}); return; }
+        const ux=dx/d, uy=dy/d;
+        c.set(l,{x1:ax,y1:ay,x2:bx-ux*10,y2:by-uy*10,opacity:o});
+        c.set(h,{d:`M${bx} ${by}L${bx-ux*10-uy*4.5} ${by-uy*10+ux*4.5}L${bx-ux*10+uy*4.5} ${by-ux*4.5}Z`,opacity:o}); }}; };
+
+    // ---- signaux (sous les boîtes) ----
+    const U=c.layer('under');
+    this.pT=c.el(U,'circle',{r:7,fill:C.c1,opacity:0});
+    this.pB=c.el(U,'circle',{r:7,fill:C.c1,opacity:0});
+
+    // ---- chaîne linéaire (haut) ----
+    const T=c.layer('top');
+    txt(T,60,92,'sans coude',17,C.muted);
+    c.el(T,'circle',{cx:75,cy:140,r:16,fill:C.c1});
+    txt(T,75,147,'x',20,C.bg,'middle',700);
+    this.aT1=mkArr(T,C.c1); this.aT2=mkArr(T,C.c1); this.aT3=mkArr(T,C.c1);
+    this.b1=c.el(T,'rect',{x:135,y:108,width:105,height:64,rx:12,fill:C.panel,stroke:C.c1,'stroke-width':3});
+    this.b1t=txt(T,187,149,'× 3',27,C.c1,'middle',700);
+    this.b2=c.el(T,'rect',{x:282,y:108,width:105,height:64,rx:12,fill:C.panel,stroke:C.c1,'stroke-width':3});
+    this.b2t=txt(T,334,149,'× 2',27,C.c1,'middle',700);
+    this.b2m=txt(T,334,149,'× 6',27,C.c1,'middle',700); this.b2m.setAttribute('opacity',0);
+    this.sT=txt(T,516,112,'sortie',16,C.muted);
+    this.oT=txt(T,516,154,'6x',34,C.c1,'start',700);
+    // 1000 couches (limite)
+    const M=c.layer('mille');
+    this.slats=[]; for(let i=0;i<12;i++) this.slats.push(c.el(M,'rect',{x:140+i*32,y:108,width:16,height:64,rx:4,fill:C.c1,opacity:0}));
+    this.slatLab=txt(M,316,96,'1000 couches',17,C.c1,'middle',600); this.slatLab.setAttribute('opacity',0);
+
+    // ---- chaîne avec coude (bas) ----
+    const B=c.layer('bot');
+    txt(B,60,296,'avec coude',17,C.muted);
+    c.el(B,'circle',{cx:75,cy:344,r:16,fill:C.c1});
+    txt(B,75,351,'x',20,C.bg,'middle',700);
+    this.aB1=mkArr(B,C.c1); this.aB2=mkArr(B,C.c1); this.aB3=mkArr(B,C.c1);
+    c.el(B,'rect',{x:135,y:312,width:110,height:64,rx:12,fill:C.panel,stroke:C.c2,'stroke-width':3});
+    this.rectS=c.el(B,'rect',{x:135,y:312,width:110,height:64,rx:12,fill:'none',stroke:C.c3,'stroke-width':3,opacity:0});
+    this.picR=c.el(B,'path',{d:'M147 351 L187 351 L243 317',fill:'none',stroke:C.c2,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.picS=c.el(B,'path',{d:'M147 350 C195 350 185 318 243 318',fill:'none',stroke:C.c3,'stroke-width':5,'stroke-linecap':'round'});
+    this.labR=txt(B,190,304,'ReLU',17,C.c2,'middle',700);
+    this.labS=txt(B,190,304,'sigmoïde',17,C.c3,'middle',700);
+    this.bK=c.el(B,'rect',{x:290,y:312,width:105,height:64,rx:12,fill:C.panel,stroke:C.c2,'stroke-width':3});
+    this.bKt=txt(B,342,353,'× 6',27,C.c2,'middle',700);
+    this.sB=txt(B,450,320,'sortie',16,C.muted);
+    this.oB=txt(B,450,356,'0 ou 6x',25,C.c2,'start',700);
+    this.oBs=txt(B,450,356,'entre 0 et 1',25,C.c3,'start',700); this.oBs.setAttribute('opacity',0);
+
+    // ---- ligne de signal x (bas gauche) ----
+    const N=c.layer('nline');
+    c.el(N,'line',{x1:120,y1:470,x2:600,y2:470,stroke:C.muted,'stroke-width':2});
+    c.el(N,'path',{d:'M600 464 L612 470 L600 476Z',fill:C.muted});
+    const xl=txt(N,622,476,'x',17,C.muted,'start',700); xl.setAttribute('font-style','italic');
+    for(let i=-3;i<=3;i++){
+      c.el(N,'line',{x1:pxL(i),y1:464,x2:pxL(i),y2:476,stroke:C.muted,'stroke-width':2});
+      txt(N,pxL(i),496,String(i).replace('-','−'),16,C.muted,'middle');
+    }
+    this.shade=c.el(N,'rect',{x:120,y:456,width:240,height:28,fill:C.muted,opacity:0});
+    this.coupe=txt(N,240,449,'coupé',16,C.muted,'middle'); this.coupe.setAttribute('opacity',0);
+    this.dots=[]; for(let i=0;i<15;i++){ const xi=-2.8+i*0.4;
+      this.dots.push({x:pxL(xi), e:c.el(N,'circle',{cx:pxL(xi),cy:470,r:6.5,fill:C.c1,opacity:.95})}); }
+
+    // ---- panneau droit ----
+    const G=c.layer('graph');
+    c.el(G,'rect',{x:680,y:56,width:280,height:444,rx:16,fill:C.panel,stroke:C.line,'stroke-width':2});
+    txt(G,700,90,'sans coude',17,C.muted);
+    txt(G,700,304,'avec coude',17,C.muted);
+    // axes du graphe haut (axe x posé en bas, à y = −18)
+    c.el(G,'line',{x1:730,y1:110,x2:730,y2:250,stroke:C.muted,'stroke-width':2});
+    c.el(G,'line',{x1:722,y1:250,x2:948,y2:250,stroke:C.muted,'stroke-width':2});
+    [[-3,'−3'],[0,'0'],[3,'3']].forEach(([v,s])=>{
+      c.el(G,'line',{x1:pxG(v),y1:250,x2:pxG(v),y2:256,stroke:C.muted,'stroke-width':2});
+      txt(G,pxG(v),278,s,16,C.muted,'middle'); });
+    [[18,'18'],[0,'0'],[-18,'−18']].forEach(([v,s])=>{
+      c.el(G,'line',{x1:724,y1:pyT(v),x2:730,y2:pyT(v),stroke:C.muted,'stroke-width':2});
+      txt(G,720,pyT(v)+5,s,16,C.muted,'end'); });
+    this.g1=c.el(G,'line',{x1:730,y1:250,x2:940,y2:110,stroke:C.c1,'stroke-width':5,'stroke-linecap':'round'});
+    txt(G,900,130,'6x',20,C.c1,'end',700);
+    // axes du graphe bas
+    c.el(G,'line',{x1:730,y1:324,x2:730,y2:466,stroke:C.muted,'stroke-width':2});
+    c.el(G,'line',{x1:722,y1:460,x2:948,y2:460,stroke:C.muted,'stroke-width':2});
+    [[-3,'−3'],[0,'0'],[3,'3']].forEach(([v,s])=>{
+      c.el(G,'line',{x1:pxG(v),y1:460,x2:pxG(v),y2:466,stroke:C.muted,'stroke-width':2});
+      txt(G,pxG(v),484,s,16,C.muted,'middle'); });
+    this.yB=[];
+    [[18,'18'],[9,'9'],[0,'0']].forEach(([v,s])=>{
+      c.el(G,'line',{x1:724,y1:pyB(v),x2:730,y2:pyB(v),stroke:C.muted,'stroke-width':2});
+      this.yB.push(txt(G,720,pyB(v)+5,s,16,C.muted,'end')); });
+    this.yS=[];
+    [[1,'1'],[0.5,'0,5'],[0,'0']].forEach(([v,s])=>{ this.yS.push(txt(G,720,pyS(v)+5,s,16,C.muted,'end')); });
+    this.yS.forEach(e=>e.setAttribute('opacity',0));
+    // meilleure droite (ratée) et points du couloir en L
+    this.gD=c.el(G,'line',{x1:782.5,y1:pyB(0),x2:940,y2:pyB(13.5),stroke:C.muted,'stroke-width':3,'stroke-dasharray':'7 8',opacity:0});
+    this.gDl=txt(G,745,330,'meilleure droite',16,C.muted,'start',600); this.gDl.setAttribute('opacity',0);
+    this.pts=[];
+    PT.forEach(q=>{ this.pts.push(c.el(G,'circle',{r:8,fill:C.c1,stroke:C.bg,'stroke-width':2.5,opacity:0})); });
+    this.g2=c.el(G,'path',{fill:'none',stroke:C.c2,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // sigmoïde (tracée une fois, échelle 0 → 1)
+    let d3='',L3=0,prev=null;
+    for(let x=-3;x<=3.001;x+=0.15){ const X=pxG(x), Y=pyS(sig(2*x));
+      if(prev) L3+=Math.hypot(X-prev[0],Y-prev[1]);
+      d3+=(prev?'L':'M')+X+' '+Y; prev=[X,Y]; }
+    this.L3=L3;
+    this.g3=c.el(G,'path',{d:d3,fill:'none',stroke:C.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    // valeurs en direct (halo couleur panneau pour rester lisibles sur la courbe)
+    const halo={'stroke':C.panel,'stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'};
+    this.eC=txt(G,742,346,'coude c = 0',16,C.c2,'start',600); this.eC.setAttribute('opacity',0); c.set(this.eC,halo);
+    this.eK=txt(G,742,370,'pente k = 6',16,C.c2,'start',600); this.eK.setAttribute('opacity',0); c.set(this.eK,halo);
+    // poignées
+    this.haloC=c.el(G,'circle',{r:19,fill:'none',stroke:C.c2,'stroke-width':2,opacity:0});
+    this.hC=c.el(G,'circle',{r:12,fill:C.panel,stroke:C.c2,'stroke-width':3.5,opacity:0});
+    this.hCd=c.el(G,'circle',{r:4,fill:C.c2,opacity:0});
+    this.haloK=c.el(G,'circle',{r:19,fill:'none',stroke:C.c2,'stroke-width':2,opacity:0});
+    this.hK=c.el(G,'circle',{r:12,fill:C.panel,stroke:C.c2,'stroke-width':3.5,opacity:0});
+    this.hKd=c.el(G,'circle',{r:4,fill:C.c2,opacity:0});
+    c.drag(this.hC,p=>{ if(c.state.handles<.5) return; c.stop('kc');
+      c.state.kc=c.clamp(Math.round(((p.x-730)/35-3)*20)/20,-2,2); });
+    c.drag(this.hK,p=>{ if(c.state.handles<.5) return; c.stop('kk');
+      const yu=(460-p.y)/(130/18);
+      c.state.kk=c.clamp(Math.round(yu/(2.6-c.state.kc)*10)/10,3,12); });
+    // couleurs de la formule
+    const q=id=>document.getElementById(id);
+    const eF=q('flin'); if(eF) eF.style.color=C.c1;
+    ['fdef','flt','fv'].forEach(id=>{ const e=q(id); if(e) e.style.color=C.c2; });
+    const eS=q('fsig'); if(eS) eS.style.color=C.c3;
+  },
+  render(c,s,t){
+    const k=s.kk, cc=s.kc;
+    const appear=c.smooth(0,.35,s.mille), collapse=c.smooth(.45,1,s.mille);
+    const chain=s.lin*(1-appear*(1-collapse));
+
+    // chaîne linéaire
+    c.set(this.b1,{opacity:chain,transform:`translate(${147*s.fold} 0)`});
+    c.set(this.b1t,{opacity:chain*(1-s.fold),transform:`translate(${147*s.fold} 0)`});
+    this.aT1.set(96,140,126+147*s.fold,140,chain);
+    this.aT2.set(245,140,276,140,chain*(1-s.fold));
+    this.aT3.set(392,140,500,140,chain);
+    c.set(this.b2t,{opacity:chain*(1-s.fold)});
+    c.set(this.b2m,{opacity:chain*s.fold});
+    c.set(this.sT,{opacity:s.lin}); c.set(this.oT,{opacity:s.lin});
+    const uT=(t*.28)%1;
+    c.set(this.pT,{cx:75+uT*430,cy:140,opacity:chain*c.smooth(0,.05,uT)*(1-c.smooth(.9,1,uT))});
+    // 1000 couches
+    const so=appear*(1-collapse);
+    this.slats.forEach(r=>c.set(r,{opacity:.85*so,transform:`translate(${(338-(+r.getAttribute('x')+8))*collapse} 0)`}));
+    c.set(this.slatLab,{opacity:so});
+
+    // chaîne avec coude
+    c.set(this.picR,{opacity:s.relu*(1-s.sig)});
+    c.set(this.picS,{opacity:s.relu*s.sig});
+    c.set(this.labR,{opacity:s.relu*(1-s.sig)});
+    c.set(this.labS,{opacity:s.relu*s.sig});
+    c.set(this.rectS,{opacity:s.sig});
+    c.set(this.bK,{opacity:s.relu*(1-s.sig)});
+    c.set(this.bKt,{opacity:s.relu*(1-s.sig)});
+    this.bKt.textContent='× '+fmtS(k);
+    this.aB1.set(96,344,126,344,s.relu);
+    this.aB2.set(251,344,284,344,s.relu*(1-s.sig));
+    this.aB3.set(400,344,435,344,s.relu*(1-s.sig));
+    c.set(this.sB,{opacity:s.relu});
+    c.set(this.oB,{opacity:s.relu*(1-s.sig)});
+    c.set(this.oBs,{opacity:s.relu*s.sig});
+    const edit=s.handles>.5; let ob;
+    if(s.sig>.5) ob='entre 0 et 1';
+    else if(edit) ob=Math.abs(cc)<1e-9?`0 ou ${fmtS(k)}x`:(cc<0?`0 ou ${fmtS(k)}·(x + ${fmtS(-cc)})`:`0 ou ${fmtS(k)}·(x − ${fmtS(cc)})`);
+    else ob='0 ou 6x';
+    this.oB.textContent=ob;
+    const uB=(t*.28)%1;
+    c.set(this.pB,{cx:75+uB*380,cy:344,opacity:s.relu*c.smooth(0,.05,uB)*(1-c.smooth(.9,1,uB))});
+
+    // ligne de signal
+    const cut=s.relu*(1-s.sig);
+    c.set(this.shade,{width:Math.max(0,pxL(cc)-120),opacity:.13*cut});
+    c.set(this.coupe,{opacity:cut,x:(120+pxL(cc))/2});
+    this.dots.forEach(d=>{ const xi=(d.x-120)/80-3;
+      const oCut=.12+.88*c.smooth(cc-.12,cc+.12,xi);
+      const oSig=.12+.88*sig(3*(xi-cc));
+      d.e.setAttribute('opacity',(1-s.relu)*.95+s.relu*(1-s.sig)*oCut+s.relu*s.sig*oSig); });
+
+    // graphe haut : droite 6x
+    c.set(this.g1,{'stroke-dasharray':`${L1*s.draw1} ${L1+10}`,opacity:s.lin});
+    // graphe bas : coude
+    const xEnd=Math.min(3,cc+18/k), yEnd=k*(xEnd-cc);
+    const x2=pxG(xEnd), y2=pyB(yEnd);
+    const L2=(pxG(cc)-pxG(-3))+Math.hypot(x2-pxG(cc),460-y2);
+    c.set(this.g2,{d:`M${pxG(-3)} 460 L${pxG(cc)} 460 L${x2} ${y2}`,'stroke-dasharray':`${L2*s.draw2} ${L2+10}`,opacity:s.relu*(1-s.sig)});
+    c.set(this.gD,{opacity:s.ex}); c.set(this.gDl,{opacity:s.ex});
+    this.pts.forEach((p,i)=>{ const q=PT[i], e=c.ease(s.ex);
+      c.set(p,{opacity:s.ex,transform:`translate(${pxG(q[0])} ${pyB(q[1])}) scale(${.4+.6*e})`}); });
+    c.set(this.g3,{'stroke-dasharray':`${this.L3*s.draw3} ${this.L3+10}`,opacity:s.sig});
+    this.yB.forEach(e=>e.setAttribute('opacity',1-s.sig));
+    this.yS.forEach(e=>e.setAttribute('opacity',s.sig));
+    this.eC.textContent=`coude c = ${fmtS(cc)}`;
+    this.eK.textContent=`pente k = ${fmtS(k)}`;
+    c.set(this.eC,{opacity:s.handles}); c.set(this.eK,{opacity:s.handles});
+    // poignées
+    const pu=.25+.15*Math.sin(3*t);
+    c.set(this.hC,{cx:pxG(cc),cy:460,opacity:s.handles});
+    c.set(this.hCd,{cx:pxG(cc),cy:460,opacity:s.handles});
+    c.set(this.haloC,{cx:pxG(cc),cy:460,opacity:s.handles*pu});
+    const yk=Math.min(pyB(k*(2.6-cc)),336);
+    c.set(this.hK,{cx:pxG(2.6),cy:yk,opacity:s.handles});
+    c.set(this.hKd,{cx:pxG(2.6),cy:yk,opacity:s.handles});
+    c.set(this.haloK,{cx:pxG(2.6),cy:yk,opacity:s.handles*pu});
+    const pe=s.handles>.5?'all':'none';
+    this.hC.setAttribute('pointer-events',pe); this.hK.setAttribute('pointer-events',pe);
+
+    // formule : morceaux et valeurs en direct
+    const OP={flin:s.flin, fdef:s.fdef, flt:s.frelu, fv:s.frelu, fsig:s.fsig};
+    for(const id in OP){ const e=document.getElementById(id); if(e){ e.style.opacity=OP[id]; e.style.display=OP[id]>0.01?'':'none'; } }
+    const fv=document.getElementById('fv');
+    if(fv){ const cs=Math.abs(cc)<1e-9?'x':(cc<0?`x + ${fmtS(-cc)}`:`x − ${fmtS(cc)}`);
+      fv.textContent=`= ${fmtS(k)} · ReLU(${cs})`; }
+  },
+});
+</script></body></html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le routage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le routage : sept routeurs, neuf liens. Chaque routeur ne connaît que ses voisins et
+   choisit celui qui annonce la plus courte distance vers le récepteur : pour un voisin v,
+   coût = 1 + distance de v au récepteur SANS repasser par le routeur (BFS recalculé à
+   chaque image). États cumulés : net, first, rule, flow, down, ack, cong, formula, handles.
+   Dernière étape : cliquer un lien le coupe ou le répare, les tables et les paquets se
+   réorientent en direct. Table : « G → voisin (distance) », « ∞ (coupé) » si le lien tombe. */
+const P=[{x:95,y:420},{x:250,y:330},{x:415,y:215},{x:110,y:185},{x:300,y:95},{x:460,y:111},{x:575,y:100}];
+const LN=['A','B','C','D','E','F','G'],REC=6,V=130;
+const ED=[[0,1],[1,2],[2,6],[1,3],[3,4],[4,5],[5,6],[0,3],[2,5]];
+const ADJ=[[[1,0],[3,7]],[[0,0],[2,1],[3,3]],[[1,1],[6,2],[5,8]],[[4,4],[1,3],[0,7]],[[3,4],[5,5]],[[4,5],[2,8],[6,6]],[[2,2],[5,6]]];
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const sm01=x=>{x=clamp01(x);return x*x*(3-2*x);};
+
+function distAvoid(v,avoid,broken){
+  if(v===REC) return 0;
+  const dist=new Array(7).fill(Infinity);dist[v]=0;const q=[v];
+  while(q.length){const u=q.shift();
+    for(const nb of ADJ[u]) if(nb[0]!==avoid&&!broken[nb[1]]&&dist[nb[0]]===Infinity){dist[nb[0]]=dist[u]+1;q.push(nb[0]);}}
+  return dist[REC];
+}
+function calc(broken){
+  const next=LN.map(()=>-1),cost=LN.map(()=>[]);
+  for(let u=0;u<7;u++){
+    if(u===REC) continue;
+    let best=-1,bc=Infinity;
+    for(const nb of ADJ[u]){
+      const cut=!!broken[nb[1]];
+      let cc=Infinity;
+      if(!cut){const d=distAvoid(nb[0],u,broken);if(d<Infinity)cc=d+1;}
+      cost[u].push({v:nb[0],ei:nb[1],cost:cc,cut});
+      if(cc<bc){bc=cc;best=nb[0];}
+    }
+    next[u]=best;
+  }
+  let route=null;
+  if(next[0]>=0){
+    route=[0];const seen=new Set([0]);let u=0,g=0;
+    while(u!==REC&&g++<10){u=next[u];if(u<0||seen.has(u)){route=null;break;}seen.add(u);route.push(u);}
+    if(route&&route[route.length-1]!==REC) route=null;
+  }
+  const redges=[];
+  if(route) for(let i=0;i+1<route.length;i++){
+    const a=route[i];
+    for(const nb of ADJ[a]) if(nb[0]===route[i+1]) redges.push(nb[1]);
+  }
+  return {cost,next,route,redges,rset:new Set(redges)};
+}
+function poly(route){
+  const pts=route.map(i=>P[i]),cum=[0];
+  for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+  return {pts,cum,L:cum[cum.length-1]};
+}
+function atD(pl,d){
+  const L=pl.L,x=((d%L)+L)%L;
+  let i=1;
+  while(i<pl.cum.length-1&&pl.cum[i]<x) i++;
+  const a=pl.pts[i-1],b=pl.pts[i],seg=(pl.cum[i]-pl.cum[i-1])||1;
+  const t=(x-pl.cum[i-1])/seg;
+  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,d:x};
+}
+
+/* niveau de coupure manuelle par lien (anime sur 0,35 s apres clic) ;
+   pour B-C (lien 1) c'est un facteur de reparation : b1 = down * (1 - m) */
+const MK=ED.map(()=>({from:0,to:0,t0:-9}));
+let S=null,cleaned=true,tNow=0,sel=0,ROd=null,RCd=null;
+const mVal=(i,t)=>{const m=MK[i];return m.from+(m.to-m.from)*sm01((t-m.t0)/0.35);};
+const bOf=(s,t)=>ED.map((_,i)=>i===1?clamp01(s.down*(1-mVal(1,t))):clamp01(mVal(i,t)));
+function toggle(ei){
+  if(!S||S.handles<0.5) return;
+  const m=MK[ei],cur=m.from+(m.to-m.from)*sm01((tNow-m.t0)/0.35);
+  m.from=cur;m.to=m.to>0.5?0:1;m.t0=tNow;
+}
+
+/* table de la carte de congestion : ralentit le tiers central du parcours */
+let Wt=null,W1=1,sW=null;
+function cmap(u,K){ if(!Wt||K<0.001) return u; return (u-K*sW(u))/(1-K*W1); }
+
+let hi=[],gl=[],ba=[],bb=[],ra=[],rb=[],cr=[],pk=[],ackEl=null,pulse=null,selr=null,
+    nd=[],haloA=[],haloB=[],dir=null,chk=null,cut=null,nb9=null,panelG=null,tSel=null,rows=[],
+    note=null,hov=null,bars=[],hits=[],nhit=[],frt=null,fhp=null,fdl=null;
+
+VM.run({
+  title:'Le routage', level:'Niveau 5',
+  base:{net:0, first:0, rule:0, flow:0, down:0, ack:0, cong:0, formula:0, handles:0},
+  hint:'✋ clique un lien pour le couper ou le réparer',
+  formula:'<span id="frt" style="font-weight:700"></span><span id="fhp" style="margin-left:26px;font-weight:600"></span><span id="fdl" style="margin-left:26px"></span>',
+  steps:[
+    {caption:'Un paquet part de l\u2019émetteur.', state:{net:1,first:1}, dur:4500},
+    {caption:'Chaque routeur ne connaît que ses voisins.', tag:'règle', state:{rule:1,formula:1}, dur:5500},
+    {caption:'La charge du lien monte.', state:{flow:1}, dur:5000},
+    {caption:'Le lien casse : la table bascule.', state:{down:1}, tween:1600, dur:6500},
+    {caption:'Le récepteur confirme : le trafic reprend.', state:{ack:1}, dur:5000},
+    {caption:'Trop de paquets : la congestion ralentit tout.', tag:'limite', state:{cong:1}, tween:2000, dur:6500},
+    {caption:'À toi : coupe ou répare un lien.', state:{handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const C=c.col; S=c.state;
+    // carte de congestion (fonction fixe, intégrée une fois)
+    const WN=256,wf=u=>c.smooth(0.30,0.44,u)*(1-c.smooth(0.56,0.70,u));
+    Wt=new Float64Array(WN+1); let acc=0;
+    for(let i=1;i<=WN;i++){ acc+=(wf((i-1)/WN)+wf(i/WN))/2/WN; Wt[i]=acc; }
+    W1=Math.max(acc,0.05);
+    sW=u=>{ const x=clamp01(u)*WN,i=Math.min(WN-1,Math.floor(x)); return Wt[i]+(Wt[i+1]-Wt[i])*(x-i); };
+    // liens : halo de route active (dessous), tronçons de base, recouvrement coupé, lueur de congestion
+    const LR=c.layer('route'),LL=c.layer('links'),LG=c.layer('glow');
+    hi=ED.map(()=>c.el(LR,'line',{stroke:C.c3,'stroke-width':11,'stroke-linecap':'round',opacity:0}));
+    gl=ED.map(()=>c.el(LG,'line',{stroke:C.c1,'stroke-width':16,'stroke-linecap':'round',opacity:0}));
+    ba=[];bb=[];ra=[];rb=[];cr=[];
+    ED.forEach(()=>{
+      ba.push(c.el(LL,'line',{stroke:C.line,'stroke-width':5,'stroke-linecap':'round'}));
+      bb.push(c.el(LL,'line',{stroke:C.line,'stroke-width':5,'stroke-linecap':'round'}));
+      ra.push(c.el(LL,'line',{stroke:C.c4,'stroke-width':5,'stroke-linecap':'round',opacity:0}));
+      rb.push(c.el(LL,'line',{stroke:C.c4,'stroke-width':5,'stroke-linecap':'round',opacity:0}));
+      cr.push(c.el(LL,'path',{d:'M-6 -6L6 6M6 -6L-6 6',stroke:C.c4,'stroke-width':3,fill:'none','stroke-linecap':'round',opacity:0}));
+    });
+    // paquets + accusé de réception
+    const LF=c.layer('flow');
+    pk=Array.from({length:8},()=>c.el(LF,'circle',{r:6.5,fill:C.c1,stroke:C.bg,'stroke-width':1.5,opacity:0}));
+    ackEl=c.el(LF,'circle',{r:8,fill:'none',stroke:C.c2,'stroke-width':3,opacity:0});
+    // routeurs
+    const LNn=c.layer('nodes');
+    pulse=c.el(LNn,'circle',{fill:'none',stroke:C.c3,'stroke-width':3,opacity:0});
+    selr=c.el(LNn,'circle',{fill:'none',stroke:C.acc,'stroke-width':2.5,r:30,opacity:0});
+    nd=LN.map((lb,i)=>{
+      const g=c.el(LNn,'g');
+      c.el(g,'circle',{cx:P[i].x,cy:P[i].y,r:24,fill:C.c2,stroke:C.line,'stroke-width':3});
+      const t1=c.el(g,'text',{x:P[i].x,y:P[i].y+8,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:C.bg});
+      t1.textContent=lb; return g;
+    });
+    // textes du graphe
+    const UI=c.layer('ui');
+    const txt=(x,y,tx,fs,fw,fl,an)=>{const e=c.el(UI,'text',{x,y,'font-size':fs,'font-weight':fw,fill:fl,'text-anchor':an||'start'});e.textContent=tx;return e;};
+    txt(95,472,'émetteur',16,400,C.muted,'middle');
+    txt(575,58,'récepteur',16,400,C.muted,'middle');
+    nb9=txt(620,482,'7 routeurs · 9 liens',16,400,C.muted,'end');
+    cut=txt(340,478,'route interrompue',22,700,C.c4,'middle');
+    // halos de l'étape règle : le routeur actif et ses voisins directs
+    haloA=LN.map(()=>c.el(UI,'circle',{r:34,fill:'none',stroke:C.c3,'stroke-width':3.5,opacity:0}));
+    haloB=LN.map(()=>c.el(UI,'circle',{r:30,fill:'none',stroke:C.c3,'stroke-width':2.5,opacity:0}));
+    dir=c.arrow(UI,C.c3,5);
+    chk=c.el(UI,'path',{d:'M612 92 L620 100 L634 76',stroke:C.good,'stroke-width':4,fill:'none','stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    // panneau droit
+    panelG=c.layer('panel');
+    c.el(panelG,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:C.panel,stroke:C.line,'stroke-width':2});
+    const pt=(x,y,tx,fs,fw,fl,an)=>{const e=c.el(panelG,'text',{x,y,'font-size':fs,'font-weight':fw,fill:fl,'text-anchor':an||'start'});e.textContent=tx;return e;};
+    pt(700,74,'Table de routage',17,700,C.ink);
+    tSel=pt(700,102,'Routeur A',21,700,C.c2);
+    pt(700,126,'distance au récepteur',16,400,C.muted);
+    rows=[0,1,2].map(j=>{
+      const yc=160+j*34;
+      const g=c.el(panelG,'g',{opacity:0});
+      const bg=c.el(g,'rect',{x:694,y:yc-16,width:252,height:32,rx:8,fill:C.c3,opacity:0});
+      const nm=c.el(g,'text',{x:706,y:yc+6,'font-size':17,'font-weight':600,fill:C.ink});
+      const vl=c.el(g,'text',{x:940,y:yc+6,'font-size':17,'font-weight':600,fill:C.muted,'text-anchor':'end'});
+      return {g,bg,nm,vl};
+    });
+    note=pt(820,196,'Les paquets arrivent ici.',16,400,C.muted,'middle');
+    note.setAttribute('opacity',0);
+    hov=pt(820,232,'survole un routeur',16,400,C.muted,'middle');
+    hov.setAttribute('opacity',0);
+    c.el(panelG,'line',{x1:694,y1:252,x2:946,y2:252,stroke:C.line,'stroke-width':1.5});
+    pt(700,278,'Charge des liens',16,700,C.ink);
+    bars=[0,1,2,3,4].map(j=>{
+      const yc=310+j*34;
+      const g=c.el(panelG,'g',{opacity:0});
+      const lb=c.el(g,'text',{x:700,y:yc+5,'font-size':16,'font-weight':600,fill:C.ink});
+      c.el(g,'rect',{x:772,y:yc-5,width:108,height:10,rx:5,fill:C.line,opacity:0.45});
+      const fv=c.el(g,'rect',{x:772,y:yc-5,width:0,height:10,rx:5,fill:C.c3});
+      const pc=c.el(g,'text',{x:940,y:yc+5,'font-size':16,'font-weight':600,fill:C.ink,'text-anchor':'end'});
+      return {g,lb,fv,pc};
+    });
+    c.el(panelG,'circle',{cx:706,cy:473,r:5,fill:C.c1});
+    pt(718,478,'paquets',16,400,C.muted);
+    c.el(panelG,'line',{x1:792,y1:473,x2:812,y2:473,stroke:C.c3,'stroke-width':4,'stroke-linecap':'round'});
+    pt(820,478,'route',16,400,C.muted);
+    c.el(panelG,'line',{x1:876,y1:473,x2:896,y2:473,stroke:C.c4,'stroke-width':4,'stroke-linecap':'round'});
+    pt(904,478,'coupé',16,400,C.muted);
+    // zones de clic : liens (couper / réparer) et routeurs (table affichée)
+    const HT=c.layer('hit');
+    hits=ED.map((e2,i)=>{
+      const a=P[e2[0]],b=P[e2[1]];
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;
+      const r=c.el(HT,'rect',{x:-len/2,y:-14,width:len,height:28,fill:'transparent',
+        transform:'translate('+((a.x+b.x)/2)+' '+((a.y+b.y)/2)+') rotate('+ang.toFixed(2)+')'});
+      c.drag(r,()=>{},()=>toggle(i));
+      return r;
+    });
+    nhit=LN.map((lb,i)=>{
+      const h=c.el(HT,'circle',{cx:P[i].x,cy:P[i].y,r:30,fill:'transparent'});
+      const pick=()=>{sel=i;};
+      h.addEventListener('pointerenter',pick);
+      c.drag(h,()=>{},pick);
+      return h;
+    });
+    ['route','links','glow','flow','nodes','ui','panel'].forEach(n=>{c.layer(n).style.pointerEvents='none';});
+    frt=document.getElementById('frt'); fhp=document.getElementById('fhp'); fdl=document.getElementById('fdl');
+  },
+  render(c,s,t){
+    const C=c.col; tNow=t;
+    const b=bOf(s,t);
+    if(s.handles<0.5){
+      if(!cleaned){ MK.forEach(m=>{ m.from=m.from+(m.to-m.from)*sm01((t-m.t0)/0.35); m.to=0; m.t0=t; }); cleaned=true; }
+    } else cleaned=false;
+    const broken=b.map(v=>v>0.5);
+    const R=calc(broken);
+    // une liaison en cours de changement : transition douce des paquets
+    let tE=-1,tV=0;
+    for(let i=0;i<b.length;i++) if(b[i]>0.02&&b[i]<0.98){ tE=i; tV=b[i]; break; }
+    let plO=null,plC=null,gT=0;
+    if(tE>=0){
+      const oB=broken.slice(); oB[tE]=false;
+      const cB=broken.slice(); cB[tE]=true;
+      const RO=calc(oB),RC=calc(cB);
+      gT=sm01((tV-0.25)/0.5);
+      if(RO.route) plO=poly(RO.route);
+      if(RC.route) plC=poly(RC.route);
+      ROd=RO; RCd=RC;
+    } else { ROd=R; RCd=R; }
+    const pl=R.route?poly(R.route):null;
+    const hops=R.route?R.route.length-1:0;
+    const gate=Math.max(s.cong,s.handles);
+    const hO=ROd.route?ROd.route.length-1:0,hC=RCd.route?RCd.route.length-1:0;
+    const hopsEff=tE>=0?hO+(hC-hO)*gT:hops;
+    const congEff=gate*c.smooth(3.2,3.8,hopsEff);
+    const K=0.72*congEff;
+    const ld=Math.min(98,20+46*s.flow+32*congEff);
+    // position sur le parcours courant, avec transition et carte de congestion
+    const posAt=d=>{
+      const at=pl=>{ const u=(((d%pl.L)+pl.L)%pl.L)/pl.L; return atD(pl,cmap(u,K)*pl.L); };
+      if(tE>=0){
+        const o=plO?at(plO):null,c=plC?at(plC):null;
+        if(o&&c) return {x:o.x+(c.x-o.x)*gT,y:o.y+(c.y-o.y)*gT,m:1,dd:o.d,L:plO.L};
+        if(o) return {x:o.x,y:o.y,m:1-gT,dd:o.d,L:plO.L};
+        if(c) return {x:c.x,y:c.y,m:gT,dd:c.d,L:plC.L};
+        return null;
+      }
+      if(!pl) return null;
+      const p=at(pl); return {x:p.x,y:p.y,m:1,dd:p.d,L:pl.L};
+    };
+    // liens
+    ED.forEach((e2,i)=>{
+      const A=P[e2[0]],B=P[e2[1]];
+      const mx=(A.x+B.x)/2,my=(A.y+B.y)/2;
+      const dl=Math.hypot(B.x-A.x,B.y-A.y)||1,ux=(B.x-A.x)/dl,uy=(B.y-A.y)/dl;
+      const g=b[i]*13;
+      c.set(ba[i],{x1:A.x,y1:A.y,x2:mx-ux*g,y2:my-uy*g});
+      c.set(bb[i],{x1:B.x,y1:B.y,x2:mx+ux*g,y2:my+uy*g});
+      const ro=sm01((b[i]-0.4)/0.3);
+      c.set(ra[i],{x1:A.x,y1:A.y,x2:mx-ux*g,y2:my-uy*g,opacity:ro});
+      c.set(rb[i],{x1:B.x,y1:B.y,x2:mx+ux*g,y2:my+uy*g,opacity:ro});
+      c.set(cr[i],{transform:'translate('+mx+' '+my+')',opacity:sm01((b[i]-0.5)/0.3)});
+      let hiO=R.rset.has(i)?1:0;
+      if(tE>=0){ const o=ROd.rset.has(i)?1:0,c2=RCd.rset.has(i)?1:0; hiO=o+(c2-o)*gT; }
+      c.set(hi[i],{x1:A.x,y1:A.y,x2:B.x,y2:B.y,opacity:hiO*s.net*(1-b[i])});
+      c.set(gl[i],{x1:A.x,y1:A.y,x2:B.x,y2:B.y,opacity:R.rset.has(i)?0.32*clamp01((ld-80)/18)*s.net:0});
+    });
+    // paquets
+    const capFor=L=>Math.max(1,Math.floor((L-70)/115));
+    const want=1+2*s.flow+3*congEff;
+    let nPk=0;
+    if(pl) nPk=Math.min(Math.round(want),capFor(pl.L));
+    else if(plO) nPk=Math.min(Math.round(want),capFor(plO.L));
+    else if(plC) nPk=Math.min(Math.round(want),capFor(plC.L));
+    pk.forEach((el,k)=>{
+      let o=0,x=0,y=0;
+      if(k<nPk+1){
+        const q=posAt(t*V+80+k*115);
+        if(q){ x=q.x; y=q.y;
+          o=sm01(q.dd/25)*sm01((q.L-q.dd)/25)*clamp01(nPk-k)*q.m*s.net; }
+      }
+      c.set(el,{cx:x,cy:y,opacity:o});
+    });
+    // accusé de réception : parcourt la route en sens inverse
+    let ao=0,ax=0,ay=0;
+    if(s.ack>0.01){
+      const q=posAt(-(t*V*0.8+300));
+      if(q){ ao=s.ack*s.net*q.m*sm01(q.dd/25)*sm01((q.L-q.dd)/25); ax=q.x; ay=q.y; }
+    }
+    c.set(ackEl,{cx:ax,cy:ay,opacity:ao});
+    c.set(chk,{opacity:s.ack*s.net});
+    // nœuds, sélection, pulsation et halos de l'étape règle
+    const ph=s.first*(1-s.rule)*s.net;
+    c.set(pulse,{cx:P[0].x,cy:P[0].y,r:31+5*Math.sin(4*t),opacity:0.8*ph});
+    {
+      const A=P[0],B=P[1],dl=Math.hypot(B.x-A.x,B.y-A.y),ux=(B.x-A.x)/dl,uy=(B.y-A.y)/dl;
+      dir.set({x:A.x+34*ux,y:A.y+34*uy},{x:B.x-30*ux,y:B.y-30*uy},ph);
+    }
+    // chaque routeur du trajet n'éclaire que ses voisins directs
+    const ru=s.rule*(1-s.flow)*s.net;
+    let act=-1,nbs=null;
+    if(ru>0.01&&R.route){
+      act=R.route[Math.floor(t/1.6)%R.route.length];
+      nbs=new Set(ADJ[act].map(nb=>nb[0]));
+    }
+    haloA.forEach((h2,i)=>c.set(h2,{cx:P[i].x,cy:P[i].y,opacity:(i===act)?ru:0}));
+    haloB.forEach((h2,i)=>c.set(h2,{cx:P[i].x,cy:P[i].y,opacity:(act>=0&&nbs.has(i))?0.75*ru:0}));
+    nd.forEach((g,i)=>{
+      let op=s.net;
+      if(act>=0&&i!==act&&!nbs.has(i)) op*=0.35;
+      c.set(g,{opacity:op});
+    });
+    c.set(selr,{cx:P[sel].x,cy:P[sel].y,opacity:0.9*s.net});
+    c.set(cut,{opacity:s.net*(R.route?0:1)});
+    c.set(nb9,{opacity:s.net});
+    // panneau : table du routeur survolé « G → voisin (distance) »
+    panelG.setAttribute('opacity',s.net);
+    tSel.textContent='Routeur '+LN[sel];
+    const cst=R.cost[sel]||[];
+    rows.forEach((r,j)=>{
+      const e=cst[j],ok=sel!==REC&&!!e;
+      c.set(r.g,{opacity:ok?1:0});
+      if(!ok) return;
+      const ch=R.next[sel]===e.v&&e.cost<Infinity;
+      r.nm.textContent=LN[REC]+' \u2192 '+LN[e.v];
+      r.vl.textContent=e.cut?'\u221E (coup\u00E9)':(e.cost===Infinity?'\u221E':'('+e.cost+'\u00A0'+(e.cost>1?'sauts':'saut')+')');
+      c.set(r.bg,{opacity:ch?0.18:(e.cut?0.12:0)});
+      r.nm.setAttribute('fill',ch?C.c3:(e.cut?C.c4:C.ink));
+      r.vl.setAttribute('fill',(e.cut||e.cost===Infinity)?C.c4:(ch?C.c3:C.muted));
+    });
+    note.setAttribute('opacity',sel===REC?1:0);
+    hov.setAttribute('opacity',(sel!==REC&&cst.length<3)?0.85:0);
+    // panneau : charge des liens de la route active
+    bars.forEach((b2,j)=>{
+      const e2=R.redges[j],ok=e2!==undefined;
+      c.set(b2.g,{opacity:ok?1:0});
+      if(!ok) return;
+      const pr=ED[e2];
+      b2.lb.textContent=LN[pr[0]]+'\u2013'+LN[pr[1]];
+      b2.fv.setAttribute('width',(108*ld/100).toFixed(1));
+      b2.fv.setAttribute('fill',ld>=88?C.c1:C.c3);
+      b2.pc.textContent=Math.round(ld)+'\u00A0%';
+    });
+    // formule : route, nombre de sauts, délai
+    if(R.route){
+      frt.textContent=R.route.map(i=>LN[i]).join(' → ');
+      frt.style.color=C.ink;
+      fhp.textContent=hops+'\u00A0'+(hops>1?'sauts':'saut');
+      fhp.style.color=C.c3;
+      fdl.textContent='délai\u00A0'+Math.round(8*hops+46*congEff)+'\u00A0ms';
+      fdl.style.color=congEff>0.4?C.c1:C.muted;
+    }else{
+      frt.textContent='route interrompue'; frt.style.color=C.c4;
+      fhp.textContent=''; fdl.textContent='';
+    }
+    // curseurs
+    const cur=s.handles>0.5?'pointer':'default';
+    hits.forEach(h=>h.style.cursor=cur);
+    nhit.forEach(h=>h.style.cursor='pointer');
+  },
+});
+</script></body></html>

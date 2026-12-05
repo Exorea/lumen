@@ -1,0 +1,194 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Effet Doppler</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Effet Doppler (Tle spé). Sirène de fréquence f = 800 Hz dans l’air (célérité v = 340 m/s) :
+   au repos, les fronts d’onde circulaires sont espacés de λ = v/f = 0,425 m. Si la source
+   avance à vₛ vers l’observateur, les fronts se resserrent devant elle : λ′ = (v−vₛ)/f et
+   f′ = f·v/(v−vₛ) augmente (son perçu plus aigu) ; en s’éloignant, f′ = f·v/(v+vₛ) = 735 Hz
+   (plus grave). Si vₛ > v, onde de choc : cône de Mach, sin α = v/vₛ. Dernière étape :
+   on fait varier vₛ de 0 à 400 m/s, fronts, λ′, f′ et cône suivent en direct ; si vₛ ≥ v
+   devant, f′ et λ′ affichent « — » (division par zéro évitée). */
+const F=800, V=340, PX=140, XS=230, YS=270, N=5;   // f (Hz), v (m/s), échelle (px/m), source, 5 fronts
+const SL={x0:710, x1:930, y:428, vmax:400};        // curseur vₛ dans le panneau
+const at=(c,g,x,y,o)=>{c.set(g,{transform:'translate('+x.toFixed(1)+' '+y.toFixed(1)+')',opacity:o});};
+
+VM.run({
+  title:'Effet Doppler', level:'Tle spé',
+  base:{fronts:0, vals:0, lam:0, vs:0, dir:1, fp:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur vₛ',
+  formula:'<span><span style="color:var(--c3);font-weight:700">f reçue</span><span class="eq"> = </span>'
+    +VM.frac('<span style="color:var(--c3)">f</span><span class="eq">·</span><span style="color:var(--accent)">v</span>',
+            '<span style="color:var(--accent)">v</span><span class="eq" id="fms"> − </span><span style="color:var(--c1)">vₛ</span>')
+    +'</span><span><span class="eq"> = </span><span id="fmr" style="color:var(--c3);font-weight:700">877 Hz</span></span>',
+  steps:[
+    {caption:'Sirène au repos : 800 Hz.', state:{fronts:1, vals:1}, dur:4600},
+    {caption:'λ = v/f = 0,425 m.', state:{lam:1}, dur:5200},
+    {caption:'Elle avance à 30 m/s vers toi.', state:{vs:30}, tween:2600, dur:6000},
+    {caption:'f′ = 877 Hz, plus aigu.', state:{fp:1, formula:1}, dur:5600},
+    {caption:'Elle s’éloigne : 735 Hz.', state:{dir:-1}, tween:2600, dur:6000},
+    {caption:'vₛ > v : onde de choc.', state:{dir:1, vs:400}, tween:3200, dur:6500},
+    {caption:'À toi : glisse vₛ.', state:{vs:30, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ink=c.col.ink, ln=c.col.line;
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':size,'text-anchor':anchor||'start'});if(w)e.setAttribute('font-weight',w);e.textContent=s;return e;};
+    const tag=(p,s,f,size,anchor)=>{const g=c.el(p,'g',{});const t=c.el(g,'text',{x:0,y:0,fill:f,'font-size':size,'text-anchor':anchor||'middle','font-weight':700});t.textContent=s;
+      let b={x:-s.length*size*.3,y:-size*.8,width:s.length*size*.6,height:size*1.2};try{b=t.getBBox();}catch(e){}
+      const r=c.el(g,'rect',{x:b.x-7,y:b.y-4,width:b.width+14,height:b.height+7,rx:8,fill:c.col.bg,stroke:ln,'stroke-width':1.5});
+      g.insertBefore(r,t);return g;};
+
+    /* ---------- figure (gauche, x 40–640) ---------- */
+    const FIG=c.layer('fig');
+    const note=c.el(FIG,'text',{x:48,y:36,fill:mut,'font-size':16,stroke:c.col.bg,'stroke-width':5,'paint-order':'stroke'});
+    note.textContent='schéma, pas à l’échelle';
+    c.el(FIG,'line',{x1:60,y1:YS,x2:625,y2:YS,stroke:mut,'stroke-width':2,'stroke-dasharray':'5 9',opacity:.7});
+    /* bandeau dans le coin supérieur droit, hors d’atteinte des fronts (rayon max < 298 px) */
+    this.frontTag=c.el(FIG,'text',{x:0,y:0,fill:c.col.c2,'font-size':16,'text-anchor':'end','font-weight':700});
+    this.frontTag.textContent='fronts d’onde'; at(c,this.frontTag,624,66,0);
+
+    const defs=c.el(c.svg,'defs'), cp=c.el(defs,'clipPath',{id:'fclip'});
+    c.el(cp,'rect',{x:44,y:44,width:592,height:452});
+    const CG=c.el(c.layer('clip'),'g',{'clip-path':'url(#fclip)'});
+    this.rings=[]; for(let k=0;k<N;k++) this.rings.push(c.el(CG,'circle',{fill:'none',stroke:c.col.c2,'stroke-width':3,opacity:0}));
+    this.coneG=c.el(CG,'g',{opacity:0});
+    this.coneFill=c.el(this.coneG,'path',{fill:c.col.c4,'fill-opacity':.12});
+    this.coneL1=c.el(this.coneG,'line',{stroke:c.col.c4,'stroke-width':3,'stroke-linecap':'round'});
+    this.coneL2=c.el(this.coneG,'line',{stroke:c.col.c4,'stroke-width':3,'stroke-linecap':'round'});
+
+    /* ---------- mesure de λ entre deux fronts, côté observateur ---------- */
+    const LM=c.layer('lam');
+    this.lamG=c.el(LM,'g',{opacity:0});
+    this.lt1=c.el(this.lamG,'line',{stroke:c.col.c2,'stroke-width':2.5,opacity:.8});
+    this.lt2=c.el(this.lamG,'line',{stroke:c.col.c2,'stroke-width':2.5,opacity:.8});
+    this.lL=c.el(this.lamG,'line',{stroke:c.col.c2,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.lH1=c.el(this.lamG,'path',{fill:c.col.c2});
+    this.lH2=c.el(this.lamG,'path',{fill:c.col.c2});
+    /* étiquette λ sans cadre, placée au-delà du front le plus externe (hors des cercles) */
+    this.lamTag=c.el(this.lamG,'text',{x:0,y:0,fill:c.col.c2,'font-size':18,'text-anchor':'start','font-weight':700});
+
+    /* ---------- source (sirène) et observateur ---------- */
+    const SRC=c.layer('src');
+    this.sirG=c.el(SRC,'g',{opacity:0});
+    c.el(this.sirG,'circle',{cx:XS,cy:YS,r:15,fill:c.col.panel,stroke:c.col.c1,'stroke-width':3});
+    this.mem=c.el(this.sirG,'circle',{cx:XS+12,cy:YS,r:5,fill:c.col.c1});
+    this.sirTag=tag(this.sirG,'sirène',mut,16); at(c,this.sirTag,XS,YS-42,1);
+    this.vA=c.arrow(SRC,c.col.c1,5);
+    this.vTag=tag(SRC,'vₛ',c.col.c1,17); at(c,this.vTag,XS+26,YS-16,0);
+    this.coneTag=tag(SRC,'cône de Mach',c.col.c4,16); at(c,this.coneTag,XS-140,YS+50,0);
+    const OBS=c.layer('obs');
+    this.obsG=c.el(OBS,'g',{opacity:0});
+    c.el(this.obsG,'path',{d:'M592 298 Q612 268 632 298',fill:'none',stroke:c.col.bg,'stroke-width':11,'stroke-linecap':'round'});
+    c.el(this.obsG,'path',{d:'M592 298 Q612 268 632 298',fill:'none',stroke:ink,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(this.obsG,'circle',{cx:612,cy:246,r:10,fill:c.col.bg,stroke:ink,'stroke-width':3});
+    this.obsTag=tag(this.obsG,'observateur',mut,16,'end'); at(c,this.obsTag,634,332,1);
+
+    /* ---------- panneau de valeurs (droite, x 680–960) ---------- */
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(PA,820,72,'Valeurs',mut,17,'middle');
+    this.gVals=c.el(PA,'g',{opacity:0});
+    txt(this.gVals,700,112,'f (source)',c.col.c3,16); txt(this.gVals,940,112,'800\u00A0Hz',c.col.c3,20,'end',700);
+    txt(this.gVals,700,152,'v (air)',c.col.acc,16); txt(this.gVals,940,152,'340\u00A0m/s',c.col.acc,20,'end',700);
+    this.vsRow=c.el(PA,'g',{opacity:0});
+    txt(this.vsRow,700,192,'vₛ (source)',c.col.c1,16); this.vsVal=txt(this.vsRow,940,192,'',c.col.c1,20,'end',700);
+    this.lamRow=c.el(PA,'g',{opacity:0});
+    this.lamLab=txt(this.lamRow,700,237,'λ',c.col.c2,16); this.lamVal=txt(this.lamRow,940,237,'',c.col.c2,20,'end',700);
+    this.fpRow=c.el(PA,'g',{opacity:0});
+    txt(this.fpRow,700,282,'f′ reçue',c.col.c3,16); this.fpVal=txt(this.fpRow,940,282,'',c.col.c3,20,'end',700);
+    this.qual=txt(this.fpRow,700,308,'',mut,16);
+    this.saRow=c.el(PA,'g',{opacity:0});
+    txt(this.saRow,700,352,'sin α = v/vₛ',c.col.c4,16); this.saVal=txt(this.saRow,940,352,'',c.col.c4,20,'end',700);
+    c.el(PA,'line',{x1:700,y1:374,x2:940,y2:374,stroke:ln,'stroke-width':2});
+
+    /* curseur interactif vₛ */
+    this.slG=c.el(PA,'g',{opacity:0});
+    this.slTitle=txt(this.slG,700,398,'',c.col.c1,16,'start',700);
+    c.el(this.slG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.slFill=c.el(this.slG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x0,y2:SL.y,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    const xv=SL.x0+(SL.x1-SL.x0)*V/SL.vmax;   // position du repère v = 340 m/s
+    c.el(this.slG,'line',{x1:xv,y1:SL.y-7,x2:xv,y2:SL.y+7,stroke:c.col.acc,'stroke-width':3});
+    txt(this.slG,xv,SL.y-13,'v',c.col.acc,16,'middle',700);
+    this.slH=c.el(this.slG,'circle',{cx:SL.x0,cy:SL.y,r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.slHF=c.el(this.slG,'circle',{cx:SL.x0,cy:SL.y,r:20,fill:c.col.c1,'fill-opacity':.18});
+    txt(this.slG,SL.x0,SL.y+26,'0',mut,16,'middle');
+    txt(this.slG,SL.x1,SL.y+26,'400',mut,16,'middle');
+    const setVs=p=>{c.stop('vs'); c.state.vs=Math.round(c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1)*SL.vmax/5)*5;};
+    c.drag(this.slH,setVs); c.drag(this.slHF,setVs);
+
+    this.fmr=c.formula.querySelector('#fmr'); this.fms=c.formula.querySelector('#fms');
+  },
+  render(c,s,t){
+    const vs=c.clamp(s.vs,0,SL.vmax), dir=s.dir>=0?1:-1;
+    const den=V-dir*vs, ok=den>0.5;                       // v−vₛ en approchant ; « — » si vₛ ≥ v
+    const lamVal=ok?VM.fmt(den/F,3)+'\u00A0m':'—';
+    const fpVal=ok?VM.fmt(F*V/den,0)+'\u00A0Hz':'—';
+    const ph=(2*t)%1;                                     // les fronts avancent à vitesse constante (schéma ralenti)
+    /* fronts d'onde : front d’âge a, centre à vₛ·a derrière la source, rayon v·a */
+    for(let k=0;k<N;k++){
+      const a=(k+ph)/F, r=V*a*PX, xc=XS-dir*vs*a*PX;
+      c.set(this.rings[k],{cx:xc.toFixed(1),cy:YS,r:Math.max(.5,r).toFixed(1),opacity:(s.fronts*(1-.42*k/(N-1))).toFixed(3)});
+    }
+    c.set(this.frontTag,{opacity:s.fronts});
+    c.set(this.obsG,{opacity:s.fronts});
+    c.set(this.sirG,{opacity:s.fronts});
+    const mr=Math.max(.1,s.fronts*(4.5+1.8*Math.sin(4*Math.PI*t)));
+    c.set(this.mem,{r:mr.toFixed(2)});
+    /* flèche vitesse de la source */
+    const aO=c.smooth(0,6,vs), La=26+vs*.45;
+    this.vA.set({x:XS+dir*26,y:YS},{x:XS+dir*La,y:YS},aO);
+    at(c,this.vTag,XS+dir*(26+(La-26)/2),YS-16,aO);
+    /* cône de Mach si vₛ > v : sin α = v/vₛ */
+    const coneO=vs>V?c.smooth(V+1,V+30,vs):0;
+    if(coneO>.001){
+      const al=Math.asin(c.clamp(V/vs,0,1)), ca=Math.cos(al), sa=Math.sin(al), Lc=560;
+      const bx=XS-dir*ca*Lc, y1=YS-sa*Lc, y2=YS+sa*Lc;
+      c.set(this.coneFill,{d:'M'+XS+' '+YS+'L'+bx.toFixed(1)+' '+y1.toFixed(1)+'L'+bx.toFixed(1)+' '+y2.toFixed(1)+'Z'});
+      c.set(this.coneL1,{x1:XS,y1:YS,x2:bx.toFixed(1),y2:y1.toFixed(1)});
+      c.set(this.coneL2,{x1:XS,y1:YS,x2:bx.toFixed(1),y2:y2.toFixed(1)});
+      c.set(this.coneG,{opacity:coneO});
+      at(c,this.coneTag,XS-dir*140,YS+50,coneO);
+    } else { c.set(this.coneG,{opacity:0}); c.set(this.coneTag,{opacity:0}); }
+    /* mesure de λ entre deux fronts successifs, côté observateur */
+    const sp=den/F*PX, vis=s.lam*(ok?1:0)*c.smooth(14,26,sp);
+    c.set(this.lamG,{opacity:vis});
+    if(vis>.001){
+      const y=YS+38, edge=k=>{const a=(k+ph)/F,r=V*a*PX,xc=XS-dir*vs*a*PX;return xc+Math.sqrt(Math.max(0,r*r-38*38));};
+      const x1=edge(N-2), x2=edge(N-1);   // front le plus externe = bord droit max de tous les cercles
+      c.set(this.lt1,{x1:x1.toFixed(1),y1:y-10,x2:x1.toFixed(1),y2:y+10});
+      c.set(this.lt2,{x1:x2.toFixed(1),y1:y-10,x2:x2.toFixed(1),y2:y+10});
+      c.set(this.lL,{x1:x1.toFixed(1),y1:y,x2:x2.toFixed(1),y2:y});
+      this.lH1.setAttribute('d','M'+x1.toFixed(1)+' '+y+'L'+(x1+13).toFixed(1)+' '+(y-5.5)+'L'+(x1+13).toFixed(1)+' '+(y+5.5)+'Z');
+      this.lH2.setAttribute('d','M'+x2.toFixed(1)+' '+y+'L'+(x2-13).toFixed(1)+' '+(y-5.5)+'L'+(x2-13).toFixed(1)+' '+(y+5.5)+'Z');
+      at(c,this.lamTag,x2+12,y+5,1);
+      this.lamTag.textContent=vs<.5?'λ':'λ′';
+    }
+    /* panneau : valeurs en direct */
+    c.set(this.gVals,{opacity:s.vals});
+    c.set(this.vsRow,{opacity:c.smooth(0,8,vs)});
+    this.vsVal.textContent=VM.fmt(vs,0)+'\u00A0m/s';
+    c.set(this.lamRow,{opacity:s.lam});
+    this.lamLab.textContent=vs<.5?'λ':'λ′';
+    this.lamVal.textContent=lamVal;
+    c.set(this.fpRow,{opacity:s.fp});
+    this.fpVal.textContent=fpVal;
+    const q=!ok?['onde de choc',c.col.c4]:(dir>0?['perçu plus aigu',c.col.good]:['perçu plus grave',c.col.acc]);
+    this.qual.textContent=q[0]; c.set(this.qual,{fill:q[1]});
+    c.set(this.saRow,{opacity:coneO});
+    if(coneO>.001) this.saVal.textContent=VM.fmt(V/vs,2);
+    /* curseur vₛ */
+    c.set(this.slG,{opacity:s.handles});
+    const hx=SL.x0+(SL.x1-SL.x0)*vs/SL.vmax;
+    c.set(this.slFill,{x2:hx.toFixed(1)}); c.set(this.slH,{cx:hx.toFixed(1)}); c.set(this.slHF,{cx:hx.toFixed(1)});
+    this.slTitle.textContent='vₛ = '+VM.fmt(vs,0)+'\u00A0m/s';
+    const pe=s.handles>.5?'auto':'none';
+    this.slH.style.pointerEvents=pe; this.slHF.style.pointerEvents=pe;
+    /* formule : signe du dénominateur et résultat en direct */
+    if(this.fmr){
+      if(!ok){ this.fmr.textContent='onde de choc'; this.fmr.style.color='var(--c4)'; }
+      else { this.fmr.textContent=fpVal; this.fmr.style.color=''; }
+      this.fms.textContent=dir>0?' − ':' + ';
+    }
+  },
+});
+</script></body></html>

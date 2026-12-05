@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le canon du corps</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.5;
+ART.run({T:'Le canon du corps',L:'Dépasser la règle',base:{n:7.5,g:0},formula:'<span><b id="nt"></b> têtes</span>',
+ pics:{mu:['manet-old-musician',(c,g,P,R)=>{for(let i=0;i<=5;i++)ART.ln(c,g,P(.385,.222+i*.11),P(.56,.222+i*.11),c.col.c1,3);}],gr:['greco-martin',(c,g,P)=>{for(let i=0;i<=10;i++)ART.ln(c,g,P(.02,.25+i*.0695),P(.36,.25+i*.0695),c.col.c1,3);}]},
+ S:[
+  ['Une silhouette.',0,{}],
+  ['On la mesure en têtes.','règle',{g:1,formula:1}],
+  ['Un canon héroïque : 8 têtes.','règle',{n:8}],
+  ['Manet : l’enfant, environ 5 têtes.','limite',{sc:0,formula:0,mu:1,muo:1},5200],
+  ['El Greco : le mendiant, environ 10 !','contre-exemple',{mu:0,muo:0,gr:1,gro:1},5600],
+  ['Étire la silhouette.',0,{gr:0,gro:0,sc:1,formula:1,fr:1,handles:1}]],
+ hint:'✋ glisse',
+ setup(c,m){ m.h=c.el(m.sc,'ellipse',{cx:500,fill:'#f0c9a8'}); m.b=c.el(m.sc,'path',{fill:c.col.c1}); m.l=Array.from({length:12},()=>c.el(m.sc,'line',{x1:340,x2:660,stroke:'#fff','stroke-width':2})); m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
+ reset(){u=.5;},
+ render(c,s,t,m){ const n=c.lerp(s.n,5+u*5.5,s.fr),H=440,h=H/n,y0=28; c.set(m.h,{cy:y0+h/2,rx:h*.38,ry:h/2}); const Y=v=>y0+h+v*(H-h); m.b.setAttribute('d',`M490 ${Y(0)}L510 ${Y(0)}L510 ${Y(.03)}Q555 ${Y(.04)} 562 ${Y(.1)}L578 ${Y(.44)}L560 ${Y(.45)}L546 ${Y(.16)}L538 ${Y(.4)}L546 ${Y(1)}L512 ${Y(1)}L500 ${Y(.52)}L488 ${Y(1)}L454 ${Y(1)}L462 ${Y(.4)}L454 ${Y(.16)}L440 ${Y(.45)}L422 ${Y(.44)}L438 ${Y(.1)}Q445 ${Y(.04)} 490 ${Y(.03)}Z`); m.l.forEach((e,i)=>{c.set(e,{y1:y0+i*h,y2:y0+i*h});ART.op(e,i<=n+.01?s.g:0);}); document.getElementById('nt').textContent=VM.fmt(n,1); m.up(); }});
+</script></body></html>

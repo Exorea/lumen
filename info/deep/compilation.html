@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La compilation · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La compilation</b></nav><span class="lt-acts"><a href="../pages/compilation.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>La compilation</h1>
+<p class="lede">Un ordinateur n'exécute que des instructions très simples, exprimées en langage machine. Pourtant, on écrit les programmes dans des langages lisibles comme Python ou C. Comment passe-t-on de l'un à l'autre ? Cette page creuse ce que montre l'animation : la compilation, qui traduit tout le programme une seule fois, et l'interprétation, qui traduit au fur et à mesure.</p>
+
+<h2>L'idée</h2>
+<p>Le processeur d'un ordinateur n'exécute que des <b>instructions machine</b> : des opérations très élémentaires, comme « ajouter deux nombres » ou « copier une valeur d'une case mémoire à une autre », repérées par des numéros. Personne n'écrit directement ces instructions : on écrit un <b>programme source</b>, dans un langage de programmation, avec des mots proches du français ou de l'anglais. Entre les deux, il faut une <b>traduction</b>.</p>
+<div class="formula">
+Compilation : le programme est traduit <b>entièrement, une seule fois</b>,<br>
+avant toute exécution. Ensuite, le processeur ne lit plus que les instructions machine.
+</div>
+<p>Le programme qui fait cette traduction s'appelle un <b>compilateur</b> : il reçoit le texte source et produit une liste d'instructions machine. L'autre approche, l'<b>interprétation</b>, ne traduit pas à l'avance : un programme appelé <b>interpréteur</b> lit le code source ligne par ligne et le traduit au moment où il doit l'exécuter. Les deux méthodes donnent le même résultat, mais pas à la même vitesse.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un code source de cinq lignes traverse un compilateur et devient trente instructions machine ; à côté, un interpréteur retraduit les lignes à chaque passage.">
+  <text x="140" y="24" text-anchor="middle" font-size="14" fill="#ff7a59">code source (5 lignes)</text>
+  <rect x="40" y="36" width="200" height="104" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <text x="52" y="58" font-size="12" fill="#ff7a59">n = 0</text>
+  <text x="52" y="76" font-size="12" fill="#ff7a59">pour i de 1 à 10 :</text>
+  <text x="52" y="94" font-size="12" fill="#ff7a59">   n = n + i</text>
+  <text x="52" y="112" font-size="12" fill="#ff7a59">afficher n</text>
+  <text x="52" y="130" font-size="12" fill="#ff7a59">fin</text>
+  <polygon points="270,48 400,48 352,150 328,150" fill="#7cc4ff" opacity="0.12"/>
+  <polygon points="270,48 400,48 352,150 328,150" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="415" y="95" font-size="14" fill="#7cc4ff">compilateur</text>
+  <text x="415" y="113" font-size="12" fill="#8a95b3">une seule traduction</text>
+  <line x1="340" y1="150" x2="340" y2="190" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="340,200 334,190 346,190" fill="#3a4566"/>
+  <rect x="220" y="202" width="210" height="66" rx="6" fill="#151c2f" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="325" y="228" text-anchor="middle" font-size="14" fill="#4fd1c5">30 instructions machine</text>
+  <text x="325" y="248" text-anchor="middle" font-size="13" fill="#8a95b3">exécutées en 0,2 s</text>
+  <path d="M 532.2 183 A 42 42 0 1 0 532.2 237" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <polygon points="538.6,226.3 536.0,240.2 528.4,233.8" fill="#ffd166"/>
+  <text x="480" y="150" text-anchor="middle" font-size="14" fill="#ffd166">interpréteur</text>
+  <text x="556" y="214" font-size="12" fill="#8a95b3">10 tours</text>
+  <text x="480" y="272" text-anchor="middle" font-size="12" fill="#ffd166">chaque ligne est traduite à chaque passage</text>
+  <text x="480" y="290" text-anchor="middle" font-size="12" fill="#ffd166">ici : 50 traductions au lieu d'une</text>
+</svg>
+<figcaption>À gauche : cinq lignes de code source traversent le compilateur, une seule fois, et en ressortent en 30 instructions machine, exécutées en 0,2 s. À droite, l'interpréteur tourne en boucle : il retraduit les mêmes lignes à chaque passage, soit 50 traductions pour 10 tours.</figcaption>
+</figure>
+<ol>
+  <li>On écrit le <b>programme source</b> : quelques lignes de texte lisible, avec des mots comme <i>pour</i> ou <i>afficher</i>.</li>
+  <li>Le <b>compilateur</b> lit tout le fichier d'un coup. Il vérifie que la forme est correcte (c'est la <b>syntaxe</b>, c'est-à-dire les règles d'écriture du langage), puis produit la liste des instructions machine équivalentes : ici, 5 lignes deviennent 30 instructions.</li>
+  <li>Le processeur <b>exécute</b> ces instructions, l'une après l'autre, très vite : dans l'animation, les 30 instructions défilent en 0,2 s.</li>
+  <li>Avec un <b>interpréteur</b>, pas de traduction à l'avance : chaque fois que l'exécution arrive sur une ligne, l'interpréteur la traduit, puis la fait exécuter.</li>
+  <li>Si l'exécution repasse sur la même ligne, elle est traduite de nouveau. C'est ce que montre la boucle de l'animation : chaque tour de boucle refait payer la traduction.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Le programme contient une boucle de 5 lignes, parcourue 10 fois. Version compilée : la traduction a lieu une seule fois, avant l'exécution ; le processeur déroule ensuite ses 30 instructions, et chaque tour prend 0,1 s : 0,1 + 10 × 0,1 = 1,1 s au total, contre 1,8 s en version interprétée. Version interprétée : chaque passage sur une ligne entraîne une traduction, soit 5 lignes × 10 tours = 50 traductions, pour un temps de 1,8 s. Le travail utile est le même, mais la version interprétée a traduit 50 fois au lieu d'une.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Compiler, c'est exécuter. » Non.</b> Le compilateur ne fait que traduire : il ne lance pas le programme et ne calcule rien de ce que le programme est censé calculer. Un programme peut donc compiler sans erreur, puis mal fonctionner à l'exécution : le compilateur vérifie la forme du code, pas le sens de ce qu'on a écrit.</div>
+<div class="note pitfall"><b>« Interprété veut dire faux ou mauvais. » Non plus.</b> Les deux méthodes produisent le même résultat. L'interprétation coûte du temps quand une même ligne est parcourue beaucoup de fois, mais elle a des avantages : pas d'attente de compilation avant d'essayer, et le même code source peut fonctionner sur des machines très différentes, puisque c'est l'interpréteur de chaque machine qui traduit.</div>
+<div class="note"><b>Plusieurs stratégies, parfois mêlées.</b> Certains langages sont habituellement compilés, d'autres interprétés. Certains font les deux : le langage Java est d'abord traduit vers un code intermédiaire, qu'une machine virtuelle exécute ensuite. La frontière n'est donc pas rigide : ce qui compte, c'est combien de fois la traduction est faite.</div>
+<div class="note"><b>Quand la compilation paie vraiment.</b> Un programme lancé une seule fois très rapidement peut se contenter de l'interprétation. Mais un programme utilisé des milliers de fois, ou une boucle parcourue des millions de fois, profite pleinement de la règle « traduire une fois, exécuter vite » : une seule traduction, puis des millions d'exécutions rapides.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dans les années 1940, les programmes étaient écrits directement en instructions machine, une à une : un travail long et plein d'erreurs. L'informaticienne américaine Grace Hopper, qui travaillait sur l'ordinateur UNIVAC, a fait réaliser en 1952 l'un des premiers programmes de traduction automatique, l'A-0, ancêtre des compilateurs. En 1957, l'équipe de John Backus chez IBM a livré FORTRAN, premier langage compilé largement utilisé : son but était que le programmeur écrive des formules proches des mathématiques, et que la machine produise elle-même le code machine.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="processeur.html">Le processeur</a></li>
+  <li><a href="von-neumann.html">L'architecture von Neumann</a></li>
+  <li><a href="programme.html">Des machines à calculer au programme</a></li>
+  <li><a href="machine-turing.html">La machine de Turing</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/compilation.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

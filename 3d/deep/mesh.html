@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Mesh: vertices, edges, faces</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 1" data-level-fr="Niveau 1">
+<article class="deep">
+
+<h1 lang="en">Mesh: vertices, edges, faces</h1>
+<h1 lang="fr">Maillage&nbsp;: sommets, arêtes, faces</h1>
+<p class="lede" lang="en">Every 3D object in a computer is a mesh: a list of points plus a list of triangles pointing at them — and every triangle on screen is one entry of that list.</p>
+<p class="lede" lang="fr">Tout objet 3D dans un ordinateur est un maillage&nbsp;: une liste de points et une liste de triangles qui pointent vers eux — chaque triangle à l’écran est une entrée de cette liste.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Graphics cards cannot bend surfaces: they only fill flat triangles. So every curved object — sphere, face, car body — is stored as a <b>mesh</b>: <b>vertices</b> (3D points with x, y, z), joined by <b>edges</b> bounding flat <b>faces</b> — almost always triangles, the simplest flat surface: three points always lie in one plane.</p>
+<p>The trick: a face stores no geometry, just three <b>indices</b>, the positions of its corners in the vertex list (e.g. f = [3, 7, 12]). One vertex can then be shared by many faces — less memory, a watertight surface.</p>
+<p>Everything the renderer does afterwards — projection, lighting, texturing, hidden faces — works triangle by triangle on this list.</p>
+</div>
+<div lang="fr">
+<p>Les cartes graphiques ne savent pas courber les surfaces&nbsp;: elles ne remplissent que des triangles plats. Toute forme courbe — sphère, visage, carrosserie — est donc stockée en <b>maillage</b>&nbsp;: des <b>sommets</b> (des points 3D, coordonnées x, y, z), reliés par des <b>arêtes</b> qui délimitent des <b>faces</b> plates — presque toujours des triangles, la surface plate la plus simple&nbsp;: trois points sont toujours dans un même plan.</p>
+<p>L’astuce&nbsp;: une face ne contient aucune géométrie, seulement trois <b>index</b>, la position de ses sommets dans la liste des sommets (p. ex. f = [3, 7, 12]). Un sommet peut ainsi être partagé par plusieurs faces — moins de mémoire, une surface sans trou.</p>
+<p>Tout ce que le moteur fait ensuite — projection, éclairage, textures, faces cachées — travaille triangle par triangle sur cette liste.</p>
+</div>
+<div class="formula"><span class="c3">V</span> − <span class="c4">E</span> + <span class="c2">F</span> <span class="good">= 2</span> &nbsp;·&nbsp; <span lang="en">a face</span><span lang="fr">une face</span> = <span class="acc">[i, j, k]</span> &nbsp;·&nbsp; <span lang="en">subdivide:</span><span lang="fr">subdivision&nbsp;:</span> <span class="c2">F</span> → 4<span class="c2">F</span>, <span lang="en">new vertex</span><span lang="fr">nouveau sommet</span> = <span class="frac"><span><span class="c3">A</span> + <span class="c3">B</span></span><span>2</span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="one triangle split into four by joining the midpoints of its edges · un triangle partagé en quatre en reliant les milieux de ses arêtes">
+  <text lang="en" x="24" y="28" font-size="14" fill="#8a95b3">subdivide one triangle into four</text>
+  <text lang="fr" x="24" y="28" font-size="14" fill="#8a95b3">subdiviser un triangle en quatre</text>
+  <polygon points="90,220 560,220 330,55" fill="#4fd1c5" fill-opacity=".07" stroke="#7cc4ff" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="325" y1="220" x2="445" y2="137.5" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="445" y1="137.5" x2="210" y2="137.5" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="210" y1="137.5" x2="325" y2="220" stroke="#7cc4ff" stroke-width="2"/>
+  <polygon points="210,137.5 445,137.5 325,220" fill="#9b8cff" fill-opacity=".22" stroke="#9b8cff" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="90" cy="220" r="6" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="560" cy="220" r="6" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="330" cy="55" r="6" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="325" cy="220" r="9" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <circle cx="445" cy="137.5" r="9" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <circle cx="210" cy="137.5" r="9" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <text x="72" y="243" font-size="20" font-weight="600" fill="#ffd166">A</text>
+  <text x="568" y="243" font-size="20" font-weight="600" fill="#ffd166">B</text>
+  <text x="330" y="42" font-size="20" font-weight="600" fill="#ffd166" text-anchor="middle">C</text>
+  <text lang="en" x="320" y="253" font-size="13" text-anchor="middle" fill="#8a95b3">join the 3 edge midpoints (violet) → 4 smaller triangles</text>
+  <text lang="fr" x="320" y="253" font-size="13" text-anchor="middle" fill="#8a95b3">relier les 3 milieux d’arêtes (violet) → 4 triangles plus petits</text>
+</svg>
+<figcaption lang="en">Subdividing a triangle: join the midpoints of its three edges. By Thales’ theorem each new segment is parallel to a side and half its length, so the triangle splits into four.</figcaption>
+<figcaption lang="fr">Subdivision d’un triangle&nbsp;: on relie les milieux de ses trois arêtes. Par le théorème de Thalès, chaque segment tracé est parallèle à un côté et mesure sa moitié&nbsp;: le triangle se partage en quatre.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Store the points once each, with their coordinates, in the <b>vertex buffer</b> — the yellow dots.</li>
+<li>The <b>edges</b> (blue) are implicit: they are the sides of the faces.</li>
+<li>A face is a triple of indices into the vertex buffer, e.g. [0, 11, 5]; the list of triples is the <b>index buffer</b> — this is what shares vertices.</li>
+<li>Draw: project each vertex to the screen, then fill each triangle pixel by pixel — the teal faces.</li>
+<li>Refine: split each triangle into four via the edge midpoints, and push each new point onto the true surface (here the sphere); each pass multiplies the faces by 4.</li>
+</ol>
+<p><b>Worked example.</b> The animation starts from an icosahedron: V = 12, E = 30, F = 20, and Euler’s check gives 12 − 30 + 20 = 2. Subdivide once: each of the 30 edges creates one midpoint vertex, so V = 12 + 30 = 42; each face becomes four, so F = 4 × 20 = 80; each old edge is cut in two and each face adds three inner edges, so E = 2 × 30 + 3 × 20 = 120. Check: 42 − 120 + 80 = 2 — the 42 vertices and 80 faces of level 1. One level further: V = 42 + 120 = 162, F = 4 × 80 = 320.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Stocker les points une fois chacun, avec leurs coordonnées, dans le <b>tampon de sommets</b> — les points jaunes.</li>
+<li>Les <b>arêtes</b> (bleues) sont implicites&nbsp;: ce sont les côtés des faces.</li>
+<li>Une face est un triplet d’index dans le tampon de sommets, p. ex. [0, 11, 5]&nbsp;; la liste de ces triplets est le <b>tampon d’index</b> — c’est elle qui partage les sommets.</li>
+<li>Dessiner&nbsp;: projeter chaque sommet à l’écran, puis remplir chaque triangle pixel par pixel — les faces turquoise.</li>
+<li>Affiner&nbsp;: découper chaque triangle en quatre via les milieux des arêtes et pousser chaque nouveau point sur la vraie surface (ici la sphère)&nbsp;; chaque passe multiplie les faces par 4.</li>
+</ol>
+<p><b>Exemple chiffré.</b> L’animation part d’un icosaèdre&nbsp;: V = 12, E = 30, F = 20, et la vérification d’Euler donne 12 − 30 + 20 = 2. Subdivisons une fois&nbsp;: chacune des 30 arêtes crée un sommet milieu, donc V = 12 + 30 = 42&nbsp;; chaque face devient quatre, donc F = 4 × 20 = 80&nbsp;; chaque ancienne arête est coupée en deux et chaque face ajoute trois arêtes intérieures, donc E = 2 × 30 + 3 × 20 = 120. Vérification&nbsp;: 42 − 120 + 80 = 2 — les 42 sommets et 80 faces du niveau 1. Un niveau plus loin&nbsp;: V = 42 + 120 = 162, F = 4 × 80 = 320.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Triangle soup.</b> Formats like STL (3D printing) store each triangle with its own three coordinate copies: no sharing, and moving a vertex updates one face only. Indexed meshes (OBJ, FBX, glTF) avoid this.</p>
+<p class="note pitfall"><b>Degenerate triangles.</b> If a face repeats an index, [4, 4, 9], or its points are aligned, its area is zero: renderers skip it and its normal is undefined.</p>
+<p class="note pitfall"><b>Winding order.</b> A face [i, j, k] has an orientation: swap two indices and the normal flips inward, breaking lighting and back-face culling. Keep a consistent order, counter-clockwise from outside.</p>
+<p class="note pitfall"><b>Limits of Euler’s formula.</b> V − E + F = 2 holds only for closed, hole-free, sphere-like surfaces (a torus gives 0). If a closed mesh does not give 2, it has a hole, a missing face or a duplicated vertex.</p>
+<p class="note good"><b>Use it as a test.</b> Computing V − E + F on every loaded mesh detects a broken export cheaply — and each subdivision multiplies F by 4: level 3 already has 1280 faces.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Soupe de triangles.</b> Des formats comme STL (impression 3D) enregistrent chaque triangle avec ses trois propres coordonnées&nbsp;: aucun partage, et déplacer un sommet ne met à jour qu’une face. Les maillages indexés (OBJ, FBX, glTF) évitent cela.</p>
+<p class="note pitfall"><b>Triangles dégénérés.</b> Si une face répète un index, [4, 4, 9], ou si ses points sont alignés, son aire est nulle&nbsp;: le moteur la saute et sa normale n’est pas définie.</p>
+<p class="note pitfall"><b>Sens de parcours.</b> Une face [i, j, k] a une orientation&nbsp;: permuter deux index retourne la normale vers l’intérieur, ce qui casse éclairage et faces arrière. Garder un ordre cohérent, antihoraire vu de l’extérieur.</p>
+<p class="note pitfall"><b>Les limites d’Euler.</b> V − E + F = 2 ne vaut que pour les surfaces fermées sans trou, sphériques (un tore donne 0). Si un maillage fermé ne donne pas 2, il a un trou, une face manquante ou un sommet en double.</p>
+<p class="note good"><b>Un test bon marché.</b> Calculer V − E + F sur chaque maillage chargé détecte un export cassé — et chaque subdivision multiplie F par 4&nbsp;: le niveau 3 compte déjà 1280 faces.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Leonhard Euler stated V − E + F = 2 for convex polyhedra in the 1750s (published 1758); Augustin-Louis Cauchy proved it rigorously in 1813. In the 1960s–70s, early computer graphics drew objects as filled polygon meshes: Gouraud’s smooth shading (1971) and Phong’s lighting model (mid-1970s) were defined on them. In 1978, Catmull–Clark and, independently, Doo–Sabin invented subdivision surfaces; Charles Loop published the triangle version in 1987 — the scheme the animation plays. Since the late 1980s, 3D printing uses STL (independent triangles), while interactive 3D sends indexed meshes to the GPU every frame.</p>
+</div>
+<div lang="fr">
+<p>Leonhard Euler énonce V − E + F = 2 pour les polyèdres convexes dans les années 1750 (publié en 1758)&nbsp;; Augustin-Louis Cauchy en donne une preuve rigoureuse en 1813. Dans les années 1960–1970, l’informatique graphique dessine les objets en maillages de polygones pleins&nbsp;: l’ombrage de Gouraud (1971) et l’éclairage de Phong (milieu des années 1970) sont définis sur eux. En 1978, Catmull–Clark puis, indépendamment, Doo–Sabin inventent les surfaces de subdivision&nbsp;; Charles Loop publie la version pour triangles en 1987 — le schéma que joue l’animation. Depuis la fin des années 1980, l’impression 3D utilise STL (triangles indépendants), tandis que la 3D interactive envoie des maillages indexés au GPU à chaque image.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="subdivision.html"><span lang="en">Subdivision surfaces</span><span lang="fr">Surfaces de subdivision</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Rasterisation de triangles</span></a></li>
+  <li><a href="normals.html"><span lang="en">Face normals</span><span lang="fr">Normales des faces</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Back-face culling</span><span lang="fr">Élimination des faces arrière</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/mesh.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

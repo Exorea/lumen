@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Mélanger les couleurs</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/art.js"></script><script>
+const S={x:162,y:24,w:676,h:450}, DB={x:.805,y:.33,w:.12,h:.119};
+const J=[1,.85,.05], B=[0,.588,.998]; let dist=.25;
+const avg=[0,1,2].map(i=>ART.enc((ART.lin(J[i])+ART.lin(B[i]))/2));
+VM.run({
+  title:'Mélanger : lumière, pigments, points', level:'Couleur',
+  base:{li:1,d:0,pg:0,pd:0,pt:0,z:0,se:0,zo:0,sum:0,fr:0,handles:0},
+  steps:[
+    {caption:'Trois lumières.',state:{}},
+    {caption:'Ensemble : du blanc.',tag:'loi',state:{d:1}},
+    {caption:'Trois encres.',state:{li:0,pg:1}},
+    {caption:'Ensemble : presque du noir.',tag:'loi',state:{pd:1}},
+    {caption:'Des touches jaunes et bleues.',state:{pg:0,pt:1}},
+    {caption:'De loin : un gris.',tag:'loi',state:{z:1},dur:5200},
+    {caption:'Seurat peint avec des points.',tag:'exemple',state:{pt:0,se:1},dur:4800},
+    {caption:'De près : orange, bleu, vert.',tag:'exemple',state:{zo:1},dur:5200},
+    {caption:'Recule, avance.',state:{se:0,zo:0,pt:1,fr:1,handles:1},hold:true}
+  ],
+  hint:'✋ glisse la distance',
+  setup(c){
+    const {el,col}=c;
+    const trio=(n,bg,cs,m)=>{ const p=c.layer(n), g=el(p,'g',{style:'isolation:isolate'}); el(g,'rect',{x:60,y:24,width:880,height:456,rx:10,fill:bg}); return {p,k:cs.map(f=>el(g,'circle',{r:130,fill:f,style:`mix-blend-mode:${m}`}))}; };
+    this.li=trio('li','#000',['#f00','#0f0','#00f'],'screen'); this.pg=trio('pg','#fff',['#0ff','#f0f','#ff0'],'multiply');
+    this.pt=c.layer('pt'); const defs=el(c.svg,'defs'); el(el(defs,'clipPath',{id:'cp'}),'rect',{x:60,y:24,width:880,height:430,rx:10});
+    const pa=this.pa=el(defs,'pattern',{id:'dots',patternUnits:'userSpaceOnUse',width:60,height:60}); el(pa,'rect',{width:60,height:60,fill:ART.rgb(J)}); // moitié jaune, moitié bleu (damier de carrés)
+    el(pa,'rect',{width:30,height:30,fill:ART.rgb(B)}); el(pa,'rect',{x:30,y:30,width:30,height:30,fill:ART.rgb(B)});
+    el(this.pt,'rect',{x:60,y:24,width:880,height:430,rx:10,fill:'url(#dots)'});
+    this.av=el(this.pt,'rect',{x:60,y:24,width:880,height:430,rx:10,fill:ART.rgb(avg)});
+    this.ctl=c.layer('ctl'); ART.text(c,this.ctl,285,506,'près',{'text-anchor':'end'}); ART.text(c,this.ctl,715,506,'loin',{'text-anchor':'start'});
+    this.up=ART.slider(c,this.ctl,300,500,400,()=>dist,v=>{dist=v;});
+    this.se=c.layer('se'); el(el(defs,'clipPath',{id:'cS'}),'rect',{x:S.x,y:S.y,width:S.w,height:S.h});
+    const g=el(this.se,'g',{'clip-path':'url(#cS)'}); this.im=el(g,'image',{href:'../img/seurat-parade.jpg',preserveAspectRatio:'none'}); this.de=ART.pic(c,g,S,'seurat-parade-detail.jpg');
+    ART.credit(c,this.se,'Georges Seurat, Circus Sideshow (Parade de cirque), 1887-88. The Metropolitan Museum of Art, CC0');
+  },
+  reset(){dist=.25;},
+  render(c,s){
+    ART.op(this.li.p,s.li); ART.op(this.pg.p,s.pg); ART.op(this.pt,s.pt); ART.op(this.se,s.se); ART.op(this.ctl,s.fr);
+    const pos=(o,d)=>o.k.forEach((e,i)=>{const X=500+(i-1)*285;c.set(e,{cx:c.lerp(X,500+86*[ -.87,0,.87][i],d),cy:c.lerp(252,252+86*[.5,-1,.5][i]+22,d),r:125});}); pos(this.li,s.d); pos(this.pg,s.pd);
+    const z=c.lerp(s.z,dist,s.fr), k=Math.pow(.02,z); this.pa.setAttribute('patternTransform',`translate(500 240) scale(${(1.4*k+.02).toFixed(4)})`); this.av.setAttribute('opacity',c.smooth(.55,.9,z));
+    // zoom sur le détail : la fenêtre de vue passe de l'image entière à DB
+    const v={x:c.lerp(0,DB.x,s.zo),y:c.lerp(0,DB.y,s.zo),w:Math.pow(DB.w,s.zo),h:Math.pow(DB.h,s.zo)};
+    const cx=c.lerp(.5,DB.x+DB.w/2,(1-v.w)/(1-DB.w)), cy=c.lerp(.5,DB.y+DB.h/2,(1-v.h)/(1-DB.h));
+    c.set(this.im,{x:S.x-(cx-v.w/2)/v.w*S.w,y:S.y-(cy-v.h/2)/v.h*S.h,width:S.w/v.w,height:S.h/v.h}); ART.op(this.de,c.smooth(.85,1,s.zo)); this.up();
+  }
+});
+</script></body></html>

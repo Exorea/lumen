@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · L'octet</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L'octet : huit cases binaires (gauche), afficheur décimal + échelle ko→Mo→Go→To (droite).
+   Tout est recalculé à chaque frame à partir de v (valeur 0→255) : les bits, l'afficheur,
+   la formule et le curseur dérivent de v, donc revenir en arrière reste juste. */
+const BW=64, GAP=8, X0=56, BY=130, BH=76;   // cases : bit i (poids 2ⁱ) à droite
+const SL={l:700, r:936, y:236};             // curseur 0 → 255
+const RY=[314,358,402,446];                 // lignes de l'échelle
+const RTXT=['1\u00A0ko\u00A0=\u00A01\u00A0000\u00A0octets','1\u00A0Mo\u00A0=\u00A01\u00A0000\u00A0ko',
+  '1\u00A0Go\u00A0=\u00A01\u00A0000\u00A0Mo','1\u00A0To\u00A0=\u00A01\u00A0000\u00A0Go'];
+const CXT=i=>X0+(7-i)*(BW+GAP);             // x de la case du bit i
+let B=[];
+
+VM.run({
+  title:"L'octet", level:'Niveau 1',
+  base:{v:0, w:0, big:0, sizes:0, scl:0, formula:0, handles:0},
+  hint:'✋ clique les cases ou glisse le curseur',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'Un octet : huit cases.', state:{}, dur:4200},
+    {caption:'01000001 : 64 + 1 = 65.', state:{v:65, w:1, formula:1}, dur:5200},
+    {caption:'Tout à 1 : 255, donc 256 valeurs.', tag:'règle', state:{v:255, big:1}, tween:1800, dur:5200},
+    {caption:'Une lettre : 1 octet.', tag:'exemple', state:{v:65, big:0, sizes:1}, dur:5200},
+    {caption:'Par 1\u00A0000 : ko, Mo, Go, To.', state:{scl:1}, tween:4500, dur:6000},
+    {caption:'À toi : clique les cases.', state:{v:100, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('fig');
+    const lab=c.el(L,'text',{x:340,y:102,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    lab.textContent='1 octet';
+    for(let i=0;i<8;i++){
+      const g=c.el(L,'g',{});
+      const rect=c.el(g,'rect',{x:CXT(i),y:BY,width:BW,height:BH,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+      const dig=c.el(g,'text',{x:CXT(i)+BW/2,y:BY+52,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+      const wt=c.el(g,'text',{x:CXT(i)+BW/2,y:250,'font-size':20,'text-anchor':'middle',fill:c.col.muted});
+      wt.textContent=String(1<<i);
+      g.addEventListener('click',()=>{ if(c.state.handles<.5) return; c.stop('v');
+        c.state.v=Math.round(c.state.v)^(1<<i); });
+      B.push({g,rect,dig,wt});
+    }
+    // grand texte : 256 valeurs (étape 3)
+    this.big=c.el(L,'text',{x:340,y:336,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    this.big.textContent='256 valeurs : de 0 à 255';
+    // une lettre : 1 octet
+    const A=this.let=c.layer('let');
+    c.el(A,'rect',{x:90,y:318,width:210,height:134,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(A,'text',{x:195,y:398,'font-size':64,'font-weight':700,'text-anchor':'middle',fill:c.col.c1}).textContent='A';
+    c.el(A,'text',{x:195,y:434,'font-size':19,'text-anchor':'middle',fill:c.col.ink}).textContent='1 lettre \u2248 1\u00A0octet';
+    // une photo : quelques Mo (étape échelle)
+    const P2=this.ph=c.layer('ph');
+    c.el(P2,'rect',{x:350,y:318,width:230,height:134,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P2,'rect',{x:385,y:338,width:160,height:60,rx:8,fill:'none',stroke:c.col.c2,'stroke-width':3});
+    c.el(P2,'circle',{cx:414,cy:356,r:9,fill:c.col.c3});
+    c.el(P2,'path',{d:'M390 394 L436 348 L472 394 Z',fill:c.col.c4,opacity:.85});
+    c.el(P2,'path',{d:'M448 394 L492 356 L538 394 Z',fill:c.col.c2,opacity:.85});
+    c.el(P2,'text',{x:465,y:434,'font-size':19,'text-anchor':'middle',fill:c.col.ink}).textContent='1 photo \u2248 3\u00A0Mo';
+    // panneau droit : afficheur décimal
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:64,width:280,height:440,rx:18,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:818,y:106,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent='valeur';
+    this.val=c.el(P,'text',{x:818,y:180,'font-size':72,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    c.el(P,'text',{x:818,y:222,'font-size':19,'text-anchor':'middle',fill:c.col.muted}).textContent='en décimal';
+    // curseur 0 → 255
+    const S=this.S=c.layer('slider');
+    c.el(S,'line',{x1:SL.l,y1:SL.y,x2:SL.r,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    [['0',SL.l],['128',(SL.l+SL.r)/2],['255',SL.r]].forEach(([s2,x])=>{
+      c.el(S,'text',{x,y:268,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=s2;});
+    this.knob=c.el(S,'circle',{r:13,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.knob,p=>{ c.stop('v'); c.state.v=Math.round(c.clamp((p.x-SL.l)/(SL.r-SL.l),0,1)*255); });
+    // échelle ko → Mo → Go → To
+    const D=this.ld=c.layer('ladder');
+    this.bar=c.el(D,'rect',{x:694,width:248,height:38,rx:10,fill:c.col.c3,opacity:0});
+    RTXT.forEach((s2,j)=>{
+      c.el(D,'text',{x:818,y:RY[j],'font-size':19,'text-anchor':'middle',fill:c.col.c3}).textContent=s2;});
+    this.note=c.el(D,'text',{x:818,y:486,'font-size':16,'text-anchor':'middle',fill:c.col.muted,'font-style':'italic'});
+    this.note.textContent='Kio = 1\u00A0024 octets';
+  },
+  render(c,s,t){
+    const n=Math.round(c.clamp(s.v,0,255));
+    const bits=[...Array(8)].map((_,i)=>(n>>i)&1);
+    B.forEach((b,i)=>{
+      const on=bits[i];
+      b.g.style.cursor=s.handles>.5?'pointer':'default';
+      c.set(b.rect,{fill:on?c.col.c1:c.col.panel, stroke:on?c.col.c1:c.col.line});
+      b.dig.textContent=on;
+      c.set(b.dig,{fill:on?c.col.bg:c.col.muted});
+      c.set(b.wt,{opacity:s.w, fill:on&&s.w>.5?c.col.c1:c.col.muted});
+    });
+    this.val.textContent=VM.fmt(n,0);
+    const bin=n.toString(2).padStart(8,'0');
+    const terms=[]; for(let i=7;i>=0;i--) if(bits[i]) terms.push(1<<i);
+    const fx=`<span style="color:${c.col.c1}">${bin}</span><sub>2</sub> = ${terms.length>1?terms.join(' + ')+' = ':''}<span style="color:${c.col.c2}">${n}</span>`;
+    if(fx!==this.fx){ this.fx=fx; document.getElementById('fx').innerHTML=fx; }
+    c.set(this.S,{opacity:s.handles});
+    this.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.knob,{cx:SL.l+n/255*(SL.r-SL.l), cy:SL.y});
+    c.set(this.big,{opacity:s.big});
+    c.set(this.let,{opacity:s.sizes});
+    c.set(this.ph,{opacity:s.scl});
+    c.set(this.ld,{opacity:c.clamp(s.scl*3,0,1)});
+    const f=c.clamp(s.scl*3,0,3);
+    c.set(this.bar,{y:RY[0]-27+f*44, opacity:c.clamp(s.scl*8,0,1)*.16});
+    c.set(this.note,{opacity:c.clamp((s.scl-.8)*5,0,1)});
+  },
+});
+</script></body></html>

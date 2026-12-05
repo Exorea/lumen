@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Forme canonique</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Forme canonique (1re spé).
+   y = x² en pointillé ; translation horizontale de α, puis verticale de β,
+   puis dilatation verticale de facteur a → y = a(x − α)² + β, sommet S(α ; β).
+   Lien avec ax² + bx + c : α = −b/(2a), β = f(α).
+   Dernière étape : poignée sur S et curseur a, formules mises à jour en direct. */
+const S=48, X0=330, Y0=440;          // échelle (px/unité) et origine du repère
+const MX0=-6.1, MX1=6.5;             // domaine d'échantillonnage en x (unités)
+const TR0=710, TR1=930, TRY=272;     // piste du curseur a (panneau droit)
+const E={};
+
+const fmt=(v,d=2)=>{ if(!isFinite(v)) return '0';
+  let s=v.toFixed(d).replace('.',',').replace('-','−');
+  s=s.replace(/0+$/,'').replace(/,$/,'');
+  return s==='−0'?'0':s; };
+const canonNum=(a,al,be)=>{
+  const co=Math.abs(a)===1?(a<0?'−':''):fmt(a);
+  let s;
+  if(Math.abs(al)>1e-9){
+    const inner=al<0?`x + ${fmt(-al)}`:`x − ${fmt(al)}`;
+    s=co+'('+inner+')²';
+  } else s=co==='−'?'−x²':co+'x²';
+  if(Math.abs(be)>1e-9) s+=(be<0?' − ':' + ')+fmt(Math.abs(be));
+  return s; };
+const polyNum=(a,b,c)=>{
+  let s=(Math.abs(a)===1?(a<0?'−':''):fmt(a))+'x²';
+  if(Math.abs(b)>1e-9) s+=(b<0?' − ':' + ')+fmt(Math.abs(b))+'x';
+  if(Math.abs(c)>1e-9) s+=(c<0?' − ':' + ')+fmt(Math.abs(c),3);   // c = aα² + β : 3 décimales exactes
+  return s; };
+const pathOf=f=>{ let d=''; const N=170;
+  for(let i=0;i<=N;i++){ const mx=MX0+(MX1-MX0)*i/N, my=f(mx);
+    d+=(i?'L':'M')+(X0+mx*S).toFixed(1)+' '+(Y0-my*S).toFixed(1); }
+  return d; };
+const P=(mx,my)=>({x:X0+mx*S, y:Y0-my*S});
+
+VM.run({
+  split:680,   // téléphone : abscisse où commence le panneau de droite
+  title:'Forme canonique', level:'1re spé', hint:'✋ déplace S, règle a',
+  formula:`<span>y =</span>
+    <b style="color:var(--c4)">a</b><span>(x − </span><b style="color:var(--c1)">α</b><span>)² + </span><b style="color:var(--c2)">β</b>
+    <span class="eq">=</span> <span id="fnum" class="mono">x²</span>
+    <span id="devPart" style="opacity:0">
+      <span class="eq">⟺</span>
+      <b style="color:var(--c4)">a</b><span>x² + </span><b style="color:var(--c3)">b</b><span>x + </span><b style="color:var(--good)">c</b>
+      <span class="eq">=</span> <span id="fnum2" class="mono">x²</span>
+      <span class="eq">avec</span> <span style="color:var(--c1)">α = ${VM.frac('−b','2a','var(--c1)')}</span>
+      <span class="eq">et</span> <span style="color:var(--c2)">β = f(α)</span>
+    </span>`,
+  base:{axes:0,para0:0,curve:0,trH:0,trV:0,dil:0,canon:0,dev:0,formula:0,handles:0,a:1,al:0,be:0},
+  steps:[
+    {caption:'La parabole de y = x².',            state:{axes:1,para0:1}},
+    {caption:'Translation horizontale de α.',      state:{curve:1,trH:1,al:2.5}, dur:5200},
+    {caption:'Translation verticale de β.',        state:{trV:1,be:5}, dur:5200},
+    {caption:'Dilatation verticale de facteur a.', state:{dil:1,a:-1.2}, dur:5600},
+    {caption:'Le sommet S(α ; β).',                state:{canon:1,formula:1}, dur:5200},
+    {caption:'Lien avec la forme développée.',     state:{dev:1}, dur:6000},
+    {caption:'À toi : déplace S, règle a.',        state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    // ---------- figure (x 40–640) ----------
+    const fig=layer('fig');
+    E.axes=el(fig,'g',{class:'nss',stroke:col.muted,'stroke-width':2,'stroke-linecap':'round'});
+    el(E.axes,'line',{x1:40,y1:Y0,x2:632,y2:Y0});
+    el(E.axes,'polygon',{points:`644,${Y0} 631,${Y0-6} 631,${Y0+6}`,fill:col.muted,stroke:'none'});
+    el(E.axes,'line',{x1:X0,y1:505,x2:X0,y2:52});
+    el(E.axes,'polygon',{points:`${X0},40 ${X0-6},53 ${X0+6},53`,fill:col.muted,stroke:'none'});
+    const lx=el(E.axes,'text',{x:626,y:Y0-12,'text-anchor':'end',fill:col.muted,'font-size':20,'font-style':'italic',stroke:'none'}); lx.textContent='x';
+    const ly=el(E.axes,'text',{x:X0+12,y:58,fill:col.muted,'font-size':20,'font-style':'italic',stroke:'none'}); ly.textContent='y';
+    const lo=el(E.axes,'text',{x:X0-12,y:Y0+22,'text-anchor':'end',fill:col.muted,'font-size':18,stroke:'none'}); lo.textContent='O';
+    // parabole de référence y = x² (pointillés)
+    E.ghost=el(fig,'path',{class:'nss',fill:'none',stroke:col.muted,'stroke-width':2.5,'stroke-dasharray':'7 7'});
+    E.ghost.setAttribute('d',pathOf(x=>x*x));
+    E.ghostLbl=el(fig,'text',{x:206,y:128,'text-anchor':'end',fill:col.muted,'font-size':20,'font-style':'italic'});
+    E.ghostLbl.textContent='y = x²';
+    // parabole courante y = a(x − α)² + β
+    E.curve=el(fig,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round'});
+    // flèches : translation horizontale (α), verticale (β), dilatation (× a)
+    const mkArrow=()=>{ const g=el(fig,'g',{class:'nss'});
+      const ln=el(g,'line',{fill:'none','stroke-width':3,'stroke-linecap':'round'});
+      const hd=el(g,'polygon',{stroke:'none'});
+      return {g,ln,hd,lbl:null}; };
+    E.arrH=mkArrow(); E.arrV=mkArrow(); E.arrD=mkArrow();
+    E.arrH.lbl=el(E.arrH.g,'text',{fill:col.c1,'font-size':21,'font-weight':600,'text-anchor':'middle'}); E.arrH.lbl.textContent='α';
+    E.arrV.lbl=el(E.arrV.g,'text',{fill:col.c2,'font-size':21,'font-weight':600,'text-anchor':'start'});  E.arrV.lbl.textContent='β';
+    E.arrD.lbl=el(E.arrD.g,'text',{fill:col.c4,'font-size':21,'font-weight':600,'text-anchor':'start'});  E.arrD.lbl.textContent='× a';
+    E.arrD.ref=el(E.arrD.g,'circle',{r:4,fill:col.muted});
+    // sommet S
+    E.Sg=el(fig,'g');
+    E.halo=el(E.Sg,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.dot=el(E.Sg,'circle',{r:6.5,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    E.sLbl=el(E.Sg,'text',{fill:col.acc,'font-size':22,'font-weight':700,'text-anchor':'start'});
+    // guides pointillés vers les axes + graduations α et β
+    E.canonG=el(fig,'g',{class:'nss',stroke:col.muted,'stroke-width':2,'stroke-dasharray':'5 6'});
+    E.gv=el(E.canonG,'line',{}); E.gh=el(E.canonG,'line',{});
+    E.tv=el(E.canonG,'line',{stroke:col.c1,'stroke-dasharray':'none','stroke-width':2.5});
+    E.th=el(E.canonG,'line',{stroke:col.c2,'stroke-dasharray':'none','stroke-width':2.5});
+    E.tAl=el(fig,'text',{fill:col.c1,'font-size':20,'font-weight':600,'text-anchor':'middle'}); E.tAl.textContent='α';
+    E.tBe=el(fig,'text',{fill:col.c2,'font-size':20,'font-weight':600,'text-anchor':'end'});  E.tBe.textContent='β';
+    // ---------- panneau droit (x 690–950) ----------
+    const pan=E.pan=el(layer('panel'),'g');
+    el(pan,'rect',{x:690,y:70,width:260,height:410,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const l1=el(pan,'text',{x:710,y:102,fill:col.muted,'font-size':14}); l1.textContent='sommet';
+    E.sVal=el(pan,'text',{x:710,y:138,'font-size':27,'font-weight':700,fill:col.acc});
+    el(E.sVal,'tspan').textContent='S(';
+    E.pAl=el(E.sVal,'tspan',{fill:col.c1});
+    el(E.sVal,'tspan').textContent=' ; ';
+    E.pBe=el(E.sVal,'tspan',{fill:col.c2});
+    el(E.sVal,'tspan').textContent=')';
+    el(pan,'line',{x1:710,y1:160,x2:930,y2:160,stroke:col.line,'stroke-width':1.5});
+    const l2=el(pan,'text',{x:710,y:186,fill:col.muted,'font-size':14}); l2.textContent='coefficient a';
+    E.paVal=el(pan,'text',{x:710,y:222,fill:col.c4,'font-size':30,'font-weight':700});
+    // curseur a ∈ [−3 ; 3]
+    E.slider=el(pan,'g');
+    const l3=el(E.slider,'text',{x:TR0,y:TRY-18,fill:col.muted,'font-size':13}); l3.textContent='régler a';
+    el(E.slider,'line',{x1:TR0,y1:TRY,x2:TR1,y2:TRY,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.prog=el(E.slider,'line',{x1:TR0,y1:TRY,x2:TR0,y2:TRY,stroke:col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    for(let k=-3;k<=3;k++){ const x=TR0+(k+3)/6*(TR1-TR0);
+      el(E.slider,'circle',{cx:x,cy:TRY,r:3,fill:col.muted});
+      const tt=el(E.slider,'text',{x:x,y:TRY+24,fill:col.muted,'font-size':12,'text-anchor':'middle'});
+      tt.textContent=k<0?'−'+(-k):''+k; }
+    E.knobHalo=el(E.slider,'circle',{cy:TRY,r:20,fill:col.c4,'fill-opacity':0});
+    E.knob=el(E.slider,'circle',{cy:TRY,r:11,fill:col.c4,stroke:col.bg,'stroke-width':2.5});
+    el(pan,'line',{x1:710,y1:318,x2:930,y2:318,stroke:col.line,'stroke-width':1.5});
+    // lien avec la forme développée (b, c, α, β)
+    E.rows=el(pan,'g');
+    E.rB =el(E.rows,'text',{x:710,y:348,fill:col.c3,  'font-size':19});
+    E.rC =el(E.rows,'text',{x:710,y:378,fill:col.good,'font-size':19});
+    E.rAl=el(E.rows,'text',{x:710,y:408,fill:col.c1,  'font-size':19});
+    E.rBe=el(E.rows,'text',{x:710,y:438,fill:col.c2,  'font-size':19});
+    // ---------- poignées ----------
+    c.drag(E.halo,
+      p=>{ c.state.al=Math.round(c.clamp((p.x-X0)/S,-4.6,4.6)*10)/10;   // accroché au dixième
+           c.state.be=Math.round(c.clamp((Y0-p.y)/S,-0.9,7.6)*10)/10; },
+      ()=>{ c.stop('al','be'); });
+    c.drag(E.knobHalo,
+      p=>{ let a=c.clamp(-3+6*(p.x-TR0)/(TR1-TR0),-3,3);
+           a=Math.round(a*10)/10;
+           if(Math.abs(a)<0.3) a=a<0?-0.3:0.3;
+           c.state.a=a; },
+      ()=>{ c.stop('a'); });
+  },
+  render(c,s,t){
+    const {set,clamp,line,dist}=c;
+    /* a ≠ 0 : pendant une transition, a saute ]−0,3 ; 0,3[ (jamais de « parabole » dégénérée) */
+    const a=Math.abs(s.a)<0.3?(s.a<0?-0.3:0.3):s.a, al=s.al, be=s.be;
+    const aEff=Math.abs(a)<0.05?(a<0?-0.05:0.05):a;   // protection division par zéro
+    const b=-2*a*al, cc=a*al*al+be;                   // forme développée
+    const arrow=(arr,p,q,colr)=>{
+      const L=dist(p,q);
+      if(L<5){ set(arr.ln,{opacity:0}); set(arr.hd,{opacity:0}); return false; }
+      line(arr.ln,p,q); set(arr.ln,{opacity:1,stroke:colr});
+      const ux=(q.x-p.x)/L, uy=(q.y-p.y)/L, h=12, w=6.5;
+      set(arr.hd,{opacity:1,fill:colr,
+        points:`${q.x},${q.y} ${q.x-ux*h-uy*w},${q.y-uy*h+ux*w} ${q.x-ux*h+uy*w},${q.y-uy*h-ux*w}`});
+      return true; };
+    // axes et parabole de référence
+    set(E.axes,{opacity:s.axes});
+    set(E.ghost,{opacity:s.para0});
+    set(E.ghostLbl,{opacity:s.para0});
+    // parabole courante y = a(x − α)² + β
+    set(E.curve,{opacity:s.curve, d:pathOf(x=>a*(x-al)*(x-al)+be)});
+    const o=P(0,0), v=P(al,be);
+    // translation horizontale de α
+    set(E.arrH.g,{opacity:s.trH});
+    const okH=arrow(E.arrH,{x:o.x,y:o.y-10},{x:v.x,y:o.y-10},c.col.c1);
+    set(E.arrH.lbl,{x:(o.x+v.x)/2, y:o.y-24, opacity:okH?1:0});
+    // translation verticale de β
+    set(E.arrV.g,{opacity:s.trV});
+    const okV=arrow(E.arrV,{x:v.x+10,y:Y0},{x:v.x+10,y:v.y},c.col.c2);
+    set(E.arrV.lbl,{x:clamp(v.x+26,60,600), y:(Y0+v.y)/2+7, opacity:okV?1:0});
+    // dilatation verticale de facteur a
+    set(E.arrD.g,{opacity:s.dil});
+    const xd=clamp(al+(al>=0?1.4:-1.4),-5.4,5.4), d2=(xd-al)*(xd-al);
+    const p1=P(xd,be+d2), p2=P(xd,be+a*d2);
+    const okD=arrow(E.arrD,p1,p2,c.col.c4);
+    set(E.arrD.ref,{cx:p1.x, cy:p1.y});
+    set(E.arrD.lbl,{x:clamp((p1.x+p2.x)/2+14,60,588), y:clamp((p1.y+p2.y)/2+6,50,500), opacity:okD?1:0});
+    // sommet S(α ; β) et guides
+    set(E.canonG,{opacity:s.canon});
+    line(E.gv,v,{x:v.x,y:Y0}); line(E.gh,v,{x:X0,y:v.y});
+    line(E.tv,{x:v.x,y:Y0-5},{x:v.x,y:Y0+5});
+    line(E.th,{x:X0-5,y:v.y},{x:X0+5,y:v.y});
+    set(E.tAl,{x:v.x, y:Y0+26, opacity:s.canon});
+    set(E.tBe,{x:X0-12, y:v.y+7, opacity:s.canon});
+    set(E.dot,{cx:v.x, cy:v.y, opacity:Math.max(s.curve,s.canon)});
+    set(E.halo,{cx:v.x, cy:v.y, 'fill-opacity':s.handles*(0.18+0.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    E.sLbl.textContent=`S(${fmt(al)} ; ${fmt(be)})`;
+    set(E.sLbl,{x:clamp(v.x+16,60,500), y:clamp(v.y-18,30,470), opacity:s.canon});
+    // panneau de valeurs
+    set(E.pan,{opacity:s.canon});
+    E.paVal.textContent='a = '+fmt(a);
+    E.pAl.textContent=fmt(al); E.pBe.textContent=fmt(be);
+    set(E.slider,{opacity:s.handles});
+    const kx=TR0+(clamp(a,-3,3)+3)/6*(TR1-TR0);
+    set(E.prog,{x2:kx}); set(E.knob,{cx:kx});
+    set(E.knobHalo,{cx:kx,'fill-opacity':s.handles*(0.18+0.1*Math.sin(t*3))});
+    E.knobHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    set(E.rows,{opacity:s.dev, transform:`translate(${(1-s.dev)*30},0)`});
+    E.rB.textContent='b = −2aα = '+fmt(b);
+    E.rC.textContent='c = aα² + β = '+fmt(cc,3);
+    E.rAl.textContent='α = −b/(2a) = '+fmt(-b/(2*aEff));
+    E.rBe.textContent='β = f(α) = '+fmt(a*al*al+b*al+cc);
+    // formules en direct
+    const dp=document.getElementById('devPart'); if(dp) dp.style.opacity=s.dev;
+    const f1=document.getElementById('fnum');  if(f1) f1.textContent=canonNum(a,al,be);
+    const f2=document.getElementById('fnum2'); if(f2) f2.textContent=polyNum(a,b,cc);
+  }
+});
+</script>
+</body>
+</html>

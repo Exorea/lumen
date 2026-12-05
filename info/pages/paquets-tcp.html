@@ -1,0 +1,271 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Paquets et TCP/IP</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paquets et TCP/IP — une image de 18 ko découpée en 12 paquets de 1 500 octets,
+   trois routes, registre d'arrivée, accusés de réception, perte et retransmission
+   du paquet n° 7. Tout le dessin est une fonction pure de l'état s (et de l'horloge
+   sur la dernière étape) : revenir en arrière ou sauter à une étape reste juste. */
+const NP=12, WFL=4;                                  // 12 paquets, 4 en vol simultanément
+const P=[3,11,5,1,9,4,12,2,7,8,6,10];                // ordre de départ (le n° 7 part en 9e)
+const IDX=[]; P.forEach((n,i)=>{IDX[n]=i;});
+const IDX79=[], REV79=[];                            // même ordre sans le 7
+P.forEach((n,i)=>{ if(n!==7){ const j=i>8?i-1:i; IDX79[n]=j; REV79[j]=n; } });
+const RT=[
+  {ax:316,ay:250,x1:352,y1:152,x2:408,y2:152,bx:466,by:220},
+  {ax:316,ay:287,x1:366,y1:287,x2:416,y2:287,bx:466,by:287},
+  {ax:316,ay:324,x1:352,y1:424,x2:408,y2:424,bx:466,by:354},
+];
+const bz=(r,u)=>{const a=1-u;return{
+  x:a*a*a*r.ax+3*a*a*u*r.x1+3*a*u*u*r.x2+u*u*u*r.bx,
+  y:a*a*a*r.ay+3*a*a*u*r.y1+3*a*u*u*r.y2+u*u*u*r.by};};
+
+let q7=6, wasH=false, drop=null, builtT=0, lastAck=0, lastT=0;
+const FD=[], FL=[], ACK=[], REG={}, SLO={}, QQ=[]; const L={};
+
+function tryDrop(i){
+  if(!wasH||drop||!FD[i]) return;
+  drop={num:FD[i].num, route:FD[i].route, u0:Math.min(FD[i].u,.85), q0:q7};
+}
+
+VM.run({
+  title:'Paquets et TCP/IP', level:'Niveau 5',
+  base:{split:0, routes:0, flyq:0, acks:0, lose:0, resend:0, built:0, formula:0, handles:0},
+  hint:'\u270B clique un paquet en vol pour le faire tomber',
+  formula:'<span>'+VM.frac('18\u00A0000 octets','1\u00A0500 octets')
+    +'<span style="color:var(--c1)"> = 12\u00A0paquets</span> ; reçus <span id="fval">0</span>\u00A0/\u00A012</span>',
+  steps:[
+    {caption:'18 ko découpés en 12 paquets.', tag:'exemple', state:{split:1, formula:1}, tween:1600, dur:5200},
+    {caption:'Trois routes, l\u2019ordre se mélange.', state:{routes:1, flyq:5}, tween:2200, dur:6500},
+    {caption:'Découper, numéroter, accuser, retransmettre.', tag:'règle', state:{acks:1, flyq:8}, tween:1800, dur:6500},
+    {caption:'Le paquet n° 7 se perd.', tag:'contre-exemple', state:{lose:1, flyq:12}, tween:2400, dur:6200},
+    {caption:'Pas d\u2019accusé : le 7 est renvoyé.', state:{resend:1, flyq:14}, tween:2200, dur:6200},
+    {caption:'Remis dans l\u2019ordre des numéros.', state:{built:1, flyq:15}, tween:3200, dur:7200},
+    {caption:'À toi : fais tomber un paquet.', state:{handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    // ---- émetteur : image puis file de paquets numérotés
+    const EM=c.layer('em');
+    c.el(EM,'text',{x:62,y:58,'font-size':18,'font-weight':700,fill:col.ink}).textContent='Émetteur';
+    L.cuts=c.el(EM,'g',{opacity:0,stroke:col.muted,'stroke-width':2,'stroke-dasharray':'7 7'});
+    [122,182,242].forEach(x=>c.el(L.cuts,'line',{x1:x,y1:72,x2:x,y2:192}));
+    [112,152].forEach(y=>c.el(L.cuts,'line',{x1:62,y1:y,x2:302,y2:y}));
+    L.lettre=c.el(EM,'g',{});
+    c.el(L.lettre,'rect',{x:62,y:72,width:240,height:120,rx:10,fill:col.panel,stroke:col.line,'stroke-width':2});
+    c.el(L.lettre,'circle',{cx:98,cy:104,r:9,fill:col.c3});
+    c.el(L.lettre,'path',{d:'M70 178L120 126L150 156L182 118L236 178Z',fill:col.c2,opacity:.55});
+    c.el(L.lettre,'text',{x:292,y:100,'font-size':17,'font-weight':700,'text-anchor':'end',fill:col.ink}).textContent='image · 18\u00A0ko';
+    const QL=c.layer('queue');
+    for(let k=1;k<=NP;k++){
+      const x=62+((k-1)%6)*41, y=244+Math.floor((k-1)/6)*52;
+      const g=c.el(QL,'g',{opacity:0});
+      c.el(g,'rect',{x:x,y:y,width:40,height:28,rx:5,fill:col.c1});
+      const tx=c.el(g,'text',{x:x+20,y:y+19,'font-size':16,'text-anchor':'middle',fill:col.bg,'font-weight':700});
+      tx.textContent=k;
+      QQ[k]=g;
+    }
+    c.el(QL,'text',{x:62,y:352,'font-size':16,fill:col.muted}).textContent='paquets de 1\u00A0500 octets';
+    // ---- routes
+    const RL=c.layer('routes');
+    L.routes=c.el(RL,'g',{opacity:0,fill:'none',stroke:col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    RT.forEach(r=>c.el(L.routes,'path',{d:'M'+r.ax+' '+r.ay+'C'+r.x1+' '+r.y1+' '+r.x2+' '+r.y2+' '+r.bx+' '+r.by}));
+    // ---- récepteur : 12 cases de stockage
+    const RC=c.layer('rec');
+    c.el(RC,'rect',{x:466,y:148,width:174,height:288,rx:14,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    c.el(RC,'text',{x:553,y:178,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.ink}).textContent='Récepteur';
+    for(let k=1;k<=NP;k++){
+      const x=484+((k-1)%3)*50, y=196+Math.floor((k-1)/3)*44;
+      SLO[k]=c.el(RC,'rect',{x:x,y:y,width:42,height:30,rx:5,fill:col.panel,stroke:col.line,'stroke-width':1});
+      c.el(RC,'text',{x:x+21,y:y+21,'font-size':16,'text-anchor':'middle',fill:col.muted,'font-weight':600}).textContent=k;
+    }
+    L.status=c.el(RC,'text',{x:553,y:412,'font-size':17,'font-weight':700,'text-anchor':'middle',fill:col.c4});
+    L.built=c.el(RC,'g',{opacity:0});
+    c.el(L.built,'rect',{x:480,y:192,width:150,height:170,rx:8,fill:col.c1});
+    c.el(L.built,'text',{x:555,y:268,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:col.bg}).textContent='18\u00A0ko';
+    c.el(L.built,'text',{x:555,y:296,'font-size':16,'font-weight':600,'text-anchor':'middle',fill:col.bg}).textContent='reconstituée';
+    // ---- accusés de réception : flèche de retour vers l'émetteur
+    const AK=c.layer('ack');
+    L.ackg=c.el(AK,'g',{opacity:0});
+    c.el(L.ackg,'line',{x1:470,y1:462,x2:100,y2:462,stroke:col.c3,'stroke-width':3,'stroke-dasharray':'9 8'});
+    c.el(L.ackg,'path',{d:'M78 462L100 452L100 472Z',fill:col.c3});
+    c.el(L.ackg,'text',{x:285,y:494,'font-size':16,'text-anchor':'middle',fill:col.muted}).textContent='accusés de réception';
+    for(let i=0;i<4;i++){
+      const g=c.el(AK,'g',{opacity:0});
+      c.el(g,'rect',{x:-16,y:-10,width:32,height:20,rx:5,fill:col.c3});
+      const tx=c.el(g,'text',{x:0,y:5.5,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+      ACK.push({g:g,tx:tx});
+    }
+    // ---- paquets en vol (cliquables à la dernière étape)
+    const FC=c.layer('fly');
+    for(let i=0;i<5;i++){
+      const g=c.el(FC,'g',{opacity:0});
+      g.setAttribute('pointer-events','none');
+      c.el(g,'rect',{x:-18,y:-12,width:36,height:24,rx:5,fill:col.c1});
+      const tx=c.el(g,'text',{x:0,y:5.5,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+      FL.push({g:g,tx:tx}); FD[i]=null;
+      c.drag(g, ()=>{}, ()=>tryDrop(i), null);
+    }
+    // ---- paquets scénarisés : n° 7 perdu, n° 7 renvoyé, paquet cliqué, renvoi du paquet cliqué
+    const SC=c.layer('sc');
+    const mk=fill=>{ const g=c.el(SC,'g',{opacity:0});
+      c.el(g,'rect',{x:-18,y:-12,width:36,height:24,rx:5,fill:fill});
+      const tx=c.el(g,'text',{x:0,y:5.5,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+      return {g:g,tx:tx}; };
+    L.lost=mk(col.c4); L.lost.tx.textContent='7';
+    L.retx=mk(col.c1); L.retx.tx.textContent='7';
+    L.drp=mk(col.c4);
+    L.ret2=mk(col.c1);
+    // ---- panneau droit : registre d'arrivée (rangée de 12 cases)
+    const PR=c.layer('reg');
+    c.el(PR,'rect',{x:682,y:56,width:276,height:436,rx:14,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    c.el(PR,'text',{x:820,y:90,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.ink}).textContent='Registre d\u2019arrivée';
+    for(let k=1;k<=NP;k++){
+      const x=692+(k-1)*21.5;
+      const g=c.el(PR,'g',{});
+      const r=c.el(g,'rect',{x:x,y:108,width:20,height:32,rx:4,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+      const tx=c.el(g,'text',{x:x+10,y:130,'font-size':16,'text-anchor':'middle',fill:col.muted,'font-weight':700});
+      tx.textContent=k;
+      REG[k]={r:r,tx:tx};
+    }
+    L.cnt=c.el(PR,'text',{x:700,y:182,'font-size':20,'font-weight':700,fill:col.c1});
+    L.missTxt=c.el(PR,'text',{x:700,y:216,'font-size':18,'font-weight':700,fill:col.muted});
+    c.el(PR,'line',{x1:700,y1:246,x2:940,y2:246,stroke:col.line,'stroke-width':1.5});
+    c.el(PR,'text',{x:700,y:278,'font-size':16,fill:col.muted}).textContent='dernier accusé';
+    L.ackNum=c.el(PR,'text',{x:700,y:318,'font-size':30,'font-weight':700,fill:col.c3});
+    const leg=[[col.c1,'paquet reçu',372],[col.c4,'paquet perdu',412],[col.c3,'accusé',452]];
+    leg.forEach(lg=>{
+      c.el(PR,'rect',{x:700,y:lg[2]-13,width:16,height:16,rx:3,fill:lg[0]});
+      c.el(PR,'text',{x:726,y:lg[2],'font-size':16,fill:col.ink}).textContent=lg[1];
+    });
+    // ---- note
+    c.el(c.layer('notes'),'text',{x:682,y:526,'font-size':16,fill:col.muted}).textContent='schéma, pas à l\u2019échelle';
+  },
+  render(c,s,t){
+    const col=c.col;
+    const dt=Math.max(0,Math.min(t-lastT,.1)); lastT=t;
+    const st7=s.handles>0.5;
+    if(st7&&!wasH){ q7=6; drop=null; builtT=0; }        // la dernière étape démarre en plein transfert
+    if(!st7) drop=null;
+    wasH=st7;
+    if(st7) q7+=dt*1.1;
+    const q=st7?q7:s.flyq;
+    const rev=st7?P:REV79, jmax=st7?NP-1:NP-2;
+
+    c.set(L.routes,{opacity:s.routes});
+    c.set(L.ackg,{opacity:s.acks});
+    const cut=c.smooth(0,.3,s.split)*(1-c.smooth(.45,.7,s.split));
+    c.set(L.cuts,{opacity:cut});
+    c.set(L.lettre,{opacity:1-.75*c.smooth(.25,.6,s.split)});
+
+    // balayage du réassemblage (étape 6)
+    const sw=(!st7&&s.built>0&&s.built<.8)?Math.min(NP,Math.floor(s.built/.8*NP)+1):0;
+
+    // file d'attente de l'émetteur
+    for(let k=1;k<=NP;k++){
+      const o=c.clamp(IDX[k]+1-q,0,1)*c.clamp(s.split*14-k,0,1);
+      c.set(QQ[k],{opacity:o});
+    }
+
+    // registre + cases du récepteur
+    let nrec=0;
+    for(let k=1;k<=NP;k++){
+      let st;
+      if(st7){
+        if(drop&&drop.num===k){
+          const dq=q-drop.q0, ru=(dq-4)/3;
+          st=ru>=0.98?1:(dq>0.8?2:0);
+        } else st=q>=IDX[k]+WFL?1:0;
+      } else if(k===7) st=s.resend>0.95?1:(s.lose>0.55?2:0);
+      else st=q>=IDX79[k]+WFL?1:0;
+      if(st===1)nrec++;
+      const R=REG[k];
+      if(st===1){c.set(R.r,{fill:col.c1,'fill-opacity':1,stroke:'none'});c.set(R.tx,{fill:col.bg});}
+      else if(st===2){c.set(R.r,{fill:col.c4,'fill-opacity':.35,stroke:col.c4,'stroke-width':2});c.set(R.tx,{fill:col.c4});}
+      else {c.set(R.r,{fill:col.panel,'fill-opacity':1,stroke:col.line,'stroke-width':1.5});c.set(R.tx,{fill:col.muted});}
+      if(st===1)c.set(SLO[k],{fill:col.c1,stroke:'none'});
+      else if(k===sw)c.set(SLO[k],{fill:col.panel,stroke:col.c3,'stroke-width':2.5});
+      else c.set(SLO[k],{fill:col.panel,stroke:col.line,'stroke-width':1});
+    }
+    L.cnt.textContent='reçus : '+nrec+' / 12';
+    let miss=0;
+    if(st7){ if(drop){ const dq=q-drop.q0, ru=(dq-4)/3; if(dq>0.8&&ru<0.98) miss=drop.num; } }
+    else if(s.lose>0.55&&s.resend<=0.95) miss=7;
+    if(miss){L.missTxt.textContent='manquant : n° '+miss;c.set(L.missTxt,{fill:col.c4});}
+    else {L.missTxt.textContent='manquant : —';c.set(L.missTxt,{fill:col.muted});}
+    L.ackNum.textContent=lastAck?'n° '+lastAck:'—';
+    c.set(L.ackNum,{fill:lastAck?col.c3:col.muted});
+    const fe=document.getElementById('fval');
+    if(fe) fe.textContent=nrec;
+
+    // image reconstituée
+    if(st7&&nrec===NP&&!builtT) builtT=q;
+    const bv=st7?(builtT?c.smooth(builtT,builtT+1,q):0):(nrec===NP?c.smooth(.8,.95,s.built):0);
+    c.set(L.built,{opacity:bv});
+    if(miss){L.status.textContent='attend le n° '+miss;c.set(L.status,{fill:col.c4});}
+    else L.status.textContent='';
+
+    // paquets en vol
+    for(let i=0;i<5;i++)FD[i]=null;
+    let slot=0;
+    const jLo=Math.max(0,Math.floor(q-WFL)+1), jHi=Math.min(jmax,Math.ceil(q)-1);
+    for(let j=jLo;j<=jHi&&slot<5;j++){
+      const u=(q-j)/WFL;
+      if(u<=0||u>1)continue;
+      const num=rev[j];
+      if(drop&&num===drop.num)continue;
+      const p=bz(RT[num%3],u);
+      const F=FL[slot++];
+      c.set(F.g,{opacity:1,transform:'translate('+p.x+' '+p.y+')'});
+      F.tx.textContent=num;
+      FD[slot-1]={num:num,route:num%3,u:u};
+    }
+    for(let i=slot;i<5;i++)c.set(FL[i].g,{opacity:0});
+    FL.forEach(F=>{F.g.setAttribute('pointer-events',st7?'all':'none');F.g.style.cursor=st7?'pointer':'default';});
+
+    // paquet 7 : perte (étape 4) puis renvoi (étape 5)
+    const gate=st7?0:1;
+    {
+      const u=s.lose*.55, f=c.smooth(.55,.95,s.lose), p=bz(RT[1],u);
+      c.set(L.lost.g,{opacity:gate*c.smooth(.02,.2,s.lose)*(1-c.smooth(.85,1,s.lose)),
+        transform:'translate('+p.x+' '+(p.y+f*f*190)+') rotate('+(f*65)+')'});
+      const p2=bz(RT[1],s.resend);
+      c.set(L.retx.g,{opacity:gate*c.smooth(0,.05,s.resend)*(1-c.smooth(.97,1,s.resend)),
+        transform:'translate('+p2.x+' '+p2.y+')'});
+    }
+    // paquet cliqué : chute puis renvoi
+    if(st7&&drop){
+      const dq=q-drop.q0;
+      const p=bz(RT[drop.route],drop.u0);
+      const f=c.clamp(dq/3.5,0,1);
+      c.set(L.drp.g,{opacity:1-c.smooth(2.4,3.4,dq),
+        transform:'translate('+p.x+' '+(p.y+f*f*190)+') rotate('+(f*60)+')'});
+      L.drp.tx.textContent=drop.num;
+      const ru=c.clamp((dq-4)/3,0,1);
+      if(dq>4){
+        const p2=bz(RT[drop.route],ru);
+        c.set(L.ret2.g,{opacity:1-c.smooth(.99,1,ru),transform:'translate('+p2.x+' '+p2.y+')'});
+        L.ret2.tx.textContent=drop.num;
+      } else c.set(L.ret2.g,{opacity:0});
+      if(dq>12)drop=null;
+    } else {c.set(L.drp.g,{opacity:0});c.set(L.ret2.g,{opacity:0});}
+
+    // accusés de réception
+    let chip=0;
+    for(let m=0;m<4&&chip<4;m++){
+      const jm=Math.floor(q)-WFL-m;
+      if(jm<0||jm>jmax)continue;
+      const ph=q-(jm+WFL);
+      if(ph<=0||ph>=2.6)continue;
+      const num=rev[jm];
+      if(drop&&num===drop.num&&((q-drop.q0)-4)/3<0.98)continue;
+      const A=ACK[chip++];
+      c.set(A.g,{opacity:(st7?1:s.acks)*c.smooth(0,.2,ph)*(1-c.smooth(2.3,2.6,ph)),
+        transform:'translate('+(470-ph/2.6*374)+' 462)'});
+      A.tx.textContent=num;
+      if(m===0&&(st7||s.acks>0.5))lastAck=num;
+    }
+    for(let i=chip;i<4;i++)c.set(ACK[i].g,{opacity:0});
+  },
+});
+</script></body></html>

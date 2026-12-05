@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angle inscrit et angle au centre · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Angle inscrit et angle au centre</b></nav><span class="lt-acts"><a href="../pages/angle-inscrit.html">▶ Animation</a><span class="lvl">3e</span></span></div></header>
+
+<article class="deep">
+  <h1>Angle inscrit et angle au centre</h1>
+  <p class="lede">Deux angles qui « regardent » le même arc d'un cercle n'ont pas la même mesure : l'angle inscrit vaut toujours la moitié de l'angle au centre. Voici la démonstration, qui trace le diamètre passant par le sommet de l'angle inscrit.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit un cercle de centre O. Prenons deux points A et B sur le cercle : ils découpent deux arcs, le <b>petit arc AB</b> et le <b>grand arc AB</b>. L'angle <b class="c1">∠AOB</b>, dont le sommet est le centre, est un <b>angle au centre</b>. Soit M un point du cercle situé sur le <b>grand arc AB</b> : l'angle <b class="c2">∠AMB</b>, dont le sommet M est sur le cercle et dont les côtés rejoignent A et B, est un <b>angle inscrit</b>. Les deux angles interceptent le même arc, le petit arc AB.</p>
+  <div class="formula"><span class="c2">∠AMB</span> = <span class="frac acc"><span>1</span><span>2</span></span> × <span class="c1">∠AOB</span></div>
+  <p>Autrement dit, quand M glisse sur le grand arc AB, l'angle inscrit garde toujours la même valeur : la moitié de l'angle au centre.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Cercle de centre O, petit arc AB en jaune, point M sur le grand arc, diamètre passant par M recoupant le cercle en M′, triangles isocèles AOM et BOM">
+      <!-- triangles isocèles -->
+      <polygon points="320,160 220.4,217.5 320,45" fill="#7cc4ff" fill-opacity=".08"/>
+      <polygon points="320,160 419.6,217.5 320,45" fill="#9b8cff" fill-opacity=".08"/>
+      <!-- cercle et petit arc AB -->
+      <circle cx="320" cy="160" r="115" fill="none" stroke="#8a95b3" stroke-width="2.5"/>
+      <path d="M 220.4 217.5 A 115 115 0 0 0 419.6 217.5" fill="none" stroke="#ffd166" stroke-width="7" stroke-linecap="round"/>
+      <!-- diamètre passant par M -->
+      <line x1="320" y1="45" x2="320" y2="275" stroke="#7cc4ff" stroke-width="2.5" stroke-dasharray="7 7" stroke-linecap="round" opacity=".85"/>
+      <!-- rayons OA, OB (angle au centre) -->
+      <line x1="320" y1="160" x2="220.4" y2="217.5" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+      <line x1="320" y1="160" x2="419.6" y2="217.5" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+      <!-- côtés MA, MB (angle inscrit) -->
+      <line x1="320" y1="45" x2="220.4" y2="217.5" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+      <line x1="320" y1="45" x2="419.6" y2="217.5" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+      <!-- secteur et marque de l'angle au centre -->
+      <path d="M 320 160 L 354.6 180 A 40 40 0 0 1 285.4 180 Z" fill="#ff7a59" fill-opacity=".16"/>
+      <path d="M 354.6 180 A 40 40 0 0 1 285.4 180" fill="none" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+      <!-- secteur et marque de l'angle inscrit -->
+      <path d="M 320 45 L 337 74.4 A 34 34 0 0 1 303 74.4 Z" fill="#4fd1c5" fill-opacity=".16"/>
+      <path d="M 337 74.4 A 34 34 0 0 1 303 74.4" fill="none" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+      <!-- découpage de l'angle inscrit par [MO] -->
+      <path d="M 310 62.3 A 20 20 0 0 0 320 65" fill="none" stroke="#7cc4ff" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M 320 65 A 20 20 0 0 0 330 62.3" fill="none" stroke="#9b8cff" stroke-width="3.5" stroke-linecap="round"/>
+      <!-- codage des rayons égaux -->
+      <line x1="265.7" y1="181" x2="274.7" y2="196.5" stroke="#e8ecf6" stroke-width="3" stroke-linecap="round"/>
+      <line x1="365.3" y1="196.5" x2="374.3" y2="181" stroke="#e8ecf6" stroke-width="3" stroke-linecap="round"/>
+      <line x1="311" y1="102.5" x2="329" y2="102.5" stroke="#e8ecf6" stroke-width="3" stroke-linecap="round"/>
+      <!-- points -->
+      <circle cx="320" cy="160" r="5" fill="#e8ecf6"/>
+      <circle cx="220.4" cy="217.5" r="6" fill="#ffd166"/>
+      <circle cx="419.6" cy="217.5" r="6" fill="#ffd166"/>
+      <circle cx="320" cy="45" r="6.5" fill="#4fd1c5"/>
+      <circle cx="320" cy="275" r="5" fill="#7cc4ff"/>
+      <!-- étiquettes -->
+      <text x="302" y="168" text-anchor="end" font-size="22" font-weight="600">O</text>
+      <text x="202" y="226" text-anchor="end" font-size="22" font-weight="600">A</text>
+      <text x="438" y="226" text-anchor="start" font-size="22" font-weight="600">B</text>
+      <text x="334" y="41" text-anchor="start" font-size="22" font-weight="600">M</text>
+      <text x="334" y="283" text-anchor="start" font-size="22" font-weight="600" fill="#7cc4ff">M′</text>
+      <text x="352" y="234" text-anchor="middle" font-size="21" font-weight="700" fill="#ff7a59">∠AOB</text>
+      <text x="320" y="26" text-anchor="middle" font-size="21" font-weight="700" fill="#4fd1c5">∠AMB</text>
+      <text x="308" y="97" text-anchor="middle" font-size="18" font-style="italic" font-weight="700" fill="#7cc4ff">α</text>
+      <text x="332" y="97" text-anchor="middle" font-size="18" font-style="italic" font-weight="700" fill="#9b8cff">β</text>
+    </svg>
+    <figcaption>Le diamètre passant par M recoupe le cercle en M′, ici sur le petit arc AB. Comme OA = OM = OB (des rayons), les triangles AOM et BOM sont isocèles : si leurs angles à la base valent α et β, alors ∠AOB = 2α + 2β et ∠AMB = α + β.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Le diamètre passant par M.</b> On prolonge le segment [MO] au-delà de O jusqu'à recouper le cercle : on obtient le point M′, et [MM′] est un diamètre. Tous les rayons du cercle sont égaux : OA = OB = OM = OM′.</li>
+    <li><b>Deux triangles isocèles.</b> Dans le triangle AOM, les côtés OA et OM sont égaux : le triangle est isocèle en O, donc ses deux angles à la base, en A et en M, sont égaux ; notons α leur mesure. Dans le triangle BOM, même raisonnement avec OB = OM : notons β les angles à la base, en B et en M.</li>
+    <li><b>Des angles extérieurs.</b> L'angle ∠AOM′ est un angle extérieur du triangle AOM, au sommet O : il vaut la somme des deux angles intérieurs éloignés, soit α + α = 2α. De même, l'angle ∠BOM′ vaut 2β.</li>
+    <li><b>Premier cas : O à l'intérieur de l'angle AMB</b> (c'est le cas de la figure, M′ tombe sur le petit arc AB). Alors ∠AMB = α + β et ∠AOB = ∠AOM′ + ∠M′OB = 2α + 2β = 2 × ∠AMB.</li>
+    <li><b>Second cas : O hors de l'angle AMB</b> (M′ tombe sur le grand arc, juste à côté de A ou de B). Les deux angles se soustraient au lieu de s'ajouter : par exemple ∠AMB = α − β et ∠AOB = ∠AOM′ − ∠BOM′ = 2α − 2β = 2 × ∠AMB. Si M′ est exactement en A ou en B, il ne reste qu'un triangle isocèle et le même calcul marche.</li>
+    <li><b>Conclusion.</b> Dans tous les cas, <b>∠AMB = ½ × ∠AOB</b>, quelle que soit la position de M sur le grand arc. L'animation montre les deux cas : on additionne, puis on soustrait.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Si l'angle au centre ∠AOB mesure 80°, alors tout angle inscrit ∠AMB qui intercepte le même petit arc AB mesure 80° ÷ 2 = 40°, quelle que soit la position de M sur le grand arc. Inversement, si ∠AMB = 55°, alors ∠AOB = 2 × 55° = 110°.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Il faut le même arc.</b> Le théorème ne s'applique que si l'angle inscrit et l'angle au centre interceptent le même arc. Si M est placé sur le petit arc AB, l'angle inscrit intercepte le grand arc : il vaut ½ × (360° − ∠AOB) = 180° − ½∠AOB. Les deux angles inscrits possibles sont donc supplémentaires (leur somme vaut 180°).</div>
+  <div class="note pitfall"><b>M doit être différent de A et B.</b> Quand M se rapproche de A, le triangle AMB s'aplatit de plus en plus. En A ou en B exactement, l'angle ∠AMB n'existe plus. Partout ailleurs sur le grand arc, il garde la même valeur.</div>
+  <div class="note"><b>Cas du diamètre.</b> Si [AB] est un diamètre du cercle, alors ∠AOB = 180° (angle plat), donc ∠AMB = 90° : on retrouve le fait que tout triangle inscrit dans un demi-cercle est rectangle en M.</div>
+  <div class="note"><b>Corollaire.</b> Deux angles inscrits qui interceptent le même arc sont égaux : si M et N sont deux points du grand arc AB, alors ∠AMB = ∠ANB. C'est ce que montre l'animation quand M glisse sur le cercle.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Ce théorème est la proposition 20 du livre III des <i>Éléments</i> d'Euclide, écrits vers 300 av. J.-C. : dans un cercle, l'angle au centre est le double de l'angle à la circonférence quand les deux angles interceptent le même arc. Euclide le démontre en traçant le diamètre passant par le sommet de l'angle inscrit, exactement comme ci-dessus. On attribue parfois à Thalès de Milet (VI<sup>e</sup> siècle av. J.-C.) des résultats sur le cercle, mais cette attribution reste légendaire : la démonstration écrite la plus ancienne que l'on connaisse est celle d'Euclide.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="thales-cercle.html">Triangle inscrit dans un demi-cercle</a></li>
+    <li><a href="angles-triangle.html">Somme des angles d'un triangle</a></li>
+    <li><a href="thales.html">Théorème de Thalès</a></li>
+    <li><a href="trigonometrie.html">Trigonométrie</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/angle-inscrit.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La descente de gradient · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La descente de gradient</b></nav><span class="lt-acts"><a href="../pages/descente-gradient.html">▶ Animation</a><span class="lvl">Niveau 6</span></span></div></header>
+<article class="deep">
+<h1>La descente de gradient</h1>
+<p class="lede">Comment une machine ajuste-t-elle seule ses réglages pour se tromper de moins en moins ? En descendant une pente, pas à pas. Cette page détaille la descente de gradient, le mécanisme qui sert à entraîner la plupart des modèles d'apprentissage.</p>
+
+<h2>L'idée</h2>
+<p>Un modèle d'apprentissage est réglé par des <b>paramètres</b> : des nombres qu'on peut modifier, notés ici <b>w</b> (comme « poids »). Pour juger un réglage, on calcule une <b>erreur</b> E(w) : un nombre qui mesure à quel point le modèle se trompe avec cette valeur de w. Erreur grande, réglage mauvais ; erreur nulle, réglage parfait. Entraîner le modèle, c'est chercher le w qui rend l'erreur la plus petite possible.</p>
+<p>La descente de gradient procède comme une bille posée sur un relief : à chaque étape, elle mesure la <b>pente</b> de l'erreur là où elle se trouve, puis elle avance dans le sens qui fait baisser l'erreur.</p>
+<div class="formula">À chaque étape :&nbsp; w ← w − ε × pente,&nbsp; avec&nbsp; pente = E′(w)<br>ε (epsilon) : la taille du pas, un petit nombre fixé à l'avance (ici 0,1)</div>
+<p>Le signe « ← » se lit « devient ». La pente E′(w) indique vers où l'erreur <b>monte</b> ; le signe « − » fait donc avancer w dans l'autre sens, vers le bas du relief. Deux conditions : savoir calculer E(w) et sa pente en chaque point, et un relief qui varie doucement, sans sauts.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Relief d'erreur en forme de cuvette : une bille part de w = 0 et descend pas à pas vers la vallée située en w = 4">
+  <line x1="80" y1="272" x2="80" y2="30" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="80,18 74,30 86,30" fill="#3a4566"/>
+  <line x1="70" y1="272" x2="622" y2="272" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="632,272 620,266 620,278" fill="#3a4566"/>
+  <line x1="90" y1="262" x2="610" y2="262" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <text x="72" y="35" text-anchor="end" font-size="13" fill="#8a95b3">16</text>
+  <text x="72" y="267" text-anchor="end" font-size="13" fill="#8a95b3">0</text>
+  <text x="90" y="290" text-anchor="middle" font-size="13" fill="#8a95b3">0</text>
+  <text x="350" y="290" text-anchor="middle" font-size="13" fill="#8a95b3">4</text>
+  <text x="610" y="290" text-anchor="middle" font-size="13" fill="#8a95b3">8</text>
+  <text x="92" y="22" font-size="13" fill="#8a95b3">erreur E(w)</text>
+  <text x="628" y="22" text-anchor="end" font-size="13" fill="#8a95b3">paramètre w</text>
+  <path d="M90 30 Q350 494 610 30" fill="none" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <line x1="104" y1="30" x2="128" y2="73" stroke="#ffd166" stroke-width="3"/>
+  <polygon points="128,73 118,64 126,61" fill="#ffd166"/>
+  <text x="140" y="42" font-size="13" fill="#ffd166">pente − 8</text>
+  <path d="M90 30 L142 114 L184 167 L217 201 L243 223 L265 237" fill="none" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <circle cx="90" cy="30" r="4" fill="#ff7a59"/>
+  <circle cx="142" cy="114" r="4" fill="#ff7a59"/>
+  <circle cx="184" cy="167" r="4" fill="#ff7a59"/>
+  <circle cx="217" cy="201" r="4" fill="#ff7a59"/>
+  <circle cx="243" cy="223" r="4" fill="#ff7a59"/>
+  <circle cx="265" cy="237" r="4" fill="#ff7a59"/>
+  <circle cx="350" cy="262" r="7" fill="#ff7a59" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="350" y="242" text-anchor="middle" font-size="14" fill="#7cc4ff">w = 4, erreur 0</text>
+</svg>
+<figcaption>Le relief de l'erreur E(w) = (w − 4)<sup>2</sup>. La bille part de w = 0 (erreur 16) et avance contre la pente, pas à pas : 0 → 0,8 → 1,44 → 1,95 → 2,36 → … jusqu'à la vallée en w = 4, erreur 0. La flèche jaune montre la pente au départ, ici − 8.</figcaption>
+</figure>
+<ol>
+  <li>On part de n'importe où, ici w = 0. L'erreur y vaut E(0) = (0 − 4)<sup>2</sup> = 16.</li>
+  <li>On calcule la pente de l'erreur en ce point : 2(w − 4) = − 8. Négative : l'erreur monte quand w diminue.</li>
+  <li>On corrige dans le sens qui réduit l'erreur : w devient 0 − 0,1 × (− 8) = 0,8. La bille a avancé contre la pente, et l'erreur tombe à 10,24.</li>
+  <li>On recommence : pente − 6,4, w = 1,44, puis 1,95, puis 2,36… Chaque pas multiplie l'écart à 4 par 0,8 : la bille se rapproche du fond.</li>
+  <li>Quand la pente s'annule, la correction devient nulle : la bille s'arrête au fond, en w = 4, où l'erreur vaut 0.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Avec E(w) = (w − 4)<sup>2</sup> et un pas de 0,1 : départ w = 0, erreur 16, pente − 8, donc w passe à 0,8 et l'erreur à 10,24. Puis pente 2 × (0,8 − 4) = − 6,4 : w passe à 0,8 + 0,64 = 1,44, erreur ≈ 6,55. Ensuite 1,95 (erreur ≈ 4,19), puis 2,36 (≈ 2,68) : 0 → 0,8 → 1,44 → 1,95 → 2,36 → … → 4. Après environ vingt pas, w vaut 4 à moins de 0,1 près et l'erreur est presque nulle.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La bille suit la pente. » Faux.</b> La pente indique la <b>montée</b> de l'erreur, et la bille avance en <b>sens inverse</b> : c'est le rôle du signe « − » dans w ← w − ε × pente. En w = 0, la pente vaut − 8, la bille va donc vers la droite, et l'erreur baisse. Sans ce signe, on grimperait vers le sommet au lieu de descendre vers la vallée.</div>
+<div class="note pitfall"><b>« Plus le pas est grand, mieux on arrive. » Non.</b> Avec un pas de 1,1 : la bille saute de 0 à 0 − 1,1 × (− 8) = 8,8, de l'autre côté de la vallée, et l'erreur monte à 23,04. Le pas suivant la rejette à − 1,76 (erreur 33,18) : elle rebondit de plus en plus loin, elle <b>diverge</b>. Ici, chaque pas multiplie l'écart à 4 par |1 − 2ε| : il faut rester en dessous de 1, donc un pas plus petit que 1. À l'inverse, un pas de 0,01 rampe.</div>
+<div class="note"><b>Et avec plusieurs paramètres ?</b> Un vrai modèle en a des millions, parfois des milliards. La règle ne change pas : on calcule la pente de l'erreur <b>pour chaque paramètre</b>, et on corrige chacun dans le sens qui réduit l'erreur. L'ensemble de ces pentes s'appelle le <b>gradient</b>, d'où le nom de la méthode ; dans les réseaux de neurones, c'est la rétropropagation qui les calcule.</div>
+<div class="note"><b>Le relief n'est pas toujours une cuvette unique.</b> Avec plusieurs paramètres, il peut y avoir plusieurs creux : une <b>vallée locale</b> peut arrêter la bille avant la vraie vallée, la plus profonde. En pratique, on relance la descente depuis plusieurs points de départ différents et on garde le meilleur résultat.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La méthode est décrite en <b>1847</b> par le mathématicien français <b>Augustin-Louis Cauchy</b>, dans un mémoire sur la résolution de systèmes d'équations : il propose de corriger les inconnues dans le sens qui fait le plus baisser l'erreur. Longtemps outil de calcul numérique, elle devient avec les ordinateurs le moteur de l'optimisation, puis de l'apprentissage automatique. La rétropropagation, qui fournit les pentes dans les réseaux de neurones multicouches, est popularisée en <b>1986</b> par un article de Rumelhart, Hinton et Williams.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="regression.html">La régression</a></li>
+  <li><a href="retropropagation.html">La rétropropagation</a></li>
+  <li><a href="sur-apprentissage.html">Le sur-apprentissage</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/descente-gradient.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

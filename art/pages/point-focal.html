@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le point focal</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+ART.run({T:'Le point focal',L:'Regard',base:{a:0,b:0},
+ pics:{re:['rembrandt-self-portrait',(c,g,P,R)=>ART.ring(c,g,P(.6,.3),R.w*.19,R.h*.15,c.col.c3)],br:['bruegel-harvesters',(c,g,P,R)=>[[.17,.82],[.33,.72],[.55,.87],[.78,.83],[.78,.63],[.4,.36]].forEach(p=>ART.ring(c,g,P(...p),R.w*.06,R.h*.08,c.col.c1))]},
+ S:[
+  ['Des formes semblables.',0,{}],
+  ['Une différente : l’œil s’arrête.','règle',{a:1}],
+  ['Plusieurs : l’œil se promène.','limite',{b:1}],
+  ['Rembrandt : le visage éclairé.','exemple',{sc:0,re:1,reo:1},5200],
+  ['Bruegel : des scènes partout.','contre-exemple',{re:0,reo:0,br:1,bro:1},5600],
+  ['Choisis ton point focal.',0,{br:0,bro:0,sc:1,b:0,fr:1,handles:1}]],
+ hint:'✋ glisse la lumière',
+ setup(c,m){ c.el(m.sc,'rect',{x:60,y:24,width:880,height:440,fill:'#16203a'}); m.d=[]; for(let j=0;j<6;j++)for(let i=0;i<12;i++)m.d.push({x:100+i*72.7,y:60+j*73.6,n:j*12+i,e:c.el(m.sc,'circle',{r:20,cx:100+i*72.7,cy:60+j*73.6})}); m.p={x:700,y:180}; m.k=ART.mk(c,m.ctl,0,0); c.drag(m.k,p=>{m.p={x:c.clamp(p.x,80,920),y:c.clamp(p.y,44,444)};}); },
+ reset(m){m.p={x:700,y:180};},
+ render(c,s,t,m){ const X=new Set([14,22,29,50,57,64]); m.d.forEach(d=>{const on=d.n===32?s.a*(1-s.fr):X.has(d.n)?s.b:0; const l=s.fr*Math.max(0,1-c.dist(d,m.p)/170); d.e.setAttribute('fill',on>.01?`rgb(${[[58,255],[69,122],[102,89]].map(v=>Math.round(c.lerp(v[0],v[1],on)))})`:`hsl(222 ${28+l*50}% ${31+l*45}%)`); d.e.setAttribute('r',20+on*8+l*6);}); c.set(m.k,{cx:m.p.x,cy:m.p.y}); }});
+</script></body></html>

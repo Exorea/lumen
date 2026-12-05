@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Titrage pH-métrique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Titrage pH-métrique d'un acide fort (HCl) par une base forte (NaOH) :
+   V_A = 20,0 mL, C_A = 0,010 mol/L ; C_B = 0,020 mol/L ; V_E = C_A·V_A/C_B = 10,0 mL.
+   pH calculé en tenant compte de l'autoprotolyse de l'eau : bilan de charges
+   [H3O+] − [OH−] = C avec C = (C_A·V_A − C_B·V)/(V_A + V) et Ke = [H3O+][OH−],
+   d'où [H3O+] = (C + √(C² + 4Ke))/2 (racine positive), donc pH = 7,0 exactement à V_E. */
+const VA=0.020, CA=0.010, CB=0.020, KW=1e-14, VEM=CA*VA/CB*1000;   // V_E en mL = 10,0
+const pH=V=>{ const C=(CA*VA-CB*V)/(VA+V); const h=(C+Math.sqrt(C*C+4*KW))/2; return -Math.log10(h); }; // V en L
+const G={l:96,r:624,t:64,b:468};
+const gx=V=>G.l+V/30*(G.r-G.l);            // V en mL -> x
+const gy=p=>G.b-p/14*(G.b-G.t);            // pH 0..14 -> y
+
+VM.run({
+  title:'Titrage pH-métrique', level:'Tle spé',
+  base:{v:0, vshow:0, read:0, tang:0, eq:0, beyond:0, formula:0, handles:0},
+  hint:'✋ glisse le point sur la courbe',
+  formula:'<span><span style="color:var(--c2)">C<sub>A</sub>·V<sub>A</sub></span><span class="eq"> = </span><span style="color:var(--c3)">C<sub>B</sub>·V<sub>E</sub></span><span style="color:var(--muted)"> ; 0,010\u00A0mol·L<sup>−1</sup> × 20,0\u00A0mL = 0,020\u00A0mol·L<sup>−1</sup> × 10,0\u00A0mL</span></span>',
+  steps:[
+    {caption:'Acide seul : pH = 2,0.', state:{read:1}, dur:4200},
+    {caption:'On verse la soude.', state:{v:5, vshow:5}, tween:2200, dur:4400},
+    {caption:'Le pH monte lentement.', state:{v:8.5, vshow:8.5}, tween:2200, dur:4400},
+    {caption:'Saut de pH à l’équivalence.', state:{v:10, vshow:12, tang:1, eq:1, formula:1}, tween:2800, dur:5600},
+    {caption:'Au-delà, pH tend vers 12,3.', state:{v:30, vshow:30, beyond:1}, tween:2800, dur:4800},
+    {caption:'À toi de régler V.', state:{v:15, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ln=c.col.line, ink=c.col.ink;
+    // étiquette avec indices/exposants : parts = [[texte, 'n'|'sub'|'sup'], ...]
+    const lab=(p,x,y,fill,size,anchor,w,parts)=>{
+      const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'start'});
+      if(w)e.setAttribute('font-weight',700);
+      let dy=0;
+      for(const [s,kind] of parts){
+        const d=kind==='sub'?4:kind==='sup'?-size*0.32:-dy;
+        dy+=d;
+        const t=c.el(e,'tspan',{dy:d.toFixed(1),'font-size':kind==='n'?size:Math.round(size*0.68)});
+        t.textContent=s;
+      }
+      return e;
+    };
+    const txt=(p,x,y,s,fill,size,anchor,w)=>lab(p,x,y,fill,size,anchor,w,[[s,'n']]);
+
+    // ---------- graphe pH = f(V) (x 40–640) ----------
+    const GR=c.layer('grid');
+    for(let p=2;p<=12;p+=2) c.el(GR,'line',{x1:G.l,y1:gy(p),x2:G.r,y2:gy(p),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'3 7'});
+    for(let V=5;V<=25;V+=5) c.el(GR,'line',{x1:gx(V),y1:G.t,x2:gx(V),y2:G.b,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'3 7'});
+    c.el(GR,'line',{x1:G.l,y1:G.t-14,x2:G.l,y2:G.b,stroke:ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(GR,'line',{x1:G.l-8,y1:G.b,x2:G.r+8,y2:G.b,stroke:ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    for(let p=0;p<=14;p+=2){ c.el(GR,'line',{x1:G.l-6,y1:gy(p),x2:G.l,y2:gy(p),stroke:ink,'stroke-width':2});
+      txt(GR,G.l-12,gy(p)+5,VM.fmt(p,0),ink,16,'end'); }
+    for(let V=0;V<=30;V+=5){ c.el(GR,'line',{x1:gx(V),y1:G.b,x2:gx(V),y2:G.b+6,stroke:ink,'stroke-width':2});
+      txt(GR,gx(V),G.b+22,VM.fmt(V,0),mut,16,'middle'); }
+    c.el(GR,'text',{x:56,y:(G.t+G.b)/2,fill:c.col.c1,'font-size':18,'font-weight':700,'text-anchor':'middle',transform:'rotate(-90 56 '+((G.t+G.b)/2)+')'}).textContent='pH';
+    txt(GR,G.r,G.b+44,'V versé (mL)',c.col.c2,17,'end');
+    txt(GR,G.l+2,46,'pH = f(V)',c.col.c1,17,'start',700);
+
+    // ---------- courbe, tracée par longueur jusqu'à vshow ----------
+    const CU=c.layer('curve');
+    this.pts=[]; for(let i=0;i<=600;i++){ const V=i*0.05; this.pts.push({x:gx(V),y:gy(pH(V/1000))}); }
+    this.cum=[0]; for(let i=1;i<=600;i++) this.cum.push(this.cum[i-1]+c.dist(this.pts[i-1],this.pts[i]));
+    this.total=this.cum[600];
+    this.curve=c.el(CU,'path',{d:'M'+this.pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L'),
+      fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linejoin':'round','stroke-linecap':'round',
+      'stroke-dasharray':'0 '+(this.total+2).toFixed(1)});
+    this.lengthAt=vm=>{ const u=c.clamp(vm/0.05,0,599.99), i=Math.floor(u); return this.cum[i]+(this.cum[i+1]-this.cum[i])*(u-i); };
+
+    // ---------- limite de pH quand V est grand : 14 + log(C_B) = 12,3 ----------
+    const BE=c.layer('beyond');
+    txt(BE,G.r-4,gy(14+Math.log10(CB))-10,'limite 12,3',c.col.c1,16,'end');
+    this.BE=BE; c.set(BE,{opacity:0});
+
+    // ---------- méthode des deux tangentes parallèles + V_E ----------
+    // pente commune (moyenne des pentes de part et d'autre du saut) -> droites exactement parallèles
+    const t1=VEM-1.5, t2=VEM+1.5;
+    const m=( (pH((t1+0.01)/1000)-pH((t1-0.01)/1000)) + (pH((t2+0.01)/1000)-pH((t2-0.01)/1000)) )/0.04;
+    const mkTan=t=>{  // droite de pente m passant par le point d'abscisse t (mL), demi-longueur 1,8 mL
+      const ph=pH(t/1000), L=1.8;
+      return [{x:gx(t-L),y:gy(ph-m*L)},{x:gx(t+L),y:gy(ph+m*L)}];
+    };
+    const TG=c.layer('tang');
+    [t1,t2].forEach(t=>{ const a=mkTan(t);
+      c.el(TG,'line',{x1:a[0].x.toFixed(1),y1:a[0].y.toFixed(1),x2:a[1].x.toFixed(1),y2:a[1].y.toFixed(1),
+        stroke:c.col.acc,'stroke-width':4.5,'stroke-linecap':'round'}); });
+    // droite équidistante des deux tangentes : même pente, passant par (V_E, pH_E = 7,0) ;
+    // elle coupe la courbe exactement en V_E
+    const HL=2.6;
+    c.el(TG,'line',{x1:gx(VEM-HL).toFixed(1),y1:gy(7-m*HL).toFixed(1),x2:gx(VEM+HL).toFixed(1),y2:gy(7+m*HL).toFixed(1),
+      stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'12 8','stroke-linecap':'round'});
+    this.TG=TG; c.set(TG,{opacity:0});
+    const EQ=c.layer('eq');
+    const xE=gx(VEM), yE=gy(7);
+    c.el(EQ,'line',{x1:xE,y1:gy(pH((VEM+1.5)/1000))+28,x2:xE,y2:G.b,stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'7 7'});
+    c.el(EQ,'circle',{cx:xE,cy:yE,r:13,fill:'none',stroke:c.col.c3,'stroke-width':3.5});
+    lab(EQ,xE+10,G.b-10,c.col.c3,18,'start',700,[['V','n'],['E','sub']]);
+    lab(EQ,xE-18,yE-20,c.col.c1,17,'end',700,[['pH','n'],['E','sub'],[' = 7,0','n']]);
+    this.EQ=EQ; c.set(EQ,{opacity:0});
+
+    // ---------- point courant (V, pH(V)) + projections + poignée ----------
+    const MV=c.layer('move');
+    this.hL=c.el(MV,'line',{stroke:c.col.c1,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    this.vL=c.el(MV,'line',{stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    this.dot=c.el(MV,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(MV,'circle',{r:22,fill:'#fff','fill-opacity':0});
+    c.drag(this.hit,p=>{ c.stop('v'); c.state.v=c.clamp((p.x-G.l)/(G.r-G.l)*30,0,30); });
+
+    // ---------- panneau droit (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:44,width:280,height:456,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,74,'acide fort – base forte',mut,16,'middle');
+    const RG=c.el(P,'g',{});
+    lab(RG,700,104,ink,16,'start',0,[['acide HCl : C','n'],['A','sub'],[' = 0,010\u00A0mol·L','n'],['−1','sup']]);
+    lab(RG,700,128,c.col.c2,16,'start',700,[['V','n'],['A','sub'],[' = 20,0\u00A0mL','n']]);
+    lab(RG,700,156,ink,16,'start',0,[['soude NaOH : C','n'],['B','sub'],[' = 0,020\u00A0mol·L','n'],['−1','sup']]);
+    c.el(RG,'line',{x1:700,y1:174,x2:940,y2:174,stroke:ln,'stroke-width':1.5});
+    txt(RG,700,202,'volume versé',mut,16);
+    this.vVal=txt(RG,700,238,'',c.col.c2,28,'start',700);
+    txt(RG,700,272,'pH',mut,16);
+    this.pHVal=txt(RG,700,306,'',c.col.c1,28,'start',700);
+    c.el(RG,'line',{x1:700,y1:330,x2:940,y2:330,stroke:ln,'stroke-width':1.5});
+    this.RG=RG; c.set(RG,{opacity:0});
+    const EG=c.el(P,'g',{});
+    txt(EG,700,358,'à l’équivalence',mut,16);
+    lab(EG,700,394,c.col.c3,28,'start',700,[['V','n'],['E','sub'],[' = 10,0\u00A0mL','n']]);
+    lab(EG,700,432,c.col.c1,24,'start',700,[['pH','n'],['E','sub'],[' = 7,0','n']]);
+    lab(EG,700,466,mut,16,'start',0,[['V','n'],['E','sub'],[' se lit au saut de pH','n']]);
+    this.EG=EG; c.set(EG,{opacity:0});
+  },
+  render(c,s,t){
+    const V=s.v, ph=pH(V/1000), x=gx(V), y=gy(ph);
+    // tracé progressif de la courbe selon vshow
+    c.set(this.curve,{'stroke-dasharray':this.lengthAt(s.vshow).toFixed(1)+' '+(this.total+2).toFixed(1)});
+    // point courant + poignée
+    c.set(this.dot,{cx:x.toFixed(1),cy:y.toFixed(1)});
+    c.set(this.hit,{cx:x.toFixed(1),cy:y.toFixed(1)});
+    this.hit.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // projections sur les axes
+    c.line(this.vL,{x:x,y:y},{x:x,y:G.b});
+    c.line(this.hL,{x:G.l,y:y},{x:x,y:y});
+    const proj=s.read*c.smooth(0.1,1.2,s.vshow);
+    c.set(this.vL,{opacity:proj}); c.set(this.hL,{opacity:proj});
+    // lectures en direct
+    this.vVal.textContent='V = '+VM.fmt(V,1)+'\u00A0mL';
+    this.pHVal.textContent='pH = '+VM.fmt(ph,2);
+    // groupes à étape
+    c.set(this.RG,{opacity:s.read});
+    c.set(this.EG,{opacity:s.eq});
+    c.set(this.TG,{opacity:s.tang});
+    c.set(this.EQ,{opacity:s.eq});
+    c.set(this.BE,{opacity:s.beyond});
+  },
+});
+</script></body></html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Raisonnement par récurrence</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Raisonnement par récurrence (Tle spé) — une rangée de dominos 0,1,2… :
+ * P(0) vrai, « si n tombe alors n+1 tombe », donc tout tombe en cascade.
+ * Exemple : 1 + 3 + 5 + … + (2n−1) = n², le carré n×n grandit par couches en L. */
+const N=8, X0=100, DX=62, DW=26, DH=80, BY=190;   // rangée de dominos 0…7
+const SX=100, SY=505, U=34, MAXN=8;               // carré de côté n (cellule U)
+const TX0=420, TX1=630, TY=470;                    // piste du curseur n
+const PX=690, PY=70, PW=270, PH=400;               // panneau de droite
+const E={};
+
+VM.run({
+  title:'Raisonnement par récurrence', level:'Tle spé', hint:'✋ glisse le curseur n',
+  formula:`<span style="color:var(--c3)"><span class="mono">1 + 3 + 5 + … + (2×</span><span class="mono" id="fN">n</span><span class="mono"> − 1)</span></span><span class="eq"> = </span><span style="color:var(--c2)"><span class="mono" id="fSq">n²</span></span><span class="eq"> = </span><span style="color:var(--good)"><span class="mono" id="fVal">…</span></span>`,
+  base:{dominos:0, fall:0, hered:0, square:0, n:1, hl:0, formula:0, handles:0},
+  steps:[
+    {caption:'Une rangée de dominos numérotés.',      state:{dominos:1}, dur:4600},
+    {caption:'Initialisation : P(0) est vrai.',       state:{fall:1}, dur:4800},
+    {caption:'Hérédité : si n tombe, n+1 tombe.',     state:{hered:1, fall:2}, dur:5600},
+    {caption:'Conclusion : tous les dominos tombent.', state:{fall:8}, tween:3200, dur:5600},
+    {caption:'Exemple : la somme des impairs.',       state:{square:1, n:4, formula:1}, tween:2800, dur:6400},
+    {caption:'Chaque couche en L ajoute 2n−1.',       state:{hl:1}, dur:5600},
+    {caption:'À toi : glisse le curseur n.',          state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col}=c;
+    const defs=el(c.svg,'defs');
+    const mk=el(defs,'marker',{id:'arrw',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:6.5,markerHeight:6.5,orient:'auto'});
+    el(mk,'path',{d:'M0,0 L10,5 L0,10 z',fill:col.acc});
+    /* rangée de dominos */
+    E.ground=el(c.svg,'line',{class:'nss',x1:84,y1:BY+3,x2:648,y2:BY+3,stroke:col.line,'stroke-width':3,'stroke-linecap':'round'});
+    E.dom=[];
+    for(let i=0;i<N;i++){
+      const x=X0+i*DX, g=el(c.svg,'g');
+      el(g,'rect',{x:x,y:BY-DH,width:DW,height:DH,rx:5,fill:col.c1,'fill-opacity':.92});
+      const t=el(g,'text',{x:x+DW/2,y:BY-DH/2+1,'text-anchor':'middle','dominant-baseline':'central',
+        fill:col.bg,'font-size':20,'font-weight':700,'pointer-events':'none'});
+      t.textContent=i;
+      E.dom.push(g);
+    }
+    /* flèche d'hérédité n → n+1 */
+    E.arr=el(c.svg,'path',{class:'nss',fill:'none',stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round',markerEnd:'url(#arrw)',opacity:0});
+    E.arrT=el(c.svg,'text',{fill:col.acc,'font-size':21,'font-weight':700,'text-anchor':'middle',opacity:0});
+    E.arrT.textContent='n → n+1';
+    /* carré n×n, couche par couche en L */
+    E.sqG=el(c.svg,'g',{opacity:0});
+    const Lc=el(E.sqG,'g'), Ll=el(E.sqG,'g');
+    E.lay=[];
+    for(let k=1;k<=MAXN;k++){
+      const cells=[];
+      for(let m=0;m<2*k-1;m++){
+        const i=m<k ? m : k-1, j=m<k ? k-1 : 2*k-2-m;   // rangée du haut (k cases) puis colonne de droite (k−1)
+        cells.push(el(Lc,'rect',{x:SX+i*U,y:SY-(j+1)*U,width:U,height:U,rx:4,fill:k%2?col.c2:col.c4,
+          'fill-opacity':.88,stroke:col.bg,'stroke-width':2,opacity:0}));
+      }
+      const tx=el(Ll,'text',{x:SX+(k-1)*U+U/2,y:SY-k*U+U/2+1,'text-anchor':'middle','dominant-baseline':'central',
+        fill:col.bg,'font-size':14,'font-weight':700,'pointer-events':'none',opacity:0});
+      tx.textContent=2*k-1;
+      E.lay.push({cells,tx});
+    }
+    E.border=el(E.sqG,'rect',{class:'nss',fill:'none',stroke:col.c2,'stroke-width':3,opacity:0});
+    E.hlPath=el(E.sqG,'path',{class:'nss',fill:col.c3,'fill-opacity':.12,stroke:col.c3,'stroke-width':3,'stroke-linejoin':'round',opacity:0});
+    /* panneau de droite : les 3 étapes + valeurs */
+    const P=el(c.svg,'g',{opacity:0}); E.panel=P;
+    el(P,'rect',{x:PX,y:PY,width:PW,height:PH,rx:18,fill:col.panel,'fill-opacity':.75,stroke:col.line,'stroke-width':2});
+    const pt=el(P,'text',{x:PX+PW/2,y:PY+34,'text-anchor':'middle',fill:col.muted,'font-size':13,'letter-spacing':3});
+    pt.textContent='LES 3 ÉTAPES';
+    E.rows=[];
+    [['Initialisation','P(0) est vrai.',150],['Hérédité','P(n) ⇒ P(n+1)',225],['Conclusion','∀n, P(n) est vrai.',300]]
+      .forEach(([a,b,y])=>{
+        const g=el(P,'g');
+        const dot=el(g,'circle',{cx:PX+26,cy:y-7,r:7,fill:col.good,stroke:col.good,'stroke-width':2,'fill-opacity':0});
+        const t1=el(g,'text',{x:PX+46,y:y,fill:col.ink,'font-size':19,'font-weight':600});
+        t1.textContent=a;
+        const t2=el(g,'text',{x:PX+46,y:y+22,fill:col.muted,'font-size':15});
+        t2.textContent=b;
+        E.rows.push({g,dot});
+      });
+    el(P,'line',{class:'nss',x1:PX+22,y1:340,x2:PX+PW-22,y2:340,stroke:col.line,'stroke-width':2});
+    E.vals=el(P,'g',{opacity:0});
+    E.pv=[];
+    [['n','c4',380],['2n − 1','c3',420],['somme = n²','c2',460]].forEach(([lab,ck,y])=>{
+      const t=el(E.vals,'text',{x:PX+22,y:y,fill:col[ck],'font-size':19});
+      t.textContent=lab;
+      E.pv.push(el(E.vals,'text',{x:PX+PW-22,y:y+2,'text-anchor':'end',fill:col[ck],'font-size':22,'font-weight':700,class:'mono'}));
+    });
+    /* curseur n de 1 à 8 */
+    const S=el(c.svg,'g',{opacity:0}); E.slider=S;
+    el(S,'line',{class:'nss',x1:TX0,y1:TY,x2:TX1,y2:TY,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.sFill=el(S,'line',{class:'nss',x1:TX0,y1:TY,x2:TX0,y2:TY,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    for(let k=1;k<=MAXN;k++){
+      const x=TX0+(k-1)/(MAXN-1)*(TX1-TX0);
+      el(S,'line',{class:'nss',x1:x,y1:TY-6,x2:x,y2:TY+6,stroke:col.muted,'stroke-width':2});
+      const t=el(S,'text',{x:x,y:TY-12,'text-anchor':'middle',fill:col.muted,'font-size':12});
+      t.textContent=k;
+    }
+    E.sVal=el(S,'text',{x:TX0-12,y:TY+9,'text-anchor':'end',fill:col.c4,'font-size':24,'font-weight':700,class:'mono'});
+    E.sHit=el(S,'line',{class:'nss',x1:TX0,y1:TY-20,x2:TX1,y2:TY+20,stroke:'#000','stroke-opacity':0,'stroke-width':40});
+    const hg=el(S,'g');
+    E.sHalo=el(hg,'circle',{r:18,fill:col.acc,'fill-opacity':0});
+    E.sCore=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    const setN=p=>{ c.state.n=c.clamp(Math.round(1+(p.x-TX0)/(TX1-TX0)*(MAXN-1)),1,MAXN); };
+    c.drag(E.sHalo,setN,()=>c.stop('n'));
+    c.drag(E.sHit,setN,()=>c.stop('n'));
+  },
+  render(c,s,t){
+    const {set,clamp,smooth,ease}=c;
+    /* dominos : redressement, puis chute en cascade */
+    set(E.ground,{opacity:s.dominos});
+    for(let i=0;i<N;i++){
+      const stand=ease(clamp(s.dominos*1.6-i*.08,0,1));
+      const a=Math.min(95,(1-stand)*82+ease(clamp(s.fall-i,0,1))*82);
+      set(E.dom[i],{transform:`rotate(${a.toFixed(2)} ${X0+i*DX+DW} ${BY})`,opacity:clamp(s.dominos*4,0,1)});
+    }
+    /* flèche d'hérédité, au front de la cascade */
+    const arrOp=s.hered*(1-smooth(7.3,7.8,s.fall));
+    if(arrOp>.01){
+      const f=clamp(s.fall-1,0,N-2), i0=Math.floor(f), fr=f-i0;
+      const ya=BY-DH-14, xa=X0+i0*DX+30+fr*DX, xb=xa+DX+DW-22;
+      set(E.arr,{d:`M${xa.toFixed(1)} ${ya} Q${((xa+xb)/2).toFixed(1)} ${ya-26} ${xb.toFixed(1)} ${ya}`,opacity:arrOp});
+      set(E.arrT,{x:(xa+xb)/2,y:ya-40,opacity:arrOp});
+    } else { set(E.arr,{opacity:0}); set(E.arrT,{opacity:0}); }
+    /* carré n×n qui grandit par couches en L de 2k−1 cases */
+    const nF=clamp(s.n,.001,MAXN);
+    set(E.sqG,{opacity:s.square,transform:`translate(0 ${((1-s.square)*26).toFixed(1)})`});
+    set(E.border,{x:SX,y:SY-nF*U,width:nF*U,height:nF*U,opacity:s.square});
+    for(let k=1;k<=MAXN;k++){
+      const L=E.lay[k-1], m=2*k-1, p=clamp(nF-(k-1),0,1);
+      for(let idx=0;idx<m;idx++) set(L.cells[idx],{opacity:(s.square*clamp(p*m-idx,0,1)).toFixed(3)});
+      set(L.tx,{opacity:s.square*clamp(p*m,0,1)});
+    }
+    const kS=clamp(Math.round(nF),1,MAXN), ku=kS*U, iu=(kS-1)*U;
+    set(E.hlPath,{d:`M${SX} ${SY-iu} L${SX} ${SY-ku} L${SX+ku} ${SY-ku} L${SX+ku} ${SY} L${SX+iu} ${SY} L${SX+iu} ${SY-iu} Z`,opacity:s.hl});
+    /* panneau */
+    set(E.panel,{opacity:s.dominos});
+    const r=[smooth(.5,1,s.fall), s.hered, smooth(7.2,7.8,s.fall)];
+    E.rows.forEach((row,i)=>{ set(row.g,{opacity:(.35+.65*r[i]).toFixed(3)}); set(row.dot,{'fill-opacity':r[i].toFixed(3)}); });
+    const n=clamp(Math.round(s.n),1,MAXN);
+    set(E.vals,{opacity:s.square,transform:`translate(${((1-s.square)*30).toFixed(1)} 0)`});
+    E.pv[0].textContent=n; E.pv[1].textContent=2*n-1; E.pv[2].textContent=n*n;
+    /* curseur n */
+    const hx=TX0+(n-1)/(MAXN-1)*(TX1-TX0), sop=s.handles;
+    set(E.slider,{opacity:sop});
+    set(E.sFill,{x2:hx,opacity:sop*.9});
+    set(E.sVal,{opacity:sop}); E.sVal.textContent='n = '+n;
+    set(E.sHalo,{cx:hx,cy:TY,opacity:sop,'fill-opacity':sop*(.18+.1*Math.sin(t*3))});
+    set(E.sCore,{cx:hx,cy:TY,opacity:sop});
+    const pe=sop>.5?'auto':'none';
+    E.sHalo.style.pointerEvents=pe; E.sHit.style.pointerEvents=pe;
+    /* valeurs en direct dans la formule */
+    const fN=document.getElementById('fN'); if(fN) fN.textContent=n;
+    const fSq=document.getElementById('fSq'); if(fSq) fSq.textContent=n+'²';
+    const fVal=document.getElementById('fVal'); if(fVal) fVal.textContent=n*n;
+  }
+});
+</script>
+</body>
+</html>

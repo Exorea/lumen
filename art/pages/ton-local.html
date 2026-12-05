@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Ton local et couleur arbitraire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.4;
+ART.run({T:'Ton local et couleur arbitraire',L:'Couleur',base:{k:0},
+ pics:{ca:['constable-wivenhoe-park'],po:['gauguin-le-pouldu']},
+ S:[
+  ['Herbe verte, ciel bleu.','règle',{}],
+  ['Les teintes tournent, la valeur reste.','limite',{k:.45}],
+  ['On lit toujours le paysage.','limite',{k:.8}],
+  ['Constable : herbe verte, ciel bleu.','exemple',{sc:0,ca:1},5200],
+  ['Gauguin : des champs roses.','contre-exemple',{ca:0,po:1},5200],
+  ['Choisis tes couleurs.',0,{po:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse la teinte',
+ setup(c,m){ const g=c.el(m.sc,'g',{'clip-path':'url(#tl)'}),e=(t,a)=>c.el(g,t,a); c.el(c.el(m.defs,'clipPath',{id:'tl'}),'rect',{x:60,y:24,width:880,height:430});
+  m.z=[[e('rect',{x:60,y:24,width:880,height:430}),210,.6,.75],[e('path',{d:'M60 260L260 150L420 250L600 130L940 280L940 454L60 454Z'}),225,.35,.55],[e('path',{d:'M60 310Q300 250 560 310T940 290L940 454L60 454Z'}),115,.5,.46],[e('path',{d:'M480 305Q520 380 360 454L620 454Q600 380 520 305Z'}),40,.5,.66],[e('path',{d:'M720 360L720 260L770 220L820 260L820 360Z'}),20,.5,.4],[e('circle',{cx:220,cy:290,r:62}),130,.55,.3]];
+  m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
+ reset(){u=.4;},
+ render(c,s,t,m){ const k=c.lerp(s.k,u,s.fr); m.z.forEach(([e,h,S,L],i)=>{ // même valeur L* : on ajuste la clarté TSL
+   const T=ART.Lstar(ART.hsl2rgb(h,S,L)),H=(h+k*(150+i*55))%360; let a=0,b=1; for(let j=0;j<14;j++){const q=(a+b)/2;ART.Lstar(ART.hsl2rgb(H,S,q))<T?a=q:b=q;} e.setAttribute('fill',ART.rgb(ART.hsl2rgb(H,S,(a+b)/2))); }); m.up(); }});
+</script></body></html>

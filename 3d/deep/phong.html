@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Phong reflection model</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 5" data-level-fr="Niveau 5">
+<article class="deep">
+
+<h1 lang="en">The Phong reflection model</h1>
+<h1 lang="fr">Le modèle de réflexion de Phong</h1>
+<p class="lede" lang="en">How a renderer turns three directions at one point — normal, light, viewer — into a colour, and why one small exponent makes a highlight sharp.</p>
+<p class="lede" lang="fr">Comment un moteur de rendu transforme trois directions en un point — normale, lumière, observateur — en une couleur, et pourquoi un petit exposant rend l’éclat net.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>When light hits a point <code>P</code>, the renderer asks three questions: which way does the surface face (the unit <b>normal</b> <span class="c4">N</span>), where is the light (<span class="c3">L</span>, from <code>P</code> to the lamp), where is the eye (<span class="c2">V</span>, from <code>P</code> to the eye)? Phong answers with a colour of three additive parts.</p>
+<p><b>Ambient</b> <span class="c4">k<sub>a</sub></span> is a constant floor (light bounced around the room, so shadows are not black). <b>Diffuse</b> <span class="c3">k<sub>d</sub>·max(0, N·L)</span> is Lambert’s cosine term times the surface colour: the matte volume. <b>Specular</b> <span class="c1">k<sub>s</sub>·max(0, R·V)<sup>n</sup></span> is the mirror-like glint, strongest when the reflected ray <span class="c1">R</span> aims straight at the eye.</p>
+<p>Two details do the heavy lifting. First, <span class="c1">R</span> = 2(N·L)<span class="c4">N</span> − <span class="c3">L</span>: reflecting a vector on a mirror is linear algebra, and it guarantees equal incidence and reflection angles. Second, dot products are cosines only because <span class="c4">N</span>, <span class="c3">L</span>, <span class="c2">V</span> are unit vectors. The exponent <span class="acc">n</span> concentrates the glint (polished metal vs matte plastic), and the glint takes the <i>light’s</i> colour, not the surface’s: a red ball under a white lamp gets a white highlight.</p>
+</div>
+<div lang="fr">
+<p>Quand la lumière frappe un point <code>P</code>, le moteur pose trois questions : vers où regarde la surface (la <b>normale</b> unitaire <span class="c4">N</span>), où est la lumière (<span class="c3">L</span>, de <code>P</code> vers la lampe), où est l’œil (<span class="c2">V</span>, de <code>P</code> vers l’œil)? Phong répond par une couleur de trois termes additifs.</p>
+<p>L’<b>ambiante</b> <span class="c4">k<sub>a</sub></span> est un plancher constant (la lumière réfléchie dans la pièce, pour que les ombres ne soient pas noires). La <b>diffuse</b> <span class="c3">k<sub>d</sub>·max(0, N·L)</span> est le terme en cosinus de Lambert, modulé par la couleur de la surface: le volume mat. La <b>spéculaire</b> <span class="c1">k<sub>s</sub>·max(0, R·V)<sup>n</sup></span> est l’éclat façon miroir, maximal quand le rayon réfléchi <span class="c1">R</span> vise droit vers l’œil.</p>
+<p>Deux détails font le gros du travail. D’abord <span class="c1">R</span> = 2(N·L)<span class="c4">N</span> − <span class="c3">L</span>: réfléchir un vecteur sur un miroir est de l’algèbre linéaire, et cela garantit des angles d’incidence et de réflexion égaux. Ensuite, les produits scalaires ne sont des cosinus que parce que <span class="c4">N</span>, <span class="c3">L</span> et <span class="c2">V</span> sont unitaires. L’exposant <span class="acc">n</span> concentre l’éclat (métal poli contre plastique mat), et l’éclat prend la couleur de la <i>lumière</i>, pas celle de la surface : une boule rouge sous une lampe blanche reçoit un reflet blanc.</p>
+</div>
+<div class="formula">
+<span class="c4">I</span> = <span class="c4">k<sub>a</sub></span> + <span class="c3">k<sub>d</sub></span> · max(0, <span class="c4">N</span>·<span class="c3">L</span>) + <span class="c1">k<sub>s</sub></span> · max(0, <span class="c1">R</span>·<span class="c2">V</span>)<sup><span class="acc">n</span></sup><br>
+<span class="c1">R</span> = 2(<span class="c4">N</span>·<span class="c3">L</span>)<span class="c4">N</span> − <span class="c3">L</span> &nbsp;·&nbsp; <span class="acc">H</span> = <span class="frac"><span><span class="c3">L</span> + <span class="c2">V</span></span><span>|<span class="c3">L</span> + <span class="c2">V</span>|</span></span> &nbsp;·&nbsp; <span class="c1">R</span>·<span class="c2">V</span> → <span class="acc">N</span>·<span class="acc">H</span> (Blinn-Phong)
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="reflection diagram at the point P">
+  <!-- sphere cross-section -->
+  <circle cx="250" cy="178" r="78" fill="#151c2f" fill-opacity="0.45" stroke="#3a4566" stroke-width="2"/>
+  <!-- tangent line = surface at P -->
+  <line x1="100" y1="100" x2="370" y2="100" stroke="#3a4566" stroke-width="2"/>
+  <!-- dashed incoming ray -->
+  <line x1="163" y1="50" x2="250" y2="100" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.55"/>
+  <!-- lamp -->
+  <circle cx="163" cy="50" r="8" fill="#ffd166"/>
+  <g stroke="#ffd166" stroke-width="2" stroke-linecap="round">
+    <line x1="163" y1="38" x2="163" y2="33"/>
+    <line x1="151" y1="50" x2="146" y2="50"/>
+    <line x1="175" y1="50" x2="178" y2="50"/>
+    <line x1="154.5" y1="41.5" x2="151" y2="38"/>
+    <line x1="171.5" y1="41.5" x2="175" y2="38"/>
+  </g>
+  <!-- N -->
+  <line x1="250" y1="100" x2="250" y2="30" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="250,26 245,38 255,38" fill="#7cc4ff"/>
+  <!-- L -->
+  <line x1="250" y1="100" x2="202.4" y2="72.5" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="202.4,72.5 216.6,73.8 210.6,84.2" fill="#ffd166"/>
+  <!-- R -->
+  <line x1="250" y1="100" x2="297.6" y2="72.5" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="297.6,72.5 289.8,84.5 283.4,74.3" fill="#ff7a59"/>
+  <!-- V -->
+  <line x1="250" y1="100" x2="372" y2="100" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="372,100 359,94 359,106" fill="#4fd1c5"/>
+  <!-- H -->
+  <line x1="250" y1="100" x2="268.1" y2="32.4" stroke="#9b8cff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <polygon points="268.1,32.4 270.3,45.4 259.7,42.6" fill="#9b8cff"/>
+  <!-- point P -->
+  <circle cx="250" cy="100" r="4.5" fill="#9b8cff"/>
+  <!-- eye -->
+  <ellipse cx="388" cy="100" rx="10" ry="6.5" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <circle cx="388" cy="100" r="3" fill="#4fd1c5"/>
+  <!-- angle arcs -->
+  <path d="M 250 70 A 30 30 0 0 0 224 85" fill="none" stroke="#e8ecf6" stroke-width="2"/>
+  <path d="M 250 70 A 30 30 0 0 1 276 85" fill="none" stroke="#e8ecf6" stroke-width="2"/>
+  <path d="M 284.6 80 A 40 40 0 0 1 290 100" fill="none" stroke="#e8ecf6" stroke-width="2"/>
+  <!-- labels (worded labels exist twice, one per language, at the same spot) -->
+  <text lang="en" x="250" y="246" font-size="12" text-anchor="middle" fill="#8a95b3">sphere</text>
+  <text lang="fr" x="250" y="246" font-size="12" text-anchor="middle" fill="#8a95b3">sphère</text>
+  <text lang="en" x="104" y="92" font-size="12" fill="#8a95b3">surface</text>
+  <text lang="fr" x="104" y="92" font-size="12" fill="#8a95b3">tangente</text>
+  <text lang="en" x="150" y="24" font-size="12" text-anchor="end" fill="#ffd166">light</text>
+  <text lang="fr" x="150" y="24" font-size="12" text-anchor="end" fill="#ffd166">lumière</text>
+  <text x="236" y="118" font-size="17" font-weight="700" font-style="italic" text-anchor="end" fill="#9b8cff">P</text>
+  <text x="241" y="32" font-size="20" font-weight="700" font-style="italic" text-anchor="end" fill="#7cc4ff">N</text>
+  <text x="192" y="50" font-size="20" font-weight="700" font-style="italic" text-anchor="end" fill="#ffd166">L</text>
+  <text x="308" y="54" font-size="20" font-weight="700" font-style="italic" fill="#ff7a59">R</text>
+  <text x="279" y="29" font-size="20" font-weight="700" font-style="italic" fill="#9b8cff">H</text>
+  <text lang="en" x="384" y="130" font-size="13" text-anchor="middle" fill="#4fd1c5">viewer (V)</text>
+  <text lang="fr" x="384" y="130" font-size="13" text-anchor="middle" fill="#4fd1c5">œil (V)</text>
+  <text x="246" y="63" font-size="13" text-anchor="end" fill="#e8ecf6">θ=60°</text>
+  <text x="274" y="64" font-size="13" fill="#e8ecf6">60°</text>
+  <text x="302" y="86" font-size="13" fill="#e8ecf6">α=30°</text>
+  <!-- legend -->
+  <text lang="en" x="410" y="18" font-size="12" fill="#8a95b3">vectors</text>
+  <text lang="fr" x="410" y="18" font-size="12" fill="#8a95b3">vecteurs</text>
+  <line x1="410" y1="44" x2="438" y2="44" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round"/>
+  <text lang="en" x="448" y="48" font-size="13" fill="#e8ecf6">N · normal</text>
+  <text lang="fr" x="448" y="48" font-size="13" fill="#e8ecf6">N · normale</text>
+  <line x1="410" y1="74" x2="438" y2="74" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>
+  <text lang="en" x="448" y="78" font-size="13" fill="#e8ecf6">L · light</text>
+  <text lang="fr" x="448" y="78" font-size="13" fill="#e8ecf6">L · lumière</text>
+  <line x1="410" y1="104" x2="438" y2="104" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <text lang="en" x="448" y="108" font-size="13" fill="#e8ecf6">R · reflected</text>
+  <text lang="fr" x="448" y="108" font-size="13" fill="#e8ecf6">R · réfléchi</text>
+  <line x1="410" y1="134" x2="438" y2="134" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <text lang="en" x="448" y="138" font-size="13" fill="#e8ecf6">V · viewer</text>
+  <text lang="fr" x="448" y="138" font-size="13" fill="#e8ecf6">V · observateur</text>
+  <line x1="410" y1="164" x2="438" y2="164" stroke="#9b8cff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <text lang="en" x="448" y="168" font-size="13" fill="#e8ecf6">H · halfway</text>
+  <text lang="fr" x="448" y="168" font-size="13" fill="#e8ecf6">H · milieu</text>
+</svg>
+<figcaption lang="en">Side view at P on the sphere (grey line: the surface, tangent at P). N (blue) is the normal; L (yellow) points to the lamp and R (orange) is the reflected ray, both at 60° from N — the mirror law; V (teal) goes to the eye; H (dashed violet) bisects L and V. The glint depends on α = 30° between R and V.</figcaption>
+<figcaption lang="fr">Vue de côté en P sur la sphère (ligne grise : la surface, tangente en P). N (bleu) est la normale ; L (jaune) pointe vers la lampe et R (orange) est le rayon réfléchi, tous deux à 60° de N — la loi du miroir ; V (bleu-vert) va vers l’œil ; H (violet, tirets) est au milieu de L et V. L’éclat dépend de α = 30° entre R et V.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>At <code>P</code>, take the unit normal <span class="c4">N</span> — for a sphere centred at the origin, <span class="c4">N</span> is <code>P</code> divided by its length.</li>
+<li>Build <span class="c3">L</span> = (lamp − P)/|lamp − P| and <span class="c2">V</span> = (eye − P)/|eye − P|, both unit length.</li>
+<li>Diffuse: <span class="c4">N</span>·<span class="c3">L</span> = cos θ, clamped to 0 when the surface faces away (θ &gt; 90°).</li>
+<li>Reflect: <span class="c1">R</span> = 2(<span class="c4">N</span>·<span class="c3">L</span>)<span class="c4">N</span> − <span class="c3">L</span>. Check: <span class="c4">N</span>·<span class="c1">R</span> = <span class="c4">N</span>·<span class="c3">L</span>, so <span class="c1">R</span> makes the same angle with <span class="c4">N</span> as <span class="c3">L</span>, on the other side.</li>
+<li>Specular: <span class="c1">R</span>·<span class="c2">V</span> = cos α, clamped to 0, raised to the power <span class="acc">n</span>.</li>
+<li>Add the three terms with colours: the animation computes base·(k<sub>a</sub> + k<sub>d</sub>·N·L) + white·k<sub>s</sub>·(R·V)<sup>n</sup> on each patch of the sphere.</li>
+</ol>
+<p><b>Worked example</b> (same numbers as the figure). A horizontal patch has <span class="c4">N</span> = (0, 1); the lamp is up and to the left, <span class="c3">L</span> = (−0.866, 0.5); the eye is on the horizon to the right, <span class="c2">V</span> = (1, 0). Then <span class="c4">N</span>·<span class="c3">L</span> = 0.5, and reflection gives <span class="c1">R</span> = 2×0.5×(0, 1) − (−0.866, 0.5) = (0.866, 0.5), so <span class="c1">R</span>·<span class="c2">V</span> = 0.866 = cos 30°. With the animation’s coefficients k<sub>a</sub> = 0.25, k<sub>d</sub> = 0.85, k<sub>s</sub> = 0.95, base colour (124, 196, 255) and <span class="acc">n</span> = 8: specular = 0.95 × 0.866<sup>8</sup> = 0.95 × 81/256 ≈ 0.30 — the diffuse part gives 0.675×(124, 196, 255) ≈ (84, 132, 172), the glint adds 255×0.30 ≈ 77 to each channel, so RGB ≈ (160, 209, 249): a pale blue with a white glint. For <span class="acc">n</span> = 96, 0.866<sup>96</sup> ≈ 1×10<sup>−6</sup>: the glint vanishes, RGB ≈ (84, 132, 172). Same lamp, same eye — only the exponent changed. (Blinn-Phong: <span class="acc">H</span> ≈ (0.259, 0.966), <span class="acc">N</span>·<span class="acc">H</span> = cos 15° ≈ 0.966, N·H<sup>8</sup> ≈ 0.76 — a broader glint, hence a larger <span class="acc">n</span>.)</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Au point <code>P</code>, on prend la normale unitaire <span class="c4">N</span> — pour une sphère centrée à l’origine, <span class="c4">N</span> est <code>P</code> divisé par sa longueur.</li>
+<li>On construit <span class="c3">L</span> = (lampe − P)/|lampe − P| et <span class="c2">V</span> = (œil − P)/|œil − P|, tous deux unitaires.</li>
+<li>Diffuse : <span class="c4">N</span>·<span class="c3">L</span> = cos θ, borné à 0 quand la surface tourne le dos (θ &gt; 90°).</li>
+<li>Réflexion : <span class="c1">R</span> = 2(<span class="c4">N</span>·<span class="c3">L</span>)<span class="c4">N</span> − <span class="c3">L</span>. Vérification : <span class="c4">N</span>·<span class="c1">R</span> = <span class="c4">N</span>·<span class="c3">L</span>, même angle de l’autre côté.</li>
+<li>Spéculaire : <span class="c1">R</span>·<span class="c2">V</span> = cos α, borné à 0, élevé à la puissance <span class="acc">n</span>.</li>
+<li>On additionne les trois termes avec les couleurs: l’animation calcule base·(k<sub>a</sub> + k<sub>d</sub>·N·L) + blanc·k<sub>s</sub>·(R·V)<sup>n</sup> sur chaque facette de la sphère.</li>
+</ol>
+<p><b>Exemple chiffré</b> (mêmes nombres que la figure). Une facette horizontale a pour normale <span class="c4">N</span> = (0 ; 1); la lampe est en haut à gauche, <span class="c3">L</span> = (−0,866 ; 0,5); l’œil est à l’horizon à droite, <span class="c2">V</span> = (1 ; 0). Alors <span class="c4">N</span>·<span class="c3">L</span> = 0,5, et la réflexion donne <span class="c1">R</span> = 2×0,5×(0 ; 1) − (−0,866 ; 0,5) = (0,866 ; 0,5), donc <span class="c1">R</span>·<span class="c2">V</span> = 0,866 = cos 30°. Avec les coefficients de l’animation k<sub>a</sub> = 0,25, k<sub>d</sub> = 0,85, k<sub>s</sub> = 0,95, la couleur de base (124 ; 196 ; 255) et <span class="acc">n</span> = 8 : spéculaire = 0,95 × 0,866<sup>8</sup> = 0,95 × 81/256 ≈ 0,30 — la partie diffuse donne 0,675×(124 ; 196 ; 255) ≈ (84 ; 132 ; 172), l’éclat ajoute 255×0,30 ≈ 77 à chaque composante, donc RGB ≈ (160 ; 209 ; 249): un bleu pâle avec un reflet blanc. Pour <span class="acc">n</span> = 96, 0,866<sup>96</sup> ≈ 1×10<sup>−6</sup>: l’éclat disparaît, RGB ≈ (84 ; 132 ; 172). Même lampe, même œil — seul l’exposant a changé. (Blinn-Phong: <span class="acc">H</span> ≈ (0,259 ; 0,966), <span class="acc">N</span>·<span class="acc">H</span> = cos 15° ≈ 0,966, N·H<sup>8</sup> ≈ 0,76 — reflet plus étendu, d’où un <span class="acc">n</span> plus grand.)</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Clamp before the power.</b> max(0, R·V) must be applied <i>before</i> raising to <span class="acc">n</span>: a negative number to a fractional power is not a real number (NaN in most languages), and even for integer <span class="acc">n</span> it would mean negative light. Same for N·L.</p>
+<p class="note pitfall"><b>The dark side gets nothing.</b> When N·L ≤ 0 the specular term must be 0 too: <span class="c1">R</span> comes from the raw, unclamped N·L and can glint spuriously there. Robust code zeroes the specular term when N·L ≤ 0.</p>
+<p class="note pitfall"><b>The sum can exceed white.</b> Phong does not conserve energy: if k<sub>a</sub> + k<sub>d</sub> + k<sub>s</sub> &gt; 1 the colour exceeds the light and is clamped at 255 (the animation does min(255, ·)). Physical models enforce energy conservation instead (see PBR).</p>
+<p class="note good"><b>How wide is the glint?</b> For small α, cos α ≈ 1 − α²/2, so (R·V)<sup>n</sup> ≈ e<sup>−nα²/2</sup> and the half-brightness angle is α ≈ 1.18/√<span class="acc">n</span>: about 24° for n = 8, 7° for n = 96. To halve the width, multiply <span class="acc">n</span> by 4 — the secret of the slider.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Borne avant la puissance.</b> max(0, R·V) s’applique <i>avant</i> d’élever à la puissance <span class="acc">n</span>: un négatif à une puissance fractionnaire n’est pas un réel (NaN), et même pour <span class="acc">n</span> entier ce serait de la lumière négative. Même chose pour N·L.</p>
+<p class="note pitfall"><b>Le côté sombre ne reçoit rien.</b> Quand N·L ≤ 0, le terme spéculaire doit être nul lui aussi: <span class="c1">R</span> vient du N·L brut (non borné) et peut produire un faux éclat. Un code robuste annule le terme spéculaire quand N·L ≤ 0.</p>
+<p class="note pitfall"><b>La somme peut dépasser le blanc.</b> Phong ne conserve pas l’énergie: si k<sub>a</sub> + k<sub>d</sub> + k<sub>s</sub> &gt; 1, la couleur dépasse la lumière et se fait borner à 255 (l’animation fait min(255, ·)). Les modèles physiques conservent l’énergie (voir PBR).</p>
+<p class="note good"><b>Quelle largeur pour l’éclat ?</b> Pour les petits α, cos α ≈ 1 − α²/2, donc (R·V)<sup>n</sup> ≈ e<sup>−nα²/2</sup> et l’angle à mi-hauteur vaut α ≈ 1,18/√<span class="acc">n</span>: environ 24° pour n = 8, 7° pour n = 96. Pour diviser la largeur par deux, multipliez <span class="acc">n</span> par 4 — le secret du curseur.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Phong’s model was introduced by Bui Tuong Phong in his 1975 PhD thesis at the University of Utah, <i>Illumination for Computer Generated Pictures</i>, combining Lambert’s 1760 cosine law with a specular term. In 1977 Jim Blinn proposed the halfway vector <span class="acc">H</span> — the variant the animation morphs into. A more physical model, Cook–Torrance, appeared in 1982 and led to today’s physically based rendering. Since the 2000s, GPUs evaluate it at every pixel — millions of times per second on your phone.</p>
+</div>
+<div lang="fr">
+<p>Le modèle de Phong a été introduit par Bui Tuong Phong dans sa thèse de 1975 à l’université d’Utah, <i>Illumination for Computer Generated Pictures</i>, qui combinait la loi du cosinus de Lambert (1760) à un terme spéculaire. En 1977, Jim Blinn a proposé le vecteur médian <span class="acc">H</span> — la variante vers laquelle morphe l’animation. Un modèle plus physique, Cook–Torrance, a paru en 1982 et a mené au rendu physiquement réaliste d’aujourd’hui. Depuis les années 2000, les GPU évaluent cette formule à chaque pixel — des millions de fois par seconde sur votre téléphone.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="lambert.html"><span lang="en">Lambert’s cosine law</span><span lang="fr">Loi du cosinus de Lambert</span></a></li>
+  <li><a href="shading-models.html"><span lang="en">Flat, Gouraud and Phong shading</span><span lang="fr">Ombrage plat, de Gouraud et de Phong</span></a></li>
+  <li><a href="normals.html"><span lang="en">Face normals</span><span lang="fr">Normales aux faces</span></a></li>
+  <li><a href="pbr.html"><span lang="en">Physically based rendering</span><span lang="fr">Rendu physiquement réaliste</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/phong.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

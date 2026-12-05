@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La recherche dichotomique · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La recherche dichotomique</b></nav><span class="lt-acts"><a href="../pages/dichotomie.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>La recherche dichotomique</h1>
+<p class="lede">Comment trouver un mot dans un dictionnaire de 128 pages en ne feuilletant que 5 pages ? En coupant la plage en deux à chaque essai. Cette page creuse ce que montre l'animation : la méthode, son coût, et ses pièges.</p>
+
+<h2>L'idée</h2>
+<p>La recherche dichotomique cherche une valeur dans une liste <b>triée</b>, c'est-à-dire rangée dans l'ordre, comme les pages d'un dictionnaire. On compare la valeur cherchée à l'élément du <b>milieu</b> de la plage. Si la valeur cherchée est plus grande, elle ne peut se trouver que dans la moitié de droite ; si elle est plus petite, dans la moitié de gauche. Dans les deux cas, on <b>élimine la moitié des candidats</b>, puis on recommence sur la plage restante. « Dichotomie » veut dire exactement cela : couper en deux.</p>
+<div class="formula">
+À chaque tour, sur une plage triée allant de <i>début</i> à <i>fin</i> :<br>
+milieu = partie entière de (début + fin) ÷ 2<br>
+cible &gt; milieu → nouvelle plage : milieu + 1 à fin<br>
+cible &lt; milieu → nouvelle plage : début à milieu − 1<br>
+cible = milieu → trouvé
+</div>
+<p>Résultat : à chaque tour, la plage est divisée par 2. Avec 128 pages, il suffit de 7 tours au plus, car 2<sup>7</sup> = 128. Avec un million d'éléments, environ 20 tours suffisent, car 2<sup>20</sup> est un peu plus grand qu'un million.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Cinq barres de 128 pages : à chaque tour, la plage surlignée se réduit de moitié autour du milieu testé, jusqu'à la page cible 100">
+  <text x="150" y="26" font-size="13" fill="#8a95b3">chaque tour élimine la moitié des pages candidates</text>
+  <rect x="150" y="56" width="460" height="28" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="150" y="102" width="460" height="28" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="150" y="148" width="460" height="28" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="150" y="194" width="460" height="28" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="150" y="240" width="460" height="28" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="150" y="56" width="460" height="28" fill="#4fd1c5" opacity="0.85"/>
+  <rect x="380" y="102" width="230" height="28" fill="#4fd1c5" opacity="0.85"/>
+  <rect x="495" y="148" width="115" height="28" fill="#4fd1c5" opacity="0.85"/>
+  <rect x="495" y="194" width="54" height="28" fill="#4fd1c5" opacity="0.85"/>
+  <rect x="495" y="240" width="25" height="28" fill="#4fd1c5" opacity="0.85"/>
+  <line x1="507.6" y1="48" x2="507.6" y2="272" stroke="#ffd166" stroke-width="2" stroke-dasharray="5 5"/>
+  <line x1="378" y1="59" x2="378" y2="81" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="493" y1="105" x2="493" y2="127" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="551" y1="151" x2="551" y2="173" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="522" y1="197" x2="522" y2="219" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="508" y1="243" x2="508" y2="265" stroke="#ff7a59" stroke-width="3"/>
+  <text x="378" y="46" text-anchor="middle" font-size="13" fill="#ff7a59">milieu 64</text>
+  <text x="493" y="92" text-anchor="middle" font-size="13" fill="#ff7a59">milieu 96</text>
+  <text x="551" y="138" text-anchor="middle" font-size="13" fill="#ff7a59">milieu 112</text>
+  <text x="522" y="184" text-anchor="middle" font-size="13" fill="#ff7a59">milieu 104</text>
+  <text x="508" y="230" text-anchor="middle" font-size="13" fill="#ff7a59">milieu 100</text>
+  <text x="158" y="75" font-size="13" fill="#151c2f">pages 1 à 128</text>
+  <text x="388" y="121" font-size="13" fill="#151c2f">65 à 128</text>
+  <text x="503" y="167" font-size="13" fill="#151c2f">97 à 128</text>
+  <text x="487" y="213" text-anchor="end" font-size="13" fill="#8a95b3">97 à 111</text>
+  <text x="487" y="259" text-anchor="end" font-size="13" fill="#8a95b3">97 à 103</text>
+  <text x="138" y="75" text-anchor="end" font-size="14" fill="#7cc4ff">tour 1</text>
+  <text x="138" y="121" text-anchor="end" font-size="14" fill="#7cc4ff">tour 2</text>
+  <text x="138" y="167" text-anchor="end" font-size="14" fill="#7cc4ff">tour 3</text>
+  <text x="138" y="213" text-anchor="end" font-size="14" fill="#7cc4ff">tour 4</text>
+  <text x="138" y="259" text-anchor="end" font-size="14" fill="#7cc4ff">tour 5</text>
+  <line x1="150" y1="274" x2="610" y2="274" stroke="#3a4566" stroke-width="2"/>
+  <text x="150" y="292" font-size="13" fill="#8a95b3">page 1</text>
+  <text x="508" y="292" text-anchor="middle" font-size="13" fill="#ffd166">cible 100</text>
+  <text x="610" y="292" text-anchor="end" font-size="13" fill="#8a95b3">page 128</text>
+</svg>
+<figcaption>Cinq tours pour trouver la page 100 dans un dictionnaire de 128 pages : la plage surlignée (en turquoise) est divisée en deux à chaque tour, autour de la page du milieu testée (en orange), jusqu'à tomber sur la cible (en jaune).</figcaption>
+</figure>
+<ol>
+  <li>Le dictionnaire compte 128 pages, numérotées de 1 à 128. Le mot cherché est à la page 100. La plage de départ est toute la pile.</li>
+  <li><b>Tour 1.</b> La page du milieu porte le numéro 64. La cible 100 est plus grande : on élimine les pages 1 à 64. Il reste les pages 65 à 128.</li>
+  <li><b>Tours 2, 3 et 4.</b> On recommence : milieux 96, puis 112, puis 104. À chaque tour, on garde la bonne moitié : 97 à 128, puis 97 à 111, puis 97 à 103.</li>
+  <li><b>Tour 5.</b> Le milieu de 97 à 103 est exactement la page 100 : trouvé.</li>
+  <li>Le secret est la vitesse : 128, puis 64, 32, 16, 8, 4, 2, 1 candidats. Au bout de 7 tours au plus, il ne reste qu'une page.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Cible 100, plage 1 à 128. Tour 1 : milieu = partie entière de 129 ÷ 2 = 64 ; 100 &gt; 64, plage 65 à 128. Tour 2 : partie entière de 193 ÷ 2 = 96 ; 100 &gt; 96, plage 97 à 128. Tour 3 : partie entière de 225 ÷ 2 = 112 ; 100 &lt; 112, plage 97 à 111. Tour 4 : partie entière de 208 ÷ 2 = 104 ; 100 &lt; 104, plage 97 à 103. Tour 5 : partie entière de 200 ÷ 2 = 100 : trouvé. 5 pages feuilletées au lieu de 100.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Ça marche sur n'importe quelle pile de pages. » Non.</b> La méthode exige une liste <b>triée</b>. Sur une pile mélangée, éliminer la moitié de gauche ne garantit rien : la cible peut s'y trouver. C'est le contre-exemple de l'animation ; il ne reste alors que la recherche lente, un élément après l'autre.</div>
+<div class="note pitfall"><b>« On garde la moitié qui contient le milieu. » Non.</b> La page du milieu vient d'être testée : on l'élimine aussi. La nouvelle plage commence à milieu + 1, ou se termine à milieu − 1. Sans cette exclusion, la plage peut ne plus rétrécir et l'algorithme tourne en boucle.</div>
+<div class="note"><b>Bornes croisées : le mot est absent.</b> Si la plage devient vide (début a dépassé fin) sans avoir trouvé la cible, la valeur n'est pas dans la liste. En 7 tours au plus, on a <b>prouvé</b> l'absence : ce n'est pas un échec, c'est un résultat.</div>
+<div class="note"><b>La dichotomie ne cherche pas que des mots.</b> Au jeu « plus ou moins », chaque réponse élimine la moitié des nombres possibles : un nombre entre 1 et 100 se devine en 7 essais au plus. On l'utilise aussi en mathématiques pour approcher une solution : si une fonction continue change de signe sur un intervalle, on coupe en deux et on garde la moitié où le signe change.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le mot « dichotomie » vient du grec et signifie « coupure en deux ». L'idée est ancienne, mais c'est avec les ordinateurs qu'elle devient un algorithme précis : la recherche dichotomique paraît à l'écrit en <b>1946</b>, dans des cours donnés par <b>John Mauchly</b>, concepteur de l'ENIAC. Il faut pourtant attendre les années <b>1960</b> pour une version correcte pour toute taille de tableau : plusieurs programmes publiés se trompaient sur certains cas. Même un algorithme de trois lignes peut être piégeux à programmer.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="trier.html">Trier</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="recursivite.html">La récursivité</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/dichotomie.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

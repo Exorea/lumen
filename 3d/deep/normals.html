@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Face normals</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 1" data-level-fr="Niveau 1">
+<article class="deep">
+
+<h1 lang="en">Face normals</h1>
+<h1 lang="fr">Normales des faces</h1>
+<p class="lede" lang="en">The little arrow that tells which way a surface faces — and how one cross product builds it.</p>
+<p class="lede" lang="fr">La petite flèche qui dit de quel côté regarde une surface — et comment un seul produit vectoriel la construit.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>Every face of a 3D mesh — each flat triangle — has two sides, and the renderer must know which one it sees. The answer is a single arrow: the <b>normal</b> <b>n</b>, a vector of length exactly 1, perpendicular to the face — at a 90° angle with every line lying in it, pointing "straight out" of the surface.</p>
+<p>Why insist on length 1? For a unit vector, the dot product with another unit vector is a cosine: n·L = cos θ, where θ is the angle between them. This number between −1 and 1 tells how much the face turns towards L — renderers use it for light, visibility, reflections.</p>
+<p>For a triangle A, B, C, the normal is built from the two edges starting at A: their <b>cross product</b> AB × AC is perpendicular to both edges, hence to the whole face. Its length |AB × AC| equals the area of the parallelogram spanned by AB and AC — twice the <span class="c4">area of the triangle</span>. Dividing by it gives the unit normal:</p>
+</div>
+<div lang="fr">
+<p>Chaque face d'un maillage 3D — chaque triangle plat — a deux côtés, et le moteur doit savoir lequel il voit. La réponse tient en une seule flèche : la <b>normale</b> <b>n</b>, un vecteur de longueur exactement 1, perpendiculaire à la face — à 90° de toute droite tracée dans la face, il pointe « droit dehors ».</p>
+<p>Pourquoi exiger la longueur 1 ? Pour un vecteur unitaire, le produit scalaire avec un autre vecteur unitaire est un cosinus : n·L = cos θ, où θ est l'angle entre eux. Ce nombre entre −1 et 1 dit à quel point la face « fait face » à L : éclairage, visibilité, reflets.</p>
+<p>Pour un triangle A, B, C, la normale se construit à partir des deux côtés issus de A : leur <b>produit vectoriel</b> AB × AC est perpendiculaire aux deux côtés, donc à toute la face. Sa longueur |AB × AC| vaut l'aire du parallélogramme engendré par AB et AC — le double de l'<span class="c4">aire du triangle</span>. En divisant par cette longueur, on obtient la normale unitaire :</p>
+</div>
+<div class="formula"><span class="c3">n</span> = <span class="frac"><span><span class="c1">AB</span> × <span class="c2">AC</span></span><span>|<span class="c1">AB</span> × <span class="c2">AC</span>|</span></span><span style="margin:0 16px">·</span><span lang="en">brightness</span><span lang="fr">luminosité</span> = max(0, <span class="c3">n</span>·<span class="acc">L</span>) = max(0, cos <span class="acc">θ</span>)<span style="margin:0 16px">·</span><span class="c3">n</span>·<span class="acc">L</span> <span class="good">&gt; 0 → <span lang="en">lit</span><span lang="fr">éclairée</span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="triangle, edge vectors, normal and light direction">
+  <polygon points="180,190 430,215 310,75" fill="#7cc4ff" fill-opacity=".10" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="180" y1="190" x2="430" y2="215" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="430,215 415.4,220.6 416.8,206.6" fill="#ff7a59"/>
+  <line x1="180" y1="190" x2="310" y2="75" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="310,75 304.1,89.5 294.9,79.1" fill="#4fd1c5"/>
+  <line x1="306.7" y1="160" x2="346" y2="62" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+  <polygon points="346,62 347.4,79.8 332.6,73.8" fill="#ffd166"/>
+  <line x1="306.7" y1="160" x2="176" y2="66" stroke="#9b8cff" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="176,66 192.3,69.1 184.1,80.5" fill="#9b8cff"/>
+  <path d="M 272.5 135.6 A 42 42 0 0 1 322.3 121" fill="none" stroke="#9b8cff" stroke-width="2"/>
+  <text x="316" y="104" font-size="16" font-style="italic" fill="#9b8cff">θ</text>
+  <circle cx="180" cy="190" r="5" fill="#e8ecf6"/>
+  <circle cx="430" cy="215" r="5" fill="#e8ecf6"/>
+  <circle cx="310" cy="75" r="5" fill="#e8ecf6"/>
+  <text x="160" y="214" font-size="18" font-weight="700" font-style="italic">A</text>
+  <text x="444" y="230" font-size="18" font-weight="700" font-style="italic">B</text>
+  <text x="292" y="64" font-size="18" font-weight="700" font-style="italic">C</text>
+  <text x="358" y="54" font-size="20" font-weight="700" font-style="italic" fill="#ffd166">n</text>
+  <text x="158" y="58" font-size="20" font-weight="700" font-style="italic" fill="#9b8cff">L</text>
+  <text x="305" y="232" font-size="15" font-weight="700" font-style="italic" fill="#ff7a59">AB</text>
+  <text x="215" y="140" font-size="15" font-weight="700" font-style="italic" fill="#4fd1c5">AC</text>
+  <text x="352" y="188" font-size="15" fill="#7cc4ff" lang="en">the face</text>
+  <text x="352" y="188" font-size="15" fill="#7cc4ff" lang="fr">la face</text>
+</svg>
+<figcaption lang="en">Triangle ABC, edge vectors AB (orange) and AC (teal): their cross product is the yellow arrow n, sticking straight out of the face. The purple arrow L points to the light; the angle θ between n and L sets the brightness max(0, n·L) = max(0, cos θ).</figcaption>
+<figcaption lang="fr">Triangle ABC, vecteurs côtés AB (orange) et AC (turquoise) : leur produit vectoriel est la flèche jaune n, qui sort droit de la face. La flèche violette L pointe vers la lumière ; l'angle θ entre n et L fixe la luminosité max(0, n·L) = max(0, cos θ).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Fix a <b>winding order</b>: list the vertices A, B, C in one chosen order — by convention counter-clockwise seen from outside. Every face of the mesh follows the same rule.</li>
+<li>Build the two edge vectors starting at A: AB = B − A and AC = C − A.</li>
+<li>Compute AB × AC: perpendicular to both edges, hence to the face, and directed by the <b>right-hand rule</b> — curl your right-hand fingers from AB towards AC, the thumb shows the way.</li>
+<li>Divide by the length |AB × AC| to get the unit normal n, with |n| = 1.</li>
+<li>Use n everywhere: the brightness under a light in direction L is max(0, n·L) = max(0, cos θ); if the dot product with the direction to the eye is ≤ 0, the face is turned away and can be skipped.</li>
+</ol>
+<p><b>Worked example.</b> Take A = (0, 0, 0), B = (4, 0, 0), C = (1, 3, 0) in the horizontal plane. Then AB = (4, 0, 0), AC = (1, 3, 0), so AB × AC = (0, 0, 12); its length 12 is twice the triangle's area (base 4, height 3, area 6), hence n = (0, 0, 1), pointing straight up. Aim a light along L = (0, 3, 4): |L| = 5, so the unit direction is (0, 0.6, 0.8) and the brightness is max(0, n·L) = 0.8 — well lit. Swap B and C (winding A, C, B): AB × AC becomes (0, 0, −12), n = (0, 0, −1) points down, n·L = −0.8, brightness max(0, −0.8) = 0: the same triangle seen from the other side is black.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On fixe un <b>sens de parcours</b> : on liste les sommets A, B, C dans un ordre choisi — par convention antihoraire vu de l'extérieur. Toutes les faces du maillage suivent la même règle.</li>
+<li>On construit les deux vecteurs côtés issus de A : AB = B − A et AC = C − A.</li>
+<li>On calcule AB × AC : perpendiculaire aux deux côtés, donc à la face, et dirigé par la <b>règle de la main droite</b> — on courbe les doigts de AB vers AC, le pouce indique le sens.</li>
+<li>On divise par la longueur |AB × AC| pour obtenir la normale unitaire n, avec |n| = 1.</li>
+<li>On utilise n partout : la luminosité sous une lumière de direction L vaut max(0, n·L) = max(0, cos θ) ; si le produit scalaire avec la direction vers l'œil est ≤ 0, la face est de dos et on la saute.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons A = (0 ; 0 ; 0), B = (4 ; 0 ; 0), C = (1 ; 3 ; 0) dans le plan horizontal. Alors AB = (4 ; 0 ; 0), AC = (1 ; 3 ; 0), donc AB × AC = (0 ; 0 ; 12) ; sa longueur 12 est le double de l'aire du triangle (base 4, hauteur 3, aire 6), d'où n = (0 ; 0 ; 1), qui pointe vers le haut. Visons une lumière L = (0 ; 3 ; 4) : |L| = 5, donc la direction unitaire est (0 ; 0,6 ; 0,8) et la luminosité vaut max(0, n·L) = 0,8 — bien éclairée. Échangeons B et C (sens A, C, B) : AB × AC devient (0 ; 0 ; −12), n = (0 ; 0 ; −1) pointe vers le bas, n·L = −0,8, luminosité max(0, −0,8) = 0 : le même triangle vu de l'autre côté est noir.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Degenerate triangles.</b> If A, B, C are aligned — or two coincide — then AB × AC = 0: the face has no normal and the formula would divide by zero. Test the length before dividing.</p>
+<p class="note pitfall"><b>Forgetting to normalize.</b> Skipping the division by |AB × AC| breaks the cosine: n·L would depend on the size of the face — a huge triangle blinding, a tiny one black. Always divide by the length.</p>
+<p class="note pitfall"><b>Mixed windings.</b> One face wound the other way has its normal pointing inward: it turns black (n·L &lt; 0) or gets culled while facing you, and the object shows holes. Hence one global convention — and the red warning the animation flashes.</p>
+<p class="note good"><b>Smooth surfaces cheat a little.</b> On a sphere of flat triangles, each vertex is shared by several faces; to look round, it gets a <b>vertex normal</b> — the average of the surrounding face normals, renormalized — interpolated across each triangle (Phong shading). Flat faces keep their single face normal, as in the animation.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Triangles dégénérés.</b> Si A, B, C sont alignés — ou si deux coïncident — alors AB × AC = 0 : la face n'a pas de normale et la formule diviserait par zéro. On teste la longueur avant de diviser.</p>
+<p class="note pitfall"><b>Oublier de normaliser.</b> Sauter la division par |AB × AC| casse le cosinus : n·L dépendrait de la taille de la face — un immense triangle éblouissant, un minuscule noir. On divise toujours par la longueur.</p>
+<p class="note pitfall"><b>Sens de parcours mélangés.</b> Une face parcourue à l'envers a sa normale vers l'intérieur : elle devient noire (n·L &lt; 0) ou est jetée alors qu'elle te fait face, et l'objet montre des trous. D'où une convention globale — et l'avertissement rouge de l'animation.</p>
+<p class="note good"><b>Les surfaces lisses trichent un peu.</b> Sur une sphère de triangles plats, chaque sommet est partagé par plusieurs faces ; pour paraître ronde, il reçoit une <b>normale de sommet</b> — la moyenne des normales alentour, renormalisée — interpolée sur chaque triangle (ombrage de Phong). Les faces plates gardent leur unique normale, comme dans l'animation.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The cross product as we write it was codified by Gibbs and Heaviside in the 1880s — Hamilton's quaternions (1843) already contained it. The cosine law of lighting is older: Lambert stated it in his <i>Photometria</i> (1760). In computer graphics, normals became central in the 1970s: Gouraud's 1971 thesis interpolated them across triangles to shade curved surfaces, Phong's 1975 thesis used them for glossy highlights. Today every GPU lights each pixel with them.</p>
+</div>
+<div lang="fr">
+<p>Le produit vectoriel tel qu'on l'écrit a été codifié par Gibbs et Heaviside dans les années 1880 — les quaternions d'Hamilton (1843) le contenaient déjà. La loi du cosinus en éclairage est plus ancienne : Lambert l'énonce dans sa <i>Photometria</i> (1760). En informatique graphique, les normales deviennent centrales dans les années 1970 : la thèse de Gouraud (1971) les interpole sur chaque triangle, celle de Phong (1975) s'en sert pour les reflets brillants. Aujourd'hui, chaque GPU éclaire chaque pixel avec elles.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="mesh.html"><span lang="en">Meshes and winding order</span><span lang="fr">Maillages et sens de parcours</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Back-face culling</span><span lang="fr">Culling des faces arrière</span></a></li>
+  <li><a href="lambert.html"><span lang="en">Lambert lighting (n·L)</span><span lang="fr">Éclairage de Lambert (n·L)</span></a></li>
+  <li><a href="normal-mapping.html"><span lang="en">Normal mapping</span><span lang="fr">Placage de normales</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/normals.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

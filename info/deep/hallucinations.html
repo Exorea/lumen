@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les hallucinations · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Les hallucinations</b></nav><span class="lt-acts"><a href="../pages/hallucinations.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>Les hallucinations</h1>
+<p class="lede">« Qui a inventé le puzzle tricolore de 1897 ? » Ce puzzle n'a jamais existé, et pourtant le modèle répond avec un nom et 78 % de confiance. Cette page creuse ce que montre l'animation : pourquoi un modèle produit une réponse fausse sans hésiter, et pourquoi la confiance affichée n'est pas une preuve.</p>
+
+<h2>L'idée</h2>
+<p>Une <b>hallucination</b>, pour un modèle de langage, c'est une réponse <b>fausse ou inventée</b>, énoncée avec assurance. Ce n'est pas une panne : c'est le comportement normal du mécanisme, poussé jusqu'au bout. Un modèle ne répond pas en consultant une base de faits. Il répond <b>token par token</b> : à chaque étape, il calcule la <b>distribution de probabilités</b> du token suivant, puis il tire un token (voir la page « Prédire le mot suivant »). Or ce calcul ne contient <b>aucune étape de vérification</b> : nulle part on ne lui demande « est-ce vrai ? ». On lui demande « quelle est la suite la plus plausible ? ».</p>
+<div class="formula">
+<b>hallucination</b> = réponse fausse ou inventée, produite avec assurance<br>
+à chaque token, le modèle calcule <b>p(token suivant | contexte)</b>, puis il tire<br>
+la probabilité mesure une <b>plausibilité</b>, pas une vérité
+</div>
+<p>Le piège vient de là. Même si le sujet n'apparaît dans aucun texte d'entraînement, le <b>contexte</b> suffit : les questions du type « Qui a inventé… ? » sont presque toujours suivies d'un nom dans les textes. Les tokens de noms reçoivent donc de fortes probabilités, et un nom sort. Il est fabriqué, mais il est plausible.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Question sur un sujet inexistant, réponse produite avec une barre de 78 pour cent, et étagère de sources vide menant au verdict non confirmé">
+  <text x="320" y="34" text-anchor="middle" font-size="17" font-weight="bold" fill="#4fd1c5">Qui a inventé le puzzle tricolore de 1897 ?</text>
+  <text x="60" y="64" font-size="12" fill="#8a95b3">réponse produite (nom d'exemple, inventé) :</text>
+  <text x="60" y="100" text-anchor="end" font-size="15" fill="#ff7a59">Marcel Lenoir</text>
+  <rect x="72" y="84" width="234" height="24" rx="4" fill="#ffd166"/>
+  <text x="316" y="101" font-size="14" fill="#ffd166">78 %</text>
+  <text x="60" y="136" text-anchor="end" font-size="15" fill="#ff7a59">Paul Rivet</text>
+  <rect x="72" y="120" width="39" height="24" rx="4" fill="#ffd166"/>
+  <text x="121" y="137" font-size="14" fill="#ffd166">13 %</text>
+  <text x="60" y="172" text-anchor="end" font-size="15" fill="#ff7a59">autres noms</text>
+  <rect x="72" y="156" width="27" height="24" rx="4" fill="#ffd166"/>
+  <text x="109" y="173" font-size="14" fill="#ffd166">9 %</text>
+  <text x="490" y="120" font-size="14" fill="#8a95b3">78 + 13 + 9</text>
+  <text x="490" y="140" font-size="14" fill="#8a95b3">= 100 %</text>
+  <text x="60" y="214" font-size="14" fill="#7cc4ff">étagère des sources</text>
+  <rect x="60" y="222" width="90" height="32" rx="4" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="5 5"/>
+  <rect x="165" y="222" width="90" height="32" rx="4" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="5 5"/>
+  <rect x="270" y="222" width="90" height="32" rx="4" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="5 5"/>
+  <line x1="60" y1="260" x2="440" y2="260" stroke="#3a4566" stroke-width="4"/>
+  <text x="60" y="284" font-size="13" fill="#8a95b3">aucun document sur ce puzzle</text>
+  <rect x="480" y="200" width="150" height="66" rx="8" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="555" y="226" text-anchor="middle" font-size="13" fill="#8a95b3">après vérification</text>
+  <text x="555" y="250" text-anchor="middle" font-size="15" font-weight="bold" fill="#ff7a59">non confirmé</text>
+</svg>
+<figcaption>Le sujet n'existe pas dans les données : la barre de probabilités sort quand même un nom à 78 % (nom d'exemple, inventé). L'étagère des sources reste vide, et la vérification externe aboutit à « non confirmé » — pendant que la barre, elle, ne bouge pas.</figcaption>
+</figure>
+<ol>
+  <li>La question est découpée en tokens, puis le modèle calcule la distribution du token suivant. Il cherche la <b>suite la plus attendue</b> après ce type de question, exactement comme pour n'importe quel texte.</li>
+  <li>Dans les textes d'entraînement, les questions « Qui a inventé… ? » sont très souvent suivies d'un nom. Les tokens qui forment des noms reçoivent donc de fortes probabilités, même ici, alors que le puzzle de 1897 n'existe dans <b>aucun</b> document.</li>
+  <li>Un token est tiré, puis un autre : un nom complet s'écrit, suivi d'une phrase au style fluide. Le modèle ne « sait » pas qu'il invente : il complète, point.</li>
+  <li>L'étagère des sources, elle, reste vide : pendant qu'il produit ses tokens, le modèle ne consulte <b>aucun document</b>. Rien n'a jamais décrit ce puzzle.</li>
+  <li>On croise alors avec des sources externes : aucun document ne mentionne d'inventeur. Verdict : <b>non confirmé</b>. Les probabilités affichées, elles, restent 78 %, 13 % et 9 %.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Les trois candidats se partagent toutes les chances : 78 + 13 + 9 = 100 %. Si l'on relance le tirage 100 fois, environ 78 tirages donnent le même nom, 13 le deuxième, 9 un autre — mais le total reste 100 % dans tous les cas, même quand la réponse est fabriquée. Après vérification, aucun de ces 100 tirages ne devient vrai : les probabilités décrivent la régularité des tirages, jamais la vérité du contenu.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« 78 %, c'est presque 8 fois sur 10, donc c'est vrai. » Non.</b> La probabilité vient des textes vus à l'entraînement : elle mesure combien de fois ce token est <b>attendu</b> après le contexte, pas combien de fois il est <b>exact</b>. Un sujet totalement absent des données peut recevoir 78 %, comme dans l'animation. Une forte confiance peut accompagner une réponse fausse.</div>
+<div class="note pitfall"><b>« Le modèle ment. » Non.</b> Mentir suppose de savoir la vérité et de la cacher. Le modèle ne dispose ni d'une liste de faits, ni d'un interrupteur vrai/faux : il complète mécaniquement la suite la plus plausible. L'hallucination n'est pas une tricherie, c'est un effet du calcul de probabilités.</div>
+<div class="note"><b>Les questions pièges fabriquent des hallucinations.</b> « Pourquoi le puzzle tricolore de 1897 a-t-il eu autant de succès ? » présuppose que le puzzle existe et qu'il a eu du succès. Le modèle hérite du présupposé : il calcule la suite la plus plausible d'une question qui contient déjà la fiction. Avant de demander « pourquoi », vérifier « est-ce que » est une bonne habitude.</div>
+<div class="note"><b>Comment limiter le risque ?</b> En croisant la réponse avec des <b>sources externes</b>, comme dans l'animation : la vérification doit sortir du modèle. On peut aussi se méfier des détails précis (noms, dates, chiffres, citations), qui sont les plus souvent inventés, et demander au modèle d'indiquer ce dont il n'est pas certain — ses probabilités restent toutefois des plausibilités, pas des garanties.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le mot « hallucination » vient de la médecine : y percevoir quelque chose qui n'existe pas. Il est passé à l'informatique par la traduction automatique : en <b>2018</b>, des chercheurs publient un article décrivant des « hallucinations » de modèles de traduction, c'est-à-dire des traductions <b>fluides et bien formulées</b> qui parlent de contenus <b>absents</b> de la phrase d'origine. Quand les grands modèles de langage se sont répandus à partir de la fin des années 2010, le mot s'est imposé pour désigner toute réponse fausse énoncée avec assurance. Le problème reste un sujet de recherche actif.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="tokens.html">Les tokens</a></li>
+  <li><a href="predire-token.html">Prédire le mot suivant</a></li>
+  <li><a href="temperature.html">La température et l'échantillonnage</a></li>
+  <li><a href="pre-entrainement.html">Pré-entraînement et ajustement</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/hallucinations.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

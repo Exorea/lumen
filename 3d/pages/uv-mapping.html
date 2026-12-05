@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · UV mapping</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* UV mapping (Level 6). Left: a cube under an orbit camera. Right: the texture in UV space
+   (u, v in [0,1]^2): a 12x12 checkerboard with orientation arrows, and the cube's cross-shaped
+   net laid on top of it (violet outlines + face names, from the "lands on the texture" step on).
+   Every face corner carries (u, v); folded back, each face samples its 3x3 texels through its
+   (u, v) quad. Last step: drag to orbit, or drag the front face's corner in the UV square to
+   stretch that face's texture live. */
+const V=VM.v3;
+// cube corners (half-size 1)
+const pA={x:-1,y:-1,z:-1},pB={x:1,y:-1,z:-1},pC={x:1,y:1,z:-1},pD={x:-1,y:1,z:-1},
+      pE={x:-1,y:-1,z:1}, pF={x:1,y:-1,z:1}, pG={x:1,y:1,z:1}, pH={x:-1,y:1,z:1};
+// each face: 3D corner cycle + the matching UV cell corners; front's corner 2 (pG) is draggable in UV space
+const FACES=[
+ {n:'front', w:[pE,pF,pG,pH], uv:[[.25,.25],[.5,.25],[.5,.5],[.25,.5]], drag:2},
+ {n:'right', w:[pB,pC,pG,pF], uv:[[.75,.25],[.75,.5],[.5,.5],[.5,.25]]},
+ {n:'back',  w:[pA,pD,pC,pB], uv:[[1,.25],[1,.5],[.75,.5],[.75,.25]]},
+ {n:'left',  w:[pA,pE,pH,pD], uv:[[0,.25],[.25,.25],[.25,.5],[0,.5]]},
+ {n:'top',   w:[pD,pH,pG,pC], uv:[[.25,.75],[.25,.5],[.5,.5],[.5,.75]]},
+ {n:'bottom',w:[pA,pB,pF,pE], uv:[[.25,0],[.5,0],[.5,.25],[.25,.25]]},
+];
+const N=3;                          // texel sub-quads per face edge (each face carries N*N = 3x3 texels)
+const TEX=12;                       // the texture is TEX x TEX checker cells
+const SX0=688, SY1=378, SS=262;     // UV square: x = SX0+u*SS, y = SY1-v*SS
+const uvpx=(u,v)=>({x:SX0+u*SS, y:SY1-v*SS});
+const net3=(u,v)=>({x:(u-.5)*8, y:(v-.375)*8, z:0});   // the net laid flat in the z=0 plane, faces stay 2x2
+const CAM0={yaw:.62,pitch:.34,dist:7.2,f:820,cx:320,cy:278};
+let cam={...CAM0}, userCam=false;
+const LIGHT=V.norm({x:-.45,y:.75,z:.5});
+let EL={}, CHK={light:'#ffffff',dark:'#000000'};
+
+const bilin3=(P,a,b)=>{const w0=(1-a)*(1-b),w1=a*(1-b),w2=a*b,w3=(1-a)*b;
+  return {x:w0*P[0].x+w1*P[1].x+w2*P[2].x+w3*P[3].x,
+          y:w0*P[0].y+w1*P[1].y+w2*P[2].y+w3*P[3].y,
+          z:w0*P[0].z+w1*P[1].z+w2*P[2].z+w3*P[3].z};};
+const bilin2=(Q,a,b)=>{const w0=(1-a)*(1-b),w1=a*(1-b),w2=a*b,w3=(1-a)*b;
+  return {u:w0*Q[0].u+w1*Q[1].u+w2*Q[2].u+w3*Q[3].u, v:w0*Q[0].v+w1*Q[1].v+w2*Q[2].v+w3*Q[3].v};};
+// inverse of the bilinear UV quad (Newton), used to paint the texture arrow on a face
+function invQ(Q,uu,vv){ let a=.5,b=.5;
+  for(let k=0;k<14;k++){
+    const e=Q[0].u+a*(Q[1].u-Q[0].u)+b*(Q[3].u-Q[0].u)+a*b*(Q[0].u-Q[1].u-Q[3].u+Q[2].u);
+    const f=Q[0].v+a*(Q[1].v-Q[0].v)+b*(Q[3].v-Q[0].v)+a*b*(Q[0].v-Q[1].v-Q[3].v+Q[2].v);
+    const ru=uu-e, rv=vv-f;
+    const dudA=Q[1].u-Q[0].u+b*(Q[0].u-Q[1].u-Q[3].u+Q[2].u), dudB=Q[3].u-Q[0].u+a*(Q[0].u-Q[1].u-Q[3].u+Q[2].u);
+    const dvdA=Q[1].v-Q[0].v+b*(Q[0].v-Q[1].v-Q[3].v+Q[2].v), dvdB=Q[3].v-Q[0].v+a*(Q[0].v-Q[1].v-Q[3].v+Q[2].v);
+    const det=dudA*dvdB-dudB*dvdA; if(Math.abs(det)<1e-9) break;
+    a+=(ru*dvdB-rv*dudB)/det; b+=(rv*dudA-ru*dvdA)/det;
+    a=Math.max(-.3,Math.min(1.3,a)); b=Math.max(-.3,Math.min(1.3,b));
+  }
+  return [Math.max(0,Math.min(1,a)), Math.max(0,Math.min(1,b))];
+}
+const chkCol=(u,v)=>{const cu=Math.max(0,Math.min(TEX-1,Math.floor(u*TEX))), cv=Math.max(0,Math.min(TEX-1,Math.floor(v*TEX)));
+  return (cu+cv)%2?CHK.dark:CHK.light;};
+
+VM.run({
+  title:'UV mapping', level:'Level 6', hint:'✋ drag to orbit · drag the UV corner',
+  formula:`<span class="mono" style="color:var(--muted)">vertex</span><span class="eq"> = </span><span style="color:var(--c4)">(x, y, z)</span><span class="eq"> + </span><span style="color:var(--c1)">(u</span><span style="color:var(--c2)">, v)</span><span class="mono" style="font-size:.68em;color:var(--muted);margin-left:18px">(u, v) = (<span id="fu" style="color:var(--c1)">0.50</span>, <span id="fv" style="color:var(--c2)">0.50</span>)</span>`,
+  base:{uv:0,cube:0,unfold:0,land:0,net:0,faces:0,labels:0,tex:0,spin:0,formula:0,handles:0,gu:.5,gv:.5},
+  steps:[
+    {caption:'A texture lives in UV space.',  state:{uv:1}},
+    {caption:'A plain cube in 3D.',          state:{cube:1}},
+    {caption:'Unfold the cube flat.',         state:{unfold:1, faces:1}, tween:2400, dur:5600},
+    {caption:'The net lands on the texture.', state:{land:1, net:1}, tween:2400, dur:5600},
+    {caption:'Each vertex gets (u, v).',      state:{labels:1, formula:1}, dur:4800},
+    {caption:'Fold back: faces wear it.',     state:{unfold:0, tex:1}, tween:2600, dur:6200},
+    {caption:'Orbit: the texture sticks.',    state:{spin:1}, dur:5200},
+    {caption:'Your turn: orbit the cube or drag the UV corner.', state:{handles:1}, hold:true},
+  ],
+  reset(){ cam={...CAM0}; userCam=false; },
+  setup(c){
+    const {el,col,layer}=c;
+    CHK.light=col.ink; CHK.dark=VM.shade(col.c4,.30);
+    // layer order matters: the mesh sits ABOVE the panel so the net can glide onto the texture
+    const bg=layer('bg'), pan=layer('panel'), mesh=layer('mesh'), arr=layer('arrow'), netL=layer('net'), hd=layer('handles');
+    mesh.setAttribute('pointer-events','none'); arr.setAttribute('pointer-events','none'); netL.setAttribute('pointer-events','none');
+    // orbit: drag the empty left scene
+    EL.bg=el(bg,'rect',{x:0,y:0,width:645,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(EL.bg,p=>{ if(last){ cam.yaw-=(p.x-last.x)*.008; cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,-.15,1.25);} last=p; userCam=true; },
+      p=>{last=p;}, ()=>{last=null;});
+    // mesh: one group per face (base fill, checker sub-quads, shading overlay, outline, name)
+    EL.faces=FACES.map(f=>{
+      const g=el(mesh,'g');
+      const base=el(g,'polygon',{stroke:'none'});
+      const qg=el(g,'g');
+      const quads=[];
+      for(let k=0;k<N*N;k++) quads.push(el(qg,'polygon',{'stroke-width':.5,'stroke-linejoin':'round'}));
+      const over=el(g,'polygon',{fill:col.bg,stroke:'none'});
+      const out=el(g,'polygon',{fill:'none',stroke:col.acc,'stroke-width':2,'stroke-linejoin':'round'});
+      const lab=el(g,'text',{fill:col.acc,'font-size':17,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'});
+      lab.textContent=f.n;
+      return {g,base,qg,quads,over,out,lab};
+    });
+    // arrow painted on the front face through its (u, v) quad
+    EL.arrL=el(arr,'line',{stroke:col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    EL.arrH=el(arr,'polygon',{fill:col.c3,stroke:'none'});
+    // right panel: UV square with the procedural texture
+    EL.panG=el(pan,'g');
+    const pg=EL.panG;
+    el(pg,'rect',{x:646,y:46,width:310,height:466,rx:10,fill:col.panel,stroke:col.line});
+    const tt=el(pg,'text',{x:664,y:76,fill:col.muted,'font-size':17}); tt.textContent='UV space';
+    el(pg,'rect',{x:SX0,y:SY1-SS,width:SS,height:SS,fill:col.bg});
+    for(let j=0;j<TEX;j++)for(let i=0;i<TEX;i++)
+      el(pg,'rect',{x:SX0+i*SS/TEX,y:SY1-SS+j*SS/TEX,width:SS/TEX+.5,height:SS/TEX+.5,fill:chkCol((i+.5)/TEX,1-(j+.5)/TEX)});
+    // orientation arrows on the texture: +v up inside the front cell, +u right in the top strip
+    el(pg,'line',{x1:786.25,y1:298,x2:786.25,y2:264,stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    el(pg,'polygon',{points:'786.25,252 774.5,266.5 798,266.5',fill:col.c3});
+    el(pg,'line',{x1:735,y1:148,x2:858,y2:148,stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    el(pg,'polygon',{points:'878,148 858,137 858,159',fill:col.c3});
+    el(pg,'rect',{x:SX0,y:SY1-SS,width:SS,height:SS,fill:'none',stroke:col.line,'stroke-width':1.5});
+    // axes: u in c1, v in c2
+    el(pg,'line',{x1:SX0,y1:396,x2:SX0+40,y2:396,stroke:col.c1,'stroke-width':3,'stroke-linecap':'round'});
+    el(pg,'polygon',{points:`${SX0+52},396 ${SX0+40},390 ${SX0+40},402`,fill:col.c1});
+    const ut=el(pg,'text',{x:SX0+60,y:402,fill:col.c1,'font-size':19,'font-style':'italic'}); ut.textContent='u';
+    el(pg,'line',{x1:670,y1:SY1,x2:670,y2:SY1-40,stroke:col.c2,'stroke-width':3,'stroke-linecap':'round'});
+    el(pg,'polygon',{points:`670,${SY1-52} 664,${SY1-40} 676,${SY1-40}`,fill:col.c2});
+    const vt=el(pg,'text',{x:682,y:SY1-58,fill:col.c2,'font-size':19,'font-style':'italic'}); vt.textContent='v';
+    const t0=el(pg,'text',{x:SX0+2,y:420,fill:col.muted,'font-size':15}); t0.textContent='0';
+    const t1=el(pg,'text',{x:SX0+SS-2,y:420,'text-anchor':'end',fill:col.muted,'font-size':15}); t1.textContent='1';
+    const t0v=el(pg,'text',{x:662,y:SY1+7,'text-anchor':'end',fill:col.muted,'font-size':15}); t0v.textContent='0';
+    const t1v=el(pg,'text',{x:662,y:SY1-SS+11,'text-anchor':'end',fill:col.muted,'font-size':15}); t1v.textContent='1';
+    // net outlines on the UV texture (violet, 2 px) + face names (15 px), shown from the landing step on
+    EL.pnet=FACES.map(()=>el(netL,'polygon',{fill:'none',stroke:col.acc,'stroke-width':2,'stroke-linejoin':'round'}));
+    EL.pname=FACES.map(f=>{const t=el(netL,'text',{fill:col.acc,'font-size':15,'text-anchor':'middle','dominant-baseline':'central'});t.textContent=f.n;return t;});
+    // (u, v) of the 4 corners of the FRONT face: dots + labels placed outside the face
+    EL.vlab=el(netL,'g');
+    const vg=EL.vlab;
+    EL.cdots=[[.25,.25],[.5,.25],[.25,.5]].map(([u,v])=>{const p=uvpx(u,v);return el(vg,'circle',{cx:p.x,cy:p.y,r:3.5,fill:col.c4,stroke:col.bg,'stroke-width':1});});
+    EL.dotG=el(vg,'circle',{r:4.5,fill:col.c1,stroke:col.bg,'stroke-width':1.5});
+    const mk=(txt,u,v,anch,dx,dy)=>{const t=el(vg,'text',{fill:col.acc,'font-size':15,'text-anchor':anch,stroke:col.bg,'stroke-width':3.5,style:'paint-order:stroke'});
+      t.textContent=txt; const p=uvpx(u,v); t.setAttribute('x',(p.x+dx).toFixed(1)); t.setAttribute('y',(p.y+dy).toFixed(1)); return t;};
+    EL.clabs=[mk('(0.25, 0.25)',.25,.25,'middle',0,19), mk('(0.50, 0.25)',.5,.25,'start',9,5), mk('(0.25, 0.50)',.25,.5,'end',-9,-5)];
+    EL.glab=el(vg,'text',{fill:col.acc,'font-size':15,'font-weight':600,stroke:col.bg,'stroke-width':3.5,style:'paint-order:stroke','text-anchor':'start'});
+    // draggable UV corner (front face, corner pG)
+    EL.hUV=el(hd,'circle',{r:14,fill:col.c1,'fill-opacity':.25,stroke:col.c1,'stroke-width':2.5});
+    c.drag(EL.hUV,p=>{ c.state.gu=c.clamp((p.x-SX0)/SS,0,1); c.state.gv=c.clamp((SY1-p.y)/SS,0,1); c.stop('gu','gv'); });
+  },
+  render(c,s,t){
+    const {set,col,lerp}=c, V=c.v3;
+    // camera: auto sway on the orbit step, gliding face-on while the net is flat, pulled back to fit it
+    let yaw=cam.yaw, pitch=cam.pitch;
+    if(!userCam){ yaw=CAM0.yaw+s.spin*1.05*Math.sin(t*.55); pitch=CAM0.pitch+s.spin*.13*Math.sin(t*.4+1.3); }
+    yaw=lerp(yaw,0,s.unfold*.85); pitch=lerp(pitch,.08,s.unfold*.85);
+    const gl=s.land*(1-s.tex);   // 1 while the net sits on the UV texture, 0 once folded back
+    const camE={yaw,pitch,dist:lerp(cam.dist,13,s.unfold),f:cam.f,cx:cam.cx,cy:cam.cy};
+    // faces: 3D corners morph toward the flat net; screen points glide onto the UV square while landing
+    const F=FACES.map(f=>{
+      const Q=f.uv.map((q,i)=> f.drag===i ? {u:s.gu,v:s.gv} : {u:q[0],v:q[1]});
+      const W=f.w.map((p,i)=> V.lerp(p, net3(Q[i].u,Q[i].v), s.unfold));
+      const G=[];
+      for(let j=0;j<=N;j++){ const b=j/N; for(let i=0;i<=N;i++){ const a=i/N;
+        const q=bilin2(Q,a,b), up=uvpx(q.u,q.v), sc=V.toScreen(bilin3(W,a,b),camE);
+        G.push({x:lerp(sc.x,up.x,gl), y:lerp(sc.y,up.y,gl), d:sc.depth});
+      }}
+      const dz=(G[0].d+G[N].d+G[N*(N+1)].d+G[N*(N+1)+N].d)/4;
+      const n=V.norm(V.cross(V.sub(W[1],W[0]),V.sub(W[3],W[0])));
+      const lq=bilin2(Q,.5,.8), lsc=V.toScreen(bilin3(W,.5,.8),camE), lup=uvpx(lq.u,lq.v);
+      return {f,Q,W,G,dz,lit:.3+.7*Math.abs(V.dot(n,LIGHT)),n,
+              lab:{x:lerp(lsc.x,lup.x,gl), y:lerp(lsc.y,lup.y,gl)}};
+    });
+    // painter sort, far faces first
+    const order=F.map((o,k)=>({k,z:o.dz})).sort((a,b)=>b.z-a.z);
+    order.forEach(({k})=>{
+      const o=F[k], ge=EL.faces[k], pts=o.G, P=(i,j)=>pts[j*(N+1)+i];
+      ge.g.parentNode.appendChild(ge.g);
+      set(ge.g,{opacity:s.cube});
+      const quad=(i0,j0,i1,j1)=>[P(i0,j0),P(i1,j0),P(i1,j1),P(i0,j1)].map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+      const q4=quad(0,0,N,N);
+      set(ge.base,{points:q4,fill:VM.shade(col.c4,o.lit),opacity:(1-s.tex)*(1-s.land)});
+      set(ge.qg,{opacity:s.tex});
+      let qi=0;
+      for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+        const qc=bilin2(o.Q,(i+.5)/N,(j+.5)/N), cc=chkCol(qc.u,qc.v);
+        set(ge.quads[qi++],{points:quad(i,j,i+1,j+1),fill:cc,stroke:cc});
+      }
+      set(ge.over,{points:q4,opacity:s.tex*(1-o.lit)*.55});
+      set(ge.out,{points:q4,opacity:.9});
+      set(ge.lab,{x:o.lab.x,y:o.lab.y,opacity:s.faces*(1-gl)});
+    });
+    // arrow painted on the front face through its (u, v) quad
+    const fr=F[0], nC=V.rotX(V.rotY(fr.n,-camE.yaw),-camE.pitch), faceOn=nC.z>0;
+    const aOp=s.cube*s.tex*(1-gl)*(faceOn?1:0);
+    const mUV=(uu,vv)=>{ const ab=invQ(fr.Q,uu,vv); return V.toScreen(bilin3(fr.W,ab[0],ab[1]),camE); };
+    const a1=mUV(.375,.28), a2=mUV(.375,.37), tp=mUV(.375,.395), w1=mUV(.32,.35), w2=mUV(.43,.35);
+    set(EL.arrL,{x1:a1.x,y1:a1.y,x2:a2.x,y2:a2.y,opacity:aOp});
+    set(EL.arrH,{points:`${tp.x.toFixed(1)},${tp.y.toFixed(1)} ${w1.x.toFixed(1)},${w1.y.toFixed(1)} ${w2.x.toFixed(1)},${w2.y.toFixed(1)}`,opacity:aOp});
+    // right panel
+    set(EL.panG,{opacity:s.uv});
+    // the net on the texture: outlines + names, kept from the landing step onward (front follows the dragged corner)
+    FACES.forEach((f,k)=>{
+      const Q=F[k].Q;
+      set(EL.pnet[k],{points:Q.map(q=>{const p=uvpx(q.u,q.v);return p.x.toFixed(1)+','+p.y.toFixed(1);}).join(' '),opacity:s.net});
+      const cc=bilin2(Q,.5,.5), cp=uvpx(cc.u,cc.v);
+      set(EL.pname[k],{x:cp.x,y:cp.y,opacity:s.net});
+    });
+    // (u, v) corner dots + labels of the front face
+    set(EL.vlab,{opacity:s.labels});
+    const gp=uvpx(s.gu,s.gv);
+    set(EL.dotG,{cx:gp.x,cy:gp.y});
+    let lx=gp.x+9, anch='start';
+    if(gp.x>820){ lx=gp.x-9; anch='end'; }
+    set(EL.glab,{x:lx,y:Math.max(124,gp.y-6),'text-anchor':anch});
+    EL.glab.textContent='('+s.gu.toFixed(2)+', '+s.gv.toFixed(2)+')';
+    // handles
+    set(EL.hUV,{cx:gp.x,cy:gp.y,opacity:s.handles,'fill-opacity':s.handles*(.25+.1*Math.sin(t*3))});
+    EL.hUV.style.pointerEvents=s.handles>.5?'auto':'none';
+    EL.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    // live values in the formula follow the dragged UV corner
+    const fu=document.getElementById('fu'), fv=document.getElementById('fv');
+    if(fu){ fu.textContent=s.gu.toFixed(2); fv.textContent=s.gv.toFixed(2); }
+  }
+});
+</script></body></html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La sélection naturelle</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Sélection naturelle (3e). Paramètre maître : p de 0 à 1, génération g = 4p (0 → 4).
+   Population constante de 20 papillons ; clairs survivants aux générations 0..4 :
+   10, 7, 4, 2, 0 (soit 50, 35, 20, 10, 0 %). Le fond vert s'assombrit avec p, le tronc
+   passe du beige clair au brun sombre ; l'oiseau mange les clairs, plus visibles sur
+   le tronc sombre. Aucun papillon ne change de couleur : le clair mangé s'envole et un
+   descendant sombre naît à sa place. Tout est fonction pure de l'état s et du temps t. */
+const CL=[10,7,4,2,0];                 // clairs survivants à g = 0,1,2,3,4
+const TRX=260, TRW=160;                // tronc vertical
+const SLX=700, SLL=240, SLY=446;       // piste du curseur « génération »
+const hex=h=>{h=String(h==null?'':h).replace('#','');return /^[0-9a-fA-F]{6}$/.test(h)?[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]:null;};
+const mix=(a,b,t)=>{const A=hex(a)||[136,136,136],B=hex(b)||A,tc=Math.max(0,Math.min(1,isFinite(t)?t:0));
+  return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*tc)).join(',')+')';};
+const setBF=(c,bf,x,y,op,flap,rot,sc)=>{ // pose un papillon (opacité, battement en degrés, rotation, échelle)
+  sc=sc||1;
+  c.set(bf.g,{transform:'translate('+x.toFixed(1)+' '+y.toFixed(1)+') rotate('+rot.toFixed(1)+') scale('+sc.toFixed(3)+')',opacity:op.toFixed(3)});
+  c.set(bf.wl,{transform:'rotate('+(-flap).toFixed(1)+' 0 0)'});
+  c.set(bf.wr,{transform:'rotate('+flap.toFixed(1)+' 0 0)'});
+};
+
+VM.run({
+  title:'La sélection naturelle', level:'3e',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « génération »',
+  formula:'<span>Fréquence des sombres : <b id="vm-fs">50</b>\u00A0% → 100\u00A0%.</span>',
+  steps:[
+    {caption:'Deux couleurs, 50\u00A0%.', state:{p:0}, dur:4200},
+    {caption:'Le tronc s’assombrit.', state:{p:0.25}, tween:2800, dur:4400},
+    {caption:'Les clairs sont mangés.', state:{p:0.5}, tween:2800, dur:4800},
+    {caption:'Les sombres se reproduisent.', state:{p:0.75}, tween:2800, dur:4800},
+    {caption:'Génération 4 : tous sombres.', state:{p:1, formula:1}, tween:2800, dur:5400},
+    {caption:'À toi de jouer.', state:{p:0.5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(23);
+    this.fond0='#3e7a4c'; this.fond1='#132a18';                 // fond : vert sombre de plus en plus foncé
+    this.tronc0='#e3c491'; this.tronc1='#4a2e1a';                // tronc : beige clair → brun sombre
+    // ---------- figure (fond + tronc) ----------
+    const FIG=c.layer('fig');
+    this.fond=c.el(FIG,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:this.fond0,stroke:c.col.line,'stroke-width':2});
+    const TR=c.layer('tronc');
+    this.tronc=c.el(TR,'rect',{x:TRX,y:40,width:TRW,height:460,rx:14,fill:this.tronc0,stroke:c.col.line,'stroke-width':2.5});
+    this.bark=[];
+    [292,340,388].forEach(x=>this.bark.push(c.el(TR,'path',{d:'M'+x+' 58 q7 100 -4 200 q-9 110 4 186',fill:'none','stroke-width':3,opacity:.35,'stroke-linecap':'round'})));
+    c.el(FIG,'text',{x:60,y:524,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    this.labPop=c.el(FIG,'text',{x:60,y:66,fill:c.col.ink,'font-size':17,'font-weight':700});
+    this.labPop.textContent='20 papillons';
+    this.labTronc=c.el(FIG,'text',{x:TRX+TRW/2,y:482,'text-anchor':'middle','font-size':16});
+    this.labTronc.textContent='tronc';
+    // ---------- papillon (4 ailes + corps, ~40 px de large) ----------
+    const mkBF=(parent,color)=>{
+      const g=c.el(parent,'g',{});
+      const wl=c.el(g,'g',{}), wr=c.el(g,'g',{});
+      const dark=mix(color,'#000000',.45);
+      c.el(wl,'ellipse',{cx:-10,cy:-6,rx:10,ry:13,fill:color,stroke:dark,'stroke-width':2,transform:'rotate(-30 -10 -6)'});
+      c.el(wl,'ellipse',{cx:-8,cy:8,rx:7.5,ry:9.5,fill:color,stroke:dark,'stroke-width':2,transform:'rotate(24 -8 8)'});
+      c.el(wr,'ellipse',{cx:10,cy:-6,rx:10,ry:13,fill:color,stroke:dark,'stroke-width':2,transform:'rotate(30 10 -6)'});
+      c.el(wr,'ellipse',{cx:8,cy:8,rx:7.5,ry:9.5,fill:color,stroke:dark,'stroke-width':2,transform:'rotate(-24 8 8)'});
+      c.el(wl,'circle',{cx:-11,cy:-7,r:2.2,fill:dark,opacity:.55});
+      c.el(wr,'circle',{cx:11,cy:-7,r:2.2,fill:dark,opacity:.55});
+      c.el(g,'ellipse',{cx:0,cy:2,rx:3,ry:10,fill:dark});
+      c.el(g,'circle',{cx:0,cy:-9,r:3.2,fill:dark});
+      c.el(g,'path',{d:'M-1.6 -11 Q-4.5 -16 -8 -17 M1.6 -11 Q4.5 -16 8 -17',stroke:dark,'stroke-width':1.4,fill:'none','stroke-linecap':'round'});
+      return {g,wl,wr};
+    };
+    // légende à gauche
+    const LG=c.layer('legende');
+    const b1=mkBF(LG,c.col.c3); c.set(b1.g,{transform:'translate(80,100) scale(.62)'});
+    c.el(LG,'text',{x:106,y:106,fill:c.col.c3,'font-size':16}).textContent='clair';
+    const b2=mkBF(LG,c.col.acc); c.set(b2.g,{transform:'translate(80,140) scale(.62)'});
+    c.el(LG,'text',{x:106,y:146,fill:c.col.acc,'font-size':16}).textContent='sombre';
+    // ---------- 20 papillons posés sur le tronc (répartition par rejet, pas en colonnes) ----------
+    const slots=[]; let guard=0;
+    while(slots.length<20 && guard++<6000){
+      const x=284+rnd()*(TRW-48), y=76+rnd()*356;
+      if(slots.every(sl=>Math.hypot(sl.x-x,sl.y-y)>=40)) slots.push({x:x,y:y});
+    }
+    while(slots.length<20){ const r=slots.length; slots.push({x:286+(r%4)*36+(rnd()-.5)*6, y:92+Math.floor(r/4)*84+(rnd()-.5)*10}); }
+    const order=[...Array(20).keys()];
+    for(let i=19;i>0;i--){ const j=Math.floor(rnd()*(i+1)), t=order[i]; order[i]=order[j]; order[j]=t; }
+    const rank={}; order.slice(0,10).forEach((s,k)=>{rank[s]=k;}); // 10 emplacements clairs, ordre où ils seront mangés
+    const BL=c.layer('papillons');
+    this.fly=slots.map((sl,i)=>{
+      const grp=c.el(BL,'g',{});
+      if(rank[i]!==undefined){
+        const L=mkBF(grp,c.col.c3), O=mkBF(grp,c.col.acc);
+        c.set(O.g,{opacity:0}); // descendant sombre, naît quand le clair est mangé
+        return {x:sl.x,y:sl.y,rank:rank[i],L:L,R:O};
+      }
+      return {x:sl.x,y:sl.y,D:mkBF(grp,c.col.acc)};
+    });
+    // ---------- oiseau (prédateur) ----------
+    const AV=c.layer('oiseau');
+    this.birdG=c.el(AV,'g',{});
+    c.el(this.birdG,'path',{d:'M564 92 L594 82 L590 102 Z',fill:mix(c.col.c4,'#000000',.35)});
+    c.el(this.birdG,'ellipse',{cx:542,cy:98,rx:25,ry:17,fill:c.col.c4});
+    this.wing=c.el(this.birdG,'ellipse',{cx:548,cy:94,rx:15,ry:9,fill:mix(c.col.c4,'#000000',.3)});
+    this.head=c.el(this.birdG,'g',{});
+    c.el(this.head,'circle',{cx:519,cy:80,r:12,fill:c.col.c4});
+    c.el(this.head,'circle',{cx:515,cy:77,r:2.6,fill:'#0d1220'});
+    c.el(this.head,'path',{d:'M508 78 L489 84 L508 88 Z',fill:c.col.c1});
+    c.el(AV,'text',{x:542,y:142,'text-anchor':'middle',fill:c.col.c4,'font-size':16}).textContent='oiseau';
+    // ---------- panneau de droite ----------
+    const PA=c.layer('panneau');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'text',{x:820,y:74,'text-anchor':'middle',fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='Fréquences';
+    c.el(PA,'text',{x:820,y:98,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='population : 20 papillons';
+    this.genT=c.el(PA,'text',{x:820,y:142,'text-anchor':'middle',fill:c.col.ink,'font-size':26,'font-weight':700});
+    const mkBar=(label,colr,y)=>{
+      const g=c.el(PA,'g',{});
+      c.el(g,'text',{x:700,y:y-10,'font-size':16,fill:colr}).textContent=label;
+      c.el(g,'rect',{x:SLX,y:y,width:SLL,height:20,rx:6,fill:c.col.line,opacity:.35});
+      const bar=c.el(g,'rect',{x:SLX,y:y,width:SLL,height:20,rx:6,fill:colr});
+      const val=c.el(g,'text',{x:SLX+SLL,y:y+15,'text-anchor':'end',fill:colr,'font-size':17,'font-weight':700});
+      return {bar:bar,val:val,y:y,col:colr};
+    };
+    this.bC=mkBar('clairs',c.col.c3,190);
+    this.bS=mkBar('sombres',c.col.acc,246);
+    this.cnt=c.el(PA,'text',{x:820,y:306,'text-anchor':'middle',fill:c.col.ink,'font-size':16});
+    c.el(PA,'line',{x1:700,y1:330,x2:940,y2:330,stroke:c.col.line,'stroke-width':2,opacity:.7});
+    c.el(PA,'text',{x:700,y:362,'font-size':16,fill:c.col.muted}).textContent='cause : les clairs sont';
+    c.el(PA,'text',{x:700,y:384,'font-size':16,fill:c.col.muted}).textContent='plus visibles, donc mangés.';
+    // curseur « génération » (étape interactive)
+    this.slG=c.el(PA,'g',{opacity:0});
+    c.el(this.slG,'text',{x:700,y:420,'font-size':17,fill:c.col.ink}).textContent='génération';
+    c.el(this.slG,'line',{x1:SLX,y1:SLY,x2:SLX+SLL,y2:SLY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.slG,'line',{x1:SLX,y1:SLY,x2:SLX,y2:SLY,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.hnd=c.el(this.slG,'circle',{cx:SLX,cy:SLY,r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    ['0','1','2','3','4'].forEach((v,i)=>c.el(this.slG,'text',{x:SLX+i*60,y:SLY+28,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent=v);
+    this.setBar=(b,w,txt)=>{
+      c.set(b.bar,{width:Math.max(w,0)});
+      if(w>70) c.set(b.val,{x:SLX+w-8,y:b.y+15,'text-anchor':'end',fill:'#0d1220'});
+      else c.set(b.val,{x:SLX+w+8,y:b.y+15,'text-anchor':'start',fill:b.col});
+      b.val.textContent=txt;
+    };
+    c.drag(this.hnd,pt=>{ const u=c.clamp((pt.x-SLX)/SLL,0,1); c.stop('p'); c.state.p=u; });
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1), g=4*p;
+    const gg=c.clamp(g,0,4), i=Math.min(3,Math.floor(gg)), fr=gg-i;
+    const nCf=CL[i]+(CL[i+1]-CL[i])*fr;      // clairs survivants (continu entre générations)
+    const nC=Math.max(0,Math.min(20,Math.round(nCf))), eaten=10-nCf;  // clairs mangés (continu)
+    // fond vert et tronc s'assombrissent avec p (le tronc est clair à g = 0, plus sombre dès g = 1)
+    const dk=Math.pow(p,.7);
+    c.set(this.fond,{fill:mix(this.fond0,this.fond1,p)});
+    c.set(this.tronc,{fill:mix(this.tronc0,this.tronc1,dk)});
+    const barkC=mix('#7d5f3a','#1f1206',dk);
+    this.bark.forEach(b=>c.set(b,{stroke:barkC}));
+    c.set(this.labTronc,{fill:mix('#3a2a18',c.col.ink,dk)});
+    // papillons : le clair mangé s'envole, le descendant sombre naît à sa place — jamais de changement de couleur
+    this.fly.forEach(f=>{
+      const ph=f.x*.13+f.y*.07;
+      if(f.D){ setBF(c,f.D,f.x,f.y,1,5*Math.sin(t*2.1+ph),0,1); return; }
+      const u=c.clamp(eaten-f.rank,0,1);
+      const up=c.smooth(.2,.55,u);   // arrivée du descendant sombre (il grandit)
+      const gone=c.smooth(.5,.85,u); // départ du clair mangé (il s'envole et disparaît)
+      setBF(c,f.L, f.x+36*u, f.y-30*u, 1-gone, 6*Math.sin(t*2.1+ph)+40*u*Math.abs(Math.sin(t*22+f.rank)), 32*u, 1-.4*u);
+      setBF(c,f.R, f.x, f.y, up, 6*Math.sin(t*2.1+ph+2), 0, .4+.6*up);
+    });
+    // oiseau : il picore tant qu'il reste des clairs visibles
+    const alive=this.fly.filter(f=>!f.D && (eaten-f.rank)<0.999);
+    let peck;
+    if(alive.length){ const pu=Math.max(0,Math.sin(t*4.5)); peck=22*pu*pu; } else peck=4*Math.sin(t*1.3);
+    c.set(this.head,{transform:'rotate('+peck.toFixed(1)+' 525 88)'});
+    c.set(this.wing,{transform:'rotate('+(16*Math.sin(t*9)).toFixed(1)+' 548 94)'});
+    c.set(this.birdG,{transform:'translate('+(-peck*.55).toFixed(1)+' '+(peck*.4+2*Math.sin(t*2.3)).toFixed(1)+')'});
+    // panneau : barres = fréquences (elles totalisent 100 %), génération en direct
+    const wC=SLL*nC/20;
+    this.setBar(this.bC,wC,VM.fmt(5*nC,0)+'\u00A0%');
+    this.setBar(this.bS,SLL-wC,VM.fmt(100-5*nC,0)+'\u00A0%');
+    this.cnt.textContent=nC+' clairs · '+(20-nC)+' sombres';
+    this.genT.textContent='génération '+(Math.abs(g-Math.round(g))<.04?Math.round(g):VM.fmt(g,1));
+    // curseur
+    const hx=SLX+p*SLL;
+    c.set(this.prog,{x2:hx}); c.set(this.hnd,{cx:hx});
+    this.hnd.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.slG,{opacity:s.handles});
+    // formule : fréquence des sombres en direct
+    const fs=document.getElementById('vm-fs');
+    if(fs) fs.textContent=VM.fmt(100-5*nC,0);
+  },
+});
+</script></body></html>

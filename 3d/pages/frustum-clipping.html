@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · View frustum and clipping</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* View frustum and clipping — Level 3.
+   Top view: the camera sits at the world origin and looks along the unit vector u
+   (draggable); its view frustum is the trapezoid between the near plane (depth NEAR,
+   90 px from the camera) and the far plane (depth FAR, 470 px), bounded by the two
+   side planes through the camera at half-angle fov/2. A point p is inside plane i
+   iff n_i · p + d_i >= 0. Objects for which Sutherland–Hodgman clipping against the
+   4 planes leaves nothing are culled (grey, counter "culled: n"). An object crossing
+   a plane is clipped: the original stays as a dashed outline, the clipped polygon is
+   filled, and the new vertices created on the plane are white dots labelled
+   "new vertex"; the plane being processed is highlighted with its current test value
+   shown in the formula line. Right panel: one row of the picture (v = w/d on the near
+   plane) — only what survived. Last step: drag the view direction and the fov handle. */
+const S=100, CX=70, CY=270;                     // world -> svg: (CX+S*wx, CY-S*wy), y up
+const NEAR=0.9, FAR=4.7;                        // near plane 90 px, far plane 470 px from the camera
+const BOX={x0:-0.28,y0:-2.60,x1:5.60,y1:2.60};   // world box kept inside the frame (svg x 42..630, y 8..530)
+const NGON=20, deg=Math.PI/180;
+const OBJS=[
+  {id:'A', col:'c1',   v:[[2.5,0.3],[3.2,0.7],[2.75,0.9]]},     // fully inside
+  {id:'B', col:'c4',   c:[3.6,-0.7],  r:0.35},                   // fully inside
+  {id:'H', col:'c3',   v:[[3.9,0.75],[4.4,1.05],[4.05,1.25]]},    // fully inside
+  {id:'C', col:'c3',   v:[[1.9,2.1],[2.7,2.45],[2.3,1.75]]},      // outside, upper side plane
+  {id:'D', col:'c1',   c:[5.15,-0.6], r:0.32},                   // outside, beyond the far plane
+  {id:'G', col:'c4',   c:[2.6,-2.3],  r:0.30},                   // outside, lower side plane
+  {id:'I', col:'acc',  c:[0.35,-1.3], r:0.30},                   // outside, behind the near plane
+  {id:'E', col:'good', v:[[1.9,0.7],[2.8,1.55],[2.2,1.05]]},      // crosses the upper side plane (~120 px)
+  {id:'F', col:'acc',  v:[[0.62,-0.2],[1.5,-0.55],[0.66,0.15]]},  // crosses the near plane (~95 px)
+];
+for(const o of OBJS){
+  if(o.c){ o.v=[]; for(let i=0;i<NGON;i++){ const a=i/NGON*2*Math.PI;
+    o.v.push({x:o.c[0]+o.r*Math.cos(a), y:o.c[1]+o.r*Math.sin(a)}); } }
+  else o.v=o.v.map(p=>({x:p[0],y:p[1]}));
+}
+const OE=OBJS[7];                               // 'E', the object highlighted in the formula line
+const W2S=p=>({x:CX+S*p.x, y:CY-S*p.y});
+const pts2svg=poly=>poly.map(q=>{const p=W2S(q); return p.x.toFixed(1)+','+p.y.toFixed(1);}).join(' ');
+function mixCol(a,b,t){ const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
+  const f=(x,y)=>Math.round(x+(y-x)*t);
+  return `rgb(${f(pa>>16&255,pb>>16&255)},${f(pa>>8&255,pb>>8&255)},${f(pa&255,pb&255)})`; }
+function clipPlane(poly,pl,dots){               // Sutherland–Hodgman against one plane, inside: n·p+d >= 0
+  const out=[], m=poly.length;
+  for(let i=0;i<m;i++){
+    const a=poly[i], b=poly[(i+1)%m];
+    const da=pl.n.x*a.x+pl.n.y*a.y+pl.d, db=pl.n.x*b.x+pl.n.y*b.y+pl.d;
+    const ain=da>=0, bin=db>=0;
+    if(ain) out.push(a);
+    if(ain!==bin){ const den=da-db;
+      if(Math.abs(den)>1e-12){ const t=da/den, q={x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t};
+        out.push(q); if(dots) dots.push(q); } }
+  }
+  return out;
+}
+function resample(poly,N){                      // N points evenly spaced along the perimeter
+  const m=poly.length; if(m<3) return poly.slice();
+  const per=[]; let L=0;
+  for(let i=0;i<m;i++){ const a=poly[i], b=poly[(i+1)%m]; const l=Math.hypot(b.x-a.x,b.y-a.y); per.push(l); L+=l; }
+  if(L<1e-9) return poly.slice();
+  const pts=[]; let seg=0, acc=0;
+  for(let k=0;k<N;k++){ const d=L*k/N;
+    while(seg<m-1 && acc+per[seg]<d){ acc+=per[seg]; seg++; }
+    const l=per[seg]||1e-9, t=Math.max(0,Math.min(1,(d-acc)/l));
+    const a=poly[seg], b=poly[(seg+1)%m];
+    pts.push({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t});
+  }
+  return pts;
+}
+function morphPolys(A,B,w){                     // smooth transition between two polygons
+  if(w>=0.999) return B.length>=3?B:A;
+  if(A.length<3) return B.length>=3?B:A;
+  if(B.length<3) return A;
+  const N=24, ra=resample(A,N), rb=resample(B,N);
+  return ra.map((p,i)=>({x:p.x+(rb[i].x-p.x)*w, y:p.y+(rb[i].y-p.y)*w}));
+}
+function segInBox(A,dir){                       // segment of the infinite line A+t*dir inside BOX
+  let t0=-1e9, t1=1e9;
+  if(Math.abs(dir.x)>1e-9){ const a=(BOX.x0-A.x)/dir.x, b=(BOX.x1-A.x)/dir.x; t0=Math.max(t0,Math.min(a,b)); t1=Math.min(t1,Math.max(a,b)); }
+  else if(A.x<BOX.x0||A.x>BOX.x1) return null;
+  if(Math.abs(dir.y)>1e-9){ const a=(BOX.y0-A.y)/dir.y, b=(BOX.y1-A.y)/dir.y; t0=Math.max(t0,Math.min(a,b)); t1=Math.min(t1,Math.max(a,b)); }
+  else if(A.y<BOX.y0||A.y>BOX.y1) return null;
+  if(t0>t1) return null;
+  return [{x:A.x+dir.x*t0,y:A.y+dir.y*t0},{x:A.x+dir.x*t1,y:A.y+dir.y*t1}];
+}
+function maxYaw(halfDeg){                       // largest |yaw| in degrees keeping frustum, handles, labels in frame
+  const tn=Math.tan(halfDeg*deg);
+  let best=0;
+  for(let Y=0;Y<=30.0001;Y+=0.25){
+    const yw=Y*deg, u={x:Math.cos(yw),y:Math.sin(yw)}, n={x:-u.y,y:u.x};
+    const P=(k,sgn)=>({x:k*(u.x+sgn*tn*n.x), y:k*(u.y+sgn*tn*n.y)});
+    const core=[P(NEAR,-1),P(NEAR,1),P(FAR,-1),P(FAR,1),{x:1.3*u.x,y:1.3*u.y},P(3.0,1)];
+    const labs=[{x:NEAR*u.x-(NEAR*tn+0.42)*n.x, y:NEAR*u.y-(NEAR*tn+0.42)*n.y},
+                {x:3.6*u.x+(3.6*tn+0.4)*n.x,  y:3.6*u.y+(3.6*tn+0.4)*n.y},
+                {x:3.6*u.x-(3.6*tn+0.4)*n.x,  y:3.6*u.y-(3.6*tn+0.4)*n.y},
+                {x:FAR*u.x, y:FAR*u.y}];
+    const inB=(p,x0,x1,y0,y1)=>p.x>=x0&&p.x<=x1&&p.y>=y0&&p.y<=y1;
+    const ok=core.every(p=>inB(p,-0.28,5.60,-2.60,2.60)) &&
+             labs.every(p=>inB(p,0.17,4.75,-2.42,2.42));
+    if(ok) best=Y; else break;
+  }
+  return best;
+}
+let E={};
+
+VM.run({
+  title:'View frustum and clipping', level:'Level 3',
+  hint:'✋ drag the view direction and the fov',
+  formula:`<span>keep <i>p</i> if</span><span class="eq" style="color:var(--c2);font-style:italic">n<sub>i</sub>·p + d<sub>i</sub> ≥ 0</span><span class="eq" style="font-size:.72em">for every plane</span><span class="mono" style="font-size:.56em;color:var(--muted);margin-left:14px">fov = <span id="fv">50</span>° · culled = <span id="cv">0</span> · test n·p+d = <span id="tv">–</span></span>`,
+  base:{scene:0, frustum:0, labels:0, cull:0, tests:0, clipE:0, clipF:0, pic:0, formula:0, handles:0, yaw:0, fov:50},
+  steps:[
+    {caption:'A camera and some objects.',       state:{scene:1}},
+    {caption:'The view frustum appears.',         state:{frustum:1, labels:1}, dur:5200},
+    {caption:'Objects outside are culled.',       state:{cull:1, tests:1, formula:1}, dur:5600},
+    {caption:'Clip the crossing triangle.',       state:{clipE:1}, tween:6200, dur:8400},
+    {caption:'Same across the near plane.',       state:{clipF:1}, tween:6200, dur:8400},
+    {caption:'Only survivors reach the picture.', state:{pic:1}, dur:5600},
+    {caption:'Drag the view and the fov.',        state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const Lp=layer('planes'), Lf=layer('frustum'), Lo=layer('objects'), Lc=layer('cam'),
+          Lr=layer('readout'), Lpn=layer('panel'), Lh=layer('handles');
+    [Lp,Lf,Lo,Lc,Lr,Lpn].forEach(l=>l.setAttribute('pointer-events','none'));
+    // the 4 clipping planes, drawn as full lines while a clip runs
+    E.planeLines=[0,1,2,3].map(()=>el(Lp,'line',{stroke:col.c2,'stroke-width':2,'stroke-dasharray':'8 7',opacity:0}));
+    // frustum trapezoid + near/far edges + view axis + fov arc
+    E.frustum=el(Lf,'polygon',{fill:col.c2,'fill-opacity':.08,stroke:col.c2,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0});
+    E.nearEdge=el(Lf,'line',{stroke:col.c2,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    E.farEdge=el(Lf,'line',{stroke:col.c2,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    E.axis=el(Lf,'line',{stroke:col.muted,'stroke-width':1.6,'stroke-dasharray':'3 7',opacity:0});
+    E.arc=el(Lf,'path',{fill:'none',stroke:col.c2,'stroke-width':2.2,opacity:0});
+    E.arcT=el(Lf,'text',{fill:col.c2,'font-size':17,'font-style':'italic','text-anchor':'middle',opacity:0});
+    const lab=txt=>{ const t=el(Lf,'text',{fill:col.c2,'font-size':16,'text-anchor':'middle',opacity:0}); t.textContent=txt; return t; };
+    E.labNear=lab('near plane'); E.labFar=lab('far plane');
+    E.labFar.setAttribute('text-anchor','start');
+    E.labSideU=lab('side plane'); E.labSideL=lab('side plane');
+    // camera glyph (top view): a wedge pointing along u
+    E.cam=el(Lc,'polygon',{fill:col.panel,stroke:col.ink,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0});
+    E.camT=el(Lc,'text',{fill:col.muted,'font-size':16,'text-anchor':'middle',opacity:0}); E.camT.textContent='camera';
+    // objects: filled polygon, dashed original while clipping, white dots on new vertices
+    for(const o of OBJS){
+      o.fill=el(Lo,'polygon',{stroke:'none',opacity:0});
+      o.dash=el(Lo,'polygon',{fill:'none','stroke-width':2,'stroke-dasharray':'7 6',opacity:0});
+      o.dots=[]; for(let i=0;i<8;i++) o.dots.push(el(Lo,'circle',{r:4.5,fill:'#ffffff',stroke:col.ink,'stroke-width':1.5,opacity:0}));
+    }
+    E.ring=el(Lr,'circle',{r:7,fill:'none',stroke:col.ink,'stroke-width':2.5,opacity:0});
+    E.nvLab=el(Lr,'text',{fill:col.ink,'font-size':15,'text-anchor':'start',opacity:0}); E.nvLab.textContent='new vertex';
+    E.counter=el(Lr,'text',{x:628,y:52,'text-anchor':'end','font-size':18,fill:col.muted,class:'mono',opacity:0});
+    E.counter.textContent='culled: ';
+    E.counterN=el(E.counter,'tspan',{fill:col.ink}); E.counterN.textContent='0';
+    // right panel: one row of the picture (x 660..960, horizontal strip)
+    E.pg=el(Lpn,'g',{opacity:0});
+    el(E.pg,'rect',{x:680,y:306,width:260,height:60,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.pt=el(E.pg,'text',{x:810,y:292,fill:col.muted,'font-size':16,'text-anchor':'middle'});
+    E.pt.textContent='what the camera sees (one row)';
+    el(E.pg,'line',{x1:688,y1:336,x2:932,y2:336,stroke:col.muted,'stroke-width':1.4,'stroke-dasharray':'3 6'});
+    el(E.pg,'line',{x1:688,y1:330,x2:688,y2:342,stroke:col.c2,'stroke-width':2});
+    el(E.pg,'line',{x1:932,y1:330,x2:932,y2:342,stroke:col.c2,'stroke-width':2});
+    el(E.pg,'line',{x1:810,y1:331,x2:810,y2:341,stroke:col.muted,'stroke-width':1.4});
+    for(const o of OBJS) o.pic=el(E.pg,'rect',{x:688,y:322,width:4,height:28,rx:6,fill:col[o.col],stroke:'none',opacity:0});
+    // handles: view direction on the axis, fov on the upper frustum edge
+    E.hYaw=el(Lh,'circle',{r:13,fill:col.acc,'fill-opacity':.3,stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.hYawT=el(Lh,'text',{fill:col.acc,'font-size':15,'text-anchor':'middle',opacity:0}); E.hYawT.textContent='view';
+    E.hFov=el(Lh,'circle',{r:13,fill:col.c3,'fill-opacity':.3,stroke:col.c3,'stroke-width':2.5,opacity:0});
+    E.hFovT=el(Lh,'text',{fill:col.c3,'font-size':15,'text-anchor':'middle',opacity:0}); E.hFovT.textContent='fov';
+    c.drag(E.hYaw, p=>{
+      const q={x:c.clamp(p.x,40,630), y:c.clamp(p.y,20,520)};
+      const w={x:(q.x-CX)/S, y:(CY-q.y)/S};
+      const lim=maxYaw(c.state.fov/2);
+      c.state.yaw=c.clamp(Math.atan2(w.y,w.x)/deg,-lim,lim); c.stop('yaw');
+    });
+    c.drag(E.hFov, p=>{
+      const q={x:c.clamp(p.x,40,630), y:c.clamp(p.y,20,520)};
+      const w={x:(q.x-CX)/S, y:(CY-q.y)/S};
+      const yw=c.state.yaw*deg, uu={x:Math.cos(yw),y:Math.sin(yw)}, nn={x:-uu.y,y:uu.x};
+      const d=Math.max(0.3, w.x*uu.x+w.y*uu.y), side=w.x*nn.x+w.y*nn.y;
+      const fov=c.clamp(2*Math.atan2(side,d)/deg,28,50);
+      c.state.fov=fov; c.stop('fov');
+      const lim=maxYaw(fov/2);
+      if(Math.abs(c.state.yaw)>lim){ c.state.yaw=c.clamp(c.state.yaw,-lim,lim); c.stop('yaw'); }
+    });
+  },
+  render(c,s,t){
+    const {set,col}=c;
+    const half=s.fov/2, tn=Math.tan(half*deg);
+    const lim=maxYaw(half);
+    const yaw=c.clamp(s.yaw,-lim,lim)*deg;
+    const u={x:Math.cos(yaw),y:Math.sin(yaw)}, n={x:-u.y,y:u.x};
+    const vU={x:u.x+tn*n.x, y:u.y+tn*n.y}, vL={x:u.x-tn*n.x, y:u.y-tn*n.y};
+    const lu=Math.hypot(vU.x,vU.y)||1, ll=Math.hypot(vL.x,vL.y)||1;
+    const planes=[                                   // inside: n·p + d >= 0
+      {n:{x:u.x,y:u.y},   d:-NEAR},                  // near plane: depth >= NEAR
+      {n:{x:-u.x,y:-u.y}, d:FAR},                     // far plane: depth <= FAR
+      {n:{x:vU.y/lu, y:-vU.x/lu}, d:0},               // upper side plane (through the camera)
+      {n:{x:-vL.y/ll, y:vL.x/ll}, d:0},               // lower side plane
+    ];
+    const cNL={x:NEAR*(u.x-tn*n.x), y:NEAR*(u.y-tn*n.y)};
+    const cNU={x:NEAR*(u.x+tn*n.x), y:NEAR*(u.y+tn*n.y)};
+    const cFL={x:FAR*(u.x-tn*n.x),  y:FAR*(u.y-tn*n.y)};
+    const cFU={x:FAR*(u.x+tn*n.x),  y:FAR*(u.y+tn*n.y)};
+    // ---- frustum ----
+    const gr=0.12+0.88*s.frustum, gc=p=>({x:p.x*gr,y:p.y*gr});
+    set(E.frustum,{points:pts2svg([gc(cNL),gc(cNU),gc(cFU),gc(cFL)]),opacity:s.frustum});
+    c.line(E.nearEdge,W2S(gc(cNL)),W2S(gc(cNU))); set(E.nearEdge,{opacity:s.frustum});
+    c.line(E.farEdge,W2S(gc(cFL)),W2S(gc(cFU)));  set(E.farEdge,{opacity:s.frustum});
+    c.line(E.axis,W2S({x:0,y:0}),W2S(gc({x:FAR*u.x,y:FAR*u.y}))); set(E.axis,{opacity:s.frustum*0.65});
+    const r0=0.62*(0.15+0.85*s.frustum);
+    const a0=W2S({x:r0*vL.x,y:r0*vL.y}), a1=W2S({x:r0*vU.x,y:r0*vU.y});
+    set(E.arc,{d:`M${a0.x.toFixed(1)} ${a0.y.toFixed(1)} A${(r0*S).toFixed(1)} ${(r0*S).toFixed(1)} 0 0 0 ${a1.x.toFixed(1)} ${a1.y.toFixed(1)}`,opacity:s.frustum});
+    const am=W2S({x:0.8*u.x+(0.8*tn+0.32)*n.x, y:0.8*u.y+(0.8*tn+0.32)*n.y});
+    set(E.arcT,{x:am.x,y:am.y,opacity:s.labels});
+    E.arcT.textContent='fov '+Math.round(s.fov)+'°';
+    // ---- plane labels, outside the frustum ----
+    const lp=(p,e)=>{ const q=W2S(p); set(e,{x:q.x,y:q.y,opacity:s.labels}); };
+    lp({x:NEAR*u.x-(NEAR*tn+0.42)*n.x, y:NEAR*u.y-(NEAR*tn+0.42)*n.y}, E.labNear);
+    { const q=W2S({x:FAR*u.x,y:FAR*u.y}); set(E.labFar,{x:q.x+8,y:q.y+5,opacity:s.labels}); }
+    lp({x:3.6*u.x+(3.6*tn+0.4)*n.x, y:3.6*u.y+(3.6*tn+0.4)*n.y}, E.labSideU);
+    lp({x:3.6*u.x-(3.6*tn+0.4)*n.x, y:3.6*u.y-(3.6*tn+0.4)*n.y}, E.labSideL);
+    // ---- camera ----
+    set(E.cam,{points:pts2svg([{x:0,y:0.17},{x:0,y:-0.17},{x:0.55,y:0}]),opacity:s.scene});
+    set(E.camT,{x:CX,y:CY+52,opacity:s.scene});
+    // ---- objects: cull test, Sutherland–Hodgman clip, live highlight ----
+    let culledCount=0, active=null;
+    for(const o of OBJS){
+      const poly=o.v;
+      const allIn=planes.every(pl=>poly.every(q=>pl.n.x*q.x+pl.n.y*q.y+pl.d>=-1e-9));
+      const polys=[poly], dotsBy=[];
+      for(let k=0;k<4;k++){ const d=[]; polys.push(clipPlane(polys[k],planes[k],d)); dotsBy.push(d); }
+      const surv=polys[4];
+      const culled=surv.length<3, crossing=!culled&&!allIn;
+      if(culled) culledCount++;
+      o.cur={culled:culled,crossing:crossing,surv:surv}; o.polys=polys; o.dotsBy=dotsBy;
+      const p=o.id==='E'?s.clipE:(o.id==='F'?s.clipF:0);
+      let disp=poly, planeK=-1, dopW=1;
+      if(crossing&&p>0.001){
+        const kk=Math.min(3,(p*4)|0), w=p*4-kk;
+        planeK=kk; dopW=w;
+        disp=(w>=0.999)?polys[kk+1]:morphPolys(polys[kk],polys[kk+1],w);
+        if(!disp||disp.length<3) disp=poly;
+        if(p<0.9995) active={o:o,kk:kk,w:w};
+      }
+      const showClip=crossing&&p>0.001;
+      const scol=culled? mixCol(col[o.col],col.muted,Math.min(1,s.cull*1.2)) : col[o.col];
+      set(o.fill,{points:pts2svg(disp),fill:scol,stroke:scol,'stroke-width':2.5,'stroke-linejoin':'round',
+        opacity:s.scene*(culled?1-0.55*s.cull:0.92)});
+      set(o.dash,{points:pts2svg(poly),stroke:scol,opacity:showClip?0.9:0});
+      let di=0;
+      if(showClip){ for(let k=0;k<4;k++) for(const q of dotsBy[k]){ if(di>=8) break;
+        const sp=W2S(q), dop=k<planeK?1:(k===planeK?dopW:0);
+        set(o.dots[di],{cx:sp.x,cy:sp.y,opacity:dop}); di++; } }
+      for(;di<8;di++) set(o.dots[di],{opacity:0});
+    }
+    // ---- culled counter ----
+    set(E.counter,{opacity:Math.min(1,s.cull*1.5)});
+    E.counterN.textContent=String(culledCount);
+    // ---- the 4 clipping planes as full lines while a clip runs ----
+    const clipOp=Math.max(s.clipE,s.clipF);
+    const segs=[ segInBox({x:NEAR*u.x,y:NEAR*u.y},{x:n.x,y:n.y}),
+                 segInBox({x:FAR*u.x,y:FAR*u.y},{x:n.x,y:n.y}),
+                 segInBox({x:0,y:0},vU), segInBox({x:0,y:0},vL) ];
+    for(let k=0;k<4;k++){
+      if(!segs[k]){ set(E.planeLines[k],{opacity:0}); continue; }
+      c.line(E.planeLines[k],W2S(segs[k][0]),W2S(segs[k][1]));
+      const isA=active&&active.kk===k;
+      set(E.planeLines[k],{opacity:clipOp<=0.001?0:(isA?0.95:0.28),'stroke-width':isA?3.5:2,'stroke-dasharray':isA?'none':'8 7'});
+    }
+    // ---- one highlighted object: ring on the tested point, value in the formula line ----
+    let hl=null;
+    if(active){
+      const pk=active.o.polys[active.kk];
+      if(pk&&pk.length){ const e=Math.min(pk.length-1,(active.w*pk.length)|0), v=pk[e];
+        hl={pt:v, val:planes[active.kk].n.x*v.x+planes[active.kk].n.y*v.y+planes[active.kk].d}; }
+    } else if(s.tests>0.001){
+      const cE={x:OE.v.reduce((z,q)=>z+q.x,0)/OE.v.length, y:OE.v.reduce((z,q)=>z+q.y,0)/OE.v.length};
+      let mv=Infinity; for(const pl of planes){ const val=pl.n.x*cE.x+pl.n.y*cE.y+pl.d; if(val<mv) mv=val; }
+      hl={pt:cE, val:mv};
+    }
+    if(hl&&s.tests>0.001){ const sp=W2S(hl.pt); set(E.ring,{cx:sp.x,cy:sp.y,opacity:0.95}); }
+    else set(E.ring,{opacity:0});
+    // ---- "new vertex" label next to the dots created on the active plane ----
+    if(active&&active.o.dotsBy[active.kk]&&active.o.dotsBy[active.kk].length&&active.w>0.25){
+      const sp=W2S(active.o.dotsBy[active.kk][0]);
+      set(E.nvLab,{x:c.clamp(sp.x+14,46,560), y:c.clamp(sp.y-12,22,500), opacity:Math.min(1,active.w*3)});
+    } else set(E.nvLab,{opacity:0});
+    // ---- right panel: one row of the picture, v = w/d on the near plane ----
+    set(E.pg,{opacity:s.pic, transform:`translate(${(1-s.pic)*40},0)`});
+    for(const o of OBJS){
+      if(!o.cur||o.cur.culled){ set(o.pic,{opacity:0}); continue; }
+      const poly=o.cur.crossing?o.cur.surv:o.v;
+      let v0=Infinity, v1=-Infinity;
+      for(const q of poly){
+        const d=Math.max(0.05, q.x*u.x+q.y*u.y), w=q.x*n.x+q.y*n.y, v=w/d;
+        if(v<v0) v0=v; if(v>v1) v1=v;
+      }
+      const x0=810+122*c.clamp(v0/tn,-1,1), x1=810+122*c.clamp(v1/tn,-1,1);
+      set(o.pic,{x:Math.min(x0,x1), width:Math.max(3,Math.abs(x1-x0)), opacity:0.92});
+    }
+    // ---- handles ----
+    const hY=W2S({x:1.3*u.x,y:1.3*u.y});
+    set(E.hYaw,{cx:hY.x,cy:hY.y,r:13+2.5*Math.sin(t*3)*s.handles,opacity:s.handles});
+    set(E.hYawT,{x:hY.x,y:hY.y-20,opacity:s.handles});
+    const hF=W2S({x:3.0*(u.x+tn*n.x), y:3.0*(u.y+tn*n.y)});
+    set(E.hFov,{cx:hF.x,cy:hF.y,r:13+2.5*Math.sin(t*3+1.3)*s.handles,opacity:s.handles});
+    set(E.hFovT,{x:hF.x,y:hF.y+30,opacity:s.handles});
+    const pe=s.handles>0.5?'auto':'none';
+    E.hYaw.style.pointerEvents=pe; E.hFov.style.pointerEvents=pe;
+    // ---- live formula values ----
+    const g=id=>document.getElementById(id), fv=g('fv');
+    if(fv){
+      fv.textContent=String(Math.round(s.fov));
+      g('cv').textContent=String(culledCount);
+      const tv=g('tv');
+      tv.textContent=hl?((hl.val>=0?'+':'-')+Math.abs(hl.val).toFixed(2)):'–';
+      tv.style.color=hl?(hl.val>=0?'var(--good)':'var(--c1)'):'var(--muted)';
+    }
+  }
+});
+</script>
+</body>
+</html>

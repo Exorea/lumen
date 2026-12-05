@@ -1,0 +1,223 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Quantité de mouvement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Quantité de mouvement (Tle spé) — choc élastique en ligne droite de deux boules sur un rail.
+   m₁ = 2,0 kg arrive à v₁ sur m₂ immobile ; après le choc :
+   v₁′ = (m₁−m₂)/(m₁+m₂)·v₁   et   v₂′ = 2m₁/(m₁+m₂)·v₁,
+   donc p_après = m₁·v₁′ + m₂·v₂′ = m₁·v₁ = p_avant : la quantité de mouvement totale se conserve.
+   p est vectorielle : si m₂ > m₁, v₁′ < 0 et m₁ repart en arrière (flèche vers la gauche).
+   Dernière étape : curseurs v₁ et m₂, toutes les vitesses et les p sont recalculées en direct. */
+const M1=2, RAIL_Y=400;
+const r=m=>26*Math.cbrt(m), R1=r(M1);              // rayon des boules (même matériau)
+const X2R=470, XC=X2R-R1-r(1), X1A=340, X2B=500;   // repos de m₂, contact, positions après le choc
+const VS=12, PS=9;                                 // échelles écran : px par m/s, px par kg·m/s
+const TA=736, TB=864;                              // piste des curseurs (x)
+
+VM.run({
+  title:'Quantité de mouvement', level:'Tle spé',
+  base:{v1:0, m2:1, x1:150, x2:X2R, av:0, ap:0, pav:0, pap:0, hit:0, eq:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs v₁ et m₂',
+  formula:'<span>'
+    +'<span style="color:var(--c4);font-weight:700">m<sub>1</sub></span><span style="color:var(--c1);font-weight:700">·v<sub>1</sub></span>'
+    +'<span class="eq"> = </span>'
+    +'<span style="color:var(--c4);font-weight:700">m<sub>1</sub></span><span style="color:var(--c1);font-weight:700">·v<sub>1</sub>′</span>'
+    +'<span class="eq"> + </span>'
+    +'<span style="color:var(--c4);font-weight:700">m<sub>2</sub></span><span style="color:var(--c2);font-weight:700">·v<sub>2</sub>′</span>'
+    +'</span>'
+    +'<span class="eq"> = </span>'
+    +'<span>'
+    +'<span id="vm-fa" style="color:var(--c3);font-weight:700">6,0</span>'
+    +'<span class="eq"> = </span>'
+    +'<span id="vm-fb" style="color:var(--c3);font-weight:700">2,0</span>'
+    +'<span class="eq"> + </span>'
+    +'<span id="vm-fc" style="color:var(--c3);font-weight:700">4,0</span>'
+    +'<span>\u00A0kg·m/s</span>'
+    +'</span>',
+  steps:[
+    {caption:'m₁ fonce sur m₂, immobile.', state:{v1:3, x1:210, av:1, pav:1}, tween:2600, dur:4800},
+    {caption:'Choc élastique.', state:{x1:XC, hit:1}, tween:2000, dur:4200},
+    {caption:'m₁ ralentit, m₂ est lancée.', state:{x1:X1A, x2:X2B, av:0, ap:1, pap:1, hit:0}, tween:2600, dur:5400},
+    {caption:'p après = p avant : conservée.', state:{eq:1, formula:1}, dur:5800},
+    {caption:'À toi : glisse v₁ ou m₂.', state:{v1:2, m2:2, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const txt=(p,x,y,s,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    // texte riche avec indice : parts=[{t, fill?, sub?}] ; retourne les tspans (valeurs en direct)
+    const rich=(p,x,y,size,fill,parts,anchor,w)=>{
+      const e=c.el(p,'text',{x,y,'font-size':size,'text-anchor':anchor||'start',fill});
+      if(w)e.setAttribute('font-weight',700);
+      const spans=[]; let lift=0;
+      parts.forEach(q=>{
+        const a={};
+        if(q.fill)a.fill=q.fill;
+        if(q.sub){a.dy=(lift?-lift:0)+4;a['font-size']=Math.round(size*0.68);lift=4;}
+        else if(lift){a.dy=-lift;lift=0;}
+        const t=c.el(e,'tspan',a); t.textContent=q.t; spans.push(t);
+      });
+      return {e,spans};
+    };
+
+    // ---------- rail ----------
+    const G=c.layer('rail');
+    c.el(G,'line',{x1:56,y1:RAIL_Y,x2:624,y2:RAIL_Y,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(G,'line',{x1:56,y1:RAIL_Y-13,x2:56,y2:RAIL_Y+13,stroke:ln,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(G,'line',{x1:624,y1:RAIL_Y-13,x2:624,y2:RAIL_Y+13,stroke:ln,'stroke-width':5,'stroke-linecap':'round'});
+    txt(G,232,76,'deux boules sur un rail horizontal',mut,17,'start');
+    txt(G,56,524,'rail horizontal, frottements négligeables · schéma, pas à l’échelle',mut,16,'start');
+
+    // ---------- pastille avant / après ----------
+    const CH=c.layer('chip');
+    c.el(CH,'rect',{x:56,y:52,width:158,height:36,rx:18,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    this.labAv=txt(CH,135,75,'avant le choc',ink,16,'middle',700);
+    this.labAp=txt(CH,135,75,'après le choc',ink,16,'middle',700);
+
+    // ---------- note rebond arrière ----------
+    const N=c.layer('note');
+    this.reb=txt(N,340,112,'m₂ > m₁ : v₁′ < 0, m₁ repart en arrière',c.col.acc,16,'middle',700);
+    c.set(this.reb,{opacity:0});
+
+    // ---------- flèches p (sous le rail) ----------
+    const PA=c.layer('parr');
+    this.aP1=c.arrow(PA,c.col.c3,5);
+    this.aP2=c.arrow(PA,c.col.c3,5);
+
+    // ---------- boules ----------
+    const B=c.layer('balls');
+    this.b1=c.el(B,'circle',{r:R1,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.b2=c.el(B,'circle',{r:r(1),fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.b1l=rich(B,0,0,19,c.col.bg,[{t:'m'},{t:'1',sub:1}],'middle',700);
+    this.b2l=rich(B,0,0,19,c.col.bg,[{t:'m'},{t:'2',sub:1}],'middle',700);
+
+    // ---------- flèches vitesse ----------
+    const V=c.layer('varr');
+    this.aV1=c.arrow(V,c.col.c1,5);
+    this.aV1p=c.arrow(V,c.col.c1,5);
+    this.aV2p=c.arrow(V,c.col.c2,5);
+
+    // ---------- étoile du choc ----------
+    const FX=c.layer('fx');
+    this.star=c.el(FX,'g',{opacity:0});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4+0.4;
+      c.el(this.star,'line',{x1:0,y1:0,x2:26*Math.cos(a),y2:26*Math.sin(a),stroke:c.col.acc,'stroke-width':4,'stroke-linecap':'round'});}
+
+    // ---------- étiquettes ----------
+    const L=c.layer('labs');
+    this.lV1=rich(L,0,0,16,c.col.c1,[{t:'v'},{t:'1',sub:1},{t:' = '},{t:''}],'middle',700);
+    this.lV1p=rich(L,0,0,16,c.col.c1,[{t:'v'},{t:'1',sub:1},{t:'′ = '},{t:''}],'middle',700);
+    this.lV2p=rich(L,0,0,16,c.col.c2,[{t:'v'},{t:'2',sub:1},{t:'′ = '},{t:''}],'middle',700);
+    this.lP1=rich(L,0,0,16,c.col.c3,[{t:'p'},{t:'1',sub:1},{t:''},{t:' = '},{t:''}],'middle',700);
+    this.lP2=rich(L,0,0,16,c.col.c3,[{t:'p'},{t:'2',sub:1},{t:'′ = '},{t:''}],'middle',700);
+
+    // ---------- panneau droit (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:464,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,72,'quantité de mouvement',mut,16,'middle');
+    this.gAv=c.el(P,'g',{});
+    txt(this.gAv,700,102,'avant le choc',mut,16,'start');
+    rich(this.gAv,700,130,19,ink,[{t:'p = '},{t:'m',fill:c.col.c4},{t:'1',sub:1,fill:c.col.c4},{t:'·'},{t:'v',fill:c.col.c1},{t:'1',sub:1,fill:c.col.c1}],'start');
+    this.pvA=txt(this.gAv,700,164,'',c.col.c3,26,'start',700);
+    this.gAp=c.el(P,'g',{});
+    txt(this.gAp,700,196,'après le choc',mut,16,'start');
+    rich(this.gAp,700,224,19,ink,[{t:'p = '},{t:'m',fill:c.col.c4},{t:'1',sub:1,fill:c.col.c4},{t:'·'},{t:'v',fill:c.col.c1},{t:'1',sub:1,fill:c.col.c1},{t:'′ + '},{t:'m',fill:c.col.c4},{t:'2',sub:1,fill:c.col.c4},{t:'·'},{t:'v',fill:c.col.c2},{t:'2',sub:1,fill:c.col.c2},{t:'′'}],'start');
+    this.pvB=txt(this.gAp,700,258,'',c.col.c3,26,'start',700);
+    this.chipEq=c.el(P,'g',{opacity:0});
+    c.el(this.chipEq,'rect',{x:700,y:270,width:184,height:32,rx:16,fill:'none',stroke:c.col.good,'stroke-width':2.5});
+    txt(this.chipEq,792,292,'p avant = p après',c.col.good,16,'middle',700);
+    c.el(P,'line',{x1:700,y1:318,x2:940,y2:318,stroke:ln,'stroke-width':1.5});
+    rich(P,700,346,18,c.col.c4,[{t:'m'},{t:'1',sub:1},{t:' = 2,0\u00A0kg'}],'start');
+    this.m2l=rich(P,700,370,18,c.col.c4,[{t:'m'},{t:'2',sub:1},{t:' = '},{t:''}],'start');
+    this.m2v=this.m2l.spans[3];
+
+    // ---------- curseurs (visibles tout du long, actifs à la dernière étape) ----------
+    const S=c.layer('sliders');
+    rich(S,700,406,20,c.col.c1,[{t:'v'},{t:'1',sub:1}],'start',700);
+    c.el(S,'line',{x1:TA,y1:400,x2:TB,y2:400,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fV=c.el(S,'line',{x1:TA,y1:400,x2:TA,y2:400,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.hV=c.el(S,'circle',{cx:TA,cy:400,r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.sv=txt(S,944,407,'',c.col.c1,18,'end',700);
+    txt(S,TA,426,'0,5',mut,16,'start'); txt(S,TB,426,'5,0',mut,16,'end');
+    rich(S,700,458,20,c.col.c4,[{t:'m'},{t:'2',sub:1}],'start',700);
+    c.el(S,'line',{x1:TA,y1:452,x2:TB,y2:452,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fM=c.el(S,'line',{x1:TA,y1:452,x2:TA,y2:452,stroke:c.col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    this.hM=c.el(S,'circle',{cx:TA,cy:452,r:12,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.sm=txt(S,944,459,'',c.col.c4,18,'end',700);
+    txt(S,TA,486,'0,5',mut,16,'start'); txt(S,TB,486,'5,0',mut,16,'end');
+
+    c.drag(this.hV,p=>{ c.stop('v1'); c.state.v1=0.5+Math.round(c.clamp((p.x-TA)/(TB-TA),0,1)*45)/45*4.5; });
+    c.drag(this.hM,p=>{ c.stop('m2'); c.state.m2=0.5+Math.round(c.clamp((p.x-TA)/(TB-TA),0,1)*45)/45*4.5; });
+
+    this.fa=c.formula.querySelector('#vm-fa');
+    this.fb=c.formula.querySelector('#vm-fb');
+    this.fc=c.formula.querySelector('#vm-fc');
+  },
+  render(c,s,t){
+    const m1=M1, m2=Math.max(s.m2,0.01), v1=Math.max(s.v1,0);
+    const den=m1+m2;                                   // den ≥ 2,5 : jamais de division par zéro
+    const v1p=(m1-m2)/den*v1, v2p=2*m1/den*v1;          // choc élastique, m₂ immobile au départ
+    const pA=m1*v1, p1p=m1*v1p, p2p=m2*v2p, pB=p1p+p2p; // pB = pA : conservation
+    const r2=r(m2), cy1=RAIL_Y-R1, cy2=RAIL_Y-r2, x2=s.x2;
+    const x1=s.x1+c.clamp(v1p,-3,0)*20*s.ap;            // si v₁′ < 0, m₁ repart en arrière
+    // boules et étiquettes de masse
+    c.set(this.b1,{cx:x1,cy:cy1});
+    c.set(this.b2,{cx:x2,cy:cy2,r:r2});
+    c.set(this.b1l.e,{x:x1,y:cy1+7});
+    c.set(this.b2l.e,{x:x2,y:cy2+7});
+    // pastille avant / après
+    c.set(this.labAv,{opacity:c.clamp(1-2*s.ap,0,1)});
+    c.set(this.labAp,{opacity:c.clamp(2*s.ap-1,0,1)});
+    // flèche v₁ (avant) : part du bord de la boule, s'arrête avant m₂
+    const gap=(x2-r2)-(x1+R1)-8;
+    const tip1=c.clamp(x1+R1+Math.min(v1*VS,Math.max(0,gap)),52,620);
+    this.aV1.set({x:x1+R1,y:cy1},{x:tip1,y:cy1},s.av);
+    c.set(this.lV1.e,{x:x1,y:cy1-R1-16,opacity:s.av});
+    this.lV1.spans[3].textContent=VM.fmt(v1,1)+'\u00A0m/s';
+    // flèches après le choc (v₁′ négative → flèche vers la gauche)
+    const d1=v1p>=0?1:-1;
+    const tip1p=c.clamp(x1+d1*R1+v1p*VS,52,620);
+    this.aV1p.set({x:x1+d1*R1,y:cy1},{x:tip1p,y:cy1},s.ap);
+    c.set(this.lV1p.e,{x:x1,y:cy1-R1-34,opacity:s.ap});
+    this.lV1p.spans[3].textContent=VM.fmt(v1p,1)+'\u00A0m/s';
+    const tip2p=c.clamp(x2+r2+v2p*VS,52,620);
+    this.aV2p.set({x:x2+r2,y:cy2},{x:tip2p,y:cy2},s.ap);
+    c.set(this.lV2p.e,{x:x2,y:cy2-r2-16,opacity:s.ap});
+    this.lV2p.spans[3].textContent=VM.fmt(v2p,1)+'\u00A0m/s';
+    // note rebond arrière
+    c.set(this.reb,{opacity:(s.ap>0.5&&v1p<-0.05)?1:0});
+    // flèches p sous le rail (vectorielle : le sens suit le signe de la vitesse)
+    const p1=c.lerp(pA,p1p,s.ap);
+    const tipP1=c.clamp(x1+p1*PS,52,620);
+    this.aP1.set({x:x1,y:444},{x:tipP1,y:444},s.pav);
+    const tipP2=c.clamp(x2+p2p*PS,52,620);
+    this.aP2.set({x:x2,y:444},{x:tipP2,y:444},s.ap);
+    const wP=5+3*s.eq;
+    this.aP1.g.children[0].setAttribute('stroke-width',wP);
+    this.aP2.g.children[0].setAttribute('stroke-width',wP);
+    // étiquettes p : p₁ au-dessus du trait, p₂′ au-dessous (jamais de chevauchement)
+    this.lP1.spans[2].textContent=s.ap>0.5?'′':'';
+    c.set(this.lP1.e,{x:c.clamp((x1+tipP1)/2,120,520),y:430,opacity:s.pav});
+    this.lP1.spans[4].textContent=VM.fmt(p1,1)+'\u00A0kg·m/s';
+    c.set(this.lP2.e,{x:c.clamp((x2+tipP2)/2,120,520),y:470,opacity:s.ap});
+    this.lP2.spans[3].textContent=VM.fmt(p2p,1)+'\u00A0kg·m/s';
+    // étoile du choc
+    c.set(this.star,{opacity:s.hit*(0.55+0.45*Math.sin(t*7)),transform:'translate('+(x2-r2)+' '+(RAIL_Y-R1-6)+')'});
+    // panneau : valeurs en direct
+    c.set(this.gAv,{opacity:s.pav}); c.set(this.gAp,{opacity:s.pap});
+    this.pvA.textContent=VM.fmt(pA,1)+'\u00A0kg·m/s';
+    this.pvB.textContent=VM.fmt(pB,1)+'\u00A0kg·m/s';
+    c.set(this.chipEq,{opacity:s.eq});
+    this.m2v.textContent=VM.fmt(m2,1)+'\u00A0kg';
+    // curseurs
+    const hxV=TA+(c.clamp(v1,0.5,5)-0.5)/4.5*(TB-TA), hxM=TA+(c.clamp(m2,0.5,5)-0.5)/4.5*(TB-TA);
+    c.set(this.fV,{x2:hxV}); c.set(this.hV,{cx:hxV});
+    c.set(this.fM,{x2:hxM}); c.set(this.hM,{cx:hxM});
+    this.sv.textContent=VM.fmt(v1,1)+'\u00A0m/s';
+    this.sm.textContent=VM.fmt(m2,1)+'\u00A0kg';
+    this.hV.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.hM.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // formule : valeurs en direct
+    if(this.fa){ this.fa.textContent=VM.fmt(pA,1); this.fb.textContent=VM.fmt(p1p,1); this.fc.textContent=VM.fmt(p2p,1); }
+  },
+});
+</script></body></html>

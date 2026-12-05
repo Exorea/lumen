@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Réactif limitant</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Réactif limitant : 2 H₂ + O₂ → 2 H₂O, en molécules-billes.
+   26 atomes (16 H en c4, 10 O en c1), jamais créés ni perdus : ils passent des réactifs
+   aux molécules d'eau (c2), ou restent en excès (c3, jaune). Niveau 2nde : on compare
+   n₀(H₂)/2 et n₀(O₂), pas les nombres de molécules (pas de x_max affiché).
+   Dernière étape : curseurs n₀(H₂) ∈ {2, 4, 6, 8} et n₀(O₂) ∈ [1 ; 5].
+   Toutes les positions sont des fonctions pures de l'état s et du temps t. */
+const R=12, BOND=2*R;                                    // rayon d'un atome, longueur de liaison (billes au contact)
+const HL=[], OL=[], MC=[], AS=[], HC=[], PR=[];          // positions : H₂ à gauche, O₂ à gauche, molécules au centre, atomes, eau, produits
+for(let i=0;i<8;i++) HL.push({x:82+(i%4)*60,  y:150+((i/4)|0)*80});    // zone réactifs, bloc H₂, réparti sur toute la hauteur
+for(let j=0;j<5;j++) OL.push({x:95+(j%3)*90,  y:338+((j/3)|0)*80});    // zone réactifs, bloc O₂
+for(let m=0;m<15;m++) MC.push({x:420+(m%3)*80, y:120+((m/3)|0)*75});  // zone de réaction, molécules réparties
+for(let a=0;a<26;a++) AS.push({x:385+(a%6)*44, y:125+((a/6)|0)*78});   // atomes dissociés, répartis dans toute la zone
+for(let p=0;p<8;p++){ HC.push({x:400+(p%4)*60, y:280+((p/4)|0)*120}); PR.push({x:710+(p%4)*70, y:122+((p/4)|0)*64}); }
+const H2O_OFF=[{x:-18.9,y:-14.8},{x:18.9,y:-14.8},{x:0,y:0}];   // H gauche, H droite, O (angle H–O–H ≈ 104°, liaisons = 2R)
+const hx=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const mix=(a,b,t)=>{ if(t<=0)return a; if(t>=1)return b; const A=hx(a),B=hx(b);
+  return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'; };
+
+VM.run({
+  title:'Réactif limitant', level:'2nde',
+  base:{n0lab:0, move:0, diss:0, rea:0, cons:0, stop:0, formula:0, handles:0, nH2:4, nO2:3},
+  hint:'✋ glisse les deux curseurs',
+  formula:'<span><span style="color:var(--c4)">2 H<sub>2</sub></span><span class="eq"> + </span><span style="color:var(--c1)">O<sub>2</sub></span><span class="eq"> → </span><span style="color:var(--c2)">2 H<sub>2</sub>O</span></span><span><span id="fx"></span></span>',
+  steps:[
+    {caption:'Mélange de 4 H₂ et 3 O₂.', state:{n0lab:1}, dur:4200},
+    {caption:'Les molécules entrent en contact.', state:{move:1}, tween:2400, dur:4400},
+    {caption:'Dissociation en atomes au contact.', state:{diss:1}, tween:2400, dur:4800},
+    {caption:'Réarrangement : 2 H₂ + O₂ → 2 H₂O.', state:{rea:1, formula:1}, tween:2800, dur:5600},
+    {caption:'Consommation au fil du temps.', state:{cons:1}, tween:4200, dur:6000},
+    {caption:'H₂ est limitant, la réaction s’arrête.', state:{stop:1}, tween:1600, dur:5400},
+    {caption:'À toi : change les quantités initiales.', state:{nH2:6, nO2:2, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const txt=(p,x,y,s,f,k)=>{ const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':16,...(k||{})}); e.textContent=s; return e; };
+
+    /* ---------- zones : réactifs (gauche), réaction (centre), produits (droite) ---------- */
+    const L=c.layer('zones');
+    c.el(L,'rect',{x:40,y:50,width:300,height:450,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    txt(L,190,78,'réactifs',col.muted,{'text-anchor':'middle'});
+    txt(L,54,112,'H₂',col.c4,{'font-size':19,'font-weight':700});
+    txt(L,54,300,'O₂',col.c1,{'font-size':19,'font-weight':700});
+    this.legend=c.el(L,'g',{opacity:0});
+    c.el(this.legend,'circle',{cx:62,cy:464,r:6,fill:col.c3});
+    txt(this.legend,76,470,'jaune = réactif en excès',col.c3);
+    c.el(L,'rect',{x:360,y:50,width:280,height:450,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    txt(L,500,78,'zone de réaction',col.muted,{'text-anchor':'middle'});
+    c.el(L,'rect',{x:660,y:50,width:300,height:160,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    txt(L,810,76,'produits (H₂O)',col.muted,{'text-anchor':'middle'});
+    txt(L,54,526,'schéma, pas à l’échelle',col.muted);
+
+    /* ---------- panneau bilan (x 660–960, y 225–500) ---------- */
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:660,y:225,width:300,height:275,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    txt(P,810,251,'bilan en molécules',col.muted,{'text-anchor':'middle'});
+    this.r1=txt(P,676,283,'',col.c4,{'font-size':17});
+    this.r2=txt(P,676,309,'',col.c1,{'font-size':17});
+    this.r3=c.el(P,'text',{x:676,y:335,'font-size':17});
+    this.r3a=c.el(this.r3,'tspan',{fill:col.c4});
+    this.r3s=c.el(this.r3,'tspan',{fill:col.ink});
+    this.r3b=c.el(this.r3,'tspan',{fill:col.c1});
+    this.r4=txt(P,676,361,'',col.ink,{'font-size':17});
+    this.r5=txt(P,676,387,'',col.c2,{'font-size':17});
+    this.r6=txt(P,676,413,'',col.c3,{'font-size':17});
+    c.el(P,'line',{x1:676,y1:426,x2:946,y2:426,stroke:col.line,'stroke-width':1.5});
+
+    /* ---------- liaisons (sous les atomes) ---------- */
+    const B=c.layer('bonds');
+    const mk=(stroke)=>c.el(B,'line',{stroke:stroke,'stroke-width':4,'stroke-linecap':'round'});
+    this.rb=[];  for(let i=0;i<8;i++) this.rb.push(mk(col.muted));
+    this.rbO=[]; for(let j=0;j<5;j++) this.rbO.push(mk(col.muted));
+    this.pb=[];  for(let p=0;p<8;p++) this.pb.push([mk(col.c2),mk(col.c2)]);
+
+    /* ---------- atomes : 16 H + 10 O, jamais créés ni perdus ---------- */
+    const A=c.layer('atoms');
+    this.atoms=[]; this.alabs=[];
+    for(let a=0;a<26;a++){
+      const isH=a<16;
+      this.atoms.push(c.el(A,'circle',{r:R,fill:isH?col.c4:col.c1,stroke:col.bg,'stroke-width':2}));
+      const t=c.el(A,'text',{fill:col.bg,'font-size':16,'font-weight':700,'text-anchor':'middle',dy:'0.35em'});
+      t.textContent=isH?'H':'O';
+      this.alabs.push(t);
+    }
+
+    /* ---------- curseurs (étape interactive) ---------- */
+    const S=c.layer('sliders');
+    const slider=(y,lab,lc,stops)=>{
+      txt(S,676,y+5,lab,lc,{'font-size':16});
+      c.el(S,'line',{x1:768,y1:y,x2:918,y2:y,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+      const fill=c.el(S,'line',{x1:768,y1:y,x2:768,y2:y,stroke:lc,'stroke-width':6,'stroke-linecap':'round'});
+      stops.forEach(x=>c.el(S,'line',{x1:x,y1:y-5,x2:x,y2:y+5,stroke:col.muted,'stroke-width':2}));
+      const h=c.el(S,'circle',{cx:768,cy:y,r:10,fill:lc,stroke:col.bg,'stroke-width':3});
+      const hf=c.el(S,'circle',{cx:768,cy:y,r:20,fill:'#000','fill-opacity':0});
+      const v=txt(S,946,y+5,'',lc,{'text-anchor':'end','font-size':17,'font-weight':700});
+      return {fill:fill,h:h,hf:hf,v:v};
+    };
+    this.sliders=S;
+    this.sH=slider(448,'n₀(H₂)',col.c4,[768,818,868,918]);
+    this.sO=slider(474,'n₀(O₂)',col.c1,[768,805.5,843,880.5,918]);
+    c.set(S,{opacity:0});
+    const onH=p=>{ c.stop('nH2'); c.state.nH2=2+2*Math.round(c.clamp((p.x-768)/150,0,1)*3); };
+    const onO=p=>{ c.stop('nO2'); c.state.nO2=1+Math.round(c.clamp((p.x-768)/150,0,1)*4); };
+    c.drag(this.sH.h,onH); c.drag(this.sH.hf,onH); c.drag(this.sO.h,onO); c.drag(this.sO.hf,onO);
+
+    this.fx=c.formula.querySelector('#fx');
+  },
+  render(c,s,t){
+    const col=c.col, nH=s.nH2, nO=s.nO2;
+    const x=Math.min(nH/2,nO);                        // avancement maximal (interne : non affiché en 2nde)
+    const eM=c.ease(s.move), eD=c.ease(s.diss), eR=c.ease(s.rea), eS=c.ease(s.stop), eC=c.ease(s.cons);
+    const pos=[];
+    for(let a=0;a<26;a++){
+      const isH=a<16, idx=isH?(a>>1):((a-16)>>1), ball=isH?(a&1):((a-16)&1);
+      const vis=c.clamp(((isH?nH:nO)-idx)*2,0,1);
+      const left=isH?HL[idx]:OL[idx], cen=MC[isH?idx:8+idx];
+      const reacting=isH?(idx<2*x):(idx<x);           // H₂ #i réagit si i < 2·x ; O₂ #j si j < x
+      let p={x:c.lerp(left.x,cen.x,eM), y:c.lerp(left.y,cen.y,eM)};
+      let q={x:p.x+(ball?BOND/2:-BOND/2), y:p.y};
+      if(reacting){
+        q=c.lerp(q,AS[a]||q,eD);                    // dissociation : les atomes s’écartent dans toute la zone
+        const pIdx=isH?(2*(a>>2)+((a&3)>>1)):(2*((a-16)>>1)+((a-16)&1));
+        const hb=isH?((a&3)&1):2, off=H2O_OFF[hb], hc=HC[pIdx];
+        let r=c.lerp(q,{x:hc.x+off.x,y:hc.y+off.y},eR);                 // réarrangement en H₂O au centre
+        const u=c.clamp((eC*x-(pIdx>>1))*1.15,0,1), rp=PR[pIdx];
+        r=c.lerp(r,{x:rp.x+off.x,y:rp.y+off.y},c.ease(u));             // les produits partent à droite, lot par lot
+        q=r;
+      } else {
+        const back={x:left.x+(ball?BOND/2:-BOND/2), y:left.y};
+        q=c.lerp(q,back,eS);                        // l’excès reste une molécule intacte et retourne à gauche
+      }
+      const amp=reacting?3*eD*(1-eR):2.5*eM*(1-eS);    // petit mouvement, fonction pure de t
+      q.x+=amp*Math.sin(t*2.2+a*1.7); q.y+=amp*0.8*Math.cos(t*1.9+a*2.3);
+      const src=isH?col.c4:col.c1;
+      const f=reacting?mix(src,col.c2,eR):mix(src,col.c3,eS);           // eau en turquoise, excès en jaune
+      c.set(this.atoms[a],{cx:q.x.toFixed(1),cy:q.y.toFixed(1),fill:f,opacity:vis.toFixed(2)});
+      c.set(this.alabs[a],{x:q.x.toFixed(1),y:q.y.toFixed(1),opacity:vis.toFixed(2)});
+      pos[a]=q;
+    }
+    /* liaisons réactifs : cassées pour les réactifs consommés, jamais pour l’excès */
+    for(let i=0;i<8;i++){ const o=c.clamp((nH-i)*2,0,1)*((i<2*x)?(1-eD):1);
+      c.line(this.rb[i],pos[2*i],pos[2*i+1]); c.set(this.rb[i],{opacity:o.toFixed(2)}); }
+    for(let j=0;j<5;j++){ const o=c.clamp((nO-j)*2,0,1)*((j<x)?(1-eD):1);
+      c.line(this.rbO[j],pos[16+2*j],pos[17+2*j]); c.set(this.rbO[j],{opacity:o.toFixed(2)}); }
+    /* liaisons produits : les deux liaisons O–H de chaque molécule d’eau */
+    for(let p=0;p<8;p++){ const k=p>>1, q2=p&1, oa=16+2*k+q2, h0=4*k+2*q2;
+      const o=c.clamp((2*x-p)*2,0,1)*c.clamp(eR*2,0,1);
+      c.line(this.pb[p][0],pos[oa],pos[h0]); c.line(this.pb[p][1],pos[oa],pos[h0+1]);
+      this.pb[p].forEach(b=>c.set(b,{opacity:o.toFixed(2)})); }
+
+    /* ---------- bilan ---------- */
+    this.r1.textContent='n₀(H₂) = '+VM.fmt(nH,0); c.set(this.r1,{opacity:s.n0lab});
+    this.r2.textContent='n₀(O₂) = '+VM.fmt(nO,0); c.set(this.r2,{opacity:s.n0lab});
+    const d=nH/2-nO;                                   // on compare n₀(H₂)/2 et n₀(O₂), pas les nombres de molécules
+    this.r3a.textContent='n₀(H₂)/2 = '+VM.fmt(nH/2,0);
+    this.r3s.textContent=d<0?' < ':d>0?' > ':' = ';
+    this.r3b.textContent='n₀(O₂) = '+VM.fmt(nO,0);
+    c.set(this.r3,{opacity:s.n0lab});
+    let lt,lc;
+    if(Math.abs(d)<0.5){ lt='aucun'; lc=col.muted; } else if(d<0){ lt='H₂'; lc=col.c4; } else { lt='O₂'; lc=col.c1; }
+    this.r4.textContent='limitant : '+lt; c.set(this.r4,{fill:lc,opacity:s.stop});
+    const pD=Math.round(2*x*s.cons);                  // n(H₂O) formé, cohérent avec les restes
+    this.r5.textContent='n(H₂O) = '+VM.fmt(pD,0); c.set(this.r5,{opacity:c.clamp(s.cons*1.5,0,1)});
+    this.r6.textContent='restes : H₂ = '+VM.fmt(nH-pD,0)+' · O₂ = '+VM.fmt(nO-Math.round(pD/2),0);
+    c.set(this.r6,{opacity:c.clamp(s.cons*1.5,0,1)});
+    c.set(this.legend,{opacity:s.stop});
+
+    /* ---------- curseurs ---------- */
+    const nHc=c.clamp(s.nH2,2,8), nOc=c.clamp(s.nO2,1,5);
+    const shx=768+(nHc-2)/6*150, sox=768+(nOc-1)/4*150;
+    c.set(this.sH.fill,{x2:shx}); c.set(this.sH.h,{cx:shx}); c.set(this.sH.hf,{cx:shx});
+    c.set(this.sO.fill,{x2:sox}); c.set(this.sO.h,{cx:sox}); c.set(this.sO.hf,{cx:sox});
+    this.sH.v.textContent=VM.fmt(nHc,0);
+    this.sO.v.textContent=VM.fmt(nOc,0);
+    c.set(this.sliders,{opacity:s.handles});
+    const pe=s.handles>0.5?'auto':'none';
+    [this.sH.h,this.sH.hf,this.sO.h,this.sO.hf].forEach(h=>h.style.pointerEvents=pe);
+
+    /* ---------- formule : limitant en direct ---------- */
+    const fx=lt==='aucun'?'aucun limitant':lt+' limitant';
+    if(fx!==this._fx){ this._fx=fx; this.fx.textContent=fx; }
+    this.fx.style.color=lc; this.fx.style.opacity=c.clamp(s.stop*1.5,0,1);
+  },
+});
+</script></body></html>

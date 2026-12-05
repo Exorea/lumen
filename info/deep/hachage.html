@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le hachage · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le hachage</b></nav><span class="lt-acts"><a href="../pages/hachage.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>Le hachage</h1>
+<p class="lede">Le même texte donne toujours la même empreinte, et une seule lettre changée fait tout changer : voilà le hachage. Cette page creuse ce mécanisme, que l'animation illustre avec un entonnoir : comment un texte, même très long, devient une empreinte courte, et pourquoi on ne peut pas remonter en arrière.</p>
+
+<h2>L'idée</h2>
+<p>Le hachage est un calcul bien défini, appliqué à un texte de n'importe quelle longueur : un mot, une page, un film entier. Ce calcul produit une <b>empreinte</b> : une rangée de chiffres, toujours de la même taille. La fonction de hachage, souvent notée <i>h</i>, doit respecter trois règles.</p>
+<div class="formula">
+texte → <i>h</i> → empreinte<br>
+même texte → même empreinte, à chaque fois<br>
+empreinte de taille fixe (8 chiffres ici pour l'exemple ; 64 chiffres hexadécimaux pour SHA-256)<br>
+sens unique : aucun calcul ne remonte de l'empreinte vers le texte
+</div>
+<p>La dernière règle est la plus surprenante : le hachage n'est pas une compression. On ne peut pas « décompresser » une empreinte pour retrouver le texte, car l'empreinte ne contient rien du texte. Elle sert plutôt de <b>carte d'identité</b> : courte, toujours la même, et qu'un autre texte n'obtient presque jamais par hasard.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Deux textes presque identiques, lumen et lumea, passent dans le même entonnoir de hachage et ressortent avec des empreintes complètement différentes">
+  <rect x="75" y="25" width="110" height="58" rx="6" fill="#ff7a59"/>
+  <line x1="90" y1="42" x2="170" y2="42" stroke="#3a4566" stroke-width="3" stroke-linecap="round"/>
+  <text x="135" y="68" text-anchor="middle" font-size="19" fill="#3a4566">lumen</text>
+  <rect x="455" y="25" width="110" height="58" rx="6" fill="#ff7a59"/>
+  <line x1="470" y1="42" x2="550" y2="42" stroke="#3a4566" stroke-width="3" stroke-linecap="round"/>
+  <text x="522" y="68" text-anchor="middle" font-size="19"><tspan fill="#3a4566">lume</tspan><tspan fill="#7cc4ff">a</tspan></text>
+  <line x1="150" y1="90" x2="245" y2="112" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="-8,-4.5 8,0 -8,4.5" transform="translate(252,113) rotate(13)" fill="#3a4566"/>
+  <line x1="500" y1="90" x2="405" y2="112" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="-8,-4.5 8,0 -8,4.5" transform="translate(400,112) rotate(167)" fill="#3a4566"/>
+  <polygon points="200,120 460,120 340,196 320,196" fill="#4fd1c5"/>
+  <rect x="320" y="196" width="20" height="26" fill="#4fd1c5"/>
+  <line x1="330" y1="228" x2="330" y2="244" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="-7,-4 7,0 -7,4" transform="translate(330,248) rotate(90)" fill="#3a4566"/>
+  <text x="330" y="272" text-anchor="middle"><tspan font-size="14" fill="#8a95b3">lumen → </tspan><tspan font-size="20" fill="#ffd166">48213907</tspan></text>
+  <text x="330" y="295" text-anchor="middle"><tspan font-size="14" fill="#8a95b3">lum</tspan><tspan font-size="14" fill="#8a95b3">e</tspan><tspan font-size="14" fill="#7cc4ff">a</tspan><tspan font-size="14" fill="#8a95b3"> → </tspan><tspan font-size="20" fill="#ffd166">71940283</tspan></text>
+</svg>
+<figcaption>Deux textes presque identiques passent dans le même entonnoir et ressortent avec des empreintes totalement différentes (empreinte simplifiée pour l'exemple : une vraie empreinte SHA-256 compte 64 chiffres hexadécimaux).</figcaption>
+</figure>
+<ol>
+  <li>Le texte est d'abord converti en nombres : chaque caractère devient un ou plusieurs octets (voir la page « Texte : d'ASCII à Unicode »). L'ordinateur ne hache jamais des lettres, seulement des nombres.</li>
+  <li>La fonction traite ces nombres bloc par bloc. À chaque bloc, elle modifie une mémoire interne de taille fixe, avec des calculs (additions, décalages, mélanges) qui dépendent à la fois du bloc et de la valeur déjà présente dans cette mémoire.</li>
+  <li>Quand tous les blocs sont passés dans l'entonnoir, la valeur finale de cette mémoire est convertie en chiffres : c'est l'empreinte. Sa taille ne dépend pas de la longueur du texte.</li>
+  <li>Si on recommence avec le même texte, les mêmes calculs redonnent exactement le même résultat : l'empreinte est identique. On peut donc comparer deux textes en comparant seulement leurs empreintes.</li>
+  <li>Si on change un seul caractère, un octet change dès le début du mélange, et tous les calculs suivants s'en trouvent bousculés. Toute l'empreinte se métamorphose : c'est l'effet d'avalanche.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> On hache « lumen » : l'empreinte 48213907 sort de l'entonnoir. On recommence avec le même texte : on retrouve exactement 48213907. Puis on remplace la dernière lettre et on hache « lumea » : l'empreinte devient 71940283, entièrement différente alors que les deux textes ne diffèrent que d'un caractère. Les deux empreintes ont la même taille, 8 chiffres, et un texte mille fois plus long donnerait une empreinte de la même taille (chiffres de démonstration, empreinte simplifiée pour l'exemple).</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'empreinte est une version compressée du texte. » Faux.</b> Une compression peut être décompressée parce qu'elle garde l'information du texte. Une empreinte, non : elle ne contient rien du texte d'origine, et aucun calcul ne permet de remonter de 48213907 vers « lumen ». C'est même recherché : une empreinte peut circuler sans rien révéler du texte.</div>
+<div class="note"><b>Des collisions existent forcément.</b> Il y a une infinité de textes possibles mais un nombre fini d'empreintes : 10<sup>8</sup> seulement avec 8 chiffres. Donc des textes différents ont forcément la même empreinte : c'est une <b>collision</b>, le même raisonnement que le principe des tiroirs en mathématiques. Avec SHA-256, qui produit 64 chiffres hexadécimaux, il y a 16<sup>64</sup> ≈ 1,2 × 10<sup>77</sup> empreintes possibles, et personne ne sait fabriquer deux textes de même empreinte pour cette fonction. Mais MD5, une fonction plus ancienne à empreinte plus courte, a des collisions fabriquées dès 2004 : on ne l'utilise plus pour la sécurité.</div>
+<div class="note pitfall"><b>« Changer une lettre change un chiffre de l'empreinte. » Non.</b> Tout change, pas un seul chiffre. Dans l'animation, « lumen » donne 48213907 et « lumea » donne 71940283 : aucun chiffre ne coïncide. Chaque chiffre de l'empreinte dépend de tout le texte, à cause des mélanges répétés à l'intérieur de la fonction.</div>
+<div class="note"><b>À quoi ça sert.</b> À vérifier qu'un fichier téléchargé n'a pas été altéré : on recalcule son empreinte et on la compare à celle que l'auteur a publiée. Les sites sérieux ne stockent pas non plus les mots de passe, mais leurs empreintes : si les données fuient, les voleurs obtiennent des empreintes sans les mots de passe.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dès les années 1950, l'idée de répartir des données dans des cases numérotées par un calcul sert à organiser des tables en mémoire. Le hachage devient ensuite un outil de sécurité. En 1991, Ronald Rivest conçoit MD5, qui produit une empreinte de 128 bits, soit 32 chiffres hexadécimaux. La famille SHA prend le relais : SHA-1 est publiée en 1995, puis SHA-256 est publiée en 2001 par le NIST, l'organisme américain de normalisation. Après la découverte des collisions sur MD5 en 2004, SHA-256 est devenue l'une des fonctions les plus utilisées aujourd'hui.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="octet.html">L'octet</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="hasard.html">Le hasard</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/hachage.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

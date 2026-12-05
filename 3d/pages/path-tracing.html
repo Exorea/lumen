@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Path tracing and noise</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Path tracing and noise (Level 7).
+   Left: 2D cross-section of a Cornell-style box room (x right, y up): left wall red, right wall
+   green, white floor/ceiling/back, a light patch on the ceiling (|x| <= 0.5 at y = 2). A camera
+   ray from the eye hits the floor, then bounces in a cosine-weighted random direction (max 3
+   bounces): paths that reach the light are highlighted yellow, missed paths fade out grey.
+   Right: a 48 x 32 image of the same room rendered by real Monte-Carlo path tracing in 3D (box of
+   planes, x in [-1,1], y in [0,2], z in [-1,1], front face open; diffuse walls only; area light on
+   the ceiling emitting L_e). One path per pixel per sample round, accumulated round after round:
+   pixel = (1/N) * sum_i L(path_i). A fixed-seed RNG (mulberry32) makes frames reproducible; the
+   number of samples per pixel is the state 'spp' (1 -> 64 -> 256). Noise falls as 1/sqrt(N).
+   Last step: drag the slider (1, 4, 16, 64, 256 samples per pixel), or press reset for a new
+   random realization of the same estimator. */
+const V=VM.v3;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+/* ---------- fixed-seed RNG (mulberry32) ---------- */
+function mulberry(seed){ let a=seed>>>0; return function(){ a|=0; a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+/* ================= 3D room + Monte-Carlo path tracer (right panel) ================= */
+const COLS=48, ROWS=32, NP=COLS*ROWS, MAXS=256, MAXD=3, LE=6, LHALF=0.5, SEED0=1234;
+const WHITE={x:.85,y:.85,z:.85}, REDA={x:.9,y:.28,z:.28}, GREENA={x:.3,y:.85,z:.4};
+const WALLS=[ // box planes; front face (z=+1) is open (camera side)
+  {n:{x:0,y:1,z:0},  p:{x:0,y:0,z:0},   alb:WHITE, light:false},  // floor
+  {n:{x:0,y:-1,z:0}, p:{x:0,y:2,z:0},   alb:WHITE, light:true},   // ceiling (light patch)
+  {n:{x:1,y:0,z:0},  p:{x:-1,y:0,z:0},  alb:REDA,  light:false},  // left wall (red)
+  {n:{x:-1,y:0,z:0}, p:{x:1,y:0,z:0},   alb:GREENA,light:false},  // right wall (green)
+  {n:{x:0,y:0,z:1},  p:{x:0,y:0,z:-1},  alb:WHITE, light:false},  // back wall
+];
+function intersect(o,d){
+  let best=null;
+  for(const w of WALLS){
+    const dn=V.dot(w.n,d); if(Math.abs(dn)<1e-9) continue;
+    const t=V.dot(w.n,V.sub(w.p,o))/dn;
+    if(t>1e-6 && (!best||t<best.t)) best={t:t,w:w};
+  }
+  if(!best) return null;
+  const p=V.add(o,V.mul(d,best.t));
+  return {p:p, n:best.w.n, alb:best.w.alb, light: best.w.light && Math.abs(p.x)<=LHALF && Math.abs(p.z)<=LHALF};
+}
+const CP={x:0,y:.85,z:2}, CT={x:0,y:1.1,z:-1};          // pinhole camera
+const CF=V.norm(V.sub(CT,CP)), CR=V.norm(V.cross(CF,{x:0,y:1,z:0})), CU=V.cross(CR,CF);
+const TANV=.5, TANH=TANV*COLS/ROWS;
+/* One full path: camera ray + up to MAXD cosine-weighted bounces.
+   Diffuse BRDF albedo/pi divided by the cosine-weighted pdf cos/pi leaves throughput *= albedo.
+   Returns the radiance carried back to the pixel (LE if the path ends on the light, else 0). */
+function tracePath(rng,i,j){
+  let u=((i+.5)/COLS-.5)*2*TANH + (rng()-.5)*2*TANH/COLS;   // jitter inside the pixel
+  let v=(.5-(j+.5)/ROWS)*2*TANV + (rng()-.5)*2*TANV/ROWS;
+  let d=V.norm(V.add(CF,V.add(V.mul(CR,u),V.mul(CU,v))));
+  let o={x:CP.x,y:CP.y,z:CP.z}, th={x:1,y:1,z:1}, rad={x:0,y:0,z:0};
+  for(let b=0;b<=MAXD;b++){
+    const h=intersect(o,d);
+    if(!h) break;                                          // escaped through the open front
+    if(h.light){ rad=V.add(rad,V.mul(th,LE)); break; }     // path reached the light
+    th={x:th.x*h.alb.x, y:th.y*h.alb.y, z:th.z*h.alb.z};
+    if(b===MAXD) break;                                    // out of bounces: contributes black
+    const r1=rng(), r2=rng(), phi=2*Math.PI*r1, s=Math.sqrt(r2), c=Math.sqrt(Math.max(0,1-r2));
+    const a=Math.abs(h.n.y)>.9 ? {x:1,y:0,z:0} : V.norm(V.cross(h.n,{x:0,y:1,z:0}));
+    const t2=V.cross(h.n,a);
+    d=V.add(V.add(V.mul(a,s*Math.cos(phi)),V.mul(t2,s*Math.sin(phi))),V.mul(h.n,c));
+    o=V.add(h.p,V.mul(h.n,1e-4));
+  }
+  return rad;
+}
+/* Accumulation buffer: CUM[n*NP*3 + m*3 + ch] = sum of the first n samples of pixel m, channel ch. */
+let seed=SEED0, rng=mulberry(seed), samplesDone=0, demoHit=-1, demoMiss=-1;
+const CUM=new Float32Array((MAXS+1)*NP*3);
+function doRound(n){
+  const base=n*NP*3, next=(n+1)*NP*3;
+  for(let m=0;m<NP;m++){
+    const r=tracePath(rng,m%COLS,(m/COLS)|0);
+    CUM[next+m*3]=CUM[base+m*3]+r.x; CUM[next+m*3+1]=CUM[base+m*3+1]+r.y; CUM[next+m*3+2]=CUM[base+m*3+2]+r.z;
+  }
+}
+function reseed(newSeed){ seed=newSeed>>>0; rng=mulberry(seed); samplesDone=0; CUM.fill(0); demoHit=-1; demoMiss=-1; }
+/* Pick two demo pixels from the first sample round: one whose path reaches the light (bright),
+   one floor pixel whose path missed (black). Deterministic. */
+function findDemos(){
+  if(samplesDone<1) return;
+  let best=1e9;
+  for(let m=0;m<NP;m++){
+    const l=(CUM[NP*3+m*3]+CUM[NP*3+m*3+1]+CUM[NP*3+m*3+2])/3;
+    if(l>LE*.8){ const d=Math.abs(m%COLS-24)+2*Math.abs(((m/COLS)|0)-2); if(d<best){best=d;demoHit=m;} }
+  }
+  best=1e9;
+  for(let m=0;m<NP;m++){
+    const j=(m/COLS)|0; if(j<18) continue;
+    const l=(CUM[NP*3+m*3]+CUM[NP*3+m*3+1]+CUM[NP*3+m*3+2])/3;
+    if(l===0){ const d=Math.abs(m%COLS-24)+2*Math.abs(j-28); if(d<best){best=d;demoMiss=m;} }
+  }
+}
+
+/* ================= 2D cross-section room + demo paths (left panel) ================= */
+const LX=x=>70+(x+1)*230, LY=y=>480-y*200;                 // room units -> SVG px
+const W2=[{p:{x:-1,y:0},n:{x:1,y:0}},{p:{x:1,y:0},n:{x:-1,y:0}},
+         {p:{x:0,y:0},n:{x:0,y:1}},{p:{x:0,y:2},n:{x:0,y:-1},light:true}];
+function inter2(o,d){
+  let best=null;
+  for(const w of W2){
+    const dn=w.n.x*d.x+w.n.y*d.y; if(Math.abs(dn)<1e-9) continue;
+    const t=((w.p.x-o.x)*w.n.x+(w.p.y-o.y)*w.n.y)/dn;
+    if(t>1e-6 && (!best||t<best.t)) best={t:t,w:w};
+  }
+  if(!best) return null;
+  const p={x:o.x+d.x*best.t, y:o.y+d.y*best.t};
+  return {p:p, n:best.w.n, light: !!best.w.light && Math.abs(p.x)<=LHALF};
+}
+/* 2D path: ray + up to maxB bounces; cosine-weighted in 2D: sin(phi) = 2u-1 around the normal. */
+function trace2(o,d,rng,maxB){
+  const pts=[{x:o.x,y:o.y}]; let dir={x:d.x,y:d.y}, p={x:o.x,y:o.y}, hit=false;
+  for(let b=0;b<=maxB;b++){
+    const h=inter2(p,dir); if(!h) break;
+    pts.push(h.p); if(h.light){ hit=true; break; }
+    if(b===maxB) break;
+    const u=rng(), s=2*u-1, c=Math.sqrt(Math.max(0,1-s*s)), t={x:-h.n.y,y:h.n.x};
+    dir={x:h.n.x*c+t.x*s, y:h.n.y*c+t.y*s}; p=h.p;
+  }
+  return {pts:pts, hit:hit};
+}
+const E2={x:0,y:1};                                        // eye in the cross-section
+const dirTo=t=>{ const l=Math.hypot(t.x-E2.x,t.y-E2.y)||1; return {x:(t.x-E2.x)/l, y:(t.y-E2.y)/l}; };
+/* Search fixed seeds for the two scripted paths: A reaches the light after 2 bounces,
+   B misses within 3 bounces and ends on a side wall. */
+function findPathA(){
+  for(let s=1;s<4000;s++){
+    const p=trace2(E2,dirTo({x:.35,y:0}),mulberry(s),3);
+    if(p.hit && p.pts.length===4 && Math.abs(p.pts[1].y)<1e-6 && p.pts[1].x>0) return p;
+  }
+  return trace2(E2,dirTo({x:.35,y:0}),mulberry(7),3);
+}
+function findPathB(){
+  for(let s=1;s<6000;s++){
+    const p=trace2(E2,dirTo({x:-.45,y:0}),mulberry(s),3);
+    if(!p.hit && p.pts.length>=3 && p.pts[p.pts.length-1].y<1.99) return p;
+  }
+  return trace2(E2,dirTo({x:-.45,y:0}),mulberry(2),3);
+}
+const PATH_A=findPathA(), PATH_B=findPathB();
+const PATH_X=[ {seed:31,aim:{x:-.2,y:.2}}, {seed:77,aim:{x:.3,y:.2}}, {seed:123,aim:{x:-.7,y:.2}} ]
+  .map(sp=>trace2(E2,dirTo(sp.aim),mulberry(sp.seed),3));
+const toScreen=p=>({x:LX(p.x), y:LY(p.y)});
+
+/* ================= layout constants ================= */
+const GX=604, GY=64, CW=7.2, CH=9.4;                      // right render grid
+const SPP=[1,4,16,64,256], SL0=630, SL1=900, SLY=492;      // samples slider
+const GT=new Float32Array(1024);                           // gamma LUT for cell colours
+for(let i=0;i<1024;i++) GT[i]=Math.round(255*Math.pow(i/1023,1/2.2));
+const gk=v=>GT[!isFinite(v)?1023 : v<=0?0 : v>=1?1023 : Math.round(v*1023)];
+
+let E={};
+const lastFill=new Array(NP).fill('none');
+
+VM.run({
+  title:'Path tracing and noise',
+  level:'Level 7',
+  hint:'✋ drag the samples slider',
+  formula:`<span style="color:var(--c4)">pixel</span><span class="eq">≈</span>${VM.frac('<span style="color:var(--c3)">Σ<sub>i</sub> L(path<sub>i</sub>)</span>','<span style="color:var(--accent)">N</span>')}
+    <span class="eq">,</span><span style="color:var(--muted)">error</span><span class="eq">∝</span>${VM.frac('1','<span style="color:var(--accent)">√N</span>')}
+    <span class="mono" style="font-size:.55em;color:var(--muted);margin-left:16px">N = <span id="fn">1</span> · 1/√N = <span id="fnoise" style="color:var(--good)">1.00</span> · max 3 bounces</span>`,
+  base:{room:0,eye:0,ray:0,bounce:0,lobe:0,hit:0,extra:0,miss:0,img:0,prog:0,spp:1,bleed:0,formula:0,handles:0},
+  steps:[
+    {caption:'A box room with one light.',          state:{room:1,eye:1}},
+    {caption:'A camera ray hits the floor.',        state:{ray:1}, tween:1800, dur:5200},
+    {caption:'A cosine-weighted random bounce.',    state:{bounce:1,lobe:1}, tween:2600, dur:5600},
+    {caption:'A path that reaches the light.',      state:{hit:1,extra:1,img:1}, tween:2000, dur:5600},
+    {caption:'A missed path contributes black.',    state:{miss:1}, tween:3200, dur:5600},
+    {caption:'One path per pixel: very noisy.',     state:{prog:1,formula:1}, tween:7000, dur:8200},
+    {caption:'Noise fades like 1/√N.',              state:{spp:64,bleed:1}, tween:9000, dur:10500},
+    {caption:'Drag the slider to change N.',        state:{handles:1}, hold:true},
+  ],
+  reset(){ reseed(SEED0); },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lroom=layer('room'), Lpath=layer('paths'), Lfx=layer('fx'),
+          Lgrid=layer('grid'), Lpan=layer('panel'), Lhd=layer('handles');
+    /* ---- left: the room cross-section ---- */
+    E.roomG=el(Lroom,'g',{opacity:0});
+    el(E.roomG,'rect',{x:70,y:80,width:460,height:400,fill:col.panel,'fill-opacity':.45});
+    el(E.roomG,'rect',{x:70,y:80,width:460,height:400,fill:'none',stroke:col.ink,'stroke-width':9,'stroke-opacity':.75});
+    el(E.roomG,'line',{x1:70,y1:80,x2:70,y2:480,stroke:col.c1,'stroke-width':9});       // red wall
+    el(E.roomG,'line',{x1:530,y1:80,x2:530,y2:480,stroke:col.good,'stroke-width':9});   // green wall
+    el(E.roomG,'rect',{x:178,y:68,width:244,height:24,rx:5,fill:col.c3,opacity:.14});    // light glow
+    el(E.roomG,'rect',{x:LX(-LHALF),y:75.5,width:2*LHALF*230,height:9,fill:col.c3});     // light patch
+    const lt=el(E.roomG,'text',{x:300,y:58,'text-anchor':'middle',fill:col.c3,'font-size':16,'font-style':'italic'}); lt.textContent='light';
+    const cs=el(E.roomG,'text',{x:70,y:514,fill:col.muted,'font-size':15}); cs.textContent='2D cross-section';
+    E.eyeG=el(Lroom,'g',{opacity:0});
+    el(E.eyeG,'circle',{cx:LX(0),cy:LY(1),r:6,fill:col.ink});
+    const el1=el(E.eyeG,'text',{x:LX(0)-16,y:LY(1)-10,'text-anchor':'end',fill:col.ink,'font-size':16}); el1.textContent='eye';
+    /* ---- left: paths (one line per segment, progressive) ---- */
+    const mkSeg=(parent,stroke,w)=>el(parent,'line',{stroke:stroke,'stroke-width':w,'stroke-linecap':'round',opacity:0});
+    const scr=p=>toScreen(p);
+    E.p0seg=PATH_A.pts.slice(1).map((_,i)=>mkSeg(Lpath,col.c3,3.5));
+    E.p0glow=PATH_A.pts.slice(1).map((_,i)=>mkSeg(Lpath,col.c3,10));
+    E.pbseg=[]; for(let i=0;i<4;i++) E.pbseg.push(mkSeg(Lpath,col.muted,2));
+    E.xseg=PATH_X.map(()=>[0,1,2,3].map(()=>mkSeg(Lpath,col.muted,1.6)));
+    /* fx: bounce dot, normal + lobe at the floor hit, tip, hit star, end markers */
+    const b0=scr(PATH_A.pts[1]);
+    E.bdot=el(Lfx,'circle',{cx:b0.x,cy:b0.y,r:5,fill:col.bg,stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.lobeG=el(Lfx,'g',{opacity:0});
+    el(E.lobeG,'path',{d:`M${b0.x-34} ${b0.y} A34 34 0 0 1 ${b0.x+34} ${b0.y} Z`,fill:col.c4,'fill-opacity':.13,stroke:col.c4,'stroke-opacity':.55,'stroke-width':1.5,'stroke-dasharray':'5 4'});
+    el(E.lobeG,'line',{x1:b0.x,y1:b0.y,x2:b0.x,y2:b0.y-30,stroke:col.c4,'stroke-width':3,'stroke-linecap':'round'});
+    el(E.lobeG,'polygon',{points:`${b0.x},${b0.y-38} ${b0.x-6},${b0.y-26} ${b0.x+6},${b0.y-26}`,fill:col.c4});
+    const nl=el(E.lobeG,'text',{x:b0.x+12,y:b0.y-30,fill:col.c4,'font-size':17,'font-style':'italic','font-weight':700}); nl.textContent='n';
+    E.tip=el(Lfx,'circle',{r:4.5,fill:col.acc,opacity:0});
+    const aEnd=scr(PATH_A.pts[PATH_A.pts.length-1]);
+    E.star=el(Lfx,'circle',{cx:aEnd.x,cy:aEnd.y,r:6,fill:col.c3,opacity:0});
+    E.ring=el(Lfx,'circle',{cx:aEnd.x,cy:aEnd.y,r:11,fill:'none',stroke:col.c3,'stroke-width':2,opacity:0});
+    E.xdot=PATH_X.map(P=>{ const q=scr(P.pts[P.pts.length-1]);
+      return el(Lfx,'circle',{cx:q.x,cy:q.y,r:4,fill:col.c3,opacity:0}); });
+    const bEnd=scr(PATH_B.pts[PATH_B.pts.length-1]);
+    E.xmark=el(Lfx,'g',{opacity:0});
+    el(E.xmark,'line',{x1:bEnd.x-6,y1:bEnd.y-6,x2:bEnd.x+6,y2:bEnd.y+6,stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round'});
+    el(E.xmark,'line',{x1:bEnd.x-6,y1:bEnd.y+6,x2:bEnd.x+6,y2:bEnd.y-6,stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round'});
+    /* ---- right: render grid ---- */
+    E.gTitle=el(Lgrid,'text',{x:GX+24*CW,y:46,'text-anchor':'middle',fill:col.muted,'font-size':16,opacity:0});
+    E.gTitle.textContent='path-traced render · 48 × 32 pixels';
+    E.gFrame=el(Lgrid,'rect',{x:GX-8,y:GY-8,width:COLS*CW+16,height:ROWS*CH+16,rx:6,fill:'none',stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.gG=el(Lgrid,'g',{opacity:0});
+    E.cell=[];
+    for(let m=0;m<NP;m++){ const i=m%COLS, j=(m/COLS)|0;
+      E.cell.push(el(E.gG,'rect',{x:GX+i*CW+.5,y:GY+j*CH+.5,width:CW-1,height:CH-1,rx:1,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.3}));
+    }
+    E.curR=el(Lgrid,'rect',{width:CW-1,height:CH-1,rx:1,fill:col.acc,'fill-opacity':.14,stroke:col.acc,'stroke-width':2,opacity:0});
+    E.demR=el(Lgrid,'rect',{width:CW-1,height:CH-1,rx:1,fill:'none',stroke:col.c3,'stroke-width':2,opacity:0});
+    E.misR=el(Lgrid,'rect',{width:CW-1,height:CH-1,rx:1,fill:'none',stroke:col.muted,'stroke-width':2,'stroke-dasharray':'3 2',opacity:0});
+    E.bleedG=el(Lgrid,'g',{opacity:0});
+    el(E.bleedG,'ellipse',{cx:650,cy:326,rx:44,ry:26,fill:'none',stroke:col.c1,'stroke-width':2.5,'stroke-dasharray':'7 5'});
+    const bl=el(E.bleedG,'text',{x:650,y:344,'text-anchor':'middle',fill:col.c1,'font-size':15,'font-weight':600}); bl.textContent='colour bleeding';
+    /* ---- right: panel with N, noise, slider, reset ---- */
+    E.panG=el(Lpan,'g',{opacity:0});
+    el(E.panG,'rect',{x:600,y:384,width:356,height:142,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const t1=el(E.panG,'text',{x:616,y:408,fill:col.muted,'font-size':16}); t1.textContent='samples per pixel';
+    E.nVal=el(E.panG,'text',{x:944,y:409,'text-anchor':'end',fill:col.acc,'font-size':19,'class':'mono'});
+    const t2=el(E.panG,'text',{x:616,y:432,fill:col.muted,'font-size':16}); t2.textContent='noise ∝ 1/√N';
+    E.nzVal=el(E.panG,'text',{x:944,y:433,'text-anchor':'end',fill:col.good,'font-size':16,'class':'mono'});
+    el(E.panG,'rect',{x:616,y:442,width:328,height:8,rx:4,fill:col.bg,stroke:col.line,'stroke-width':1});
+    E.nBar=el(E.panG,'rect',{x:616,y:442,width:0,height:8,rx:4,fill:col.acc});
+    E.stat=el(E.panG,'text',{x:616,y:466,fill:col.muted,'font-size':15});
+    E.slG=el(Lpan,'g',{opacity:0});
+    el(E.slG,'line',{x1:SL0,y1:SLY,x2:SL1,y2:SLY,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.notch=[]; E.slab=[];
+    for(let k=0;k<5;k++){ const x=SL0+(SL1-SL0)*k/4;
+      E.notch.push(el(E.slG,'line',{x1:x,y1:SLY-5,x2:x,y2:SLY+5,stroke:col.muted,'stroke-width':2}));
+      const t=el(E.slG,'text',{x:x,y:514,'text-anchor':'middle',fill:col.muted,'font-size':15}); t.textContent=SPP[k]; E.slab.push(t);
+    }
+    E.hand=el(Lhd,'circle',{r:10,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
+    E.halo=el(Lhd,'circle',{r:17,fill:col.acc,opacity:0});
+    c.drag(E.halo,p=>{
+      const k=clamp(Math.round((p.x-SL0)/((SL1-SL0)/4)),0,4);
+      c.state.spp=SPP[k]; c.stop('spp');
+    });
+    E.rstG=el(Lhd,'g',{opacity:0});
+    el(E.rstG,'circle',{cx:940,cy:SLY,r:15,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const rt=el(E.rstG,'text',{x:940,y:SLY+6,'text-anchor':'middle',fill:col.ink,'font-size':17}); rt.textContent='↺';
+    E.rstG.addEventListener('pointerdown',e=>{ e.preventDefault(); reseed(seed+0x9E3779B9); c.state.spp=1; c.stop('spp'); });
+    /* cached screen-space paths */
+    E.PA=PATH_A.pts.map(scr); E.PB=PATH_B.pts.map(scr); E.PX=PATH_X.map(P=>P.pts.map(scr));
+    E.f=['fn','fnoise'].map(id=>document.getElementById(id));
+  },
+  render(c,s,t){
+    const {set,col}=c;
+    /* ---- lazy, deterministic Monte-Carlo accumulation (bounded work per frame) ---- */
+    const target=clamp(Math.round(s.spp),1,MAXS);
+    let budget=10;
+    while(samplesDone<target && budget-->0){ doRound(samplesDone); samplesDone++; }
+    if(samplesDone>=1 && demoHit<0) findDemos();
+    const N=target, Nr=Math.max(1,Math.min(N,samplesDone));
+    /* ---- left: room ---- */
+    set(E.roomG,{opacity:s.room});
+    set(E.eyeG,{opacity:s.eye});
+    /* ---- left: scripted paths ---- */
+    const setSeg=(ln,a,b,f,op)=>{ if(f<=.001||op<=.001){ set(ln,{opacity:0}); return; }
+      const g=Math.min(1,f);
+      set(ln,{x1:a.x,y1:a.y,x2:a.x+(b.x-a.x)*g,y2:a.y+(b.y-a.y)*g,opacity:op}); };
+    const PA=E.PA, nA=PA.length-1;
+    for(let i=0;i<nA;i++){
+      const f = i===0 ? s.ray : (i===1 ? s.bounce : s.hit);
+      const op = i===1 ? .8 : 1;
+      setSeg(E.p0seg[i], PA[i], PA[i+1], f, op);
+      setSeg(E.p0glow[i], PA[i], PA[i+1], f, .16);
+    }
+    set(E.bdot,{opacity:Math.min(1,s.ray+s.bounce+s.hit)});
+    set(E.lobeG,{opacity:s.lobe});
+    /* miss path, drawn progressively over its whole length */
+    const PB=E.PB, nB=PB.length-1;
+    { const L=[], tot=PB.reduce((a,p,i)=>{ if(i<nB){ const l=Math.hypot(PB[i+1].x-p.x,PB[i+1].y-p.y); L.push(l); return a+l; } return a; },0);
+      let rem=s.miss*tot;
+      for(let i=0;i<nB;i++){ const f=clamp(rem/(L[i]||1e-9),0,1); rem-=L[i];
+        setSeg(E.pbseg[i], PB[i], PB[i+1], f, (1-.22*i)*s.miss); }
+    }
+    /* extra random paths, fading in */
+    E.PX.forEach((pts,k)=>{ const n=pts.length-1;
+      for(let i=0;i<n;i++) setSeg(E.xseg[k][i], pts[i], pts[i+1], 1, (1-.22*i)*s.extra);
+      set(E.xdot[k],{opacity: PATH_X[k].hit ? s.extra : 0});
+    });
+    /* hit star on the light + miss cross at the end of path B */
+    set(E.star,{opacity:s.hit}); set(E.ring,{opacity:s.hit, r:11+2*Math.sin(t*3)});
+    set(E.xmark,{opacity:s.miss});
+    /* moving tip while a path is being drawn */
+    let tip=null;
+    if(s.ray>.001&&s.ray<.999) tip={x:PA[0].x+(PA[1].x-PA[0].x)*s.ray, y:PA[0].y+(PA[1].y-PA[0].y)*s.ray};
+    else if(s.bounce>.001&&s.bounce<.999&&s.ray>.999) tip={x:PA[1].x+(PA[2].x-PA[1].x)*s.bounce, y:PA[1].y+(PA[2].y-PA[1].y)*s.bounce};
+    else if(s.hit>.001&&s.hit<.999) tip={x:PA[2].x+(PA[3].x-PA[2].x)*s.hit, y:PA[2].y+(PA[3].y-PA[2].y)*s.hit};
+    else if(s.miss>.001&&s.miss<.999){
+      const L=[], tot=PB.reduce((a,p,i)=>{ if(i<nB){ const l=Math.hypot(PB[i+1].x-p.x,PB[i+1].y-p.y); L.push(l); return a+l; } return a; },0);
+      let rem=s.miss*tot;
+      for(let i=0;i<nB;i++){ const f=clamp(rem/(L[i]||1e-9),0,1); rem-=L[i];
+        if(f<1){ tip={x:PB[i].x+(PB[i+1].x-PB[i].x)*f, y:PB[i].y+(PB[i+1].y-PB[i].y)*f}; break; } }
+    }
+    if(tip) set(E.tip,{cx:tip.x,cy:tip.y,opacity:1}); else set(E.tip,{opacity:0});
+    /* ---- right: grid chrome ---- */
+    set(E.gTitle,{opacity:s.img}); set(E.gFrame,{opacity:s.img}); set(E.gG,{opacity:s.img});
+    set(E.panG,{opacity:s.img});
+    if(s.img>.01){
+      const count=clamp(Math.floor(s.prog*NP),0,NP), base=Nr*NP*3;
+      for(let m=0;m<NP;m++){
+        let on = s.prog>.999 || m<count;
+        if(m===demoHit && s.hit>.01) on=true;
+        if(m===demoMiss && s.miss>.01) on=true;
+        let f='none';
+        if(on && Nr>=1){
+          const o=base+m*3;
+          f='rgb('+gk(CUM[o]/Nr)+','+gk(CUM[o+1]/Nr)+','+gk(CUM[o+2]/Nr)+')';
+        }
+        if(f!==lastFill[m]){ set(E.cell[m],{fill:f}); lastFill[m]=f; }
+      }
+      /* current-pixel cursor while the scan runs */
+      if(s.prog>.001&&s.prog<.999){ const m=clamp(count,0,NP-1);
+        set(E.curR,{x:GX+(m%COLS)*CW+.5, y:GY+((m/COLS)|0)*CH+.5, opacity:.9});
+      } else set(E.curR,{opacity:0});
+      if(s.hit>.01&&demoHit>=0&&s.prog<.99){ const m=demoHit;
+        set(E.demR,{x:GX+(m%COLS)*CW+.5, y:GY+((m/COLS)|0)*CH+.5, opacity:s.hit});
+      } else set(E.demR,{opacity:0});
+      if(s.miss>.01&&demoMiss>=0&&s.prog<.99){ const m=demoMiss;
+        set(E.misR,{x:GX+(m%COLS)*CW+.5, y:GY+((m/COLS)|0)*CH+.5, opacity:s.miss});
+      } else set(E.misR,{opacity:0});
+      /* panel values */
+      E.nVal.textContent='N = '+N;
+      E.nzVal.textContent=(1/Math.sqrt(N)).toFixed(2);
+      set(E.nBar,{width:328*Math.log2(N)/8});
+      if(s.hit>.5&&s.prog<.5&&demoHit>=0){
+        E.stat.textContent='pixel ('+(demoHit%COLS)+', '+((demoHit/COLS)|0)+') reaches the light';
+        set(E.stat,{fill:col.c3});
+      } else if(s.miss>.5&&s.prog<.5&&demoMiss>=0){
+        E.stat.textContent='pixel ('+(demoMiss%COLS)+', '+((demoMiss/COLS)|0)+') misses → contributes black';
+        set(E.stat,{fill:col.muted});
+      } else { E.stat.textContent=s.prog>=.5?'every pixel averages N paths':''; set(E.stat,{fill:col.muted}); }
+    }
+    /* ---- colour-bleeding callout ---- */
+    set(E.bleedG,{opacity:s.bleed});
+    /* ---- slider + reset (last step) ---- */
+    set(E.slG,{opacity:s.handles});
+    const lx=SL0+(SL1-SL0)*Math.log2(Math.max(1,s.spp))/8;
+    const hx=clamp(lx,SL0,SL1);
+    set(E.hand,{cx:hx,cy:SLY,opacity:s.handles});
+    set(E.halo,{cx:hx,cy:SLY,opacity:s.handles,'fill-opacity':(s.handles*(.15+.07*Math.sin(t*3))).toFixed(3)});
+    const kAct=clamp(Math.round((hx-SL0)/((SL1-SL0)/4)),0,4);
+    E.slab.forEach((t,k)=>{ set(t,{fill: k===kAct&&s.handles>.5?col.acc:col.muted, 'font-weight':k===kAct&&s.handles>.5?700:400}); });
+    set(E.rstG,{opacity:s.handles});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.rstG.style.pointerEvents=s.handles>.5?'auto':'none';
+    /* ---- live formula values ---- */
+    if(E.f[0]){ E.f[0].textContent=N; E.f[1].textContent=(1/Math.sqrt(N)).toFixed(2); }
+  }
+});
+</script>
+</body>
+</html>

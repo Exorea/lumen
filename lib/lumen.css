@@ -1,0 +1,22 @@
+/* Lumen — en-tête commun à TOUTES les pages (accueil, galeries, animations, « Pour aller plus loin »).
+   Source unique : lib/lumen.css à la racine. Structure :
+   <header class="lumen-top"><div class="lt-in">
+     <nav class="lt-path"><a href="…/index.html">Lumen</a><i>·</i><a href="…/index.html">Série</a><i>·</i><b>Titre</b></nav>
+     <span class="lt-acts">[liens, bouton langue] <span class="lvl">niveau</span></span>
+   </div></header>
+   Les pages d'animation reçoivent cet en-tête via <série>/lib/vm.js ; les autres le portent en dur (voir lib/entetes.py). */
+html header.lumen-top{position:sticky;top:0;z-index:20;box-sizing:border-box;width:100%;max-width:none;margin:0;padding:0;display:block;flex:none;
+  background:rgba(13,18,32,.92);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid #3a4566;
+  font:600 13px/1.2 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#8a95b3}
+html header.lumen-top .lt-in{box-sizing:border-box;max-width:1100px;margin:0 auto;padding:11px 22px;min-height:47px;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+html header.lumen-top .lt-path{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin:0}
+html header.lumen-top .lt-path i{font-style:normal;opacity:.55}
+html header.lumen-top a{color:#8a95b3;text-decoration:none}
+html header.lumen-top a:hover{color:#e8ecf6}
+html header.lumen-top .lt-path b{color:#e8ecf6;font-weight:600;font-size:15px;letter-spacing:.02em;text-transform:none}
+html header.lumen-top .lt-acts{margin-left:auto;display:flex;align-items:center;gap:14px}
+html header.lumen-top .lt-acts:empty{display:none}
+html header.lumen-top .lvl{margin:0;border:1px solid #3a4566;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:#8a95b3}
+html header.lumen-top button{background:none;border:1px solid #3a4566;border-radius:999px;color:#8a95b3;padding:4px 10px;font:inherit;font-size:12px;letter-spacing:0;text-transform:none;cursor:pointer}
+html header.lumen-top button:hover{color:#e8ecf6;border-color:#9b8cff}
+.thumb header.lumen-top{display:none!important}

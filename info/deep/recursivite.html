@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La récursivité · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav><a href="../../index.html">Lumen</a> <i>·</i> <a href="../index.html">Informatique</a> <i>·</i> <b>La récursivité</b></nav><span class="lt-acts"><a href="../pages/recursivite.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>La récursivité</h1>
+<p class="lede">Une fonction peut-elle s'appeler elle-même ? Oui, et c'est l'un des outils les plus utiles de l'informatique. Cette page creuse ce que montre l'animation : la descente des appels, le cas de base qui arrête tout, la remontée des résultats.</p>
+
+<h2>L'idée</h2>
+<p>Une <b>fonction</b> est un petit programme nommé : on lui donne des données, elle calcule, puis renvoie un résultat. Faire un <b>appel</b>, c'est lui demander ce calcul. Une fonction <b>récursive</b> contient, dans sa définition, un appel à elle-même, avec une donnée plus petite. Deux ingrédients sont alors obligatoires.</p>
+<div class="formula">factorielle(n) = n × factorielle(n − 1) &nbsp;si n &gt; 1<br>
+factorielle(1) = 1 &nbsp;← cas de base</div>
+<p>La <b>factorielle</b> d'un entier n &gt; 0, notée n!, est le produit des entiers de 1 à n : 4! = 1 × 2 × 3 × 4. La définition dit autre chose : pour calculer 4!, il suffit de connaître 3!, puis de multiplier par 4. On repousse le problème vers un cas plus petit, jusqu'à factorielle(1), dont la réponse est connue : 1.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Quatre appels factorielle(4), factorielle(3), factorielle(2) et factorielle(1) imbriqués comme des poupées russes ; le cas de base renvoie 1, puis les valeurs 2, 6 et 24 remontent. À droite, la pile d'appels se remplit puis se vide.">
+  <rect x="50" y="30" width="300" height="250" rx="10" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="62" y="50" font-size="14" fill="#ff7a59">factorielle(4)</text>
+  <rect x="74" y="72" width="252" height="192" rx="10" fill="none" stroke="#ff7a59" stroke-width="2" opacity="0.8"/>
+  <text x="86" y="92" font-size="14" fill="#ff7a59" opacity="0.8">factorielle(3)</text>
+  <rect x="98" y="114" width="204" height="134" rx="10" fill="none" stroke="#ff7a59" stroke-width="2" opacity="0.6"/>
+  <text x="110" y="134" font-size="14" fill="#ff7a59" opacity="0.6">factorielle(2)</text>
+  <rect x="122" y="156" width="156" height="76" rx="10" fill="none" stroke="#4fd1c5" stroke-width="2.5"/>
+  <text x="134" y="176" font-size="14" fill="#4fd1c5">factorielle(1)</text>
+  <text x="134" y="196" font-size="14" fill="#4fd1c5">renvoie 1</text>
+  <text x="296" y="242" text-anchor="end" font-size="14" fill="#ffd166">→ 2</text>
+  <text x="320" y="258" text-anchor="end" font-size="14" fill="#ffd166">→ 6</text>
+  <text x="344" y="274" text-anchor="end" font-size="14" fill="#ffd166">→ 24</text>
+  <line x1="378" y1="60" x2="378" y2="240" stroke="#ff7a59" stroke-width="2.5"/>
+  <polygon points="378,250 372,238 384,238" fill="#ff7a59"/>
+  <text transform="rotate(-90 366 150)" x="366" y="150" text-anchor="middle" font-size="13" fill="#ff7a59">descente</text>
+  <line x1="404" y1="240" x2="404" y2="70" stroke="#ffd166" stroke-width="2.5"/>
+  <polygon points="404,60 398,72 410,72" fill="#ffd166"/>
+  <text transform="rotate(-90 416 165)" x="416" y="165" text-anchor="middle" font-size="13" fill="#ffd166">remontée</text>
+  <text x="530" y="40" text-anchor="middle" font-size="14" fill="#7cc4ff">la pile d'appels</text>
+  <text x="622" y="120" text-anchor="end" font-size="11" fill="#8a95b3">valeur renvoyée</text>
+  <rect x="450" y="130" width="160" height="24" rx="4" fill="#4fd1c5" opacity="0.3" stroke="#4fd1c5" stroke-width="1.5"/>
+  <text x="530" y="146" text-anchor="middle" font-size="13" fill="#4fd1c5">factorielle(1)</text>
+  <text x="622" y="146" text-anchor="end" font-size="13" fill="#ffd166">1</text>
+  <rect x="450" y="158" width="160" height="24" rx="4" fill="#7cc4ff" opacity="0.25" stroke="#7cc4ff" stroke-width="1.5"/>
+  <text x="530" y="174" text-anchor="middle" font-size="13" fill="#7cc4ff">factorielle(2)</text>
+  <text x="622" y="174" text-anchor="end" font-size="13" fill="#ffd166">2</text>
+  <rect x="450" y="186" width="160" height="24" rx="4" fill="#7cc4ff" opacity="0.25" stroke="#7cc4ff" stroke-width="1.5"/>
+  <text x="530" y="202" text-anchor="middle" font-size="13" fill="#7cc4ff">factorielle(3)</text>
+  <text x="622" y="202" text-anchor="end" font-size="13" fill="#ffd166">6</text>
+  <rect x="450" y="214" width="160" height="24" rx="4" fill="#7cc4ff" opacity="0.25" stroke="#7cc4ff" stroke-width="1.5"/>
+  <text x="530" y="230" text-anchor="middle" font-size="13" fill="#7cc4ff">factorielle(4)</text>
+  <text x="622" y="230" text-anchor="end" font-size="13" fill="#ffd166">24</text>
+  <text x="530" y="266" text-anchor="middle" font-size="12" fill="#8a95b3">en attente pendant la descente,</text>
+  <text x="530" y="282" text-anchor="middle" font-size="12" fill="#8a95b3">dépilé pendant la remontée</text>
+</svg>
+<figcaption>À gauche, les poupées russes : chaque appel s'ouvre sur le suivant jusqu'au cas de base (turquoise), puis les valeurs jaunes remontent. À droite, la pile d'appels : remplie à la descente, vidée à la remontée.</figcaption>
+</figure>
+<ol>
+  <li>On appelle <b>factorielle(4)</b>. n = 4 n'est pas le cas de base : la fonction prépare 4 × factorielle(3), puis attend, appel mis <b>en attente</b>, comme une poupée qui s'ouvre.</li>
+  <li><b>factorielle(3)</b> fait de même et appelle factorielle(2), qui appelle factorielle(1). Les appels en attente forment la <b>pile d'appels</b> : 4, 3, 2, 1, comme dans le panneau droit.</li>
+  <li><b>factorielle(1)</b> atteint le cas de base : elle renvoie 1 tout de suite, sans nouvel appel. C'est le fond de la poupée, la descente s'arrête.</li>
+  <li>La <b>remontée</b> commence : chaque appel récupère le résultat du suivant et finit sa multiplication. factorielle(2) calcule 2 × 1 = 2, factorielle(3) calcule 3 × 2 = 6, factorielle(4) calcule 4 × 6 = 24. La pile se vide.</li>
+  <li>L'appel initial reçoit 24 et le renvoie à son tour. Aucune multiplication n'a eu lieu à la descente : toutes se font en remontant.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> On appelle factorielle(4). Descente : 4 réclame 3, qui réclame 2, qui réclame 1 ; le cas de base répond 1. Remontée : factorielle(2) = 2 × 1 = 2, factorielle(3) = 3 × 2 = 6, factorielle(4) = 4 × 6 = 24. Vérification : 1 × 2 × 3 × 4 = 24. Avec n = 8 : 8! = 40 320.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Sans cas de base, ça tourne en rond. » Pire.</b> Supprime la ligne factorielle(1) = 1 : factorielle(1) appelle factorielle(0), qui appelle factorielle(−1), sans fin. La pile grossit jusqu'à épuiser la mémoire : le programme s'arrête sur une erreur de <b>débordement de pile</b>. Règle d'or : chaque appel doit se rapprocher du cas de base, ici n diminue de 1 à chaque appel.</div>
+<div class="note pitfall"><b>« Les multiplications se font à l'aller. » Non.</b> Pendant la descente, factorielle(4) n'a pas encore son facteur de droite : il attend le résultat de factorielle(3). Aucun produit n'est calculé avant que le cas de base ait répondu : la remontée ne commence jamais avant le cas de base.</div>
+<div class="note"><b>Et 0! ?</b> En mathématiques, on pose 0! = 1, la factorielle du produit vide. Avec un cas de base à 1, un appel factorielle(0) ne s'arrête jamais : 0 &gt; 1 est faux, mais 0 n'est pas non plus le cas de base. Pour gérer 0, il faut l'ajouter au cas de base : bien le choisir fait partie du travail.</div>
+<div class="note"><b>Boucle ou récursivité ?</b> La factorielle s'écrit aussi avec une boucle <i>pour</i>, qui ne remplit pas de pile. Mais quand les données sont imbriquées — dossiers dans dossiers, liste coupée en deux pour la trier comme dans l'animation Trier — la récursivité donne un code court et lisible, là où la boucle devient difficile.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dans les années 1930, bien avant les ordinateurs, les logiciens Kurt Gödel, Alonzo Church et Stephen Kleene ont étudié des fonctions définies à partir d'elles-mêmes, pour préciser ce que « calculable » veut dire ; le lambda-calcul de Church permet d'en écrire. En 1958, John McCarthy a créé le langage Lisp, qui a fait de la récursivité un outil de programmation à part entière, présent depuis dans la plupart des langages.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="trier.html">Trier</a></li>
+  <li><a href="dichotomie.html">La recherche dichotomique</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="graphes.html">Les graphes</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/recursivite.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

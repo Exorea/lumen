@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Perspective divide</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 3" data-level-fr="Niveau 3">
+<article class="deep">
+
+<h1 lang="en">The perspective divide</h1>
+<h1 lang="fr">La division perspective</h1>
+<p class="lede" lang="en">The one division that turns a 3D scene into a picture: a matrix copies depth into a fourth coordinate w, the hardware divides by w, and distant objects shrink.</p>
+<p class="lede" lang="fr">La seule division qui transforme une scène 3D en image : une matrice recopie la profondeur dans une coordonnée w, le matériel divise par w, et les objets lointains rétrécissent.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A renderer moves every vertex with 4 × 4 matrices. The last one, the <b>projection matrix</b>, also copies the depth <code>z</code> of the point into a fourth coordinate <code>w</code>, and scales x and y by the screen distance <code>d</code>: (x, y, z, 1) comes out as (d·x, d·y, z, w = z).</p>
+<p>Nothing is projected yet: in <b>homogeneous coordinates</b>, (λx, λy, λz, λw) is the same point as (x, y, z, w) for any λ ≠ 0. The projection is the next step, the <b>perspective divide</b> — divide all four coordinates by <code>w</code>. The point lands on the plane <code>w = 1</code> at x′ = d·x/z, y′ = d·y/z, the formula of the animation.</p>
+<p>Why it matters: matrix products are <b>linear</b> — straight lines stay straight — but dividing by w is not. This single non-linear step is what makes distant objects smaller and parallel lines meet at a vanishing point; every other stage of the 3D pipeline is just matrix multiplication.</p>
+</div>
+<div lang="fr">
+<p>Un moteur de rendu déplace chaque sommet par des matrices 4 × 4. La dernière, la <b>matrice de projection</b>, recopie en plus la profondeur <code>z</code> du point dans une quatrième coordonnée <code>w</code>, et multiplie x et y par la distance d’écran <code>d</code> : (x ; y ; z ; 1) sort en (d·x ; d·y ; z ; w = z).</p>
+<p>Rien n’est projeté pour l’instant : en <b>coordonnées homogènes</b>, (λx ; λy ; λz ; λw) représente le même point que (x ; y ; z ; w) pour tout λ ≠ 0. La projection est l’étape suivante, la <b>division perspective</b> — diviser les quatre coordonnées par <code>w</code>. Le point atterrit sur le plan <code>w = 1</code> en x′ = d·x/z, y′ = d·y/z, la formule de l’animation.</p>
+<p>Pourquoi ? Les produits matriciels sont <b>linéaires</b> — les droites restent droites — mais diviser par w ne l’est pas. Cette seule étape non linéaire fait rétrécir les objets lointains et rejoindre les parallèles en un point de fuite ; tout le reste du pipeline 3D n’est que multiplications matricielles.</p>
+</div>
+<div class="formula">
+<span class="c3">(x, y, z, 1)</span> — <span lang="en">matrix</span><span lang="fr">matrice</span> → (<span class="c4">d</span>·x, <span class="c4">d</span>·y, z, <span class="acc">w = z</span>) <span class="acc">÷ w →</span> (<span class="c2">x′</span>, <span class="c2">y′</span>, 1, 1)<br>
+<span class="c2">y′</span> = <span class="frac"><span><span class="c4">d</span> · <span class="c1">y</span></span><span class="acc">w = z</span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="side view of the pinhole camera and the homogeneous divide in the (y, w) plane">
+  <text lang="en" x="26" y="26" font-size="13" fill="#8a95b3">side view: eye, image plane, one post</text>
+  <text lang="fr" x="26" y="26" font-size="13" fill="#8a95b3">vue de côté : œil, plan image, un poteau</text>
+  <!-- left: scene, side view. eye (60,215), z axis to the right, plane at d = 1 -> x = 120, post h = 2 at z = 4 -> x = 300, hit y' = 0.5 -> y = 187.5 -->
+  <line x1="60" y1="215" x2="392" y2="215" stroke="#7f8aa8" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <polygon points="402,215 388,208 388,222" fill="#7f8aa8"/>
+  <text x="408" y="220" font-size="17" font-style="italic" fill="#7f8aa8">z</text>
+  <circle cx="60" cy="215" r="6.5" fill="#e8ecf6"/>
+  <text lang="en" x="46" y="240" font-size="15" text-anchor="end">eye</text>
+  <text lang="fr" x="46" y="240" font-size="15" text-anchor="end">œil</text>
+  <line x1="120" y1="58" x2="120" y2="248" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round"/>
+  <text lang="en" x="128" y="54" font-size="14" fill="#7cc4ff">image plane</text>
+  <text lang="fr" x="128" y="54" font-size="14" fill="#7cc4ff">plan image</text>
+  <path d="M60 236 H120 M60 230 V242 M120 230 V242" stroke="#7cc4ff" stroke-width="2" fill="none"/>
+  <text x="90" y="254" font-size="13" font-style="italic" text-anchor="middle" fill="#7cc4ff">d = 1</text>
+  <text x="215" y="233" font-size="14" font-style="italic" text-anchor="middle" fill="#9b8cff">w = z</text>
+  <polygon points="60,215 300,215 300,105" fill="#ff7a59" fill-opacity=".07"/>
+  <polygon points="60,215 120,215 120,187.5" fill="#4fd1c5" fill-opacity=".18"/>
+  <line x1="300" y1="215" x2="300" y2="105" stroke="#ff7a59" stroke-width="6" stroke-linecap="round"/>
+  <text x="310" y="102" font-size="15" font-style="italic" fill="#ff7a59">h = 2</text>
+  <text x="300" y="240" font-size="14" font-style="italic" text-anchor="middle" fill="#7f8aa8">z = 4</text>
+  <line x1="60" y1="215" x2="300" y2="105" stroke="#ff7a59" stroke-width="2.5" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <line x1="120" y1="215" x2="120" y2="187.5" stroke="#4fd1c5" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="187.5" r="5" fill="#4fd1c5" stroke="#0d1220" stroke-width="2"/>
+  <text x="130" y="193" font-size="15" fill="#4fd1c5">y′ = 0.5</text>
+  <!-- right: homogeneous (y, w) plane. O = (452,228), 42 px per unit. A = (2, 4) at (536, 60); divide lands on w = 1 (y = 186) at y' = 0.5 -> (473, 186) -->
+  <text lang="en" x="446" y="22" font-size="13" fill="#8a95b3">homogeneous (y, w)</text>
+  <text lang="fr" x="446" y="22" font-size="13" fill="#8a95b3">homogène (y, w)</text>
+  <line x1="452" y1="228" x2="612" y2="228" stroke="#7f8aa8" stroke-width="1.5"/>
+  <polygon points="622,228 608,221 608,235" fill="#7f8aa8"/>
+  <text x="610" y="248" font-size="16" font-style="italic" fill="#7f8aa8">y</text>
+  <line x1="452" y1="228" x2="452" y2="46" stroke="#7cc4ff" stroke-width="2"/>
+  <polygon points="452,36 445,50 459,50" fill="#7cc4ff"/>
+  <text x="462" y="44" font-size="16" font-style="italic" fill="#7cc4ff">w</text>
+  <circle cx="452" cy="228" r="4.5" fill="#e8ecf6"/>
+  <text x="442" y="236" font-size="15" text-anchor="end">O</text>
+  <line x1="452" y1="186" x2="612" y2="186" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="446" y1="186" x2="458" y2="186" stroke="#7cc4ff" stroke-width="2"/>
+  <text x="464" y="191" font-size="13" fill="#7cc4ff">1</text>
+  <text x="608" y="178" font-size="14" font-style="italic" text-anchor="end" fill="#7cc4ff">w = 1</text>
+  <line x1="452" y1="228" x2="546" y2="40" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="7 6"/>
+  <circle cx="536" cy="60" r="6" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <text x="548" y="66" font-size="14" fill="#ff7a59">(2, 4)</text>
+  <line x1="536" y1="60" x2="478" y2="181" stroke="#9b8cff" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="473,186 485.1,177.5 472.5,171.3" fill="#9b8cff"/>
+  <text x="512" y="118" font-size="16" font-weight="700" font-style="italic" fill="#9b8cff">÷ w</text>
+  <circle cx="473" cy="186" r="5.5" fill="#4fd1c5" stroke="#0d1220" stroke-width="2"/>
+  <text x="483" y="206" font-size="14" fill="#4fd1c5">y′ = 0.5</text>
+  <line x1="536" y1="222" x2="536" y2="234" stroke="#7f8aa8" stroke-width="1.5"/>
+  <text x="536" y="248" font-size="13" text-anchor="middle" fill="#7f8aa8">2</text>
+</svg>
+<figcaption lang="en">Left: the ray from the eye to the top of the post (h = 2, z = 4) crosses the image plane (d = 1) at y′ = d·h/z = 0.5. Right: before the divide the vertex is (y, w) = (2, 4); the ray from O meets the line w = 1 at y′ = 2/4 = 0.5 — dividing by w = 4.</figcaption>
+<figcaption lang="fr">À gauche : le rayon de l’œil au sommet du poteau (h = 2, z = 4) coupe le plan image (d = 1) en y′ = d·h/z = 0,5. À droite : avant la division le sommet est (y ; w) = (2 ; 4) ; le rayon de O coupe w = 1 en y′ = 2/4 = 0,5 — diviser par w = 4.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Write each vertex as (x, y, z, 1); model, view and projection matrices act as one product, and the projection outputs (d·x, d·y, z, <b>w = z</b>).</li>
+<li>The vertex is now a ray of equivalent coordinates: (λd·x, λd·y, λz, λw) all mean the same point.</li>
+<li><b>Divide by w</b> — the perspective divide: (d·x/w, d·y/w, z/w, 1). With w = z, this is exactly y′ = d·y/z.</li>
+<li>The rasterizer fills triangles with the divided coordinates and keeps z/w as the depth used by the z-buffer.</li>
+</ol>
+<p><b>Worked example.</b> Screen at d = 1. A post of height h = 2 stands at z = 4, its top at x = 3. Before the divide the GPU holds (3, 2, 4, w = 4); dividing by 4 gives (0.75, 0.5, 1, 1): the top lands at x′ = 0.75, y′ = 0.5 = d·h/z, the base at y′ = 0. At z = 8 the same post gives (3, 2, 8, 8) ÷ 8 = (0.375, 0.25, 1, 1): exactly half as big, because y′ is proportional to 1/z.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On écrit chaque sommet (x ; y ; z ; 1) ; modèle, vue et projection agissent en un seul produit, et la projection produit (d·x ; d·y ; z ; <b>w = z</b>).</li>
+<li>Le sommet est maintenant une droite de coordonnées équivalentes : (λd·x ; λd·y ; λz ; λw) représentent le même point.</li>
+<li><b>On divise par w</b> — la division perspective : (d·x/w ; d·y/w ; z/w ; 1). Avec w = z, c’est exactement y′ = d·y/z.</li>
+<li>Le rasteriseur remplit les triangles avec les coordonnées divisées et garde z/w comme profondeur pour le z-buffer.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Écran à d = 1. Un poteau de hauteur h = 2 se dresse à z = 4, son sommet à x = 3. Avant la division, le GPU contient (3 ; 2 ; 4 ; w = 4) ; diviser par 4 donne (0,75 ; 0,5 ; 1 ; 1) : le sommet atterrit en x′ = 0,75, y′ = 0,5 = d·h/z, la base en y′ = 0. À z = 8, le même poteau donne (3 ; 2 ; 8 ; 8) ÷ 8 = (0,375 ; 0,25 ; 1 ; 1) : exactement deux fois plus petit, car y′ est proportionnel à 1/z.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>w ≤ 0: the divide explodes.</b> In the eye’s plane z = 0, so w = 0: division by zero. Behind the eye w &lt; 0 and the image flips, as in a mirror. Renderers clip every triangle against a <b>near plane</b> (a small z &gt; 0) before the divide, so w ≤ 0 never reaches it.</p>
+<p class="note pitfall"><b>Interpolate after the divide, not before.</b> On screen, positions vary linearly from pixel to pixel — undivided coordinates do not, so pre-divide filling bends textures. GPUs interpolate 1/w and attribute/w (both linear on screen) and divide once per pixel: <span class="good">perspective-correct</span> interpolation.</p>
+<p class="note pitfall"><b>Compare points only at w = 1.</b> (2, 4) and (0.5, 1) are the same point only after ÷ w; and the depth z/w kept for the z-buffer is not linear on screen, which is why depth buffers store a remapped value.</p>
+<p class="note good"><b>Sanity check: the 1/z law.</b> An object of height h at depth z has image height d·h·(1/z): doubling the distance halves the image, never linear in z. If distant objects look too big, you probably divided by something other than the true depth.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>w ≤ 0 : la division explose.</b> Dans le plan de l’œil, z = 0 donc w = 0 : division par zéro. Derrière l’œil, w &lt; 0 et l’image se retourne, comme dans un miroir. Les moteurs découpent chaque triangle contre un <b>plan proche</b> (petit z &gt; 0) avant la division : w ≤ 0 ne l’atteint jamais.</p>
+<p class="note pitfall"><b>On interpole après la division, pas avant.</b> À l’écran, les positions varient linéairement de pixel en pixel, pas les coordonnées non divisées : remplir avant de diviser courbe les textures. Les GPU interpolent 1/w et attribut/w (linéaires à l’écran) et divisent une fois par pixel : interpolation <span class="good">« perspective-correct »</span>.</p>
+<p class="note pitfall"><b>On ne compare des points qu’à w = 1.</b> (2 ; 4) et (0,5 ; 1) ne sont le même point qu’après ÷ w ; et la profondeur z/w du z-buffer n’est pas linéaire à l’écran, d’où une valeur retouchée dans les tampons de profondeur.</p>
+<p class="note good"><b>Vérification : la loi en 1/z.</b> Un objet de hauteur h à la profondeur z a une image de hauteur d·h·(1/z) : doubler la distance divise l’image par deux, jamais linéaire en z. Si les objets lointains sont trop gros, on a divisé par autre chose que la vraie profondeur.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Homogeneous coordinates come from 19th-century projective geometry — Poncelet (1822), Möbius (1827) — long before computers. Ivan Sutherland’s Sketchpad (1963) drew 3D scenes with matrices, and Lawrence Roberts’s MIT thesis (1965) used four-component coordinates so that perspective became one matrix plus one division. In the 1980s, graphics hardware made the divide by w a fixed hardware step, and OpenGL 1.0 (1992) put the 4 × 4 projection matrix and the divide in its standard pipeline. Some late-1990s games, on the first PlayStation (1994) for instance, skipped the per-pixel divide for speed and textures visibly warped — exactly the error the divide prevents. Today every GPU performs it in hardware for every vertex.</p>
+</div>
+<div lang="fr">
+<p>Les coordonnées homogènes viennent de la géométrie projective du XIXᵉ siècle — Poncelet (1822), Möbius (1827) — bien avant l’informatique. Le Sketchpad d’Ivan Sutherland (1963) dessine des scènes 3D par matrices, et la thèse de Lawrence Roberts au MIT (1965) adopte des coordonnées à quatre composantes : la perspective devient une matrice plus une division. Dans les années 1980, le matériel graphique câble la division par w, et OpenGL 1.0 (1992) inscrit la matrice 4 × 4 et la division dans son pipeline standard. Quelques jeux de la fin des années 1990 — sur la première PlayStation (1994) — ont sauté la division par pixel pour aller plus vite : les textures se déformaient, exactement l’erreur que la division évite. Aujourd’hui, chaque GPU l’exécute en matériel pour chaque sommet.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="perspective.html"><span lang="en">Perspective projection</span><span lang="fr">Projection perspective</span></a></li>
+  <li><a href="homogeneous-coords.html"><span lang="en">Homogeneous coordinates</span><span lang="fr">Coordonnées homogènes</span></a></li>
+  <li><a href="ortho-vs-perspective.html"><span lang="en">Orthographic vs perspective</span><span lang="fr">Orthographique ou perspective</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Frustum de vue et découpage</span></a></li>
+  <li><a href="coordinate-spaces.html"><span lang="en">Coordinate spaces</span><span lang="fr">Espaces de coordonnées</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/perspective-divide.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

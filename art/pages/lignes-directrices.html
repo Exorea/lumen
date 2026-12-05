@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Lignes directrices</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+ART.run({T:'Lignes directrices',L:'Regard',base:{k:0,d:1},
+ pics:{ca:['cassatt-boating-party',(c,g,P)=>[[[0,.69],[.44,.46]],[[.22,.83],[.27,.62],[.4,.47],[.47,.41]],[[.66,.37],[.44,.43]],[[.12,0],[.25,.27],[.32,.3]]].forEach(l=>ART.poly(c,g,l.map(p=>P(...p)),c.col.c1,5))],sk:['caillebotte-skiffs',(c,g,P)=>[[[.64,.5],[.88,.41]],[[.46,.6],[.17,.71]],[[.6,.7],[.8,1]],[[.86,.53],[1,.55]]].forEach(l=>{const a=P(...l[0]),b=P(...l[1]);const A=c.arrow(g,c.col.c1,5);A.set(a,b);})]},
+ S:[
+  ['Des lignes au hasard.',0,{}],
+  ['Elles convergent : l’œil les suit.','règle',{k:1}],
+  ['Cassatt : tout mène à l’enfant.','exemple',{sc:0,ca:1,cao:1},5600],
+  ['Caillebotte : les rames mènent dehors.','contre-exemple',{ca:0,cao:0,sk:1,sko:1},5600],
+  ['Déplace le sujet.',0,{sk:0,sko:0,sc:1,k:1,fr:1,handles:1}]],
+ hint:'✋ glisse le sujet',
+ setup(c,m){ c.el(m.sc,'rect',{x:60,y:24,width:880,height:440,fill:'#16203a'}); const R=VM.rng(5); m.l=Array.from({length:10},(_,i)=>{const a=i/10*Math.PI*2+.2;return{o:{x:500+430*Math.cos(a),y:244+215*Math.sin(a)},q:{x:120+R()*760,y:60+R()*360},e:c.el(m.sc,'line',{stroke:c.col.c4,'stroke-width':4,'stroke-linecap':'round'})};}); m.p={x:640,y:200}; m.s=c.el(m.sc,'circle',{r:24,fill:c.col.c1}); c.drag(m.s,p=>{if(c.state.fr>.5)m.p={x:c.clamp(p.x,200,800),y:c.clamp(p.y,100,390)};}); },
+ reset(m){m.p={x:640,y:200};},
+ render(c,s,t,m){ c.set(m.s,{cx:m.p.x,cy:m.p.y}); m.l.forEach(l=>{const d=c.dist(l.o,m.p),e=c.lerp(l.o,m.p,Math.max(0,1-60/d)); c.line(l.e,l.o,c.lerp(l.q,e,s.k));}); }});
+</script></body></html>

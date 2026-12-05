@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Titrage colorimétrique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Titrage colorimétrique d'un acide chlorhydrique HCl (V_A = 20,0 mL, C_A = 0,10 mol·L⁻¹,
+   phénolphtaléine : incolore en acide) par la soude NaOH de concentration C_B.
+   Réaction 1:1 : à l'équivalence, C_A·V_A = C_B·V_E, donc V_E = C_A·V_A/C_B.
+   Le virage au rose signale l'équivalence (proportions stœchiométriques), pas forcément pH = 7. */
+const CA=0.10, VA=20.0, CBM=0.08, CBX=0.25, ROSE='#ff6ba8';   // C_A (mol/L), V_A (mL), C_B min/max, rose du virage
+const NB='\u00A0';                                            // espace insécable
+const yV=V=>76+V*(296-76)/30;                                 // graduation burette 0–30 mL -> y (0 en haut)
+const VE=cb=>CA*VA/cb;                                        // V_E en mL
+
+VM.run({
+  title:'Titrage colorimétrique', level:'1re spé',
+  base:{v:0, cb:0.10, drop:0, eq:0, stoechio:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de concentration',
+  formula:'<span><span style="color:var(--c4)">C<sub>A</sub>·V<sub>A</sub></span><span class="eq"> = </span><span style="color:var(--c1)">C<sub>B</sub>·V<sub>E</sub></span><span class="eq"> à l’équivalence</span></span>',
+  steps:[
+    {caption:'Robinet ouvert : la soude coule.', state:{drop:1, v:6}, tween:2500, dur:4200},
+    {caption:'Acide en excès : le mélange reste incolore.', state:{v:18}, tween:3200, dur:4400},
+    {caption:'À l’équivalence, une goutte vire au rose.', state:{v:20, eq:1}, tween:1000, dur:5200},
+    {caption:'Proportions stœchiométriques à l’équivalence.', state:{stoechio:1, formula:1}, dur:5600},
+    {caption:'Au-delà de l’équivalence, le rose persiste.', state:{v:26}, tween:2500, dur:4400},
+    {caption:'À toi : glisse le curseur de concentration.', state:{v:VE(0.16), cb:0.16, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ln=c.col.line;
+    // étiquette à indices/exposants : parts = [[texte,'n'|'sub'|'sup'],...] ; renvoie {e, ts}
+    const lab=(p,x,y,fill,size,anchor,w,parts)=>{
+      const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'start','xml:space':'preserve'});
+      if(w)e.setAttribute('font-weight',700);
+      const ts=[]; let dy=0;
+      for(const [s,kind] of parts){
+        const d=kind==='sub'?4:kind==='sup'?-size*0.32:-dy;
+        dy+=d;
+        const t=c.el(e,'tspan',{dy:d.toFixed(1),'font-size':kind==='n'?size:Math.round(size*0.68)});
+        t.textContent=s; ts.push(t);
+      }
+      return {e,ts};
+    };
+    const txt=(p,x,y,s,fill,size,anchor,w)=>lab(p,x,y,fill,size,anchor,w,[[s,'n']]).e;
+
+    // ---------- burette graduée (x 132–208), 0 en haut ----------
+    const B=c.layer('burette');
+    txt(B,170,58,'burette graduée (mL)',mut,16,'middle');
+    c.el(B,'rect',{x:132,y:76,width:76,height:224,rx:8,fill:c.col.panel,stroke:ln,'stroke-width':3});
+    for(let V=0;V<=30;V++){
+      const y=yV(V), maj=V%5===0;
+      c.el(B,'line',{x1:134,y1:y,x2:maj?158:147,y2:y,stroke:maj?c.col.ink:ln,'stroke-width':maj?2:1.5});
+      if(maj) txt(B,126,y+5,VM.fmt(V,0),mut,16,'end');
+    }
+    this.liq=c.el(B,'rect',{x:136,y:76,width:68,height:222,fill:c.col.c1,opacity:0.32});
+    this.men=c.el(B,'line',{x1:136,y1:76,x2:204,y2:76,stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(B,'rect',{x:165,y:298,width:10,height:36,fill:c.col.panel,stroke:ln,'stroke-width':2.5});
+    this.tap=c.el(B,'rect',{x:134,y:304,width:72,height:9,rx:4,fill:mut});
+    this.tipLiq=c.el(B,'rect',{x:167,y:314,width:6,height:16,fill:c.col.c1,opacity:0});
+    this.drop=c.el(B,'circle',{cx:170,cy:336,r:5,fill:c.col.c1,opacity:0});
+    // repère V_E sur la burette (se déplace avec C_B)
+    this.mk=c.el(c.layer('marqueur'),'g',{opacity:0});
+    this.mkLine=c.el(this.mk,'line',{x1:132,y1:200,x2:226,y2:200,stroke:c.col.c3,'stroke-width':3.5,'stroke-dasharray':'8 6'});
+    this.mkTri=c.el(this.mk,'path',{d:'M226 193 L240 200 L226 207 Z',fill:c.col.c3});
+    this.mkLab=lab(this.mk,246,206,c.col.c3,18,'start',700,[['V','n'],['E','sub']]).e;
+
+    // ---------- bécher (x 86–314, y 302–480) ----------
+    const K=c.layer('becher');
+    c.el(K,'path',{d:'M86 302 V466 Q86 480 100 480 H300 Q314 480 314 466 V302',fill:c.col.panel});
+    this.liqPale=c.el(K,'rect',{x:90,y:408,width:220,height:68,fill:c.col.c4,opacity:0.10});
+    this.liqRose=c.el(K,'rect',{x:90,y:408,width:220,height:68,fill:ROSE,opacity:0});
+    this.surfPale=c.el(K,'line',{x1:90,y1:408,x2:310,y2:408,stroke:c.col.c4,'stroke-width':2.5,opacity:0.6});
+    this.surfRose=c.el(K,'line',{x1:90,y1:408,x2:310,y2:408,stroke:ROSE,'stroke-width':2.5,opacity:0});
+    c.el(K,'path',{d:'M86 302 V466 Q86 480 100 480 H300 Q314 480 314 466 V302',fill:'none',stroke:ln,'stroke-width':4,'stroke-linejoin':'round'});
+    this.labIn=txt(K,238,332,'incolore',mut,20,'middle',700);
+    this.labRose=txt(K,238,332,'rose',ROSE,20,'middle',700);
+    txt(K,200,508,'bécher : HCl + phénolphtaléine',mut,16,'middle');
+    txt(K,60,528,'schéma, pas à l’échelle',mut,16,'start');
+
+    // ---------- panneau droit (x 648–952, y 44–460) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:648,y:44,width:304,height:416,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,800,68,'titrage colorimétrique',mut,16,'middle');
+    txt(P,668,92,'bécher : acide chlorhydrique HCl',mut,16);
+    lab(P,668,118,c.col.c4,19,'start',700,[['C','n'],['A','sub'],[NB+'= ','n'],['0,10','n'],[NB+'mol·L','n'],['−1','sup']]);
+    lab(P,668,142,c.col.c4,19,'start',700,[['V','n'],['A','sub'],[NB+'= ','n'],['20,0','n'],[NB+'mL','n']]);
+    txt(P,668,164,'indicateur : phénolphtaléine',mut,16);
+    txt(P,668,184,'incolore en acide, rose en basique',mut,16);
+    c.el(P,'line',{x1:668,y1:200,x2:932,y2:200,stroke:ln,'stroke-width':1.5});
+    txt(P,668,222,'burette : soude NaOH',mut,16);
+    const cbL=lab(P,668,248,c.col.c1,19,'start',700,[['C','n'],['B','sub'],[NB+'= ','n'],['0,10','n'],[NB+'mol·L','n'],['−1','sup']]);
+    this.cbVal=cbL.ts[3];
+    const vbL=lab(P,668,274,c.col.c1,19,'start',700,[['V','n'],['B','sub'],[NB+'versé'+NB+'= ','n'],['0,0','n'],[NB+'mL','n']]);
+    this.vbVal=vbL.ts[3];
+    c.el(P,'line',{x1:668,y1:292,x2:932,y2:292,stroke:ln,'stroke-width':1.5});
+    // équivalence (étape 3)
+    this.EG1=c.el(P,'g',{opacity:0});
+    txt(this.EG1,668,314,'à l’équivalence (réaction 1:1)',mut,16);
+    const veL=lab(this.EG1,668,342,c.col.c3,21,'start',700,[['V','n'],['E','sub'],[NB+'= ','n'],['20,0','n'],[NB+'mL','n']]);
+    this.veVal=veL.ts[3];
+    // proportions stœchiométriques + piège (étape 4)
+    this.EG2=c.el(P,'g',{opacity:0});
+    lab(this.EG2,668,370,c.col.c4,16,'start',700,[['C','n'],['A','sub'],['·V','n'],['A','sub'],[' = ','n']]);
+    lab(this.EG2,733,370,c.col.c1,16,'start',700,[['C','n'],['B','sub'],['·V','n'],['E','sub']]);
+    lab(this.EG2,668,394,c.col.c4,16,'start',700,[['C','n'],['A','sub'],[' = ','n']]);
+    lab(this.EG2,712,394,c.col.c1,16,'start',0,[['C','n'],['B','sub'],['·V','n'],['E','sub'],['/V','n'],['A','sub'],[' = ','n']]);
+    const caL=lab(this.EG2,800,394,c.col.ink,16,'start',700,[['0,10','n'],[NB+'mol·L','n'],['−1','sup']]);
+    this.caVal=caL.ts[0];
+    txt(this.EG2,668,418,'le virage marque l’équivalence,',mut,16);
+    txt(this.EG2,668,438,'pas forcément pH = 7',mut,16);
+
+    // ---------- curseur C_B, à droite sous le panneau ----------
+    const S=c.layer('curseur');
+    this.SG=c.el(S,'g',{opacity:0});
+    lab(this.SG,800,492,mut,16,'middle',0,[['C','n'],['B','sub'],[NB+'∈'+NB+'[0,08'+NB+';'+NB+'0,25]'+NB+'mol·L','n'],['−1','sup']]);
+    c.el(this.SG,'line',{x1:668,y1:514,x2:932,y2:514,stroke:ln,'stroke-width':5,'stroke-linecap':'round'});
+    this.slFill=c.el(this.SG,'line',{x1:668,y1:514,x2:668,y2:514,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.slDot=c.el(this.SG,'circle',{cx:668,cy:514,r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.slHit=c.el(this.SG,'circle',{cx:668,cy:514,r:20,fill:'#fff','fill-opacity':0});
+    c.drag(this.slHit,p=>{
+      c.stop('cb','v');
+      const cb=c.clamp(CBM+(p.x-668)/(932-668)*(CBX-CBM),CBM,CBX);
+      c.state.cb=cb;
+      c.state.v=VE(cb);   // V_B versé suit V_E : le mélange reste « juste viré »
+    });
+  },
+  render(c,s,t){
+    const ve=VE(s.cb), yv=yV(s.v), ym=yV(ve);
+    const rose=c.smooth(ve-0.5,ve,s.v);          // virage quand V_B atteint V_E
+    // burette : niveau de base (la lecture = volume versé), goutte
+    c.set(this.liq,{y:yv.toFixed(1),height:(298-yv).toFixed(1)});
+    c.set(this.men,{y1:yv.toFixed(1),y2:yv.toFixed(1)});
+    c.set(this.tap,{fill:s.drop>0.5?c.col.c1:c.col.muted});
+    c.set(this.tipLiq,{opacity:(s.drop*0.7).toFixed(3)});
+    const surfY=472-(24+(20+s.v)*2.0);           // surface du liquide dans le bécher
+    const fall=Math.max(10,surfY-340);
+    c.set(this.drop,{cy:(336+VM.tri(t*160,0,fall)).toFixed(1),opacity:s.drop});
+    // repère V_E
+    c.set(this.mk,{opacity:s.eq});
+    c.set(this.mkLine,{y1:ym.toFixed(1),y2:ym.toFixed(1)});
+    c.set(this.mkTri,{d:'M226 '+(ym-7).toFixed(1)+' L240 '+ym.toFixed(1)+' L226 '+(ym+7).toFixed(1)+' Z'});
+    c.set(this.mkLab,{y:(ym+6).toFixed(1)});
+    // bécher : incolore tant que l'acide est en excès, rose au-delà de V_E
+    const h=476-surfY;
+    c.set(this.liqPale,{y:surfY.toFixed(1),height:h.toFixed(1)});
+    c.set(this.liqRose,{y:surfY.toFixed(1),height:h.toFixed(1),opacity:(0.55*rose).toFixed(3)});
+    c.set(this.surfPale,{y1:surfY.toFixed(1),y2:surfY.toFixed(1),opacity:(0.6*(1-rose)).toFixed(3)});
+    c.set(this.surfRose,{y1:surfY.toFixed(1),y2:surfY.toFixed(1),opacity:(0.9*rose).toFixed(3)});
+    c.set(this.labIn,{opacity:(0.9*(1-rose)).toFixed(3)});
+    c.set(this.labRose,{opacity:rose.toFixed(3)});
+    // panneau : valeurs en direct
+    this.cbVal.textContent=VM.fmt(s.cb,2);
+    this.vbVal.textContent=VM.fmt(s.v,1);
+    this.veVal.textContent=VM.fmt(ve,1);
+    this.caVal.textContent=VM.fmt(s.cb*ve/VA,2);  // C_A = C_B·V_E/V_A, toujours vérifié
+    c.set(this.EG1,{opacity:s.eq});
+    c.set(this.EG2,{opacity:s.stoechio});
+    // curseur C_B
+    const hx=668+(s.cb-CBM)/(CBX-CBM)*(932-668);
+    c.set(this.SG,{opacity:s.handles});
+    c.set(this.slFill,{x2:hx.toFixed(1)});
+    c.set(this.slDot,{cx:hx.toFixed(1)});
+    c.set(this.slHit,{cx:hx.toFixed(1)});
+    this.slHit.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

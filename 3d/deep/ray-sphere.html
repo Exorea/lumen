@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Ray-sphere intersection</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 7" data-level-fr="Niveau 7">
+<article class="deep">
+
+<h1 lang="en">Ray-sphere intersection</h1>
+<h1 lang="fr">Intersection rayon-sphère</h1>
+<p class="lede" lang="en">How a ray tracer answers “what does this pixel see?”: one straight ray per pixel, and one quadratic equation per sphere.</p>
+<p class="lede" lang="fr">Comment un lanceur de rayons répond à « que voit ce pixel ? » : un rayon rectiligne par pixel, et une équation du second degré par sphère.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A ray tracer builds the image backwards: for every pixel, it casts one straight ray from the eye through that pixel into the 3D scene, and the colour of the first object the ray meets becomes the colour of the pixel. The whole picture comes down to one question, asked millions of times: does this ray hit that object — and if so, where?</p>
+<p>The sphere is the ideal first object, because it is defined by a distance: the set of all points at distance <span class="c4">r</span> from its centre <span class="c4">C</span>. Saying that the ray point <code>P(t)</code> lies on the sphere gives <code>|P(t) − C|² = r²</code>; substituting <code>P(t) = O + t·d</code> turns this into a plain quadratic in <code>t</code> — high-school maths. Squaring avoids the square root: <code>|v|² = v·v</code>.</p>
+<p>No search, no approximation: at most two solutions from one formula, and the discriminant says at once which case you are in — miss, graze, pierce. That is why every ray tracer starts with spheres, and why the normal the lighting needs comes for free.</p>
+</div>
+<div lang="fr">
+<p>Un lanceur de rayons construit l’image à l’envers : pour chaque pixel, il lance de l’œil un rayon rectiligne qui traverse ce pixel, et la couleur du premier objet rencontré devient celle du pixel. Toute l’image se ramène à une question, posée des millions de fois : ce rayon touche-t-il cet objet — et si oui, où ?</p>
+<p>La sphère est le premier objet idéal : elle se définit par une distance, l’ensemble des points situés à la distance <span class="c4">r</span> de son centre <span class="c4">C</span>. Dire que le point <code>P(t)</code> du rayon est sur la sphère donne <code>|P(t) − C|² = r²</code> ; remplacer <code>P(t)</code> par <code>O + t·d</code> fait apparaître une simple équation du second degré en <code>t</code> — du niveau lycée. Élever au carré évite la racine carrée : <code>|v|² = v·v</code>.</p>
+<p>Ni recherche ni approximation : deux solutions au maximum, une seule formule, et le discriminant dit tout de suite le cas — manqué, frôlé, percé. Voilà pourquoi tout lanceur de rayons commence par les sphères, et la normale de l’éclairage s’obtient gratuitement.</p>
+</div>
+<div class="formula">
+|P(t) − <span class="c4">C</span>|² = <span class="c4">r²</span> &nbsp;⟹&nbsp; <span class="c2">a</span>t² + <span class="c3">b</span>t + <span class="c1">c</span> = 0<br>
+<span class="c2">a</span> = <span class="c3">d</span>·<span class="c3">d</span> &nbsp;·&nbsp; <span class="c3">b</span> = 2<span class="c3">d</span>·(<span class="c4">O</span> − <span class="c4">C</span>) &nbsp;·&nbsp; <span class="c1">c</span> = |<span class="c4">O</span> − <span class="c4">C</span>|² − <span class="c4">r²</span><br>
+<span class="acc">Δ</span> = <span class="c3">b</span>² − 4<span class="c2">a</span><span class="c1">c</span> &nbsp;·&nbsp; t = <span class="frac"><span>−<span class="c3">b</span> ± √<span class="acc">Δ</span></span><span>2<span class="c2">a</span></span></span> &nbsp;·&nbsp; <span class="good">n</span> = (P − <span class="c4">C</span>)/<span class="c4">r</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="ray from O piercing a sphere at t1 and t2, with radius r and normal n">
+  <circle cx="430" cy="130" r="80" fill="#7cc4ff" fill-opacity=".08" stroke="#7cc4ff" stroke-width="3"/>
+  <text lang="en" x="430" y="34" font-size="14" text-anchor="middle" fill="#7cc4ff">sphere (cross-section)</text>
+  <text lang="fr" x="430" y="34" font-size="14" text-anchor="middle" fill="#7cc4ff">sphère (coupe)</text>
+  <line x1="80" y1="130" x2="430" y2="130" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="3 5"/>
+  <text x="255" y="121" font-size="15" font-style="italic" text-anchor="middle" fill="#8a95b3">|O − C|</text>
+  <line x1="430" y1="130" x2="353.66" y2="106.06" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="398" y="112" font-size="16" font-style="italic" fill="#7cc4ff">r</text>
+  <circle cx="430" cy="130" r="5" fill="#7cc4ff"/>
+  <text x="442" y="150" font-size="19" font-weight="600" fill="#7cc4ff">C</text>
+  <circle cx="80" cy="130" r="6" fill="#e8ecf6"/>
+  <text x="64" y="154" font-size="19" font-weight="600" fill="#e8ecf6">O</text>
+  <line x1="80" y1="130" x2="600" y2="84.51" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="600,84.51 584.58,91.88 583.54,79.92" fill="#ffd166"/>
+  <text x="568" y="72" font-size="20" font-style="italic" fill="#ffd166">d</text>
+  <text lang="en" x="180" y="110" font-size="13.5" text-anchor="middle" fill="#ffd166">ray from the eye</text>
+  <text lang="fr" x="180" y="110" font-size="13.5" text-anchor="middle" fill="#ffd166">rayon depuis l’œil</text>
+  <circle cx="353.66" cy="106.06" r="7" fill="#7ee787" stroke="#0d1220" stroke-width="2"/>
+  <text x="353" y="88" font-size="17" font-weight="700" text-anchor="middle" fill="#7ee787">t₁</text>
+  <circle cx="501.01" cy="93.17" r="7" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <text x="501" y="75" font-size="17" font-weight="700" text-anchor="middle" fill="#ff7a59">t₂</text>
+  <line x1="353.66" y1="106.06" x2="307.85" y2="91.69" stroke="#7ee787" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="307.85,91.69 321.10,83.83 317.50,106.73" fill="#7ee787"/>
+  <text x="300" y="84" font-size="20" font-weight="600" font-style="italic" text-anchor="end" fill="#7ee787">n</text>
+  <text lang="en" x="320" y="246" font-size="13.5" text-anchor="middle" fill="#8a95b3">the ray pierces the sphere at t₁ then t₂; the radius to the hit gives n</text>
+  <text lang="fr" x="320" y="246" font-size="13.5" text-anchor="middle" fill="#8a95b3">le rayon perce la sphère en t₁ puis t₂ ; le rayon jusqu’au point d’impact donne n</text>
+</svg>
+<figcaption lang="en">Cross-section of the scene: the ray from O pierces the sphere at t₁ (the nearest hit, kept) and t₂. The segment from C to the hit point is the radius r, and the arrow n = (P − C)/r is the normal used for lighting.</figcaption>
+<figcaption lang="fr">Coupe de la scène : le rayon depuis O perce la sphère en t₁ (le point le plus proche, gardé) et t₂. Le segment de C au point d’impact est le rayon r, et la flèche n = (P − C)/r est la normale utilisée pour l’éclairage.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Write the ray as <code>P(t) = O + t·d</code> with <code>t ≥ 0</code>. If <code>d</code> is unit, <code>t</code> is exactly the distance travelled along the ray.</li>
+<li>A hit means “at distance r from C”: <code>|P(t) − C|² = r²</code>.</li>
+<li>Substitute <code>P(t)</code> and expand: with <code>m = O − C</code> you get <code>a t² + b t + c = 0</code>, where <code>a = d·d</code>, <code>b = 2 d·m</code>, <code>c = m·m − r²</code> — only dot products of vectors you already have.</li>
+<li>Read the discriminant: <code>Δ &lt; 0</code> → miss; <code>Δ = 0</code> → tangent, one root; <code>Δ &gt; 0</code> → two roots t₁ &lt; t₂, the ray enters at t₁ and exits at t₂.</li>
+<li>Keep the smallest positive root — the visible hit — and compute the normal there, <code>n = (P − C)/r</code>, a unit vector the lighting needs.</li>
+</ol>
+<p>Geometrically, <code>f(t) = |P(t) − C|² − r²</code> is the upward parabola of the animation’s side panel: its roots are the hits, and it dips below zero exactly when Δ &gt; 0.</p>
+<p><b>Worked example.</b> Eye at <code>O = (0, 0)</code>, unit direction <code>d = (0.6, 0.8)</code> (0.6² + 0.8² = 1), sphere <code>C = (3, 4)</code>, <code>r = 2</code>. Then <code>m = (−3, −4)</code>, <code>a = 1</code>, <code>b = 2(0.6·(−3) + 0.8·(−4)) = −10</code>, <code>c = 9 + 16 − 4 = 21</code>, so <code>Δ = 100 − 84 = 16</code> and <code>t = (10 ± 4)/2</code>: t₁ = 3, t₂ = 7. The visible hit is <code>P = O + 3d = (1.8, 2.4)</code>, and <code>|P − C| = |(−1.2, −1.6)| = 2 = r</code> checks out. Its normal is <code>n = (P − C)/r = (−0.6, −0.8)</code>, pointing back towards the eye, as it should on the near side.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On écrit le rayon <code>P(t) = O + t·d</code>, <code>t ≥ 0</code>. Si <code>d</code> est unitaire, <code>t</code> est la distance parcourue.</li>
+<li>Toucher la sphère, c’est « être à la distance r de C » : <code>|P(t) − C|² = r²</code>.</li>
+<li>On substitue <code>P(t)</code> et on développe : avec <code>m = O − C</code>, <code>a t² + b t + c = 0</code> où <code>a = d·d</code>, <code>b = 2 d·m</code>, <code>c = m·m − r²</code> — que des produits scalaires.</li>
+<li>On lit le discriminant : <code>Δ &lt; 0</code> → manqué ; <code>Δ = 0</code> → tangent ; <code>Δ &gt; 0</code> → deux racines t₁ &lt; t₂ (entrée en t₁, sortie en t₂).</li>
+<li>On garde la plus petite racine positive, le point d’impact visible, et on calcule la normale <code>n = (P − C)/r</code>, vecteur unitaire dont l’éclairage a besoin.</li>
+</ol>
+<p>Géométriquement, <code>f(t) = |P(t) − C|² − r²</code> est la parabole du panneau de l’animation : racines = impacts, sous zéro quand Δ &gt; 0.</p>
+<p><b>Exemple chiffré.</b> Œil en <code>O = (0 ; 0)</code>, direction unitaire <code>d = (0,6 ; 0,8)</code> (car 0,6² + 0,8² = 1), sphère <code>C = (3 ; 4)</code>, <code>r = 2</code>. Alors <code>m = (−3 ; −4)</code>, <code>a = 1</code>, <code>b = 2(0,6 × (−3) + 0,8 × (−4)) = −10</code>, <code>c = 9 + 16 − 4 = 21</code>, donc <code>Δ = 100 − 84 = 16</code> et <code>t = (10 ± 4)/2</code> : t₁ = 3, t₂ = 7. L’impact visible est <code>P = O + 3d = (1,8 ; 2,4)</code>, et <code>|P − C| = |(−1,2 ; −1,6)| = 2 = r</code> est vérifié. Sa normale <code>n = (P − C)/r = (−0,6 ; −0,8)</code> pointe vers l’œil, comme il se doit côté proche.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>The sphere can be behind you.</b> If Δ &gt; 0 but both roots are negative, the ray never meets it going forward: keep only positive t — the visible hit is the smallest positive root.</p>
+<p class="note pitfall"><b>Eye inside the sphere.</b> Then <code>c = |O − C|² − r² &lt; 0</code>, so Δ &gt; 0 automatically and t₁ &lt; 0 &lt; t₂: take t₂ (the exit point), not t₁.</p>
+<p class="note pitfall"><b>Grazing rays and rounding.</b> A tangent ray has Δ = 0 in theory, but floating-point rounding can turn it into a tiny negative, read as a miss. Renderers allow a small tolerance; edge-grazing rays are also why silhouettes shimmer — antialiasing (several rays per pixel) smooths it.</p>
+<p class="note good"><b>Normalize d once.</b> With unit d, a = 1 and t is a true distance (needed for light falloff and shadows); the half-b form t = −p ± √(p² − c), p = b/2, halves the arithmetic — worth it billions of times per image.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>La sphère peut être derrière vous.</b> Si Δ &gt; 0 mais que les deux racines sont négatives, le rayon ne la rencontre jamais en avançant : ne gardez que les t positifs, l’impact visible étant la plus petite racine positive.</p>
+<p class="note pitfall"><b>Œil à l’intérieur de la sphère.</b> Alors <code>c = |O − C|² − r² &lt; 0</code>, donc Δ &gt; 0 et t₁ &lt; 0 &lt; t₂ : on prend t₂ (sortie), pas t₁.</p>
+<p class="note pitfall"><b>Rayons rasants et arrondis.</b> Un rayon tangent a Δ = 0 en théorie, mais l’arrondi à virgule flottante peut en faire un nombre négatif, lu comme un manqué : les moteurs prennent une tolérance. Ces rayons rasants font scintiller les silhouettes — l’antialiasing (plusieurs rayons par pixel) adoucit cela.</p>
+<p class="note good"><b>Normalisez d une fois pour toutes.</b> Si d est unitaire, a = 1 et t est une vraie distance (lumière, ombres) ; la forme « demi-b » t = −p ± √(p² − c) (p = b/2) divise les calculs par deux — précieux à des milliards d’exécutions.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>The idea of building an image by casting rays from the eye was proposed by Arthur Appel in 1968. In 1980 Turner Whitted made rays recursive — each hit sends new rays towards the lights (shadows) and bounces off mirrors or through glass — and “ray tracing” became the reference for realistic film images, while games kept the cheaper z-buffer. The ray–sphere test is as old as the field: it appears in the first ray tracers of the 1980s and in every graphics textbook since, because the sphere is the simplest curved object and the hit is an exact quadratic. Real-time ray tracing reached consumer GPUs only around 2018 (NVIDIA RTX, DirectX Raytracing).</p>
+</div>
+<div lang="fr">
+<p>L’idée de construire une image en lançant des rayons depuis l’œil est proposée par Arthur Appel en 1968. En 1980, Turner Whitted rend les rayons récursifs — chaque impact renvoie des rayons vers les lampes (ombres) et se réfléchit ou se réfracte (miroirs, verre) — et le « lancer de rayons » devient la référence des images réalistes au cinéma, les jeux gardant le z-buffer, moins coûteux. Le test rayon-sphère est aussi vieux que le domaine : premiers lanceurs de rayons des années 1980, tous les manuels d’informatique graphique depuis — la sphère étant l’objet courbe le plus simple. Le temps réel n’est arrivé sur les cartes grand public qu’environ en 2018 (RTX de NVIDIA, DirectX Raytracing).</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-tracing.html"><span lang="en">Ray tracing</span><span lang="fr">Lancer de rayons</span></a></li>
+  <li><a href="shadow-rays.html"><span lang="en">Shadow rays</span><span lang="fr">Rayons d’ombre</span></a></li>
+  <li><a href="reflection-refraction.html"><span lang="en">Reflection and refraction</span><span lang="fr">Réflexion et réfraction</span></a></li>
+  <li><a href="bvh.html"><span lang="en">Bounding volume hierarchy (BVH)</span><span lang="fr">Hiérarchie de volumes englobants (BVH)</span></a></li>
+  <li><a href="../../maths/pages/signe-trinome.html"><span lang="en">Sign of a quadratic trinomial (maths)</span><span lang="fr">Signe d’un trinôme du second degré (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/ray-sphere.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

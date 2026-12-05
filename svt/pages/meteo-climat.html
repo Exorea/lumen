@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Météo ou climat ?</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître p (0→1) : l'échelle de temps, de 30 jours (p < 0,5) à 30 ans (p ≥ 0,5).
+   Bascule franche entre les deux vues (fondu de 0,05 autour de p = 0,5).
+   Vue météo : 30 points journaliers en dents de scie. Vue climat : 30 points annuels (1996-2025),
+   puis courbe lissée de 28,25 à 29,75 °C (+1,5 °C). Statistiques recalculées sur les 30 points tracés. */
+const NB='\u00A0';
+const GX={l:110,r:628,t:84,b:436};                 // zone graphique (24 °C en bas, 36 °C en haut)
+const gy=T=>GX.b-(T-24)/12*(GX.b-GX.t);
+const gx=i=>GX.l+i/29*(GX.r-GX.l);                 // 30 abscisses : jours 1-30 ou années 1996-2025
+const M=[28,30,27,31,28,26,24,29,32,27,30,26,31,28,29,29,33,27,30,26,32,28,35,27,31,29,33,26,30,28]; // 30 T max de juillet
+const C0=28.25, C1=29.75;                          // courbe lissée climat : 28,25 → 29,75 °C (+1,5 °C)
+const tendAn=i=>C0+(C1-C0)*i/29;
+const WIG=[-0.25,.18,-.12,.28,-.22,.08,-.28,.24,-.16,.04,-.24,.30,-.10,.14,-.32,.20,-.06,.26,-.20,.10,-.30,.38,-.14,.05,-.22,.16,-.08,.12,-.05,.75];
+WIG[15]-=WIG.reduce((a,b)=>a+b,0);                 // écarts de somme nulle : moyenne annuelle = 29,0 °C exactement
+const AC=WIG.map((w,i)=>tendAn(i)+w);               // 30 températures annuelles, de 28,0 à 30,5 °C
+
+VM.run({
+  title:'Météo ou climat ?', level:'4e',
+  base:{p:0, big:0, series:0, stats:0, lisse:0, trend:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur d’échelle',
+  formula:'<span>Climat = météo moyennée sur 30 ans.</span>',
+  steps:[
+    {caption:'Hier, il a fait 35 °C.', state:{p:.1, big:1}, dur:4200},
+    {caption:'Trente jours en dents de scie.', state:{p:.3, series:1}, tween:2000, dur:4400},
+    {caption:'Moyenne 29,0 °C, étendue 11 °C.', state:{p:.45, stats:1}, tween:1800, dur:4800},
+    {caption:'Sur 30 ans, les points annuels.', state:{p:.6}, tween:2600, dur:4600},
+    {caption:'La courbe se lisse.', state:{p:.72, lisse:1}, tween:1800, dur:4200},
+    {caption:'Tendance : +1,5 °C.', state:{p:.85, trend:1}, tween:2000, dur:4600},
+    {caption:'Météo du jour, climat des 30 ans.', state:{p:1, formula:1}, tween:2000, dur:5400},
+    {caption:'À toi de jouer.', state:{p:.3, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('graph');
+    const tx=(x,y,s,k)=>{const e=c.el(L,'text',{x,y,fill:c.col.muted,'font-size':16,...k});e.textContent=s;return e;};
+    tx(GX.l,56,'T max de juillet (°C)');
+    tx(GX.r,56,'données inventées · pas à l’échelle',{'text-anchor':'end'});
+    // axes et graduations
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(L,'line',{...ax,x1:GX.l,y1:GX.t-10,x2:GX.l,y2:GX.b});
+    c.el(L,'line',{...ax,x1:GX.l,y1:GX.b,x2:GX.r+12,y2:GX.b});
+    [24,28,32,36].forEach(T=>{
+      c.el(L,'line',{x1:GX.l,y1:gy(T),x2:GX.r,y2:gy(T),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      tx(GX.l-10,gy(T)+6,T+NB+'°C',{'text-anchor':'end',fill:c.col.ink});
+    });
+    const sM=[...M].sort((a,b)=>a-b);
+    const moyM=M.reduce((a,b)=>a+b,0)/M.length, medM=(sM[14]+sM[15])/2, etM=sM[29]-sM[0], maxM=sM[29];
+    this.meanTick=tx(GX.l-10,gy(29)+6,VM.fmt(moyM,1)+NB+'°C',{'text-anchor':'end',fill:c.col.c3,'font-weight':700});
+    // abscisses : jours (météo) ou années (climat)
+    this.xM=c.el(L,'g',{fill:c.col.muted,'font-size':16});
+    [['jour 1',gx(0),'start'],['jour 15',gx(14),'middle'],['jour 30',gx(29),'end']].forEach(([s,x,a])=>{
+      const e=c.el(this.xM,'text',{x,y:GX.b+24,'text-anchor':a}); e.textContent=s; });
+    this.xC=c.el(L,'g',{fill:c.col.muted,'font-size':16});
+    [['1996',gx(0),'start'],['2010',gx(14),'middle'],['2025',gx(29),'end']].forEach(([s,x,a])=>{
+      const e=c.el(this.xC,'text',{x,y:GX.b+24,'text-anchor':a}); e.textContent=s; });
+    // série météo : dents de scie
+    this.gM=c.el(L,'g',{opacity:0});
+    c.el(this.gM,'path',{d:'M'+M.map((T,i)=>gx(i).toFixed(1)+' '+gy(T).toFixed(1)).join('L'),
+      fill:'none',stroke:c.col.c1,'stroke-width':3,'stroke-linejoin':'round',opacity:.85});
+    M.forEach((T,i)=>c.el(this.gM,'circle',{cx:gx(i),cy:gy(T),r:4.5,fill:c.col.c1}));
+    // gros point sur le jour 23 (max) ; étiquette du min au jour 7
+    this.gBig=c.el(L,'g',{opacity:0});
+    this.bigDot=c.el(this.gBig,'circle',{cx:gx(22),cy:gy(maxM),r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    const lb=c.el(this.gBig,'text',{x:gx(22),y:gy(maxM)-20,fill:c.col.c1,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    lb.textContent=VM.fmt(maxM,0)+NB+'°C';
+    this.gMin=c.el(L,'g',{opacity:0});
+    const lm=c.el(this.gMin,'text',{x:gx(6)-10,y:gy(24)-14,fill:c.col.c1,'font-size':16,'text-anchor':'end'});
+    lm.textContent=VM.fmt(sM[0],0)+NB+'°C';
+    // série climat : courbe lissée (dessous), points annuels tracés par-dessus
+    this.gCC=c.el(L,'g',{opacity:0});
+    c.el(this.gCC,'path',{d:`M${gx(0).toFixed(1)} ${gy(C0).toFixed(1)}Q${gx(14.5).toFixed(1)} ${gy(29).toFixed(1)} ${gx(29).toFixed(1)} ${gy(C1).toFixed(1)}`,
+      fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    this.gCP=c.el(L,'g',{opacity:0});
+    AC.forEach((T,i)=>c.el(this.gCP,'circle',{cx:gx(i),cy:gy(T),r:4,fill:c.col.c1}));
+    // flèche de tendance +1,5 °C
+    this.gT=c.el(L,'g',{opacity:0});
+    this.arr=c.arrow(this.gT,c.col.c4,5);
+    const ta={x:gx(2),y:gy(C0+(C1-C0)*2/29)-36}, tb={x:gx(27),y:gy(C1-(C1-C0)*2/29)-36};
+    this.arr.set(ta,tb,1);
+    const lt=c.el(this.gT,'text',{x:tb.x,y:tb.y-16,fill:c.col.c4,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+    lt.textContent='+'+VM.fmt(C1-C0,1)+NB+'°C';
+    // ligne de moyenne (commune aux deux vues)
+    this.meanLine=c.el(L,'line',{x1:GX.l,y1:gy(moyM),x2:GX.r,y2:gy(moyM),stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'10 7',opacity:0});
+    // curseur d'échelle de temps
+    const SY=492;
+    c.el(L,'line',{x1:GX.l,y1:SY,x2:GX.r,y2:SY,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
+    this.sFill=c.el(L,'line',{x1:GX.l,y1:SY,x2:GX.l,y2:SY,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.handle=c.el(L,'circle',{cx:GX.l,cy:SY,r:13,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    tx(GX.l,SY+30,'30 jours',{});
+    tx(GX.r,SY+30,'30 ans',{'text-anchor':'end'});
+    c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-GX.l)/(GX.r-GX.l),0,1); });
+    // panneau de valeurs
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:60,width:280,height:420,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const pt=(x,y,s,k)=>{const e=c.el(P,'text',{x,y,fill:c.col.muted,'font-size':16,...k});e.textContent=s;return e;};
+    this.tM=pt(700,96,'Météo · 30 jours',{fill:c.col.ink,'font-size':18,'font-weight':700});
+    this.tC=pt(700,96,'Climat · 30 ans',{fill:c.col.ink,'font-size':18,'font-weight':700});
+    c.el(P,'line',{x1:700,y1:112,x2:940,y2:112,stroke:c.col.line,'stroke-width':2});
+    const fmtC=(x,n)=>VM.fmt(x,n)+NB+'°C';
+    const pline=(parent,y,label,value,color)=>{
+      const t=c.el(parent,'text',{x:700,y});
+      const a=c.el(t,'tspan',{fill:c.col.muted,'font-size':16}); a.textContent=label+' : ';
+      const b=c.el(t,'tspan',{fill:color,'font-size':20,'font-weight':700}); b.textContent=value;
+      return t; };
+    this.gPM=c.el(P,'g',{opacity:0});
+    this.lHier=pline(this.gPM,146,'hier',fmtC(maxM,0),c.col.c1);
+    this.lStats=c.el(this.gPM,'g',{opacity:0});
+    pline(this.lStats,182,'moyenne',fmtC(moyM,1),c.col.c3);
+    pline(this.lStats,218,'médiane',fmtC(medM,1),c.col.c2);
+    pline(this.lStats,254,'étendue',fmtC(etM,0),c.col.acc);
+    c.el(P,'line',{x1:700,y1:278,x2:940,y2:278,stroke:c.col.line,'stroke-width':2});
+    this.gPC=c.el(P,'g',{opacity:0});
+    const moyA=AC.reduce((a,b)=>a+b,0)/AC.length;
+    pline(this.gPC,304,'moyenne 30 ans',fmtC(moyA,1),c.col.c3);
+    this.lT=c.el(this.gPC,'g',{opacity:0});
+    pline(this.lT,340,'tendance','+'+fmtC(C1-C0,1),c.col.c4);
+    pline(this.gPC,376,'valeurs',VM.fmt(Math.min(...AC),1)+' – '+VM.fmt(Math.max(...AC),1)+NB+'°C',c.col.c1);
+    this.echM=pt(700,412,'échelle : 30 jours',{fill:c.col.ink,'font-size':16,'font-weight':700});
+    this.echC=pt(700,412,'échelle : 30 ans (1996–2025)',{fill:c.col.ink,'font-size':16,'font-weight':700});
+    pt(700,444,'La météo change chaque jour.');
+    pt(700,466,'Le climat se lit sur 30 ans.');
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1);
+    const met=1-c.smooth(.475,.525,p), cli=c.smooth(.475,.525,p); // bascule franche météo ↔ climat (fondu de 0,05)
+    c.set(this.gM,{opacity:met*s.series});
+    c.set(this.gBig,{opacity:met*s.big});
+    c.set(this.gMin,{opacity:met*s.stats});
+    c.set(this.bigDot,{r:9+1.6*Math.sin(t*4)});
+    c.set(this.gCP,{opacity:cli});
+    c.set(this.gCC,{opacity:cli*s.lisse});
+    c.set(this.gT,{opacity:cli*s.trend});
+    c.set(this.meanLine,{opacity:s.stats});
+    c.set(this.meanTick,{opacity:s.stats});
+    c.set(this.xM,{opacity:met});
+    c.set(this.xC,{opacity:cli});
+    c.set(this.tM,{opacity:met});
+    c.set(this.tC,{opacity:cli});
+    c.set(this.gPM,{opacity:met});
+    c.set(this.gPC,{opacity:cli});
+    c.set(this.lHier,{opacity:s.big});
+    c.set(this.lStats,{opacity:s.stats});
+    c.set(this.lT,{opacity:s.trend});
+    const sx=GX.l+p*(GX.r-GX.l);
+    c.set(this.sFill,{x2:sx});
+    c.set(this.handle,{cx:sx,opacity:s.handles>.5?1:.4});
+    this.handle.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.echM,{opacity:met});
+    c.set(this.echC,{opacity:cli});
+  },
+});
+</script></body></html>

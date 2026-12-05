@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Pile électrochimique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pile électrochimique (Tle spé) : demi-piles Zn|Zn²⁺ et Cu|Cu²⁺ reliées par un pont salin (K⁺, Cl⁻).
+   f.é.m. : E = E°(Cu²⁺/Cu) − E°(Zn²⁺/Zn) = 0,34 − (−0,76) = 1,10 V.
+   Circuit fermé : les électrons vont de Zn vers Cu dans le fil (le courant I va en sens inverse),
+   K⁺ migre vers Cu et Cl⁻ vers Zn dans le pont salin.
+   Anode (−) : Zn → Zn²⁺ + 2 e⁻ (oxydation) ; cathode (+) : Cu²⁺ + 2 e⁻ → Cu (dépôt de cuivre).
+   q max = n(e⁻)·F = 2·n(Zn)₀·F = 1,93×10³ C ; la pile meurt quand Zn est consommé : Δt = q max / I. */
+
+const NB=String.fromCharCode(160);   // espace insécable
+const pathOf=pts=>{const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{pts,cum,tot:cum[cum.length-1]};};
+const at=(P,d)=>{d=Math.max(0,Math.min(P.tot,d));let i=1;while(i<P.cum.length-1&&P.cum[i]<d)i++;const a=P.pts[i-1],b=P.pts[i],L=(P.cum[i]-P.cum[i-1])||1,f=(d-P.cum[i-1])/L;return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f};};
+const fmtInt=x=>VM.fmt(x,0).replace(/\B(?=(\d{3})+(?!\d))/g,NB);
+
+VM.run({
+  title:'Pile électrochimique', level:'Tle spé',
+  base:{sw:0, flow:0, cur:0, pot:0, reac:0, wear:0, qrows:0, formula:0, handles:0, ival:0},
+  hint:'✋ glisse le curseur I',
+  formula:'<span><span style="color:var(--c2)">q<sub>max</sub></span><span class="eq"> = </span><span style="color:var(--c4)">n(e<sup>−</sup>)</span><span class="eq"> × F</span></span><span><span class="eq">= </span><span id="fq" style="color:var(--c2)">1,93×10³&nbsp;C</span><span class="eq"> = </span><span id="fn" style="color:var(--c4)">0,020&nbsp;mol</span><span class="eq"> × </span><span id="fF">96&nbsp;485&nbsp;C/mol</span></span>',
+  steps:[
+    {caption:'Pile ouverte : f.é.m. E = 1,10 V.', state:{pot:1}, dur:4600},
+    {caption:'On ferme : les électrons vont vers Cu.', state:{sw:1, flow:1, cur:1, ival:0.20}, tween:1600, dur:5600},
+    {caption:'Zn s’oxyde à l’anode, Cu se dépose.', state:{reac:1, wear:0.5}, tween:2400, dur:6000},
+    {caption:'Elle meurt quand le zinc est consommé.', state:{wear:1, qrows:1, formula:1}, tween:2600, dur:6200},
+    {caption:'À toi : glisse l’intensité I.', state:{handles:1, ival:0.20}, tween:800, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line, bg=c.col.bg;
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+
+    // ---------- béchers (x 100–300 et 400–600) ----------
+    const BOX=c.layer('box');
+    c.el(BOX,'path',{d:'M100 250 V455 Q100 490 135 490 H265 Q300 490 300 455 V250',fill:c.col.panel,stroke:ink,'stroke-width':4,'stroke-linejoin':'round'});
+    c.el(BOX,'path',{d:'M400 250 V455 Q400 490 435 490 H565 Q600 490 600 455 V250',fill:c.col.panel,stroke:ink,'stroke-width':4,'stroke-linejoin':'round'});
+
+    // ---------- solutions et ions ----------
+    const SOL=c.layer('sol');
+    c.el(SOL,'rect',{x:108,y:310,width:184,height:172,fill:c.col.c4,opacity:0.06});
+    c.el(SOL,'rect',{x:408,y:310,width:184,height:172,fill:c.col.c4,opacity:0.22});
+    const rnd=VM.rng(11);
+    this.znIons=[]; for(let i=0;i<8;i++){const x=rnd()<0.5?116+rnd()*70:236+rnd()*26, y=318+rnd()*156;
+      this.znIons.push(c.el(SOL,'circle',{cx:x,cy:y,r:4,fill:c.col.acc,opacity:0}));}
+    this.cuIons=[]; for(let i=0;i<10;i++){const x=rnd()<0.5?434+rnd()*18:490+rnd()*98, y=318+rnd()*156;
+      this.cuIons.push(c.el(SOL,'circle',{cx:x,cy:y,r:4,fill:c.col.acc,opacity:0}));}
+
+    // ---------- pont salin ----------
+    const BR=c.layer('bridge');
+    const tube='M280 340 V238 Q280 230 288 230 H412 Q420 230 420 238 V340';
+    c.el(BR,'path',{d:tube,fill:'none',stroke:ln,'stroke-width':22,'stroke-linecap':'round'});
+    c.el(BR,'path',{d:tube,fill:'none',stroke:c.col.panel,'stroke-width':13,'stroke-linecap':'round'});
+    this.brP=pathOf([[280,340],[280,236],[287,230],[413,230],[420,236],[420,340]]);
+    this.kIons=[]; for(let k=0;k<3;k++) this.kIons.push(c.el(BR,'circle',{r:4.5,fill:c.col.acc,opacity:0}));
+    this.clIons=[]; for(let k=0;k<3;k++) this.clIons.push(c.el(BR,'circle',{r:4.5,fill:c.col.acc,opacity:0}));
+
+    // ---------- électrodes ----------
+    const EL=c.layer('elec');
+    this.znBar=c.el(EL,'rect',{x:196,y:130,width:28,height:270,rx:5,fill:mut,stroke:bg,'stroke-width':2});
+    c.el(EL,'rect',{x:456,y:130,width:28,height:270,rx:5,fill:c.col.c1,opacity:0.45,stroke:bg,'stroke-width':2});
+    this.cuDep=c.el(EL,'rect',{x:484,y:250,width:3,height:150,rx:4,fill:c.col.c1,opacity:0});
+
+    // ---------- fil, interrupteur, ampèremètre ----------
+    const W=c.layer('wire');
+    c.el(W,'path',{d:'M210 130 V80 H246 M274 80 H365 M419 80 H470 V130',fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(W,'circle',{cx:246,cy:80,r:4.5,fill:ink});
+    c.el(W,'circle',{cx:274,cy:80,r:4.5,fill:ink});
+    this.blade=c.el(W,'line',{x1:246,y1:80,x2:260,y2:60,stroke:ink,'stroke-width':4.5,'stroke-linecap':'round'});
+    c.el(W,'circle',{cx:392,cy:80,r:27,fill:bg,stroke:ink,'stroke-width':3.5});
+    txt(W,392,89,'A',ink,24,'middle',700);
+    [-60,0,60].forEach(a=>{const r=a*Math.PI/180;
+      c.el(W,'line',{x1:392+21*Math.sin(r),y1:80-21*Math.cos(r),x2:392+25*Math.sin(r),y2:80-25*Math.cos(r),stroke:mut,'stroke-width':2.5,'stroke-linecap':'round'});});
+    this.needle=c.el(W,'line',{x1:392,y1:80,x2:392,y2:62,stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    this.wireP=pathOf([[210,130],[210,80],[470,80],[470,130]]);
+
+    // ---------- flèches de sens ----------
+    const AR=c.layer('arr');
+    this.aE=c.arrow(AR,c.col.c4,4);
+    this.aI=c.arrow(AR,c.col.c1,4);
+
+    // ---------- étiquettes ----------
+    const L=c.layer('lab');
+    txt(L,48,42,'schéma, pas à l’échelle',mut,16,'start');
+    txt(L,258,106,'interrupteur',mut,16,'start');
+    txt(L,312,70,'e⁻',c.col.c4,16,'middle',700);
+    txt(L,234,124,'−',ink,22,'start',700);
+    txt(L,452,124,'+',ink,22,'end',700);
+    txt(L,186,172,'Zn',mut,20,'end',700);
+    txt(L,494,172,'Cu',c.col.c1,20,'start',700);
+    txt(L,152,280,'Zn | Zn²⁺',mut,16);
+    txt(L,152,304,'anode (−)',mut,16);
+    txt(L,548,280,'Cu | Cu²⁺',mut,16);
+    txt(L,548,304,'cathode (+)',mut,16);
+    txt(L,280,212,'K⁺ →',c.col.acc,16);
+    txt(L,420,212,'← Cl⁻',c.col.acc,16);
+    txt(L,350,262,'pont salin',mut,16);
+    this.labE=txt(L,340,158,'f.é.m. E = 1,10'+NB+'V',c.col.c3,22,'middle',700);
+    this.readI=txt(L,426,54,'',c.col.c1,20,'start',700);
+    const mk=(x,y,parts)=>{const e=c.el(L,'text',{x:x,y:y,'font-size':18,'text-anchor':'middle',opacity:0});
+      parts.forEach(p=>{const t=c.el(e,'tspan',{fill:p[1]});t.textContent=p[0];});return e;};
+    this.reacL=mk(200,514,[['Zn → Zn²⁺ + ',mut],['2 e⁻',c.col.c4]]);
+    this.reacR=mk(500,514,[[ 'Cu²⁺ + ',ink],['2 e⁻',c.col.c4],[' → ',ink],['Cu',c.col.c1]]);
+
+    // ---------- électrons dans le fil ----------
+    const DT=c.layer('edots');
+    this.edots=[]; for(let k=0;k<10;k++) this.edots.push(c.el(DT,'circle',{r:5,fill:c.col.c4,stroke:bg,'stroke-width':1.5,opacity:0}));
+
+    // ---------- panneau droit (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:48,width:280,height:448,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,76,'bilan de la pile',mut,16);
+    c.el(P,'line',{x1:700,y1:92,x2:940,y2:92,stroke:ln,'stroke-width':1.5});
+    const row=(y,label,val,fill,size)=>{const g=c.el(P,'g',{});
+      txt(g,700,y,label,mut,17,'start');
+      const v=txt(g,940,y,val,fill,size||18,'end',700); return {g:g,v:v};};
+    this.r1=row(120,'E°(Cu²⁺/Cu)','+0,34'+NB+'V',ink);
+    this.r2=row(156,'E°(Zn²⁺/Zn)','−0,76'+NB+'V',ink);
+    this.r3=row(198,'E = 0,34 − (−0,76)','1,10'+NB+'V',c.col.c3,22);
+    this.div1=c.el(P,'line',{x1:700,y1:222,x2:940,y2:222,stroke:ln,'stroke-width':1.5});
+    this.r4=row(250,'I','',c.col.c1,20);
+    this.div2=c.el(P,'line',{x1:700,y1:272,x2:940,y2:272,stroke:ln,'stroke-width':1.5});
+    this.r5=row(300,'q max','',c.col.c2);
+    this.r6=row(336,'n(e⁻) max','',c.col.c4);
+    this.r7=row(372,'durée Δt','',c.col.c2,17);
+    this.r8=row(406,'n(Zn)₀','0,010'+NB+'mol',mut);
+    this.div3=c.el(P,'line',{x1:700,y1:422,x2:940,y2:422,stroke:ln,'stroke-width':1.5});
+
+    // ---------- curseur I (étape interactive) ----------
+    const S=c.layer('slider');
+    this.sliders=S;
+    txt(S,698,456,'I',c.col.c1,20,'start',700);
+    c.el(S,'line',{x1:735,y1:450,x2:855,y2:450,stroke:ln,'stroke-width':7,'stroke-linecap':'round'});
+    this.fillI=c.el(S,'line',{x1:735,y1:450,x2:735,y2:450,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.hI=c.el(S,'circle',{cx:735,cy:450,r:11,fill:c.col.c1,stroke:bg,'stroke-width':3});
+    this.valI=txt(S,940,456,'',c.col.c1,18,'end',700);
+    txt(S,735,476,'0,05'+NB+'A',mut,16,'start');
+    txt(S,855,476,'0,50'+NB+'A',mut,16,'end');
+    c.set(S,{opacity:0});
+    c.drag(this.hI,p=>{c.stop('ival');
+      const v=0.05+c.clamp((p.x-735)/120,0,1)*0.45;
+      c.state.ival=Math.round(v*100)/100;});
+
+    this.fq=c.formula.querySelector('#fq');
+    this.fn=c.formula.querySelector('#fn');
+    this.fF=c.formula.querySelector('#fF');
+  },
+  render(c,s,t){
+    const F=96485, nZn0=0.010;
+    const qmax=2*nZn0*F;                    // 1 929,7 C
+    const neMax=qmax/F;                     // 0,020 mol
+    const I=Math.max(s.ival,0.05);          // A
+    const dt=Math.round(qmax)/I;            // s
+    const dtStr=fmtInt(dt)+NB+'s'+(dt>=600?' ≈ '+VM.fmt(dt/3600,1)+NB+'h':'');
+
+    // interrupteur
+    c.line(this.blade,{x:246,y:80},c.lerp({x:260,y:60},{x:274,y:80},s.sw));
+    // sens des porteurs : e⁻ de Zn vers Cu, courant I de Cu vers Zn
+    this.aE.set({x:290,y:80},{x:335,y:80},s.flow);
+    this.aI.set({x:458,y:80},{x:428,y:80},s.flow);
+    // électrons dans le fil
+    const sp=0.05+0.30*(I/0.5), WP=this.wireP, N=this.edots.length;
+    for(let k=0;k<N;k++){
+      const u=((t*sp+k/N)%1+1)%1, p=at(WP,u*WP.tot);
+      c.set(this.edots[k],{cx:p.x.toFixed(1),cy:p.y.toFixed(1),opacity:(s.flow*0.95).toFixed(3)});
+    }
+    // ions du pont salin : K⁺ vers la cathode (droite), Cl⁻ vers l'anode (gauche)
+    const BP=this.brP;
+    for(let k=0;k<3;k++){
+      const u=(t*0.09+k/3)%1;
+      const p1=at(BP,u*BP.tot), p2=at(BP,(1-u)*BP.tot);
+      c.set(this.kIons[k],{cx:p1.x.toFixed(1),cy:p1.y.toFixed(1),opacity:s.flow});
+      c.set(this.clIons[k],{cx:p2.x.toFixed(1),cy:p2.y.toFixed(1),opacity:s.flow});
+    }
+    // usure de Zn, dépôt de Cu, ions en solution
+    const w=28-12*s.wear;
+    c.set(this.znBar,{x:(210-w/2).toFixed(1),width:w.toFixed(1)});
+    c.set(this.cuDep,{width:(3+9*s.wear).toFixed(1),opacity:s.reac});
+    const znVis=2+Math.round(6*s.wear), cuVis=10-Math.round(7*s.wear);
+    this.znIons.forEach((e,i)=>c.set(e,{opacity:i<znVis?1:0}));
+    this.cuIons.forEach((e,i)=>c.set(e,{opacity:i<cuVis?1:0}));
+    // ampèremètre : aiguille et lecture
+    const a=(-60+120*(I-0.05)/0.45)*Math.PI/180;
+    c.set(this.needle,{x2:(392+20*Math.sin(a)).toFixed(1),y2:(80-20*Math.cos(a)).toFixed(1),opacity:s.cur});
+    this.readI.textContent='I = '+VM.fmt(I,2)+NB+'A';
+    c.set(this.readI,{opacity:s.cur});
+    // étiquettes
+    c.set(this.labE,{opacity:s.pot});
+    c.set(this.reacL,{opacity:s.reac});
+    c.set(this.reacR,{opacity:s.reac});
+    // panneau
+    c.set(this.r1.g,{opacity:s.pot}); c.set(this.r2.g,{opacity:s.pot}); c.set(this.r3.g,{opacity:s.pot}); c.set(this.div1,{opacity:s.pot});
+    c.set(this.r4.g,{opacity:s.cur});
+    this.r4.v.textContent=VM.fmt(I,2)+NB+'A';
+    c.set(this.r5.g,{opacity:s.qrows}); c.set(this.r6.g,{opacity:s.qrows}); c.set(this.r7.g,{opacity:s.qrows}); c.set(this.r8.g,{opacity:s.qrows}); c.set(this.div2,{opacity:s.qrows});
+    this.r5.v.textContent=VM.fmt(qmax/1000,2)+'×10³'+NB+'C';
+    this.r6.v.textContent=VM.fmt(neMax,3)+NB+'mol';
+    this.r7.v.textContent=dtStr;
+    // curseur I
+    const hx=735+(I-0.05)/0.45*120;
+    c.set(this.fillI,{x2:hx.toFixed(1)});
+    c.set(this.hI,{cx:hx.toFixed(1)});
+    this.valI.textContent=VM.fmt(I,2)+NB+'A';
+    c.set(this.sliders,{opacity:s.handles});
+    c.set(this.div3,{opacity:s.handles});
+    this.hI.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // formule : valeurs en direct
+    if(this.fq){
+      this.fq.textContent=VM.fmt(qmax/1000,2)+'×10³'+NB+'C';
+      this.fn.textContent=VM.fmt(neMax,3)+NB+'mol';
+      this.fF.textContent=fmtInt(F)+NB+'C/mol';
+    }
+  },
+});
+</script></body></html>

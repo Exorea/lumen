@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Shading models: flat, Gouraud and Phong</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 5" data-level-fr="Niveau 5">
+<article class="deep">
+
+<h1 lang="en">Shading models: flat, Gouraud and Phong</h1>
+<h1 lang="fr">Les modèles d'ombrage : plat, Gouraud et Phong</h1>
+<p class="lede" lang="en">One lighting formula, three places to evaluate it — on each face, at each vertex, or at every pixel of the screen.</p>
+<p class="lede" lang="fr">Une même formule d'éclairage, trois endroits où l'évaluer : sur chaque face, à chaque sommet, ou en chaque pixel de l'écran.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A 3D object is a mesh of triangles, but light falls on a surface, not on a triangle: each point has its own <b>normal</b> N, the unit vector perpendicular to the surface there. A <b>shading model</b> decides where the lighting formula is evaluated. It adds three terms: a small <b>ambient</b> one so unlit parts stay visible, a <b>diffuse</b> one proportional to how much the surface faces the light, and a <b>specular</b> one for the shiny highlight. In the animation: blue base, yellow L, purple n.</p>
+<p>The diffuse term uses the dot product N·L, which for unit vectors equals cos θ, the angle between normal and light. The specular term uses R, the mirror reflection of L about N, compared with the view direction V (here (0, 0, 1), straight at the viewer), raised to a power n that shrinks the highlight (n = 32 in the animation).</p>
+</div>
+<div lang="fr">
+<p>Un objet 3D est un maillage de triangles, mais la lumière tombe sur une surface : chaque point a sa <b>normale</b> N, vecteur unitaire perpendiculaire à la surface. Un <b>modèle d'ombrage</b> décide où la formule d'éclairage est évaluée. Elle ajoute trois termes : un petit terme <b>ambiant</b> (les parties à l'ombre restent visibles), un terme <b>diffus</b> selon l'exposition à la lumière, et un terme <b>spéculaire</b> pour le reflet. Dans l'animation : base bleue, L jaune, n violette.</p>
+<p>Le terme diffus utilise le produit scalaire N·L = cos θ (vecteurs unitaires). Le terme spéculaire utilise R, symétrique de L par rapport à N, comparé à la direction de vue V (ici (0 ; 0 ; 1)), élevé à une puissance n qui rétrécit le reflet : n = 32 dans l'animation.</p>
+</div>
+<div class="formula">
+<span class="acc">I</span> = k<sub>a</sub>·<span class="c4">base</span> + k<sub>d</sub>·<span class="c4">base</span>·max(0, <span class="acc">N</span>·<span class="c3">L</span>) + k<sub>s</sub>·max(0, <span class="c1">R</span>·<span class="c2">V</span>)<sup class="acc">n</sup><br>
+<span class="c1">R</span> = 2(<span class="acc">N</span>·<span class="c3">L</span>)<span class="acc">N</span> − <span class="c3">L</span> &nbsp;·&nbsp; <span class="acc">N</span>·<span class="c3">L</span> = cos θ &nbsp;·&nbsp; <span class="acc">N</span>(P) = <span class="frac"><span>(1−u−v)<span class="acc">N</span><sub>A</sub> + u<span class="acc">N</span><sub>B</sub> + v<span class="acc">N</span><sub>C</sub></span><span>|(1−u−v)<span class="acc">N</span><sub>A</sub> + u<span class="acc">N</span><sub>B</sub> + v<span class="acc">N</span><sub>C</sub>|</span></span><br>
+<span lang="en"><span class="c1">flat</span>: I per face &nbsp;·&nbsp; <span class="c2">Gouraud</span>: interpolate <span class="c4">colours</span> &nbsp;·&nbsp; <span class="acc">Phong</span>: interpolate <span class="acc">normals</span>, I per pixel</span>
+<span lang="fr"><span class="c1">plat</span>&nbsp;: I par face &nbsp;·&nbsp; <span class="c2">Gouraud</span>&nbsp;: on interpole les <span class="c4">couleurs</span> &nbsp;·&nbsp; <span class="acc">Phong</span>&nbsp;: on interpole les <span class="acc">normales</span>, I par pixel</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="one triangle with three vertex normals, one light and one interior point">
+  <defs>
+    <marker id="arrA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><polygon points="0,0 10,5 0,10" fill="#9b8cff"/></marker>
+    <marker id="arrL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><polygon points="0,0 10,5 0,10" fill="#ffd166"/></marker>
+  </defs>
+  <polygon points="150,205 310,55 500,195" fill="#7cc4ff" fill-opacity=".07" stroke="#7cc4ff" stroke-width="2" stroke-linejoin="round"/>
+  <g stroke="#9b8cff" stroke-width="3" stroke-linecap="round" fill="none">
+    <line x1="150" y1="205" x2="124" y2="174" marker-end="url(#arrA)"/>
+    <line x1="310" y1="55" x2="310" y2="24" marker-end="url(#arrA)"/>
+    <line x1="500" y1="195" x2="526" y2="164" marker-end="url(#arrA)"/>
+  </g>
+  <g font-size="16" font-style="italic" fill="#9b8cff">
+    <text x="100" y="170">N<tspan baseline-shift="sub" font-size="12">A</tspan></text>
+    <text x="320" y="30">N<tspan baseline-shift="sub" font-size="12">B</tspan></text>
+    <text x="534" y="160">N<tspan baseline-shift="sub" font-size="12">C</tspan></text>
+  </g>
+  <line x1="55" y1="28" x2="132" y2="70" stroke="#ffd166" stroke-width="4" stroke-linecap="round" marker-end="url(#arrL)"/>
+  <text x="38" y="24" font-size="18" font-style="italic" font-weight="700" fill="#ffd166">L</text>
+  <g stroke="#7f8aa8" stroke-width="1.2" stroke-dasharray="4 5">
+    <line x1="320" y1="152" x2="150" y2="205"/>
+    <line x1="320" y1="152" x2="310" y2="55"/>
+    <line x1="320" y1="152" x2="500" y2="195"/>
+  </g>
+  <g font-size="14" fill="#7f8aa8">
+    <text x="222" y="172">1/3</text>
+    <text x="294" y="100">1/3</text>
+    <text x="408" y="170">1/3</text>
+  </g>
+  <circle cx="320" cy="152" r="5.5" fill="#9b8cff"/>
+  <text x="331" y="158" font-size="17" font-style="italic" font-weight="700" fill="#9b8cff">P</text>
+  <text lang="en" x="320" y="243" text-anchor="middle" font-size="15">one triangle · three vertex normals N_A, N_B, N_C · one light L · a point P with weights 1/3</text>
+  <text lang="fr" x="320" y="243" text-anchor="middle" font-size="15">un triangle · trois normales de sommets N_A, N_B, N_C · une lumière L · un point P de poids 1/3</text>
+</svg>
+<figcaption lang="en">Inside one triangle: normals N_A, N_B, N_C and light L are known; the colour of each point P (the centroid, weights 1/3) depends on the shading model.</figcaption>
+<figcaption lang="fr">Dans un triangle : normales N_A, N_B, N_C et lumière L sont connues ; la couleur de chaque point P (le centre, poids 1/3) dépend du modèle d'ombrage.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li><b>Rasterisation:</b> the triangle is filled on screen and every pixel inside receives barycentric weights (1−u−v, u, v) — how much of each vertex A, B, C it contains.</li>
+<li><b>Flat:</b> one normal for the whole face (cross product of two edges), the formula evaluated once, and every pixel painted the same colour.</li>
+<li><b>Gouraud:</b> the formula is evaluated at the three vertices only, then the three colours are blended: I(P) = (1−u−v)·I<sub>A</sub> + u·I<sub>B</sub> + v·I<sub>C</sub>.</li>
+<li><b>Phong:</b> the normals are blended instead — N(P) = normalize((1−u−v)·N<sub>A</sub> + u·N<sub>B</sub> + v·N<sub>C</sub>) — and the formula is evaluated at every pixel with that normal.</li>
+<li><b>Cost</b> follows the number of evaluations: one per face, one per vertex, one per pixel.</li>
+</ol>
+<p><b>Worked example.</b> A triangle whose three vertex normals all make 60° with the light L = (0, 0, 1): N·L = cos 60° = 0.5 at each vertex, for instance N<sub>A</sub> = (0.866, 0, 0.5), N<sub>B</sub> = (−0.433, 0.75, 0.5), N<sub>C</sub> = (−0.433, −0.75, 0.5). At the centroid P the weights are u = v = 1/3. <b>Gouraud:</b> I(P) = 0.5, the average of the vertex values; with the animation's constants (k<sub>a</sub> = 0.16, k<sub>d</sub> = 0.84) the brightness factor is 0.16 + 0.84 × 0.5 = 0.58, giving rgb(72, 114, 148) for the base rgb(124, 196, 255). <b>Phong:</b> the blended normal is (0, 0, 0.5), renormalised to (0, 0, 1): N·L = 1, R = (0, 0, 1) points straight at V, so max(0, R·V)<sup>32</sup> = 1 adds 0.95 × 255 ≈ 242 per channel: the pixel saturates to white rgb(255, 255, 255). A highlight between the vertices: Gouraud misses it, Phong catches it.</p>
+</div>
+<div lang="fr">
+<ol>
+<li><b>Rastérisation :</b> le triangle est rempli et chaque pixel reçoit des poids barycentriques (1−u−v, u, v), la part de chaque sommet A, B, C.</li>
+<li><b>Plat :</b> une seule normale pour la face (produit vectoriel de deux arêtes), la formule évaluée une fois, tous les pixels de la même couleur.</li>
+<li><b>Gouraud :</b> la formule n'est évaluée qu'aux trois sommets, puis les trois couleurs sont mélangées : I(P) = (1−u−v)·I<sub>A</sub> + u·I<sub>B</sub> + v·I<sub>C</sub>.</li>
+<li><b>Phong :</b> on mélange les normales — N(P) = normalise((1−u−v)·N<sub>A</sub> + u·N<sub>B</sub> + v·N<sub>C</sub>) — et on évalue la formule en chaque pixel avec cette normale.</li>
+<li><b>Le coût</b> suit le nombre d'évaluations : une par face, une par sommet, une par pixel.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Un triangle dont les trois normales de sommets font 60° avec L = (0 ; 0 ; 1) : N·L = cos 60° = 0,5 en chaque sommet, p. ex. N<sub>A</sub> = (0,866 ; 0 ; 0,5), N<sub>B</sub> = (−0,433 ; 0,75 ; 0,5), N<sub>C</sub> = (−0,433 ; −0,75 ; 0,5). Au centre P, u = v = 1/3. <b>Gouraud :</b> I(P) = 0,5, moyenne des sommets ; avec les constantes de l'animation (k<sub>a</sub> = 0,16, k<sub>d</sub> = 0,84), le facteur vaut 0,16 + 0,84 × 0,5 = 0,58, soit rgb(72, 114, 148) pour la base rgb(124, 196, 255). <b>Phong :</b> la normale mélangée vaut (0 ; 0 ; 0,5), renormalisée en (0 ; 0 ; 1) : N·L = 1, R = (0 ; 0 ; 1) pointe droit vers V, donc max(0, R·V)<sup>32</sup> = 1 ajoute 0,95 × 255 ≈ 242 par canal : le pixel sature en blanc rgb(255, 255, 255). Un reflet entre les sommets : Gouraud le manque, Phong le capture.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Highlights smaller than one triangle.</b> Gouraud can only reproduce what the vertices see: a specular highlight falling between vertices is dimmed or missed (see the example). Each triangle is filled with a linear gradient whose slope jumps at every edge, so the eye picks up faint <b>Mach bands</b>.</p>
+<p class="note pitfall"><b>Forgetting to renormalise.</b> Blending unit normals gives a shorter vector ((0, 0, 0.5) in the example); skipping the division by the length in N(P) shrinks N·L and darkens the middle of large triangles.</p>
+<p class="note pitfall"><b>The silhouette stays polygonal in all three models.</b> Shading changes colours, never geometry: a sphere of 96 triangles has a 96-sided outline whatever the model.</p>
+<p class="note good"><b>Per pixel is the default today.</b> Modern GPUs run the Phong version: vertices only interpolate, lighting runs per pixel on thousands of cores. Flat shading survives as a deliberate style (low-poly); Gouraud is mostly history — mid-1990s consoles used it, per-pixel lighting was too expensive.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Des reflets plus petits qu'un triangle.</b> Gouraud ne reproduit que ce que voient les sommets : un reflet entre les sommets est affaibli ou manqué (voir l'exemple). Chaque triangle étant rempli d'un dégradé dont la pente saute à chaque arête, l'œil y distingue de fines <b>bandes de Mach</b>.</p>
+<p class="note pitfall"><b>Oublier de renormaliser.</b> Mélanger des normales unitaires donne un vecteur plus court ((0 ; 0 ; 0,5) dans l'exemple) ; sans division par la norme, N·L rétrécit et le milieu des grands triangles s'assombrit.</p>
+<p class="note pitfall"><b>La silhouette reste polygonale dans les trois modèles.</b> L'ombrage ne change que les couleurs, jamais la géométrie : une sphère de 96 triangles a un contour de 96 côtés, quel que soit le modèle.</p>
+<p class="note good"><b>Par pixel est la norme aujourd'hui.</b> Les GPU modernes exécutent la version de Phong : les sommets n'interpolent que des valeurs, l'éclairage tourne par pixel sur des milliers de cœurs. L'ombrage plat survit comme style délibéré (low-poly) ; Gouraud relève de l'histoire (consoles des années 1990).</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Flat shading is the oldest: the first raster images of the late 1960s filled each polygon with one colour. Henri Gouraud, a French researcher, published his interpolation method in 1971 to shade curved surfaces. Bui Tuong Phong introduced his model in a 1975 paper (<i>Communications of the ACM</i>), which also gave the specular term. Jim Blinn simplified the highlight in 1977 with the halfway vector H. Through the 1990s, arcade machines and consoles shaded per vertex; per-pixel lighting became the GPU default in the early 2000s.</p>
+</div>
+<div lang="fr">
+<p>L'ombrage plat est le plus ancien : les premières images rastérisées de la fin des années 1960 remplissaient chaque polygone d'une seule couleur. Henri Gouraud, chercheur français, a publié sa méthode d'interpolation en 1971 pour ombrager les surfaces courbes. Bui Tuong Phong a présenté son modèle dans un article de 1975 (<i>Communications of the ACM</i>), qui donnait aussi le terme spéculaire. Jim Blinn a simplifié le reflet en 1977 avec le vecteur « demi-chemin » H. Dans les années 1990, bornes et consoles ombrageaient par sommet ; le par pixel est arrivé sur GPU au début des années 2000.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="lambert.html"><span lang="en">Lambert's law (the diffuse term)</span><span lang="fr">Loi de Lambert (le terme diffus)</span></a></li>
+  <li><a href="phong.html"><span lang="en">Phong reflection model (the highlight)</span><span lang="fr">Modèle de réflexion de Phong (le reflet)</span></a></li>
+  <li><a href="normals.html"><span lang="en">Surface normals</span><span lang="fr">Normales aux surfaces</span></a></li>
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product N·L (maths)</span><span lang="fr">Produit scalaire N·L (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/shading-models.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

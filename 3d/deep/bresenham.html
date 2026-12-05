@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Line drawing (Bresenham)</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Line drawing (Bresenham)</h1>
+<h1 lang="fr">Tracer une ligne (Bresenham)</h1>
+<p class="lede" lang="en">How a straight line becomes pixels: in each column, one sign test on an integer error term picks the nearest pixel — a 1965 trick still drawing every line on every screen.</p>
+<p class="lede" lang="fr">Comment une droite devient des pixels : à chaque colonne, un test de signe sur un entier choisit le pixel le plus proche — une astuce de 1965 qui trace encore chaque ligne.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A screen can light only whole pixels, so a line must become a set of pixels — and the choice matters. For a gentle line (slope between 0 and 1), the line crosses each column once, so the problem reduces to one question per column: which of the two neighbouring pixels is closer?</p>
+<p>That question has an exact, cheap answer: in the next column the ideal line is at height y&nbsp;+ <span class="frac"><span class="c3">Δy</span><span class="c2">Δx</span></span>, the midpoint of the two candidate centres at y&nbsp;+&nbsp;½. The line is above the midpoint exactly when <span class="frac"><span class="c3">Δy</span><span class="c2">Δx</span></span> &gt; ½; multiplying by the positive 2<span class="c2">Δx</span> turns this into the integer test <span class="acc">D</span> &gt; 0 of the animation. Bresenham’s algorithm keeps this <span class="acc">D</span>, updated with additions only.</p>
+<p>Why integers? Integer addition is the cheapest operation on a chip — in the 1960s there was often no fast floating point, and GPUs still run integer units at full speed. One comparison and a few additions per pixel draw a perfect line, so the loop still runs everywhere: plotters, screens, fonts, triangle edges.</p>
+</div>
+<div lang="fr">
+<p>Un écran ne peut allumer que des pixels entiers : il faut la convertir en pixels, et le choix compte — un mauvais pixel, et la ligne est bancale. Pour une droite pas trop inclinée (pente entre 0 et 1), elle traverse chaque colonne une fois : une seule question par colonne — des deux voisins, lequel est le plus proche&nbsp;?</p>
+<p>Cette question a une réponse exacte et peu coûteuse : à la colonne suivante, la ligne idéale est à la hauteur y&nbsp;+ <span class="frac"><span class="c3">Δy</span><span class="c2">Δx</span></span>, le milieu des candidats à y&nbsp;+&nbsp;½ ; au-dessus du milieu exactement quand <span class="frac"><span class="c3">Δy</span><span class="c2">Δx</span></span> &gt; ½ — multiplier par le positif 2<span class="c2">Δx</span> en fait le test entier <span class="acc">D</span> &gt; 0 de l’animation. L’algorithme conserve ce <span class="acc">D</span>, mis à jour par additions.</p>
+<p>Pourquoi les entiers&nbsp;? L’addition entière est l’opération la moins chère d’une puce — dans les années 1960, souvent aucune virgule flottante rapide ; aujourd’hui encore, les GPU tournent en entiers à plein régime. Une comparaison et quelques additions par pixel tracent une ligne parfaite : d’où sa présence partout, des tables traçantes aux arêtes de triangles 3D.</p>
+</div>
+<div class="formula">
+<span class="acc">D</span><sub>0</sub> = 2·<span class="c3">Δy</span> − <span class="c2">Δx</span>
+&nbsp;·&nbsp; <span lang="en"><span class="acc">if</span> D &gt; 0:</span><span lang="fr"><span class="acc">si</span> D &gt; 0&nbsp;:</span> <span class="good">y++</span>, <span class="acc">D</span> −= 2·<span class="c2">Δx</span>
+&nbsp;·&nbsp; <span class="acc">D</span> += 2·<span class="c3">Δy</span><br>
+<span class="acc">D</span> = 2·<span class="c2">Δx</span> · ( <span class="c4" lang="en">line at x+1</span><span class="c4" lang="fr">ligne en x+1</span> − <span class="c1">y</span> − <span class="frac"><span>1</span><span>2</span></span> )
+&nbsp;⇒&nbsp; <span class="acc">D</span> &gt; 0 ⟺ <span lang="en">line above the midpoint</span><span lang="fr">ligne au-dessus du milieu</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="Bresenham midpoint test on a 6 by 4 pixel grid · test du milieu de Bresenham sur une grille de 6 × 4 pixels">
+  <!-- grid -->
+  <path d="M70 30V222 M118 30V222 M166 30V222 M214 30V222 M262 30V222 M310 30V222 M358 30V222 M70 30H358 M70 78H358 M70 126H358 M70 174H358 M70 222H358" stroke="#3a4566" stroke-width="1" opacity=".55" fill="none"/>
+  <path d="M70 30V222H358" stroke="#7f8aa8" stroke-width="1.6" fill="none"/>
+  <text x="70" y="18" font-size="14" style="fill:#8a95b3">6 × 4</text>
+  <text x="374" y="220" font-size="16" font-style="italic">x</text>
+  <text x="58" y="46" font-size="16" font-style="italic" text-anchor="end">y</text>
+  <!-- current column -->
+  <rect x="166" y="30" width="48" height="192" fill="#ffd166" fill-opacity=".07" stroke="#ffd166" stroke-width="2"/>
+  <!-- ideal line -->
+  <line x1="94" y1="198" x2="334" y2="102" stroke="#7cc4ff" stroke-width="2.5" stroke-linecap="round"/>
+  <text lang="en" x="266" y="152" font-size="13" style="fill:#7cc4ff">ideal line</text>
+  <text lang="fr" x="266" y="152" font-size="13" style="fill:#7cc4ff">ligne idéale</text>
+  <!-- chosen pixels -->
+  <rect x="72" y="176" width="44" height="44" rx="6" fill="#ff7a59"/>
+  <rect x="120" y="176" width="44" height="44" rx="6" fill="#ff7a59"/>
+  <rect x="168" y="128" width="44" height="44" rx="6" fill="#ff7a59"/>
+  <rect x="216" y="128" width="44" height="44" rx="6" fill="#ff7a59"/>
+  <rect x="264" y="80" width="44" height="44" rx="6" fill="#ff7a59"/>
+  <rect x="312" y="80" width="44" height="44" rx="6" fill="#ff7a59"/>
+  <!-- the two candidates of the current column -->
+  <rect x="168" y="176" width="44" height="44" rx="4" fill="none" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <rect x="168" y="128" width="44" height="44" rx="4" fill="none" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <!-- midpoint between the two candidate centres -->
+  <line x1="190" y1="198" x2="190" y2="150" stroke="#9b8cff" stroke-width="1" stroke-dasharray="2 3" opacity=".7"/>
+  <circle cx="190" cy="174" r="5" fill="#9b8cff"/>
+  <text x="180" y="179" font-size="16" font-style="italic" text-anchor="end" style="fill:#9b8cff">M</text>
+  <text x="164" y="120" font-size="15" font-weight="700" text-anchor="end" style="fill:#7ee787">y++</text>
+  <!-- endpoints -->
+  <circle cx="94" cy="198" r="6" fill="#0d1220" stroke="#e8ecf6" stroke-width="2.5"/>
+  <circle cx="334" cy="102" r="6" fill="#0d1220" stroke="#e8ecf6" stroke-width="2.5"/>
+  <text x="94" y="168" font-size="15" font-style="italic" font-weight="600" text-anchor="middle">P0</text>
+  <text x="334" y="72" font-size="15" font-style="italic" font-weight="600" text-anchor="middle">P1</text>
+  <!-- decision variable under each column -->
+  <text x="58" y="250" font-size="15" font-style="italic" text-anchor="end" style="fill:#9b8cff">D</text>
+  <g font-family="ui-monospace, Menlo, monospace" font-size="14" text-anchor="middle" style="fill:#9b8cff">
+    <text x="94" y="248">−1</text>
+    <text x="142" y="248">3</text>
+    <text x="190" y="248">−3</text>
+    <text x="238" y="248">1</text>
+    <text x="286" y="248">−5</text>
+    <text x="334" y="248">−1</text>
+  </g>
+  <!-- explanation panel -->
+  <rect x="396" y="30" width="224" height="86" rx="12" fill="#151c2f" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="410" y="56" font-size="15" style="fill:#8a95b3">The midpoint test</text>
+  <text lang="fr" x="410" y="56" font-size="15" style="fill:#8a95b3">Le test du milieu</text>
+  <g font-size="13">
+    <text lang="en" x="410" y="80">D &gt; 0: above M → <tspan style="fill:#7ee787" font-weight="700">y++</tspan></text>
+    <text lang="fr" x="410" y="80">D &gt; 0&nbsp;: au-dessus de M → <tspan style="fill:#7ee787" font-weight="700">y++</tspan></text>
+    <text lang="en" x="410" y="100">D ≤ 0: keep y</text>
+    <text lang="fr" x="410" y="100">D ≤ 0&nbsp;: garder y</text>
+  </g>
+</svg>
+<figcaption lang="en">From (0, 0) to (5, 2): Δx = 5, Δy = 2, D₀ = −1. The sign of D (bottom row) tells whether the ideal line (blue) passes above the midpoint M (purple) of the two candidates (dashed): above → y++. The chosen pixels (orange) are the nearest to the line.</figcaption>
+<figcaption lang="fr">De (0 ; 0) à (5 ; 2) : Δx = 5, Δy = 2, D₀ = −1. Le signe de D (ligne du bas) dit si la ligne idéale (bleue) passe au-dessus du milieu M (violet) des deux candidats (pointillés) : au-dessus → y++. Les pixels orange sont les plus proches de la ligne.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Work in the gentle octant 0 ≤ Δy ≤ Δx, x0 ≤ x1: one pixel per column suffices; other directions follow by symmetry (see pitfalls).</li>
+<li>Set y = y0 and initialize the error term: <code>D = 2Δy − Δx</code>.</li>
+<li>For each column x: plot (x, y); if <code>D &gt; 0</code>, step up (<code>y++</code>, <code>D −= 2Δx</code>); always <code>D += 2Δy</code>.</li>
+<li>Geometrically, D = 2Δx × (gap between the line at x+1 and the midpoint y + ½): its sign says where the line passes, so the pixel kept is always the nearest.</li>
+<li>Cost per column: one comparison, two additions/subtractions, and ×2 as bit shifts. Integers only — no division, no floating point.</li>
+</ol>
+<p><b>Worked example.</b> Take P0 = (0, 0), P1 = (5, 2): Δx = 5, Δy = 2, D₀ = 2×2 − 5 = −1, ideal line y = 0.4x. x = 0: plot (0, 0), D = −1 ≤ 0, D becomes 3. x = 1: plot (1, 0), D = 3 &gt; 0, so y++ (y = 1), D = −3. x = 2: plot (2, 1), D = −3, D becomes 1. x = 3: plot (3, 1), D = 1 &gt; 0, so y++ (y = 2), D = −5. x = 4: plot (4, 2), D = −5. x = 5: plot (5, 2). Pixels drawn: (0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2) — the nearest to y = 0.4x, matching the D row in the figure. Largest gap: 0.4 pixel at x = 1, never more than 0.5.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Rester dans l’octant gentil 0 ≤ Δy ≤ Δx, x0 ≤ x1 : un pixel par colonne suffit ; les autres directions suivent par symétrie (voir pièges).</li>
+<li>Poser y = y0 et initialiser le terme d’erreur : <code>D = 2Δy − Δx</code>.</li>
+<li>Pour chaque colonne x : tracer (x ; y) ; si <code>D &gt; 0</code>, monter (<code>y++</code>, <code>D −= 2Δx</code>) ; toujours <code>D += 2Δy</code>.</li>
+<li>Géométriquement, D = 2Δx × (écart entre la ligne en x+1 et le milieu y + ½) : son signe dit où passe la ligne, le pixel gardé est le plus proche.</li>
+<li>Coût : une comparaison, deux additions/soustractions, des ×2 en décalages de bits. Que des entiers.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons P0 = (0 ; 0), P1 = (5 ; 2) : Δx = 5, Δy = 2, D₀ = 2×2 − 5 = −1, ligne y = 0,4x. x = 0 : on trace (0 ; 0), D = −1 ≤ 0, D = 3. x = 1 : on trace (1 ; 0), D = 3 &gt; 0, donc y++ (y = 1), D = −3. x = 2 : on trace (2 ; 1), D = −3, D = 1. x = 3 : on trace (3 ; 1), D = 1 &gt; 0, donc y++ (y = 2), D = −5. x = 4 : on trace (4 ; 2), D = −5. x = 5 : on trace (5 ; 2). Pixels tracés : (0 ; 0), (1 ; 0), (2 ; 1), (3 ; 1), (4 ; 2), (5 ; 2), les plus proches de y = 0,4x comme la ligne D de la figure. Écart maximal : 0,4 pixel, jamais plus de 0,5.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Only one octant.</b> The loop assumes 0 ≤ Δy ≤ Δx; a steeper line swaps x and y (one pixel per row), negative Δx or Δy are mirrored — the full algorithm applies these eight symmetries to the same loop.</p>
+<p class="note pitfall"><b>Exact ties, D = 0.</b> If the line passes exactly through the midpoint (slope 1/2), “D &gt; 0” keeps y. Any fixed tie-break is fine — the error stays under half a pixel — but it must not change, or the line flickers between two pixels across frames.</p>
+<p class="note pitfall"><b>The staircase remains.</b> One pixel per column is optimal with whole pixels, yet diagonals still look jagged; softening takes several samples per pixel (see anti-aliasing). A 1-pixel line is 1 pixel thick, and joints can show gaps or double pixels.</p>
+<p class="note good"><b>Why it survives.</b> One comparison and a few integer additions per column — ×2 are only bit shifts. That enabled interactive drawing on 1960s hardware without floating point; GPUs still run this loop’s descendant, in integers, for every line and triangle edge.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Un seul octant.</b> La boucle suppose 0 ≤ Δy ≤ Δx ; une ligne plus raide échange x et y (un pixel par ligne), Δx ou Δy négatifs se symétrisent : huit symétries sur la même boucle.</p>
+<p class="note pitfall"><b>Égalité exacte, D = 0.</b> Si la droite passe exactement par le milieu (pente 1/2), «&nbsp;D &gt; 0&nbsp;» garde y. Tout choix fixe convient — l’erreur reste sous un demi-pixel — mais s’il change, la ligne clignote entre deux pixels d’une image à l’autre.</p>
+<p class="note pitfall"><b>L’escalier reste.</b> Un pixel par colonne est optimal, mais la diagonale paraît en escalier ; l’adoucir demande plusieurs échantillons par pixel (voir l’anticrénelage). Une ligne d’un pixel fait un pixel d’épaisseur ; les raccords peuvent montrer trous ou pixels doubles.</p>
+<p class="note good"><b>Pourquoi elle survit.</b> Une comparaison et quelques additions entières par colonne — les ×2 ne sont que des décalages de bits. De quoi tracer en interactif dès les années 1960 sans virgule flottante ; les GPU exécutent encore cette boucle, en entiers, pour chaque ligne et arête de triangle.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Jack Bresenham, an IBM engineer, published the algorithm in 1965 in an IBM technical report for digital plotters, stressing that it needed only integer additions, subtractions and one comparison; he later said he had developed it in the early 1960s. With floating point slow or absent, an integer-only loop meant interactive rather than overnight drawing, and it spread to displays, printers and vector fonts. The midpoint idea was reinvented — in 1991 Xiaolin Wu published an anti-aliased line algorithm shading the two nearest pixels with the exact fractional error. Today every GPU still runs a descendant of this loop, in integers, billions of times per second.</p>
+</div>
+<div lang="fr">
+<p>Jack Bresenham, ingénieur chez IBM, a publié l’algorithme en 1965 dans un rapport technique sur les tables traçantes — il ne fallait que additions et soustractions entières plus une comparaison ; il a dit plus tard l’avoir mis au point au début des années 1960. La virgule flottante étant lente ou absente, une boucle entière signifiait un tracé interactif plutôt qu’une nuit de calcul : l’algorithme a gagné écrans, imprimantes et polices vectorielles. L’idée du milieu a été réinventée : en 1991, Xiaolin Wu a publié une ligne anticrénelée teintant les deux plus proches pixels avec l’erreur fractionnaire exacte. Chaque GPU exécute aujourd’hui un descendant de cette boucle, en entiers, des milliards de fois par seconde.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="pixels.html"><span lang="en">Pixels and raster images</span><span lang="fr">Pixels et images matricielles</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Rastérisation de triangles</span></a></li>
+  <li><a href="antialiasing.html"><span lang="en">Aliasing and anti-aliasing</span><span lang="fr">Crénelage et anticrénelage</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/bresenham.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

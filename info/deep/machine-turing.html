@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La machine de Turing · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La machine de Turing</b></nav><span class="lt-acts"><a href="../pages/machine-turing.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>La machine de Turing</h1>
+<p class="lede">Un ruban de cases, une tête qui lit une case à la fois, une règle de deux lignes : cette machine imaginaire peut réaliser n'importe quel calcul. Cette page creuse ce que montre l'animation : comment elle ajoute 1 à un nombre binaire, et pourquoi ce modèle minuscule définit « ce qu'un ordinateur peut calculer ».</p>
+
+<h2>L'idée</h2>
+<p>Une machine de Turing est un modèle, c'est-à-dire une machine imaginaire définie avec précision. Le <b>ruban</b>, découpé en cases, sert de mémoire : il contient des symboles (ici des 0 et des 1) et peut s'allonger autant que nécessaire. La <b>tête de lecture</b> est toujours posée sur une seule case : elle lit le symbole de cette case, elle peut y écrire, puis elle se déplace d'exactement une case, à gauche ou à droite. La <b>table de règles</b> est le programme : une liste courte qui dit quoi faire dans chaque situation.</p>
+<div class="formula">
+Règle : si la tête lit <i>ce symbole</i>, alors<br>
+écrire <i>tel symbole</i> → se déplacer d'une case (à gauche ou à droite) → changer d'état, ou s'arrêter
+</div>
+<p>La machine possède aussi un <b>état</b>, un numéro qu'elle garde en mémoire : la règle à appliquer dépend du symbole lu <b>et</b> de l'état courant. Dans l'animation, la machine incrémente un nombre binaire (elle ajoute 1) avec seulement deux règles.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un ruban binaire 1011 avec la tête sur la case de droite, la règle au centre, puis le ruban 1100 après l'arrêt">
+  <text x="320" y="20" text-anchor="middle" font-size="14" fill="#8a95b3">la tête ne regarde qu'une case à la fois</text>
+  <polygon points="392,26 412,26 402,42" fill="#ff7a59"/>
+  <rect x="118" y="48" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="200" y="48" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="282" y="48" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="364" y="48" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="446" y="48" width="76" height="52" fill="#151c2f" stroke="#3a4566" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="156" y="85" text-anchor="middle" font-size="22" font-weight="bold" fill="#4fd1c5">1</text>
+  <text x="238" y="85" text-anchor="middle" font-size="22" font-weight="bold" fill="#4fd1c5">0</text>
+  <text x="322" y="85" text-anchor="middle" font-size="22" font-weight="bold" fill="#4fd1c5">1</text>
+  <text x="402" y="85" text-anchor="middle" font-size="22" font-weight="bold" fill="#4fd1c5">1</text>
+  <text x="486" y="85" text-anchor="middle" font-size="18" fill="#8a95b3">·</text>
+  <text x="320" y="130" text-anchor="middle" font-size="14" fill="#8a95b3">1011 = onze : la tête lit le 1 de droite</text>
+  <text x="320" y="156" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffd166">règle : lire 1 → écrire 0, aller à gauche</text>
+  <text x="320" y="176" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffd166">lire 0 → écrire 1, s'arrêter</text>
+  <polygon points="228,181 248,181 238,197" fill="#ff7a59"/>
+  <rect x="118" y="200" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="200" y="200" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="282" y="200" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="364" y="200" width="76" height="52" fill="#151c2f" stroke="#4fd1c5" stroke-width="2.5"/>
+  <rect x="446" y="200" width="76" height="52" fill="#151c2f" stroke="#3a4566" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="156" y="237" text-anchor="middle" font-size="22" font-weight="bold" fill="#7cc4ff">1</text>
+  <text x="238" y="237" text-anchor="middle" font-size="22" font-weight="bold" fill="#7cc4ff">1</text>
+  <text x="322" y="237" text-anchor="middle" font-size="22" font-weight="bold" fill="#7cc4ff">0</text>
+  <text x="402" y="237" text-anchor="middle" font-size="22" font-weight="bold" fill="#7cc4ff">0</text>
+  <text x="486" y="237" text-anchor="middle" font-size="18" fill="#8a95b3">·</text>
+  <text x="320" y="286" text-anchor="middle" font-size="14" fill="#7cc4ff">résultat : 1100 = douze, la machine s'arrête</text>
+</svg>
+<figcaption>En haut, le ruban au départ : 1011, soit onze, avec la tête (en orange) sur la case de droite. Au centre, la règle. En bas, le ruban à l'arrêt : 1100, soit douze. La tête a transformé les cases une par une, sans jamais sauter de case.</figcaption>
+</figure>
+<ol>
+  <li>La tête <b>lit la case</b> sous elle. C'est sa seule source d'information : elle ignore le reste du ruban.</li>
+  <li>Elle <b>cherche la règle</b> qui correspond à ce qu'elle lit et à son état courant. Ici la table est si courte que le symbole lu suffit.</li>
+  <li>Elle <b>exécute la règle</b> : elle écrit le nouveau symbole, se déplace d'exactement une case, puis change d'état. Jamais de saut de plusieurs cases.</li>
+  <li>Elle <b>recommence</b> : nouvelle case, nouvelle lecture, même mécanisme — lire, écrire, se déplacer.</li>
+  <li>Elle <b>s'arrête</b> quand la règle appliquée le lui dit. Le ruban contient alors le résultat.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Le ruban porte 1011, soit 8 + 0 + 2 + 1 = 11. La tête est sur la case de droite. Pas 1 : elle lit 1, écrit 0, va à gauche : ruban 1010. Pas 2 : encore un 1, elle écrit 0 et va à gauche : ruban 1000. Pas 3 : elle lit 0, écrit 1 et s'arrête : ruban 1100. Vérification : 1100 = 8 + 4 = 12. Trois pas pour ajouter 1, car les deux 1 de droite deviennent des 0 et le 0 suivant devient 1.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La machine comprend ce qu'elle fait. » Non.</b> Elle applique une règle : elle compare le symbole lu avec sa table, réécrit, se déplace. Elle ne « sait » pas que 1011 veut dire onze : tout le sens du calcul est dans la règle, écrite par quelqu'un d'autre. Un vrai processeur non plus : il exécute des instructions sans les interpréter.</div>
+<div class="note"><b>Le ruban est aussi long qu'il le faut.</b> La machine de Turing n'est pas un objet réel mais un modèle, sans limite de mémoire. Quand la tête sort des cases écrites, elle trouve des cases vides, notées ·, et peut continuer. C'est ce qui permet d'étudier le calcul sans se préoccuper de la taille d'une vraie mémoire.</div>
+<div class="note pitfall"><b>Attention : certaines entrées font tourner la machine sans fin.</b> Selon la règle et le contenu initial du ruban, la tête peut boucler pour toujours, sans jamais rencontrer l'instruction d'arrêt. Ce n'est pas un défaut évitable : Turing a montré en 1936 qu'aucune méthode générale ne peut décider, pour toute machine et toute entrée, si elle finira par s'arrêter. C'est le problème de l'arrêt : il est indécidable.</div>
+<div class="note"><b>Une seule machine peut simuler toutes les autres.</b> Il existe des machines dites <b>universelles</b> : on écrit sur leur ruban la table de règles d'une autre machine, et elles rejouent son calcul pas à pas. C'est l'ancêtre du programme enregistré : changer de calcul revient à changer le contenu du ruban, pas la machine elle-même.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>En 1936, le mathématicien britannique <b>Alan Turing</b> (1912–1954), alors âgé de 23 ans, publie un article intitulé <i>On Computable Numbers</i>. Il y définit sa machine pour répondre à une question de David Hilbert : existe-t-il une méthode générale capable de décider, pour toute affirmation mathématique, si elle est démontrable ? Turing montre que la réponse est non, en s'appuyant sur le problème de l'arrêt. La machine n'a jamais été construite : c'est un modèle, mais il fixe une définition rigoureuse de « ce qui est calculable ». Pendant la Seconde Guerre mondiale, Turing a participé, à Bletchley Park au Royaume-Uni, au décryptage des messages allemands. Le prix Turing, distinction la plus prestigieuse de l'informatique, porte son nom depuis 1966.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="von-neumann.html">L'architecture von Neumann</a></li>
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/machine-turing.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

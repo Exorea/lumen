@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La complexité · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>La complexité</b></nav><span class="lt-acts"><a href="../pages/complexite.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>La complexité</h1>
+<p class="lede">Trois coureurs partent ensemble, mais leurs allures ne se ressemblent pas. Cette page creuse ce que montre l'animation : pourquoi certaines méthodes restent raisonnables quand les données grandissent, et pourquoi d'autres deviennent impossibles, même pour la machine la plus rapide.</p>
+
+<h2>L'idée</h2>
+<p>Un programme résout un problème en effectuant des <b>étapes</b> : comparer deux nombres, lire une case, écrire un résultat. La <b>complexité</b> d'une méthode, c'est le nombre d'étapes qu'elle demande, compté en fonction de <b>n</b>, la taille des données. Pour une liste de nombres, n est par exemple le nombre d'éléments à trier.</p>
+<p>On ne compte pas en secondes : une durée dépend de la machine, du jour, de ce qui tourne à côté. Un nombre d'étapes ne dépend que de la méthode et de n. C'est ce qui permet de comparer deux méthodes avant même de les programmer.</p>
+<div class="formula">
+n éléments → n étapes : parcourir la liste une fois<br>
+n éléments → environ n·log<sub>2</sub>(n) étapes : un bon tri<br>
+n éléments → 2<sup>n</sup> étapes : essayer toutes les combinaisons
+</div>
+<p>Le symbole log<sub>2</sub> se lit « logarithme de base deux » : log<sub>2</sub>(n) compte combien de fois on peut diviser n par 2 avant d'arriver à 1. log<sub>2</sub>(8) = 3, car 8 → 4 → 2 → 1 ; log<sub>2</sub>(1 024) = 10.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Nombre d'étapes pour n = 10, 20 et 30 selon la méthode : n, n·log₂(n) ou 2ⁿ">
+  <rect x="60" y="19" width="14" height="14" rx="3" fill="#ff7a59"/>
+  <text x="82" y="31" font-size="15" fill="#8a95b3">n</text>
+  <rect x="130" y="19" width="14" height="14" rx="3" fill="#4fd1c5"/>
+  <text x="152" y="31" font-size="15" fill="#8a95b3">n·log₂(n)</text>
+  <rect x="250" y="19" width="14" height="14" rx="3" fill="#ffd166"/>
+  <text x="272" y="31" font-size="15" fill="#8a95b3">2ⁿ</text>
+  <line x1="56" y1="250" x2="608" y2="250" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="618,250 606,244 606,256" fill="#3a4566"/>
+  <rect x="60" y="228" width="40" height="22" rx="3" fill="#ff7a59"/>
+  <rect x="120" y="216" width="40" height="34" rx="3" fill="#4fd1c5"/>
+  <rect x="180" y="183" width="40" height="67" rx="3" fill="#ffd166"/>
+  <rect x="240" y="221" width="40" height="29" rx="3" fill="#ff7a59"/>
+  <rect x="300" y="207" width="40" height="43" rx="3" fill="#4fd1c5"/>
+  <rect x="360" y="117" width="40" height="133" rx="3" fill="#ffd166"/>
+  <rect x="440" y="217" width="40" height="33" rx="3" fill="#ff7a59"/>
+  <rect x="500" y="202" width="40" height="48" rx="3" fill="#4fd1c5"/>
+  <rect x="560" y="50" width="40" height="200" rx="3" fill="#ffd166"/>
+  <text x="80" y="220" text-anchor="middle" font-size="13" fill="#8a95b3">10</text>
+  <text x="140" y="208" text-anchor="middle" font-size="13" fill="#8a95b3">33</text>
+  <text x="200" y="175" text-anchor="middle" font-size="13" fill="#8a95b3">1 024</text>
+  <text x="260" y="213" text-anchor="middle" font-size="13" fill="#8a95b3">20</text>
+  <text x="320" y="199" text-anchor="middle" font-size="13" fill="#8a95b3">86</text>
+  <text x="380" y="109" text-anchor="middle" font-size="13" fill="#8a95b3">1 048 576</text>
+  <text x="460" y="209" text-anchor="middle" font-size="13" fill="#8a95b3">30</text>
+  <text x="520" y="194" text-anchor="middle" font-size="13" fill="#8a95b3">147</text>
+  <text x="560" y="42" text-anchor="middle" font-size="13" fill="#8a95b3">≈ 1,07 × 10⁹</text>
+  <text x="140" y="278" text-anchor="middle" font-size="15" fill="#8a95b3">n = 10</text>
+  <text x="320" y="278" text-anchor="middle" font-size="15" fill="#8a95b3">n = 20</text>
+  <text x="500" y="278" text-anchor="middle" font-size="15" fill="#8a95b3">n = 30</text>
+</svg>
+<figcaption>Nombre d'étapes pour n = 10, 20 et 30, avec trois méthodes. L'échelle des hauteurs est logarithmique, sinon la barre de 2<sup>n</sup> sortirait de la figure : même écrasée, elle montre l'écart.</figcaption>
+</figure>
+<ol>
+  <li>On fixe n, la taille des données, et on compte les étapes de la méthode dans le <b>pire cas</b>, c'est-à-dire quand les données sont arrangées de la façon la plus défavorable.</li>
+  <li>Parcourir une liste de n éléments une à une demande n étapes : si n double, le travail double. C'est une croissance <b>linéaire</b>.</li>
+  <li>Un bon tri, comme le tri par fusions, coupe la liste en deux à chaque niveau : il y a environ log<sub>2</sub>(n) niveaux, et environ n comparaisons à traiter par niveau, d'où n·log<sub>2</sub>(n) étapes. Si n double, le travail un peu plus que double.</li>
+  <li>Chercher par force brute, en examinant toutes les combinaisons possibles, demande 2<sup>n</sup> étapes : chaque élément ajouté double le travail. Si n double, le travail est mis au carré.</li>
+  <li>Pour comparer, on trace les trois croissances : pour les petits n, elles sont collées ; vers n = 20 ou 30, la courbe 2<sup>n</sup> quitte déjà le cadre.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons n = 20. Parcourir la liste : 20 étapes. Bon tri : 20·log<sub>2</sub>(20) ≈ 20 × 4,32 ≈ 86 étapes. Force brute : 2<sup>20</sup> = 1 048 576 étapes. Passe à n = 40 : 40 étapes, 40·log<sub>2</sub>(40) ≈ 213 étapes, mais 2<sup>40</sup> ≈ 1,1 × 10<sup>12</sup> étapes. En doublant n, le premier travail a doublé, le deuxième à peine plus, le troisième a été multiplié par 2<sup>20</sup>, c'est-à-dire par plus d'un million.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Un ordinateur plus rapide réglera le problème. » Non.</b> Multiplier la vitesse par 1 000 ne fait gagner que 10 sur n pour une méthode en 2<sup>n</sup>, car 2<sup>n+10</sup> = 2<sup>n</sup> × 1 024. Au contraire, une méthode en n·log<sub>2</sub>(n) traite un million d'éléments en environ 20 000 000 d'étapes, donc environ 0,02 seconde à un milliard d'opérations par seconde. La complexité décrit la méthode, pas la machine : mieux vaut dire « le nombre d'étapes explose » que « c'est lent ».</div>
+<div class="note"><b>Les coureurs partent ensemble.</b> À n = 10, les trois méthodes donnent 10, 33 et 1 024 étapes : la différence se sent à peine. Et pour les très petites valeurs de n, une méthode « mauvaise » en complexité peut gagner en pratique, car le décompte ignore les constantes. La complexité dit ce qui se passe quand n grandit : c'est là que les croissances se séparent.</div>
+<div class="note pitfall"><b>« La base du logarithme, il ne faut pas se tromper. » Peu importe, en fait.</b> log<sub>2</sub>(n) = log<sub>10</sub>(n) ÷ log<sub>10</sub>(2) ≈ 3,32 × log<sub>10</sub>(n) : changer de base multiplie le résultat par une constante. Comme la complexité ignore les constantes, on écrit souvent « n log n » sans préciser la base.</div>
+<div class="note"><b>Le pouvoir du doublement.</b> 2<sup>10</sup> ≈ 10<sup>3</sup> : ajouter 10 à n multiplie à peu près le travail par 1 000. Une méthode en 2<sup>n</sup> qui demanderait 2<sup>60</sup> ≈ 1,15 × 10<sup>18</sup> étapes dépasse ce qu'aucune machine actuelle peut faire, alors que 60 éléments, cela paraît petit. C'est tout le pouvoir du doublement répété.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le mot « algorithme » vient du nom du mathématicien persan <b>al-Khwarizmi</b>, qui travaille à Bagdad au <b>IX<sup>e</sup> siècle</b>. Mesurer le coût d'un calcul de façon systématique est beaucoup plus récent. En <b>1936</b>, <b>Alan Turing</b> définit ce que « calculer » veut dire avec sa machine abstraite. Dans les <b>années 1960</b>, Jozef Hartmanis et Richard Stearns posent les bases de l'étude de la complexité, tandis qu'Alan Cobham et Jack Edmonds proposent de tenir pour « raisonnables » les méthodes dont le nombre d'étapes reste borné par un polynôme en n, comme n ou n·log<sub>2</sub>(n) — et non par 2<sup>n</sup>. En <b>1971</b>, <b>Stephen Cook</b> met en évidence des problèmes pour lesquels personne ne connaît de méthode rapide : leur étude occupe encore les chercheurs aujourd'hui.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="trier.html">Trier</a></li>
+  <li><a href="dichotomie.html">La recherche dichotomique</a></li>
+  <li><a href="recursivite.html">La récursivité</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/complexite.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

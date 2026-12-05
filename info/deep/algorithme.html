@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qu'est-ce qu'un algorithme ? · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top">
+<div class="lt-in">
+<nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Qu'est-ce qu'un algorithme ?</b></nav>
+<span class="lt-acts"><a href="../pages/algorithme.html">▶ Animation</a><span class="lvl">Niveau 4</span></span>
+</div>
+</header>
+<article class="deep">
+<h1>Qu'est-ce qu'un algorithme ?</h1>
+<p class="lede">Ton téléphone trace un itinéraire, ton navigateur trie des résultats, une machine à café dose son eau : derrière chacun de ces gestes, il y a un algorithme. Cette page creuse ce mot souvent entendu, à partir d'un exemple très ancien : mesurer deux longueurs avec une seule petite règle.</p>
+
+<h2>L'idée</h2>
+<p>Un algorithme est une suite d'étapes qui fait passer d'un problème à sa réponse. Chaque mot de la définition compte. <b>Précises</b> : chaque étape dit exactement quoi faire, sans laisser de place à l'interprétation. <b>Finie</b> : il y a un nombre limité d'étapes, et le processus s'arrête en donnant sa réponse. <b>Un résultat</b> : à la fin, on a la réponse au problème posé.</p>
+<div class="formula">
+Un algorithme, c'est une suite d'étapes :<br>
+1. définies sans ambiguïté (une machine doit pouvoir les suivre) ;<br>
+2. en nombre fini, avec un moment où l'on s'arrête ;<br>
+3. qui mènent à un résultat.
+</div>
+<p>Un algorithme n'est pas un programme. L'algorithme est la méthode, qu'on peut écrire sur un papier dans une langue ordinaire. Le programme est sa traduction dans un langage que la machine exécute. Le même algorithme peut donc devenir des programmes différents, en plusieurs langages, sans changer d'une virgule ses étapes.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Le problème : deux longueurs, 48 et 18 unités. On cherche la plus grande longueur qui mesure exactement les deux, c'est-à-dire qui rentre un nombre entier de fois dans chacune. Ce nombre s'appelle le PGCD, le plus grand commun diviseur. La méthode des soustractions suit une seule règle : tant que les deux longueurs sont différentes, retranche la plus petite de la plus grande.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Cinq états successifs des deux barres : 48 et 18, puis 30 et 18, 18 et 12, 12 et 6, enfin 6 et 6 égales">
+  <line x1="30" y1="252" x2="620" y2="252" stroke="#3a4566" stroke-width="2.5"/>
+  <rect x="50" y="108" width="26" height="144" fill="#ff7a59" rx="3"/>
+  <rect x="84" y="198" width="26" height="54" fill="#4fd1c5" rx="3"/>
+  <text x="63" y="100" text-anchor="middle" font-size="14" fill="#ff7a59">48</text>
+  <text x="97" y="190" font-size="14" fill="#4fd1c5" text-anchor="middle">18</text>
+  <text x="80" y="274" text-anchor="middle" font-size="13" fill="#8a95b3">départ</text>
+  <line x1="126" y1="150" x2="164" y2="150" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="172,150 160,144 160,156" fill="#3a4566"/>
+  <rect x="170" y="162" width="26" height="90" fill="#ff7a59" rx="3"/>
+  <rect x="204" y="198" width="26" height="54" fill="#4fd1c5" rx="3"/>
+  <text x="183" y="154" text-anchor="middle" font-size="14" fill="#ff7a59">30</text>
+  <text x="217" y="190" text-anchor="middle" font-size="14" fill="#4fd1c5">18</text>
+  <text x="200" y="274" text-anchor="middle" font-size="13" fill="#8a95b3">48 − 18</text>
+  <line x1="246" y1="150" x2="284" y2="150" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="292,150 280,144 280,156" fill="#3a4566"/>
+  <rect x="290" y="198" width="26" height="54" fill="#ff7a59" rx="3"/>
+  <rect x="324" y="216" width="26" height="36" fill="#4fd1c5" rx="3"/>
+  <text x="303" y="190" text-anchor="middle" font-size="14" fill="#ff7a59">18</text>
+  <text x="337" y="208" text-anchor="middle" font-size="14" fill="#4fd1c5">12</text>
+  <text x="320" y="274" text-anchor="middle" font-size="13" fill="#8a95b3">30 − 18</text>
+  <line x1="366" y1="150" x2="404" y2="150" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="412,150 400,144 400,156" fill="#3a4566"/>
+  <rect x="410" y="216" width="26" height="36" fill="#ff7a59" rx="3"/>
+  <rect x="444" y="234" width="26" height="18" fill="#4fd1c5" rx="3"/>
+  <text x="423" y="208" text-anchor="middle" font-size="14" fill="#ff7a59">12</text>
+  <text x="457" y="226" text-anchor="middle" font-size="14" fill="#4fd1c5">6</text>
+  <text x="440" y="274" text-anchor="middle" font-size="13" fill="#8a95b3">18 − 12</text>
+  <line x1="486" y1="150" x2="524" y2="150" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="532,150 520,144 520,156" fill="#3a4566"/>
+  <rect x="530" y="234" width="26" height="18" fill="#ffd166" rx="3"/>
+  <rect x="564" y="234" width="26" height="18" fill="#ffd166" rx="3"/>
+  <text x="543" y="226" text-anchor="middle" font-size="14" fill="#ffd166">6</text>
+  <text x="577" y="226" text-anchor="middle" font-size="14" fill="#ffd166">6</text>
+  <text x="560" y="274" text-anchor="middle" font-size="13" fill="#8a95b3">6 = 6 : on s'arrête</text>
+</svg>
+<figcaption>À chaque étape, on retranche la petite barre de la grande. Quand les deux barres sont égales, leur valeur commune (6) est le plus grand commun diviseur de 48 et 18.</figcaption>
+</figure>
+<ol>
+  <li>On compare les deux barres : 48 est plus longue que 18. On enlève 18 de 48 : il reste 30. Les barres mesurent maintenant 30 et 18.</li>
+  <li>On recommence : 30 − 18 = 12. Les barres mesurent 12 et 18 ; on remet la plus grande en premier, pour garder la même habitude.</li>
+  <li>On continue : 18 − 12 = 6, puis 12 − 6 = 6. Les barres raccourcissent à chaque tour.</li>
+  <li>Les deux barres sont égales : 6 et 6. C'est le signal d'arrêt, et la valeur commune, 6, est la réponse cherchée.</li>
+  <li>Chaque étape ne fait que comparer et soustraire : des actions parfaitement définies. Et comme la grande barre raccourcit à chaque tour, on ne peut pas tourner indéfiniment : le processus s'arrête forcément. Cet enchaînement d'étapes précises qui s'arrête, c'est exactement un algorithme.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> La trace complète : (48 ; 18) → on soustrait → (30 ; 18) → (12 ; 18) → (18 ; 12) → (6 ; 12) → (12 ; 6) → (6 ; 6) → arrêt. Vérification : 48 = 6 × 8 et 18 = 6 × 3, donc 6 mesure bien les deux longueurs. Les diviseurs communs de 48 et 18 sont 1, 2, 3 et 6 : le plus grand est bien 6.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Remue jusqu'à ce que ce soit bon » n'est pas un algorithme.</b> Une machine ne sait pas interpréter « bon » : cette étape pourrait se comprendre de plusieurs façons, et la machine ne choisira pas à ta place. Pour en faire un algorithme, il faut des actions mesurables, par exemple : « chauffe à 100 °C, remue toutes les 30 secondes, arrête-toi après 5 minutes ». Chaque mot doit désigner une action ou une condition qu'une machine peut vérifier.</div>
+<div class="note pitfall"><b>Toujours soustraire la plus petite de la plus grande.</b> Si on fait 18 − 48, on obtient −30, et le processus s'emballe dans les nombres négatifs. En retranchant toujours la petite de la grande, on est sûr que les deux valeurs restent positives et que la plus grande diminue à chaque étape : c'est ce qui garantit l'arrêt.</div>
+<div class="note"><b>Un processus qui ne s'arrête pas n'est pas un algorithme.</b> Prends l'instruction : « ajoute 1 tant que le nombre est positif ». Partie de 5, elle tourne sans fin et ne donne jamais de réponse. Un programme peut boucler à l'infini, mais alors il ne produit pas de résultat : la condition d'arrêt fait partie de la définition d'un algorithme.</div>
+<div class="note"><b>Mêmes valeurs, mêmes étapes.</b> Un algorithme est déterministe : avec les mêmes valeurs de départ, il rejoue toujours la même suite d'étapes et donne le même résultat. C'est pourquoi l'animation de la page précédente peut rejouer les soustractions sans surprise, pour n'importe quel réglage des curseurs entre 1 et 99.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La méthode des soustractions est décrite dans les <i>Éléments</i> d'Euclide, vers 300 av. J.-C., pour trouver ce qu'il appelle la plus grande « mesure commune » de deux longueurs. Le mot « algorithme » a une autre origine : il vient du nom du mathématicien al-Khwārizmī, actif à Bagdad vers 820, transposé en latin en « algorithmi ». La définition formelle de ce qu'une machine peut calculer pas à pas a été précisée au XX<sup>e</sup> siècle, notamment par Alan Turing en 1936 avec sa machine idéale.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="machine-turing.html">La machine de Turing</a></li>
+  <li><a href="programme.html">Des machines à calculer au programme</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="trier.html">Trier</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/algorithme.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

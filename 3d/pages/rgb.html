@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Additive RGB colour</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Additive RGB colour (Level 1).
+   Three overlapping circles emit pure red, green and blue light on a black rect,
+   drawn with mix-blend-mode:screen, so overlaps add: R+G = yellow, G+B = cyan,
+   R+B = magenta, R+G+B = white. Right panel: a zoomed screen pixel made of three
+   sub-pixel stripes (R, G, B), the mixed swatch with its (R, G, B) values,
+   and three vertical sliders to mix any colour live. */
+const CX=340, CY=280, RAD=140, D=85;
+const C={r:{x:CX,y:CY-D}, g:{x:CX-D*0.8660254,y:CY+D*0.5}, b:{x:CX+D*0.8660254,y:CY+D*0.5}};
+const LPOS={r:{x:340,y:140}, g:{x:200,y:405}, b:{x:480,y:405},
+            y:{x:255,y:228}, m:{x:425,y:228}, c:{x:340,y:385}, w:{x:340,y:280}};
+const LNAME={r:'red', g:'green', b:'blue', y:'yellow', m:'magenta', c:'cyan', w:'white'};
+const CH=['r','g','b'];
+const RC='#ff6b6b', GC='#5df08a', BC='#7cc4ff';        // light variants of R, G, B for text
+const PURE=['rgb(255,0,0)','rgb(0,255,0)','rgb(0,0,255)'];
+const SLX=[725,820,915], YT=330, YB=470;               // slider geometry (top = 255)
+const ZX=[700,736,772], ZW=28, ZY=116, ZH=136;         // zoomed-pixel stripes
+let E={};
+
+VM.run({
+  title:'Additive RGB colour', level:'Level 1', hint:'✋ drag the R, G, B sliders',
+  formula:`<span>colour</span><span class="eq">=</span><span>(</span><span id="fr" style="color:${RC}">255</span><span>, </span><span id="fg" style="color:${GC}">0</span><span>, </span><span id="fb" style="color:${BC}">0</span><span>)</span><span class="mono" style="font-size:.62em;color:var(--muted);margin-left:18px">white = (255, 255, 255) · black = (0, 0, 0)</span>`,
+  base:{r:255, g:0, b:0, labR:0, labG:0, labB:0, labY:0, labC:0, labM:0, labW:0,
+        zoom:0, swatch:0, formula:0, handles:0},
+  steps:[
+    {caption:'A red light on black.',              state:{labR:1}},
+    {caption:'Add green: the overlap turns yellow.', state:{g:255, labG:1, labY:1}, dur:5200},
+    {caption:'Add blue: cyan, magenta, white.',     state:{b:255, labB:1, labC:1, labM:1, labW:1}, dur:5200},
+    {caption:'Red to zero: white turns cyan.',      state:{r:0, labR:0, labY:0, labM:0, labW:0}, tween:2200, dur:5600},
+    {caption:'A screen pixel is three sub-pixels.', state:{zoom:1}, dur:5200},
+    {caption:'The three values add up.',            state:{swatch:1, formula:1}, dur:5200},
+    {caption:'Mix your own colour.',                state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    c.svg.style.isolation='isolate';   // keep screen blending inside the SVG
+    // ---- main scene: black screen + three additive light circles ----
+    const sc=layer('scene');
+    el(sc,'rect',{x:50,y:50,width:580,height:440,rx:16,fill:'#000',stroke:col.line,'stroke-opacity':.7});
+    E.cirR=el(sc,'circle',{cx:C.r.x,cy:C.r.y,r:RAD,fill:PURE[0],style:'mix-blend-mode:screen'});
+    E.cirG=el(sc,'circle',{cx:C.g.x,cy:C.g.y,r:RAD,fill:PURE[1],style:'mix-blend-mode:screen'});
+    E.cirB=el(sc,'circle',{cx:C.b.x,cy:C.b.y,r:RAD,fill:PURE[2],style:'mix-blend-mode:screen'});
+    const LABC={r:RC, g:GC, b:BC, y:col.c3, m:'#e08bff', c:col.c2, w:'#ffffff'};
+    E.lab={};
+    for(const k in LPOS){
+      const t=el(sc,'text',{x:LPOS[k].x, y:LPOS[k].y, fill:LABC[k], 'font-size':17, 'font-weight':600,
+        'text-anchor':'middle', 'dominant-baseline':'central', opacity:0,
+        style:'paint-order:stroke;stroke:#0d1220;stroke-width:4px;stroke-linejoin:round'});
+      t.textContent=LNAME[k]; E.lab[k]=t;
+    }
+    // ---- right panel: one zoomed pixel = three sub-pixels ----
+    E.zoomG=el(layer('zoom'),'g',{opacity:0});
+    const zt=el(E.zoomG,'text',{x:750,y:88,fill:col.muted,'font-size':16,'text-anchor':'middle'});
+    zt.textContent='one pixel, zoomed';
+    el(E.zoomG,'rect',{x:692,y:108,width:116,height:152,rx:6,fill:'#000',stroke:col.line});
+    E.stR=el(E.zoomG,'rect',{x:ZX[0],y:ZY,width:ZW,height:ZH,fill:PURE[0]});
+    E.stG=el(E.zoomG,'rect',{x:ZX[1],y:ZY,width:ZW,height:ZH,fill:PURE[1]});
+    E.stB=el(E.zoomG,'rect',{x:ZX[2],y:ZY,width:ZW,height:ZH,fill:PURE[2]});
+    ['R','G','B'].forEach((n,i)=>{
+      const t=el(E.zoomG,'text',{x:ZX[i]+ZW/2,y:282,fill:[RC,GC,BC][i],'font-size':17,'font-weight':700,'text-anchor':'middle'});
+      t.textContent=n;
+    });
+    // ---- right panel: mixed swatch with (R, G, B) values ----
+    E.swG=el(layer('swatch'),'g',{opacity:0});
+    const st=el(E.swG,'text',{x:885,y:88,fill:col.muted,'font-size':16,'text-anchor':'middle'});
+    st.textContent='mixed colour';
+    E.sw=el(E.swG,'rect',{x:828,y:108,width:114,height:114,rx:6,fill:PURE[0],stroke:col.line});
+    const vt=el(E.swG,'text',{x:885,y:250,'font-size':17,'text-anchor':'middle',class:'mono',fill:col.ink});
+    el(vt,'tspan',{}).textContent='(';
+    el(vt,'tspan',{id:'vr',fill:RC}).textContent='255';
+    el(vt,'tspan',{}).textContent=', ';
+    el(vt,'tspan',{id:'vg',fill:GC}).textContent='0';
+    el(vt,'tspan',{}).textContent=', ';
+    el(vt,'tspan',{id:'vb',fill:BC}).textContent='0';
+    el(vt,'tspan',{}).textContent=')';
+    // ---- right panel: three vertical sliders R, G, B (0–255) ----
+    E.slG=el(layer('handles'),'g',{opacity:0});
+    E.sl=CH.map((k,i)=>{
+      const x=SLX[i], cc=[RC,GC,BC][i], g=el(E.slG,'g');
+      el(g,'rect',{x:x-3.5,y:YT,width:7,height:YB-YT,rx:3.5,fill:col.panel,stroke:col.line});
+      const fill=el(g,'rect',{x:x-3.5,y:YB,width:7,height:0,rx:3,fill:PURE[i]});
+      const halo=el(g,'circle',{cx:x,cy:YB,r:22,fill:cc,'fill-opacity':0});
+      const dot=el(g,'circle',{cx:x,cy:YB,r:11,fill:cc,stroke:'#0d1220','stroke-width':2.5,'pointer-events':'none'});
+      const lab=el(g,'text',{x:x,y:497,fill:cc,'font-size':18,'font-weight':700,'text-anchor':'middle'});
+      lab.textContent=k.toUpperCase();
+      const val=el(g,'text',{x:x,y:318,fill:cc,'font-size':15,'text-anchor':'middle',class:'mono'});
+      val.textContent='255';
+      c.drag(halo,p=>{ c.state[k]=c.clamp((YB-p.y)/(YB-YT),0,1)*255; c.stop(k); });
+      return {fill,halo,dot,val,k};
+    });
+  },
+  render(c,s,t){
+    const {set,clamp}=c;
+    const R=Math.round(clamp(s.r,0,255)), G=Math.round(clamp(s.g,0,255)), B=Math.round(clamp(s.b,0,255));
+    // additive circles on black (screen blend)
+    set(E.cirR,{fill:`rgb(${R},0,0)`});
+    set(E.cirG,{fill:`rgb(0,${G},0)`});
+    set(E.cirB,{fill:`rgb(0,0,${B})`});
+    // region labels
+    set(E.lab.r,{opacity:s.labR}); set(E.lab.g,{opacity:s.labG}); set(E.lab.b,{opacity:s.labB});
+    set(E.lab.y,{opacity:s.labY}); set(E.lab.m,{opacity:s.labM}); set(E.lab.c,{opacity:s.labC});
+    set(E.lab.w,{opacity:s.labW});
+    // zoomed pixel sub-pixels
+    set(E.zoomG,{opacity:s.zoom, transform:`translate(${(1-s.zoom)*36} 0)`});
+    set(E.stR,{fill:`rgb(${R},0,0)`});
+    set(E.stG,{fill:`rgb(0,${G},0)`});
+    set(E.stB,{fill:`rgb(0,0,${B})`});
+    // mixed swatch
+    set(E.swG,{opacity:s.swatch, transform:`translate(${(1-s.swatch)*36} 0)`});
+    set(E.sw,{fill:`rgb(${R},${G},${B})`});
+    // sliders
+    set(E.slG,{opacity:s.handles});
+    E.sl.forEach(o=>{
+      const v=clamp(s[o.k],0,255), y=YT+(1-v/255)*(YB-YT);
+      set(o.fill,{y, height:YB-y});
+      set(o.dot,{cy:y}); set(o.halo,{cy:y});
+      o.val.textContent=String(Math.round(v));
+      o.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+    // live values in the formula and under the swatch
+    const q=id=>document.getElementById(id);
+    if(q('fr')){ q('fr').textContent=R; q('fg').textContent=G; q('fb').textContent=B; }
+    if(q('vr')){ q('vr').textContent=R; q('vg').textContent=G; q('vb').textContent=B; }
+  }
+});
+</script>
+</body>
+</html>

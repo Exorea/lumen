@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Les plaques par GPS</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître p (0→1) : durée de mesure t = 10p ans.
+   Les stations GPS sont solidaires des plaques ; la distance parcourue d = v·t
+   allonge les vecteurs (4 px/cm). Tout est fonction pure de p :
+   dorsale en x 330 (écartement, c1), fosse en x 530 (convergence, c4),
+   stations S1–S4 en c3 sur quatre hauteurs, continents en contour « line ».
+   Cohérences : 2 cm/an × 10 ans = 20 cm (80 px) ; 4 × 10 = 40 cm (160 px) ;
+   écartement A–B = 2+2 = 4 cm/an ; rapprochement B–C = 2+4 = 6 cm/an. */
+const NB=' ', PX=4, V=[2,2,2,4], X0=[280,380,450,600], YS=[180,250,330,410], DIR=[-1,1,1,-1];
+VM.run({
+  title:'Les plaques par GPS', level:'1re spé',
+  base:{p:0.05, dors:0, foss:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de durée',
+  formula:'<span>v = '+VM.frac('d','t','var(--c3)')+' ; S1 : <span id="fD" style="color:var(--c1)">0,0</span>'+NB+'cm en <span id="fT" style="color:var(--c3)">0,5</span>'+NB+'ans.</span>',
+  steps:[
+    {caption:'Quatre stations GPS, trois plaques.', state:{p:0.05, dors:1, foss:1}, dur:4200},
+    {caption:'Les plaques s’écartent.', state:{p:0.3}, tween:2000, dur:4200},
+    {caption:'Les vecteurs s’allongent.', state:{p:0.6}, tween:2000, dur:4200},
+    {caption:'À la fosse, on converge.', state:{p:0.8}, tween:2000, dur:4600},
+    {caption:'Bilan après dix ans.', state:{p:1, formula:1}, tween:2200, dur:5200},
+    {caption:'À toi de régler la durée.', state:{p:0.5, formula:1, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const txt=(parent,x,y,s,f,k={})=>{const e=c.el(parent,'text',{x,y,fill:f,'font-size':16,...k});e.textContent=s;return e;};
+    // ---------- figure (x 40–640, y 40–500) ----------
+    const F=c.layer('fig');
+    c.el(F,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(F,625,64,'schéma, pas à l’échelle',c.col.muted,{'text-anchor':'end'});
+    // continents (contours en « line »)
+    c.el(F,'path',{d:'M40 40 L148 40 Q138 130 156 210 Q170 300 148 390 Q136 450 158 500 L40 500 Z',
+      fill:c.col.line,'fill-opacity':0.16,stroke:c.col.line,'stroke-width':2.5,'stroke-linejoin':'round'});
+    txt(F,98,272,'continent',c.col.muted,{'text-anchor':'middle',transform:'rotate(-90 98 272)'});
+    c.el(F,'path',{d:'M640 500 L640 430 Q604 408 582 436 Q562 462 578 500 Z',
+      fill:c.col.line,'fill-opacity':0.16,stroke:c.col.line,'stroke-width':2.5,'stroke-linejoin':'round'});
+    txt(F,556,488,'continent',c.col.muted,{'text-anchor':'end'});
+    // plaques
+    txt(F,240,110,'plaque A',c.col.ink,{'text-anchor':'middle','font-weight':600});
+    txt(F,430,110,'plaque B',c.col.ink,{'text-anchor':'middle','font-weight':600});
+    txt(F,585,110,'plaque C',c.col.ink,{'text-anchor':'middle','font-weight':600});
+    // ---------- dorsale (x 330) + stations S1, S2 ----------
+    const GD=c.layer('dors');
+    c.el(GD,'line',{x1:330,y1:92,x2:330,y2:470,stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    txt(GD,330,80,'dorsale',c.col.c1,{'text-anchor':'middle','font-weight':700,'font-size':17});
+    this.aS1=c.arrow(GD,c.col.c1,7);
+    this.aS2=c.arrow(GD,c.col.c1,7);
+    [[280,180,'S1'],[380,250,'S2']].forEach(pt=>{
+      c.el(GD,'circle',{cx:pt[0],cy:pt[1],r:8,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5});
+      txt(GD,pt[0],pt[1]-22,pt[2],c.col.c3,{'text-anchor':'middle','font-weight':700,'font-size':17});
+      txt(GD,pt[0],pt[1]+32,'2'+NB+'cm/an',c.col.c1,{'text-anchor':'middle'});
+    });
+    // ---------- fosse (x 530) + stations S3, S4 ----------
+    const GF=c.layer('foss');
+    c.el(GF,'line',{x1:530,y1:92,x2:530,y2:470,stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    txt(GF,530,80,'fosse',c.col.c4,{'text-anchor':'middle','font-weight':700,'font-size':17});
+    this.aS3=c.arrow(GF,c.col.c4,7);
+    this.aS4=c.arrow(GF,c.col.c4,7);
+    c.el(GF,'circle',{cx:450,cy:330,r:8,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5});
+    txt(GF,450,308,'S3',c.col.c3,{'text-anchor':'middle','font-weight':700,'font-size':17});
+    txt(GF,450,362,'2'+NB+'cm/an',c.col.c4,{'text-anchor':'middle'});
+    c.el(GF,'circle',{cx:600,cy:410,r:8,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2.5});
+    txt(GF,600,366,'S4',c.col.c3,{'text-anchor':'middle','font-weight':700,'font-size':17});
+    txt(GF,600,388,'4'+NB+'cm/an',c.col.c4,{'text-anchor':'middle'});
+    // ---------- panneau (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,72,'Mesures GPS',c.col.ink,{'text-anchor':'middle','font-weight':700,'font-size':18});
+    txt(P,820,102,'durée de mesure t',c.col.muted,{'text-anchor':'middle'});
+    this.tVal=txt(P,820,136,'',c.col.c3,{'text-anchor':'middle','font-weight':700,'font-size':28});
+    c.el(P,'line',{x1:706,y1:156,x2:934,y2:156,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,178,'distance parcourue d = v·t',c.col.muted,{'text-anchor':'middle'});
+    this.dV=[];
+    [['S1','2'+NB+'cm/an',c.col.c1,202],['S2','2'+NB+'cm/an',c.col.c1,230],
+     ['S3','2'+NB+'cm/an',c.col.c4,258],['S4','4'+NB+'cm/an',c.col.c4,286]].forEach(r=>{
+      txt(P,706,r[3],r[0],c.col.c3,{'font-weight':700,'font-size':17});
+      txt(P,752,r[3],r[1],r[2]);
+      this.dV.push(txt(P,934,r[3],'',r[2],{'text-anchor':'end','font-weight':700,'font-size':17}));
+    });
+    c.el(P,'line',{x1:706,y1:308,x2:934,y2:308,stroke:c.col.line,'stroke-width':2});
+    txt(P,706,332,'écartement',c.col.c1);
+    txt(P,934,334,'4'+NB+'cm/an',c.col.c1,{'text-anchor':'end','font-weight':700,'font-size':22});
+    txt(P,706,352,'dorsale : plaques A et B',c.col.muted);
+    txt(P,706,378,'rapprochement',c.col.c4);
+    txt(P,934,380,'6'+NB+'cm/an',c.col.c4,{'text-anchor':'end','font-weight':700,'font-size':22});
+    txt(P,706,398,'fosse : plaques B et C',c.col.muted);
+    c.el(P,'line',{x1:706,y1:418,x2:934,y2:418,stroke:c.col.line,'stroke-width':2});
+    // ---------- curseur de durée (dans le panneau, loin de la figure) ----------
+    txt(P,820,440,'régler la durée',c.col.muted,{'text-anchor':'middle'});
+    c.el(P,'line',{x1:700,y1:458,x2:940,y2:458,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(P,'line',{x1:700,y1:458,x2:700,y2:458,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    [700,820,940].forEach(x=>c.el(P,'line',{x1:x,y1:451,x2:x,y2:465,stroke:c.col.line,'stroke-width':2}));
+    txt(P,700,482,'0',c.col.muted,{'text-anchor':'middle'});
+    txt(P,820,482,'5',c.col.muted,{'text-anchor':'middle'});
+    txt(P,940,482,'10'+NB+'ans',c.col.muted,{'text-anchor':'end'});
+    this.handle=c.el(P,'circle',{cx:700,cy:458,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-700)/240,0,1); });
+    this.fD=document.getElementById('fD'); this.fT=document.getElementById('fT');
+    this.gD=GD; this.gF=GF;
+  },
+  render(c,s,t){
+    const T=10*s.p;                                  // durée de mesure, en ans
+    const arr=[this.aS1,this.aS2,this.aS3,this.aS4];
+    arr.forEach((a,i)=>{ const L=PX*V[i]*T;          // d = v·t en cm, × 4 px/cm
+      a.set({x:X0[i],y:YS[i]},{x:X0[i]+DIR[i]*L,y:YS[i]},1); });
+    c.set(this.gD,{opacity:s.dors}); c.set(this.gF,{opacity:s.foss});
+    this.tVal.textContent=VM.fmt(T,1)+NB+'ans';
+    this.dV.forEach((e,i)=>{ e.textContent='d = '+VM.fmt(V[i]*T,1)+NB+'cm'; });
+    const hx=700+240*s.p;
+    c.set(this.prog,{x2:hx}); c.set(this.handle,{cx:hx});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.fD.textContent=VM.fmt(V[0]*T,1); this.fT.textContent=VM.fmt(T,1);
+  },
+});
+</script></body></html>

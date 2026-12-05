@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Probabilités conditionnelles</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Probabilités conditionnelles (1re spé) : le carré unité est l’univers Ω,
+   découpé verticalement en A / Ā (largeur P(A)), chaque bande étant ensuite
+   découpée horizontalement selon P_A(B) et P_Ā(B). L’aire de A ∩ B vaut
+   P(A) × P_A(B) ; l’arbre pondéré voisin porte les mêmes poids, et la formule
+   des probabilités totales donne P(B) = P(A∩B) + P(Ā∩B). */
+const SQ={x:60,y:60,w:400,h:400};
+const RT={x:492,y:270};
+const N1=[{x:566,y:178},{x:566,y:362}];
+const LF=[{x:638,y:118},{x:638,y:238},{x:638,y:302},{x:638,y:422}];
+const LP=[{x:511,y:206},{x:511,y:344},{x:602,y:124},{x:602,y:230},{x:602,y:312},{x:602,y:414}];
+const BR=[
+  {a:RT,b:N1[0],col:'c1'},{a:RT,b:N1[1],col:'c4'},
+  {a:N1[0],b:LF[0],col:'c2'},{a:N1[0],b:LF[1],col:'muted'},
+  {a:N1[1],b:LF[2],col:'c2'},{a:N1[1],b:LF[3],col:'muted'}
+];
+const ROWS=[
+  {name:'P(A)',     sub:null, col:'c1',  get:s=>s.pA},
+  {name:'P(Ā)',     sub:null, col:'c4',  get:s=>1-s.pA},
+  {name:'P(B)',     sub:'A',  col:'c2',  get:s=>s.pAB},
+  {name:'P(B)',     sub:'Ā',  col:'c2',  get:s=>s.pAnB},
+  {name:'P(A ∩ B)', sub:null, col:'acc', get:s=>s.pA*s.pAB},
+  {name:'P(Ā ∩ B)', sub:null, col:'c2',  get:s=>(1-s.pA)*s.pAnB}
+];
+let E={};
+
+VM.run({
+  split:680,   // téléphone : abscisse où commence le panneau de droite
+  title:'Probabilités conditionnelles', level:'1re spé', hint:'✋ glisse les poignées',
+  formula:`<span id="f1"><span style="color:var(--accent);font-weight:600">P(A ∩ B)</span><span class="eq"> = </span><span style="color:var(--c1)">P(A)</span><span class="eq"> × </span><span style="color:var(--c2)">P<sub>A</sub>(B)</span><span class="eq"> = </span><span id="vab" class="mono" style="color:var(--good);font-weight:700">0,30</span></span><span id="f2" style="display:none"><span style="color:var(--good);font-weight:600">P(B)</span><span class="eq"> = </span><span style="color:var(--c1)">P(A)</span><span class="eq">·</span><span style="color:var(--c2)">P<sub>A</sub>(B)</span><span class="eq"> + </span><span style="color:var(--c4)">P(Ā)</span><span class="eq">·</span><span style="color:var(--c2)">P<sub>Ā</sub>(B)</span><span class="eq"> = </span><span id="vb" class="mono" style="color:var(--good);font-weight:700">0,48</span></span>`,
+  base:{square:0,cutA:0,cutB:0,inter:0,tree:0,treeLab:0,values:0,total:0,formula:0,handles:0,pA:.5,pAB:.6,pAnB:.3},
+  steps:[
+    {caption:'L’univers, un carré unité.',       state:{square:1}, dur:4200},
+    {caption:'Découpe verticale : A et Ā.',      state:{cutA:1}, dur:4200},
+    {caption:'Découpe horizontale : B et B̄.',    state:{cutB:1}, dur:4600},
+    {caption:'A ∩ B : le produit des deux.',     state:{inter:1}, dur:5200},
+    {caption:'Voici l’arbre pondéré.',           state:{tree:1}, dur:5600},
+    {caption:'Les poids des branches.',          state:{treeLab:1}, dur:4200},
+    {caption:'Intersection = produit des branches.',        state:{values:1,formula:1}, dur:6000},
+    {caption:'P(B) : les probabilités totales.', state:{total:1,handles:1}, hold:true}
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const X0=SQ.x,Y0=SQ.y,X1=SQ.x+SQ.w,Y1=SQ.y+SQ.h;
+    // ---- carré unité ----
+    const L=layer('square');
+    const gReg=el(L,'g'), gFrame=el(L,'g'), gCut=el(L,'g'), gLab=el(L,'g'), gH=el(L,'g');
+    E.bg   =el(gReg,'rect',{x:X0,y:Y0,width:SQ.w,height:SQ.h,fill:col.panel,opacity:0});
+    E.rAB  =el(gReg,'rect',{fill:col.acc,opacity:0});
+    E.rABn =el(gReg,'rect',{fill:col.c1,opacity:0});
+    E.rAnB =el(gReg,'rect',{fill:col.c2,opacity:0});
+    E.rAnBn=el(gReg,'rect',{fill:col.c4,opacity:0});
+    E.frame=el(gFrame,'rect',{x:X0,y:Y0,width:SQ.w,height:SQ.h,fill:'none',stroke:col.line,'stroke-width':2.5,opacity:0});
+    E.vline =el(gCut,'line',{stroke:col.ink,'stroke-width':2.5,opacity:0});
+    E.hlineL=el(gCut,'line',{stroke:col.ink,'stroke-width':2.5,opacity:0});
+    E.hlineR=el(gCut,'line',{stroke:col.ink,'stroke-width':2.5,opacity:0});
+    E.dim   =el(gCut,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0});
+    E.tick  =[el(gCut,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0}),
+             el(gCut,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0}),
+             el(gCut,'line',{stroke:col.muted,'stroke-width':1.5,opacity:0})];
+    E.dl=el(gLab,'text',{y:500,'text-anchor':'middle','font-size':17,'font-weight':600,fill:col.c1,opacity:0}); E.dl.textContent='P(A)';
+    E.dr=el(gLab,'text',{y:500,'text-anchor':'middle','font-size':17,'font-weight':600,fill:col.c4,opacity:0}); E.dr.textContent='P(Ā)';
+    E.omega=el(gLab,'text',{x:X0+14,y:Y0+27,'font-size':20,fill:col.muted,opacity:0}); E.omega.textContent='Ω';
+    E.labA =el(gLab,'text',{y:46,'text-anchor':'middle','font-size':23,'font-weight':700,fill:col.c1,opacity:0}); E.labA.textContent='A';
+    E.labAn=el(gLab,'text',{y:46,'text-anchor':'middle','font-size':23,'font-weight':700,fill:col.c4,opacity:0}); E.labAn.textContent='Ā';
+    E.labBL =el(gLab,'text',{x:X0+40,y:Y0+27,'font-size':18,'font-weight':600,fill:col.c2,opacity:0}); E.labBL.textContent='B';
+    E.labBnL=el(gLab,'text',{x:X0+12,y:Y1-12,'font-size':18,'font-weight':600,fill:col.muted,opacity:0}); E.labBnL.textContent='B̄';
+    E.labBR =el(gLab,'text',{y:Y0+26,'font-size':18,'font-weight':600,fill:col.c2,opacity:0}); E.labBR.textContent='B';
+    E.labBnR=el(gLab,'text',{y:Y1-12,'font-size':18,'font-weight':600,fill:col.muted,opacity:0}); E.labBnR.textContent='B̄';
+    E.labInter=el(gLab,'text',{'text-anchor':'middle','font-size':24,'font-weight':700,fill:col.acc,
+      stroke:col.bg,'stroke-width':5,'paint-order':'stroke',opacity:0}); E.labInter.textContent='A ∩ B';
+    E.labInterV=el(gLab,'text',{'text-anchor':'middle','font-size':16,'font-weight':600,fill:col.good,class:'mono',
+      stroke:col.bg,'stroke-width':4,'paint-order':'stroke',opacity:0});
+    // poignées
+    E.hA_halo =el(gH,'circle',{r:17,fill:col.c1,'fill-opacity':0});
+    E.hA      =el(gH,'circle',{r:9.5,fill:col.c1,stroke:col.bg,'stroke-width':2.5,opacity:0});
+    E.hB1_halo=el(gH,'circle',{r:17,fill:col.c2,'fill-opacity':0});
+    E.hB1    =el(gH,'circle',{r:9.5,fill:col.c2,stroke:col.bg,'stroke-width':2.5,opacity:0});
+    E.hB2_halo=el(gH,'circle',{r:17,fill:col.c2,'fill-opacity':0});
+    E.hB2    =el(gH,'circle',{r:9.5,fill:col.c2,stroke:col.bg,'stroke-width':2.5,opacity:0});
+    c.drag(E.hA_halo, p=>{ c.state.pA=Math.round(c.clamp((p.x-X0)/SQ.w,.1,.9)*100)/100; }, ()=>c.stop('pA'));
+    c.drag(E.hB1_halo,p=>{ c.state.pAB=Math.round(c.clamp((p.y-Y0)/SQ.h,.06,.94)*100)/100; },()=>c.stop('pAB'));
+    c.drag(E.hB2_halo,p=>{ c.state.pAnB=Math.round(c.clamp((p.y-Y0)/SQ.h,.06,.94)*100)/100; },()=>c.stop('pAnB'));
+    // ---- arbre pondéré ----
+    const LT=layer('tree');
+    const gBr=el(LT,'g'), gNd=el(LT,'g'), gBl=el(LT,'g');
+    E.br=[]; E.bl=[];
+    BR.forEach((b,i)=>{
+      E.br.push(el(gBr,'line',{class:'nss','stroke-linecap':'round',opacity:0}));
+      E.bl.push(el(gBl,'text',{x:LP[i].x,y:LP[i].y,'text-anchor':'middle','font-size':15,'font-weight':700,
+        fill:col[b.col],class:'mono',stroke:col.bg,'stroke-width':4,'paint-order':'stroke',opacity:0}));
+    });
+    const mkNode=(P,fill,label,dark)=>{
+      const g=el(gNd,'g',{opacity:0});
+      el(g,'circle',{cx:P.x,cy:P.y,r:12,fill:fill,stroke:col.bg,'stroke-width':2});
+      const t=el(g,'text',{x:P.x,y:P.y+1,'text-anchor':'middle','dominant-baseline':'central',
+        'font-size':15,'font-weight':700,fill:dark?'#0d1220':col.ink});
+      t.textContent=label; return g;
+    };
+    E.ndR =mkNode(RT,col.panel,'Ω',false);
+    E.ndA =mkNode(N1[0],col.c1,'A',true);
+    E.ndAn=mkNode(N1[1],col.c4,'Ā',true);
+    E.lf=[mkNode(LF[0],col.c2,'B',true),mkNode(LF[1],col.muted,'B̄',true),
+          mkNode(LF[2],col.c2,'B',true),mkNode(LF[3],col.muted,'B̄',true)];
+    E.lfLab=[el(gBl,'text',{x:LF[0].x+10,y:LF[0].y+36,'text-anchor':'middle','font-size':15,'font-weight':700,fill:col.acc,
+            stroke:col.bg,'stroke-width':4,'paint-order':'stroke',opacity:0}),
+             el(gBl,'text',{x:LF[2].x+10,y:LF[2].y+36,'text-anchor':'middle','font-size':15,'font-weight':700,fill:col.c2,
+            stroke:col.bg,'stroke-width':4,'paint-order':'stroke',opacity:0})];
+    E.lfLab[0].textContent='A ∩ B'; E.lfLab[1].textContent='Ā ∩ B';
+    // ---- panneau de valeurs ----
+    const LPn=layer('panel');
+    E.pg=el(LPn,'g',{opacity:0});
+    el(E.pg,'rect',{x:685,y:60,width:272,height:420,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const tt=el(E.pg,'text',{x:821,y:98,'text-anchor':'middle','font-size':15,fill:col.muted}); tt.textContent='Valeurs';
+    E.rows=ROWS.map((r,i)=>{
+      const y=140+i*38, g=el(E.pg,'g');
+      const t=el(g,'text',{x:707,y,fill:col[r.col],'font-size':19,'font-weight':600});
+      if(r.sub){ t.textContent='P'; const s1=el(t,'tspan',{dy:5,'font-size':13}); s1.textContent=r.sub;
+        const s2=el(t,'tspan',{dy:-5}); s2.textContent='(B)'; }
+      else t.textContent=r.name;
+      const v=el(g,'text',{x:938,y,'text-anchor':'end','font-size':20,fill:col[r.col],class:'mono','font-weight':600});
+      return {g,v};
+    });
+    E.div=el(E.pg,'line',{x1:705,y1:368,x2:938,y2:368,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.gB=el(E.pg,'g',{opacity:0});
+    const tB=el(E.gB,'text',{x:707,y:402,fill:col.good,'font-size':21,'font-weight':700}); tB.textContent='P(B)';
+    E.rowBv=el(E.gB,'text',{x:938,y:402,'text-anchor':'end','font-size':22,fill:col.good,class:'mono','font-weight':700});
+    E.note=el(E.pg,'text',{x:707,y:432,'font-size':13.5,fill:col.muted,opacity:0});
+    E.note.textContent='= P(A ∩ B) + P(Ā ∩ B)';
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp,col}=c;
+    const X0=SQ.x,Y0=SQ.y,X1=SQ.x+SQ.w,Y1=SQ.y+SQ.h;
+    const pA=clamp(s.pA,.1,.9), pAn=1-pA;
+    const pAB=clamp(s.pAB,.06,.94), pAnB=clamp(s.pAnB,.06,.94);
+    /* produits exacts : 2 à 4 décimales selon la valeur (les poignées sont accrochées au centième) */
+    const fmt=x=>{ let t=(Math.round(x*1e4)/1e4).toFixed(4); while(/\d\.\d\d\d*0$/.test(t)) t=t.slice(0,-1); return t.replace('.',','); };
+    const xv=X0+SQ.w*pA, yL=Y0+SQ.h*pAB, yR=Y0+SQ.h*pAnB;
+    // carré et régions
+    set(E.bg,{opacity:.55*s.square});
+    set(E.frame,{opacity:s.square});
+    set(E.rAB,{x:X0,y:Y0,width:Math.max(0,xv-X0),height:Math.max(0,yL-Y0),
+      opacity:s.inter*(.38+.06*Math.sin(t*3))});
+    set(E.rABn,{x:X0,y:yL,width:Math.max(0,xv-X0),height:Math.max(0,Y1-yL),opacity:.26*s.cutB});
+    set(E.rAnB,{x:xv,y:Y0,width:Math.max(0,X1-xv),height:Math.max(0,yR-Y0),opacity:.26*s.cutB});
+    set(E.rAnBn,{x:xv,y:yR,width:Math.max(0,X1-xv),height:Math.max(0,Y1-yR),opacity:.20*s.cutB});
+    // coupes
+    line(E.vline,{x:xv,y:Y0},{x:xv,y:Y1}); set(E.vline,{opacity:s.cutA});
+    line(E.hlineL,{x:X0,y:yL},{x:xv,y:yL}); set(E.hlineL,{opacity:s.cutB});
+    line(E.hlineR,{x:xv,y:yR},{x:X1,y:yR}); set(E.hlineR,{opacity:s.cutB});
+    line(E.dim,{x:X0,y:478},{x:X1,y:478}); set(E.dim,{opacity:s.cutA});
+    [[E.tick[0],X0],[E.tick[1],xv],[E.tick[2],X1]].forEach(([tk,x])=>{ line(tk,{x,y:472},{x,y:484}); set(tk,{opacity:s.cutA}); });
+    set(E.dl,{x:(X0+xv)/2,opacity:s.cutA});
+    set(E.dr,{x:(xv+X1)/2,opacity:s.cutA});
+    // étiquettes du carré
+    set(E.omega,{opacity:s.square});
+    set(E.labA,{x:(X0+xv)/2,opacity:s.cutA});
+    set(E.labAn,{x:(xv+X1)/2,opacity:s.cutA});
+    set(E.labBL,{y:Math.min(Y0+27,yL-6),opacity:s.cutB});
+    set(E.labBnL,{y:Math.max(Y1-12,yL+18),opacity:s.cutB});
+    set(E.labBR,{x:xv+12,y:Math.min(Y0+26,yR-6),opacity:s.cutB});
+    set(E.labBnR,{x:xv+12,y:Math.max(Y1-12,yR+18),opacity:s.cutB});
+    const iw=xv-X0, ih=yL-Y0;
+    const showI=s.inter*clamp(Math.min(iw/95,ih/48),0,1);
+    set(E.labInter,{x:X0+iw/2,y:Y0+ih/2-4,opacity:showI});
+    set(E.labInterV,{x:X0+iw/2,y:Y0+ih/2+20,opacity:showI});
+    E.labInterV.textContent='= '+fmt(pA*pAB);
+    // poignées
+    const hO=s.handles, pulse=hO*(.16+.09*Math.sin(t*3));
+    set(E.hA,{cx:xv,cy:268,opacity:hO}); set(E.hA_halo,{cx:xv,cy:268,'fill-opacity':pulse});
+    set(E.hB1,{cx:(X0+xv)/2,cy:yL,opacity:hO}); set(E.hB1_halo,{cx:(X0+xv)/2,cy:yL,'fill-opacity':pulse});
+    set(E.hB2,{cx:(xv+X1)/2,cy:yR,opacity:hO}); set(E.hB2_halo,{cx:(xv+X1)/2,cy:yR,'fill-opacity':pulse});
+    [E.hA_halo,E.hB1_halo,E.hB2_halo].forEach(h=>{ h.style.pointerEvents=hO>.5?'auto':'none'; });
+    // arbre pondéré
+    const pr=[pA,pAn,pAB,1-pAB,pAnB,1-pAnB];
+    const gs=BR.map((b,i)=>clamp(s.tree*7-i,0,1));
+    BR.forEach((b,i)=>{
+      line(E.br[i],b.a,lerp(b.a,b.b,gs[i]));
+      set(E.br[i],{stroke:col[b.col],'stroke-width':2.5+6.5*pr[i],opacity:gs[i]>.001?1:0});
+      set(E.bl[i],{opacity:s.treeLab*clamp(gs[i]*3,0,1)});
+      E.bl[i].textContent=fmt(pr[i]);
+    });
+    set(E.ndR,{opacity:clamp(s.tree*3,0,1)});
+    set(E.ndA,{opacity:c.smooth(.75,1,gs[0])});
+    set(E.ndAn,{opacity:c.smooth(.75,1,gs[1])});
+    E.lf.forEach((g,i)=>set(g,{opacity:c.smooth(.75,1,gs[2+i])}));
+    set(E.lfLab[0],{opacity:s.treeLab*clamp(gs[2]*3,0,1)});
+    set(E.lfLab[1],{opacity:s.treeLab*clamp(gs[4]*3,0,1)});
+    // panneau de valeurs
+    set(E.pg,{opacity:s.values,transform:`translate(${(1-s.values)*36},0)`});
+    E.rows.forEach((r,i)=>{ set(r.g,{opacity:s.values}); r.v.textContent=fmt(ROWS[i].get(s)); });
+    set(E.div,{opacity:s.total}); set(E.gB,{opacity:s.total}); set(E.note,{opacity:s.total});
+    E.rowBv.textContent=fmt(pA*pAB+pAn*pAnB);
+    // formule (valeurs en direct)
+    const f1=document.getElementById('f1'), f2=document.getElementById('f2');
+    if(f1&&f2){ const sw=s.total>.5; f1.style.display=sw?'none':''; f2.style.display=sw?'':'none'; }
+    const vab=document.getElementById('vab'); if(vab) vab.textContent=fmt(pA*pAB);
+    const vb=document.getElementById('vb'); if(vb) vb.textContent=fmt(pA*pAB+pAn*pAnB);
+  }
+});
+</script>
+</body>
+</html>

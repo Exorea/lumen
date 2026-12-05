@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Orthographic vs perspective</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Orthographic vs perspective projection (Level 3).
+   Camera frame: the eye sits at the origin and looks along +z (stated in the formula).
+   The ground is the tilted plane y = z*tan(18°) - h — a flat ground seen by a camera
+   pitched 18° down. Four unit cubes sit on the ground in a row receding along +z.
+   Each front face lies at constant depth z, so it projects to an exact square:
+   x' = f*x/z, y' = f*y/z (perspective pinhole).
+   State k moves the eye back along the view axis: D = 3/(1-0.97k), depth of a point
+   becomes z + (D-3), and the focal length is scaled f = F0*D/3 so the nearest cube
+   keeps exactly the same size and position. As D -> infinity, x' = f*x/z -> (f/D)*x
+   = s*x : orthographic. The vanishing point of the ground lines sits at v = -f*tan(18°)
+   and recedes to infinity as f grows, so the grid lines become parallel and the rays
+   from the eye become parallel. */
+const TH=Math.PI/10, TN=Math.tan(TH), CS=Math.cos(TH);   // pitch 18 deg
+const H=2.2, h=H/CS;                                      // ground plane in camera coords: y = TN*z - h
+const F0=4.6;                                             // focal length (image units) at k = 0
+const Z0=3;                                               // depth of the nearest cube face at k = 0
+const CUBES=[0,1,2,3].map(i=>({x:-1.35+0.9*i, z:Z0+2*i})); // front-face centres (top view: x, z)
+const CX=800, CY=264, S=52;                               // picture panel mapping
+const PX0=640, PX1=960, PY0=64, PY1=464;
+const GX=[-2,-1,0,1,2,3];                                 // ground grid lines along z (fixed x)
+const GZ=[2.5,3,3.5,4,5,6,7,8,10,13];                      // ground grid lines along x (fixed z)
+const SL={x0:90,x1:590,y:506};                            // slider track
+const tv=p=>({x:70+(p.z+2)*44, y:400-(p.x+2.2)*44});      // top view: world x -> up, z -> right
+let E={};
+
+const Dof=k=>3/(1-0.97*k);
+const gpt=(X,Z)=>({x:X, y:TN*Z-h, z:Z});                  // a point of the ground plane
+function proj(p,k){ const D=Dof(k), d=D-Z0, f=F0*D/Z0, w=Math.max(p.z+d,0.08);   // eye moved back by d
+  return {u:f*p.x/w, v:-f*p.y/w, w, f}; }
+const pic=(p,k)=>{ const r=proj(p,k); return {x:CX+r.u*S, y:CY+r.v*S}; };
+function clipSeg(a,b,x0,y0,x1,y1){                        // Liang-Barsky, keeps attrs in frame
+  const dx=b.x-a.x, dy=b.y-a.y; let t0=0, t1=1;
+  const P=[-dx,dx,-dy,dy], Q=[a.x-x0,x1-a.x,a.y-y0,y1-a.y];
+  for(let i=0;i<4;i++){
+    if(Math.abs(P[i])<1e-9){ if(Q[i]<0) return null; }
+    else{ const r=Q[i]/P[i];
+      if(P[i]<0){ if(r>t1) return null; if(r>t0) t0=r; }
+      else{ if(r<t0) return null; if(r<t1) t1=r; } }
+  }
+  return [{x:a.x+t0*dx,y:a.y+t0*dy},{x:a.x+t1*dx,y:a.y+t1*dy}];
+}
+
+VM.run({
+  title:'Orthographic vs perspective',
+  level:'Level 3',
+  hint:'✋ drag the slider',
+  formula:`<span id="fp"><span class="mono" style="font-size:max(15px,.6em);letter-spacing:.08em;color:var(--muted)">PERSPECTIVE</span> <span style="color:var(--c3)">x′</span><span class="eq">=</span>${VM.frac('<span style="color:var(--c2)">f</span><span class="eq">·</span><span style="color:var(--c4)">x</span>','<span style="color:var(--c1)">z</span>')}</span><span class="eq">·</span><span id="fo"><span class="mono" style="font-size:max(15px,.6em);letter-spacing:.08em;color:var(--muted)">ORTHOGRAPHIC</span> <span style="color:var(--c3)">x′</span><span class="eq">=</span><span style="color:var(--c2)">s</span><span class="eq">·</span><span style="color:var(--c4)">x</span></span><span class="mono" style="font-size:max(15px,.72em);color:var(--muted)">view along +z · <span style="color:var(--accent)">k</span>=<span id="kv">0.00</span> · <span style="color:var(--c1)">D</span>=<span id="dv">3.00</span></span>`,
+  base:{cubes:0, eye:0, rays:0, conv:0, panel:0, grid:0, faces:0, vp:0, uses:0, k:0, formula:0, handles:0},
+  steps:[
+    {caption:'Four cubes in a row.',               state:{cubes:1}},
+    {caption:'An eye looks along the row.',         state:{eye:1, rays:1}},
+    {caption:'Rays converge at the eye.',           state:{conv:1}},
+    {caption:'The picture: cubes shrink away.',     state:{panel:1, grid:1, faces:1, vp:1, formula:1}, dur:5600},
+    {caption:'Pulling the eye back.',               state:{k:.7}, tween:2600, dur:5200},
+    {caption:'Eye at infinity: orthographic.',      state:{k:1, uses:1}, tween:2600, dur:5600},
+    {caption:'Back to perspective again.',          state:{k:0}, tween:2600, dur:4200},
+    {caption:'Drag the slider.',                    state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const sc=layer('scene'), pn=layer('panel'), hd=layer('handles');
+    // ---- left: top view ----
+    E.tvT=el(sc,'text',{x:48,y:66,'font-size':16,fill:col.muted,opacity:0}); E.tvT.textContent='top view';
+    E.axis=el(sc,'line',{class:'nss',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 6',opacity:0});
+    E.rays=[];
+    for(let i=0;i<8;i++) E.rays.push(el(sc,'line',{class:'nss',stroke:col.c3,'stroke-width':1.6,opacity:0}));
+    E.cubes=CUBES.map(cb=>{
+      const p=tv({x:cb.x-0.5,z:cb.z-0.5});
+      return el(sc,'rect',{x:p.x, y:p.y-44, width:44, height:44, fill:col.c4,'fill-opacity':.92,
+        stroke:col.bg,'stroke-width':1.5, opacity:0});
+    });
+    E.eyeG=el(sc,'g',{opacity:0});
+    el(E.eyeG,'circle',{r:6.5, fill:col.ink});
+    E.eyeT=el(E.eyeG,'text',{x:0,y:-14, fill:col.ink,'font-size':19,'font-weight':600,'text-anchor':'middle'});
+    E.eyeT.textContent='eye';
+    E.infT=el(sc,'text',{fill:col.acc,'font-size':30,'font-weight':700,'text-anchor':'middle',opacity:0});
+    E.infT.textContent='∞';
+    E.dT=el(sc,'text',{fill:col.muted,'font-size':16,'text-anchor':'middle',class:'mono',opacity:0});
+    // ---- right: the picture ----
+    E.pframe=el(pn,'rect',{x:PX0,y:PY0,width:PX1-PX0,height:PY1-PY0,rx:8, fill:col.panel,stroke:col.line,'stroke-width':2,opacity:0});
+    const cl=el(pn,'clipPath',{id:'pcl'}); el(cl,'rect',{x:PX0,y:PY0,width:PX1-PX0,height:PY1-PY0,rx:8});
+    E.pin=el(pn,'g',{'clip-path':'url(#pcl)',opacity:0});
+    E.gridLat=GX.map(()=>el(E.pin,'line',{class:'nss',stroke:col.c2,'stroke-width':1.4,opacity:0}));
+    E.gridDep=GZ.map(()=>el(E.pin,'line',{class:'nss',stroke:col.muted,'stroke-width':1.4,opacity:0}));
+    E.faces=CUBES.map((cb,i)=>el(E.pin,'polygon',{fill:VM.shade(col.c4,1.06-0.09*i),'fill-opacity':.92,
+      stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round',opacity:0}));
+    for(let i=3;i>=0;i--) E.pin.appendChild(E.faces[i]);   // far faces first (painter)
+    E.vp=el(pn,'g',{opacity:0});
+    el(E.vp,'circle',{r:4.5, fill:col.acc});
+    E.vpT=el(E.vp,'text',{x:0,y:-12, fill:col.acc,'font-size':16,'text-anchor':'middle'});
+    E.vpT.textContent='vanishing point';
+    E.labG=el(pn,'text',{x:PX0+14,y:PY0+26,'font-size':17,'font-weight':600,fill:col.c1,opacity:0});
+    E.labG.textContent='games, film';
+    E.labC=el(pn,'text',{x:PX1-14,y:PY0+26,'font-size':17,'font-weight':600,'text-anchor':'end',fill:col.c2,opacity:0});
+    E.labC.textContent='CAD, maps';
+    E.pcap=el(pn,'text',{x:CX,y:PY1+30,'font-size':16,fill:col.muted,'text-anchor':'middle',opacity:0});
+    E.pcap.textContent='the picture';
+    // ---- slider ----
+    E.sl=el(hd,'g',{opacity:0});
+    el(E.sl,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.slL=el(E.sl,'text',{x:SL.x0,y:SL.y-18,'font-size':16,fill:col.muted}); E.slL.textContent='perspective';
+    E.slR=el(E.sl,'text',{x:SL.x1,y:SL.y-18,'font-size':16,fill:col.muted,'text-anchor':'end'}); E.slR.textContent='orthographic';
+    E.halo=el(E.sl,'circle',{r:17, fill:col.acc,'fill-opacity':0});
+    E.han=el(E.sl,'circle',{r:10, fill:col.acc,stroke:col.bg,'stroke-width':2});
+    E.track=el(E.sl,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.acc,'stroke-opacity':0,'stroke-width':28});
+    const setK=p=>{ c.state.k=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1); c.stop('k'); };
+    c.drag(E.halo,setK); c.drag(E.track,setK);
+  },
+  render(c,s,t){
+    const {set,line,clamp,smooth}=c;
+    const k=s.k, D=Dof(k), d=D-Z0, f=F0*D/Z0;
+    // ---- top view ----
+    set(E.tvT,{opacity:s.cubes});
+    E.cubes.forEach(r=>set(r,{opacity:s.cubes}));
+    const ep=tv({x:0,z:-d});                                  // eye recedes along -z
+    line(E.axis,{x:clamp(ep.x,44,624),y:ep.y},{x:624,y:ep.y});
+    set(E.axis,{opacity:s.eye*0.8});
+    let ri=0;
+    CUBES.forEach(cb=>{
+      [cb.x-0.5, cb.x+0.5].forEach(x=>{                       // rays to the near edge of each cube
+        const q=tv({x, z:cb.z-0.5});
+        const a=(ep.x<44)? {x:44, y:ep.y+(q.y-ep.y)*(44-ep.x)/Math.max(q.x-ep.x,1e-6)} : ep;
+        line(E.rays[ri],a,q);
+        set(E.rays[ri],{opacity:s.rays*0.9,'stroke-width':1.6+1.0*s.conv});
+        ri++;
+      });
+    });
+    const exd=clamp(ep.x,50,585);
+    const eyeOp=clamp((ep.x-40)/24,0,1);                       // eye leaves the frame as it recedes
+    const infOp=smooth(0.75,0.95,k);                           // '∞' takes over at orthographic
+    set(E.eyeG,{transform:`translate(${exd},${ep.y})`,opacity:s.eye*eyeOp*(1-infOp)});
+    set(E.infT,{x:exd,y:ep.y-8,opacity:s.eye*infOp});
+    set(E.dT,{x:exd,y:ep.y-36,opacity:s.eye});
+    E.dT.textContent='D = '+D.toFixed(2);
+    // ---- the picture ----
+    set(E.pframe,{opacity:s.panel});
+    set(E.pcap,{opacity:s.panel});
+    set(E.pin,{opacity:s.panel});
+    GX.forEach((X,i)=>{
+      const seg=clipSeg(pic(gpt(X,2.5),k), pic(gpt(X,30),k), PX0,PY0,PX1,PY1);
+      if(seg){ line(E.gridLat[i],seg[0],seg[1]); set(E.gridLat[i],{opacity:s.panel*s.grid*0.6}); }
+      else set(E.gridLat[i],{opacity:0});
+    });
+    GZ.forEach((Z,i)=>{
+      const seg=clipSeg(pic(gpt(-6,Z),k), pic(gpt(7,Z),k), PX0,PY0,PX1,PY1);
+      if(seg){ line(E.gridDep[i],seg[0],seg[1]); set(E.gridDep[i],{opacity:s.panel*s.grid*0.6}); }
+      else set(E.gridDep[i],{opacity:0});
+    });
+    CUBES.forEach((cb,i)=>{
+      const cy=TN*cb.z-h+0.5;                                  // cube bottom edge on the ground
+      const pts=[[cb.x-.5,cy-.5],[cb.x+.5,cy-.5],[cb.x+.5,cy+.5],[cb.x-.5,cy+.5]]
+        .map(p=>pic({x:p[0],y:p[1],z:cb.z},k));               // same depth z for the 4 corners
+      set(E.faces[i],{points:pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),opacity:s.panel*s.faces});
+    });
+    const vpy=CY-f*TN*S;                                       // vanishing point of the receding lines
+    set(E.vp,{transform:`translate(${CX},${clamp(vpy,PY0+10,PY1-10)})`,opacity:s.vp*clamp((0.6-k)/0.25,0,1)});
+    set(E.labG,{opacity:s.uses*(1-0.65*k)});
+    set(E.labC,{opacity:s.uses*(0.35+0.65*k)});
+    // ---- slider ----
+    const hx=SL.x0+(SL.x1-SL.x0)*k;
+    set(E.han,{cx:hx,cy:SL.y});
+    set(E.halo,{cx:hx,cy:SL.y});
+    set(E.sl,{opacity:s.handles});
+    const pe=s.handles>0.5?'auto':'none';
+    E.halo.style.pointerEvents=pe; E.track.style.pointerEvents=pe;
+    // ---- live formula values ----
+    const q=id=>document.getElementById(id);
+    if(q('kv')){
+      q('kv').textContent=k.toFixed(2);
+      q('dv').textContent=D.toFixed(2);
+      q('fp').style.opacity=(1-0.55*k).toFixed(2);
+      q('fo').style.opacity=(0.45+0.55*k).toFixed(2);
+    }
+  }
+});
+</script>
+</body>
+</html>

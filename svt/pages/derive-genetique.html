@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La dérive génétique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Dérive génétique (2nde). Modèle simplifié : 1 individu = 1 cercle = 1 allèle (A ou a).
+   Paramètre maître g = G/40 : génération G, de 0 à 40. Les quatre simulations (N = 10, 20, 50, 100)
+   sont précalculées dans setup avec une graine fixe : à chaque génération, chacun des N individus
+   tire son allèle au hasard parmi les N allèles de la génération précédente (tirage au hasard,
+   aucun allèle avantagé). Goulot d'étranglement à G = 20-22 : seuls 4 individus subsistent,
+   puis la population repart à N. f = fréquence de A fluctue en dents de scie ; plus N est petit,
+   plus f dérive vite et se fixe à 0 ou 1. La figure est une fonction pure de l'état s. */
+const NS_N=[10,20,50,100];                       // effectifs proposés au curseur
+const GX0=748, GX1=936, GY0=300, GY1=118;        // graphe : G -> x, f -> y (f = 0 en bas)
+const FX0=90, FX1=590, FY0=110, FY1=450;         // zone de la grille d'individus (dégagée de la légende)
+const SLX0=806, SLX1=930, SLY=456;               // piste du curseur « effectif N »
+
+function makeSim(N,rnd){                          // tirage de N allèles parmi N, à chaque génération
+  const pool=G=>(G>=20&&G<=22)?4:N;               // goulot d'étranglement : 4 individus à G = 20-22
+  const all=[],cnt=[],f=[];
+  const a0=[]; for(let j=0;j<N;j++) a0.push(j<N/2?1:0);
+  all.push(a0); cnt.push(N/2); f.push(.5);         // génération 0 : moitié de A
+  for(let G=1;G<=40;G++){
+    const P=pool(G-1), a=[];
+    for(let j=0;j<pool(G);j++) a.push(all[G-1][Math.floor(rnd()*P)]);
+    all.push(a);
+    const c=a.reduce((s,x)=>s+x,0); cnt.push(c); f.push(c/pool(G));
+  }
+  return {N:N,cnt:cnt,f:f};
+}
+
+VM.run({
+  title:'La dérive génétique', level:'2nde',
+  base:{g:.02, n:1, formula:0, handles:0},
+  hint:'✋ glisse le curseur « effectif N »',
+  formula:'<span>f = <b id="vm-fv">50</b>\u00A0% ; au hasard, elle dérive vers 0 ou 1.</span>',
+  steps:[
+    {caption:'Au départ, moitié de A.', state:{g:.02}, dur:4200},
+    {caption:'Tirage au hasard à chaque fois.', state:{g:.2}, tween:2600, dur:4600},
+    {caption:'La fréquence fluctue.', state:{g:.45}, tween:3200, dur:4600},
+    {caption:'Le goulot réduit la population.', state:{g:.55}, tween:1800, dur:5200},
+    {caption:'Fixation à 0 ou à 1.', state:{g:.95, formula:1}, tween:3600, dur:5600},
+    {caption:'À toi de régler l’effectif.', state:{g:.5, n:1, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(341);                        // graine fixe : N = 10 et N = 20 se fixent, pas N = 50 ni 100
+    this.sims=NS_N.map(N=>{
+      const s=makeSim(N,rnd);
+      const pts=[]; for(let G=0;G<=40;G++) pts.push({x:GX0+G/40*(GX1-GX0), y:GY0-s.f[G]*(GY0-GY1)});
+      const cum=[0]; for(let G=1;G<=40;G++) cum.push(cum[G-1]+c.dist(pts[G-1],pts[G]));
+      return {N:N, f:s.f, d:'M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L'), cum:cum, tot:cum[40]};
+    });
+    // ---------- figure : la population ----------
+    const FIG=c.layer('fig');
+    c.el(FIG,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(FIG,'circle',{cx:66,cy:62,r:9,fill:c.col.c1});
+    c.el(FIG,'text',{x:82,y:68,fill:c.col.c1,'font-size':16}).textContent='allèle A';
+    c.el(FIG,'circle',{cx:196,cy:62,r:9,fill:c.col.c2});
+    c.el(FIG,'text',{x:212,y:68,fill:c.col.c2,'font-size':16}).textContent='allèle a';
+    this.labA=c.el(FIG,'text',{x:620,y:68,'text-anchor':'end',fill:c.col.c1,'font-size':16,'font-weight':700});
+    c.el(FIG,'text',{x:60,y:524,fill:c.col.muted,'font-size':16}).textContent='simulation, graine fixe — 1 cercle = 1 individu = 1 allèle';
+    const POP=c.layer('pop');
+    this.circles=[];
+    for(let k=0;k<100;k++) this.circles.push(c.el(POP,'circle',{r:22,stroke:c.col.bg,'stroke-width':2,opacity:0}));
+    // ---------- panneau : courbe f(G) et valeurs ----------
+    const PA=c.layer('panneau');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'text',{x:820,y:72,'text-anchor':'middle',fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='Fréquence de l’allèle A';
+    c.el(PA,'text',{x:820,y:94,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='simulation, graine fixe';
+    const GR=c.layer('graphe');
+    c.el(GR,'line',{x1:GX0,y1:GY1,x2:GX1,y2:GY1,stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+    c.el(GR,'text',{x:GX0-6,y:GY1+5,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent='100\u00A0%';
+    c.el(GR,'line',{x1:GX0,y1:GY0,x2:GX1,y2:GY0,stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+    c.el(GR,'text',{x:GX0-6,y:GY0+5,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent='0\u00A0%';
+    c.el(GR,'text',{x:GX1,y:GY0+26,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent='génération G →';
+    this.curve=c.el(GR,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.dot=c.el(GR,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.vG=c.el(PA,'text',{x:700,y:356,fill:c.col.ink,'font-size':20,'font-weight':700});
+    this.vN=c.el(PA,'text',{x:700,y:382,fill:c.col.ink,'font-size':17});
+    this.vF=c.el(PA,'text',{x:700,y:408,fill:c.col.c1,'font-size':17,'font-weight':700});
+    // ---------- curseur « effectif N » ----------
+    this.sl=c.el(PA,'g',{opacity:0});
+    c.el(this.sl,'text',{x:700,y:SLY+5,fill:c.col.ink,'font-size':16}).textContent='effectif N :';
+    c.el(this.sl,'line',{x1:SLX0,y1:SLY,x2:SLX1,y2:SLY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.sl,'line',{x1:SLX0,y1:SLY,x2:SLX0,y2:SLY,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.stopLab=NS_N.map((Nv,i)=>{ const e=c.el(this.sl,'text',{x:SLX0+i/3*(SLX1-SLX0),y:SLY+26,'text-anchor':'middle',fill:c.col.muted,'font-size':16}); e.textContent=Nv; return e; });
+    this.hnd=c.el(this.sl,'circle',{cx:SLX0,cy:SLY,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(this.sl,'rect',{x:SLX0-14,y:SLY-16,width:(SLX1-SLX0)+28,height:32,fill:'#000','fill-opacity':0});
+    const setN=p=>{ const u=c.clamp((p.x-SLX0)/(SLX1-SLX0),0,1); c.stop('n'); c.state.n=Math.round(u*3); };
+    c.drag(this.hnd,setN); c.drag(this.hit,setN);
+  },
+  render(c,s,t){
+    const ni=Math.round(c.clamp(s.n,0,3)), N=NS_N[ni], sim=this.sims[ni];
+    const G=40*c.clamp(s.g,0,1);
+    const i=Math.max(0,Math.min(39,Math.floor(G))), fr=G-i;
+    const fD=c.lerp(sim.f[i],sim.f[i+1],fr);
+    // goulot d'étranglement à G = 20-22 : l'effectif affiché suit la simulation, aussi en mode interactif
+    const wB=c.smooth(19,20,G)*(1-c.smooth(22,23,G));
+    const mF=c.lerp(N,4,wB), m=Math.max(1,Math.round(mF));
+    const nA=c.clamp(Math.round(fD*mF),0,m), fF=nA/m;
+    // grille d'individus (fonction pure de mF)
+    const cols=Math.max(1,Math.round(Math.sqrt(mF*(FX1-FX0)/(FY1-FY0))));
+    const rows=Math.max(1,Math.ceil(m/cols));
+    const sx=cols>1?(FX1-FX0)/(cols-1):500, sy=rows>1?(FY1-FY0)/(rows-1):350;
+    const r=Math.min(22,.44*Math.min(sx,sy));
+    for(let k=0;k<100;k++){
+      const e=this.circles[k];
+      if(k>=m){ c.set(e,{opacity:0}); continue; }
+      const gx=FX0+(k%cols)*sx, gy=FY0+Math.floor(k/cols)*sy;
+      const bx=340+((k%2)?34:-34), by=270+(Math.floor(k/2)%2?34:-34);  // goulot : 4 cercles groupés au centre
+      c.set(e,{cx:c.lerp(gx,bx,wB).toFixed(1), cy:c.lerp(gy,by,wB).toFixed(1),
+               r:r.toFixed(1), fill:k<nA?c.col.c1:c.col.c2, opacity:c.clamp(mF-k,0,1).toFixed(2)});
+    }
+    this.labA.textContent=nA+' allèle'+(nA>1?'s':'')+' A sur '+m;
+    // courbe f(G) révélée jusqu'à G, point mobile
+    c.set(this.curve,{d:sim.d,'stroke-dasharray':c.lerp(sim.cum[i],sim.cum[i+1],fr).toFixed(1)+' '+sim.tot.toFixed(1)});
+    c.set(this.dot,{cx:(GX0+G/40*(GX1-GX0)).toFixed(1), cy:(GY0-fF*(GY0-GY1)).toFixed(1)});
+    // valeurs du panneau
+    this.vG.textContent='G = '+Math.round(G);
+    this.vN.textContent='N = '+m+' individu'+(m>1?'s':'');
+    this.vF.textContent='f = 100 × '+nA+'/'+m+' = '+VM.fmt(100*fF,0)+'\u00A0%';
+    // curseur « effectif N »
+    const hx=SLX0+(ni/3)*(SLX1-SLX0);
+    c.set(this.prog,{x2:hx.toFixed(1)}); c.set(this.hnd,{cx:hx.toFixed(1)});
+    this.stopLab.forEach((e,k)=>c.set(e,{fill:k===ni?c.col.ink:c.col.muted}));
+    c.set(this.sl,{opacity:s.handles});
+    this.hnd.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule en direct
+    const fv=document.getElementById('vm-fv'); if(fv) fv.textContent=VM.fmt(100*fF,0);
+  },
+});
+</script></body></html>

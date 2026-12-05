@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Shadow mapping</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 5" data-level-fr="Niveau 5">
+<article class="deep">
+
+<h1 lang="en">Shadow mapping</h1>
+<h1 lang="fr">Shadow mapping</h1>
+<p class="lede" lang="en">One question decides every shadow: can this point see the light? Shadow mapping answers with a depth map rendered from the light.</p>
+<p class="lede" lang="fr">Une seule question décide de chaque ombre&nbsp;: ce point voit-il la lumière&nbsp;? Le shadow mapping y répond par une carte de profondeurs depuis la lumière.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A shadow is a visibility problem. The camera's z-buffer asks "is this point visible from the eye?"; shadow mapping asks the same question <b>from the light</b>. Rendering the scene once from the light and keeping only depths gives the <b>shadow map</b>: in each direction, the distance to the nearest surface the light reaches.</p>
+<p>Then each visible point <b>P</b> is projected back into the light's view. If P lies farther from the light than the stored depth in its direction, something blocks the way: P is in shadow. One comparison per point.</p>
+</div>
+<div lang="fr">
+<p>Une ombre est un problème de visibilité. Le z-buffer de la caméra demande «&nbsp;ce point est-il visible de l'œil&nbsp;?&nbsp;» — le shadow mapping pose la même question <b>depuis la lumière</b>. Rendu une fois depuis la lumière en ne gardant que les profondeurs, il donne la <b>shadow map</b>&nbsp;: dans chaque direction, la distance jusqu'à la surface la plus proche.</p>
+<p>Chaque point visible <b>P</b> est reprojeté dans la vue de la lumière&nbsp;: si P est plus loin que la profondeur stockée dans sa direction, quelque chose bloque et P est à l'ombre. Une comparaison par point.</p>
+</div>
+<div class="formula">
+<span lang="en" style="color:var(--muted);font-style:italic">in shadow</span><span lang="fr" style="color:var(--muted);font-style:italic">à l'ombre</span> ⇔ <span class="acc">d<sub>P</sub></span> &gt; <span class="c3">d<sub>map</sub></span> + <span class="c1">bias</span> &nbsp;·&nbsp; <span class="good" lang="en">lit ⇔ d<sub>P</sub> ≤ d<sub>map</sub> + bias</span><span class="good" lang="fr">éclairé ⇔ d<sub>P</sub> ≤ d<sub>map</sub> + biais</span><br>
+<span class="c3">d<sub>map</sub></span> = round( <span class="frac"><span class="c3">d<sub>ray</sub></span><span class="c2">q</span></span> ) · <span class="c2">q</span> &nbsp;·&nbsp; cell = ⌊ <span class="frac"><span class="c4">θ − θ₀</span><span class="c4">Δθ</span></span> ⌋
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="two-pass shadow mapping">
+  <!-- floor and its shadowed part -->
+  <line x1="30" y1="215" x2="455" y2="215" stroke="#7f8aa8" stroke-width="5" stroke-linecap="round"/>
+  <line x1="290" y1="215" x2="405" y2="215" stroke="#ff7070" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+  <!-- box occluder (c4), sphere (c2) -->
+  <rect x="240" y="155" width="50" height="60" rx="3" fill="#7cc4ff" fill-opacity=".8" stroke="#7cc4ff" stroke-width="2"/>
+  <circle cx="140" cy="150" r="15" fill="#4fd1c5" fill-opacity=".85" stroke="#4fd1c5" stroke-width="2"/>
+  <!-- camera ray to P, drawn before the panel so the panel sits in front -->
+  <line x1="570" y1="75" x2="360" y2="215" stroke="#e8ecf6" stroke-width="1.5" opacity=".7"/>
+  <!-- light (c3) -->
+  <g transform="translate(80,45)">
+    <circle r="8" fill="#ffd166"/>
+    <g stroke="#ffd166" stroke-width="2" stroke-linecap="round">
+      <line x1="11" y1="0" x2="18" y2="0"/><line x1="-11" y1="0" x2="-18" y2="0"/>
+      <line x1="0" y1="11" x2="0" y2="18"/><line x1="0" y1="-11" x2="0" y2="-18"/>
+      <line x1="7.8" y1="7.8" x2="12.7" y2="12.7"/><line x1="-7.8" y1="-7.8" x2="-12.7" y2="-12.7"/>
+      <line x1="7.8" y1="-7.8" x2="12.7" y2="-12.7"/><line x1="-7.8" y1="7.8" x2="-12.7" y2="12.7"/>
+    </g>
+  </g>
+  <!-- angular sector swept by the light's fan of rays -->
+  <path d="M105.6,60.6 A30,30 0 0 1 99.5,67.8" fill="none" stroke="#8a95b3" stroke-width="1.2" stroke-dasharray="3 4"/>
+  <!-- pass 1: rays from the light stop at the first hit and store their depth -->
+  <g stroke="#ffd166" stroke-width="2">
+    <line x1="80" y1="45" x2="132.6" y2="137"/>
+    <line x1="80" y1="45" x2="225" y2="215"/>
+  </g>
+  <g fill="#ffd166">
+    <circle cx="132.6" cy="137" r="4"/>
+    <circle cx="225" cy="215" r="4"/>
+  </g>
+  <!-- ray from the light to P: first hit on the box top = stored depth d_map -->
+  <line x1="80" y1="45" x2="360" y2="215" stroke="#9b8cff" stroke-width="2.5" stroke-dasharray="7 6"/>
+  <circle cx="261.2" cy="155" r="4.5" fill="#ffd166"/>
+  <!-- shadow map strip on the right: near = light, far = dark; P reads cell 2 -->
+  <g stroke="#3a4566" stroke-width="1">
+    <rect x="480" y="60"  width="32" height="40" rx="2" fill="#ffe9a8"/>
+    <rect x="480" y="100" width="32" height="40" rx="2" fill="#ecc95f" stroke="#9b8cff" stroke-width="3"/>
+    <rect x="480" y="140" width="32" height="40" rx="2" fill="#b08d3e"/>
+    <rect x="480" y="180" width="32" height="40" rx="2" fill="#6b5626"/>
+  </g>
+  <polygon points="470,113 470,127 479,120" fill="#9b8cff"/>
+  <!-- camera -->
+  <g transform="translate(570,75)">
+    <ellipse rx="14" ry="9" fill="#151c2f" stroke="#e8ecf6" stroke-width="2"/>
+    <circle r="4" fill="#e8ecf6"/>
+  </g>
+  <!-- point P -->
+  <circle cx="360" cy="215" r="6" fill="#9b8cff" stroke="#0d1220" stroke-width="2"/>
+  <!-- labels: every worded label twice, same position, one per language; d_P, d_map, P are language-neutral -->
+  <text x="54" y="49" text-anchor="end" font-size="13" font-style="italic" fill="#ffd166" lang="en">light</text>
+  <text x="54" y="49" text-anchor="end" font-size="13" font-style="italic" fill="#ffd166" lang="fr">lumière</text>
+  <text x="140" y="186" text-anchor="middle" font-size="11" font-style="italic" fill="#4fd1c5" lang="en">sphere</text>
+  <text x="140" y="186" text-anchor="middle" font-size="11" font-style="italic" fill="#4fd1c5" lang="fr">sphère</text>
+  <text x="265" y="192" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1220" lang="en">box</text>
+  <text x="265" y="192" text-anchor="middle" font-size="11" font-weight="700" fill="#0d1220" lang="fr">boîte</text>
+  <text x="236" y="170" text-anchor="end" font-size="13" font-style="italic" fill="#ffd166">d_map</text>
+  <text x="300" y="166" font-size="13" font-style="italic" fill="#9b8cff">d_P</text>
+  <text x="360" y="197" text-anchor="middle" font-size="16" font-weight="700" fill="#9b8cff">P</text>
+  <text x="250" y="112" text-anchor="middle" font-size="11.5" font-style="italic" fill="#8a95b3" lang="en">pass 1</text>
+  <text x="250" y="112" text-anchor="middle" font-size="11.5" font-style="italic" fill="#8a95b3" lang="fr">passe 1</text>
+  <text x="455" y="138" text-anchor="end" font-size="11.5" font-style="italic" fill="#8a95b3" lang="en">pass 2</text>
+  <text x="455" y="138" text-anchor="end" font-size="11.5" font-style="italic" fill="#8a95b3" lang="fr">passe 2</text>
+  <text x="570" y="110" text-anchor="middle" font-size="12.5" font-style="italic" fill="#e8ecf6" lang="en">camera</text>
+  <text x="570" y="110" text-anchor="middle" font-size="12.5" font-style="italic" fill="#e8ecf6" lang="fr">caméra</text>
+  <text x="496" y="50" text-anchor="middle" font-size="11" font-style="italic" fill="#ffd166" lang="en">shadow map</text>
+  <text x="496" y="50" text-anchor="middle" font-size="11" font-style="italic" fill="#ffd166" lang="fr">carte d'ombres</text>
+  <text x="40" y="240" font-size="12" font-style="italic" fill="#8a95b3" lang="en">floor</text>
+  <text x="40" y="240" font-size="12" font-style="italic" fill="#8a95b3" lang="fr">sol</text>
+  <text x="347" y="240" text-anchor="middle" font-size="12" font-style="italic" fill="#ff7070" lang="en">shadow</text>
+  <text x="347" y="240" text-anchor="middle" font-size="12" font-style="italic" fill="#ff7070" lang="fr">ombre</text>
+</svg>
+<figcaption lang="en">Pass 1: rays from the light stop at the first hit and store their depth in the shadow map (near = light, far = dark). Pass 2: from the camera, P is sent back into the light's view; its ray is blocked by the box, so P is in shadow.</figcaption>
+<figcaption lang="fr">Passe 1&nbsp;: les rayons de la lumière s'arrêtent à la première surface et stockent leur profondeur dans la shadow map (clair = proche, foncé = loin). Passe 2&nbsp;: depuis la caméra, le rayon de P est reprojeté dans la vue de la lumière&nbsp;; coupé par la boîte, P est à l'ombre.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li><b>Pass 1, from the light.</b> Cast one ray per direction of the light's view (24 rays here; on a GPU, one per texel of a 1024 × 1024 texture) and store the distance to the <b>first surface hit</b>, rounded to the precision <code>q</code>. That depth image is the shadow map.</li>
+<li><b>Pass 2, from the camera.</b> For each visible point P, project P into the light's view — the same perspective projection as the camera's, centred on the light — to find its cell: <code>cell = ⌊(θ − θ₀)/Δθ⌋</code>.</li>
+<li><b>The test.</b> Compute <code>d_P</code>, the light-to-P distance, and read <code>d_map</code> from P's cell: if <code>d_P &gt; d_map + bias</code>, a closer surface blocks the light and P is in shadow; otherwise P is lit.</li>
+<li><b>Shading.</b> Lit points get the full light; shadowed points only the ambient light — hence the dark patch behind the box.</li>
+</ol>
+<p><b>Worked example</b> (scene units, 1 unit = 200 px). The light at angle −1.85 is at L = (1.01, 0.70); the marked point is P = (1.95, 2.30), so <code>d_P = √((1.95 − 1.01)² + (2.30 − 0.70)²) ≈ 1.86</code>. The ray from L to P hits the box top after <code>d_ray ≈ 1.10</code>, stored as <code>round(1.10 / 0.05) × 0.05 = 1.10</code>. Test: <code>1.86 &gt; 1.10 + 0.05</code>, so P is in shadow. For Q = (2.60, 2.30), a lit point: <code>d_Q ≈ 2.26</code>, stored <code>round(2.257 / 0.05) × 0.05 = 2.25</code>. With bias = 0, <code>2.26 &gt; 2.25</code> wrongly says "shadow" (the acne); with bias = 0.05, <code>2.26 &lt; 2.30</code> and Q is lit.</p>
+</div>
+<div lang="fr">
+<ol>
+<li><b>Passe 1, depuis la lumière.</b> Un rayon par direction de la vue de la lumière (24 ici&nbsp;; sur GPU, un par texel d'une texture 1024 × 1024)&nbsp;: on stocke la distance à la <b>première surface atteinte</b>, arrondie à <code>q</code>. Cette image de profondeurs est la shadow map.</li>
+<li><b>Passe 2, depuis la caméra.</b> Pour chaque point visible P, on reprojette P dans la vue de la lumière — la même projection que la caméra, centrée sur la lumière — pour trouver sa cellule&nbsp;: <code>cellule = ⌊(θ − θ₀)/Δθ⌋</code>.</li>
+<li><b>Le test.</b> On calcule <code>d_P</code>, distance de la lumière à P, et l'on lit <code>d_map</code> dans sa cellule&nbsp;: si <code>d_P &gt; d_map + biais</code>, une surface plus proche bloque la lumière, P est à l'ombre&nbsp;; sinon P est éclairé.</li>
+<li><b>L'éclairage.</b> Les points éclairés reçoivent toute la lumière&nbsp;; ceux à l'ombre, seulement l'ambiante — d'où la tache sombre derrière la boîte.</li>
+</ol>
+<p><b>Exemple chiffré</b> (unités de la scène, 1 unité = 200 px). La lumière à l'angle −1,85 est en L = (1,01&nbsp;; 0,70)&nbsp;; le point marqué P = (1,95&nbsp;; 2,30) donne <code>d_P = √((1,95 − 1,01)² + (2,30 − 0,70)²) ≈ 1,86</code>. Le rayon de L vers P touche la boîte après <code>d_ray ≈ 1,10</code>, stocké <code>round(1,10 / 0,05) × 0,05 = 1,10</code>. Test&nbsp;: <code>1,86 &gt; 1,10 + 0,05</code>, donc P est à l'ombre. Pour Q = (2,60&nbsp;; 2,30), point éclairé&nbsp;: <code>d_Q ≈ 2,26</code>, stocké <code>round(2,257 / 0,05) × 0,05 = 2,25</code>. Avec un biais nul, <code>2,26 &gt; 2,25</code> répond «&nbsp;ombre&nbsp;» à tort (l'acné)&nbsp;; avec un biais de 0,05, <code>2,26 &lt; 2,30</code> et Q est éclairé.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Shadow acne and peter-panning.</b> Depths are stored with finite precision (rounded to q = 0.05 here), so a lit surface can read slightly farther than its own stored depth and speckle with false shadows — the acne. The bias fixes it, but too large a bias detaches the shadow from thin objects: light leaks under the box.</p>
+<p class="note pitfall"><b>Resolution.</b> Each cell keeps only the nearest depth: a thin occluder can hide behind a nearer surface in the same cell and leak light, and shadow edges are as blocky as the cells.</p>
+<p class="note pitfall"><b>Outside the light's view.</b> Points behind the light or outside its frustum have no cell; renderers clamp them or call them lit. A point light needs six maps (the cube faces); the sun uses several splits (cascaded shadow maps).</p>
+<p class="note good"><b>Soft shadows.</b> Sample a small neighbourhood of P's cell (e.g. 3 × 3), run the test in each and average — percentage-closer filtering (PCF). The hard edge becomes a penumbra, like a real area light.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Acné des ombres et peter-panning.</b> Les profondeurs sont stockées avec une précision finie (q = 0,05 ici)&nbsp;: une surface éclairée peut sembler un cheveu plus loin que sa profondeur stockée et se couvrir de fausses ombres — l'acné. Le biais corrige, mais un biais trop grand détache l'ombre des objets minces&nbsp;: la lumière fuit sous la boîte.</p>
+<p class="note pitfall"><b>Résolution.</b> Chaque cellule ne garde que la profondeur la plus proche&nbsp;: un occulteur mince peut se cacher derrière une surface plus proche et laisser fuir la lumière&nbsp;; les bords des ombres sont aussi crénelés que les cellules.</p>
+<p class="note pitfall"><b>Hors de la vue de la lumière.</b> Les points derrière la lumière ou hors de son frustum n'ont pas de cellule&nbsp;: on les déclare éclairés ou on les ramène au bord. Une lumière ponctuelle demande six cartes (faces du cube)&nbsp;; le soleil, plusieurs cartes en cascade.</p>
+<p class="note good"><b>Ombres douces.</b> On échantillonne un voisinage de la cellule de P (par exemple 3 × 3), on fait le test dans chacune et l'on moyenne&nbsp;: c'est le filtrage PCF, qui adoucit le bord en pénombre.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Shadow mapping was introduced by Lance Williams in 1978 (SIGGRAPH paper <i>Casting Curved Shadows on Curved Surfaces</i>): the z-buffer's depth test, run from the light, answers "can this point see the light?". It became the standard for real-time shadows in video games in the early 2000s, once GPUs could render into textures. Percentage-closer filtering was proposed by Reeves, Salesin and Cook in 1987; variance shadow maps (Donnelly and Lauritzen, 2006) store each depth with its square, so the map can be blurred like an image.</p>
+</div>
+<div lang="fr">
+<p>Le shadow mapping a été introduit par Lance Williams en 1978 (article du SIGGRAPH, <i>Casting Curved Shadows on Curved Surfaces</i>)&nbsp;: le test de profondeur du z-buffer, exécuté depuis la lumière, répond à «&nbsp;ce point voit-il la lumière&nbsp;?&nbsp;». Il devient la méthode standard des ombres en temps réel dans les jeux vidéo au début des années 2000, quand les GPU rendent dans des textures. Le filtrage PCF avait été proposé par Reeves, Salesin et Cook en 1987&nbsp;; les cartes à variance (Donnelly et Lauritzen, 2006) stockent la profondeur et son carré pour flouter la carte comme une image.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="lambert.html"><span lang="en">Lambert's cosine law</span><span lang="fr">Loi du cosinus de Lambert</span></a></li>
+  <li><a href="phong.html"><span lang="en">The Phong reflection model</span><span lang="fr">Le modèle de Phong</span></a></li>
+  <li><a href="ray-tracing.html"><span lang="en">Ray tracing</span><span lang="fr">Lancer de rayons</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Frustum de vue et découpage</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales' theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/shadow-mapping.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

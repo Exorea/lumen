@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Painter's algorithm</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Painter's algorithm — Level 4.
+   Screen view (already projected): flat triangles / bars parallel to the screen; every point
+   carries a depth z. Convention (stated on the scene frame): the camera looks down -z, so
+   LARGER z = FARTHER.
+   Right panel: depth list, one bar per object at a FIXED slot (one row every 46 px), drawn
+   top -> bottom = far -> near. Reordering animates only the slot contents (fade + nudge inside
+   the slot), so bars never overlap each other.
+   Steps 1-4: four triangles, one z each — sort by z, paint far -> near, near covers far: works.
+   Steps 5-7: three long bars whose depth VARIES along their length (tilted in depth: end labels
+   give z at both ends, the gradient is the depth). At the three crossings the truth is exactly
+   A over B, B over C, C over A — a cycle. The three paint orders (A→B→C, B→C→A, C→A→B) are tried
+   one after another, each gets a red cross where it is wrong. The z-buffer step cuts every bar
+   into 40 segments and keeps the nearer segment at each crossing (segments revealed far -> near),
+   so the three crossings interleave correctly; each crossing is labelled in the winner's colour.
+   Last step: drag the three vertical depth sliders — list order, painted result, red crosses and
+   the cycle warning all update live. */
+const RED='#ff7070';
+const SX=40, SY=44, SW=600, SH=456;                 // scene frame: x 40-640, y 44-500
+const TRIS=[                                        // flat triangles, z = depth (larger = farther)
+  {n:'A', col:'c1', z:8,   v:[[80,110],[360,180],[170,430]]},
+  {n:'B', col:'c2', z:5,   v:[[300,90],[560,200],[380,440]]},
+  {n:'C', col:'c3', z:6.5, v:[[150,290],[470,320],[310,480]]},
+  {n:'D', col:'c4', z:3,   v:[[420,120],[610,300],[470,470]]},
+];
+const SORTED4=[0,2,1,3];                            // triangle indices sorted far -> near
+const INITPERM=[1,3,2,0];                           // slot k shows triangle INITPERM[k] at first
+const SWAPS4=[[0,3],[1,3],[1,2]];                   // slot swaps played as sort goes 0 -> 1
+const STICKS=[                                      // three long bars (cyclic case): quad + centreline ends
+  {n:'A', col:'c1', q:[[140,163],[575,163],[575,207],[140,207]], ends:[[140,185],[575,185]]},
+  {n:'B', col:'c2', q:[[530,99],[560,131],[210,461],[180,429]], ends:[[545,115],[195,445]]},
+  {n:'C', col:'c3', q:[[159,131],[191,99],[521,429],[489,461]], ends:[[175,115],[505,445]]},
+];
+const ZONES=[                                       // the three pairwise crossings {bars i,j, point P}
+  {ij:[0,1], P:[470.8,185]},                        // A x B
+  {ij:[1,2], P:[354.6,294.6]},                      // B x C
+  {ij:[2,0], P:[245,185]},                          // C x A
+];
+const G=[-3,-3,3];                                  // depth tilt: z_i(P) = c_i + G[i]*t_i(P), t in [-1,1] along the bar
+const CS0=[5,5.1,5.2];                              // default base depths cA, cB, cC (z varies c±3 along a bar)
+const ZMIN=3, ZMAX=7;                               // slider range for the base depth
+const NSEG=40;                                      // segments per bar in the z-buffer step
+const ORDERS=[[0,1,2],[1,2,0],[2,0,1]];             // tried paint orders: A→B→C, B→C→A, C→A→B
+// ---- panel layout ----
+const PX=680, PY=44, PW=280, PH=460;                // right panel: x 680-960, y 44-504
+const ROWX=700, ROWW=240, ROWY0=92, ROWH=46, BARH=36;// fixed slots, one row every 46 px
+const SL={x:[740,820,900], y0:410, y1:458};         // vertical depth sliders
+function tOf(i,p){ const a=STICKS[i].ends[0], b=STICKS[i].ends[1];
+  const ux=b[0]-a[0], uy=b[1]-a[1], L2=ux*ux+uy*uy||1;
+  return 2*((p[0]-a[0])*ux+(p[1]-a[1])*uy)/L2-1; }
+function zPlane(i,p,cs){ return cs[i]+G[i]*tOf(i,p); }   // depth of bar i at screen point p
+function perm4(sort){ const p=INITPERM.slice();            // slot contents as sort goes 0 -> 1
+  for(let i=0;i<SWAPS4.length;i++) if(sort>(i+0.5)/SWAPS4.length){ const s=SWAPS4[i]; const t=p[s[0]]; p[s[0]]=p[s[1]]; p[s[1]]=t; }
+  return p; }
+let E={};
+const L4={n:4,shown:[1,3,2,0],from:[0,0,0,0],to:[0,0,0,0],t0:[0,0,0,0],ch:[false,false,false,false],els:null,data:null};
+const L3={n:3,shown:[0,1,2],from:[0,0,0],to:[0,0,0],t0:[0,0,0],ch:[false,false,false],els:null,data:null};
+function mkCheck(c,parent,x,y,r){
+  r=r||20; const g=c.el(parent,'g',{opacity:0});
+  c.el(g,'circle',{cx:x,cy:y,r:r,fill:c.col.good,'fill-opacity':.16,stroke:c.col.good,'stroke-width':3});
+  c.el(g,'path',{d:'M'+(x-r*.45)+' '+(y+r*.05)+' L'+(x-r*.1)+' '+(y+r*.4)+' L'+(x+r*.5)+' '+(y-r*.35),
+    fill:'none',stroke:c.col.good,'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+  return g;
+}
+// fixed-slot list: only the slot CONTENT animates (fade + small nudge inside the slot), never the slot
+function driveList(c,L,target,t,op,zOf){
+  const col=c.col;
+  for(let k=0;k<L.n;k++){
+    const want=target[k];
+    if(op>0.001){
+      if(L.ch[k] && t-L.t0[k]>=0.26){ L.shown[k]=L.to[k]; L.ch[k]=false; }
+      if(!L.ch[k] && want!==L.shown[k]){ L.from[k]=L.shown[k]; L.to[k]=want; L.t0[k]=t; L.ch[k]=true; }
+    }
+    let content=L.shown[k], a=op, dy=0;
+    if(L.ch[k]){
+      const u=c.clamp((t-L.t0[k])/0.26,0,1);
+      if(u<0.5){ content=L.from[k]; a=op*(1-2*u); dy=-10*u; }
+      else { content=L.to[k]; a=op*(2*u-1); dy=10*(1-u); }
+    }
+    const el=L.els[k], d=L.data[content];
+    c.set(el.g,{transform:'translate(0,'+(ROWY0+k*ROWH+dy).toFixed(2)+')'});
+    c.set(el.rect,{stroke:col[d.col],'fill-opacity':a,'stroke-opacity':a});
+    el.name.textContent=d.n; c.set(el.name,{fill:col[d.col],opacity:a});
+    el.z.textContent='z = '+zOf(content).toFixed(1); c.set(el.z,{opacity:a});
+  }
+}
+
+VM.run({
+  title:"Painter's algorithm", level:'Level 4', hint:'✋ drag the depth sliders',
+  formula:`<span class="mono" style="font-size:.58em;color:var(--muted)">painter's algorithm</span>
+<span>sort by</span> <span style="color:var(--c3);font-style:italic">z</span><span class="eq">,</span>
+<span>draw far → near</span>
+<span class="mono" style="font-size:.55em;color:var(--muted);margin-left:12px">z = <span id="fz" style="color:var(--c3)">–</span><span class="eq"> · </span><span id="fmode" style="color:var(--good)">–</span></span>`,
+  base:{tris:0, panel:0, sort:0, paint:0, ok:0, cycle:0, zones:0, orders:0, zbuf:0, formula:0, handles:0,
+        cA:CS0[0], cB:CS0[1], cC:CS0[2]},
+  steps:[
+    {caption:'Four triangles, four depths.',  state:{tris:1}, dur:4200},
+    {caption:'Sort them by depth.',           state:{panel:1, sort:1, formula:1}, tween:1800, dur:5600},
+    {caption:'Paint from far to near.',       state:{paint:1}, tween:6000, dur:8200},
+    {caption:'Near covers far. It works.',    state:{ok:1}, dur:4600},
+    {caption:'Now a cyclic overlap.',         state:{cycle:1, zones:1, ok:0, paint:0}, tween:1600, dur:5600},
+    {caption:'Every paint order fails.',      state:{zones:0, orders:1}, tween:9000, dur:11500},
+    {caption:'Z-buffer: depth per pixel.',    state:{zbuf:1, orders:0}, tween:3200, dur:6200},
+    {caption:'Drag the depths.',              state:{zbuf:0, handles:1}, hold:true},
+  ],
+  reset(){
+    L4.shown=[1,3,2,0]; L4.from=[0,0,0,0]; L4.to=[0,0,0,0]; L4.t0=[0,0,0,0]; L4.ch=[false,false,false,false];
+    L3.shown=[0,1,2];   L3.from=[0,0,0];   L3.to=[0,0,0];   L3.t0=[0,0,0];   L3.ch=[false,false,false];
+    E.segKey=null;
+  },
+  setup(c){
+    const {el,col,layer}=c;
+    E.segKey=null;
+    // depth gradient along each bar (end0 -> end1): near end bright, far end dark
+    const defs=layer('defs');
+    E.grad=STICKS.map(st=>{
+      const g=el(defs,'linearGradient',{id:'zg'+st.n,gradientUnits:'userSpaceOnUse',
+        x1:st.ends[0][0],y1:st.ends[0][1],x2:st.ends[1][0],y2:st.ends[1][1]});
+      const s0=el(g,'stop',{offset:'0%','stop-color':col[st.col]});
+      const s1=el(g,'stop',{offset:'100%','stop-color':col[st.col]});
+      return {s0:s0,s1:s1};
+    });
+    // scene frame + convention
+    const fr=layer('frame');
+    E.frame=el(fr,'rect',{x:SX,y:SY,width:SW,height:SH,rx:10,fill:'none',stroke:col.line,'stroke-width':1.5});
+    E.frameT=el(fr,'text',{x:SX+12,y:SY+24,fill:col.muted,'font-size':15});
+    E.frameT.textContent='screen · larger z = farther';
+    // four triangles: fills in one layer, labels above
+    const tg=layer('tris'); E.tri=[];
+    TRIS.forEach(t=>{
+      E.tri.push(el(tg,'polygon',{points:t.v.map(v=>v.join(',')).join(' '),
+        fill:col[t.col],'fill-opacity':0,stroke:col[t.col],'stroke-width':2.5,'stroke-linejoin':'round'}));
+    });
+    SORTED4.forEach(i=>tg.appendChild(E.tri[i]));     // painter order: far first, near on top
+    const tl=layer('triLab'); E.triName=[]; E.triZ=[];
+    TRIS.forEach((t,i)=>{
+      const cen=[(t.v[0][0]+t.v[1][0]+t.v[2][0])/3,(t.v[0][1]+t.v[1][1]+t.v[2][1])/3];
+      const tn=el(tl,'text',{x:cen[0],y:cen[1]-6,'text-anchor':'middle',fill:col[t.col],'font-size':20,'font-weight':700,
+        'paint-order':'stroke',stroke:col.bg,'stroke-width':4});
+      tn.textContent=t.n; E.triName.push(tn);
+      const tz=el(tl,'text',{x:cen[0],y:cen[1]+16,'text-anchor':'middle',fill:col.c3,'font-size':15,'class':'mono',
+        'paint-order':'stroke',stroke:col.bg,'stroke-width':4});
+      tz.textContent='z = '+t.z.toFixed(1); E.triZ.push(tz);
+    });
+    // three bars
+    const sg=layer('sticks'); E.stickG=sg; E.stick=[];
+    STICKS.forEach((st,i)=>{
+      E.stick.push(el(sg,'polygon',{points:st.q.map(v=>v.join(',')).join(' '),
+        fill:'url(#zg'+st.n+')','fill-opacity':0,stroke:col[st.col],'stroke-width':2.5,'stroke-linejoin':'round'}));
+    });
+    // z-buffer segments: 40 per bar, created once (geometry is static)
+    const zl=layer('zseg'); E.segLayer=zl; E.segs=[];
+    STICKS.forEach((st,i)=>{
+      const a=st.ends[0], b=st.ends[1];
+      for(let k=0;k<NSEG;k++){
+        const t0=k/NSEG, t1=(k+1)/NSEG;
+        const p0=[a[0]+(b[0]-a[0])*t0, a[1]+(b[1]-a[1])*t0];
+        const p1=[a[0]+(b[0]-a[0])*t1, a[1]+(b[1]-a[1])*t1];
+        const dx=p1[0]-p0[0], dy=p1[1]-p0[1], L=Math.hypot(dx,dy)||1, nx=-dy/L*22, ny=dx/L*22;
+        const pts=(p0[0]+nx).toFixed(1)+','+(p0[1]+ny).toFixed(1)+' '+(p1[0]+nx).toFixed(1)+','+(p1[1]+ny).toFixed(1)+' '
+                 +(p1[0]-nx).toFixed(1)+','+(p1[1]-ny).toFixed(1)+' '+(p0[0]-nx).toFixed(1)+','+(p0[1]-ny).toFixed(1);
+        E.segs.push({el:el(zl,'polygon',{points:pts,opacity:0,'stroke-width':0.8,'stroke-linejoin':'round'}),
+          i:i, mid:[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2], z:0});
+      }
+    });
+    // bar name labels
+    const sl2=layer('stickLab');
+    E.stickLab=STICKS.map((st,i)=>{
+      const p=[[358,192],[282,362],[423,362]][i];
+      const t=el(sl2,'text',{x:p[0],y:p[1],'text-anchor':'middle',fill:col[st.col],'font-size':20,'font-weight':700,
+        'paint-order':'stroke',stroke:col.bg,'stroke-width':4});
+      t.textContent=st.n; return t;
+    });
+    // depth labels at both ends of each bar (z varies along the bar)
+    const ez=layer('endZ'); E.endZ=[];
+    [[126,190,'end'],[589,190,'start'],[557,109,'start'],[183,453,'end'],[163,109,'end'],[517,453,'start']]
+    .forEach(pr=>{
+      const i=(E.endZ.length/2)|0;
+      E.endZ.push(el(ez,'text',{x:pr[0],y:pr[1],'text-anchor':pr[2],fill:col[STICKS[i].col],'font-size':15,'class':'mono',
+        'paint-order':'stroke',stroke:col.bg,'stroke-width':4}));
+    });
+    // crossing labels ("A over B" …, colour of the winner)
+    E.zoneLab=ZONES.map(z=>{
+      return el(layer('zoneLab'),'text',{x:z.P[0],y:z.P[1]-12,'text-anchor':'middle','font-size':15,'font-weight':700,
+        'paint-order':'stroke',stroke:col.bg,'stroke-width':4});
+    });
+    // red crosses where the current paint order is wrong
+    E.cross=ZONES.map(z=>{
+      const g=el(layer('crosses'),'g',{opacity:0});
+      el(g,'line',{x1:z.P[0]-9,y1:z.P[1]-9,x2:z.P[0]+9,y2:z.P[1]+9,stroke:RED,'stroke-width':4,'stroke-linecap':'round'});
+      el(g,'line',{x1:z.P[0]-9,y1:z.P[1]+9,x2:z.P[0]+9,y2:z.P[1]-9,stroke:RED,'stroke-width':4,'stroke-linecap':'round'});
+      return g;
+    });
+    // marks above everything in the scene
+    const mk=layer('marks');
+    E.check4=mkCheck(c,mk,600,65);
+    E.check7=mkCheck(c,mk,598,66);
+    E.ordTxt=el(mk,'text',{x:340,y:SY+22,'text-anchor':'middle',fill:col.ink,'font-size':16,'font-weight':600});
+    // ---- right panel ----
+    const pn=layer('panel');
+    E.panelBg=el(pn,'rect',{x:PX,y:PY,width:PW,height:PH,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.panelT=el(pn,'text',{x:PX+20,y:PY+28,fill:col.muted,'font-size':15});
+    E.panelT.textContent='depth list — draw top → bottom';
+    function mkList(n){
+      const els=[];
+      for(let k=0;k<n;k++){
+        const g=el(pn,'g');
+        const rect=el(g,'rect',{x:ROWX,y:0,width:ROWW,height:BARH,rx:9,fill:col.bg,stroke:col.line,'stroke-width':2});
+        const name=el(g,'text',{x:ROWX+20,y:25,fill:col.ink,'font-size':17,'font-weight':700});
+        const z=el(g,'text',{x:ROWX+ROWW-12,y:25,'text-anchor':'end',fill:col.c3,'font-size':15,'class':'mono'});
+        els.push({g:g,rect:rect,name:name,z:z});
+      }
+      return els;
+    }
+    L4.els=mkList(4); L4.data=TRIS;
+    L3.els=mkList(3); L3.data=STICKS;
+    E.warn=el(pn,'text',{x:PX+PW/2,y:PY+PH-12,'text-anchor':'middle','font-size':16,'font-weight':700,opacity:0});
+    // vertical depth sliders (last step)
+    E.sldG=el(layer('sliders'),'g',{opacity:0});
+    const stt=el(E.sldG,'text',{x:PX+20,y:390,fill:col.muted,'font-size':15}); stt.textContent='depth sliders — drag z';
+    el(E.sldG,'text',{x:PX+PW-8,y:SL.y0-8,'text-anchor':'end',fill:col.muted,'font-size':15}).textContent='far ↑';
+    el(E.sldG,'text',{x:PX+PW-8,y:SL.y1+18,'text-anchor':'end',fill:col.muted,'font-size':15}).textContent='near ↓';
+    const hd=layer('handles'); E.hand=[]; E.halo=[];
+    STICKS.forEach((st,i)=>{
+      const x=SL.x[i];
+      el(E.sldG,'rect',{x:x-3,y:SL.y0,width:6,height:SL.y1-SL.y0,rx:3,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+      const h=el(hd,'g',{opacity:0});
+      el(h,'circle',{r:13,fill:col[st.col],stroke:col.ink,'stroke-width':2});
+      const ht=el(h,'text',{'text-anchor':'middle','dominant-baseline':'central',fill:'#0d1220','font-size':15,'font-weight':700,'pointer-events':'none'});
+      ht.textContent=st.n; E.hand.push(h);
+      const halo=el(hd,'circle',{r:19,fill:col[st.col],'fill-opacity':0});
+      E.halo.push(halo);
+      c.drag(halo,p=>{
+        p.y=c.clamp(p.y,SL.y0,SL.y1);
+        c.state['c'+st.n]=c.clamp(ZMAX-(p.y-SL.y0)/(SL.y1-SL.y0)*(ZMAX-ZMIN),ZMIN,ZMAX);
+      },()=>{ c.stop('c'+st.n); });
+    });
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    const cs=[s.cA,s.cB,s.cC];
+    const cyc=s.cycle;
+    // one switch drives scene + panel visibility: triangles and bars are never shown together
+    const sw=clamp(Math.max(cyc,s.orders,s.zbuf,s.handles),0,1);
+    const barsVis=clamp((sw-0.5)*4,0,1), triVis=clamp((0.5-sw)*4,0,1);
+    const zb=clamp(s.zbuf,0,1);
+    // frame
+    const frOp=Math.max(s.tris,sw);
+    set(E.frame,{opacity:frOp}); set(E.frameT,{opacity:frOp});
+    // ---- four triangles ----
+    const p4=clamp(s.paint,0,1)*4;
+    const curTri=(s.paint>0.001&&s.paint<0.999)?SORTED4[clamp(Math.floor(p4),0,3)]:-1;
+    SORTED4.forEach((ti,k)=>{
+      const fp=clamp(p4-k,0,1), lit=clamp(1.12-TRIS[ti].z*0.095,0.3,1.1);
+      set(E.tri[ti],{fill:VM.shade(col[TRIS[ti].col],lit),'fill-opacity':fp*0.88*triVis,
+        'stroke-opacity':s.tris*triVis,stroke:curTri===ti?col.acc:col[TRIS[ti].col],'stroke-width':curTri===ti?4.5:2.5});
+      set(E.triName[ti],{opacity:s.tris*triVis});
+      set(E.triZ[ti],{opacity:s.tris*triVis});
+    });
+    set(E.check4,{opacity:s.ok*triVis});
+    // ---- bar depth gradients ----
+    STICKS.forEach((st,i)=>{
+      set(E.grad[i].s0,{'stop-color':VM.shade(col[st.col],clamp(1.18-(cs[i]-G[i])*0.09,0.3,1.2))});
+      set(E.grad[i].s1,{'stop-color':VM.shade(col[st.col],clamp(1.18-(cs[i]+G[i])*0.09,0.3,1.2))});
+    });
+    // ---- bars: paint order + progressive fill ----
+    let seq, fillP, ordersActive=false, oi=0, sub=0;
+    if(s.handles>0.5){ seq=[0,1,2].slice().sort((a,b)=>cs[b]-cs[a]); fillP=[1,1,1]; }
+    else if(s.orders>0.001){
+      ordersActive=true;
+      const o=clamp(s.orders,0,1)*3; oi=Math.min(2,Math.floor(o)); sub=clamp(o-oi,0,1);
+      seq=ORDERS[oi]; fillP=seq.map((si,k)=>clamp(sub*3-k,0,1));
+    } else { seq=[0,1,2]; fillP=[0,0,0]; }
+    seq.forEach(i=>E.stickG.appendChild(E.stick[i]));   // DOM order = paint order (last = on top)
+    const curStick=(ordersActive&&sub<0.999)?seq[clamp(Math.floor(sub*3),0,2)]:-1;
+    STICKS.forEach((st,i)=>{
+      set(E.stick[i],{'fill-opacity':fillP[i]*barsVis*(1-zb),'stroke-opacity':barsVis,
+        stroke:curStick===i?col.acc:col[st.col],'stroke-width':curStick===i?4.5:2.5});
+      set(E.stickLab[i],{opacity:barsVis});
+    });
+    STICKS.forEach((st,i)=>{
+      E.endZ[2*i].textContent='z = '+(cs[i]-G[i]).toFixed(1);
+      E.endZ[2*i+1].textContent='z = '+(cs[i]+G[i]).toFixed(1);
+      set(E.endZ[2*i],{opacity:barsVis}); set(E.endZ[2*i+1],{opacity:barsVis});
+    });
+    // ---- crossings: winner labels + red crosses ----
+    const zlOp=barsVis*Math.max(s.zones,zb);
+    const winners=ZONES.map(z=>{
+      const i=z.ij[0], j=z.ij[1];
+      return zPlane(i,z.P,cs)<=zPlane(j,z.P,cs)?i:j;      // smaller z = nearer = on top
+    });
+    ZONES.forEach((z,k)=>{
+      const w=winners[k], l=w===z.ij[0]?z.ij[1]:z.ij[0];
+      E.zoneLab[k].textContent=STICKS[w].n+' over '+STICKS[l].n;
+      set(E.zoneLab[k],{opacity:zlOp,fill:col[STICKS[w].col]});
+    });
+    ZONES.forEach((z,k)=>{
+      const i=z.ij[0], j=z.ij[1];
+      const dw=winners[k];
+      const pw=seq.indexOf(i)>seq.indexOf(j)?i:j;          // who the paint order puts on top
+      let op=0;
+      if(pw!==dw && sw>0.01 && zb<0.99){
+        op=sw*(1-zb);
+        if(ordersActive) op*=clamp((sub-0.5)*4,0,1);
+        else if(s.handles<0.5) op=0;
+      }
+      set(E.cross[k],{opacity:op*barsVis});
+    });
+    if(ordersActive&&zb<0.5){
+      E.ordTxt.textContent='paint order '+(oi+1)+'/3: '+seq.map(i=>STICKS[i].n).join(' → ');
+      set(E.ordTxt,{opacity:barsVis*(1-zb)});
+    } else set(E.ordTxt,{opacity:0});
+    // ---- z-buffer: per-segment, revealed far -> near, nearer segment on top ----
+    for(const sg of E.segs) sg.z=cs[sg.i]+G[sg.i]*tOf(sg.i,sg.mid);
+    const key=cs[0].toFixed(3)+'|'+cs[1].toFixed(3)+'|'+cs[2].toFixed(3);
+    if(key!==E.segKey){
+      E.segs.sort((a,b)=>b.z-a.z);                        // far first in DOM = bottom
+      for(const sg of E.segs) E.segLayer.appendChild(sg.el);
+      E.segKey=key;
+    }
+    const thr=zb*3*NSEG, curSeg=clamp(Math.floor(thr),0,3*NSEG-1);
+    E.segs.forEach((sg,r)=>{
+      let op=0, str=null, swid=0.8;
+      if(zb>0.001){
+        op=clamp((thr-r)*2.5,0,1)*0.96*barsVis;
+        if(r===curSeg&&zb<0.999){ str=col.acc; swid=2; }
+      }
+      const f=VM.shade(col[STICKS[sg.i].col],clamp(1.18-sg.z*0.09,0.3,1.2));
+      set(sg.el,{fill:f,stroke:str||f,'stroke-width':swid,opacity:op});
+    });
+    set(E.check7,{opacity:zb*barsVis});
+    // ---- right panel: fixed-slot lists ----
+    set(E.panelBg,{opacity:s.panel}); set(E.panelT,{opacity:s.panel});
+    const op4=s.panel*triVis, op3=s.panel*barsVis;
+    driveList(c,L4,perm4(s.sort),t,op4,i=>TRIS[i].z);
+    const ord3=[0,1,2].slice().sort((a,b)=>cs[b]-cs[a]);
+    driveList(c,L3,ord3,t,op3,i=>cs[i]);
+    // ---- sliders ----
+    set(E.sldG,{opacity:s.handles});
+    STICKS.forEach((st,i)=>{
+      const yy=SL.y0+(ZMAX-cs[i])/(ZMAX-ZMIN)*(SL.y1-SL.y0);
+      set(E.hand[i],{opacity:s.handles,transform:'translate('+SL.x[i]+','+yy.toFixed(1)+')'});
+      set(E.halo[i],{cx:SL.x[i],cy:yy,'fill-opacity':s.handles*(0.15+0.07*Math.sin(t*3+i))});
+      E.halo[i].style.pointerEvents=s.handles>0.5?'auto':'none';
+    });
+    // ---- cycle warning ----
+    const cyclic=(winners[0]===0&&winners[1]===1&&winners[2]===2)||(winners[0]===1&&winners[1]===2&&winners[2]===0);
+    if(s.handles>0.5){
+      E.warn.textContent=cyclic?'✗ cyclic — no order works':'✓ no cycle — order works';
+      set(E.warn,{opacity:s.handles,fill:cyclic?RED:col.good});
+    } else set(E.warn,{opacity:0});
+    // ---- formula live values ----
+    const fz=document.getElementById('fz'), fm=document.getElementById('fmode');
+    if(fz){
+      fz.textContent = cyc<0.5 ? SORTED4.map(i=>TRIS[i].z.toFixed(1)).join(' · ')
+                               : ord3.map(i=>cs[i].toFixed(1)).join(' · ');
+      let txt, fc;
+      if(cyc<0.5){ txt=s.ok>0.5?'✓ near covers far':'paint far → near'; fc=s.ok>0.5?col.good:col.muted; }
+      else if(zb>0.5){ txt='✓ correct per pixel (z-buffer)'; fc=col.good; }
+      else if(s.handles>0.5){ txt=cyclic?'✗ cyclic — no order works':'✓ no cycle'; fc=cyclic?RED:col.good; }
+      else if(ordersActive){ txt='✗ wrong at a crossing'; fc=RED; }
+      else { txt=winners.map((wi,k)=>{ const z=ZONES[k], l=wi===z.ij[0]?z.ij[1]:z.ij[0];
+          return STICKS[wi].n+' over '+STICKS[l].n; }).join(' · '); fc=col.muted; }
+      fm.textContent=txt; fm.style.color=fc;
+    }
+  }
+});
+</script>
+</body>
+</html>

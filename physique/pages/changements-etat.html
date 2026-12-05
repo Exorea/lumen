@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Changements d'état</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Tout dépend d'un seul paramètre q (0→1) : l'énergie reçue. q fixe la température, la part fondue et la part vaporisée. */
+const Q=[0,.15,.33,.58,.88,1], TT=[-20,0,0,100,100,120];          // points de la courbe de chauffage
+const BX={l:50,r:440,t:40,b:470}, R=15;                            // récipient, rayon des particules
+const GX={l:560,r:950,t:60,b:390,lo:-30,hi:130};                   // graphique
+const temp=q=>{let i=0; while(i<4&&q>Q[i+1]) i++; return TT[i]+(TT[i+1]-TT[i])*(q-Q[i])/(Q[i+1]-Q[i]);};
+const part=(q,a,b)=>Math.max(0,Math.min(1,(q-a)/(b-a)));
+const gx=q=>GX.l+q*(GX.r-GX.l), gy=T=>GX.b-(T-GX.lo)/(GX.hi-GX.lo)*(GX.b-GX.t);
+const N=42; let P=[], confs=[], gaz=[], lq0=0;
+
+VM.run({
+  title:"Changements d'état", level:'6e',
+  base:{q:.03, heat:0, curve:0, lab:0, rev:0, formula:0, handles:0},
+  hint:'✋ glisse le point sur la courbe',
+  formula:'<span>mêmes particules, autre organisation</span>',
+  steps:[
+    {caption:'Glace : rangée, elle vibre.', state:{q:.03}, dur:3800},
+    {caption:'On chauffe : elle vibre plus.', state:{q:.15,heat:1,curve:1}, tween:2200, dur:4200},
+    {caption:'À 0 °C, elle fond.', state:{q:.33,lab:1}, tween:3200, dur:5200},
+    {caption:'L’eau chauffe jusqu’à 100 °C.', state:{q:.58}, tween:2400, dur:4400},
+    {caption:'À 100 °C, elle bout.', state:{q:.88,lab:2}, tween:4200, dur:6200},
+    {caption:'Vapeur : particules dispersées.', state:{q:1,formula:1}, tween:1500, dur:4600},
+    {caption:'On refroidit : tout s’inverse.', state:{q:.06,heat:-1,rev:1}, tween:6500, dur:8500},
+    {caption:'À toi de chauffer.', state:{q:.72,heat:1,rev:.5,handles:1}, tween:2500, hold:true},
+  ],
+  setup(c){
+    // ---------- positions : cristal, liquide (suite de configurations voisines), gaz ----------
+    const rnd=VM.rng(7);
+    for(let j=0;j<6;j++) for(let i=0;i<7;i++){
+      P.push({sx:BX.l+(BX.r-BX.l)/2+(i-3)*38+(j%2?9:-9), sy:BX.b-R-4-j*35, a:rnd()*6.28, b:rnd()*6.28,
+        wx:9+rnd()*4, wy:9+rnd()*4, d:30.5+rnd()*9}); }
+    let pos=P.map(p=>({x:p.sx,y:p.sy}));
+    const relax=(n,kick)=>{ for(let k=0;k<n;k++){
+      pos.forEach(p=>{p.x+=(rnd()-.5)*kick; p.y+=(rnd()-.5)*kick+.9;});
+      for(let m=0;m<3;m++){ for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+          const dx=pos[j].x-pos[i].x, dy=pos[j].y-pos[i].y, d=Math.hypot(dx,dy)||.01, o=(P[i].d+P[j].d)/2-d;
+          if(o>0){const u=dx/d*o/2, v=dy/d*o/2; pos[i].x-=u;pos[i].y-=v;pos[j].x+=u;pos[j].y+=v;} }
+        pos.forEach(p=>{p.x=c.clamp(p.x,BX.l+R+3,BX.r-R-3); p.y=c.clamp(p.y,BX.t+R,BX.b-R-3);}); } } };
+    relax(500,9);
+    for(let k=0;k<14;k++){ relax(14,8); confs.push(pos.map(p=>({...p}))); }
+    lq0=Math.min(...confs[0].map(p=>p.y))-R;
+    // gaz : chocs élastiques précalculés, relus en aller-retour (la mécanique est réversible)
+    const X0=BX.l+R+3,X1=BX.r-R-3,Y0=BX.t+R+3,Y1=BX.b-R-3;
+    let g=P.map((_,i)=>{const a=rnd()*6.28,sp=2.2+rnd()*1.8; return {x:X0+((i%7)+.5+(rnd()-.5)*.4)/7*(X1-X0),y:Y0+(Math.floor(i/7)+.5+(rnd()-.5)*.4)/6*(Y1-Y0),vx:sp*Math.cos(a),vy:sp*Math.sin(a)};});
+    for(let k=0;k<1400;k++){
+      if(k%2===0) gaz.push(g.map(p=>({x:p.x,y:p.y})));
+      g.forEach(p=>{p.x+=p.vx/2;p.y+=p.vy/2; if(p.x<X0&&p.vx<0||p.x>X1&&p.vx>0)p.vx*=-1; if(p.y<Y0&&p.vy<0||p.y>Y1&&p.vy>0)p.vy*=-1;});
+      for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){ const dx=g[j].x-g[i].x,dy=g[j].y-g[i].y,d=Math.hypot(dx,dy); if(d<2*R){
+        const nx=dx/d,ny=dy/d,vr=(g[j].vx-g[i].vx)*nx+(g[j].vy-g[i].vy)*ny; if(vr<0){g[i].vx+=vr*nx;g[i].vy+=vr*ny;g[j].vx-=vr*nx;g[j].vy-=vr*ny;} } } }
+    // ordre de fusion : le bord du cristal d'abord ; ordre de vaporisation : la surface d'abord
+    const mid={x:(BX.l+BX.r)/2,y:BX.b-90}, rank=(f)=>{const o=P.map((_,i)=>i).sort((a,b)=>f(a)-f(b)); const r=[]; o.forEach((i,k)=>r[i]=k/(N-1)); return r;};
+    const rm=rank(i=>-Math.hypot(P[i].sx-mid.x,P[i].sy-mid.y)+rnd()*25), rv=rank(i=>confs[0][i].y);
+    P.forEach((p,i)=>{p.m=rm[i];p.v=rv[i];});
+
+    // ---------- récipient et particules ----------
+    const L=c.layer('box');
+    c.el(L,'path',{d:`M${BX.l} ${BX.t}V${BX.b}H${BX.r}V${BX.t}Z`,fill:c.col.panel,stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    P.forEach(p=>p.e=c.el(L,'circle',{r:R,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2}));
+    this.fl=[0,1,2].map(i=>({h:c.arrow(L,c.col.c1,6),f:c.arrow(L,c.col.acc,6),x:150+i*95}));
+    c.el(L,'text',{x:BX.l,y:30,fill:c.col.muted,'font-size':16}).textContent='modèle : 1 bille = 1 particule d’eau';
+
+    // ---------- graphique ----------
+    const G=c.layer('graph');
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(G,'line',{...ax,x1:GX.l,y1:GX.t-20,x2:GX.l,y2:GX.b}); c.el(G,'line',{...ax,x1:GX.l,y1:GX.b,x2:GX.r+10,y2:GX.b});
+    c.el(G,'text',{x:GX.l-4,y:GX.t-30,fill:c.col.muted,'font-size':17,'text-anchor':'middle'}).textContent='température';
+    c.el(G,'text',{x:GX.r+10,y:GX.b+28,fill:c.col.muted,'font-size':17,'text-anchor':'end'}).textContent='énergie reçue → (pas à l’échelle)';
+    [0,100].forEach(T=>{ c.el(G,'line',{x1:GX.l,y1:gy(T),x2:GX.r,y2:gy(T),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      c.el(G,'text',{x:GX.l-12,y:gy(T)+6,fill:c.col.ink,'font-size':19,'text-anchor':'end'}).textContent=T+' °C'; });
+    const d='M'+Q.map((q,i)=>`${gx(q)} ${gy(TT[i])}`).join('L');
+    c.el(G,'path',{d,fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    this.curve=c.el(G,'path',{d,fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.len=this.curve.getTotalLength();
+    // position sur le tracé (longueur) pour chaque q
+    const seg=Q.map((q,i)=>({x:gx(q),y:gy(TT[i])})); let acc=0; this.cum=[0]; for(let i=1;i<6;i++){acc+=c.dist(seg[i-1],seg[i]);this.cum.push(acc);}
+    const txt=(x,y,s,f,k)=>{const e=c.el(G,'text',{x,y,fill:f,'font-size':18,'text-anchor':'middle',...k});e.textContent=s;return e;};
+    const xf=gx((Q[1]+Q[2])/2), xv=gx((Q[3]+Q[4])/2);
+    this.fu=txt(xf,gy(0)-18,'fusion →',c.col.c1); this.so=txt(gx(Q[1])+12,gy(0)+30,'← solidification',c.col.acc,{'text-anchor':'start'});
+    this.va=txt(xv,gy(100)-18,'vaporisation →',c.col.c1); this.li=txt(xv,gy(100)+30,'← liquéfaction',c.col.acc);
+    this.dot=c.el(G,'circle',{r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    // ---------- lecture ----------
+    this.etat=txt(755,458,'',c.col.ink,{'font-size':26,'font-weight':700});
+    this.tT=txt(755,502,'',c.col.c3,{'font-size':28,'font-weight':700});
+    // ---------- poignée : on suit la courbe horizontalement ----------
+    c.drag(this.dot,p=>{ const q=c.clamp((p.x-GX.l)/(GX.r-GX.l),0,1); c.stop('q','heat','rev'); if(Math.abs(q-c.state.q)>.002) c.state.heat=q>c.state.q?1:-1; c.state.q=q; });
+  },
+  render(c,s,t){
+    const q=s.q, T=temp(q), m=part(q,Q[1],Q[2]), v=part(q,Q[3],Q[4]);
+    const vib=1.2+3.6*part(T,-20,0), u=confs.length-1, w=VM.tri(t*.55,0,u), k=Math.min(u-1,Math.floor(w)), fr=w-k;
+    const gw=VM.tri(t*55,0,gaz.length-1), gk=Math.min(gaz.length-2,Math.floor(gw)), gf=gw-gk;
+    const surf=c.lerp(lq0,BX.b,v);
+    P.forEach((p,i)=>{
+      const mi=c.smooth(p.m*.8,p.m*.8+.2,m), vi=c.smooth(p.v*.88,p.v*.88+.12,v);
+      const sx=p.sx+vib*Math.sin(p.wx*t+p.a), sy=p.sy+vib*.8*Math.sin(p.wy*t+p.b);
+      const A=confs[k][i], B=confs[k+1][i]; let x=c.lerp(sx,c.lerp(A.x,B.x,fr),mi), y=c.lerp(sy,c.lerp(A.y,B.y,fr),mi);
+      const gX=c.lerp(gaz[gk][i].x,gaz[gk+1][i].x,gf);
+      const hi=BX.t+R+3, lo=Math.max(hi+10,surf-R-12), gY=hi+((c.lerp(gaz[gk][i].y,gaz[gk+1][i].y,gf)-hi)/(BX.b-R-3-hi))*(Math.min(lo,BX.b-R-3)-hi);
+      x=c.lerp(x,gX,vi); y=c.lerp(y,gY,vi);
+      c.set(p.e,{cx:x.toFixed(1),cy:c.clamp(y,BX.t+R+2,BX.b-R-2).toFixed(1)});
+    });
+    this.fl.forEach((f,i)=>{ const o=.75+.25*Math.sin(t*4+i), dy=3*Math.sin(t*3+i);
+      f.h.set({x:f.x,y:528},{x:f.x,y:484+dy},Math.max(0,s.heat)*o); f.f.set({x:f.x,y:482},{x:f.x,y:526+dy},Math.max(0,-s.heat)*o); });
+    let i=0; while(i<4&&q>Q[i+1]) i++;
+    const L=this.cum[i]+(this.cum[i+1]-this.cum[i])*(q-Q[i])/(Q[i+1]-Q[i]);
+    c.set(this.curve,{'stroke-dasharray':`${L} ${this.len}`,opacity:s.curve});
+    c.set(this.dot,{cx:gx(q),cy:gy(T),opacity:s.curve});
+    this.dot.style.pointerEvents=s.handles>.5?'auto':'none';
+    const heatO=c.clamp(2-2*s.rev,0,1), coolO=c.clamp(2*s.rev,0,1);
+    c.set(this.fu,{opacity:c.clamp(s.lab,0,1)*heatO}); c.set(this.va,{opacity:c.clamp(s.lab-1,0,1)*heatO});
+    c.set(this.so,{opacity:coolO}); c.set(this.li,{opacity:coolO});
+    const e=1e-3;
+    this.etat.textContent= q<=Q[1]+e?'SOLIDE':q<Q[2]-e?'SOLIDE + LIQUIDE':q<=Q[3]+e?'LIQUIDE':q<Q[4]-e?'LIQUIDE + GAZ':'GAZ';
+    this.tT.textContent=VM.fmt(T,0)+' °C'; c.set(this.tT,{opacity:s.curve}); c.set(this.etat,{opacity:1});
+  },
+});
+</script></body></html>

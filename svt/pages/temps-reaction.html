@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Temps de réaction</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Temps de réaction (4e).
+   p = avancement de la réaction (0→1) : à p = 1, le temps écoulé vaut t_r.
+   Position du message calée sur le temps réel τ = p·t_r : trajet œil → cerveau 0,1 m (0,002 s),
+   traitement par le cerveau (attente longue), trajet cerveau → main 1,0 m (0,02 s) à 50 m/s.
+   a = alcoolémie en g/L. t_r = 0,20 + 0,15·a (s) : 0,20 s sans alcool, 0,28 s à 0,5 g/L, 0,35 s à 1 g/L
+   (ordres de grandeur). Le ballon tombe (chute accélérée) pendant toute la durée t_r.
+   Tout est fonction pure de (p, a) : pas de simulation accumulée. */
+const EYE={x:304,y:122}, BRAIN={x:252,y:116}, HAND={x:570,y:212};
+const NPTS=[BRAIN,{x:272,y:182},{x:306,y:216},{x:435,y:242},HAND];   // trajet cerveau → main le long du corps
+const CUM=[0]; for(let i=1;i<NPTS.length;i++) CUM.push(CUM[i-1]+Math.hypot(NPTS[i].x-NPTS[i-1].x,NPTS[i].y-NPTS[i-1].y));
+const NTOT=CUM[CUM.length-1];
+const pathAt=u=>{const d=u*NTOT;let i=1;while(i<CUM.length-1&&CUM[i]<d)i++;
+  const f=(d-CUM[i-1])/(CUM[i]-CUM[i-1]);
+  return{x:NPTS[i-1].x+(NPTS[i].x-NPTS[i-1].x)*f,y:NPTS[i-1].y+(NPTS[i].y-NPTS[i-1].y)*f};};
+
+VM.run({
+  title:'Temps de réaction', level:'4e',
+  base:{p:0, a:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « alcoolémie »',
+  formula:'<span>t<sub>r</sub> = 0,02&nbsp;s + <span id="f-proc">0,18&nbsp;s</span> = <span id="f-tr">0,20&nbsp;s</span></span>',
+  steps:[
+    {caption:'Le ballon tombe.', state:{p:0.05}, dur:3800},
+    {caption:'L’œil voit la chute.', state:{p:0.2}, tween:1600, dur:3800},
+    {caption:'Le message part.', state:{p:0.45}, tween:1600, dur:3800},
+    {caption:'Il traverse le cerveau.', state:{p:0.7}, tween:1600, dur:4000},
+    {caption:'La main se ferme.', state:{p:1, formula:1}, tween:1800, dur:5200},
+    {caption:'Avec 1 g/L : 0,35 s.', state:{a:1}, tween:1800, dur:4800},
+    {caption:'À toi de jouer.', state:{p:0.5, a:0.5, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const txt=(L,x,y,s,fill,o={})=>{const e=c.el(L,'text',{x,y,fill,...o});e.textContent=s;return e;};
+    const X=tau=>90+1080*tau; // axe chronogramme : 0 → 0,5 s sur x 90 → 630
+
+    // ---------- figure haute : silhouette de profil (tête, bras, main) ----------
+    const BG=c.layer('bg');
+    txt(BG,50,38,'schéma, pas à l’échelle · ordres de grandeur',c.col.muted,{'font-size':15});
+    txt(BG,50,96,'œil → cerveau : 0,1 m',c.col.ink,{'font-size':15});
+    txt(BG,50,120,'cerveau → main : 1,0 m',c.col.ink,{'font-size':15});
+    txt(BG,50,144,'vitesse : 50 m/s',c.col.c3,{'font-size':15});
+    txt(BG,270,64,'cerveau',c.col.c4,{'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    c.el(BG,'line',{x1:270,y1:70,x2:258,y2:98,stroke:c.col.c4,'stroke-width':1.5});
+    txt(BG,360,100,'œil (récepteur)',c.col.ink,{'font-size':16});
+    c.el(BG,'line',{x1:356,y1:104,x2:320,y2:119,stroke:c.col.muted,'stroke-width':1.5});
+    txt(BG,360,200,'nerf',c.col.c3,{'font-size':16,'font-weight':700});
+    c.el(BG,'line',{x1:362,y1:206,x2:372,y2:224,stroke:c.col.muted,'stroke-width':1.5});
+    txt(BG,570,264,'main (muscle)',c.col.c2,{'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    c.el(BG,'line',{x1:570,y1:56,x2:570,y2:186,stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'2 7'});
+
+    const BD=c.layer('body');
+    const capsule=(a,b,r)=>{const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy),nx=-dy/L*r,ny=dx/L*r;
+      return 'M'+(a.x+nx).toFixed(1)+' '+(a.y+ny).toFixed(1)+'L'+(b.x+nx).toFixed(1)+' '+(b.y+ny).toFixed(1)
+        +'A'+r+' '+r+' 0 0 1 '+(b.x-nx).toFixed(1)+' '+(b.y-ny).toFixed(1)+'L'+(a.x-nx).toFixed(1)+' '+(a.y-ny).toFixed(1)
+        +'A'+r+' '+r+' 0 0 1 '+(a.x+nx).toFixed(1)+' '+(a.y+ny).toFixed(1)+'Z';};
+    c.el(BD,'path',{d:capsule({x:308,y:218},{x:435,y:242},15),fill:c.col.panel,stroke:c.col.ink,'stroke-width':3,'stroke-linejoin':'round'});
+    c.el(BD,'path',{d:capsule({x:435,y:242},{x:562,y:216},13),fill:c.col.panel,stroke:c.col.ink,'stroke-width':3,'stroke-linejoin':'round'});
+    c.el(BD,'path',{d:'M270 78 C296 78 314 96 315 118 C315.5 124 319 128 321 133 C324 139 323 144 318 145.5 '
+      +'C315 147 316 150 319 152 C322 155 320 159 316 160 C319 163 316 168 310 169 C302 171 296 176 294 184 '
+      +'L293 196 C305 201 311 208 312 220 C314 245 312 265 310 284 L232 284 C230 255 228 225 227 200 '
+      +'C226 190 225 182 226 174 C219 156 216 130 224 104 C231 86 248 78 270 78 Z',
+      fill:c.col.panel,stroke:c.col.ink,'stroke-width':3,'stroke-linejoin':'round'});
+
+    // trajet du message nerveux, le long du corps
+    const NV=c.layer('nerve');
+    c.el(NV,'path',{d:'M304 122 L252 116 L272 182 L306 216 L435 242 L570 212',fill:'none',
+      stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'7 6','stroke-linecap':'round',opacity:0.6});
+
+    const OR=c.layer('org');
+    c.el(OR,'ellipse',{cx:252,cy:116,rx:21,ry:15,fill:c.col.panel,stroke:c.col.c4,'stroke-width':3});
+    c.el(OR,'path',{d:'M238 110 q7 -8 14 -2 M244 124 q8 6 15 -1',fill:'none',stroke:c.col.c4,'stroke-width':2,opacity:0.6,'stroke-linecap':'round'});
+    c.el(OR,'path',{d:'M292 122 Q304 113 316 122 Q304 131 292 122 Z',fill:c.col.panel,stroke:c.col.ink,'stroke-width':2.5});
+    c.el(OR,'circle',{cx:309,cy:122,r:5.5,fill:c.col.c4});
+    c.el(OR,'circle',{cx:309,cy:122,r:2.2,fill:c.col.ink});
+
+    const FX=c.layer('fx');
+    this.hand=c.el(FX,'path',{fill:'none',stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.ball=c.el(FX,'circle',{cx:570,cy:64,r:13,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5});
+    this.msgO=c.el(FX,'circle',{cx:EYE.x,cy:EYE.y,r:14,fill:c.col.c3,opacity:0.25});
+    this.msg=c.el(FX,'circle',{cx:EYE.x,cy:EYE.y,r:8.5,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+
+    // ---------- chronogramme (bas) ----------
+    const CH=c.layer('chrono');
+    txt(CH,90,326,'chronogramme',c.col.muted,{'font-size':16});
+    c.el(CH,'line',{x1:90,y1:414,x2:630,y2:414,stroke:c.col.line,'stroke-width':2});
+    for(let k=0;k<=5;k++){const x=X(k*0.1);
+      c.el(CH,'line',{x1:x,y1:414,x2:x,y2:426,stroke:c.col.muted,'stroke-width':2});
+      txt(CH,x,448,k===0?'0':(k===5?'0,5 s':'0,'+k),c.col.ink,{'font-size':16,'text-anchor':'middle'});}
+    this.segTrajet=c.el(CH,'line',{x1:90,y1:414,x2:X(0.022),y2:414,stroke:c.col.c3,'stroke-width':12,'stroke-linecap':'round'});
+    this.segProc=c.el(CH,'line',{x1:X(0.022),y1:414,x2:X(0.2),y2:414,stroke:c.col.c1,'stroke-width':12,'stroke-linecap':'round'});
+    this.pic=c.el(CH,'line',{x1:X(0.2),y1:392,x2:X(0.2),y2:436,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.mainLab=txt(CH,X(0.2),384,'main',c.col.c2,{'font-size':16,'font-weight':700,'text-anchor':'middle'});
+    this.segLab=txt(CH,X(0.011),384,'0,02 s',c.col.c3,{'font-size':14,'text-anchor':'middle'});
+    this.trLabEl=c.el(CH,'text',{y:384,fill:c.col.c1,'font-size':17,'font-weight':700,'text-anchor':'middle'});
+    c.el(this.trLabEl,'tspan',{}).textContent='t';
+    c.el(this.trLabEl,'tspan',{dy:4,'font-size':12}).textContent='r';
+    c.el(this.trLabEl,'tspan',{dy:-4}).textContent=' = ';
+    this.trVal=c.el(this.trLabEl,'tspan',{});
+    this.tDot=c.el(CH,'circle',{cx:90,cy:414,r:7,fill:c.col.ink,stroke:c.col.bg,'stroke-width':2});
+    const nt=c.el(CH,'text',{x:90,y:484,fill:c.col.muted,'font-size':16});
+    c.el(nt,'tspan',{}).textContent='la chute du ballon dure ';
+    c.el(nt,'tspan',{}).textContent='t';
+    c.el(nt,'tspan',{dy:4,'font-size':13}).textContent='r';
+    c.el(nt,'tspan',{dy:-4}).textContent=' = ';
+    this.chuteVal=c.el(nt,'tspan',{fill:c.col.c1,'font-weight':700});
+
+    // ---------- panneau de valeurs (droite) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:685,y:52,width:272,height:456,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const div=y=>c.el(P,'line',{x1:705,y1:y,x2:937,y2:y,stroke:c.col.line,'stroke-width':1.5});
+    txt(P,705,88,'alcoolémie',c.col.muted,{'font-size':16});
+    this.vA=txt(P,937,88,'0,00\u00A0g/L',c.col.acc,{'font-size':24,'font-weight':700,'text-anchor':'end'});
+    div(108);
+    txt(P,705,136,'trajet du message',c.col.muted,{'font-size':16});
+    txt(P,937,136,'0,02\u00A0s',c.col.c3,{'font-size':20,'font-weight':700,'text-anchor':'end'});
+    div(156);
+    txt(P,705,186,'traitement (cerveau)',c.col.muted,{'font-size':16});
+    this.vProc=txt(P,937,186,'0,18\u00A0s',c.col.c1,{'font-size':20,'font-weight':700,'text-anchor':'end'});
+    div(206);
+    const lr=c.el(P,'text',{x:705,y:234,fill:c.col.muted,'font-size':16});
+    c.el(lr,'tspan',{}).textContent='temps de réaction ';
+    c.el(lr,'tspan',{}).textContent='t';
+    c.el(lr,'tspan',{dy:4,'font-size':13}).textContent='r';
+    this.vTr=txt(P,705,274,'0,20\u00A0s',c.col.c1,{'font-size':30,'font-weight':700});
+    div(296);
+    txt(P,705,324,'vitesse du message',c.col.muted,{'font-size':16});
+    txt(P,937,324,'50\u00A0m/s',c.col.c3,{'font-size':20,'font-weight':700,'text-anchor':'end'});
+    div(344);
+    txt(P,705,366,'distance du message',c.col.muted,{'font-size':16});
+    txt(P,937,366,'1,1\u00A0m',c.col.ink,{'font-size':20,'font-weight':700,'text-anchor':'end'});
+    div(386);
+    txt(P,705,410,'limite légale : 0,5\u00A0g/L',c.col.muted,{'font-size':16});
+    // curseur alcoolémie 0 → 1 g/L
+    c.el(P,'line',{x1:705,y1:444,x2:937,y2:444,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(P,'line',{x1:705,y1:444,x2:705,y2:444,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    [705,821,937].forEach((x,i)=>{c.el(P,'line',{x1:x,y1:437,x2:x,y2:451,stroke:c.col.muted,'stroke-width':2});
+      txt(P,x,474,['0','0,5','1\u00A0g/L'][i],c.col.ink,{'font-size':16,'text-anchor':'middle'});});
+    this.sHandle=c.el(P,'circle',{cx:705,cy:444,r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.sGrip=c.el(P,'circle',{cx:705,cy:444,r:24,fill:c.col.acc,'fill-opacity':0});
+    c.drag(this.sGrip,pt=>{c.stop('a'); c.state.a=c.clamp((pt.x-705)/232,0,1);});
+
+    this.fProc=document.getElementById('f-proc');
+    this.fTr=document.getElementById('f-tr');
+  },
+  render(c,s,t){
+    const a=s.a, p=s.p;
+    const trRaw=0.20+0.15*a;               // t_r réel (géométrie)
+    const tr=Math.round(20+15*a)/100;      // t_r affiché, au centième (0,28 s à 0,5 g/L)
+    const proc=tr-0.022;                   // traitement par le cerveau (affiché)
+    const X=tau=>90+1080*tau;
+    // ----- message : position selon le temps réel τ = p·t_r (petit trajet, longue attente, trajet) -----
+    const tau=p*trRaw, t1=0.002, wait=trRaw-0.022, t2=0.02;
+    let m;
+    if(tau<=t1) m={x:EYE.x+(BRAIN.x-EYE.x)*tau/t1, y:EYE.y+(BRAIN.y-EYE.y)*tau/t1};
+    else if(tau<=t1+wait) m={x:BRAIN.x,y:BRAIN.y};
+    else m=pathAt(c.clamp((tau-t1-wait)/t2,0,1));
+    c.set(this.msg,{cx:m.x.toFixed(1),cy:m.y.toFixed(1)});
+    c.set(this.msgO,{cx:m.x.toFixed(1),cy:m.y.toFixed(1)});
+    // ----- ballon : chute accélérée pendant toute la durée t_r -----
+    c.set(this.ball,{cx:570,cy:(64+136*p*p).toFixed(1)});
+    // ----- main : se ferme quand le message arrive -----
+    const th=70-62*c.clamp((p-0.85)/0.15,0,1), r=20, rad=d=>d*Math.PI/180;
+    const P0={x:570+r*Math.cos(rad(-90+th)),y:212+r*Math.sin(rad(-90+th))};
+    const P1={x:570+r*Math.cos(rad(270-th)),y:212+r*Math.sin(rad(270-th))};
+    this.hand.setAttribute('d','M'+P0.x.toFixed(1)+' '+P0.y.toFixed(1)+' A'+r+' '+r+' 0 1 1 '+P1.x.toFixed(1)+' '+P1.y.toFixed(1));
+    // ----- chronogramme -----
+    const x02=X(0.022), xtr=X(trRaw);
+    c.set(this.segTrajet,{x2:x02.toFixed(1)});
+    c.set(this.segProc,{x1:x02.toFixed(1),x2:xtr.toFixed(1)});
+    c.set(this.pic,{x1:xtr.toFixed(1),x2:xtr.toFixed(1)});
+    c.set(this.mainLab,{x:xtr.toFixed(1)});
+    c.set(this.segLab,{x:X(0.011).toFixed(1)});
+    c.set(this.trLabEl,{x:((x02+xtr)/2).toFixed(1)});
+    c.set(this.tDot,{cx:X(p*trRaw).toFixed(1)});
+    // ----- panneau -----
+    this.vA.textContent=VM.fmt(a,2)+'\u00A0g/L';
+    this.vProc.textContent=VM.fmt(proc,2)+'\u00A0s';
+    this.vTr.textContent=VM.fmt(tr,2)+'\u00A0s';
+    this.chuteVal.textContent=VM.fmt(tr,2)+'\u00A0s';
+    this.trVal.textContent=VM.fmt(tr,2)+'\u00A0s';
+    const hx=705+232*a;
+    c.set(this.sFill,{x2:hx.toFixed(1)});
+    c.set(this.sHandle,{cx:hx.toFixed(1)});
+    c.set(this.sGrip,{cx:hx.toFixed(1)});
+    this.sGrip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // ----- formule (valeurs en direct) -----
+    this.fProc.textContent=VM.fmt(proc,2)+'\u00A0s';
+    this.fTr.textContent=VM.fmt(tr,2)+'\u00A0s';
+  },
+});
+</script></body></html>

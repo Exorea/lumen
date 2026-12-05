@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · L’isoluminance</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.25;
+const FG=[.9,.35,.1];
+ART.run({T:'L’isoluminance',L:'Couleur',base:{v:.12,g:0},
+ pics:{mo:['monet-waterloo-dusk',(c,g,P,R)=>ART.pic(c,g,R,'monet-waterloo-dusk-gris.jpg')],br:['bruegel-harvesters',(c,g,P,R)=>ART.pic(c,g,R,'bruegel-harvesters-gris.jpg')]},
+ S:[
+  ['Orange sur bleu sombre.',0,{}],
+  ['Même valeur : le bord vibre.','loi',{v:.5}],
+  ['En gris, la forme disparaît.','loi',{g:1}],
+  ['Monet : un pont dans la brume.','exemple',{sc:0,mo:1}],
+  ['En gris, il s’efface presque.','exemple',{moo:1},5200],
+  ['Bruegel : en gris, tout se lit.','contre-exemple',{mo:0,moo:0,br:1,bro:1},5200],
+  ['Trouve l’égalité.',0,{br:0,bro:0,sc:1,g:0,fr:1,handles:1,formula:1}]],
+ hint:'✋ glisse la valeur du fond', formula:'<span>forme <b id="a"></b> ; fond <b id="b"></b></span>',
+ setup(c,m){ const G=[[60,1],[510,0]]; m.x=G.map(([x,k])=>({b:c.el(m.sc,'rect',{x,y:50,width:430,height:380}),f:c.el(m.sc,'path',{transform:`translate(${x+215} 240)`,d:'M0-120L35-38L124-38L52 18L78 104L0 52L-78 104L-52 18L-124-38L-35-38Z'}),k}));
+  ART.text(c,m.sc,725,460,'en gris',{fill:c.col.muted}); m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
+ reset(){u=.25;},
+ render(c,s,t,m){ const T=ART.Lstar(FG); const bgAt=w=>{ let a=0,b=1; for(let j=0;j<16;j++){const q=(a+b)/2;ART.Lstar(ART.hsl2rgb(212,.75,q))<w?a=q:b=q;} return ART.hsl2rgb(212,.75,(a+b)/2); };
+  const w=c.lerp(s.v*2*T,.1+u*.85,s.fr), bg=bgAt(Math.min(.97,w)); m.x[0].b.setAttribute('fill',ART.rgb(bg));m.x[0].f.setAttribute('fill',ART.rgb(FG)); m.x[1].b.setAttribute('fill',ART.rgb(ART.gray(bg)));m.x[1].f.setAttribute('fill',ART.rgb(ART.gray(FG)));
+  const on=Math.max(s.g,s.fr); [m.x[1].b,m.x[1].f,m.sc.lastChild].forEach(e=>ART.op(e,on)); m.up(); document.getElementById('a').textContent=ART.pct(T);document.getElementById('b').textContent=ART.pct(ART.Lstar(bg)); }});
+</script></body></html>

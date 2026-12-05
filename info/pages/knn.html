@@ -1,0 +1,151 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Les k plus proches voisins</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les k plus proches voisins. 12 points déjà classés (6 bleus, 6 rouges), 1 point inconnu.
+   Au départ U=(34 ; 7) : k=1 → bleu, k=3 → 2 rouges et 1 bleu (verdict rouge), k=9 → 5 bleus contre 4 rouges.
+   Étape limite : x mesuré en mm (y en cm) → distances gonflées, le halo se déforme et le vote bascule. */
+const PL=60, PR=640, PT=70, PB=455;
+const SX=(PR-PL)/45, SY=(PB-PT)/25;
+const PX=x=>PL+(x-15)*SX, PY=y=>PB-y*SY, IX=px=>(px-PL)/SX+15, IY=py=>(PB-py)/SY;
+const PTS=[
+ {c:0,x:32.5,y:6},{c:1,x:36,y:8},{c:1,x:31,y:9.5},{c:0,x:37.5,y:4.5},{c:0,x:30,y:3},
+ {c:1,x:39,y:10.5},{c:1,x:29,y:12.5},{c:0,x:40,y:2},{c:0,x:28,y:1.5},{c:0,x:34.2,y:2.5},
+ {c:1,x:50,y:19},{c:1,x:54,y:22.5}
+];
+const E={};
+
+VM.run({
+  title:'Les k plus proches voisins', level:'Niveau 6',
+  base:{k:1, bad:0, mem:0, maj:0, formula:0, handles:0, ux:34, uy:7},
+  hint:'✋ glisse le point et le curseur k',
+  formula:'<span>d = √((x₁−x₂)² + (y₁−y₂)²)</span><span id="fnum"> = <span id="dk">1,8</span> cm</span><span>; verdict = majorité</span>',
+  steps:[
+    {caption:'Un seul voisin tranche.', state:{formula:1}, dur:4600},
+    {caption:'Trois voisins : 2 rouges, 1 bleu.', tag:'exemple', state:{k:3}, dur:4800},
+    {caption:'La couleur majoritaire l\'emporte.', tag:'règle', state:{maj:1}, dur:4800},
+    {caption:'Neuf voisins, verdict plus stable.', state:{k:9}, tween:2000, dur:5200},
+    {caption:'Aucun entraînement : tout est mesuré.', state:{mem:1}, dur:6200},
+    {caption:'Une autre unité fausse le vote.', state:{bad:1, k:3}, tag:'limite', tween:2800, dur:7200},
+    {caption:'À toi de classer.', state:{bad:0, k:5, mem:0, handles:1}, tween:1500, hold:true}
+  ],
+  setup(c){
+    const F=c.layer('plan');
+    [20,30,40,50].forEach(v=>c.el(F,'line',{x1:PX(v),y1:PT,x2:PX(v),y2:PB,stroke:c.col.line,'stroke-width':1,opacity:.3}));
+    [5,10,15,20].forEach(v=>c.el(F,'line',{x1:PL,y1:PY(v),x2:PR,y2:PY(v),stroke:c.col.line,'stroke-width':1,opacity:.3}));
+    // graduations de x : deux jeux (cm, puis mm pour l'étape limite)
+    E.xcm=c.el(F,'g',{}); E.xmm=c.el(F,'g',{opacity:0});
+    [20,30,40,50].forEach(v=>{
+      c.el(E.xcm,'text',{x:PX(v),y:PB+24,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=v;
+      c.el(E.xmm,'text',{x:PX(v),y:PB+24,'font-size':16,'text-anchor':'middle',fill:c.col.c1}).textContent=v*10;
+    });
+    E.tcm=c.el(F,'text',{x:350,y:PB+48,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); E.tcm.textContent='x (cm)';
+    E.tmm=c.el(F,'text',{x:350,y:PB+48,'font-size':16,'text-anchor':'middle',fill:c.col.c1,opacity:0}); E.tmm.textContent='x (mm)';
+    c.el(F,'text',{x:PL-10,y:PT-16,'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent='y (cm)';
+    [0,5,10,15,20].forEach(v=>c.el(F,'text',{x:PL-10,y:PY(v)+5,'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent=v);
+    // points déjà classés
+    E.pts=PTS.map(p=>{
+      const col=p.c?c.col.c1:c.col.c4;
+      const dot=c.el(c.layer('pts'),'circle',{cx:PX(p.x),cy:PY(p.y),r:10.5,fill:col});
+      const ring=c.el(c.layer('pts'),'circle',{cx:PX(p.x),cy:PY(p.y),r:10.5,fill:'none',stroke:col,'stroke-width':2.5,opacity:0});
+      return {dot,ring};
+    });
+    // balayage de mesure (aucune mémorisation : on mesure tout à chaque question)
+    E.scan=c.el(c.layer('scan'),'line',{stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'4 5',opacity:0});
+    // halo du voisinage, découpé au cadre du graphique
+    const defs=c.el(c.svg,'defs',{}), cp=c.el(defs,'clipPath',{id:'kclip'});
+    c.el(cp,'rect',{x:PL,y:PT,width:PR-PL,height:PB-PT});
+    E.haloF=c.el(c.layer('halo'),'ellipse',{fill:c.col.c2,opacity:0,'clip-path':'url(#kclip)'});
+    E.haloE=c.el(c.layer('halo'),'ellipse',{fill:'none',stroke:c.col.c2,'stroke-width':2,'stroke-dasharray':'7 7',opacity:0,'clip-path':'url(#kclip)'});
+    // anneau du k-ième voisin
+    E.kring=c.el(c.layer('kring'),'circle',{r:17,fill:'none',stroke:c.col.c2,'stroke-width':2.5});
+    // point inconnu et poignée de glisser
+    E.unk=c.el(c.layer('unk'),'circle',{r:11.5,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    E.hp=c.layer('poignees');
+    E.uh=c.el(E.hp,'circle',{r:26,fill:'none','pointer-events':'all'});
+    c.drag(E.uh,p=>{ c.stop('ux','uy'); c.state.ux=c.clamp(IX(p.x),16,59); c.state.uy=c.clamp(IY(p.y),1,24); });
+    // panneau droit
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:672,y:56,width:292,height:444,rx:14,fill:c.col.panel,opacity:.55,stroke:c.col.line,'stroke-width':1.5});
+    E.header=c.el(P,'text',{x:700,y:90,'font-size':17,fill:c.col.muted}); E.header.textContent='12 points déjà classés';
+    E.note=c.el(P,'text',{x:700,y:114,'font-size':16,fill:c.col.c1,opacity:0}); E.note.textContent='x en mm, y en cm !';
+    E.rows=[];
+    for(let j=0;j<9;j++){
+      const y=132+j*29, g=c.el(P,'g',{opacity:0});
+      const num=c.el(g,'text',{x:702,y,'font-size':16,fill:c.col.muted});
+      const dot=c.el(g,'circle',{cx:742,cy:y-6,r:7});
+      const dt=c.el(g,'text',{x:758,y,'font-size':17,fill:c.col.ink});
+      E.rows.push({g,num,dot,dt});
+    }
+    E.barR=c.el(P,'rect',{x:700,y:384,width:0,height:22,fill:c.col.c1});
+    E.barB=c.el(P,'rect',{x:700,y:384,width:0,height:22,fill:c.col.c4});
+    E.cR=c.el(P,'text',{y:399,'font-size':17,'text-anchor':'middle',fill:c.col.c1});
+    E.cB=c.el(P,'text',{y:399,'font-size':17,'text-anchor':'middle',fill:c.col.c4});
+    E.chip=c.el(P,'rect',{x:700,y:420,width:240,height:30,rx:15});
+    E.chipT=c.el(P,'text',{x:820,y:441,'font-size':17,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    // curseur k (visible à la dernière étape)
+    E.sl=c.layer('ui'); const S=E.sl;
+    c.el(S,'line',{x1:760,y1:470,x2:940,y2:470,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    for(let i=0;i<9;i++) c.el(S,'line',{x1:760+i*22.5,y1:464,x2:760+i*22.5,y2:476,stroke:c.col.line,'stroke-width':2});
+    E.kr=c.el(S,'text',{x:700,y:476,'font-size':17,fill:c.col.muted}); E.kr.textContent='k = 1';
+    E.knob=c.el(S,'circle',{r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(E.knob,p=>{ c.stop('k'); c.state.k=Math.round(1+8*c.clamp((p.x-760)/180,0,1)); });
+    E.dk=document.getElementById('dk');
+  },
+  render(c,s,t){
+    const bad=c.clamp(s.bad,0,1), mem=s.mem>.5, kI=c.clamp(Math.round(s.k),1,9);
+    // classement exact : on mesure tout, on trie, on vote
+    const order=PTS.map((p,i)=>({i,c:p.c,d:bad>.5?Math.hypot((p.x-s.ux)*10,p.y-s.uy):Math.hypot(p.x-s.ux,p.y-s.uy)})).sort((a,b)=>a.d-b.d||a.i-b.i);
+    const rankOf=[]; order.forEach((e,j)=>rankOf[e.i]=j);
+    const kth=order[kI-1].i;
+    // point inconnu et valeur en direct
+    const ux=PX(s.ux), uy=PY(s.uy);
+    c.set(E.unk,{cx:ux,cy:uy}); c.set(E.uh,{cx:ux,cy:uy});
+    c.set(E.kring,{cx:PX(PTS[kth].x),cy:PY(PTS[kth].y)});
+    E.dk.textContent=VM.fmt(order[kI-1].d,1);
+    E.dk.style.color=bad>.5?c.col.c1:'';
+    // halo : grandit avec k, découpé au cadre ; en mm le demi-axe x est divisé par 10 (métrique faussée)
+    c.set(E.haloF,{cx:ux,cy:uy,rx:(bad>.5?order[kI-1].d/10:order[kI-1].d)*SX,ry:order[kI-1].d*SY,opacity:.13});
+    c.set(E.haloE,{cx:ux,cy:uy,rx:(bad>.5?order[kI-1].d/10:order[kI-1].d)*SX,ry:order[kI-1].d*SY,opacity:.85});
+    // liste des k voisins, triée par distance croissante
+    E.rows.forEach((row,j)=>{
+      const e=order[j], lit=j<kI;
+      c.set(row.g,{opacity:lit?1:0});
+      c.set(row.dot,{fill:e.c?c.col.c1:c.col.c4});
+      c.set(row.dt,{fill:bad>.5?c.col.c1:c.col.ink});
+      row.dt.textContent='d = '+VM.fmt(e.d,1)+' cm';
+      row.num.textContent=(j+1)+'.';
+    });
+    // vote : la couleur majoritaire l'emporte
+    let nR=0; for(let j=0;j<kI;j++) nR+=order[j].c;
+    const nB=kI-nR, wR=240*nR/kI;
+    c.set(E.barR,{width:wR}); c.set(E.barB,{x:700+wR,width:240-wR});
+    c.set(E.cR,{x:700+wR/2,opacity:nR?1:0}); E.cR.textContent=nR;
+    c.set(E.cB,{x:700+wR+(240-wR)/2,opacity:nB?1:0}); E.cB.textContent=nB;
+    const tie=nR===nB, red=tie?order[0].c===1:nR>nB;
+    c.set(E.chip,{fill:red?c.col.c1:c.col.c4});
+    E.chipT.textContent='verdict : '+(red?'rouge':'bleu')+(tie?' (égalité)':'');
+    // points : allumés si parmi les k premiers, pulsés à l'étape de la règle
+    E.pts.forEach((e,j)=>{
+      const lit=rankOf[j]<kI, ph=Math.sin(4*t-1.2*rankOf[j]);
+      c.set(e.dot,{opacity:lit?1:.28});
+      c.set(e.ring,{opacity:s.maj*lit*(.3+.4*(.5+.5*ph))});
+    });
+    // textes d'état
+    E.header.textContent=mem?'12 mesures à chaque question':'12 points déjà classés';
+    c.set(E.note,{opacity:bad});
+    c.set(E.xcm,{opacity:1-bad}); c.set(E.xmm,{opacity:bad});
+    c.set(E.tcm,{opacity:1-bad}); c.set(E.tmm,{opacity:bad});
+    // balayage de mesure
+    if(mem){ const q=PTS[Math.floor(t*2.2)%12];
+      c.set(E.scan,{x1:ux,y1:uy,x2:PX(q.x),y2:PY(q.y),opacity:.85});
+    } else c.set(E.scan,{opacity:0});
+    // curseur k et poignée : actifs seulement à la dernière étape
+    c.set(E.hp,{opacity:s.handles}); c.set(E.sl,{opacity:s.handles});
+    E.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.uh.style.pointerEvents=s.handles>.5?'all':'none';
+    c.set(E.knob,{cx:760+(kI-1)/8*180,cy:470});
+    E.kr.textContent='k = '+kI;
+  },
+});
+</script></body></html>

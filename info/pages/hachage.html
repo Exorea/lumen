@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le hachage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le hachage : un entonnoir à sens unique. L'empreinte de démonstration (8 chiffres) est calculée
+   par une vraie fonction à effet avalanche, calée pour l'exemple : lumen → 48213907, lumea → 71940283.
+   Les chiffres affichés sont une fonction pure de l'état cumulé (aucune mémoire de transition) :
+   revenir en arrière ou sauter à une étape redonne toujours la figure juste. */
+const MONO = 'ui-monospace, Menlo, Consolas, monospace';
+const SEED = 54057551, OFF = 84924687, MOD = 1e8;
+function mix32(x){ x^=x>>>16; x=Math.imul(x,2246822507); x^=x>>>13; x=Math.imul(x,3266489909); x^=x>>>16; return x>>>0; }
+function empreinte(txt){
+  let v = SEED>>>0;
+  for(let i=0;i<txt.length;i++){ v=(v^txt.charCodeAt(i))>>>0; v=Math.imul(v,2654435761)>>>0; v=(v^(v>>>13))>>>0; }
+  return String((mix32(v)+OFF)%MOD).padStart(8,'0');
+}
+const E0 = empreinte('lumen');        // 48213907
+const E1 = empreinte('lumea');        // 71940283
+const SHA = '456f45fddc2e725c2948d03317e2262c2ec8e86745af28dc7b2221987b858b50'; // SHA-256 de « lumen »
+
+let cur = ['l','u','m','e','a'];      // texte courant (étape interactive)
+let avant = 'lumen';                  // texte avant le dernier changement
+let clickT = -9, nowT = 0;
+
+VM.run({
+  title:'Le hachage', level:'Niveau 5',
+  base:{fall:0, rep:0, swap:0, back:0, many:0, big:0, formula:0, handles:0},
+  hint:'✋ clique une lettre du texte',
+  formula:'<span>16<sup>64</sup> ≈ 1,2 × 10<sup>77</sup> empreintes possibles</span>',
+  steps:[
+    {caption:'« lumen » tombe dans l’entonnoir.', state:{fall:1}, tween:2600, dur:5200},
+    {caption:'Même texte, même empreinte.', tag:'règle', state:{rep:1}, tween:2600, dur:5600},
+    {caption:'Une lettre change, tout change.', tag:'exemple', state:{swap:1}, tween:2600, dur:6800},
+    {caption:'Sens unique : impossible de remonter.', state:{back:1}, tween:1600, dur:5600},
+    {caption:'Plus de textes que d’empreintes.', state:{many:1}, tween:4400, dur:6800},
+    {caption:'Vraies empreintes : 64 chiffres hexadécimaux.', tag:'limite', state:{big:1, formula:1}, tween:1600, dur:6800},
+    {caption:'À toi : change une lettre.', state:{handles:1}, tween:1400, hold:true},
+  ],
+  reset(){ cur=['l','u','m','e','a']; avant='lumen'; clickT=-9; },
+
+  setup(c){
+    const col=c.col, F=c.layer('fig');
+    // ---- documents, dessinés d'abord : l'entonnoir les recouvre quand ils entrent ----
+    const grande=()=>{
+      const g=c.el(F,'g',{opacity:0});
+      c.el(g,'rect',{x:-75,y:-45,width:150,height:90,rx:10,fill:col.c1});
+      c.el(g,'path',{d:'M75 -45 L75 -19 L49 -45 Z',fill:col.bg,'fill-opacity':.35});
+      c.el(g,'rect',{x:-53,y:-29,width:106,height:7,rx:3.5,fill:col.bg,'fill-opacity':.4});
+      c.el(g,'rect',{x:-53,y:22,width:106,height:7,rx:3.5,fill:col.bg,'fill-opacity':.4});
+      const ch=[];
+      for(let j=0;j<5;j++) ch.push(c.el(g,'text',{x:(j-2)*26,y:11,'font-size':30,'font-weight':700,'font-family':MONO,'text-anchor':'middle',fill:col.ink}));
+      return {g,ch};
+    };
+    this.doc=grande();
+    // flux de textes anonymes (étape « plus de textes que d'empreintes »)
+    this.stream=[];
+    for(let j=0;j<4;j++){
+      const g=c.el(F,'g',{opacity:0});
+      c.el(g,'rect',{x:-28,y:-19,width:56,height:38,rx:6,fill:col.c1,'fill-opacity':.9});
+      c.el(g,'rect',{x:-16,y:-9,width:32,height:4,rx:2,fill:col.bg,'fill-opacity':.5});
+      c.el(g,'rect',{x:-16,y:1,width:24,height:4,rx:2,fill:col.bg,'fill-opacity':.5});
+      this.stream.push(g);
+    }
+    // ---- entonnoir, par-dessus les documents ----
+    c.el(F,'path',{d:'M168 130 L512 130 L358 244 L358 276 L322 276 L322 244 Z',fill:col.c2,'fill-opacity':.92});
+    c.el(F,'ellipse',{cx:340,cy:130,rx:172,ry:16,fill:col.bg,'fill-opacity':.4,stroke:col.c2,'stroke-width':3});
+    // sortie et sens unique
+    this.outA=c.arrow(F,col.muted,4);
+    this.revA=c.arrow(F,col.acc,6);
+    this.cross=c.el(F,'g',{opacity:0,stroke:col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(this.cross,'line',{x1:325,y1:272,x2:355,y2:302});
+    c.el(this.cross,'line',{x1:355,y1:272,x2:325,y2:302});
+    // ---- boîte d'empreinte : 3 couches de chiffres, fonction pure de l'état ----
+    c.el(F,'text',{x:102,y:330,'font-size':16,fill:col.muted}).textContent='empreinte';
+    c.el(F,'rect',{x:102,y:346,width:476,height:88,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    this.boxAcc=c.el(F,'rect',{x:102,y:346,width:476,height:88,rx:14,fill:'none',stroke:col.acc,'stroke-width':3,opacity:0});
+    const cp=c.el(c.el(F,'defs',{}),'clipPath',{id:'vm-emp-clip'});
+    c.el(cp,'rect',{x:103,y:347,width:474,height:86,rx:13});
+    this.dg=c.el(F,'g',{'clip-path':'url(#vm-emp-clip)'});
+    this.dL=[[],[],[]];
+    for(let i=0;i<8;i++){
+      const x=340+(i-3.5)*56;
+      for(let k=0;k<3;k++) this.dL[k].push(c.el(this.dg,'text',{x,y:390,'font-size':38,'font-weight':700,'font-family':MONO,'text-anchor':'middle',fill:col.c3,opacity:0}));
+    }
+    this.check=c.el(F,'path',{d:'M588 396 l14 14 l28 -32',fill:'none',stroke:col.good,'stroke-width':7,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    // ---- lettres cliquables, sous l'entonnoir (dernière étape) ----
+    this.tilesG=c.el(F,'g',{opacity:0});
+    this.tiles=[]; this.tileCh=[];
+    const setLetter=(i,code)=>{
+      if(c.state.handles<.5) return;
+      const nc=97+((((code-97)%26)+26)%26);
+      if(String.fromCharCode(nc)===cur[i]) return;
+      avant=cur.join(''); cur[i]=String.fromCharCode(nc); clickT=nowT;
+    };
+    for(let j=0;j<5;j++){
+      const idx=j;
+      const g=c.el(this.tilesG,'g',{});
+      c.el(g,'rect',{x:220+idx*49,y:448,width:43,height:50,rx:9,fill:col.bg,stroke:col.line,'stroke-width':2});
+      this.tileCh.push(c.el(g,'text',{x:241.5+idx*49,y:483,'font-size':28,'font-weight':700,'font-family':MONO,'text-anchor':'middle',fill:col.ink}));
+      this.tiles.push(g);
+      let sy=0, sc=0, moved=false, last=0;
+      c.drag(g,
+        p=>{ const st=Math.round((sy-p.y)/24); if(st!==last){ last=st; moved=true; setLetter(idx, sc+st); } },
+        p=>{ sy=p.y; sc=cur[idx].charCodeAt(0); moved=false; last=0; },
+        ()=>{ if(!moved) setLetter(idx, cur[idx].charCodeAt(0)+1); });
+    }
+    // ---------- panneau ----------
+    const Pn=c.layer('panel');
+    c.el(Pn,'rect',{x:676,y:60,width:288,height:424,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    // A : correspondances texte → empreinte
+    this.gA=c.el(Pn,'g',{});
+    c.el(this.gA,'text',{x:690,y:108,'font-size':16,fill:col.muted}).textContent='texte';
+    c.el(this.gA,'text',{x:950,y:108,'font-size':16,'text-anchor':'end',fill:col.muted}).textContent='empreinte';
+    c.el(this.gA,'text',{x:690,y:168,'font-size':26,'font-family':MONO,fill:col.ink}).textContent='lumen';
+    c.el(this.gA,'text',{x:800,y:166,'font-size':22,'text-anchor':'middle',fill:col.muted}).textContent='→';
+    c.el(this.gA,'text',{x:950,y:168,'font-size':26,'font-family':MONO,'text-anchor':'end',fill:col.c3}).textContent=E0;
+    this.row2=c.el(this.gA,'g',{opacity:0});
+    const r2t=c.el(this.row2,'text',{x:690,y:234,'font-size':26,'font-family':MONO,fill:col.ink});
+    c.el(r2t,'tspan',{}).textContent='lume';
+    c.el(r2t,'tspan',{fill:col.c4}).textContent='a';
+    c.el(this.row2,'text',{x:800,y:232,'font-size':22,'text-anchor':'middle',fill:col.muted}).textContent='→';
+    c.el(this.row2,'text',{x:950,y:234,'font-size':26,'font-family':MONO,'text-anchor':'end',fill:col.c3}).textContent=E1;
+    c.el(this.gA,'text',{x:690,y:330,'font-size':16,'font-style':'italic',fill:col.muted}).textContent='un long texte → 8 chiffres aussi';
+    c.el(this.gA,'text',{x:820,y:430,'font-size':18,'text-anchor':'middle',fill:col.muted}).textContent='toujours 8 chiffres';
+    // B : une infinité de textes, un nombre fini d'empreintes
+    this.gB=c.el(Pn,'g',{opacity:0});
+    c.el(this.gB,'text',{x:820,y:132,'font-size':18,'text-anchor':'middle',fill:col.muted}).textContent='textes possibles';
+    c.el(this.gB,'text',{x:820,y:238,'font-size':88,'font-weight':700,'text-anchor':'middle',fill:col.c1}).textContent='∞';
+    c.el(this.gB,'text',{x:820,y:308,'font-size':18,'text-anchor':'middle',fill:col.muted}).textContent='empreintes possibles';
+    const e8=c.el(this.gB,'text',{x:820,y:404,'text-anchor':'middle',fill:col.c3});
+    c.el(e8,'tspan',{'font-size':64,'font-weight':700}).textContent='10';
+    c.el(e8,'tspan',{'font-size':36,'font-weight':700,dy:-28}).textContent='8';
+    c.el(this.gB,'text',{x:820,y:458,'font-size':18,'text-anchor':'middle',fill:col.muted}).textContent='100\u00A0000\u00A0000 empreintes';
+    // C : vraies empreintes (SHA-256 de « lumen »)
+    this.gC=c.el(Pn,'g',{opacity:0});
+    c.el(this.gC,'text',{x:690,y:112,'font-size':20,'font-weight':700,fill:col.ink}).textContent='empreinte réelle de « lumen »';
+    c.el(this.gC,'text',{x:690,y:140,'font-size':16,fill:col.muted}).textContent='64 chiffres hexadécimaux';
+    for(let r=0;r<4;r++) c.el(this.gC,'text',{x:690,y:186+r*30,'font-size':18,'font-family':MONO,fill:col.c3}).textContent=SHA.slice(r*16,r*16+16);
+    const e64=c.el(this.gC,'text',{x:690,y:368,fill:col.ink});
+    c.el(e64,'tspan',{'font-size':46,'font-weight':700}).textContent='16';
+    c.el(e64,'tspan',{'font-size':26,'font-weight':700,dy:-22}).textContent='64';
+    c.el(this.gC,'text',{x:690,y:406,'font-size':18,fill:col.muted}).textContent='empreintes possibles';
+    c.el(this.gC,'text',{x:690,y:458,'font-size':16,fill:col.muted}).textContent='100 millions seulement, ici';
+    // D : empreinte avant / après un changement
+    this.gD=c.el(Pn,'g',{opacity:0});
+    c.el(this.gD,'text',{x:690,y:118,'font-size':16,fill:col.muted}).textContent='texte';
+    this.wT=c.el(this.gD,'text',{x:690,y:162,'font-size':30,'font-weight':700,'font-family':MONO,fill:col.ink});
+    this.wts=[]; for(let j=0;j<5;j++) this.wts.push(c.el(this.wT,'tspan',{}));
+    c.el(this.gD,'text',{x:690,y:238,'font-size':16,fill:col.muted}).textContent='avant';
+    this.avT=c.el(this.gD,'text',{x:690,y:274,'font-size':26,'font-family':MONO,fill:col.muted});
+    c.el(this.gD,'text',{x:690,y:340,'font-size':16,fill:col.muted}).textContent='après';
+    this.apT=c.el(this.gD,'text',{x:690,y:378,'font-size':28,'font-weight':700,'font-family':MONO,fill:col.c3});
+    this.ndT=c.el(this.gD,'text',{x:690,y:450,'font-size':18,fill:col.ink});
+  },
+
+  render(c,s,t){
+    nowT=t;
+    const col=c.col, txt=cur.join(''), ap=empreinte(txt);
+    // ---- grande empreinte : 3 couches par position, fonction pure de l'état cumulé ----
+    // A : 48213907 (lumen) ; B : 71940283 (lumea) ; C : empreinte du texte courant.
+    // Chaque couche entre par en dessous et sort par en haut ; opacités composées : jamais de fantôme.
+    for(let i=0;i<8;i++){
+      const pA=c.smooth(0.06+i*0.06,0.58+i*0.06,s.swap);
+      const pC=c.smooth(0.06+i*0.06,0.58+i*0.06,s.handles);
+      const cf=clickT<0?1:c.clamp((t-clickT)*2.5-i*0.06,0,1);
+      const setd=(k,ch,o,y)=>{ const e=this.dL[k][i]; e.textContent=ch; c.set(e,{opacity:c.clamp(o,0,1), y}); };
+      setd(0,E0[i],1-pA,390-44*pA);
+      setd(1,E1[i],pA*(1-pC),390+44*(1-pA)-44*pC);
+      setd(2,ap[i],pC*(0.25+0.75*cf),390+44*(1-pC)+34*(1-cf));
+    }
+    // ---- document qui tombe dans l'entonnoir (recouvert par lui en entrant) ----
+    let u=-1, word='lumen';
+    if(s.swap>0.001&&s.swap<0.999){ u=s.swap; word='lumea'; }
+    else if(s.rep>0.001&&s.rep<0.999){ u=s.rep; }
+    else if(s.fall>0.001&&s.fall<0.999){ u=s.fall; }
+    let vis, dy;
+    if(u>=0){
+      vis=c.smooth(0,0.06,u)*(1-c.smooth(0.86,0.99,u));
+      dy=86+u*74;
+    } else {
+      vis=c.smooth(0.2,0.7,s.handles);
+      dy=92-6*Math.sin(c.clamp((t-clickT)*2.2,0,1)*Math.PI)*c.smooth(0.5,1,s.handles);
+    }
+    c.set(this.doc.g,{opacity:vis, transform:'translate(340 '+dy+')'});
+    const wa = u>=0 ? word.split('') : cur;
+    for(let j=0;j<5;j++){
+      this.doc.ch[j].textContent=wa[j];
+      c.set(this.doc.ch[j],{fill: wa[j]!==('lumen'[j]) ? col.c4 : col.ink});
+    }
+    // ---- flux de textes anonymes (étape 5) ----
+    const gate=s.many*(1-s.handles);
+    this.stream.forEach((g,j)=>{
+      const v=(t*0.3+j*0.27)%1;
+      c.set(g,{opacity:gate*c.smooth(0,0.12,v)*(1-c.smooth(0.8,1,v)), transform:'translate('+(210+j*80)+' '+(44+v*100)+')'});
+    });
+    // ---- flèches de l'entonnoir ----
+    const unBlock=c.smooth(0,0.5,s.handles);
+    const block=c.smooth(0.15,0.55,s.back);
+    this.outA.set({x:340,y:284},{x:340,y:322}, c.clamp(1-block+unBlock,0,1));
+    this.revA.set({x:340,y:332},{x:340,y:332-s.back*(30+5*Math.sin(t*6))}, c.smooth(0.2,0.6,s.back)*(1-unBlock));
+    c.set(this.cross,{opacity:c.smooth(0.45,0.8,s.back)*(1-unBlock)});
+    // coche « identique » (étape 2)
+    c.set(this.check,{opacity:c.smooth(0.75,1,s.rep)*(1-c.clamp(s.swap*2,0,1))});
+    // encadré qui signale le recalcul (étape interactive)
+    const pulse=0.85*Math.max(0,1-(t-clickT)/0.7)*c.smooth(0.3,0.8,s.handles);
+    c.set(this.boxAcc,{opacity:c.clamp(pulse,0,1)*(0.7+0.3*Math.sin(t*5))});
+    // ---- panneau ----
+    c.set(this.gA,{opacity:1-c.clamp(s.many+s.big,0,1)});
+    c.set(this.row2,{opacity:c.smooth(0.2,0.6,s.swap)});
+    c.set(this.gB,{opacity:c.smooth(0.35,0.85,s.many)*(1-s.big)});
+    c.set(this.gC,{opacity:s.big*(1-c.smooth(0.15,0.7,s.handles))});
+    c.set(this.gD,{opacity:c.smooth(0.25,0.75,s.handles)});
+    // empreinte avant / après
+    const av=empreinte(avant);
+    this.avT.textContent=av; this.apT.textContent=ap;
+    let nd=0; for(let i=0;i<8;i++) if(av[i]!==ap[i]) nd++;
+    this.ndT.textContent = nd===0 ? 'même empreinte : collision' : 'chiffres changés : '+nd+' sur 8';
+    c.set(this.ndT,{fill: nd===0 ? col.acc : col.ink});
+    this.wts.forEach((ts,j)=>{ ts.textContent=cur[j]; c.set(ts,{fill: cur[j]!==('lumen'[j]) ? col.c4 : col.ink}); });
+    // lettres cliquables sous l'entonnoir
+    c.set(this.tilesG,{opacity:c.smooth(0.25,0.75,s.handles)});
+    for(let j=0;j<5;j++){
+      this.tileCh[j].textContent=cur[j];
+      c.set(this.tileCh[j],{fill: cur[j]!==('lumen'[j]) ? col.c4 : col.ink});
+      this.tiles[j].style.pointerEvents = s.handles>.5 ? 'auto' : 'none';
+      this.tiles[j].style.cursor = s.handles>.5 ? 'pointer' : 'default';
+    }
+  },
+});
+</script></body></html>

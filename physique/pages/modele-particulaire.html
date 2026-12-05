@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Trois états, un modèle</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Modèle particulaire de la matière : N = 42 particules, toujours les mêmes, confinées dans un
+   récipient fermé (rien n'est créé, rien ne sort). Un seul paramètre q (agitation, 0 → 1) fixe
+   l'organisation : solide (bloc compact au fond qui vibre), liquide (amas en désordre au contact),
+   gaz (particules espacées, chocs élastiques, rebonds sur les parois).
+   part solide  = 1 − smooth(0,25 ; 0,5 ; q)
+   part gaz     = smooth(0,7 ; 0,95 ; q)
+   part liquide = 1 − part solide − part gaz   (les trois totalisent 100 % ; la part liquide
+   retombe à 0 quand tout est gaz). Agitation affichée = 100 × q %. */
+const N=42, R=12, BX={l:40,r:640,t:60,b:400};
+const X0=BX.l+8+R, X1=BX.r-8-R, Y0=BX.t+8+R, Y1=BX.b-8-R;
+const SP=32;                                   // pas du réseau solide (particules au contact)
+let P=[], confs=[], gaz=[];
+
+VM.run({
+  title:'Trois états, un modèle', level:'5e',
+  base:{q:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur d’agitation',
+  formula:'<span>mêmes 42 particules, autre organisation</span>',
+  steps:[
+    {caption:'Solide : rangées, elles vibrent.', state:{q:0}, dur:4200},
+    {caption:'On chauffe : la vibration grandit.', state:{q:0.22}, tween:2600, dur:4600},
+    {caption:'Liquide : elles glissent en désordre.', state:{q:0.55}, tween:3200, dur:4800},
+    {caption:'Gaz : libres, rapides, chocs élastiques.', state:{q:1}, tween:3200, dur:5200},
+    {caption:'Mêmes 42 particules, autre organisation.', state:{formula:1}, dur:4600},
+    {caption:'À toi : règle l’agitation.', state:{q:0.35, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(23);
+    /* réseau régulier 14 × 3, tassé au fond du récipient : organisation de l'état solide */
+    for(let j=0;j<3;j++) for(let i=0;i<14;i++)
+      P.push({sx:340+(i-6.5)*SP+(j%2?4:-4)+(rnd()-.5)*3, sy:Y1-j*SP+(rnd()-.5)*3,
+        a:rnd()*6.283, b:rnd()*6.283, wx:8+rnd()*5, wy:8+rnd()*5, m:rnd(), v:rnd()});
+    /* état liquide : 14 configurations voisines, tassées en désordre au fond (relaxation) */
+    let pos=P.map(p=>({x:p.sx,y:p.sy}));
+    const relax=(n,kick)=>{ for(let k=0;k<n;k++){
+      pos.forEach(p=>{ p.x+=(rnd()-.5)*kick; p.y+=(rnd()-.5)*kick+1.2; });
+      for(let m=0;m<3;m++) for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+        const dx=pos[j].x-pos[i].x, dy=pos[j].y-pos[i].y, d=Math.hypot(dx,dy)||.01, o=2*R-d;
+        if(o>0){ const u=dx/d*o/2, v=dy/d*o/2; pos[i].x-=u; pos[i].y-=v; pos[j].x+=u; pos[j].y+=v; }
+      }
+      pos.forEach(p=>{ p.x=c.clamp(p.x,X0,X1); p.y=c.clamp(p.y,Y0,Y1); });
+    } };
+    relax(700,10);
+    for(let k=0;k<14;k++){ relax(12,7); confs.push(pos.map(p=>({x:p.x,y:p.y}))); }
+    /* état gaz : trajectoires libres avec chocs élastiques et rebonds sur les parois du récipient
+       (confinement), repliées en aller-retour pour une lecture réversible */
+    let g=P.map((_,i)=>{ const a=rnd()*6.283, sp=2.2+rnd()*1.8;
+      return {x:X0+((i%14)+.5+(rnd()-.5)*.4)/14*(X1-X0), y:Y0+(Math.floor(i/14)+.5+(rnd()-.5)*.4)/3*(Y1-Y0),
+        vx:sp*Math.cos(a), vy:sp*Math.sin(a)}; });
+    for(let k=0;k<1600;k++){
+      if(k>=200&&k%2===0) gaz.push(g.map(p=>({x:p.x,y:p.y})));
+      g.forEach(p=>{ p.x+=p.vx/2; p.y+=p.vy/2;
+        if(p.x<X0&&p.vx<0||p.x>X1&&p.vx>0) p.vx*=-1;
+        if(p.y<Y0&&p.vy<0||p.y>Y1&&p.vy>0) p.vy*=-1;
+        p.x=c.clamp(p.x,X0,X1); p.y=c.clamp(p.y,Y0,Y1); });
+      for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+        const dx=g[j].x-g[i].x, dy=g[j].y-g[i].y, d=Math.hypot(dx,dy);
+        if(d>0&&d<2*R){ const nx=dx/d, ny=dy/d, vr=(g[j].vx-g[i].vx)*nx+(g[j].vy-g[i].vy)*ny;
+          if(vr<0){ g[i].vx+=vr*nx; g[i].vy+=vr*ny; g[j].vx-=vr*nx; g[j].vy-=vr*ny; } }
+      }
+    }
+    /* ---------- récipient et particules ---------- */
+    const L=c.layer('box');
+    c.el(L,'rect',{x:BX.l,y:BX.t,width:BX.r-BX.l,height:BX.b-BX.t,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':6});
+    c.el(L,'text',{x:BX.l,y:40,fill:c.col.muted,'font-size':16}).textContent='récipient fermé';
+    c.el(L,'text',{x:BX.r,y:40,fill:c.col.muted,'font-size':16,'text-anchor':'end'}).textContent='schéma, pas à l’échelle';
+    this.heat=[250,340,430].map(x=>({a:c.arrow(L,c.col.c1,5),x:x}));
+    P.forEach(p=>{
+      p.streak=c.el(L,'line',{stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+      p.e=c.el(L,'circle',{r:R,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2});
+    });
+    /* ---------- vignettes solide / liquide / gaz (étiquettes sous les billes, jamais dessus) ---------- */
+    const V=c.layer('vig');
+    const vg=[['solide',[[24,20],[48,16],[72,20],[96,16],[120,20],[148,16],[36,36],[84,36],[132,36]]],
+              ['liquide',[[20,36],[44,38],[68,36],[92,38],[116,36],[148,38],[32,24],[80,22],[124,24]]],
+              ['gaz',[[16,14],[52,28],[92,12],[128,30],[40,40],[76,40],[112,42],[152,16]]]];
+    this.vig=vg.map((v,i)=>{
+      const vx=50+i*195, vy=452, g2=c.el(V,'g',{});
+      const rect=c.el(g2,'rect',{x:vx,y:vy,width:190,height:76,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      v[1].forEach(q2=>c.el(g2,'circle',{cx:vx+q2[0],cy:vy+q2[1],r:5,fill:c.col.c4}));
+      const lab=c.el(g2,'text',{x:vx+95,y:vy+64,fill:c.col.muted,'font-size':16,'text-anchor':'middle','font-weight':600});
+      lab.textContent=v[0];
+      return {rect:rect,lab:lab};
+    });
+    /* ---------- panneau droit : état, jauge d'agitation, parts ---------- */
+    const G=c.layer('panel');
+    c.el(G,'rect',{x:680,y:60,width:280,height:440,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const tx=(x,y,s,f,size,anchor)=>{ const e=c.el(G,'text',{x:x,y:y,fill:f,'font-size':size||16,'text-anchor':anchor||'start'});
+      e.textContent=s; return e; };
+    tx(700,100,'état',c.col.muted);
+    this.etat=tx(700,142,'SOLIDE',c.col.c3,24); this.etat.setAttribute('font-weight',700);
+    tx(700,174,'N = 42 particules',c.col.ink,17);
+    c.el(G,'line',{x1:700,y1:194,x2:940,y2:194,stroke:c.col.line,'stroke-width':1.5});
+    tx(700,229,'agitation q',c.col.muted);
+    this.qv=tx(940,229,'0\u00A0%',c.col.c2,22,'end'); this.qv.setAttribute('font-weight',700);
+    const defs=c.el(null,'defs',{}), cp=c.el(defs,'clipPath',{id:'gclip'});
+    c.el(cp,'rect',{x:700,y:240,width:240,height:24,rx:12});
+    c.el(G,'rect',{x:700,y:240,width:240,height:24,rx:12,fill:'none',stroke:c.col.line,'stroke-width':2.5});
+    this.gfill=c.el(G,'rect',{x:700,y:240,width:0,height:24,fill:c.col.c2,'clip-path':'url(#gclip)'});
+    this.handle=c.el(G,'circle',{cx:700,cy:252,r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    tx(700,292,'0\u00A0%',c.col.muted); tx(940,292,'100\u00A0%',c.col.muted,16,'end');
+    this.reg=[tx(700,318,'solide',c.col.muted),tx(820,318,'liquide',c.col.muted,16,'middle'),tx(940,318,'gaz',c.col.muted,16,'end')];
+    c.el(G,'line',{x1:700,y1:334,x2:940,y2:334,stroke:c.col.line,'stroke-width':1.5});
+    tx(700,364,'part solide',c.col.muted);
+    this.psv=tx(940,364,'100\u00A0%',c.col.c3,18,'end'); this.psv.setAttribute('font-weight',700);
+    tx(700,392,'part liquide',c.col.muted);
+    this.plv=tx(940,392,'0\u00A0%',c.col.c3,18,'end'); this.plv.setAttribute('font-weight',700);
+    tx(700,420,'part gaz',c.col.muted);
+    this.pgv=tx(940,420,'0\u00A0%',c.col.c3,18,'end'); this.pgv.setAttribute('font-weight',700);
+    tx(700,452,'fermé : aucune particule',c.col.muted,16);
+    tx(700,472,'ne sort, aucune n’est créée',c.col.muted,16);
+    /* curseur d'agitation : grande zone de saisie autour de la jauge (x 700–940) */
+    this.grip=c.el(G,'rect',{x:694,y:222,width:252,height:60,fill:'transparent'});
+    c.drag(this.grip,p=>{ c.stop('q'); c.state.q=c.clamp((p.x-700)/240,0,1); });
+  },
+  render(c,s,t){
+    const q=s.q;
+    const ps=1-c.smooth(0.25,0.5,q), pg=c.smooth(0.7,0.95,q), pl=1-ps-pg;  /* parts, total 100 % */
+    const amp=0.8+2.7*q, liqRate=1+8*q, gasRate=8+120*q;
+    const nC=confs.length-1, nG=gaz.length-1;
+    const at=(i,tt)=>{ /* position de la particule i à l'instant tt : fonction pure de l'état et du temps */
+      const p=P[i];
+      const mi=c.smooth(p.m*0.7,p.m*0.7+0.3,pl), vi=c.smooth(p.v*0.7,p.v*0.7+0.3,pg);
+      const a=amp*(1-mi)*(1-vi);                            /* vibration sur place, état solide seul */
+      const sx=p.sx+a*Math.sin(p.wx*tt+p.a), sy=p.sy+a*0.8*Math.sin(p.wy*tt+p.b);
+      const w=VM.tri(tt*liqRate,0,nC), k=Math.min(nC-1,Math.floor(w)), f=w-k;
+      const lx=c.lerp(confs[k][i].x,confs[k+1][i].x,f), ly=c.lerp(confs[k][i].y,confs[k+1][i].y,f);
+      const g2=VM.tri(tt*gasRate,0,nG), k2=Math.min(nG-1,Math.floor(g2)), f2=g2-k2;
+      const gx=c.lerp(gaz[k2][i].x,gaz[k2+1][i].x,f2), gy=c.lerp(gaz[k2][i].y,gaz[k2+1][i].y,f2);
+      const x=c.lerp(c.lerp(sx,lx,mi),gx,vi), y=c.lerp(c.lerp(sy,ly,mi),gy,vi);
+      return {x:c.clamp(x,X0,X1), y:c.clamp(y,Y0,Y1), mi:mi, vi:vi};
+    };
+    P.forEach((p,i)=>{
+      const t2=Math.max(0,t-0.09), A=at(i,t), B=at(i,t2), dt=t-t2;
+      const vx=dt>0.001?(A.x-B.x)/dt:0, vy=dt>0.001?(A.y-B.y)/dt:0, sp=Math.hypot(vx,vy);
+      c.set(p.e,{cx:A.x.toFixed(1),cy:A.y.toFixed(1)});
+      if(sp>1.5){
+        const sol=(1-A.mi)*(1-A.vi), ext=Math.min(16,2+sp*0.05), u=(R+ext)/sp;
+        c.line(p.streak,{x:A.x-vx*u,y:A.y-vy*u},{x:A.x+vx*u*sol,y:A.y+vy*u*sol});
+        c.set(p.streak,{opacity:Math.min(0.8,0.25+sp/220).toFixed(2)});
+      } else c.set(p.streak,{opacity:0});
+    });
+    /* flèches de chauffe sous le récipient */
+    const ho=c.smooth(0.03,0.15,q)*(1-pg);
+    this.heat.forEach((h,i)=>{ h.a.set({x:h.x,y:440},{x:h.x,y:410}, ho*(0.7+0.3*Math.sin(t*5+i*2))); });
+    /* jauge, curseur et valeurs en direct */
+    c.set(this.gfill,{width:(240*q).toFixed(1)});
+    c.set(this.handle,{cx:(700+240*q).toFixed(1)});
+    this.grip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.qv.textContent=VM.fmt(100*q,0)+'\u00A0%';
+    /* parts affichées en entiers qui totalisent toujours 100 % */
+    const psD=Math.round(100*ps), pgD=Math.round(100*pg), plD=100-psD-pgD;
+    this.psv.textContent=psD+'\u00A0%';
+    this.plv.textContent=plD+'\u00A0%';
+    this.pgv.textContent=pgD+'\u00A0%';
+    const e=1e-3;
+    const etat=q<=0.25+e?'SOLIDE':q<0.5-e?'SOLIDE + LIQUIDE':q<=0.7+e?'LIQUIDE':q<0.95-e?'LIQUIDE + GAZ':'GAZ';
+    if(etat!==this._e){ this._e=etat; this.etat.textContent=etat; }
+    /* vignettes et repères de la jauge allumés selon les parts présentes */
+    const on=[ps>0.02,pl>0.02,pg>0.02];
+    this.vig.forEach((v,i)=>{ c.set(v.rect,{stroke:on[i]?c.col.c3:c.col.line,'stroke-width':on[i]?3.5:2});
+      c.set(v.lab,{fill:on[i]?c.col.c3:c.col.muted}); });
+    this.reg.forEach((r,i)=>c.set(r,{fill:on[i]?c.col.c3:c.col.muted}));
+  },
+});
+</script></body></html>

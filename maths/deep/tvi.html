@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Théorème des valeurs intermédiaires · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Théorème des valeurs intermédiaires</b></nav><span class="lt-acts"><a href="../pages/tvi.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Théorème des valeurs intermédiaires</h1>
+  <p class="lede">Quand une fonction continue passe de f(a) à f(b), elle prend toutes les valeurs intermédiaires : sa courbe coupe la droite y = k. C'est le théorème des valeurs intermédiaires (TVI), qui prouve qu'une équation admet une solution.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit f une fonction <b>continue sur un intervalle [a ; b]</b>, et soit k un nombre réel <b>compris entre f(a) et f(b)</b> (c'est-à-dire f(a) ≤ k ≤ f(b), ou bien f(b) ≤ k ≤ f(a) si f(a) > f(b)). Alors :</p>
+  <div class="formula"><span class="c1">f continue sur [a ; b]</span> et <span class="c1">k entre f(a) et f(b)</span> ⟹ <span class="acc">∃c ∈ [a ; b], f(c) = k</span></div>
+  <p>Autrement dit, l'équation <b>f(x) = k admet au moins une solution c dans [a ; b]</b> : graphiquement, la courbe de f coupe la droite y = k en au moins un point (dans l'animation, f(a) &lt; k &lt; f(b) strictement).</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Courbe de f continue sur [−2 ; 2], coupant la droite y = k en trois points c">
+      <line x1="195" y1="30" x2="195" y2="290" stroke="#3a4566" stroke-width="1" stroke-opacity=".55"/>
+      <line x1="445" y1="30" x2="445" y2="290" stroke="#3a4566" stroke-width="1" stroke-opacity=".55"/>
+      <line x1="50" y1="165" x2="600" y2="165" stroke="#3a4566" stroke-width="1" stroke-opacity=".55"/>
+      <line x1="50" y1="80" x2="600" y2="80" stroke="#3a4566" stroke-width="1" stroke-opacity=".55"/>
+      <line x1="50" y1="250" x2="604" y2="250" stroke="#e8ecf6" stroke-width="2.5" stroke-linecap="round"/>
+      <polygon points="616,250 603,243.5 603,256.5" fill="#e8ecf6"/>
+      <line x1="320" y1="288" x2="320" y2="26" stroke="#e8ecf6" stroke-width="2.5" stroke-linecap="round"/>
+      <polygon points="320,14 313.5,27 326.5,27" fill="#e8ecf6"/>
+      <text x="624" y="255" font-size="15" font-style="italic" fill="#8a95b3">x</text>
+      <text x="330" y="24" font-size="15" font-style="italic" fill="#8a95b3">y</text>
+      <line x1="70" y1="250" x2="570" y2="250" stroke="#7cc4ff" stroke-width="7" stroke-linecap="round" stroke-opacity=".8"/>
+      <line x1="195" y1="244" x2="195" y2="256" stroke="#8a95b3" stroke-width="1.6"/>
+      <line x1="445" y1="244" x2="445" y2="256" stroke="#8a95b3" stroke-width="1.6"/>
+      <line x1="314" y1="165" x2="326" y2="165" stroke="#8a95b3" stroke-width="1.6"/>
+      <line x1="314" y1="80" x2="326" y2="80" stroke="#8a95b3" stroke-width="1.6"/>
+      <text x="195" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">−1</text>
+      <text x="445" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">1</text>
+      <text x="306" y="169" text-anchor="end" font-size="13" fill="#8a95b3">1</text>
+      <text x="306" y="84" text-anchor="end" font-size="13" fill="#8a95b3">2</text>
+      <text x="306" y="272" text-anchor="end" font-size="13" fill="#8a95b3">O</text>
+      <text x="70" y="272" text-anchor="middle" font-size="16" font-style="italic" fill="#7cc4ff">a</text>
+      <text x="570" y="272" text-anchor="middle" font-size="16" font-style="italic" fill="#7cc4ff">b</text>
+      <path d="M70,199 L101.3,152.9 L132.5,123.6 L163.8,108.6 L195,105.5 L226.3,112 L257.5,125.7 L288.8,144.2 L320,165 L351.3,185.8 L382.5,204.3 L413.8,218 L445,224.5 L476.3,221.4 L507.5,206.4 L538.8,177.1 L570,131" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+      <text x="60" y="58" font-size="17" font-style="italic" fill="#ff7a59">f(x) = 0,3x³ − x + 1</text>
+      <line x1="50" y1="194.8" x2="604" y2="194.8" stroke="#9b8cff" stroke-width="3" stroke-dasharray="12 8" stroke-linecap="round"/>
+      <line x1="313" y1="194.8" x2="327" y2="194.8" stroke="#9b8cff" stroke-width="2.5"/>
+      <text x="305" y="200" text-anchor="end" font-size="16" font-weight="700" font-style="italic" fill="#9b8cff">k</text>
+      <text x="598" y="186" text-anchor="end" font-size="15" font-weight="700" font-style="italic" fill="#9b8cff">y = k</text>
+      <circle cx="70" cy="199" r="6.5" fill="#7cc4ff"/>
+      <text x="70" y="183" text-anchor="middle" font-size="20" font-weight="700" font-style="italic" fill="#7cc4ff">A</text>
+      <circle cx="570" cy="131" r="6.5" fill="#7cc4ff"/>
+      <text x="570" y="115" text-anchor="middle" font-size="20" font-weight="700" font-style="italic" fill="#7cc4ff">B</text>
+      <line x1="72.5" y1="194.8" x2="72.5" y2="250" stroke="#7ee787" stroke-width="2" stroke-dasharray="5 5"/>
+      <line x1="365.6" y1="194.8" x2="365.6" y2="250" stroke="#7ee787" stroke-width="2" stroke-dasharray="5 5"/>
+      <line x1="522" y1="194.8" x2="522" y2="250" stroke="#7ee787" stroke-width="2" stroke-dasharray="5 5"/>
+      <circle cx="72.5" cy="194.8" r="6.5" fill="#7ee787"/>
+      <circle cx="365.6" cy="194.8" r="6.5" fill="#7ee787"/>
+      <circle cx="522" cy="194.8" r="6.5" fill="#7ee787"/>
+      <text x="82" y="242" font-size="18" font-weight="700" font-style="italic" fill="#7ee787">c</text>
+      <text x="375" y="242" font-size="18" font-weight="700" font-style="italic" fill="#7ee787">c</text>
+      <text x="531" y="242" font-size="18" font-weight="700" font-style="italic" fill="#7ee787">c</text>
+    </svg>
+    <figcaption>La courbe de f(x) = 0,3x³ − x + 1 sur [−2 ; 2], avec k = 0,65 : comme f(−2) = 0,6 &lt; 0,65 &lt; 1,4 = f(2), elle coupe forcément y = k, ici en trois points notés c.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Comparer les extrémités.</b> Ici f(a) &lt; k &lt; f(b) : le départ A(a ; f(a)) est sous la droite y = k, l'arrivée B(b ; f(b)) est au-dessus.</li>
+    <li><b>Suivre la courbe sans lever le crayon.</b> La continuité signifie que l'ordonnée f(x) varie sans saut quand x parcourt [a ; b] : on passe de f(a) à f(b) sans lever le crayon.</li>
+    <li><b>Changer de côté de la droite.</b> Pour passer d'en dessous de y = k à au-dessus, il faut forcément traverser la droite : il existe au moins un c dans [a ; b] tel que f(c) = k.</li>
+    <li><b>Repérer le point d'intersection.</b> Ce c est l'abscisse d'un point où la courbe coupe y = k : le théorème en garantit un, pas un seul (ici, il y en a trois).</li>
+  </ol>
+  <p>En pratique, on encadre c par <b>dichotomie</b> : on coupe [a ; b] en deux au milieu m, on garde la moitié où f change de côté par rapport à k, et on recommence. L'encadrement de c devient arbitrairement précis — c'est ce calcul que l'animation effectue en direct quand on déplace y = k.</p>
+  <div class="note good"><b>Exemple.</b> f(x) = x<sup>2</sup> est continue sur [1 ; 3], avec f(1) = 1 et f(3) = 9. Pour k = 4, bien compris entre 1 et 9, le théorème affirme qu'il existe c dans [1 ; 3] tel que f(c) = 4 : on le voit ici, car c = 2 convient puisque 2<sup>2</sup> = 4. Avec la fonction de l'animation, f(x) = 0,3x<sup>3</sup> − x + 1 sur [−2 ; 2] (f(−2) = 0,6, f(2) = 1,4), toute droite y = k avec 0,6 &lt; k &lt; 1,4 est atteinte.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>La continuité est indispensable.</b> Si f a un saut, elle peut « passer par-dessus » y = k sans la toucher : dans l'animation, f(a) &lt; k &lt; f(b) mais f(x) ≠ k pour tout x. Sans continuité, aucune conclusion.</div>
+  <div class="note pitfall"><b>k doit être entre f(a) et f(b).</b> Si k est en dehors, le théorème ne s'applique pas : avec f(x) = x<sup>2</sup> sur [1 ; 3] et k = 0, f(x) = 0 n'a aucune solution dans [1 ; 3].</div>
+  <div class="note pitfall"><b>« Au moins une » solution, pas « une seule ».</b> L'équation f(x) = k peut avoir plusieurs solutions dans [a ; b] (dans l'animation, souvent trois). Le théorème n'en garantit qu'une, et ne dit pas laquelle.</div>
+  <div class="note"><b>Le cas k = 0.</b> Si f est continue sur [a ; b] et si f(a) et f(b) sont de signes contraires (f(a) × f(b) &lt; 0), alors il existe c dans [a ; b] tel que f(c) = 0 : la courbe coupe l'axe des abscisses. C'est la forme la plus utilisée pour prouver qu'une équation admet une solution.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>L'idée — une courbe continue se trace sans lever le crayon, elle traverse donc toutes les hauteurs intermédiaires — a longtemps été utilisée sans preuve, faute de définition claire de la continuité. La première démonstration écrite est attribuée au Tchèque Bernard Bolzano en 1817 ; Augustin-Louis Cauchy énonce le résultat général dans son <i>Cours d'analyse</i> de 1821, où il fonde la notion de continuité. D'où, à l'étranger, les noms de théorème de Bolzano ou de Bolzano-Cauchy.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="derivee-tangente.html">Nombre dérivé et tangente</a></li>
+    <li><a href="convexite-exp.html">Convexité de l'exponentielle</a></li>
+    <li><a href="riemann.html">Aire sous la courbe</a></li>
+    <li><a href="signe-trinome.html">Signe du trinôme</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/tvi.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

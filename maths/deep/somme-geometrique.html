@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Somme géométrique · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Somme géométrique</b></nav><span class="lt-acts"><a href="../pages/somme-geometrique.html">▶ Animation</a><span class="lvl">1re spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Somme géométrique</h1>
+  <p class="lede">Pourquoi 1/2 + 1/4 + 1/8 + … vaut exactement 1, et comment on démontre la formule S = 1 + q + … + q<sup>n</sup> = (1 − q<sup>n+1</sup>)/(1 − q) par télescopage.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit <b>q un réel différent de 1</b> et <b>n un entier naturel</b>. La <b>somme géométrique</b> S est la somme des n + 1 premiers termes de la suite 1, q, q<sup>2</sup>, …, q<sup>n</sup>, où chaque terme se déduit du précédent en multipliant par q, la <b>raison</b> :</p>
+  <div class="formula"><b class="c1">S</b> = 1 + q + q<sup>2</sup> + … + q<sup>n</sup> = <span class="frac c2"><span>1 − q<sup>n+1</sup></span><span>1 − q</span></span></div>
+  <p>Si de plus <b>|q| &lt; 1</b>, alors q<sup>n+1</sup> tend vers 0 quand n devient très grand, et la somme infinie vaut :</p>
+  <div class="formula">1 + q + q<sup>2</sup> + q<sup>3</sup> + … = <span class="frac c3"><span>1</span><span>1 − q</span></span></div>
+  <p>Avec q = 1/2, on retrouve 1 + 1/2 + 1/4 + … = 2 ; le carré d'aire 1 de l'animation représente, lui, la somme 1/2 + 1/4 + 1/8 + … = 1.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="À gauche, un carré d'aire 1 rempli par 1/2, 1/4, 1/8, 1/16 et un reste de 1/16. À droite, le télescopage : S et qS écrits l'un sous l'autre, les termes communs barrés.">
+      <!-- carré d'aire 1, q = 1/2 -->
+      <rect x="30" y="60" width="180" height="90" fill="#4fd1c5"/>
+      <rect x="30" y="150" width="180" height="45" fill="#ff7a59"/>
+      <rect x="30" y="195" width="180" height="22.5" fill="#ffd166"/>
+      <rect x="30" y="217.5" width="180" height="11.25" fill="#7cc4ff"/>
+      <rect x="30" y="228.75" width="180" height="11.25" fill="#9b8cff" fill-opacity=".25" stroke="#9b8cff" stroke-width="1" stroke-dasharray="4 3"/>
+      <line x1="30" y1="150" x2="210" y2="150" stroke="#0d1220" stroke-width="2"/>
+      <line x1="30" y1="195" x2="210" y2="195" stroke="#0d1220" stroke-width="2"/>
+      <line x1="30" y1="217.5" x2="210" y2="217.5" stroke="#0d1220" stroke-width="2"/>
+      <line x1="30" y1="228.75" x2="210" y2="228.75" stroke="#0d1220" stroke-width="2"/>
+      <rect x="30" y="60" width="180" height="180" fill="none" stroke="#e8ecf6" stroke-width="2.5"/>
+      <text x="210" y="48" text-anchor="end" font-size="14" style="fill:#8a95b3">aire = 1</text>
+      <text x="218" y="108" font-size="13" style="fill:#8a95b3">1/2</text>
+      <text x="218" y="175" font-size="13" style="fill:#8a95b3">1/4</text>
+      <text x="218" y="209" font-size="13" style="fill:#8a95b3">1/8</text>
+      <text x="218" y="225" font-size="12" style="fill:#8a95b3">1/16</text>
+      <text x="218" y="237" font-size="11" style="fill:#9b8cff">reste = 1/16</text>
+      <text x="30" y="272" font-size="17">1/2 + 1/4 + 1/8 + …</text>
+      <text x="190" y="272" font-size="17" font-weight="700" style="fill:#4fd1c5">= 1</text>
+      <!-- télescopage -->
+      <text x="310" y="80" font-size="22" font-weight="700">S</text>
+      <text x="334" y="80" font-size="20">=</text>
+      <text x="378" y="80" font-size="21" font-weight="700">1</text>
+      <text x="401" y="80" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="424" y="80" font-size="21">q</text>
+      <text x="447" y="80" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="470" y="80" font-size="21">q<tspan dy="-7" font-size="14">2</tspan></text>
+      <text x="493" y="80" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="516" y="80" font-size="21">…</text>
+      <text x="539" y="80" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="562" y="80" font-size="21">q<tspan dy="-7" font-size="14">n</tspan></text>
+      <text x="310" y="130" font-size="22" font-weight="700">qS</text>
+      <text x="334" y="130" font-size="20">=</text>
+      <text x="424" y="130" font-size="21">q</text>
+      <text x="447" y="130" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="470" y="130" font-size="21">q<tspan dy="-7" font-size="14">2</tspan></text>
+      <text x="493" y="130" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="516" y="130" font-size="21">…</text>
+      <text x="539" y="130" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="562" y="130" font-size="21">q<tspan dy="-7" font-size="14">n</tspan></text>
+      <text x="585" y="130" font-size="20" style="fill:#8a95b3">+</text>
+      <text x="632" y="130" font-size="21" font-weight="700" text-anchor="end" style="fill:#9b8cff">q<tspan dy="-7" font-size="14">n+1</tspan></text>
+      <!-- termes communs barrés -->
+      <g stroke="#ff7a59" stroke-width="3" stroke-linecap="round">
+        <line x1="407" y1="73" x2="441" y2="73"/><line x1="453" y1="73" x2="487" y2="73"/>
+        <line x1="499" y1="73" x2="533" y2="73"/><line x1="545" y1="73" x2="579" y2="73"/>
+        <line x1="407" y1="123" x2="441" y2="123"/><line x1="453" y1="123" x2="487" y2="123"/>
+        <line x1="499" y1="123" x2="533" y2="123"/><line x1="545" y1="123" x2="579" y2="123"/>
+      </g>
+      <line x1="310" y1="152" x2="632" y2="152" stroke="#8a95b3" stroke-width="1.5"/>
+      <text x="310" y="195" font-size="22" font-weight="700">S − qS</text>
+      <text x="390" y="195" font-size="20">=</text>
+      <text x="418" y="195" font-size="22" font-weight="700">1</text>
+      <text x="444" y="195" font-size="20" style="fill:#8a95b3">−</text>
+      <text x="466" y="195" font-size="22" font-weight="700" style="fill:#9b8cff">q<tspan dy="-7" font-size="15">n+1</tspan></text>
+      <text x="310" y="235" font-size="17" style="fill:#8a95b3">(1 − q) × S = 1 − q<tspan dy="-6" font-size="12">n+1</tspan></text>
+      <text x="310" y="272" font-size="20">S =</text>
+      <text x="430" y="258" font-size="18" text-anchor="middle">1 − q<tspan dy="-6" font-size="13">n+1</tspan></text>
+      <line x1="382" y1="266" x2="478" y2="266" stroke="#e8ecf6" stroke-width="1.5"/>
+      <text x="430" y="284" font-size="18" text-anchor="middle">1 − q</text>
+    </svg>
+    <figcaption>À gauche, le carré d'aire 1 rempli par 1/2 + 1/4 + 1/8 + 1/16 (q = 1/2), le reste hachuré valant encore 1/16. À droite, le télescopage : S et qS l'un sous l'autre, les termes communs barrés s'annulent.</figcaption>
+  </figure>
+  <ol>
+    <li><b>On écrit la somme :</b> S = 1 + q + q<sup>2</sup> + … + q<sup>n</sup>.</li>
+    <li><b>On multiplie par q :</b> qS = q + q<sup>2</sup> + … + q<sup>n+1</sup>. Chaque terme de qS est le <i>suivant</i> de ceux de S.</li>
+    <li><b>On soustrait membre à membre :</b> dans S − qS, les termes q, q<sup>2</sup>, …, q<sup>n</sup> s'annulent deux à deux. C'est le <b>télescopage</b>.</li>
+    <li><b>Il ne reste que les deux bouts :</b> S − qS = 1 − q<sup>n+1</sup>, soit S × (1 − q) = 1 − q<sup>n+1</sup>.</li>
+    <li><b>On conclut :</b> comme q ≠ 1, on divise par 1 − q, et S = (1 − q<sup>n+1</sup>)/(1 − q).</li>
+  </ol>
+  <p>Avec q = 1/2, le carré d'aire 1 de l'animation se remplit par moitiés : à chaque étape, le reste à remplir (en pointillés) égale le dernier morceau ajouté, donc il tend vers 0 et le carré finit plein : 1/2 + 1/4 + 1/8 + … = 1.</p>
+  <div class="note good"><b>Exemple.</b> Pour q = 1/2 et n = 3 : S = 1 + 1/2 + 1/4 + 1/8 = 15/8, et la formule donne (1 − (1/2)<sup>4</sup>)/(1 − 1/2) = (15/16) × 2 = 15/8. Pour q = 0,9 et n = 20, S = (1 − 0,9<sup>21</sup>)/0,1 ≈ 8,91, proche de la limite 1/(1 − 0,9) = 10.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>q = 1 est exclu.</b> La formule divise par 1 − q = 0 : elle est fausse. Pourtant, S = 1 + 1 + … + 1 (n + 1 termes) vaut simplement <b>S = n + 1</b>.</div>
+  <div class="note pitfall"><b>Attention à l'exposant :</b> c'est q<sup>n+1</sup> et non q<sup>n</sup>, car la somme contient n + 1 termes (de q<sup>0</sup> = 1 à q<sup>n</sup>). Avec q = 1/2 et n = 3, écrire q<sup>3</sup> donnerait (1 − 1/8)/(1/2) = 7/4 au lieu de 15/8.</div>
+  <div class="note"><b>La somme infinie exige |q| &lt; 1.</b> Si |q| ≥ 1, q<sup>n+1</sup> ne tend pas vers 0 et la somme infinie diverge : avec q = 2, 1 + 2 + 4 + … augmente sans cesse ; avec q = −1, elle oscille entre 1 et 0. La formule finie, elle, vaut pour tout q ≠ 1.</div>
+  <div class="note"><b>q peut être négatif.</b> Avec q = −1/2, la somme infinie vaut 1/(1 − (−1/2)) = 2/3 : on a bien 1 − 1/2 + 1/4 − 1/8 + … = 2/3.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Les paradoxes de Zénon d'Élée (V<sup>e</sup> siècle av. J.-C.), comme la dichotomie ou Achille et la tortue, jouent sur l'idée qu'une infinité de morceaux de plus en plus petits peut avoir une longueur finie : ce sont des énigmes célèbres, pas des démonstrations. Le calcul de la somme d'une progression géométrique finie figure déjà dans les <i>Éléments</i> d'Euclide (livre IX). Au XIV<sup>e</sup> siècle, Nicole Oresme, dans ses <i>Questiones super geometriam Euclidis</i>, donne la somme des séries géométriques infinies de raison entre 0 et 1, par exemple 1/2 + 1/4 + 1/8 + … = 1. Aujourd'hui, ces sommes servent en intérêts composés, en probabilités (loi géométrique) ou pour les signaux amortis.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="somme-gauss.html">Somme des entiers 1 + 2 + … + n (Gauss)</a></li>
+    <li><a href="recurrence.html">Raisonnement par récurrence</a></li>
+    <li><a href="riemann.html">Sommes de Riemann et intégrale</a></li>
+    <li><a href="puissances-10.html">Puissances de 10</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/somme-geometrique.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

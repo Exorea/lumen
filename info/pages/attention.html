@@ -1,0 +1,223 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · L’attention</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* L’attention : chaque token émet des arcs vers tous les autres, l’épaisseur de l’arc donne le poids.
+   sel (token actif), rays (arcs du token actif), panel (poids %), focus (anneau sur le token désigné),
+   all (tous les tokens émettent en parallèle), big (coût en n²), formula, handles. */
+const NBSP='\u00A0';
+const TOK=['Le','renard','gîte','dans','sa','tanière',',','il','dort'];
+/* poids[i][j] : pourcentage que le token i attribue au token j (chaque ligne totalise 100) */
+const W=[
+  [ 0,70,12, 3, 1, 4, 0, 8, 2],
+  [20, 0,54, 4, 1, 6, 1,12, 2],
+  [ 1,54, 0,14, 1, 6, 2,20, 2],
+  [ 2,12,20, 0, 2,55, 1, 6, 2],
+  [ 1,15, 8, 6, 0,65, 0, 3, 2],
+  [ 2,10,15,40,25, 0, 1, 5, 2],
+  [ 2,25,10,15, 5,15, 0,25, 3],
+  [ 2,62,21, 9, 2, 1, 1, 0, 2],
+  [ 1,15,15, 4, 2, 8, 0,55, 0]];
+/* une seule ligne de tokens, x 40–640 : largeur ≈ 13 px par lettre + 24 px, 8 px d'écart,
+   mise à l'échelle uniforme pour tenir exactement dans les 600 px disponibles */
+const YC=330, BH=48, GAP=8, CH=13, PAD=24;
+const RAW=TOK.map(w=>Math.max(24,w.length*CH+PAD));
+const SC=(600-GAP*(TOK.length-1))/RAW.reduce((a,b)=>a+b,0);
+const HW=RAW.map(w=>w*SC/2); // demi-largeurs
+const X0=40;
+const P=TOK.map((_,i)=>({x:X0+2*HW.slice(0,i).reduce((a,b)=>a+b,0)+GAP*i+HW[i], y:YC}));
+const hArc=(i,j)=>Math.min(140,36+Math.abs(P[j].x-P[i].x)*0.28);
+const dPath=(i,j)=>{const y=YC-BH/2,h=hArc(i,j);
+  return 'M'+P[i].x+' '+y+' C'+P[i].x+' '+(y-h)+' '+P[j].x+' '+(y-h)+' '+P[j].x+' '+y;};
+const gr=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,NBSP);
+
+VM.run({
+  title:'L’attention', level:'Niveau 8',
+  base:{sel:7, rays:0, panel:0, focus:0, all:0, big:0, formula:0, handles:0},
+  hint:'✋ clique un token',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'Le mot «'+NBSP+'il'+NBSP+'» émet ses rayons.', state:{rays:1}, dur:4400},
+    {caption:'Chaque token pèse tous les autres.', tag:'règle', state:{panel:1, formula:1}, dur:5000},
+    {caption:'«'+NBSP+'Il'+NBSP+'» désigne «'+NBSP+'renard'+NBSP+'», placé avant.', tag:'exemple', state:{focus:1}, dur:4400},
+    {caption:'On choisit «'+NBSP+'gîte'+NBSP+'» : nouveaux poids.', state:{sel:2, focus:0}, tween:700, dur:4400},
+    {caption:'Tous les tokens émettent en parallèle.', state:{all:1}, tween:1300, dur:4800},
+    {caption:'Mille tokens : un million de poids.', tag:'limite', state:{big:1}, tween:1300, dur:5400},
+    {caption:'À toi : clique un token.', state:{big:0, all:0, handles:1}, tween:900, hold:true},
+  ],
+  pickSel(c,p){
+    if(c.state.handles<.5) return;
+    for(let i=0;i<9;i++){
+      if(Math.abs(p.x-P[i].x)<=HW[i]+4 && Math.abs(p.y-YC)<=BH/2+8){
+        if(Math.round(c.state.sel)!==i){ c.stop('sel'); c.state.sel=i; }
+        return;
+      }
+    }
+  },
+  setup(c){
+    // arcs (courbes de Bézier, du haut de la case émettrice au haut de chaque autre case)
+    const R=c.layer('rays'); this.arcs=[];
+    for(let i=0;i<9;i++)for(let j=0;j<9;j++){ if(i===j) continue;
+      const e=c.el(R,'path',{d:dPath(i,j),fill:'none',stroke:c.col.c2,'stroke-linecap':'round',opacity:0});
+      this.arcs.push({i:i,j:j,e:e,lb:null});
+    }
+    // étiquettes de poids (>= 9 %), dessinées après les arcs : elles passent au-dessus des traits
+    for(const a of this.arcs){ if(W[a.i][a.j]<9) continue;
+      const my=YC-BH/2-0.75*hArc(a.i,a.j)-(0.3+W[a.i][a.j]*0.35)/2-5;
+      a.lb=c.el(R,'text',{x:(P[a.i].x+P[a.j].x)/2,y:my,'font-size':16,'font-weight':700,'text-anchor':'middle',
+        fill:c.col.c3,stroke:c.col.bg,'stroke-width':6,'stroke-linejoin':'round','paint-order':'stroke',opacity:0});
+      a.lb.textContent=VM.fmt(W[a.i][a.j],0)+NBSP+'%';
+    }
+    // chaque étiquette reste au-dessus des traits épais, et jamais deux l'une sur l'autre
+    const bezPt=(i,j,u)=>{const s=1-u,x0=P[i].x,x1=P[j].x,h=hArc(i,j);
+      return {x:s*s*s*x0+3*s*s*u*x0+3*s*u*u*x1+u*u*u*x1, y:YC-BH/2-3*u*(1-u)*h};};
+    const prof=[];
+    for(let i=0;i<9;i++){ const arr=[];
+      for(const a of this.arcs){ if(a.i!==i||!a.lb) continue;
+        const hs=(0.3+W[a.i][a.j]*0.35)/2, pts=[];
+        for(let k=0;k<=80;k++) pts.push(bezPt(a.i,a.j,k/80));
+        arr.push({hs:hs,pts:pts});
+      }
+      prof.push(arr);
+    }
+    const clear=(i,l)=>{ let top=1e9;
+      for(const arc of prof[i]) for(const p of arc.pts)
+        if(Math.abs(p.x-l.x)<21) top=Math.min(top,p.y-arc.hs);
+      if(top<1e9) l.y=Math.min(l.y,top-8);
+    };
+    const lift=ls=>{ const vs=ls.slice().sort((a,b)=>a.y-b.y);
+      for(let k=1;k<vs.length;k++){ let ny=vs[k].y;
+        for(let m=0;m<k;m++)
+          if(Math.abs(vs[k].x-vs[m].x)<37 && ny-vs[m].y<16) ny=Math.min(ny,vs[m].y-16);
+        vs[k].y=ny;
+      }
+    };
+    for(let i=0;i<9;i++){
+      const ls=this.arcs.filter(a=>a.i===i&&a.lb)
+        .map(a=>({a:a, x0:+a.lb.getAttribute('x'), x:+a.lb.getAttribute('x'), y:+a.lb.getAttribute('y')}));
+      for(const l of ls) clear(i,l);
+      // étalement horizontal borné (le sommet d'arc y est plat, le décalage reste invisible)
+      for(let pass=0;pass<10;pass++){
+        let moved=false;
+        for(let u=0;u<ls.length;u++)for(let v=u+1;v<ls.length;v++){
+          const A=ls[u], B=ls[v], dx=B.x-A.x, dy=Math.abs(B.y-A.y);
+          if(dx<38 && dy<20){
+            const need=(38-dx)/2+.5;
+            const da=Math.min(need, 14+(A.x0-A.x)), db=Math.min(need, 14-(B.x0-B.x));
+            if(da>0){A.x-=da; moved=true;}
+            if(db>0){B.x+=db; moved=true;}
+          }
+        }
+        if(!moved) break;
+      }
+      lift(ls); // filet vertical
+      for(const l of ls) clear(i,l); // clearance finale avec les x définitifs
+      ls.forEach(l=>{ l.a.lb.setAttribute('x',l.x); l.a.lb.setAttribute('y',l.y); });
+    }
+    // tokens
+    this.TL=c.layer('tokens'); this.tokens=[];
+    for(let i=0;i<9;i++){
+      const g=c.el(this.TL,'g',{});
+      const rect=c.el(g,'rect',{x:P[i].x-HW[i],y:YC-BH/2,width:2*HW[i],height:BH,rx:12,
+        fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+      const txt=c.el(g,'text',{x:P[i].x,y:YC+7,'font-size':18,'font-weight':600,'text-anchor':'middle',fill:c.col.c4});
+      txt.textContent=TOK[i];
+      c.drag(g,p=>this.pickSel(c,p),p=>this.pickSel(c,p));
+      this.tokens.push({g:g,rect:rect,txt:txt});
+    }
+    // anneau exact autour de « renard » (étape exemple)
+    this.ring=c.el(c.layer('focus'),'rect',{x:P[1].x-HW[1]-8,y:YC-BH/2-8,width:2*HW[1]+16,height:BH+16,rx:14,
+      fill:'none',stroke:c.col.c3,'stroke-width':3.5,opacity:0});
+    // panneau droit : poids du token actif
+    this.PL=c.layer('panel');
+    c.el(this.PL,'rect',{x:680,y:56,width:280,height:438,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.ptitle=c.el(this.PL,'text',{x:820,y:98,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.rows=[];
+    for(let i=0;i<8;i++){
+      const y=138+i*38;
+      const lb=c.el(this.PL,'text',{x:694,y:y+6,'font-size':19,fill:c.col.c4});
+      const bar=c.el(this.PL,'rect',{x:788,y:y-9,width:0,height:18,rx:4,fill:c.col.c3});
+      const pc=c.el(this.PL,'text',{x:796,y:y+6,'font-size':16,'font-weight':700,fill:c.col.c3});
+      this.rows.push({lb:lb,bar:bar,pc:pc});
+    }
+    c.el(this.PL,'line',{x1:694,y1:430,x2:946,y2:430,stroke:c.col.line,'stroke-width':1.5});
+    this.ptot=c.el(this.PL,'text',{x:694,y:464,'font-size':20,'font-weight':700,fill:c.col.c3});
+    c.set(this.PL,{opacity:0});
+    // coût en n² (étape limite) : grilles carrées 10 × 10 puis 32 × 32
+    this.CL=c.layer('cost');
+    c.el(this.CL,'text',{x:340,y:96,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:c.col.c1}).textContent='coût = n × n';
+    c.el(this.CL,'text',{x:340,y:124,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent='n = nombre de tokens';
+    const grid=(n,cell,gap,x0,label)=>{
+      for(let r=0;r<n;r++)for(let k=0;k<n;k++)
+        c.el(this.CL,'rect',{x:x0+k*(cell+gap),y:145+r*(cell+gap),width:cell,height:cell,
+          rx:cell>10?2:1,fill:c.col.c4,opacity:.75});
+      c.el(this.CL,'text',{x:x0+(n*(cell+gap)-gap)/2,y:430,'font-size':18,'text-anchor':'middle',fill:c.col.muted}).textContent=label;
+    };
+    grid(10,18,5,65,'10 × 10 = 100 tokens');
+    grid(32,6,2,370,'32 × 32 ≈ 1 000 tokens');
+    c.el(this.CL,'text',{x:177,y:466,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}).textContent=gr(10000)+NBSP+'poids';
+    c.el(this.CL,'text',{x:497,y:466,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}).textContent=gr(1000000)+NBSP+'poids';
+    c.set(this.CL,{opacity:0});
+    // notes
+    this.NL=c.layer('notes');
+    this.phr=c.el(this.NL,'text',{x:340,y:388,'font-size':17,'text-anchor':'middle',fill:c.col.muted});
+    this.phr.textContent='Une phrase coupée en tokens';
+    this.legend=c.el(this.NL,'text',{x:340,y:466,'font-size':17,'text-anchor':'middle',fill:c.col.muted});
+    this.legend.textContent='épaisseur de l’arc = poids';
+  },
+  render(c,s,t){
+    const hide=c.smooth(.15,.85,s.big), sel=Math.round(c.clamp(s.sel,0,8));
+    const rowW=W[sel], order=[];
+    for(let j=0;j<9;j++) if(j!==sel) order.push(j);
+    order.sort((a,b)=>rowW[b]-rowW[a]);
+    // tokens
+    c.set(this.TL,{opacity:1-hide});
+    this.tokens.forEach((tk,i)=>{
+      const act=i===sel;
+      c.set(tk.rect,{stroke:act?c.col.c1:c.col.line,'stroke-width':act?3.5:2.5});
+      c.set(tk.txt,{fill:act?c.col.c1:c.col.c4});
+      tk.g.style.pointerEvents=s.handles>.5?'auto':'none';
+      tk.g.style.cursor=s.handles>.5?'pointer':'default';
+    });
+    // arcs : épaisseur = poids (1 px à 2 %, 22 px à 62 %), opacité proportionnelle
+    this.arcs.forEach(a=>{
+      const p=W[a.i][a.j], selAmt=s.rays*(a.i===sel?1:0)*(1-s.all);
+      const wd=(0.3+p*0.35)*(selAmt+0.32*s.all)*(1-hide);
+      const o=Math.min(1,selAmt*(0.2+p*0.012)+s.all*0.3)*(1-hide);
+      if(wd<.25||o<.02) c.set(a.e,{opacity:0});
+      else c.set(a.e,{opacity:o,'stroke-width':wd});
+      if(a.lb) c.set(a.lb,{opacity:(wd<.25||selAmt<=0)?0:selAmt*(1-hide)});
+    });
+    // anneau sur le token désigné
+    c.set(this.ring,{opacity:s.focus*(sel===7?1:0)*(1-s.all)*(1-hide)*(.75+.25*Math.sin(t*2.4))});
+    // panneau des poids
+    c.set(this.PL,{opacity:s.panel*(1-hide)});
+    this.ptitle.textContent='Poids de «'+NBSP+TOK[sel]+NBSP+'»';
+    let tot=0;
+    this.rows.forEach((rw,i)=>{
+      const j=order[i], p=rowW[j]; tot+=p;
+      const bw=Math.max(2,p*1.35);
+      rw.lb.textContent=TOK[j];
+      c.set(rw.bar,{width:bw});
+      rw.pc.textContent=VM.fmt(p,0)+NBSP+'%';
+      c.set(rw.pc,{x:788+bw+8});
+    });
+    this.ptot.textContent='Total : '+VM.fmt(tot,0)+NBSP+'%';
+    // coût en n²
+    c.set(this.CL,{opacity:hide});
+    c.set(this.phr,{opacity:1-hide});
+    c.set(this.legend,{opacity:s.rays*(1-hide)});
+    // formule
+    let fx;
+    if(hide>.5){
+      fx='coût = n<sup>2</sup>'+NBSP+': <span style="color:'+c.col.c3+'">100 → '+gr(10000)+NBSP+'; '+gr(1000)+' → '+gr(1000000)+'</span>'+NBSP+'poids';
+    }else{
+      const A=order[0],B=order[1],D=order[2],reste=100-rowW[A]-rowW[B]-rowW[D];
+      fx='poids de «'+NBSP+TOK[sel]+NBSP+'»'+NBSP+': <span style="color:'+c.col.c3+'">'
+        +rowW[A]+' + '+rowW[B]+' + '+rowW[D]+' + '+reste+'</span> = 100'+NBSP+'%';
+    }
+    if(fx!==this.lastFx){ document.getElementById('fx').innerHTML=fx; this.lastFx=fx; }
+  },
+});
+</script></body></html>

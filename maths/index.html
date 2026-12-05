@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mathématiques · Lumen</title>
+  <link rel="stylesheet" href="lib/vm.css">
+  <link rel="stylesheet" href="../lib/lumen.css">
+  <style>
+    body{display:block;height:auto;min-height:100%}
+    main{width:min(1100px,100%);margin:0 auto;padding:clamp(22px,4vw,36px) clamp(14px,3vw,22px) 60px}
+    h1{font-size:clamp(26px,4vw,40px);line-height:1.15;margin:0 0 18px}
+    h1 span{color:var(--accent)}
+    .levels{scroll-margin-top:6rem;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+    .levels strong{font-size:14px}
+    .levels ul{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0}
+    .levels a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:650;text-decoration:none}
+    .levels a:hover{border-color:var(--accent);color:var(--accent)}
+    .section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin:26px 0 12px;border-bottom:1px solid var(--line)}
+    h2{scroll-margin-top:6rem;margin:0;padding:8px 0;font-size:15px;letter-spacing:.07em;color:var(--ink)}
+    h2:target{color:var(--accent)}
+    .back-levels{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
+    .back-levels:hover,.card-deep:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:12px}
+    .card{min-width:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+    .card:hover,.card:focus-within{border-color:var(--accent)}
+    .card-main{display:block;color:var(--ink);text-decoration:none}
+    .card-main:hover h3{color:var(--accent)}
+    .card-art{display:block;position:relative;overflow:hidden;aspect-ratio:640/345;background:var(--bg);border-bottom:1px solid var(--line)}
+    .card-art img{display:block;width:100%;height:100%;object-fit:contain}
+    /* On recadre la figure seule quand le panneau latéral n’est pas utile à la vignette. */
+    .card-art--figure img{clip-path:inset(0 33% 0 0);transform:translateX(16.5%)}
+    .card h3{display:flex;align-items:baseline;gap:9px;margin:0;padding:12px 14px 0;font-size:15px;line-height:1.35;font-weight:650}
+    .card .n{flex:none;font:13px ui-monospace,Menlo,monospace;color:var(--accent)}
+    .card-deep{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:auto;padding:0 14px;color:var(--muted);font-size:13px;font-weight:600;text-decoration:none}
+    main :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .card a:focus-visible{outline-offset:-3px}
+    @media (max-width:520px){.levels strong{flex-basis:100%}.section-head{margin-top:20px}}
+  </style>
+</head>
+<body>
+  <header class="lumen-top">
+    <div class="lt-in"><nav class="lt-path" aria-label="Fil d’Ariane"><a href="../index.html">Lumen</a><i aria-hidden="true">·</i><b aria-current="page">Mathématiques</b></nav><span class="lt-acts"></span></div>
+  </header>
+<main>
+    <h1>Mathématiques</h1>
+    <nav id="niveaux" class="levels" aria-label="Accès par niveau" tabindex="-1">
+      <strong>Par niveau</strong>
+      <ul>
+        <li><a href="#niveau-6e">6e</a></li>
+        <li><a href="#niveau-5e">5e</a></li>
+        <li><a href="#niveau-4e">4e</a></li>
+        <li><a href="#niveau-3e">3e</a></li>
+        <li><a href="#niveau-2nde">2nde</a></li>
+        <li><a href="#niveau-1re-spe">1re spé</a></li>
+        <li><a href="#niveau-tle-spe">Tle spé</a></li>
+      </ul>
+    </nav>
+
+    <section aria-labelledby="niveau-6e">
+      <div class="section-head">
+        <h2 id="niveau-6e" tabindex="-1">6e</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/angles-triangle.html">
+            <span class="card-art card-art--figure"><img src="thumbs/angles-triangle.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Somme des angles du triangle</span></h3>
+          </a>
+          <a class="card-deep" href="deep/angles-triangle.html" aria-label="Pour aller plus loin : Somme des angles du triangle">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/aire-parallelogramme.html">
+            <span class="card-art card-art--figure"><img src="thumbs/aire-parallelogramme.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Aire du parallélogramme</span></h3>
+          </a>
+          <a class="card-deep" href="deep/aire-parallelogramme.html" aria-label="Pour aller plus loin : Aire du parallélogramme">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/perimetre-aire.html">
+            <span class="card-art card-art--figure"><img src="thumbs/perimetre-aire.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Même périmètre, aires différentes</span></h3>
+          </a>
+          <a class="card-deep" href="deep/perimetre-aire.html" aria-label="Pour aller plus loin : Même périmètre, aires différentes">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/fractions-egales.html">
+            <span class="card-art"><img src="thumbs/galerie-fractions-egales.svg" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">4</span><span>Fractions égales</span></h3>
+          </a>
+          <a class="card-deep" href="deep/fractions-egales.html" aria-label="Pour aller plus loin : Fractions égales">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/symetrie-axiale.html">
+            <span class="card-art card-art--figure"><img src="thumbs/symetrie-axiale.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">5</span><span>Symétrie axiale</span></h3>
+          </a>
+          <a class="card-deep" href="deep/symetrie-axiale.html" aria-label="Pour aller plus loin : Symétrie axiale">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="niveau-5e">
+      <div class="section-head">
+        <h2 id="niveau-5e" tabindex="-1">5e</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/angles-polygone.html">
+            <span class="card-art card-art--figure"><img src="thumbs/angles-polygone.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Somme des angles d&#x27;un polygone</span></h3>
+          </a>
+          <a class="card-deep" href="deep/angles-polygone.html" aria-label="Pour aller plus loin : Somme des angles d&#x27;un polygone">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/angles-paralleles.html">
+            <span class="card-art card-art--figure"><img src="thumbs/angles-paralleles.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Angles et droites parallèles</span></h3>
+          </a>
+          <a class="card-deep" href="deep/angles-paralleles.html" aria-label="Pour aller plus loin : Angles et droites parallèles">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/symetrie-centrale.html">
+            <span class="card-art card-art--figure"><img src="thumbs/symetrie-centrale.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Symétrie centrale</span></h3>
+          </a>
+          <a class="card-deep" href="deep/symetrie-centrale.html" aria-label="Pour aller plus loin : Symétrie centrale">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="niveau-4e">
+      <div class="section-head">
+        <h2 id="niveau-4e" tabindex="-1">4e</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/pythagore.html">
+            <span class="card-art"><img src="thumbs/galerie-pythagore.svg" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Théorème de Pythagore</span></h3>
+          </a>
+          <a class="card-deep" href="deep/pythagore.html" aria-label="Pour aller plus loin : Théorème de Pythagore">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/reciproque-pythagore.html">
+            <span class="card-art card-art--figure"><img src="thumbs/reciproque-pythagore.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Réciproque de Pythagore</span></h3>
+          </a>
+          <a class="card-deep" href="deep/reciproque-pythagore.html" aria-label="Pour aller plus loin : Réciproque de Pythagore">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/thales-cercle.html">
+            <span class="card-art card-art--figure"><img src="thumbs/thales-cercle.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Triangle inscrit dans un demi-cercle</span></h3>
+          </a>
+          <a class="card-deep" href="deep/thales-cercle.html" aria-label="Pour aller plus loin : Triangle inscrit dans un demi-cercle">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/equation-balance.html">
+            <span class="card-art"><img src="thumbs/galerie-equation-balance.svg" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">4</span><span>Résoudre une équation</span></h3>
+          </a>
+          <a class="card-deep" href="deep/equation-balance.html" aria-label="Pour aller plus loin : Résoudre une équation">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/puissances-10.html">
+            <span class="card-art"><img src="thumbs/galerie-puissances-10.svg" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">5</span><span>Puissances de 10</span></h3>
+          </a>
+          <a class="card-deep" href="deep/puissances-10.html" aria-label="Pour aller plus loin : Puissances de 10">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="niveau-3e">
+      <div class="section-head">
+        <h2 id="niveau-3e" tabindex="-1">3e</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/thales.html">
+            <span class="card-art card-art--figure"><img src="thumbs/thales.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Théorème de Thalès</span></h3>
+          </a>
+          <a class="card-deep" href="deep/thales.html" aria-label="Pour aller plus loin : Théorème de Thalès">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/trigonometrie.html">
+            <span class="card-art card-art--figure"><img src="thumbs/trigonometrie.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Trigonométrie</span></h3>
+          </a>
+          <a class="card-deep" href="deep/trigonometrie.html" aria-label="Pour aller plus loin : Trigonométrie">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/agrandissement.html">
+            <span class="card-art card-art--figure"><img src="thumbs/agrandissement.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Agrandissement : aires et volumes</span></h3>
+          </a>
+          <a class="card-deep" href="deep/agrandissement.html" aria-label="Pour aller plus loin : Agrandissement : aires et volumes">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/arbre-probabilites.html">
+            <span class="card-art card-art--figure"><img src="thumbs/arbre-probabilites.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">4</span><span>Arbre de probabilités</span></h3>
+          </a>
+          <a class="card-deep" href="deep/arbre-probabilites.html" aria-label="Pour aller plus loin : Arbre de probabilités">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/angle-inscrit.html">
+            <span class="card-art card-art--figure"><img src="thumbs/angle-inscrit.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">5</span><span>Angle inscrit et angle au centre</span></h3>
+          </a>
+          <a class="card-deep" href="deep/angle-inscrit.html" aria-label="Pour aller plus loin : Angle inscrit et angle au centre">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="niveau-2nde">
+      <div class="section-head">
+        <h2 id="niveau-2nde" tabindex="-1">2nde</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/chasles.html">
+            <span class="card-art card-art--figure"><img src="thumbs/chasles.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Relation de Chasles</span></h3>
+          </a>
+          <a class="card-deep" href="deep/chasles.html" aria-label="Pour aller plus loin : Relation de Chasles">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/carre-inverse.html">
+            <span class="card-art card-art--figure"><img src="thumbs/carre-inverse.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Fonctions carré et inverse</span></h3>
+          </a>
+          <a class="card-deep" href="deep/carre-inverse.html" aria-label="Pour aller plus loin : Fonctions carré et inverse">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/fluctuation.html">
+            <span class="card-art card-art--figure"><img src="thumbs/fluctuation.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Échantillonnage et fluctuation</span></h3>
+          </a>
+          <a class="card-deep" href="deep/fluctuation.html" aria-label="Pour aller plus loin : Échantillonnage et fluctuation">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="niveau-1re-spe">
+      <div class="section-head">
+        <h2 id="niveau-1re-spe" tabindex="-1">1re spé</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/forme-canonique.html">
+            <span class="card-art card-art--figure"><img src="thumbs/forme-canonique.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Forme canonique</span></h3>
+          </a>
+          <a class="card-deep" href="deep/forme-canonique.html" aria-label="Pour aller plus loin : Forme canonique">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/signe-trinome.html">
+            <span class="card-art card-art--figure"><img src="thumbs/signe-trinome.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Signe du trinôme</span></h3>
+          </a>
+          <a class="card-deep" href="deep/signe-trinome.html" aria-label="Pour aller plus loin : Signe du trinôme">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/somme-gauss.html">
+            <span class="card-art card-art--figure"><img src="thumbs/somme-gauss.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Somme des entiers (Gauss)</span></h3>
+          </a>
+          <a class="card-deep" href="deep/somme-gauss.html" aria-label="Pour aller plus loin : Somme des entiers (Gauss)">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/somme-geometrique.html">
+            <span class="card-art card-art--figure"><img src="thumbs/somme-geometrique.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">4</span><span>Somme géométrique</span></h3>
+          </a>
+          <a class="card-deep" href="deep/somme-geometrique.html" aria-label="Pour aller plus loin : Somme géométrique">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/derivee-tangente.html">
+            <span class="card-art card-art--figure"><img src="thumbs/derivee-tangente.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">5</span><span>Nombre dérivé</span></h3>
+          </a>
+          <a class="card-deep" href="deep/derivee-tangente.html" aria-label="Pour aller plus loin : Nombre dérivé">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/produit-scalaire.html">
+            <span class="card-art card-art--figure"><img src="thumbs/produit-scalaire.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">6</span><span>Produit scalaire</span></h3>
+          </a>
+          <a class="card-deep" href="deep/produit-scalaire.html" aria-label="Pour aller plus loin : Produit scalaire">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/proba-conditionnelles.html">
+            <span class="card-art"><img src="thumbs/galerie-proba-conditionnelles.svg" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">7</span><span>Probabilités conditionnelles</span></h3>
+          </a>
+          <a class="card-deep" href="deep/proba-conditionnelles.html" aria-label="Pour aller plus loin : Probabilités conditionnelles">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="niveau-tle-spe">
+      <div class="section-head">
+        <h2 id="niveau-tle-spe" tabindex="-1">Tle spé</h2>
+        <a class="back-levels" href="#niveaux">Tous les niveaux <span aria-hidden="true">↑</span></a>
+      </div>
+      <div class="grid">
+        <article class="card">
+          <a class="card-main" href="pages/recurrence.html">
+            <span class="card-art"><img src="thumbs/galerie-recurrence.svg" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">1</span><span>Raisonnement par récurrence</span></h3>
+          </a>
+          <a class="card-deep" href="deep/recurrence.html" aria-label="Pour aller plus loin : Raisonnement par récurrence">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/tvi.html">
+            <span class="card-art card-art--figure"><img src="thumbs/tvi.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">2</span><span>Théorème des valeurs intermédiaires</span></h3>
+          </a>
+          <a class="card-deep" href="deep/tvi.html" aria-label="Pour aller plus loin : Théorème des valeurs intermédiaires">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/convexite-exp.html">
+            <span class="card-art card-art--figure"><img src="thumbs/convexite-exp.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">3</span><span>Convexité de l&#x27;exponentielle</span></h3>
+          </a>
+          <a class="card-deep" href="deep/convexite-exp.html" aria-label="Pour aller plus loin : Convexité de l&#x27;exponentielle">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/riemann.html">
+            <span class="card-art card-art--figure"><img src="thumbs/riemann.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">4</span><span>Aire sous la courbe</span></h3>
+          </a>
+          <a class="card-deep" href="deep/riemann.html" aria-label="Pour aller plus loin : Aire sous la courbe">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/primitive-aire.html">
+            <span class="card-art card-art--figure"><img src="thumbs/primitive-aire.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">5</span><span>Primitive et aire</span></h3>
+          </a>
+          <a class="card-deep" href="deep/primitive-aire.html" aria-label="Pour aller plus loin : Primitive et aire">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/binomiale-galton.html">
+            <span class="card-art card-art--figure"><img src="thumbs/binomiale-galton.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">6</span><span>Loi binomiale</span></h3>
+          </a>
+          <a class="card-deep" href="deep/binomiale-galton.html" aria-label="Pour aller plus loin : Loi binomiale">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/grands-nombres.html">
+            <span class="card-art card-art--figure"><img src="thumbs/grands-nombres.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">7</span><span>Loi des grands nombres</span></h3>
+          </a>
+          <a class="card-deep" href="deep/grands-nombres.html" aria-label="Pour aller plus loin : Loi des grands nombres">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="card">
+          <a class="card-main" href="pages/equa-diff.html">
+            <span class="card-art card-art--figure"><img src="thumbs/equa-diff.png" alt="" width="640" height="345" loading="lazy"></span>
+            <h3><span class="n" aria-hidden="true">8</span><span>Équation y&#x27; = ky</span></h3>
+          </a>
+          <a class="card-deep" href="deep/equa-diff.html" aria-label="Pour aller plus loin : Équation y&#x27; = ky">Pour aller plus loin <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

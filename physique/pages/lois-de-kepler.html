@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Lois de Kepler</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Lois de Kepler (Tle spé).
+   Étapes 1-2 : planète autour du Soleil (schéma, pas à l'échelle) — orbite elliptique
+   (Soleil au foyer S, pas au centre O), loi des aires : deux secteurs de sommet S et d'arc
+   des morceaux DE l'ellipse, même aire (résolution de l'équation de Kepler M = E − e·sin E,
+   aire balayée = (a·b/2)·ΔM avec ΔM = 2π·Δt/T), vitesse |v| = h/r max en P, min en A.
+   Étapes 3-5 : satellites de la Terre, G·M_T = 3,986×10¹⁴ m³/s² (panneau uniquement) ;
+   loi des périodes T = 2π√(a³/G·M_T), donc T²/a³ = 4π²/(G·M_T) = 9,90×10⁻⁵ s²/km³.
+   Dernière étape interactive : on fait glisser a sur le graphe T(a). */
+const GM=3.986e14;                                          // G·M_T en m³/s²
+const Tof=a=>2*Math.PI*Math.sqrt(Math.pow(a*1000,3)/GM);    // période en s, a en km
+const Kof=a=>{const T=Tof(a); return T*T/(a*a*a);};          // T²/a³ en s²/km³
+/* figure Soleil (schéma, pas à l'échelle) */
+const CX=340, CY=280, AE=240, BE=190;                       // centre O et demi-axes de l'ellipse (px)
+const EC=Math.sqrt(1-BE*BE/(AE*AE)), FO=AE*EC;              // excentricité e, distance centre-foyer
+const SUN={x:CX-FO,y:CY};                                   // foyer S, à gauche du centre
+const PX=CX-AE, AX=CX+AE;                                   // périhélie P (gauche), aphélie A (droite)
+const ptE=E=>({x:CX-AE*Math.cos(E), y:CY-BE*Math.sin(E)});  // point DE l'ellipse, anomalie excentrique E (E=0 → P)
+const Mof=E=>E-EC*Math.sin(E);                              // anomalie moyenne M = E − e·sin E (Kepler)
+/* secteurs balayés : Δt = 30 j sur T = 365 j → ΔM = 2π·30/365 ; aire(E1→E2) = (a·b/2)·(M(E2)−M(E1)) */
+const DM=2*Math.PI*30/365;
+const kepler=m=>{let E=m; for(let i=0;i<50;i++) E-=(Mof(E)-m)/(1-EC*Math.cos(E)); return E;};
+const Ep=kepler(DM/2);                                      // secteur au périhélie : E ∈ [−Ep, +Ep]
+let Ea=DM/2; for(let i=0;i<50;i++) Ea-=(Ea+EC*Math.sin(Ea)-DM/2)/(1+EC*Math.cos(Ea)); // secteur à l'aphélie : M(π+Ea)−M(π−Ea) = DM
+/* figure Terre (schéma, pas à l'échelle) */
+const EX=310, EY=275;
+const AR=[7000,10000,42164], TSEC=AR.map(Tof);               // a en km, T en s (géostationnaire : 42 164 km)
+const rmap=a=>70+(a-7000)/35164*145;                        // rayon d'orbite en px
+const RORB=AR.map(rmap);
+/* graphe T(a) */
+const AMIN=7000, AMAX=42000, GX0=724, GX1=946, GY0=470, GYTOP=266, THMAX=25;
+const gx=a=>GX0+(a-AMIN)/(AMAX-AMIN)*(GX1-GX0);
+const gy=T=>GY0-(T/THMAX)*(GY0-GYTOP);                      // T en h
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sci=(x,n)=>{ if(!isFinite(x)||x<=0) return '0'; n=n||1; let e=Math.floor(Math.log10(x)), m=x/Math.pow(10,e);
+  if(m>=9.95){e++;m/=10;} return VM.fmt(m,n)+'×10'+String(e).replace(/[-0-9]/g,ch=>SUP[ch]); };
+const fmtN=(x,n)=>{ n=n||0; let s=VM.fmt(x,n); const neg=s.charAt(0)==='−'; if(neg)s=s.slice(1);
+  const p=s.split(','); return (neg?'−':'')+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0')+(p[1]?','+p[1]:''); };
+const KSTR=sci(Kof(AR[0]),2)+'\u00A0s²/km³';                // 9,90×10⁻⁵ s²/km³
+
+VM.run({
+  title:'Lois de Kepler', level:'Tle spé',
+  base:{orbit:0, areas:0, earth:0, table:0, ratio:0, l1:0, l2:0, l3:0, a:20000, formula:0, handles:0},
+  hint:'✋ glisse le point sur le graphe T(a)',
+  formula: VM.frac('<span style="color:var(--c3)">T<sup>2</sup></span>','<span style="color:var(--c4)">a<sup>3</sup></span>')
+    +'<span class="eq"> = </span>'
+    +VM.frac('<span style="color:var(--acc)">4π<sup>2</sup></span>','<span style="color:var(--acc)">G·M<sub>T</sub></span>')
+    +'<span class="eq"> = </span><span id="fK" style="color:var(--c3);font-weight:700">…</span>',
+  steps:[
+    {caption:'Orbite elliptique, Soleil au foyer.', state:{orbit:1, l1:1}, dur:4800},
+    {caption:'En 30 j, même aire balayée.', state:{areas:1, l2:1}, tween:1900, dur:5600},
+    {caption:'Loi des périodes : T = f(a).', state:{earth:1, table:1, l3:1}, tween:2300, dur:6200},
+    {caption:'T²/a³ : même valeur pour les trois.', state:{ratio:1, formula:1}, dur:6200},
+    {caption:'À toi : fais glisser a.', state:{handles:1}, tween:1300, hold:true},
+  ],
+  setup(c){
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});
+      if(w)e.setAttribute('font-weight',700); e.textContent=str; return e;};
+    // ================= figure de gauche : Soleil + planète =================
+    const F=c.layer('fig');
+    const gSun=this.gSun=c.el(F,'g',{});
+    // deux secteurs balayés : sommet S, arc = morceau de l'ellipse, même aire (même ΔM)
+    const sect=(E0,E1)=>{let d='M'+SUN.x.toFixed(1)+' '+SUN.y.toFixed(1);
+      for(let i=1;i<=56;i++){const p=ptE(E0+(E1-E0)*i/56); d+='L'+p.x.toFixed(1)+' '+p.y.toFixed(1);} return d+'Z';};
+    const sectG=this.sectG=c.el(gSun,'g',{opacity:0});
+    c.el(sectG,'path',{d:sect(-Ep,Ep),fill:c.col.c1,'fill-opacity':.32,stroke:c.col.c1,'stroke-width':2});
+    c.el(sectG,'path',{d:sect(Math.PI-Ea,Math.PI+Ea),fill:c.col.c1,'fill-opacity':.32,stroke:c.col.c1,'stroke-width':2});
+    txt(sectG,150,292,'A₁',c.col.c1,18,'middle',700);
+    txt(sectG,503,288,'A₂',c.col.c1,18,'middle',700);
+    txt(sectG,340,72,'deux secteurs balayés en Δt = 30 j',c.col.muted,17);
+    // orbite elliptique
+    this.ellPath=c.el(gSun,'path',{d:`M ${PX} ${CY} a ${AE} ${BE} 0 1 0 ${2*AE} 0 a ${AE} ${BE} 0 1 0 ${-2*AE} 0 Z`,
+      fill:'none',stroke:c.col.c4,'stroke-width':4,'stroke-linecap':'round'});
+    this.ellLen=this.ellPath.getTotalLength();
+    // Soleil au foyer S + centre O (le foyer n'est pas le centre)
+    const sunG=this.sunG=c.el(gSun,'g',{opacity:0});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4;
+      c.el(sunG,'line',{x1:SUN.x+26*Math.cos(a),y1:SUN.y+26*Math.sin(a),x2:SUN.x+35*Math.cos(a),y2:SUN.y+35*Math.sin(a),
+        stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'});}
+    c.el(sunG,'circle',{cx:SUN.x,cy:SUN.y,r:22,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    txt(sunG,SUN.x,SUN.y+7,'S',c.col.bg,20,'middle',700);
+    const oG=this.oG=c.el(gSun,'g',{opacity:0});
+    c.el(oG,'line',{x1:CX-9,y1:CY,x2:CX+9,y2:CY,stroke:c.col.muted,'stroke-width':2});
+    c.el(oG,'line',{x1:CX,y1:CY-9,x2:CX,y2:CY+9,stroke:c.col.muted,'stroke-width':2});
+    txt(oG,CX+14,CY+6,'O',c.col.muted,16);
+    // étiquettes P et A, à l'extérieur de l'ellipse, sans se recouvrir
+    const paG=this.paG=c.el(gSun,'g',{opacity:0});
+    txt(paG,88,262,'P',c.col.c4,20,'end',700);
+    txt(paG,588,262,'A',c.col.c4,20,'start',700);
+    // planète + vitesses (|v| = h/r : grande flèche en P, petite en A)
+    this.planet=c.el(gSun,'circle',{r:10,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.varr=c.arrow(gSun,c.col.c2,6);
+    this.arrP=c.arrow(gSun,c.col.c2,6);
+    this.arrA=c.arrow(gSun,c.col.c2,6);
+    const vG=this.vG=c.el(gSun,'g',{opacity:0});
+    txt(vG,100,194,'v max',c.col.c2,17,'middle',700);
+    txt(vG,594,293,'v min',c.col.c2,17,'start',700);
+    this.noteS=txt(gSun,60,512,'P : périhélie, A : aphélie · schéma, pas à l’échelle',c.col.muted,16,'start');
+    // ================= figure de gauche : Terre + satellites =================
+    const gE=this.gEarth=c.el(F,'g',{opacity:0});
+    txt(gE,EX,52,'satellites de la Terre',c.col.muted,17);
+    c.el(gE,'circle',{cx:EX,cy:EY,r:42,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    txt(gE,EX,EY+7,'Terre',c.col.bg,19,'middle',700);
+    const rnd=VM.rng(11); this.ph=AR.map(()=>rnd()*2*Math.PI); this.phA=rnd()*2*Math.PI;
+    this.figT=[6,9,24];
+    this.orb=[]; this.olab=[]; this.sat=[];
+    const labPos=[{th:3.49,r:RORB[0]+10,a:'end'},{th:2.79,r:RORB[1]+10,a:'end'},{th:0,r:RORB[2]+10,a:'start'}];
+    AR.forEach((a,i)=>{
+      const L=labPos[i];
+      this.orb.push(c.el(gE,'circle',{cx:EX,cy:EY,r:RORB[i],fill:'none',stroke:c.col.c4,'stroke-width':3}));
+      this.olab.push(txt(gE,EX+L.r*Math.cos(L.th),EY+L.r*Math.sin(L.th),'a = '+fmtN(a,0)+'\u00A0km',c.col.c4,16,L.a,700));
+      this.sat.push(c.el(gE,'circle',{r:7,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2}));
+    });
+    // orbite réglable (étape interactive) : rayon a et satellite
+    this.aLine=c.el(gE,'line',{x1:EX,y1:EY,x2:EX,y2:EY,stroke:c.col.c4,'stroke-width':2.5,opacity:0});
+    this.aOrb=c.el(gE,'circle',{cx:EX,cy:EY,r:100,fill:'none',stroke:c.col.c4,'stroke-width':4.5,opacity:0});
+    this.aSat=c.el(gE,'circle',{r:9,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.aLab=txt(gE,0,0,'a',c.col.c4,18,'start',700); c.set(this.aLab,{opacity:0});
+    txt(gE,60,512,'orbites circulaires · schéma, pas à l’échelle',c.col.muted,16,'start');
+    // ================= panneau de droite (x 680–960) =================
+    const P=c.layer('pan');
+    c.el(P,'rect',{x:680,y:60,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,92,'Les trois lois de Kepler',c.col.muted,16);
+    this.lawR=[['c4','orbite : ellipse, foyer'],['c1','aires égales en Δt égaux'],['c3','T²/a³ = constante']].map((r,i)=>{
+      const g=c.el(P,'g',{opacity:.3});
+      c.el(g,'circle',{cx:708,cy:119+i*30,r:5.5,fill:c.col[r[0]]});
+      const t=c.el(g,'text',{x:722,y:124+i*30,fill:c.col[r[0]],'font-size':17}); t.textContent=r[1];
+      return g;});
+    c.el(P,'line',{x1:700,y1:202,x2:946,y2:202,stroke:c.col.line,'stroke-width':1.5});
+    // encadré des deux premières lois
+    this.box=c.el(P,'rect',{x:700,y:210,width:246,height:296,rx:14,fill:c.col.bg,stroke:c.col.line,'stroke-width':2,opacity:0});
+    this.law1T=c.el(P,'g',{opacity:0});
+    txt(this.law1T,820,318,'Loi des orbites :',c.col.c4,20,'middle',700);
+    txt(this.law1T,820,352,'Soleil au foyer,',c.col.c4,20,'middle',700);
+    txt(this.law1T,820,386,'pas au centre.',c.col.c4,20,'middle',700);
+    this.law2T=c.el(P,'g',{opacity:0});
+    txt(this.law2T,820,334,'Loi des aires :',c.col.c1,19,'middle',700);
+    txt(this.law2T,820,368,'même aire en Δt égaux.',c.col.c1,19,'middle',700);
+    // tableau a / T des trois satellites (marge 14 px dans le panneau)
+    this.tblG=c.el(P,'g',{opacity:0});
+    txt(this.tblG,820,226,'Satellites de la Terre',c.col.ink,17,'middle',700);
+    txt(this.tblG,782,248,'a',c.col.muted,16,'end');
+    txt(this.tblG,868,248,'T',c.col.muted,16,'end');
+    AR.forEach((a,i)=>{const y=278+i*28;
+      txt(this.tblG,782,y,fmtN(a,0)+'\u00A0km',c.col.c4,17,'end',700);
+      txt(this.tblG,868,y,VM.fmt(TSEC[i]/3600,2)+'\u00A0h',c.col.c3,17,'end',700);});
+    // troisième colonne T²/a³ (étape 4) + constante G·M_T (panneau uniquement)
+    this.kcol=c.el(P,'g',{opacity:0});
+    txt(this.kcol,940,248,'T²/a³',c.col.muted,16,'end');
+    AR.forEach((a,i)=>{txt(this.kcol,940,278+i*28,VM.fmt(Kof(a)*1e5,2),c.col.c3,17,'end',700);});
+    txt(this.kcol,820,360,'T²/a³ en 10⁻⁵ s²/km³',c.col.muted,16);
+    const gm=this.gmLine=c.el(P,'text',{x:820,y:388,'text-anchor':'middle',fill:c.col.acc,'font-size':16,opacity:0});
+    const w1=c.el(gm,'tspan',{}); w1.textContent='G·M';
+    const w2=c.el(gm,'tspan',{dy:4,'font-size':11}); w2.textContent='T';
+    const w3=c.el(gm,'tspan',{dy:-4}); w3.textContent=' = 3,986×10¹⁴\u00A0m³/s²';
+    this.ratioG=c.el(P,'g',{opacity:0});
+    c.el(this.ratioG,'rect',{x:700,y:402,width:246,height:48,rx:10,fill:c.col.c3,opacity:.16});
+    c.el(this.ratioG,'rect',{x:700,y:402,width:246,height:48,rx:10,fill:'none',stroke:c.col.c3,'stroke-width':1.5,opacity:.55});
+    txt(this.ratioG,820,432,'T²/a³ = '+KSTR,c.col.c3,17,'middle',700);
+    // graphe T(a) + poignée
+    const GG=this.gGraph=c.el(P,'g',{opacity:0});
+    this.rA=txt(GG,700,224,'',c.col.c4,17,'start',700);
+    this.rT=txt(GG,700,246,'',c.col.c3,17,'start',700);
+    c.el(GG,'line',{x1:GX0,y1:GYTOP,x2:GX0,y2:GY0,stroke:c.col.line,'stroke-width':2.5});
+    c.el(GG,'line',{x1:GX0,y1:GY0,x2:GX1,y2:GY0,stroke:c.col.line,'stroke-width':2.5});
+    txt(GG,GX0-6,GYTOP+4,'25',c.col.muted,16,'end');
+    txt(GG,GX0-6,GY0+12,'0',c.col.muted,16,'end');
+    txt(GG,GX0,GYTOP-4,'T (h)',c.col.muted,16,'start');
+    txt(GG,GX0+4,GY0+17,'7 000',c.col.muted,16,'start');
+    txt(GG,GX1-4,GY0+17,'42 000',c.col.muted,16,'end');
+    txt(GG,GX1,GY0+37,'a (km)',c.col.muted,16,'end');
+    let d=''; for(let i=0;i<=80;i++){const a=AMIN+(AMAX-AMIN)*i/80; d+=(i?'L':'M')+gx(a).toFixed(1)+' '+gy(Tof(a)/3600).toFixed(1);}
+    this.gCurve=c.el(GG,'path',{d,fill:'none',stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.gDot=c.el(GG,'circle',{r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    const setA=p=>{ c.stop('a'); c.state.a=c.clamp(AMIN+(p.x-GX0)/(GX1-GX0)*(AMAX-AMIN),AMIN,AMAX); };
+    c.drag(this.gDot,setA); c.drag(this.gCurve,setA);
+    this.fK=c.formula.querySelector('#fK');
+  },
+  render(c,s,t){
+    const noTbl=1-s.table, tbl=s.table*(1-s.handles);
+    // ---- Soleil + planète ----
+    c.set(this.gSun,{opacity:1-s.earth});
+    c.set(this.ellPath,{'stroke-dasharray':(s.orbit*this.ellLen).toFixed(1)+' '+this.ellLen.toFixed(1)});
+    c.set(this.sunG,{opacity:s.orbit}); c.set(this.oG,{opacity:s.orbit}); c.set(this.paG,{opacity:s.orbit});
+    c.set(this.noteS,{opacity:s.orbit});
+    c.set(this.sectG,{opacity:s.areas});
+    const M=2*Math.PI*t/14, E=kepler(M);                     // anomalie moyenne uniforme, E = Kepler(M)
+    const px=CX-AE*Math.cos(E), py=CY-BE*Math.sin(E);
+    c.set(this.planet,{cx:px.toFixed(1),cy:py.toFixed(1),opacity:s.orbit});
+    let tx=AE*Math.sin(E), ty=-BE*Math.cos(E); const tl=Math.hypot(tx,ty)||1; tx/=tl; ty/=tl;
+    const len=c.clamp(70*tl*(1-EC)/(BE*(1-EC*Math.cos(E))),10,72); // |v| = n·tl/(1−e·cos E), max en P
+    this.varr.set({x:px,y:py},{x:px+tx*len,y:py+ty*len},s.areas);
+    this.arrP.set({x:PX,y:CY},{x:PX,y:CY-68},s.areas);
+    this.arrA.set({x:AX,y:CY},{x:AX,y:CY+17},s.areas);
+    c.set(this.vG,{opacity:s.areas});
+    // ---- Terre + satellites ----
+    c.set(this.gEarth,{opacity:s.earth});
+    const dim=1-.65*s.handles;
+    for(let i=0;i<3;i++){
+      c.set(this.orb[i],{opacity:dim}); c.set(this.olab[i],{opacity:dim});
+      const ang=2*Math.PI*t/this.figT[i]+this.ph[i];
+      c.set(this.sat[i],{cx:(EX+RORB[i]*Math.cos(ang)).toFixed(1),cy:(EY+RORB[i]*Math.sin(ang)).toFixed(1),opacity:dim});
+    }
+    const a=c.clamp(s.a,AMIN,AMAX), ra=rmap(a), Ta=Tof(a);
+    const ux=EX+0.7071*ra, uy=EY-0.7071*ra;
+    c.set(this.aLine,{x2:ux.toFixed(1),y2:uy.toFixed(1),opacity:s.handles});
+    c.set(this.aOrb,{r:ra.toFixed(1),opacity:s.handles});
+    const figTa=5+15*(Ta-Tof(AMIN))/(Tof(AMAX)-Tof(AMIN));
+    const angA=2*Math.PI*t/figTa+this.phA;
+    c.set(this.aSat,{cx:(EX+ra*Math.cos(angA)).toFixed(1),cy:(EY+ra*Math.sin(angA)).toFixed(1),opacity:s.handles});
+    c.set(this.aLab,{x:(ux+13).toFixed(1),y:(uy-4).toFixed(1),opacity:s.handles});
+    // ---- panneau ----
+    c.set(this.box,{opacity:s.l1*noTbl});
+    c.set(this.law1T,{opacity:s.l1*(1-s.l2)*noTbl});
+    c.set(this.law2T,{opacity:s.l2*noTbl});
+    const lv=[s.l1,s.l2,s.l3];
+    this.lawR.forEach((e,i)=>c.set(e,{opacity:.3+.7*lv[i]}));
+    c.set(this.tblG,{opacity:tbl});
+    c.set(this.kcol,{opacity:tbl*s.ratio});
+    c.set(this.gmLine,{opacity:tbl});
+    c.set(this.ratioG,{opacity:tbl*s.ratio});
+    c.set(this.gGraph,{opacity:s.handles});
+    this.rA.textContent='a = '+fmtN(a,0)+'\u00A0km';
+    this.rT.textContent='T = '+VM.fmt(Ta/3600,2)+'\u00A0h';
+    c.set(this.gDot,{cx:gx(a).toFixed(1),cy:gy(Ta/3600).toFixed(1)});
+    this.gDot.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.gCurve.style.pointerEvents=s.handles>.5?'stroke':'none';
+    if(this.fK) this.fK.textContent=sci(Kof(a),2)+'\u00A0s²/km³';
+  },
+});
+</script></body></html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Arbre de parenté</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Arbre de parenté (Tle spé). Paramètre maître p (0→1) : hauteur de la ligne de balayage,
+   de la racine (p = 0, y = 470) aux extrémités (p = 1, y = 90). Tout est fonction pure de p :
+   chaque barre de caractère dérivé apparaît quand le balayage l'atteint (du plus ancien au présent). */
+const ROOT={x:330,y:470}, TIPS=[{x:90,n:'orang-outan'},{x:230,n:'gorille'},{x:430,n:'chimpanzé'},{x:570,n:'humain'}];
+const NODES=[{x:330,y:380},{x:330,y:290},{x:500,y:200}];
+const Y0=470, Y1=90;                                   // balayage : y = Y0 - p*(Y0-Y1)
+const BARS=[                                           // barres de caractères dérivés partagés
+  {y:335, x1:306,x2:356, yy1:335,yy2:335, col:'c1', lab:'caractère 1', lx:368, ly:341, la:'start'},
+  {y:245, x1:404,x2:426, yy1:224,yy2:266, col:'c2', lab:'caractère 2', lx:448, ly:278, la:'start'},
+  {y:140, x1:518,x2:558, yy1:127,yy2:153, col:'c3', lab:'caractère 3', lx:632, ly:176, la:'end'},
+];
+const ADN=[['humain','0'],['chimpanzé','1,2'],['gorille','1,6'],['orang-outan','3,0']];
+
+VM.run({
+  title:'Arbre de parenté', level:'Tle spé',
+  base:{p:.05, anc:0, formula:0, handles:0},
+  hint:'✋ glisse la ligne de balayage',
+  formula:'<span>Les caractères partagés dessinent l’arbre.</span>',
+  steps:[
+    {caption:'Quatre espèces actuelles.', state:{p:.05}, dur:4200},
+    {caption:'Un premier caractère partagé.', state:{p:.4}, tween:2600, dur:4200},
+    {caption:'Un deuxième caractère.', state:{p:.65}, tween:2600, dur:4200},
+    {caption:'Un troisième, propre à l’humain.', state:{p:.9}, tween:2600, dur:4200},
+    {caption:'Chaque nœud : un ancêtre commun.', state:{p:.55, anc:1, formula:1}, tween:2600, dur:5200},
+    {caption:'À toi de jouer.', state:{p:.55, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    // ---------- figure ----------
+    const F=c.layer('fig');
+    c.el(F,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const br=c.layer('branches');
+    const seg=(a,b)=>c.el(br,'line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:c.col.line,'stroke-width':4.5,'stroke-linecap':'round'});
+    seg(ROOT,NODES[0]); seg(NODES[0],{x:90,y:90}); seg(NODES[0],NODES[1]);
+    seg(NODES[1],{x:230,y:90}); seg(NODES[1],NODES[2]); seg(NODES[2],{x:430,y:90}); seg(NODES[2],{x:570,y:90});
+    // extrémités actuelles
+    const tp=c.layer('tips');
+    TIPS.forEach(t=>{
+      c.el(tp,'circle',{cx:t.x,cy:90,r:6.5,fill:c.col.ink});
+      const e=c.el(tp,'text',{x:t.x,y:66,'text-anchor':'middle',fill:c.col.ink,'font-size':18,'font-weight':700}); e.textContent=t.n;
+    });
+    // nœuds = ancêtres communs hypothétiques
+    const nd=c.layer('nodes');
+    c.el(nd,'circle',{cx:ROOT.x,cy:ROOT.y,r:6,fill:c.col.ink});
+    NODES.forEach(n=>c.el(nd,'circle',{cx:n.x,cy:n.y,r:6,fill:c.col.ink}));
+    // mise en évidence des ancêtres (étape 5)
+    const AN=c.layer('anc');
+    NODES.forEach(n=>c.el(AN,'circle',{cx:n.x,cy:n.y,r:13,fill:'none',stroke:c.col.acc,'stroke-width':3}));
+    c.el(AN,'line',{x1:398,y1:414,x2:341,y2:387,stroke:c.col.acc,'stroke-width':2});
+    const al=c.el(AN,'text',{x:452,y:424,'text-anchor':'middle',fill:c.col.acc,'font-size':17,'font-weight':700}); al.textContent='ancêtre commun';
+    this.ANg=AN;
+    // ---------- ligne de balayage ----------
+    const SC=c.layer('scan');
+    c.el(SC,'line',{x1:56,y1:Y1,x2:56,y2:Y0,stroke:c.col.line,'stroke-width':3,'stroke-dasharray':'3 7',opacity:.8});
+    this.sweep=c.el(SC,'line',{x1:56,y1:Y0,x2:628,y2:Y0,stroke:c.col.c4,'stroke-width':3.5,'stroke-dasharray':'12 8','stroke-linecap':'round',opacity:.9});
+    this.hnd=c.el(SC,'circle',{cx:56,cy:Y0,r:11,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(SC,'rect',{x:42,y:Y1-14,width:28,height:Y0-Y1+28,fill:'#000','fill-opacity':0});
+    // ---------- barres de caractères dérivés ----------
+    const BL=c.layer('bars');
+    this.bars=BARS.map(b=>{
+      const bar=c.el(BL,'line',{x1:b.x1,y1:b.yy1,x2:b.x2,y2:b.yy2,stroke:c.col[b.col],'stroke-width':9,'stroke-linecap':'round',opacity:0});
+      const lab=c.el(BL,'text',{x:b.lx,y:b.ly,'text-anchor':b.la,fill:c.col[b.col],'font-size':17,'font-weight':700,opacity:0});
+      lab.textContent=b.lab;
+      return {bar:bar, lab:lab, pb:(Y0-b.y)/(Y0-Y1)};
+    });
+    // ---------- étiquettes fixes ----------
+    c.el(F,'text',{x:348,y:468,fill:c.col.muted,'font-size':16}).textContent='racine de l’arbre';
+    c.el(F,'text',{x:60,y:476,fill:c.col.muted,'font-size':16}).textContent='du passé (bas) au présent (haut)';
+    c.el(F,'text',{x:60,y:494,fill:c.col.muted,'font-size':16}).textContent='cladogramme — schéma, pas à l’échelle';
+    // ---------- panneau : différences d'ADN avec l'humain ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:820,y:74,'text-anchor':'middle',fill:c.col.ink,'font-size':19,'font-weight':700}).textContent='Différences d’ADN';
+    c.el(P,'text',{x:820,y:98,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='avec l’humain';
+    c.el(P,'line',{x1:700,y1:114,x2:940,y2:114,stroke:c.col.line,'stroke-width':1.5});
+    ADN.forEach((r,i)=>{
+      const y=140+i*36;
+      c.el(P,'text',{x:700,y:y+5,fill:c.col.ink,'font-size':17}).textContent=r[0];
+      c.el(P,'rect',{x:812,y:y-4,width:parseFloat(r[1].replace(',','.'))/3*80,height:12,rx:6,fill:c.col.c4});
+      c.el(P,'text',{x:940,y:y+5,'text-anchor':'end',fill:c.col.ink,'font-size':17,'font-weight':700}).textContent=r[1]+'\u00A0%';
+    });
+    c.el(P,'line',{x1:700,y1:272,x2:940,y2:272,stroke:c.col.line,'stroke-width':1.5});
+    c.el(P,'text',{x:820,y:298,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='caractères apparus';
+    this.sq=[]; this.sqT=[];
+    BARS.forEach((b,i)=>{
+      const cx=775+i*45;
+      this.sq.push(c.el(P,'rect',{x:cx-9,y:317,width:18,height:18,rx:4,fill:c.col.panel,stroke:c.col.line,'stroke-width':2}));
+      const t=c.el(P,'text',{x:cx,y:331,'text-anchor':'middle','font-size':16,fill:c.col.muted}); t.textContent=String(i+1);
+      this.sqT.push({t:t, col:c.col[b.col]});
+    });
+    this.kTxt=c.el(P,'text',{x:820,y:398,'text-anchor':'middle',fill:c.col.ink,'font-size':32,'font-weight':700});
+    c.el(P,'text',{x:820,y:468,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='comparaison des séquences d’ADN';
+    // ---------- interaction : on glisse la ligne de balayage ----------
+    const setP=pt=>{ c.stop('p'); c.state.p=c.clamp((Y0-pt.y)/(Y0-Y1),0,1); };
+    c.drag(this.sweep,setP); c.drag(this.hnd,setP); c.drag(this.hit,setP);
+  },
+  render(c,s,t){
+    const p=c.clamp(s.p,0,1), y=Y0-p*(Y0-Y1);
+    c.set(this.sweep,{y1:y,y2:y});
+    c.set(this.hnd,{cy:y});
+    const on=s.handles>.5;
+    this.sweep.style.pointerEvents=on?'auto':'none';
+    this.hnd.style.pointerEvents=on?'auto':'none';
+    this.hit.style.pointerEvents=on?'auto':'none';
+    let k=0;
+    this.bars.forEach((b,i)=>{
+      const a=c.smooth(b.pb-.02,b.pb+.03,p);
+      c.set(b.bar,{opacity:a.toFixed(3)}); c.set(b.lab,{opacity:a.toFixed(3)});
+      const lit=p>b.pb; if(lit) k++;
+      c.set(this.sq[i],{fill:lit?this.sqT[i].col:c.col.panel, stroke:lit?this.sqT[i].col:c.col.line});
+      c.set(this.sqT[i].t,{fill:lit?c.col.bg:c.col.muted});
+    });
+    this.kTxt.textContent=k+' sur 3';
+    c.set(this.ANg,{opacity:s.anc});
+  },
+});
+</script></body></html>

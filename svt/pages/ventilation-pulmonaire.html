@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Respirer : l’alvéole</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre p (0→1), phase de la respiration :
+   p = 0 fin d'expiration, p = 0,5 fin d'inspiration, p = 1 fin d'expiration suivante.
+   e = 2·VM.tri(p,0,0,5) est le triangle linéaire 0→1→0 qui vaut exactement 1 à p = 0,5.
+   Toutes les positions sont des fonctions pures de p et du temps t (rejeu arrière sans erreur). */
+const qp=(P0,C,P1,u)=>({x:(1-u)*(1-u)*P0.x+2*(1-u)*u*C.x+u*u*P1.x, y:(1-u)*(1-u)*P0.y+2*(1-u)*u*C.y+u*u*P1.y});
+const CX=230;                        // axe vertical (trachée, sternum, colonne)
+const ZXC=535, ZYC=200, RT=88, RA=72; // zoom : centre, rayon du tube capillaire, rayon de l'alvéole
+
+VM.run({
+  title:'Respirer : l’alvéole', level:'5e',
+  base:{p:0, hiO2:0, hiCO2:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « respiration »',
+  formula:'<span>Inspire : 21&nbsp;% d’O₂, expire : 16&nbsp;%.</span>',
+  steps:[
+    {caption:'Le diaphragme s’abaisse.', state:{p:0.2}, dur:4000},
+    {caption:'La cage thoracique s’élargit.', state:{p:0.4}, tween:2600, dur:4200},
+    {caption:'0,5\u00A0L d’air entrent.', state:{p:0.5}, tween:2600, dur:4200},
+    {caption:'L’O₂ passe dans le sang.', state:{p:0.65, hiO2:1}, tween:2600, dur:4600},
+    {caption:'Le CO₂ passe dans l’air.', state:{p:0.8, hiO2:0, hiCO2:1}, tween:2600, dur:4600},
+    {caption:'L’air expiré ressort.', state:{p:1, hiCO2:0, formula:1}, tween:3000, dur:5200},
+    {caption:'À toi de jouer.', state:{p:0.25, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const BG=c.layer('bg');
+    c.el(BG,'line',{x1:660,y1:45,x2:660,y2:495,stroke:c.col.line,'stroke-width':2,'stroke-dasharray':'3 7'});
+    const t1=c.el(BG,'text',{x:60,y:50,fill:c.col.ink,'font-size':16}); t1.textContent='coupe du thorax';
+    const t2=c.el(BG,'text',{x:ZXC,y:58,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); t2.textContent='zoom : schéma, pas à l’échelle';
+
+    // ---------- thorax (coupe de face) ----------
+    const T=c.layer('thorax');
+    c.el(T,'rect',{x:223,y:118,width:14,height:322,rx:6,fill:c.col.c4,opacity:0.30});   // colonne vertébrale
+    c.el(T,'rect',{x:214,y:46,width:32,height:72,rx:8,fill:c.col.c4,opacity:0.55});      // sternum
+    this.dome=c.el(T,'path',{fill:c.col.c1,'fill-opacity':0.45,stroke:c.col.c1,'stroke-width':3,'stroke-linejoin':'round'});
+    this.lungL=c.el(T,'path',{fill:c.col.c2,'fill-opacity':0.32,stroke:c.col.c2,'stroke-width':3});
+    this.lungR=c.el(T,'path',{fill:c.col.c2,'fill-opacity':0.32,stroke:c.col.c2,'stroke-width':3});
+    // trachée (tube creux) se divisant en deux bronches
+    c.el(T,'line',{x1:CX,y1:40,x2:CX,y2:96,stroke:c.col.line,'stroke-width':16,'stroke-linecap':'round'});
+    c.el(T,'line',{x1:CX,y1:42,x2:CX,y2:96,stroke:c.col.bg,'stroke-width':9});
+    c.el(T,'path',{d:`M${CX} 90 Q${CX+26} 112 ${CX+44} 152`,fill:'none',stroke:c.col.line,'stroke-width':13,'stroke-linecap':'round'});
+    c.el(T,'path',{d:`M${CX} 90 Q${CX-26} 112 ${CX-44} 152`,fill:'none',stroke:c.col.line,'stroke-width':13,'stroke-linecap':'round'});
+    c.el(T,'path',{d:`M${CX} 92 Q${CX+26} 112 ${CX+44} 152`,fill:'none',stroke:c.col.bg,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(T,'path',{d:`M${CX} 92 Q${CX-26} 112 ${CX-44} 152`,fill:'none',stroke:c.col.bg,'stroke-width':7,'stroke-linecap':'round'});
+    [50,62,74,86].forEach(y=>c.el(T,'line',{x1:CX-9,y1:y,x2:CX+9,y2:y,stroke:c.col.line,'stroke-width':2.5}));
+    // 6 paires de côtes : arcs séparés bombés vers l'extérieur, inclinés vers le bas
+    this.ribs=[];
+    for(let j=0;j<6;j++) for(let k=0;k<2;k++)
+      this.ribs.push(c.el(T,'path',{fill:'none',stroke:c.col.c4,'stroke-width':3.5,opacity:0.9,'stroke-linecap':'round'}));
+    // flèches d'air
+    this.arrT=[0,1,2].map(()=>c.arrow(T,c.col.c3,5));
+    this.arrB=[0,1,2,3].map(()=>c.arrow(T,c.col.c3,5));
+    // étiquettes (les traits de rappel sont mis à jour dans render)
+    const lTr=c.el(T,'text',{x:212,y:72,fill:c.col.muted,'font-size':16,'text-anchor':'end'}); lTr.textContent='trachée';
+    const lPo=c.el(T,'text',{x:281,y:312,fill:c.col.ink,'font-size':16,'text-anchor':'middle'}); lPo.textContent='poumon';
+    this.leadCot=c.el(T,'line',{stroke:c.col.ink,'stroke-width':2});
+    this.lCot=c.el(T,'text',{fill:c.col.c4,'font-size':16,'text-anchor':'start'}); this.lCot.textContent='côtes';
+    this.leadDia=c.el(T,'line',{stroke:c.col.ink,'stroke-width':2});
+    this.lDia=c.el(T,'text',{fill:c.col.c1,'font-size':16,'text-anchor':'middle'}); this.lDia.textContent='diaphragme';
+
+    // ---------- zoom : alvéole et capillaire ----------
+    const Z=c.layer('zoom');
+    // capillaire : un tube qui entoure l'alvéole, avec quelques globules rouges
+    c.el(Z,'circle',{cx:ZXC,cy:ZYC,r:RT,fill:'none',stroke:c.col.c4,'stroke-width':15,opacity:0.35});
+    c.el(Z,'circle',{cx:ZXC,cy:ZYC,r:RT-7.5,fill:'none',stroke:c.col.c4,'stroke-width':2,opacity:0.9});
+    c.el(Z,'circle',{cx:ZXC,cy:ZYC,r:RT+7.5,fill:'none',stroke:c.col.c4,'stroke-width':2,opacity:0.9});
+    // alvéole : sphère à paroi fine
+    c.el(Z,'circle',{cx:ZXC,cy:ZYC,r:RA,fill:c.col.c2,'fill-opacity':0.14,stroke:c.col.c2,'stroke-width':2.5});
+    const rnd=VM.rng(11);
+    this.glob=[]; for(let i=0;i<3;i++){
+      const e=c.el(Z,'ellipse',{rx:10,ry:6.5,fill:c.col.c4,opacity:0.95,stroke:c.col.bg,'stroke-width':1.5});
+      this.glob.push({a0:i*2.1+rnd()*0.6,e}); }
+    // gaz répartis tout autour de l'alvéole ; O₂ (c1) va toujours de l'alvéole vers le sang,
+    // CO₂ (c4) du sang vers l'alvéole ; trajectoires en pointillés visibles à toutes les étapes
+    const NG=4, TA=6.283/NG;
+    this.o2p=[]; for(let i=0;i<NG;i++)
+      this.o2p.push({phi:0.4+i*TA, r0:20+rnd()*36,
+        g:c.el(Z,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2,'stroke-dasharray':'2 7','stroke-linecap':'round',opacity:0.4}),
+        e:c.el(Z,'circle',{r:6.5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5})});
+    this.co2p=[]; for(let i=0;i<NG;i++)
+      this.co2p.push({psi:2.0+i*TA, r1:20+rnd()*36,
+        g:c.el(Z,'path',{fill:'none',stroke:c.col.c4,'stroke-width':2,'stroke-dasharray':'2 7','stroke-linecap':'round',opacity:0.4}),
+        e:c.el(Z,'circle',{r:6.5,fill:c.col.c4,stroke:c.col.bg,'stroke-width':1.5})});
+    const za=c.el(Z,'text',{x:ZXC,y:330,fill:c.col.c2,'font-size':16,'text-anchor':'middle'}); za.textContent='alvéole : air';
+    const zb=c.el(Z,'text',{x:ZXC,y:356,fill:c.col.c4,'font-size':16,'text-anchor':'middle'}); zb.textContent='capillaire : sang';
+    const zd=c.el(Z,'text',{x:ZXC,y:392,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); zd.textContent='les gaz traversent la paroi';
+    c.el(Z,'circle',{cx:450,cy:430,r:6,fill:c.col.c1});
+    const lg1=c.el(Z,'text',{x:466,y:436,fill:c.col.ink,'font-size':16}); lg1.textContent='O₂ passe dans le sang';
+    c.el(Z,'circle',{cx:450,cy:463,r:6,fill:c.col.c4});
+    const lg2=c.el(Z,'text',{x:466,y:469,fill:c.col.ink,'font-size':16}); lg2.textContent='CO₂ passe dans l’air';
+    this.hiO2t=c.el(Z,'text',{x:455,y:92,fill:c.col.c1,'font-size':18,'font-weight':700,'text-anchor':'middle',opacity:0}); this.hiO2t.textContent='O₂ dans le sang';
+    this.hiCO2t=c.el(Z,'text',{x:580,y:92,fill:c.col.c4,'font-size':18,'font-weight':700,'text-anchor':'middle',opacity:0}); this.hiCO2t.textContent='CO₂ dans l’air';
+
+    // ---------- panneau de valeurs ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:685,y:50,width:272,height:440,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.phase=c.el(P,'text',{x:705,y:88,'font-size':21,'font-weight':700,fill:c.col.c3});
+    const lv=c.el(P,'text',{x:705,y:122,fill:c.col.muted,'font-size':16}); lv.textContent='volume des poumons V';
+    this.vV=c.el(P,'text',{x:705,y:158,fill:c.col.c2,'font-size':30,'font-weight':700});
+    c.el(P,'line',{x1:705,y1:176,x2:937,y2:176,stroke:c.col.line,'stroke-width':1.5});
+    const lo2=c.el(P,'text',{x:705,y:206,fill:c.col.muted,'font-size':16}); lo2.textContent='O₂ dans l’air :';
+    this.o2v=c.el(P,'text',{x:705,y:234,'font-size':17,'font-weight':600});
+    this.o2a=c.el(this.o2v,'tspan',{}); this.o2a.textContent='21\u00A0% inspiré';
+    this.o2b=c.el(this.o2v,'tspan',{dx:10}); this.o2b.textContent='16\u00A0% expiré';
+    const lco2=c.el(P,'text',{x:705,y:266,fill:c.col.muted,'font-size':16}); lco2.textContent='CO₂ dans l’air :';
+    this.co2v=c.el(P,'text',{x:705,y:294,'font-size':17,'font-weight':600});
+    this.co2a=c.el(this.co2v,'tspan',{}); this.co2a.textContent='0,04\u00A0% inspiré';
+    this.co2b=c.el(this.co2v,'tspan',{dx:10}); this.co2b.textContent='4\u00A0% expiré';
+    c.el(P,'line',{x1:705,y1:314,x2:937,y2:314,stroke:c.col.line,'stroke-width':1.5});
+    const row=(y,label,val)=>{ const t=c.el(P,'text',{x:705,y:y,'font-size':16});
+      const a=c.el(t,'tspan',{fill:c.col.muted}); a.textContent=label+' : ';
+      const b=c.el(t,'tspan',{fill:c.col.ink,dx:2}); b.textContent=val; };
+    row(342,'volume courant','0,5\u00A0L');
+    row(370,'fréquence','16\u00A0mouvements/min');
+    row(398,'débit d’air','8\u00A0L/min');
+    row(426,'surface des alvéoles','≈\u00A070\u00A0m²');
+    row(454,'durée d’un cycle','3,75\u00A0s');
+
+    // ---------- curseur respiration (poignée interactive) ----------
+    const S=c.layer('slider');
+    c.el(S,'line',{x1:70,y1:508,x2:630,y2:508,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.fill=c.el(S,'line',{x1:70,y1:508,x2:70,y2:508,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    [70,350,630].forEach(x=>c.el(S,'line',{x1:x,y1:501,x2:x,y2:515,stroke:c.col.muted,'stroke-width':2}));
+    const sl=c.el(S,'text',{x:350,y:492,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); sl.textContent='respiration';
+    const e1=c.el(S,'text',{x:70,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e1.textContent='expiré';
+    const e2=c.el(S,'text',{x:350,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e2.textContent='inspiré';
+    const e3=c.el(S,'text',{x:630,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e3.textContent='expiré';
+    this.handle=c.el(S,'circle',{cx:70,cy:508,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.grip=c.el(S,'circle',{cx:70,cy:508,r:24,fill:c.col.c3,'fill-opacity':0});
+    c.drag(this.grip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-70)/560,0,1); });
+  },
+  render(c,s,t){
+    const p=s.p;
+    const e=2*VM.tri(p,0,0.5);          // triangle 0→1→0, exactement 1 à p = 0,5
+    const hw=120+20*e;                  // demi-largeur de la cage : 240 → 280 px
+    const hwL=hw-30;                    // demi-largeur des poumons (cage plus large)
+    const diaY=400+40*e;                // sommet du dôme du diaphragme
+    const V=2.5+0.5*e;                  // volume des poumons : 2,5 L → 3,0 L exactement
+    const insp=p<=0.5;
+    const domeY=d=>diaY+(474-diaY)*(d/hw)*(d/hw);
+    // diaphragme : dôme de la largeur de la cage, qui s'aplatit et descend
+    c.set(this.dome,{d:`M${CX-hw} 474 Q${CX} ${2*diaY-474} ${CX+hw} 474 Z`});
+    // poumons : le bord inférieur est posé point par point exactement sur le dôme (1,5 px au-dessus, jamais en dessous)
+    const ay=126-6*e;
+    const lungD=sd=>{
+      const X=v=>(CX+sd*v).toFixed(1);
+      let d=`M${X(14)} ${(ay+18).toFixed(1)}`;
+      d+=`C${X(12)} ${(ay-8).toFixed(1)} ${X(hwL*0.38)} ${(ay-18).toFixed(1)} ${X(hwL*0.74)} ${(ay-6).toFixed(1)}`;
+      d+=`C${X(hwL*0.93)} ${(ay+10).toFixed(1)} ${X(hwL*0.99)} 160 ${X(hwL*0.96)} 210`;
+      d+=`C${X(hwL)} 252 ${X(hwL)} 300 ${X(hwL*0.97)} 352`;
+      [0.97,0.82,0.66,0.5,0.34,0.2,0.1].forEach(f=>{ const dd=hwL*f; d+=`L${X(dd)} ${(domeY(dd)-1.5).toFixed(1)}`; });
+      return d+`L${X(14)} ${(domeY(14)-1.5).toFixed(1)}Z`;
+    };
+    c.set(this.lungR,{d:lungD(1)});
+    c.set(this.lungL,{d:lungD(-1)});
+    // côtes : 6 arcs séparés de chaque côté, bombés vers l'extérieur, inclinés vers le bas, collés à la cage
+    for(let j=0;j<6;j++) for(let k=0;k<2;k++){
+      const sd=k?1:-1, yc=108+j*56;
+      c.set(this.ribs[j*2+k],{d:`M${CX+sd*(hw-58)} ${yc} Q${CX+sd*(hw+10)} ${yc+8} ${CX+sd*(hw+2)} ${yc+40}`});
+    }
+    // étiquettes avec traits de rappel
+    c.set(this.leadCot,{x1:CX+hw-2,y1:380,x2:CX+hw+10,y2:400});
+    c.set(this.lCot,{x:CX+hw+14,y:406});
+    c.set(this.leadDia,{x1:CX-hw*0.66,y1:479,x2:CX-hw*0.55,y2:domeY(hw*0.55)});
+    c.set(this.lDia,{x:CX-hw*0.80,y:496});
+    // flèches d'air : entrent par la trachée tant que p < 0,5, ressortent quand p > 0,5
+    const op=0.35+0.65*Math.min(1,Math.abs(2*p-1)*1.6), dir=insp?1:-1;
+    for(let i=0;i<3;i++){ const u=(t*0.22+i/3)%1; let a,b;
+      if(dir>0){ const y=50+u*40; a={x:CX,y:y-12}; b={x:CX,y:y}; }
+      else{ const y=90-u*40; a={x:CX,y:y+12}; b={x:CX,y:y}; }
+      this.arrT[i].set(a,b,op); }
+    for(let k=0;k<2;k++) for(let sd of [-1,1]){
+      const P0={x:CX,y:94}, C={x:CX+sd*26,y:112}, P1={x:CX+sd*44,y:152};
+      const v=(t*0.22+0.2+k*0.5)%1; let u,a,b;
+      if(dir>0){ u=v; a=qp(P0,C,P1,Math.max(0,u-0.16)); b=qp(P0,C,P1,u); }
+      else{ u=1-v; a=qp(P0,C,P1,Math.min(1,u+0.16)); b=qp(P0,C,P1,u); }
+      this.arrB[k*2+(sd>0?1:0)].set(a,b,op); }
+    // échanges gazeux, toujours dans le même sens, animés en fonction pure de t
+    for(let i=0;i<3;i++){ const th=this.glob[i].a0+t*0.12, gx=ZXC+RT*Math.cos(th), gy=ZYC+RT*Math.sin(th);
+      c.set(this.glob[i].e,{cx:gx.toFixed(1),cy:gy.toFixed(1),
+        transform:`rotate(${(th*180/Math.PI+90).toFixed(1)} ${gx.toFixed(1)} ${gy.toFixed(1)})`}); }
+    const GP=(r,a)=>({x:ZXC+r*Math.cos(a), y:ZYC+r*Math.sin(a)});
+    const arcD=(r,a0,a1)=>{ let s=''; for(let k=1;k<=4;k++){ const p=GP(r,a0+(a1-a0)*k/4); s+=`L${p.x.toFixed(1)} ${p.y.toFixed(1)}`; } return s; };
+    for(let i=0;i<this.o2p.length;i++){ const d=this.o2p[i], u=(t*0.10+i*0.25)%1; let pos,o=0.9;
+      const th=d.phi+0.6, a=GP(d.r0,d.phi), b=GP(RT,d.phi);
+      c.set(d.g,{d:`M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}${arcD(RT,d.phi,th)}`});
+      pos = u<0.5 ? GP(c.lerp(d.r0,RT,u/0.5),d.phi) : GP(RT,th);
+      if(u>0.9) o*=1-(u-0.9)/0.1; if(u<0.05) o*=u/0.05;
+      c.set(d.e,{cx:pos.x.toFixed(1),cy:pos.y.toFixed(1),r:(5.5+2.5*s.hiO2).toFixed(1),opacity:(o*(0.75+0.25*s.hiO2)).toFixed(2)}); }
+    for(let i=0;i<this.co2p.length;i++){ const d=this.co2p[i], u=(t*0.10+0.5+i*0.25)%1; let pos,o=0.9;
+      const th=d.psi+0.6, a=GP(RT,d.psi), z=GP(d.r1,th);
+      c.set(d.g,{d:`M${a.x.toFixed(1)} ${a.y.toFixed(1)}${arcD(RT,d.psi,th)}L${z.x.toFixed(1)} ${z.y.toFixed(1)}`});
+      pos = u<0.5 ? GP(RT,d.psi+0.6*u/0.5) : GP(c.lerp(RT,d.r1,(u-0.5)/0.5),th);
+      if(u>0.9) o*=1-(u-0.9)/0.1; if(u<0.05) o*=u/0.05;
+      c.set(d.e,{cx:pos.x.toFixed(1),cy:pos.y.toFixed(1),r:(5.5+2.5*s.hiCO2).toFixed(1),opacity:(o*(0.75+0.25*s.hiCO2)).toFixed(2)}); }
+    c.set(this.hiO2t,{opacity:s.hiO2}); c.set(this.hiCO2t,{opacity:s.hiCO2});
+    // panneau : valeurs en direct
+    this.phase.textContent=insp?'inspiration':'expiration';
+    this.vV.textContent=VM.fmt(V,1)+'\u00A0L';
+    c.set(this.o2a,{fill:insp?c.col.c1:c.col.muted});
+    c.set(this.o2b,{fill:insp?c.col.muted:c.col.c1});
+    c.set(this.co2a,{fill:insp?c.col.c4:c.col.muted});
+    c.set(this.co2b,{fill:insp?c.col.muted:c.col.c4});
+    // curseur
+    const hx=70+p*560;
+    c.set(this.fill,{x2:hx}); c.set(this.handle,{cx:hx}); c.set(this.grip,{cx:hx});
+    this.grip.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les k plus proches voisins · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Les k plus proches voisins</b></nav><span class="lt-acts"><a href="../pages/knn.html">▶ Animation</a><span class="lvl">Niveau 6</span></span></div></header>
+<article class="deep">
+<h1>Les k plus proches voisins</h1>
+<p class="lede">Comment deviner la classe d'un point inconnu ? En regardant les exemples déjà connus les plus proches, et en laissant la majorité voter. Cet algorithme très simple, appelé « k plus proches voisins », est une porte d'entrée vers l'apprentissage automatique.</p>
+
+<h2>L'idée</h2>
+<p>On veut classer des objets décrits par des nombres. Chaque exemple déjà connu devient un point d'un plan : ses deux mesures sont ses coordonnées, et sa classe est ici sa couleur, rouge ou bleue. Un point inconnu arrive. L'algorithme des <b>k plus proches voisins</b> le classe en trois gestes : mesurer la distance à tous les exemples connus, garder les <b>k</b> plus proches, puis faire voter ces voisins. La classe majoritaire l'emporte.</p>
+<div class="formula">
+distance entre les points (x<sub>1</sub> ; y<sub>1</sub>) et (x<sub>2</sub> ; y<sub>2</sub>) :<br>
+√( (x<sub>1</sub> − x<sub>2</sub>)<sup>2</sup> + (y<sub>1</sub> − y<sub>2</sub>)<sup>2</sup> )<br>
+verdict = classe majoritaire parmi les k plus proches voisins
+</div>
+<p>Le nombre k est choisi à l'avance, souvent impair pour éviter les égalités. Une condition essentielle : les deux mesures doivent être dans des unités comparables, sinon la distance est faussée (voir les pièges plus bas). Il n'y a rien d'autre : pas de formule apprise, pas de réglage calculé d'avance. Seule compte la liste des exemples, appelée la « mémoire » de l'algorithme.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Plan avec neuf exemples classés en rouge ou bleu, un point inconnu au centre entouré du cercle de ses trois plus proches voisins, et à droite le vote pour k égal à 1, 3 et 9">
+  <line x1="60" y1="258" x2="60" y2="46" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="60,38 55,48 65,48" fill="#3a4566"/>
+  <line x1="60" y1="262" x2="288" y2="262" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="296,262 286,257 286,267" fill="#3a4566"/>
+  <text x="300" y="267" font-size="13" fill="#8a95b3">x</text>
+  <text x="50" y="42" font-size="13" fill="#8a95b3">y</text>
+  <circle cx="170" cy="174" r="44" fill="#4fd1c5" fill-opacity="0.10" stroke="#4fd1c5" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="138" y="196" font-size="13" fill="#4fd1c5">k = 3</text>
+  <circle cx="192" cy="152" r="6" fill="#7cc4ff"/>
+  <circle cx="170" cy="218" r="6" fill="#ff7a59"/>
+  <circle cx="126" cy="161" r="6" fill="#ff7a59"/>
+  <circle cx="214" cy="130" r="6" fill="#7cc4ff"/>
+  <circle cx="126" cy="130" r="6" fill="#7cc4ff"/>
+  <circle cx="258" cy="174" r="6" fill="#ff7a59"/>
+  <circle cx="170" cy="86" r="6" fill="#7cc4ff"/>
+  <circle cx="236" cy="240" r="6" fill="#ff7a59"/>
+  <circle cx="82" cy="174" r="6" fill="#7cc4ff"/>
+  <circle cx="170" cy="174" r="7" fill="#ffd166"/>
+  <text x="330" y="60" font-size="14" fill="#8a95b3">Le vote change avec k :</text>
+  <text x="330" y="100" font-size="14"><tspan fill="#8a95b3">k = 1 · </tspan><tspan fill="#7cc4ff">1 bleu</tspan><tspan fill="#8a95b3"> → verdict bleu</tspan></text>
+  <text x="330" y="140" font-size="14"><tspan fill="#8a95b3">k = 3 · </tspan><tspan fill="#ff7a59">2 rouges</tspan><tspan fill="#8a95b3"> et </tspan><tspan fill="#7cc4ff">1 bleu</tspan><tspan fill="#8a95b3"> → </tspan><tspan fill="#ff7a59">rouge</tspan></text>
+  <text x="330" y="180" font-size="14"><tspan fill="#8a95b3">k = 9 · </tspan><tspan fill="#7cc4ff">5 bleus</tspan><tspan fill="#8a95b3"> et </tspan><tspan fill="#ff7a59">4 rouges</tspan><tspan fill="#8a95b3"> → </tspan><tspan fill="#7cc4ff">bleu</tspan></text>
+  <text x="330" y="220" font-size="13" fill="#8a95b3">le halo autour du point inconnu</text>
+  <text x="330" y="240" font-size="13" fill="#8a95b3">grandit avec k.</text>
+</svg>
+<figcaption>Neuf exemples déjà classés (rouge ou bleu) et un point inconnu, en jaune. Le cercle en pointillés capture ses 3 plus proches voisins : 2 rouges et 1 bleu, verdict rouge. À droite, le vote pour k = 1, 3 et 9 : le verdict dépend de k.</figcaption>
+</figure>
+<ol>
+  <li>On part des exemples connus : chaque point porte sa classe, représentée par sa couleur.</li>
+  <li>Le point inconnu arrive. L'algorithme calcule sa distance à chacun des neuf exemples, avec la formule ci-dessus.</li>
+  <li>Il range ces neuf distances de la plus petite à la plus grande, puis garde les k premières. Dans l'animation, le halo qui grandit autour du point inconnu montre exactement ce cercle des k voisins retenus.</li>
+  <li>Chaque voisin retenu apporte une voix pour sa couleur. La classe qui obtient le plus de voix l'emporte.</li>
+  <li>Il n'y a pas de phase d'entraînement : aucun réglage n'est calculé avant la question. Tout se recompose au moment où le point inconnu arrive.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Le point inconnu est en (5 ; 4). Distance au point bleu (6 ; 5) : √((6−5)<sup>2</sup> + (5−4)<sup>2</sup>) = √2 ≈ 1,41. Les deux suivants sont rouges : (5 ; 2) à distance √((5−5)<sup>2</sup> + (2−4)<sup>2</sup>) = √4 = 2, et (3 ; 4) à distance 2 également. Donc pour k = 1, verdict bleu ; pour k = 3, 2 voix rouges contre 1 bleue, verdict rouge. En prenant les 9 voisins, les distances classées donnent 1,41 ; 2 ; 2 ; 2,83 ; 2,83 ; 4 ; 4 ; 4 ; 4,24, soit 5 bleus et 4 rouges : verdict bleu. Deux fois, le verdict a changé avec k.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Avec k = 1, l'algorithme ne se trompe jamais sur les exemples connus. »</b> Vrai, et sans intérêt : le point le plus proche d'un exemple connu, c'est lui-même, à distance nulle. Mais si un exemple est mal classé par erreur, k = 1 recopie cette erreur tout autour, et la frontière entre les classes devient dentelée. Coller au bruit au lieu de suivre la tendance, c'est le sur-apprentissage.</div>
+<div class="note pitfall"><b>« Peu importe les unités. »</b> Si ! Si une mesure est en mètres et l'autre en kilomètres, la distance est dominée par la plus grande : un écart de 1 km pèse 1 000 fois plus qu'un écart de 1 m, et la petite mesure ne compte presque plus. Le vote se fait alors sur une seule information. Avant de mesurer, il faut convertir toutes les mesures dans une unité commune, ou les ramener à des échelles comparables.</div>
+<div class="note"><b>Un k trop grand gomme les détails.</b> Si k vaut le nombre total d'exemples, tout le monde vote à chaque question : le verdict est toujours la classe la plus fréquente du nuage entier, et une petite zone bien délimitée n'est plus jamais repérée. Autre piège : avec un k pair, par exemple 4, on peut tomber sur une égalité 2 contre 2. D'où l'habitude de choisir un k impair, ni trop petit ni trop grand.</div>
+<div class="note"><b>« Pas d'entraînement » ne veut pas dire « ne coûte rien ». </b>Cette famille d'algorithmes est dite « paresseuse » : rien n'est calculé d'avance, tout l'effort attend la question. À chaque question, il faut calculer la distance à chacun des n exemples, puis trier ces n distances. Le travail grandit avec n : pour des millions d'exemples, la réponse devient lente, là où un modèle entraîné à l'avance répond presque aussitôt.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'idée des plus proches voisins est formalisée en 1951 par les statisticiens Evelyn Fix et Joseph Hodges, dans un rapport sur la classification dite « non paramétrique », c'est-à-dire sans hypothèse sur la forme des données. En 1967, Thomas Cover et Peter Hart démontrent un résultat surprenant : quand les exemples sont très nombreux, la proportion d'erreurs du plus proche voisin reste au plus le double de celle de la meilleure méthode possible. Une règle d'une grande simplicité, mais avec une garantie mathématique : c'est un jalon important de la théorie de l'apprentissage automatique.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="regression.html">La régression</a></li>
+  <li><a href="sur-apprentissage.html">Le sur-apprentissage</a></li>
+  <li><a href="trier.html">Trier</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/knn.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

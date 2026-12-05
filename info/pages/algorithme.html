@@ -1,0 +1,174 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Qu'est-ce qu'un algorithme ?</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Algorithme des soustractions successives : deux barres 48 et 18, on retranche toujours
+   la petite de la grande jusqu'a egalite. Tout derive de l'etat (A, B, u) : u = position
+   dans la trace (pure), uT = horodatage du rejouage en mode interactif.
+   Echelle des barres : 520 px pour la plus grande valeur reglee (48 ↔ 520 px, hauteur 50 px),
+   donc rien ne sort du cadre meme pour a ou b = 99. */
+const X0=90, MAXW=520, BH=50, YA=78, YB=158;          // barres : grande en c1 (haut), petite en c2 (bas)
+const CHY=258, GY=318;                                // suite des couples, reste commun
+const SX0=130, SX1=550, SLY=398, SLB=458, VLX=585;    // curseurs a et b, valeurs fixees a droite
+const trace=(A,B)=>{
+  let a=Math.round(Math.max(A,B)), b=Math.round(Math.min(A,B));
+  const tr=[[a,b]]; let g=0;
+  while(a!==b && g++<600){ const d=a-b; a=Math.max(b,d); b=Math.min(b,d); tr.push([a,b]); }
+  return tr;
+};
+let lastStep=-1;
+
+VM.run({
+  title:"Qu'est-ce qu'un algorithme ?", level:'Niveau 4',
+  base:{A:48, B:18, u:0, uT:-1, gcd:0, blur:0, formula:0, handles:0},
+  hint:'✋ glisse les curseurs a et b',
+  formula:'<span id="fx">PGCD(<span id="fA"></span>, <span id="fB"></span>) = <span id="fG"></span></span>',
+  steps:[
+    {caption:'Deux barres : 48 et 18.', dur:4000},
+    {caption:'On retranche : 48 − 18 = 30.', state:{u:1}, dur:4200},
+    {caption:'Encore : 30 − 18, 18 − 12, 12 − 6.', state:{u:4}, tween:3400, dur:6400},
+    {caption:'Le reste commun est 6 : le PGCD.', tag:'exemple', state:{gcd:1}, dur:5200},
+    {caption:'Des étapes précises, en nombre fini.', tag:'règle', state:{formula:1}, dur:5200},
+    {caption:'Trop flou pour une machine.', tag:'contre-exemple', state:{blur:1}, dur:5600},
+    {caption:'À toi : choisis a et b.', state:{blur:0, A:66, B:42, handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('fig');
+    this.barA=c.el(F,'rect',{x:X0,y:YA,width:MAXW,height:BH,rx:8,fill:c.col.c1});
+    this.barB=c.el(F,'rect',{x:X0,y:YB,width:MAXW*18/48,height:BH,rx:8,fill:c.col.c2});
+    this.piece=c.el(F,'rect',{x:X0,y:YA,width:10,height:BH,rx:8,fill:c.col.c1,opacity:0});
+    this.valA=c.el(F,'text',{'font-size':22,'font-weight':700,'text-anchor':'end'});
+    this.valB=c.el(F,'text',{'font-size':22,'font-weight':700,'text-anchor':'end'});
+    this.lblA=c.el(F,'text',{x:70,y:YA+BH/2+8,'font-size':26,'font-style':'italic','font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.lblA.textContent='a';
+    this.lblB=c.el(F,'text',{x:70,y:YB+BH/2+8,'font-size':26,'font-style':'italic','font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.lblB.textContent='b';
+    // suite des couples parcourus, sous les barres
+    this.chain=c.el(F,'text',{x:350,y:CHY,'font-size':16,'text-anchor':'middle',fill:c.col.ink});
+    // reste commun (le PGCD)
+    this.gm=c.el(F,'rect',{x:X0,y:GY,width:MAXW*6/48,height:22,rx:6,fill:c.col.c3,opacity:0});
+    this.gl=c.el(F,'text',{x:X0+8,y:GY-12,'font-size':20,'font-weight':700,'text-anchor':'start',fill:c.col.c3,opacity:0});
+    // contre-exemple : consigne floue
+    this.card=c.el(c.layer('card'),'g',{opacity:0});
+    c.el(this.card,'rect',{x:160,y:95,width:450,height:250,rx:18,fill:c.col.panel,stroke:c.col.acc,'stroke-width':3});
+    const q=c.el(this.card,'text',{x:385,y:158,'font-size':21,'font-style':'italic','text-anchor':'middle',fill:c.col.ink});
+    q.textContent="« remuer jusqu'à ce que ce soit bon »";
+    this.spin=c.el(this.card,'g',{});
+    c.el(this.spin,'path',{d:'M406 203.6 A42 42 0 1 1 348.6 219',fill:'none',stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(this.spin,'path',{d:'M356.1 206 L354.7 222.5 L342.5 215.5 Z',fill:c.col.acc});
+    const q2=c.el(this.card,'text',{x:385,y:322,'font-size':20,'text-anchor':'middle',fill:c.col.muted});
+    q2.textContent="quand s'arrêter ?";
+    // panneau des valeurs
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:60,width:280,height:420,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.tA=c.el(P,'text',{x:820,y:145,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.tB=c.el(P,'text',{x:820,y:200,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    c.el(P,'line',{x1:712,y1:238,x2:928,y2:238,stroke:c.col.line,'stroke-width':2});
+    this.opT=c.el(P,'text',{x:820,y:305,'font-size':28,'text-anchor':'middle',fill:c.col.ink});
+    this.finT=c.el(P,'text',{x:820,y:352,'font-size':22,'text-anchor':'middle',fill:c.col.muted});
+    this.pgT=c.el(P,'text',{x:820,y:404,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.cntT=c.el(P,'text',{x:820,y:458,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c4});
+    this.cntQ=c.el(P,'text',{x:820,y:458,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.cntQ.textContent='étapes : ?';
+    // curseurs a et b (1 à 99), valeurs affichées à droite de la piste
+    this.ui=c.el(c.layer('ui'),'g',{opacity:0});
+    c.el(this.ui,'line',{x1:SX0,y1:SLY,x2:SX1,y2:SLY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(this.ui,'text',{x:SX0,y:SLY+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='1';
+    c.el(this.ui,'text',{x:SX1,y:SLY+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='99';
+    c.el(this.ui,'text',{x:105,y:SLY+8,'font-size':26,'font-style':'italic','font-weight':700,'text-anchor':'end',fill:c.col.c1}).textContent='a';
+    this.txtA=c.el(this.ui,'text',{x:VLX,y:SLY+8,'font-size':20,'font-weight':700,'text-anchor':'start',fill:c.col.c1});
+    this.knobA=c.el(this.ui,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,cy:SLY});
+    c.drag(this.knobA,p=>{ c.stop('A'); const v=Math.round(c.clamp((p.x-SX0)/(SX1-SX0)*98+1,1,99));
+      if(Math.round(c.state.A)!==v){ c.state.A=v; c.stop('uT'); c.state.uT=performance.now()/1000; } });
+    c.el(this.ui,'line',{x1:SX0,y1:SLB,x2:SX1,y2:SLB,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(this.ui,'text',{x:SX0,y:SLB+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='1';
+    c.el(this.ui,'text',{x:SX1,y:SLB+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='99';
+    c.el(this.ui,'text',{x:105,y:SLB+8,'font-size':26,'font-style':'italic','font-weight':700,'text-anchor':'end',fill:c.col.c2}).textContent='b';
+    this.txtB=c.el(this.ui,'text',{x:VLX,y:SLB+8,'font-size':20,'font-weight':700,'text-anchor':'start',fill:c.col.c2});
+    this.knobB=c.el(this.ui,'circle',{r:14,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3,cy:SLB});
+    c.drag(this.knobB,p=>{ c.stop('B'); const v=Math.round(c.clamp((p.x-SX0)/(SX1-SX0)*98+1,1,99));
+      if(Math.round(c.state.B)!==v){ c.state.B=v; c.stop('uT'); c.state.uT=performance.now()/1000; } });
+    // couleurs de la formule
+    document.getElementById('fA').style.color=c.col.c1;
+    document.getElementById('fB').style.color=c.col.c2;
+    document.getElementById('fG').style.color=c.col.c3;
+  },
+  render(c,s,t){
+    const st=c.step();
+    if(st!==lastStep){ lastStep=st; c.stop('uT'); c.state.uT=(st===6)?t+0.4:-1; }
+    const tr=trace(s.A,s.B), end=tr.length-1, g=tr[end][0];
+    const rate=end>6?end/4:1.6;
+    const u=s.uT>=0?c.clamp((t-s.uT)*rate,0,end):c.clamp(s.u,0,end);
+    const i=Math.min(Math.floor(u),Math.max(end-1,0));
+    const p0=tr[i], p1=tr[i+1]||tr[i];
+    const f=end>0?c.clamp(u-i,0,1):0;
+    const cut=c.ease(c.clamp(f/0.55,0,1));        // phase 1 : la piece se decoupe et glisse
+    const sw=c.ease(c.clamp((f-0.6)/0.4,0,1));    // phase 2 : les valeurs prennent leurs nouvelles places
+    const rem=p0[0]-p0[1];
+    const top=f<0.6?p0[0]-cut*p0[1]:c.lerp(rem,p1[0],sw);
+    const bot=f<0.6?p0[1]:c.lerp(p0[1],p1[1],sw);
+    const K=MAXW/Math.max(Math.max(s.A,s.B),1);
+    const dim=1-0.75*s.blur, fin=u>=end-1e-6;
+    // barres
+    c.set(this.barA,{x:X0,width:Math.max(K*top,1.5),opacity:dim});
+    c.set(this.barB,{x:X0,width:Math.max(K*bot,1.5),opacity:dim});
+    c.set(this.lblA,{opacity:dim}); c.set(this.lblB,{opacity:dim});
+    const put=(el,v,yb,colr)=>{ const w=K*v;
+      if(w>=56) c.set(el,{x:X0+w-12,y:yb,'text-anchor':'end',fill:c.col.bg});
+      else c.set(el,{x:X0+w+12,y:yb,'text-anchor':'start',fill:colr});
+      el.textContent=Math.round(v); c.set(el,{opacity:dim}); };
+    put(this.valA,top,YA+BH/2+8,c.col.c1);
+    put(this.valB,bot,YB+BH/2+8,c.col.c2);
+    // morceau decoupe au bout de la barre du haut : glisse puis disparait
+    const po=(f>0&&f<0.6)?(1-c.clamp((cut-0.45)/0.4,0,1)):0;
+    c.set(this.piece,{x:X0+K*rem+28*cut,width:Math.max(K*p0[1],1.5),opacity:po*dim});
+    // suite des couples parcourus, le couple courant surligne
+    const idx=Math.round(u);
+    const R=Math.min(tr.length,1+Math.floor(u+0.55));
+    const sig=Math.round(s.A)+'|'+Math.round(s.B)+'|'+R+'|'+idx;
+    if(sig!==this.ckey){ this.ckey=sig;
+      const items=[];
+      if(tr.length<=6){ for(let j=0;j<R;j++) items.push({p:tr[j],on:j===idx}); }
+      else{ const lo=Math.max(0,R-3);
+        if(lo>0) items.push({e:1});
+        for(let j=lo;j<R;j++) items.push({p:tr[j],on:j===idx});
+        if(R<tr.length) items.push({e:1}); }
+      const M=c.col.muted, I=c.col.ink; let h='';
+      items.forEach((v,k)=>{ if(k)h+='<tspan fill="'+M+'"> → </tspan>';
+        h+=v.e?'<tspan fill="'+M+'">…</tspan>'
+          :'<tspan fill="'+(v.on?I:M)+'"'+(v.on?' font-weight="700"':'')+'>('+v.p[0]+', '+v.p[1]+')</tspan>'; });
+      this.chain.innerHTML=h; }
+    c.set(this.chain,{opacity:dim});
+    // reste commun
+    const gv=s.gcd*c.smooth(end-0.35,end-0.02,u);
+    c.set(this.gm,{width:Math.max(K*g,2),opacity:gv});
+    this.gl.textContent='PGCD = '+g;
+    c.set(this.gl,{opacity:gv});
+    // carte floue
+    c.set(this.card,{opacity:s.blur});
+    c.set(this.spin,{transform:'rotate('+((t*90)%360)+' 385 240)'});
+    // panneau : toujours les valeurs des barres visibles
+    this.tA.textContent='a = '+Math.round(top);
+    this.tB.textContent='b = '+Math.round(bot);
+    this.opT.textContent=fin?'a = b':p0[0]+' − '+p0[1]+' = '+rem;
+    c.set(this.opT,{opacity:1-s.blur});
+    this.finT.textContent=g+' − '+g+' = 0';
+    c.set(this.finT,{opacity:gv*(1-s.blur)});
+    this.pgT.textContent='PGCD = '+g;
+    c.set(this.pgT,{opacity:gv});
+    this.cntT.textContent='étapes : '+Math.min(Math.floor(u+0.45),end);
+    c.set(this.cntT,{opacity:1-s.blur});
+    c.set(this.cntQ,{opacity:s.blur});
+    // curseurs
+    c.set(this.ui,{opacity:s.handles});
+    c.set(this.knobA,{cx:SX0+(Math.round(s.A)-1)/98*(SX1-SX0)});
+    c.set(this.knobB,{cx:SX0+(Math.round(s.B)-1)/98*(SX1-SX0)});
+    this.txtA.textContent=Math.round(s.A);
+    this.txtB.textContent=Math.round(s.B);
+    // formule
+    document.getElementById('fA').textContent=Math.round(s.A);
+    document.getElementById('fB').textContent=Math.round(s.B);
+    document.getElementById('fG').textContent=g;
+  },
+});
+</script></body></html>

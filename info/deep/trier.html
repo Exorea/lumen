@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trier · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Trier</b></nav><span class="lt-acts"><a href="../pages/trier.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>Trier</h1>
+<p class="lede">Vingt-huit comparaisons contre dix-sept : pour ranger les mêmes huit cartes, prises dans le même désordre, deux méthodes ne se valent pas du tout. Cette page creuse ce que montre l'animation : comment on trie par échanges et par fusions, et pourquoi l'écart explose quand le nombre de cartes grandit.</p>
+
+<h2>L'idée</h2>
+<p>Trier, c'est remettre une liste dans l'ordre : ici, du plus petit au plus grand. Une machine ne voit pas l'ensemble d'un coup d'œil comme nous. Elle sait seulement faire deux gestes : <b>comparer</b> deux éléments (« lequel est le plus petit ? ») et <b>échanger</b> deux cartes. Tout tri par comparaisons repose sur ces deux gestes, et le nombre de comparaisons mesure le coût de la méthode.</p>
+<p>Deux méthodes s'affrontent dans l'animation. Le <b>tri par échanges</b> parcourt la liste et compare chaque carte à sa voisine : si elles sont mal rangées, on les échange, et la plus grande avance d'un cran. Le <b>tri fusion</b> coupe la liste en paquets de 1 — des paquets déjà triés — puis fusionne des paquets triés deux à deux, jusqu'à n'en obtenir qu'un seul. Fusionner deux paquets triés de m cartes au total coûte au plus m − 1 comparaisons : on compare les cartes de tête, on sort la plus petite, et on recommence.</p>
+<div class="formula">
+avec n éléments, en comptant le pire cas :<br>
+tri par échanges : n(n−1)/2 comparaisons<br>
+tri fusion : n·log<sub>2</sub>(n) − n + 1 comparaisons<br>
+où log<sub>2</sub>(n) est le nombre de fois qu'on peut couper n en deux
+</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Arbre des fusions du tri fusion : huit cartes coupées en paquets de un, fusionnés deux à deux, avec le nombre de comparaisons de chaque niveau">
+  <text x="285" y="20" text-anchor="middle" font-size="14" fill="#8a95b3">le tri fusion : on coupe en paquets de 1, puis on fusionne deux à deux</text>
+  <rect x="56" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="114" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="172" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="230" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="288" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="346" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="404" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="462" y="34" width="52" height="28" rx="6" fill="#151c2f" stroke="#ff7a59" stroke-width="2"/>
+  <text x="82" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">25</text>
+  <text x="140" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">3</text>
+  <text x="198" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">44</text>
+  <text x="256" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">9</text>
+  <text x="314" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">31</text>
+  <text x="372" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">17</text>
+  <text x="430" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">52</text>
+  <text x="488" y="54" text-anchor="middle" font-size="14" fill="#ff7a59">38</text>
+  <text x="524" y="53" font-size="12" fill="#8a95b3">4 × 1 = 4</text>
+  <rect x="56" y="94" width="110" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <rect x="172" y="94" width="110" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <rect x="288" y="94" width="110" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <rect x="404" y="94" width="110" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <text x="84" y="114" text-anchor="middle" font-size="14" fill="#ffd166">3</text>
+  <text x="138" y="114" text-anchor="middle" font-size="14" fill="#ffd166">25</text>
+  <text x="200" y="114" text-anchor="middle" font-size="14" fill="#ffd166">9</text>
+  <text x="254" y="114" text-anchor="middle" font-size="14" fill="#ffd166">44</text>
+  <text x="316" y="114" text-anchor="middle" font-size="14" fill="#ffd166">17</text>
+  <text x="370" y="114" text-anchor="middle" font-size="14" fill="#ffd166">31</text>
+  <text x="432" y="114" text-anchor="middle" font-size="14" fill="#ffd166">38</text>
+  <text x="486" y="114" text-anchor="middle" font-size="14" fill="#ffd166">52</text>
+  <text x="524" y="113" font-size="12" fill="#8a95b3">2 × 3 = 6</text>
+  <rect x="56" y="154" width="226" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <rect x="288" y="154" width="226" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <text x="84" y="174" text-anchor="middle" font-size="14" fill="#ffd166">3</text>
+  <text x="140" y="174" text-anchor="middle" font-size="14" fill="#ffd166">9</text>
+  <text x="196" y="174" text-anchor="middle" font-size="14" fill="#ffd166">25</text>
+  <text x="252" y="174" text-anchor="middle" font-size="14" fill="#ffd166">44</text>
+  <text x="316" y="174" text-anchor="middle" font-size="14" fill="#ffd166">17</text>
+  <text x="372" y="174" text-anchor="middle" font-size="14" fill="#ffd166">31</text>
+  <text x="428" y="174" text-anchor="middle" font-size="14" fill="#ffd166">38</text>
+  <text x="484" y="174" text-anchor="middle" font-size="14" fill="#ffd166">52</text>
+  <text x="524" y="173" font-size="12" fill="#8a95b3">1 × 7 = 7</text>
+  <rect x="56" y="214" width="458" height="28" rx="6" fill="#151c2f" stroke="#ffd166" stroke-width="2"/>
+  <text x="82" y="234" text-anchor="middle" font-size="14" fill="#ffd166">3</text>
+  <text x="140" y="234" text-anchor="middle" font-size="14" fill="#ffd166">9</text>
+  <text x="198" y="234" text-anchor="middle" font-size="14" fill="#ffd166">17</text>
+  <text x="256" y="234" text-anchor="middle" font-size="14" fill="#ffd166">25</text>
+  <text x="314" y="234" text-anchor="middle" font-size="14" fill="#ffd166">31</text>
+  <text x="372" y="234" text-anchor="middle" font-size="14" fill="#ffd166">38</text>
+  <text x="430" y="234" text-anchor="middle" font-size="14" fill="#ffd166">44</text>
+  <text x="488" y="234" text-anchor="middle" font-size="14" fill="#ffd166">52</text>
+  <text x="524" y="233" font-size="12" fill="#4fd1c5">17 comparaisons</text>
+  <text x="285" y="276" text-anchor="middle" font-size="14" fill="#4fd1c5">au total : 4 + 6 + 7 = 17 comparaisons pour 8 cartes</text>
+</svg>
+<figcaption>Chaque paquet est déjà trié avant sa fusion. Fusionner deux paquets de m cartes coûte au plus m − 1 comparaisons : 4 fusions de 2 cartes, puis 2 de 4, puis 1 de 8.</figcaption>
+</figure>
+<ol>
+  <li>Côté échanges : les 8 cartes partent du <b>même désordre</b> des deux côtés. Premier passage : 7 comparaisons de voisins, avec échange si nécessaire. Au bout du passage, la plus grande carte est à sa place, tout à droite.</li>
+  <li>On recommence sur les 7 cartes restantes : 6 comparaisons, puis 5, et ainsi de suite jusqu'à la dernière paire. En tout : 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparaisons.</li>
+  <li>Côté fusions : on coupe les 8 cartes en 8 paquets de 1. Niveau 1 : 4 fusions de paquets de 2 cartes, une comparaison chacune, donc 4 comparaisons.</li>
+  <li>Niveau 2 : les 4 paquets deviennent 2 paquets de 4 ; chaque fusion coûte au plus 3 comparaisons, donc 6 en tout. Niveau 3 : une dernière fusion de 8 cartes coûte au plus 7 comparaisons.</li>
+  <li>Les compteurs s'arrêtent à 28 contre 17 : mêmes cartes, même désordre, mais la méthode à fusions a comparé beaucoup moins de couples. À n = 1 000, l'écart devient énorme : environ 500 000 comparaisons contre environ 10 000.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Pour n = 8. Côté échanges : 7 + 6 + 5 + 4 + 3 + 2 + 1 = 28 comparaisons. Côté fusions : 4 × 1 + 2 × 3 + 1 × 7 = 17. La formule le confirme : n·log<sub>2</sub>(n) − n + 1 = 8 × 3 − 8 + 1 = 17, car log<sub>2</sub>(8) = 3.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« On compte aussi les échanges. » Non.</b> Les compteurs de l'animation ne comptent que les <b>comparaisons</b> : un échange déplace une carte, mais il ne mesure rien. Deux cartes qui s'échangent ont d'abord été comparées ; on compte une seule fois ce coup d'œil.</div>
+<div class="note pitfall"><b>« La comparaison n'est pas loyale. »</b> Si : les deux jeux partent du <b>même désordre</b>, sinon l'écart 28 contre 17 ne prouverait rien. Et on compare des <b>pires cas</b> : pour le tri par échanges, le nombre de comparaisons dépend énormément du désordre de départ, beaucoup moins pour le tri fusion.</div>
+<div class="note"><b>log<sub>2</sub>(n), c'est simple.</b> log<sub>2</sub>(n) répond à une seule question : combien de fois peut-on couper n en deux avant d'arriver à 1 ? Pour 8 : 8 → 4 → 2 → 1, donc log<sub>2</sub>(8) = 3. Comme 2<sup>10</sup> = 1 024, on a log<sub>2</sub>(1 000) ≈ 10. C'est ce petit nombre qui rend le tri fusion économe.</div>
+<div class="note"><b>Le gain se paie en mémoire.</b> Pour fusionner, il faut recopier les paquets dans une zone de travail en plus de la liste de départ ; le tri par échanges trie <b>sur place</b>.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le tri par fusions est inventé par le mathématicien <b>John von Neumann</b> en <b>1945</b>, pour l'ordinateur EDVAC alors en projet : son programme de tri est l'un des tout premiers programmes d'ordinateur jamais écrits. Le tri par échanges de voisins circule dans les manuels dès les années 1950 ; personne n'en revendique clairement la paternité, et son nom anglais, « bubble sort », évoque la bulle qui remonte à la surface. En <b>1959</b>, le Britannique <b>Tony Hoare</b> imagine le tri rapide, encore plus économe en comparaisons en moyenne.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="dichotomie.html">La recherche dichotomique</a></li>
+  <li><a href="recursivite.html">La récursivité</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/trier.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

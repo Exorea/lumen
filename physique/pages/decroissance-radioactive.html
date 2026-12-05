@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Décroissance radioactive</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Décroissance radioactive de l'iode 131 (Tle spé).
+   N(t) = N₀·e^(−λt) avec λ = ln 2 / t₁/₂. Les temps de désintégration sont fixés UNE fois
+   dans setup par quantiles de la loi exponentielle, puis répartis au hasard sur les noyaux
+   (VM.rng) : à chaque instant, le nombre de noyaux restants vaut N(t) à ±1 point près.
+   La loi n'est statistique que sur un grand nombre de noyaux.
+   t₁/₂ = 8,02 j est une demi-vie, pas une durée de vie totale. */
+const U=String.fromCharCode(160); // espace insécable avant les unités
+VM.run({
+  title:'Décroissance radioactive', level:'Tle spé',
+  base:{t:0, lam:0, curve:0, marks:0, date:0, formula:0, handles:0},
+  hint:'✋ glisse le point sur la courbe',
+  formula:`<span><span style="color:var(--c4)">N(t) = N₀·e</span><sup><span>−<span style="color:var(--c3)">λ</span><span style="color:var(--c1)">t</span></span></sup></span><span class="eq">;</span><span><span style="color:var(--c1)">t<sub>1/2</sub> = </span>${VM.frac('ln 2','λ','var(--c3)')}</span><span class="eq">;</span><span><span style="color:var(--c4)">N = </span><span id="fN" style="color:var(--c4)">8,0×10¹⁵</span><span class="eq"> à </span><span style="color:var(--c1)">t = </span><span id="fT" style="color:var(--c1)">0,00&nbsp;j</span></span>`,
+  steps:[
+    {caption:'Au départ, N = N₀.', state:{t:0, lam:1}, dur:4200},
+    {caption:'Désintégrations β⁻ au hasard.', state:{t:6, curve:1}, tween:3600, dur:5600},
+    {caption:'La décroissance est exponentielle.', state:{formula:1}, tween:2600, dur:5200},
+    {caption:'À t₁/₂ = 8,02'+U+'j, N = N₀/2.', state:{t:8.02, marks:1}, tween:2600, dur:5800},
+    {caption:'N/N₀ = 0,25 : 16,0'+U+'j écoulés.', state:{t:16, date:1}, tween:2600, dur:5800},
+    {caption:'À toi de faire glisser t.', state:{t:12, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const lam=Math.LN2/8.02, N0=8e15, T12=8.02, TD=16, TMAX=30, NN=64;   // ln 4/λ = 16,04 ≈ 16,0 j
+    this.lam=lam; this.N0=N0; this.T12=T12; this.TD=TD; this.TMAX=TMAX;
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line, bg=c.col.bg;
+    const halo={stroke:bg,'stroke-width':5,'paint-order':'stroke'};
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':size,'text-anchor':anchor||'middle'}); if(w)e.setAttribute('font-weight',700); e.textContent=s; return e;};
+
+    // ---------- échantillon d'iode 131 (x 40–640) ----------
+    const S=c.layer('sample');
+    txt(S,50,62,'Échantillon d’iode 131',ink,19,'start',700);
+    txt(S,640,62,'N₀ = 8,0×10¹⁵ noyaux',mut,16,'end');
+    txt(S,50,82,'1 point = 1,25×10¹⁴ noyaux · schéma, pas à l’échelle',mut,16,'start');
+    c.el(S,'rect',{x:50,y:96,width:550,height:360,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(S,640,514,'t₁/₂ : demi-vie, pas durée de vie totale.',mut,16,'end');
+    // temps de désintégration fixés UNE fois dans setup :
+    const rnd=VM.rng(467);
+    // quantiles de la loi exponentielle : à l'instant t, round(NN·(1−e^(−λt))) noyaux sont
+    // désintégrés, donc NN·e^(−λt) restent — le nombre de points actifs vaut N(t) à ±1 près
+    const td=[]; for(let k=0;k<NN;k++) td.push(-Math.log(1-(k+.5)/NN)/lam);
+    const perm=[...Array(NN).keys()];   // ordre aléatoire au hasard
+    for(let i=NN-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)), w=perm[i]; perm[i]=perm[j]; perm[j]=w; }
+    this.nuc=[];
+    for(let k=0;k<NN;k++){
+      const x=76+(k%8)*70, y=116+Math.floor(k/8)*44, a=rnd()*6.2832;
+      this.nuc.push({x:x,y:y,td:td[perm[k]],dx:Math.cos(a),dy:Math.sin(a)});
+    }
+    this.dot=this.nuc.map(n=>c.el(S,'circle',{cx:n.x,cy:n.y,r:12,fill:c.col.c4,stroke:bg,'stroke-width':2}));
+    // particules β⁻ émises, retenues dans le cadre gauche
+    const defs=c.el(c.svg,'defs',{});
+    const cp=c.el(defs,'clipPath',{id:'clipG'});
+    c.el(cp,'rect',{x:40,y:40,width:620,height:460});
+    const BL=c.layer('beta'); c.set(BL,{'clip-path':'url(#clipG)'});
+    this.arr=this.nuc.map(n=>c.arrow(BL,c.col.c2,4));
+    // légende β⁻ et valeur de N(t)
+    this.legA=c.arrow(S,c.col.c2,4);
+    txt(S,412,488,'β⁻ émis',mut,16,'start');
+    this.readN=txt(S,50,488,'N(t) = 8,0×10¹⁵ noyaux',c.col.c4,23,'start',700);
+
+    // ---------- panneau courbe N(t) (x 680–960) ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:46,width:280,height:454,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(P,820,72,'courbe N(t)',mut,16);
+    const LP=c.layer('lam'); this.gLam=LP; c.set(LP,{opacity:0});
+    txt(LP,696,97,'λ = ln 2 / t₁/₂',c.col.c3,17,'start',700);
+    txt(LP,696,119,'λ = '+VM.fmt(lam,4)+U+'j⁻¹',c.col.c3,17,'start',700);
+    txt(P,944,97,'t₁/₂ = '+VM.fmt(T12,2)+U+'j',c.col.c1,17,'end',700);
+    const L=724, R=936, T=152, B=380;
+    this.g={L:L,R:R,T:T,B:B};
+    const X=t=>L+t/TMAX*(R-L), Y=f=>B-f*(B-T);   // f = N/N₀
+    this.X=X; this.Y=Y;
+    txt(P,L,T-10,'N (×10¹⁵)',ink,16,'start',700);
+    [2,4,6].forEach(v=>{ c.el(P,'line',{x1:L,y1:Y(v/8),x2:R,y2:Y(v/8),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'4 7'});
+      txt(P,L-8,Y(v/8)+5,v+'',c.col.c4,16,'end'); });
+    txt(P,L-8,T+4,'N₀',c.col.c4,16,'end',700);
+    txt(P,L-8,B+5,'0',mut,16,'end');
+    for(let u=5;u<=TMAX;u+=5){ const x=X(u); c.el(P,'line',{x1:x,y1:B,x2:x,y2:B+5,stroke:ln,'stroke-width':2});
+      txt(P,x,B+20,u+'',mut,16); }
+    txt(P,R,B+42,'t'+U+'(j)',mut,16,'end');
+    c.el(P,'line',{x1:L,y1:B,x2:R+4,y2:B,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    c.el(P,'line',{x1:L,y1:B,x2:L,y2:T-6,stroke:ln,'stroke-width':2.5,'stroke-linecap':'round'});
+    // courbe N(t)/N₀ = e^(−λt), axe des temps 0 → 30 j
+    let d='M';
+    for(let i=0;i<=120;i++){ const u=i/120*TMAX; d+=(i?'L':'')+X(u).toFixed(1)+' '+Y(Math.exp(-lam*u)).toFixed(1); }
+    this.curve=c.el(P,'path',{d:d,fill:'none',stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':'0 9999'});
+    this.curveLen=this.curve.getTotalLength();
+    // curseur temporel (draggable à la dernière étape), sous les marques
+    const GC=c.layer('cursor'); this.gC=GC;
+    this.curLine=c.el(GC,'line',{stroke:ink,'stroke-width':2,'stroke-dasharray':'5 5'});
+    this.curDot=c.el(GC,'circle',{r:8,fill:c.col.c4,stroke:bg,'stroke-width':3});
+    this.hit=c.el(GC,'circle',{r:22,fill:'transparent'});
+    c.drag(this.hit,p=>{ c.stop('t'); c.state.t=c.clamp((p.x-L)/(R-L)*TMAX,0,TMAX); });
+    // marque t₁/₂ (orange) : lecture à mi-hauteur
+    const x12=X(T12), y12=Y(0.5);
+    const GM=c.layer('marks'); this.gM=GM;
+    c.el(GM,'line',{x1:x12,y1:y12,x2:x12,y2:B,stroke:c.col.c1,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    c.el(GM,'line',{x1:L,y1:y12,x2:x12,y2:y12,stroke:c.col.c1,'stroke-width':3});
+    c.el(GM,'circle',{cx:x12,cy:y12,r:7,fill:c.col.c1,stroke:bg,'stroke-width':2.5});
+    const l1=txt(GM,x12-10,y12+18,'N₀/2',c.col.c1,16,'end',700); c.set(l1,halo);
+    const l2=txt(GM,x12,B+42,'t₁/₂ = '+VM.fmt(T12,2)+U+'j',c.col.c1,16,'middle',700); c.set(l2,halo);
+    c.set(GM,{opacity:0});
+    // marque de datation (violet) : N/N₀ = 0,25 à t = 16,0 j
+    const xD=X(TD), yD=Y(Math.exp(-lam*TD));   // point de la courbe à t = 16,0 j (N/N₀ ≈ 0,25)
+    const GD=c.layer('date'); this.gD=GD;
+    c.el(GD,'line',{x1:xD,y1:yD,x2:xD,y2:B,stroke:c.col.acc,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    c.el(GD,'circle',{cx:xD,cy:yD,r:7,fill:c.col.acc,stroke:bg,'stroke-width':2.5});
+    txt(GD,xD+8,yD-26,'t = '+VM.fmt(TD,1)+U+'j',c.col.acc,16,'start',700);
+    txt(GD,xD+8,yD-8,'N/N₀ = 0,25',c.col.acc,16,'start',700);
+    c.set(GD,{opacity:0});
+    // valeurs en direct
+    txt(P,696,452,'durée écoulée :',mut,16,'start');
+    this.valT=txt(P,828,452,'t = 0,00'+U+'j',c.col.c1,19,'start',700);
+    this.valR=txt(P,696,480,'N/N₀ = 1,00',c.col.c4,20,'start',700);
+    // valeurs en direct dans la formule
+    this.fN=c.formula.querySelector('#fN');
+    this.fT=c.formula.querySelector('#fT');
+  },
+  render(c,s,t){
+    const lam=this.lam, N0=this.N0, TMAX=this.TMAX;
+    const tt=c.clamp(s.t,0,TMAX);
+    const f=Math.exp(-lam*tt);            // N(t)/N₀
+    const N=N0*f;
+    // noyaux : restants en bleu, désintégrés en gris ; β⁻ qui s'échappe (fonction pure de s.t)
+    for(let i=0;i<this.nuc.length;i++){
+      const n=this.nuc[i], gone=tt>=n.td, age=tt-n.td;
+      c.set(this.dot[i],{fill:gone?c.col.muted:c.col.c4,opacity:gone?.35:1});
+      if(age>0&&age<1){   // β⁻ : flèche courte (28 px max) et à demi transparente
+        const len=Math.min(age*170,28), o=.55*c.clamp(Math.min(age*8,(1-age)*2),0,1);
+        this.arr[i].set({x:n.x,y:n.y},{x:n.x+n.dx*len,y:n.y+n.dy*len},o);
+      } else this.arr[i].set({x:n.x,y:n.y},{x:n.x,y:n.y},0);
+    }
+    this.legA.set({x:368,y:482},{x:402,y:482},1);
+    this.readN.textContent='N(t) = '+VM.fmt(N/1e15,1)+'×10¹⁵ noyaux';
+    // courbe tracée progressivement
+    c.set(this.curve,{'stroke-dasharray':(s.curve*this.curveLen).toFixed(1)+' '+(this.curveLen+10)});
+    // curseur sur la courbe
+    const L=this.g.L, B=this.g.B;
+    const x=this.X(tt), y=this.Y(f);
+    c.set(this.gC,{opacity:s.curve});
+    c.set(this.curLine,{x1:x,y1:y,x2:x,y2:B});
+    c.set(this.curDot,{cx:x,cy:y});
+    c.set(this.hit,{cx:x,cy:y});
+    this.hit.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.gM,{opacity:s.marks});
+    c.set(this.gD,{opacity:s.date});
+    // valeurs en direct
+    c.set(this.gLam,{opacity:s.lam});
+    this.valT.textContent='t = '+VM.fmt(tt,2)+U+'j';
+    this.valR.textContent='N/N₀ = '+VM.fmt(f,2);
+    if(this.fN){ this.fN.textContent=VM.fmt(N/1e15,1)+'×10¹⁵'; this.fT.textContent=VM.fmt(tt,2)+U+'j'; }
+  },
+});
+</script></body></html>

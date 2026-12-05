@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · De la fécondation à l'embryon</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître p (0→1) = temps écoulé : p ≈ 0,35 fécondation dans la trompe près de
+   l'ovaire, p = 1 embryon fixé dans l'épaisseur de la paroi de l'utérus.
+   Toutes les positions sont des fonctions pures de p (et de t pour les flagelles). */
+const OUTER='M200 148 C118 148 92 206 92 292 C92 376 136 426 176 443 L176 466 C176 477 180 481 180 489 L180 514 L220 514 L220 489 C220 481 224 477 224 466 L224 443 C264 426 308 376 308 292 C308 206 282 148 200 148 Z';
+const INNER='M200 166 C134 166 110 216 110 292 C110 366 150 410 186 427 L186 466 C186 474 188 477 188 484 L188 506 L212 506 L212 484 C212 477 214 474 214 466 L214 427 C250 410 290 366 290 292 C290 216 266 166 200 166 Z';
+const cl=x=>{ if(x<258) return 248-(x-238); if(x<310){ const u=(x-258)/52, e=u*u*(3-2*u); return 228-92*e; }
+  return 136-(x-310)*0.075+7*Math.sin((x-310)*0.05); };   // axe de la trompe
+const OV={x:470,y:cl(470)};                               // ovule fécondé dans la trompe, près de l'ovaire
+/* Dispositions des cellules de l'œuf (relatif au centre E) : amas compacts, jointifs,
+   rayons tels que le volume total reste celui de l'œuf (22³ = 2·17,5³ = 4·13,9³ = 8·11³). */
+const A=[
+  [{dx:0,dy:0,r:22}],
+  [{dx:-15.5,dy:0,r:17.5},{dx:15.5,dy:0,r:17.5}],
+  [{dx:-12.5,dy:-12.5,r:13.9},{dx:12.5,dy:-12.5,r:13.9},{dx:-12.5,dy:12.5,r:13.9},{dx:12.5,dy:12.5,r:13.9}],
+  [{dx:-16.5,dy:-15,r:11},{dx:0,dy:-15,r:11},{dx:16.5,dy:-15,r:11},{dx:-8.25,dy:0,r:11},{dx:8.25,dy:0,r:11},{dx:-16.5,dy:15,r:11},{dx:0,dy:15,r:11},{dx:16.5,dy:15,r:11}],
+];
+const MORU=(()=>{ const pts=[{dx:0,dy:0}];                    // morula : 91 cellules ≈ une centaine
+  for(let k=1;k<=5;k++) for(let j=0;j<6*k;j++){ const a=j*2*Math.PI/(6*k)+k*0.4; pts.push({dx:k*8.9*Math.cos(a),dy:k*8.9*Math.sin(a)}); }
+  return pts; })();
+const BL=[{a:.50,b:.57},{a:.60,b:.67},{a:.70,b:.77},{a:.80,b:.88}]; // fenêtres de division 1→2→4→8→≈100
+const sm01=x=>{ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); };
+
+VM.run({
+  title:'De la fécondation à l’embryon', level:'5e',
+  base:{p:0.05, formula:0, handles:0},
+  hint:'✋ glisse le curseur « temps »',
+  formula:'<span><b style="color:var(--c2)">Un ovule</b> + <b style="color:var(--c1)">un spermatozoïde</b> = <b style="color:var(--c3)">un œuf</b>.</span>',
+  steps:[
+    {caption:'L’ovule est émis.', state:{p:0.05}, dur:4200},
+    {caption:'Les spermatozoïdes remontent.', state:{p:0.25}, tween:2600, dur:4600},
+    {caption:'Un seul pénètre l’ovule.', state:{p:0.40}, tween:2600, dur:4800},
+    {caption:'Les noyaux fusionnent.', state:{p:0.50}, tween:2000, dur:4400},
+    {caption:'L’œuf se divise : 2, 4, 8.', state:{p:0.79}, tween:3200, dur:5200},
+    {caption:'L’embryon se fixe dans la paroi.', state:{p:1, formula:1}, tween:3600, dur:5600},
+    {caption:'À toi de jouer.', state:{p:0.5, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    // ---------- zone de découpe : trompe (tube de 70 px) + utérus + ovaire ----------
+    const cp=c.el(c.svg,'clipPath',{id:'clipZone'});
+    const pts=[{x:238,y:248},{x:258,y:228}];
+    for(let x=266;x<548;x+=8) pts.push({x,y:cl(x)});
+    pts.push({x:548,y:cl(548)});
+    const fwd=[], bwd=[];
+    pts.forEach((p,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
+      let dx=b.x-a.x, dy=b.y-a.y; const L=Math.hypot(dx,dy)||1; dx/=L; dy/=L;
+      fwd.push(`${(p.x-dy*36).toFixed(1)} ${(p.y+dx*36).toFixed(1)}`);
+      bwd.push(`${(p.x+dy*36).toFixed(1)} ${(p.y-dx*36).toFixed(1)}`); });
+    c.el(cp,'path',{d:'M'+fwd.join('L')+'L'+bwd.reverse().join('L')+'Z'});
+    c.el(cp,'path',{d:OUTER});
+    c.el(cp,'ellipse',{cx:578,cy:115,rx:32,ry:44});
+    // ---------- utérus en poire (paroi c4, cavité au fond continu) et trompe ouverte dans l'utérus ----------
+    const T=c.layer('tubes');
+    c.el(T,'path',{d:OUTER,fill:c.col.c4});
+    const tubeD='M'+pts.map(p=>`${p.x} ${p.y.toFixed(1)}`).join('L');
+    c.el(T,'path',{d:tubeD,fill:'none',stroke:c.col.c4,'stroke-width':70,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:tubeD,fill:'none',stroke:c.col.bg,'stroke-width':46,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:INNER,fill:c.col.bg});            // cavité : la trompe s'ouvre dedans (col et vagin en bas)
+    // ---------- ovaire (à droite) ----------
+    const O=c.layer('ovaire');
+    c.el(O,'ellipse',{cx:578,cy:115,rx:32,ry:44,fill:c.col.c2,'fill-opacity':0.85,stroke:c.col.bg,'stroke-width':3});
+    [[568,100],[588,122],[572,138]].forEach(q=>c.el(O,'circle',{cx:q[0],cy:q[1],r:5,fill:c.col.bg,opacity:0.55}));
+    // ---------- ovule / œuf / divisions / morula (dans la zone découpée) ----------
+    const LE=c.layer('egg'); c.set(LE,{'clip-path':'url(#clipZone)'});
+    this.tint=c.el(LE,'circle',{fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});   // ovule (c2) avant fécondation
+    this.ovNuc=c.el(LE,'circle',{r:9,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2}); // noyau de l'ovule
+    this.accNuc=c.el(LE,'circle',{r:12,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2,opacity:0}); // noyau fusionné
+    this.cells=[]; this.nucs=[];
+    for(let j=0;j<8;j++){
+      this.cells.push(c.el(LE,'circle',{fill:c.col.c3,stroke:c.col.bg,'stroke-width':2,opacity:0}));
+      this.nucs.push(c.el(LE,'circle',{fill:c.col.acc,opacity:0})); }
+    this.morula=c.el(LE,'g',{opacity:0});
+    const mg=c.el(this.morula,'g',{});
+    MORU.forEach(q=>c.el(mg,'circle',{cx:q.dx.toFixed(1),cy:q.dy.toFixed(1),r:4.7,fill:c.col.c3,stroke:c.col.bg,'stroke-width':1}));
+    MORU.forEach(q=>c.el(mg,'circle',{cx:q.dx.toFixed(1),cy:q.dy.toFixed(1),r:1.6,fill:c.col.acc}));
+    // ---------- spermatozoïdes : 12 dessinés (≈ 10⁸ réels), du vagin vers l'ovule ----------
+    const LS=c.layer('sperm'); c.set(LS,{'clip-path':'url(#clipZone)'});
+    const W=[{x:200,y:508},{x:200,y:440},{x:200,y:350},{x:206,y:278},{x:232,y:242},{x:258,y:228}];
+    for(let x=266;x<446;x+=12) W.push({x,y:cl(x)});
+    W.push({x:446,y:cl(446)});
+    this.spW=W; this.spCum=[0];
+    for(let i=1;i<W.length;i++) this.spCum.push(this.spCum[i-1]+c.dist(W[i-1],W[i]));
+    this.spLen=this.spCum[W.length-1];
+    this.posAt=d=>{ let i=0; while(i<this.spCum.length-2 && d>this.spCum[i+1]) i++;
+      const L=Math.max(1e-6,this.spCum[i+1]-this.spCum[i]), f=c.clamp((d-this.spCum[i])/L,0,1);
+      const a=W[i], b=W[i+1];
+      return {x:c.lerp(a.x,b.x,f), y:c.lerp(a.y,b.y,f), ang:Math.atan2(b.y-a.y,b.x-a.x)}; };
+    this.park=[]; for(let i=0;i<12;i++){ const a=Math.PI+(i-5.5)*0.45, r=24+(i%3)*2.5;
+      this.park.push({x:OV.x+r*Math.cos(a), y:OV.y+0.85*r*Math.sin(a)}); }
+    this.sperm=[];
+    for(let i=0;i<12;i++){ const g=c.el(LS,'g',{});
+      const fl=c.el(g,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2.5,'stroke-linecap':'round'});
+      c.el(g,'ellipse',{rx:6.5,ry:4.5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+      this.sperm.push({g,fl}); }
+    this.spNuc=c.el(LS,'ellipse',{rx:7,ry:5,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5,opacity:0}); // tête qui pénètre
+    // ---------- fixation dans l'épaisseur de la paroi (muqueuse) ----------
+    const F=c.layer('fix');
+    this.embed=c.el(F,'path',{d:'M92 260 C91 292 91 326 93 360 L113 360 C110 326 110 294 112 262 Z',fill:c.col.c4,opacity:0});
+    // ---------- étiquettes ----------
+    const L=c.layer('labels');
+    const tx=(x,y,s,anchor)=>{ const e=c.el(L,'text',{x,y,fill:c.col.muted,'font-size':16,'text-anchor':anchor||'middle'}); e.textContent=s; return e; };
+    tx(400,66,'trompe'); tx(578,54,'ovaire'); tx(88,250,'utérus','end'); tx(232,502,'vagin','start');
+    tx(44,532,'schéma, pas à l’échelle','start');
+    // ---------- panneau de droite ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const pt=(x,y,s,fill,k)=>{ const e=c.el(P,'text',{x,y,fill,'font-size':16,'text-anchor':'start',...(k||{})}); e.textContent=s; return e; };
+    pt(820,74,'Fécondation interne',c.col.ink,{'text-anchor':'middle','font-size':19,'font-weight':700});
+    c.el(P,'circle',{cx:708,cy:100,r:8,fill:c.col.c2});
+    pt(726,106,'1 ovule émis',c.col.ink);
+    c.el(P,'circle',{cx:708,cy:132,r:6,fill:c.col.c1});
+    pt(726,138,'≈ 10⁸ spermatozoïdes',c.col.ink);
+    pt(726,160,'(12 dessinés ici)',c.col.muted);
+    pt(726,182,'un seul pénètre l’ovule',c.col.muted);
+    c.el(P,'line',{x1:700,y1:202,x2:940,y2:202,stroke:c.col.line,'stroke-width':1.5});
+    pt(700,230,'cellules dans l’œuf :',c.col.muted);
+    this.vCell=pt(700,276,'1',c.col.c3,{'font-size':32,'font-weight':700});
+    pt(700,304,'1 → 2 → 4 → 8 → ≈ 100',c.col.muted);
+    pt(700,340,'L’œuf descend vers l’utérus,',c.col.ink);
+    pt(700,366,'puis se fixe dans la paroi.',c.col.ink);
+    pt(700,400,'durée : environ une semaine',c.col.acc,{'font-weight':700});
+    c.el(P,'line',{x1:700,y1:416,x2:940,y2:416,stroke:c.col.line,'stroke-width':1.5});
+    pt(784,438,'fécondation',c.col.muted,{'text-anchor':'middle'});
+    c.el(P,'line',{x1:700,y1:458,x2:940,y2:458,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    [700,784,940].forEach(x=>c.el(P,'line',{x1:x,y1:452,x2:x,y2:464,stroke:c.col.muted,'stroke-width':2}));
+    this.tlProg=c.el(P,'line',{x1:700,y1:458,x2:700,y2:458,stroke:c.col.acc,'stroke-width':4,'stroke-linecap':'round'});
+    pt(700,482,'émission',c.col.muted);
+    pt(940,482,'fixation',c.col.muted,{'text-anchor':'end'});
+    this.dot=c.el(P,'circle',{cx:700,cy:458,r:10,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.dot,q=>{ c.stop('p'); c.state.p=c.clamp((q.x-700)/240,0,1); });
+  },
+  render(c,s,t){
+    const p=s.p;
+    // ----- centre de l'ovule puis de l'œuf : de l'ovaire vers la trompe, puis vers la gauche et l'utérus -----
+    let E;
+    if(p<0.35){ const u=sm01(c.clamp(p/0.15,0,1)); E={x:c.lerp(560,OV.x,u), y:c.lerp(118,OV.y,u)}; }
+    else if(p<0.75){ const u=sm01(c.clamp((p-0.35)/0.40,0,1)); const x=c.lerp(OV.x,330,u); E={x,y:cl(x)}; }
+    else if(p<0.85){ const u=sm01(c.clamp((p-0.75)/0.10,0,1)); E={x:c.lerp(330,252,u), y:c.lerp(cl(330),212,u)}; }
+    else if(p<0.93){ const u=sm01(c.clamp((p-0.85)/0.08,0,1)); E={x:c.lerp(252,200,u), y:c.lerp(212,292,u)}; }
+    else { const u=sm01(c.clamp((p-0.93)/0.07,0,1)); E={x:c.lerp(200,142,u), y:c.lerp(292,312,u)}; }
+    const nucF=sm01(c.clamp((p-0.45)/0.05,0,1));        // fusion des noyaux à p ≈ 0,45
+    const tintOp=p<0.35?1:1-sm01(c.clamp((p-0.35)/0.10,0,1));   // ovule (c2) → œuf (c3)
+    const cellOp=p<0.35?0:sm01(c.clamp((p-0.35)/0.10,0,1));
+    // ----- divisions 1 → 2 → 4 → 8 → ≈ 100 (amas compacts), dans la trompe puis l'utérus -----
+    let bl={a:4,b:4,u:1};
+    for(let i=0;i<4;i++){
+      if(p<BL[i].a){ bl={a:i,b:i,u:0}; break; }
+      if(p<BL[i].b){ bl={a:i,b:i+1,u:sm01((p-BL[i].a)/(BL[i].b-BL[i].a))}; break; }
+    }
+    if(bl.b<4){
+      c.set(this.morula,{opacity:0});
+      const m=A[bl.b].length, n=A[bl.a].length;
+      for(let j=0;j<8;j++){
+        if(j>=m){ c.set(this.cells[j],{opacity:0}); c.set(this.nucs[j],{opacity:0}); continue; }
+        const f=A[bl.a][j%n], to=A[bl.b][j];
+        const r=c.lerp(f.r,to.r,bl.u);
+        c.set(this.cells[j],{cx:E.x+c.lerp(f.dx,to.dx,bl.u), cy:E.y+c.lerp(f.dy,to.dy,bl.u), r, opacity:cellOp});
+        c.set(this.nucs[j],{cx:E.x+c.lerp(f.dx,to.dx,bl.u), cy:E.y+c.lerp(f.dy,to.dy,bl.u), r:Math.max(2.5,r*0.3), opacity:nucF*cellOp});
+      }
+    }else{
+      A[3].forEach((to,j)=>{
+        c.set(this.cells[j],{cx:E.x+to.dx, cy:E.y+to.dy, r:to.r, opacity:cellOp*(1-bl.u)});
+        c.set(this.nucs[j],{cx:E.x+to.dx, cy:E.y+to.dy, r:Math.max(2.5,to.r*0.3), opacity:nucF*cellOp*(1-bl.u)});
+      });
+      c.set(this.morula,{opacity:bl.u, transform:`translate(${E.x.toFixed(1)} ${E.y.toFixed(1)}) scale(${(0.75+0.25*bl.u).toFixed(3)})`});
+    }
+    // ----- ovule, noyaux : c2 + c1 → un seul noyau (acc) -----
+    c.set(this.tint,{cx:E.x, cy:E.y, r:22, opacity:tintOp});
+    c.set(this.ovNuc,{cx:E.x, cy:E.y, opacity:1-nucF});
+    c.set(this.accNuc,{cx:E.x, cy:E.y, r:9+3*nucF, opacity:nucF});
+    // ----- spermatozoïdes : remontée du vagin, du col, de l'utérus puis de la trompe, vers la droite -----
+    const u=sm01(c.clamp((p-0.12)/0.23,0,1)), d=u*this.spLen;
+    const u2=sm01(c.clamp((p-0.35)/0.10,0,1));
+    this.sperm.forEach((sp,i)=>{
+      const pa=this.posAt(c.clamp(d-i*11,0,this.spLen));
+      const lat=((i*7)%11)-5;
+      let ox=pa.x+lat*(-Math.sin(pa.ang)), oy=pa.y+lat*Math.cos(pa.ang), ang=pa.ang;
+      if(i>0 && u2>0){ const pk=this.park[i];                       // les autres se posent autour de l'ovule
+        ox=c.lerp(ox,pk.x,u2); oy=c.lerp(oy,pk.y,u2);
+        const ta=Math.atan2(OV.y-oy,OV.x-ox);
+        ang=Math.atan2(c.lerp(Math.sin(ang),Math.sin(ta),u2), c.lerp(Math.cos(ang),Math.cos(ta),u2));
+      }
+      const op=i===0 ? (p<0.35?1:1-sm01(c.clamp((p-0.35)/0.07,0,1)))   // un seul pénètre
+                     : 1-sm01(c.clamp((p-0.50)/0.15,0,1));             // les autres disparaissent
+      c.set(sp.g,{transform:`translate(${ox.toFixed(1)} ${oy.toFixed(1)}) rotate(${(ang*180/Math.PI).toFixed(1)})`, opacity:op.toFixed(3)});
+      let dd='';
+      for(let k=0;k<=6;k++){ const fx=-6-k*5.5, fy=3.5*Math.sin(t*8+k*1.3+i*1.7);
+        dd+=(k?'L':'M')+fx.toFixed(1)+' '+fy.toFixed(1); }
+      c.set(sp.fl,{d:dd});
+    });
+    const hp=sm01(c.clamp((p-0.36)/0.08,0,1));                 // trajet visible de la tête qui entre
+    c.set(this.spNuc,{cx:c.lerp(E.x-24,E.x-9,hp), cy:E.y, opacity:(p<0.36?0:1)*(1-nucF)});
+    // ----- fixation de l'embryon dans l'épaisseur de la paroi utérine -----
+    c.set(this.embed,{opacity:sm01(c.clamp((p-0.94)/0.06,0,1))});
+    // ----- panneau : compteur en direct et curseur « temps » -----
+    const idx=bl.b<4?(bl.u>0.5?bl.b:bl.a):(bl.u>0.5?4:3);
+    this.vCell.textContent=['1','2','4','8','≈ 100'][idx];
+    c.set(this.tlProg,{x2:700+240*p});
+    c.set(this.dot,{cx:700+240*p});
+    this.dot.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

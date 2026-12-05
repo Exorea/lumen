@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'octet · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>L'octet</b></nav><span class="lt-acts"><a href="../pages/octet.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>L'octet</h1>
+<p class="lede">Une lettre, un pixel, une note de musique : pour la machine, tout cela tient dans des paquets de huit cases à 0 ou 1. Cette page creuse ce que montre l'animation : comment lire un octet, combien de valeurs il peut contenir, et pourquoi on le compte par milliers de milliards.</p>
+
+<h2>L'idée</h2>
+<p>Un <b>bit</b> ne peut valoir que 0 ou 1. Un <b>octet</b> est un groupe de <b>huit bits</b>, lus comme un seul nombre. Chaque case porte un <b>poids</b>, qui vaut le double de celui de sa droite : 1, 2, 4, 8, 16, 32, 64, 128. Pour connaître la valeur de l'octet, on additionne les poids des cases qui contiennent 1.</p>
+<div class="formula">
+valeur = b<sub>7</sub> × 2<sup>7</sup> + b<sub>6</sub> × 2<sup>6</sup> + … + b<sub>1</sub> × 2<sup>1</sup> + b<sub>0</sub> × 2<sup>0</sup><br>
+avec chaque b<sub>i</sub> égal à 0 ou 1
+</div>
+<p>Avec huit cases à deux états, on obtient 2<sup>8</sup> = 256 combinaisons différentes. Un octet peut donc prendre 256 valeurs, de 0 à 255. C'est assez pour coder une lettre, une couleur de base ou un petit nombre : voilà pourquoi la mémoire d'un ordinateur se mesure en octets.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un octet contenant 01000001 : on additionne les poids 64 et 1, ce qui donne 65, le code de la lettre A">
+  <text x="318" y="38" text-anchor="middle" font-size="15" fill="#8a95b3">les huit cases d'un octet, ici 01000001</text>
+  <text x="44" y="99" text-anchor="end" font-size="13" fill="#8a95b3">bit</text>
+  <text x="44" y="148" text-anchor="end" font-size="13" fill="#8a95b3">poids</text>
+  <rect x="64" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="128" y="64" width="58" height="56" rx="8" fill="#ff7a59" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="192" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="256" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="320" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="384" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="448" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="512" y="64" width="58" height="56" rx="8" fill="#ff7a59" stroke="#ff7a59" stroke-width="2"/>
+  <text x="93" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="157" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#0d1220">1</text>
+  <text x="221" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="285" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="349" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="413" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="477" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="541" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#0d1220">1</text>
+  <text x="93" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">128</text>
+  <text x="157" y="148" text-anchor="middle" font-size="15" fill="#ffd166">64</text>
+  <text x="221" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">32</text>
+  <text x="285" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">16</text>
+  <text x="349" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">8</text>
+  <text x="413" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">4</text>
+  <text x="477" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">2</text>
+  <text x="541" y="148" text-anchor="middle" font-size="15" fill="#ffd166">1</text>
+  <text x="318" y="200" text-anchor="middle" font-size="26" font-weight="700" fill="#4fd1c5">64 + 1 = 65</text>
+  <text x="318" y="230" text-anchor="middle" font-size="14" fill="#8a95b3">dans la table ASCII, la lettre A porte justement le numéro 65</text>
+  <text x="318" y="275" text-anchor="middle" font-size="14" fill="#9b8cff">1 ko = 1 000 octets · 1 Mo = 1 000 ko · 1 Go = 1 000 Mo · 1 To = 1 000 Go</text>
+</svg>
+<figcaption>Lecture d'un octet : sous chaque case, son poids. On additionne les poids des cases allumées. Ici 01000001 vaut 65.</figcaption>
+</figure>
+<ol>
+  <li>On écrit les poids sous les huit cases, de 1 à droite à 128 à gauche : chaque poids vaut le double du précédent.</li>
+  <li>On regarde chaque case : si elle contient 1, on garde son poids ; si elle contient 0, il ne compte pas.</li>
+  <li>On additionne les poids gardés : c'est la valeur de l'octet, en base dix.</li>
+  <li>Quand toutes les cases sont à 1, la somme donne 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255 : c'est le maximum d'un octet.</li>
+  <li>En cliquant les cases de l'animation, tu fais basculer chaque bit entre 0 et 1, et la valeur se recalcule à chaque fois avec la même somme.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons 01000001. Les cases allumées portent les poids 64 et 1 : la valeur vaut 64 + 1 = 65, et 65 est le numéro de la lettre A dans la table ASCII. Une lettre pèse donc environ 1 octet. À l'autre bout de l'échelle : une photo de 4 millions de pixels, chacun décrit par 3 octets (rouge, vert, bleu), pèse 4 000 000 × 3 = 12 000 000 octets, soit environ 12 Mo. Toutes les cases à 1 donnent 255, et huit bits offrent bien 256 valeurs, de 0 à 255.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« 1 ko, c'est 1 024 octets. » Plus tout à fait.</b> En unités du Système international, chaque préfixe vaut une puissance de 1 000 : 1 ko = 1 000 octets, 1 Mo = 1 000 ko, et ainsi de suite. La confusion vient de 2<sup>10</sup> = 1 024, proche de 1 000 : pour compter en puissances de 2, on a créé le <b>kibioctet</b> (Kio), qui vaut lui 1 024 octets. Ko et Kio sont donc deux unités différentes, et 32 Ko valent exactement 32 000 octets.</div>
+<div class="note pitfall"><b>« Un octet, c'est sept bits. » Non, huit.</b> Certaines vieilles machines utilisaient 6 ou 7 bits, mais la norme aujourd'hui est bien le groupe de huit. Retiens aussi qu'un octet va de 0 à 255 : il n'y a pas de 256, car 256 s'écrirait 100000000, sur neuf cases.</div>
+<div class="note"><b>L'échelle complète, par 1 000.</b> 1 kilooctet (ko) = 1 000 octets ; 1 mégaoctet (Mo) = 1 000 ko = 1 million d'octets ; 1 gigaoctet (Go) = 1 000 Mo = 1 milliard ; 1 téraoctet (To) = 1 000 Go = 1 000 milliards. Pour situer : un texte d'une page, quelques ko ; une chanson compressée, quelques Mo ; un film en haute définition, quelques Go ; le disque d'un ordinateur, plusieurs centaines de Go ou quelques To.</div>
+<div class="note"><b>Un caractère ne pèse pas toujours 1 octet.</b> La lettre A tient sur 1 octet, mais dans l'encodage UTF-8, un « é » en occupe 2, et certains caractères jusqu'à 4. La taille d'un texte dépend donc aussi de la table qui associe numéros et caractères.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le mot anglais <i>byte</i> est créé par <b>Werner Buchholz</b> en <b>1956</b>, pendant la conception d'un ordinateur d'IBM. À l'époque, sa taille variait selon les machines : ce n'est qu'avec l'IBM System/360, en <b>1964</b>, que le groupe de huit bits s'impose largement. Le français <b>« octet »</b> a été adopté pour désigner précisément ces huit bits, sans ambiguïté. Plus tard, comme les puissances de 2 et de 1 000 se confondaient, la <b>Commission électrotechnique internationale</b> introduit en <b>1998</b> les préfixes binaires kibi, mébi et gibi, qui donnent les unités Kio, Mio et Gio.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="unicode.html">Texte : d'ASCII à Unicode</a></li>
+  <li><a href="pixels-rvb.html">Image : pixels et RVB</a></li>
+  <li><a href="compression.html">La compression</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/octet.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

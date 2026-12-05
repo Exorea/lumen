@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · PBR: roughness and metalness</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* PBR: roughness and metalness (Level 8).
+   Orthographic front view: the viewer sits at +z looking down -z, so v = (0,0,1) and n·v = n.z.
+   A 5x3 grid of spheres (front hemisphere, lat/long patches). Columns = roughness 0.1..0.9,
+   rows = metalness 0 / 0.5 / 1. Albedo = c1 orange everywhere.
+   One draggable directional light L (widget top right) of intensity I = 3, plus a gradient
+   environment (sky above, ground below by normal.y, blurred towards the average with roughness).
+   Cook-Torrance microfacet BRDF per patch, with α = roughness²:
+     D = α² / (π ((n·h)²(α² − 1) + 1)²)   (GGX),  h = norm(l + v)
+     F = F0 + (1 − F0)(1 − v·h)⁵          (Schlick; F0 = 0.04 dielectric, F0 = albedo metal)
+     G = G1(n·l)·G1(n·v),  G1(x) = x/(x(1−k)+k),  k = (roughness+1)²/8   (Smith-Schlick)
+     specular = D·F·G / (4 (n·l)(n·v)) · (n·l) · I
+     diffuse  = k_d · albedo/π · (n·l) · I,   k_d = (1 − metalness)(1 − F)
+     environment rim: F(n·v) · env(normal.y), env = mix(ground, sky, 0.5+0.5·n.y)
+   The GGX highlight at low roughness is narrower than one patch, so the specular term is
+   evaluated both at the patch centre and at the point of the patch closest to h (max). */
+const V=VM.v3, deg=Math.PI/180;
+const NLAT=20, NLON=15;                              // 300 patches per sphere, 15 spheres = 4500 total
+const ROU=[0.1,0.3,0.5,0.7,0.9], MET=[0,0.5,1];
+const GX0=118, GDX=116, GY0=160, GDY=140, GR=42;     // 5x3 grid, spheres span x 76..624
+const SCX=350, SCY=285, SR=105;                      // solo sphere (step 1) = grid slot [0][1]
+const LC={x:820,y:160}, LR=54;                       // light widget, top right
+const ALB={r:1.0,g:0.478,b:0.349};                   // c1 #ff7a59 as albedo
+const SKY={r:0.486,g:0.769,b:1.0}, GND={r:0.42,g:0.35,b:0.31};   // c4 sky, brown ground
+const ENVA={r:(SKY.r+GND.r)/2, g:(SKY.g+GND.g)/2, b:(SKY.b+GND.b)/2};
+const LCOL={r:1,g:0.95,b:0.86}, IL=3, AMB=0.10, KENV=1.0;
+const cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+const f2=x=>x.toFixed(2).replace('-','−');
+const P3=(la,lo)=>({x:Math.cos(la)*Math.sin(lo), y:Math.sin(la), z:Math.cos(la)*Math.cos(lo)});
+/* front-hemisphere patches (z >= 0), painter-sorted far -> near */
+const PT=[];
+for(let i=0;i<NLAT;i++)for(let j=0;j<NLON;j++){
+  const la0=(-90+i*180/NLAT)*deg, la1=(-90+(i+1)*180/NLAT)*deg;
+  const lo0=(-90+j*180/NLON)*deg, lo1=(-90+(j+1)*180/NLON)*deg;
+  const q=[P3(la0,lo0),P3(la0,lo1),P3(la1,lo1),P3(la1,lo0)];
+  const m=V.norm(P3((la0+la1)/2,(lo0+lo1)/2));
+  PT.push({m,la0,la1,lo0,lo1,pts:q.map(p=>`${p.x.toFixed(3)},${(-p.y).toFixed(3)}`).join(' ')});
+}
+PT.sort((a,b)=>a.m.z-b.m.z);
+let E={}, SP=[];
+
+/* colour of one patch (normal m) under light L (unit, towards the light), half-vector H */
+function shade(p, metal, rough, specA, envA, L, H, laH, loH){
+  const m=p.m;
+  const nl=m.x*L.x+m.y*L.y+m.z*L.z;
+  const nv=Math.max(m.z,1e-4);                       // n·v, v = (0,0,1)
+  const F0r=(1-metal)*0.04+metal*ALB.r, F0g=(1-metal)*0.04+metal*ALB.g, F0b=(1-metal)*0.04+metal*ALB.b;
+  const f5s=Math.pow(1-cl(H.z,0,1),5);               // (1 − v·h)⁵, v·h = h.z
+  const Fsr=F0r+(1-F0r)*f5s, Fsg=F0g+(1-F0g)*f5s, Fsb=F0b+(1-F0b)*f5s;
+  /* diffuse: k_d · albedo/π · (n·l) · I, k_d = (1 − metalness)(1 − F) */
+  const kd=(1-metal)*(1-Fsr);
+  const dl=Math.max(nl,0)*IL/Math.PI;
+  let r=ALB.r*(kd*dl+AMB*(1-metal)), g=ALB.g*(kd*dl+AMB*(1-metal)), b=ALB.b*(kd*dl+AMB*(1-metal));
+  if(specA>0.003 && nl>1e-4){
+    const a=rough*rough, a2=Math.max(a*a,1e-6), ksm=(rough+1)*(rough+1)/8;
+    const specAt=mm=>{
+      const n2=mm.x*L.x+mm.y*L.y+mm.z*L.z;           // n·l
+      if(n2<1e-4) return 0;
+      const v2=Math.max(mm.z,1e-4);                  // n·v
+      const nh=Math.max(mm.x*H.x+mm.y*H.y+mm.z*H.z,0);
+      const den=nh*nh*(a2-1)+1;
+      const D=a2/(Math.PI*den*den);                  // GGX distribution
+      const G=(n2/(n2*(1-ksm)+ksm))*(v2/(v2*(1-ksm)+ksm));   // Smith-Schlick geometry
+      return D*G/(4*n2*v2)*n2*IL*specA;              // D·G/(4(n·l)(n·v)) · (n·l) · I
+    };
+    let s=specAt(m);
+    const m2=P3(cl(laH,p.la0,p.la1),cl(loH,p.lo0,p.lo1));   // patch point closest to h
+    s=Math.max(s,specAt(m2));
+    r+=s*Fsr*LCOL.r; g+=s*Fsg*LCOL.g; b+=s*Fsb*LCOL.b;
+  }
+  if(envA>0.003){
+    const t=cl(0.5+0.5*m.y,0,1);                     // sky above, ground below, by normal.y
+    let eR=GND.r+(SKY.r-GND.r)*t, eG=GND.g+(SKY.g-GND.g)*t, eB=GND.b+(SKY.b-GND.b)*t;
+    eR+=(ENVA.r-eR)*rough; eG+=(ENVA.g-eG)*rough; eB+=(ENVA.b-eB)*rough;  // blur with roughness
+    const fe5=Math.pow(1-cl(m.z,0,1),5);             // F(n·v): grazing angles -> 1
+    const ke=KENV*envA;
+    r+=(F0r+(1-F0r)*fe5)*eR*ke; g+=(F0g+(1-F0g)*fe5)*eG*ke; b+=(F0b+(1-F0b)*fe5)*eB*ke;
+  }
+  return `rgb(${cl(Math.round(r*255),0,255)},${cl(Math.round(g*255),0,255)},${cl(Math.round(b*255),0,255)})`;
+}
+
+VM.run({
+  title:'PBR: roughness and metalness', level:'Level 8', hint:'✋ drag the light',
+  formula:`<span style="font-style:italic">f</span><span class="eq">=</span><span style="color:var(--muted)">k<sub>d</sub></span><span class="eq">·</span><span style="color:var(--c1);font-style:italic">albedo</span><span class="eq">/π</span><span class="eq">+</span>${VM.frac('<span style="color:var(--c2)">D</span>·<span style="color:var(--accent)">F</span>·<span style="color:var(--good)">G</span>','4(<span style="color:var(--c4)">n</span>·<span style="color:var(--c3)">l</span>)(<span style="color:var(--c4)">n</span>·<span style="color:var(--c3)">v</span>)')}<span class="mono" style="font-size:.55em;color:var(--muted);margin-left:16px">k<sub>d</sub>=(1−metal)(1−F) · α=roughness² · F₀=0.04 · v=(0,0,1) · L=(<span id="plx">−0.43</span>, <span id="ply">0.77</span>, <span id="plz">0.48</span>)</span>`,
+  base:{solo:0, row:0, fres:0, grid:0, labels:0, formula:0, handles:0, lx:-0.43, ly:0.77, lz:0.48},
+  steps:[
+    {caption:'One sphere, plain diffuse.',           state:{solo:1}, dur:4600},
+    {caption:'Roughness spreads the highlight.',     state:{solo:0,row:1}, tween:2000, dur:6400},
+    {caption:'Fresnel brightens grazing edges.',     state:{fres:1}, tween:1800, dur:5600},
+    {caption:'Metal: no diffuse, tinted specular.',  state:{grid:1, formula:1}, tween:2200, dur:6400},
+    {caption:'Roughness across, metalness down.',    state:{labels:1}, dur:5200},
+    {caption:'Drag the light around.',               state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const defs=layer('defs');
+    const gr=el(defs,'linearGradient',{id:'skyg',x1:0,y1:0,x2:0,y2:1});
+    el(gr,'stop',{offset:'0%','stop-color':col.c4});
+    el(gr,'stop',{offset:'100%','stop-color':'#6b5a4e'});
+    const pn=layer('panel'), sc=layer('scene'), lb=layer('labels'), hd=layer('handles');
+    /* right panel: light widget + environment gradient + F0 notes */
+    E.panel=el(pn,'rect',{x:680,y:48,width:280,height:464,rx:12,fill:col.panel,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.pTitle=el(pn,'text',{x:LC.x,y:70,'text-anchor':'middle','font-size':15,fill:col.muted}); E.pTitle.textContent='directional light';
+    E.ring=el(pn,'circle',{cx:LC.x,cy:LC.y,r:LR,fill:'none',stroke:col.line,'stroke-width':2});
+    E.arrow=el(pn,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    E.head=el(pn,'polygon',{fill:col.c3});
+    E.hLight=el(hd,'circle',{r:14,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2.5});
+    c.drag(E.hLight,p=>{
+      let ux=(p.x-LC.x)/LR, uy=-(p.y-LC.y)/LR;      // screen y down -> world y up
+      const q=ux*ux+uy*uy;
+      if(q>0.95){ const k=Math.sqrt(0.95/q); ux*=k; uy*=k; }   // keep l.z >= ~0.22 (light in front)
+      c.state.lx=ux; c.state.ly=uy; c.state.lz=Math.sqrt(Math.max(1-ux*ux-uy*uy,0.05));
+      c.stop('lx','ly','lz');
+    });
+    E.ltxt=el(pn,'text',{x:LC.x,y:250,'text-anchor':'middle','font-size':16,'class':'mono',fill:col.ink});
+    E.f0a=el(pn,'text',{x:700,y:294,'font-size':16,fill:col.acc}); E.f0a.textContent='F₀ = 0.04 (dielectric)';
+    E.f0b=el(pn,'text',{x:700,y:316,'font-size':16,fill:col.acc}); E.f0b.textContent='F₀ = albedo (metal)';
+    E.envG=el(pn,'g');
+    el(E.envG,'text',{x:885,y:272,'text-anchor':'middle','font-size':15,fill:col.muted}).textContent='environment';
+    el(E.envG,'rect',{x:872,y:284,width:26,height:162,rx:6,fill:'url(#skyg)',stroke:col.line,'stroke-width':1.5});
+    el(E.envG,'text',{x:906,y:298,'font-size':15,fill:col.muted}).textContent='sky';
+    el(E.envG,'text',{x:906,y:440,'font-size':15,fill:col.muted}).textContent='ground';
+    el(E.envG,'text',{x:885,y:470,'text-anchor':'middle','font-size':15,fill:col.muted}).textContent='blurred by roughness';
+    /* 15 spheres, unit-space patch polygons (transform places/scales each group) */
+    for(let k=0;k<15;k++){
+      const g=el(sc,'g',{opacity:0});
+      el(g,'circle',{cx:0,cy:0,r:1.02,fill:col.bg});   // hides anti-alias seams between patches
+      SP.push({g,polys:PT.map(p=>el(g,'polygon',{points:p.pts,stroke:'none'}))});
+    }
+    /* axis labels */
+    E.lab=el(lb,'g',{opacity:0});
+    const rt=el(E.lab,'text',{x:350,y:80,'text-anchor':'middle','font-size':16,'font-style':'italic',fill:col.muted}); rt.textContent='roughness →';
+    ROU.forEach((rv,q)=>{ const t=el(E.lab,'text',{x:GX0+q*GDX,y:GY0-GR-14,'text-anchor':'middle','font-size':15,fill:col.muted}); t.textContent=rv.toFixed(1); });
+    const mt=el(E.lab,'text',{x:30,y:GY0+GDY,'text-anchor':'middle','font-size':16,'font-style':'italic',fill:col.muted,transform:`rotate(-90 30 ${GY0+GDY})`}); mt.textContent='metalness ↓';
+    MET.forEach((mv,r)=>{ const t=el(E.lab,'text',{x:68,y:GY0+r*GDY+5,'text-anchor':'end','font-size':15,fill:col.muted}); t.textContent=mv.toFixed(1); });
+    E.plx=document.getElementById('plx'); E.ply=document.getElementById('ply'); E.plz=document.getElementById('plz');
+  },
+  render(c,s,t){
+    const {set}=c;
+    const L=V.norm({x:s.lx,y:s.ly,z:s.lz});
+    const H=V.norm({x:L.x,y:L.y,z:L.z+1});           // h = norm(l + v), v = (0,0,1)
+    const laH=Math.asin(cl(H.y,-1,1)), loH=Math.atan2(H.x,H.z);
+    const ui=Math.max(s.solo,s.row,s.grid);
+    for(let k=0;k<15;k++){
+      const r=(k/5)|0, q=k%5, sp=SP[k], solo=(k===1)?s.solo:0;
+      const vis=Math.max(r===0?Math.max(s.row,s.grid):s.grid, solo);
+      let cx=GX0+q*GDX, cy=GY0+r*GDY, R=GR;
+      if(solo>0){ cx=c.lerp(cx,SCX,solo); cy=c.lerp(cy,SCY,solo); R=c.lerp(GR,SR,solo); }
+      set(sp.g,{opacity:vis, transform:`translate(${cx.toFixed(1)} ${cy.toFixed(1)}) scale(${R.toFixed(2)})`});
+      if(vis>0.01){
+        const fade=1-solo;                            // step 1: the solo sphere is plain diffuse
+        const metal=MET[r], rough=ROU[q];
+        const specA=vis*fade, envA=s.fres*vis*fade;
+        for(let i=0;i<PT.length;i++)
+          sp.polys[i].setAttribute('fill', shade(PT[i],metal,rough,specA,envA,L,H,laH,loH));
+      }
+    }
+    set(E.lab,{opacity:s.labels});
+    /* light widget (top right) */
+    set(E.panel,{opacity:ui});
+    set(E.pTitle,{opacity:ui});
+    set(E.ring,{opacity:ui*0.9});
+    const hx=LC.x+L.x*LR, hy=LC.y-L.y*LR;
+    set(E.arrow,{x1:LC.x,y1:LC.y,x2:hx,y2:hy,opacity:ui});
+    const dx=L.x, dy=-L.y, px=-dy, py=dx;
+    set(E.head,{points:`${hx},${hy} ${hx-dx*15+px*7},${hy-dy*15+py*7} ${hx-dx*15-px*7},${hy-dy*15-py*7}`,opacity:ui});
+    set(E.hLight,{cx:hx,cy:hy,opacity:s.handles,'fill-opacity':(s.handles*(0.25+0.1*Math.sin(t*3))).toFixed(3)});
+    E.hLight.style.pointerEvents=s.handles>0.5?'auto':'none';
+    set(E.ltxt,{opacity:ui});
+    E.ltxt.textContent=`L = (${f2(L.x)}, ${f2(L.y)}, ${f2(L.z)})`;
+    set(E.f0a,{opacity:s.fres}); set(E.f0b,{opacity:s.fres}); set(E.envG,{opacity:s.fres});
+    /* live values in the formula bar */
+    if(E.plx){ E.plx.textContent=f2(L.x); E.ply.textContent=f2(L.y); E.plz.textContent=f2(L.z); }
+  }
+});
+</script>
+</body>
+</html>

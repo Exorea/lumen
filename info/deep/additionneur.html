@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'additionneur · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>L'additionneur</b></nav><span class="lt-acts"><a href="../pages/additionneur.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>L'additionneur</h1>
+<p class="lede">Dans l'animation, deux rangées de 4 bits s'ajoutent colonne par colonne, avec des retenues qui se propagent d'une colonne à la suivante. Cette page explique la règle exacte de ce calcul posé, et montre qu'il est identique à l'addition apprise à l'école, simplement en base 2.</p>
+
+<h2>L'idée</h2>
+<p>Poser une addition en binaire ressemble au calcul posé appris à l'école : on traite les colonnes de la droite vers la gauche, on écrit un chiffre sous la ligne, et parfois on garde une retenue pour la colonne suivante. Une seule chose change : en base 2, une colonne déborde dès que la somme atteint 2, et non 10.</p>
+<div class="formula">Pour chaque colonne, on calcule s = a + b + r, où r est la retenue entrante. On pose le reste de s modulo 2, et on garde la partie entière de s ÷ 2 comme retenue sortante.</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 1000 540" role="img" aria-label="Addition posée en binaire : 0110 plus 0011 égale 1001, avec retenues au-dessus des colonnes et afficheur décimal à droite">
+  <!-- étiquettes de lignes -->
+  <text x="52" y="84" font-size="13" fill="#8a95b3">retenues</text>
+  <text x="52" y="182" font-size="13" fill="#8a95b3">a</text>
+  <text x="52" y="262" font-size="13" fill="#8a95b3">b</text>
+  <text x="52" y="342" font-size="13" fill="#8a95b3">résultat</text>
+
+  <!-- retenues au-dessus des colonnes : 0 1 1 0 -->
+  <rect x="228" y="64" width="44" height="30" rx="6" fill="#ffd166"/>
+  <text x="250" y="85" text-anchor="middle" font-size="16" fill="#3a4566">0</text>
+  <rect x="318" y="64" width="44" height="30" rx="6" fill="#ffd166"/>
+  <text x="340" y="85" text-anchor="middle" font-size="16" fill="#3a4566">1</text>
+  <rect x="408" y="64" width="44" height="30" rx="6" fill="#ffd166"/>
+  <text x="430" y="85" text-anchor="middle" font-size="16" fill="#3a4566">1</text>
+  <rect x="498" y="64" width="44" height="30" rx="6" fill="#ffd166"/>
+  <text x="520" y="85" text-anchor="middle" font-size="16" fill="#3a4566">0</text>
+
+  <!-- rangée a -->
+  <rect x="218" y="150" width="64" height="44" rx="8" fill="#ff7a59"/>
+  <text x="250" y="179" text-anchor="middle" font-size="20" fill="#3a4566">0</text>
+  <rect x="308" y="150" width="64" height="44" rx="8" fill="#ff7a59"/>
+  <text x="340" y="179" text-anchor="middle" font-size="20" fill="#3a4566">1</text>
+  <rect x="398" y="150" width="64" height="44" rx="8" fill="#ff7a59"/>
+  <text x="430" y="179" text-anchor="middle" font-size="20" fill="#3a4566">1</text>
+  <rect x="488" y="150" width="64" height="44" rx="8" fill="#ff7a59"/>
+  <text x="520" y="179" text-anchor="middle" font-size="20" fill="#3a4566">0</text>
+
+  <!-- plus -->
+  <text x="170" y="212" text-anchor="middle" font-size="28" fill="#3a4566">+</text>
+
+  <!-- rangée b -->
+  <rect x="218" y="230" width="64" height="44" rx="8" fill="#4fd1c5"/>
+  <text x="250" y="259" text-anchor="middle" font-size="20" fill="#3a4566">0</text>
+  <rect x="308" y="230" width="64" height="44" rx="8" fill="#4fd1c5"/>
+  <text x="340" y="259" text-anchor="middle" font-size="20" fill="#3a4566">0</text>
+  <rect x="398" y="230" width="64" height="44" rx="8" fill="#4fd1c5"/>
+  <text x="430" y="259" text-anchor="middle" font-size="20" fill="#3a4566">1</text>
+  <rect x="488" y="230" width="64" height="44" rx="8" fill="#4fd1c5"/>
+  <text x="520" y="259" text-anchor="middle" font-size="20" fill="#3a4566">1</text>
+
+  <!-- trait de séparation -->
+  <line x1="200" y1="300" x2="600" y2="300" stroke="#3a4566" stroke-width="2.5"/>
+
+  <!-- résultat -->
+  <rect x="218" y="320" width="64" height="44" rx="8" fill="#7cc4ff"/>
+  <text x="250" y="349" text-anchor="middle" font-size="20" fill="#3a4566">1</text>
+  <rect x="308" y="320" width="64" height="44" rx="8" fill="#7cc4ff"/>
+  <text x="340" y="349" text-anchor="middle" font-size="20" fill="#3a4566">0</text>
+  <rect x="398" y="320" width="64" height="44" rx="8" fill="#7cc4ff"/>
+  <text x="430" y="349" text-anchor="middle" font-size="20" fill="#3a4566">0</text>
+  <rect x="488" y="320" width="64" height="44" rx="8" fill="#7cc4ff"/>
+  <text x="520" y="349" text-anchor="middle" font-size="20" fill="#3a4566">1</text>
+  <text x="600" y="349" font-size="15" fill="#8a95b3">= 9</text>
+  <text x="600" y="375" font-size="12" fill="#8a95b3">en décimal</text>
+
+  <!-- panneau droit -->
+  <rect x="680" y="70" width="280" height="300" rx="12" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="820" y="130" text-anchor="middle" font-size="26" fill="#ff7a59">a = 0110</text>
+  <text x="820" y="175" font-size="13" fill="#8a95b3">soit 6</text>
+  <text x="820" y="230" text-anchor="middle" font-size="26" fill="#4fd1c5">b = 0011</text>
+  <text x="820" y="275" font-size="13" fill="#8a95b3">soit 3</text>
+  <line x1="700" y1="305" x2="940" y2="305" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <text x="820" y="340" text-anchor="middle" font-size="30" fill="#7cc4ff">a + b = 1001</text>
+  <text x="820" y="368" text-anchor="middle" font-size="20" fill="#7cc4ff">soit 9</text>
+</svg>
+<figcaption>Deux nombres de quatre bits posés en colonnes, leurs retenues au-dessus, et la somme en dessous : 0110 + 0011 = 1001, soit 6 + 3 = 9 en décimal.</figcaption>
+</figure>
+<ol>
+  <li>On pose l'addition en colonnes : 0110 + 0011, c'est-à-dire 6 + 3. Les bits de a sont en orange, ceux de b en turquoise ; les petites cases du haut montrent la retenue que chaque colonne envoie à la suivante.</li>
+  <li>Colonne de droite, poids 1 : 0 + 1 = 1. On pose 1, aucune retenue.</li>
+  <li>Colonne du poids 2 : 1 + 1 = 2. Mais 2 ne s'écrit pas avec un seul chiffre en binaire : 2 = 10 en binaire. On pose donc 0, et on retient 1.</li>
+  <li>Colonne du poids 4 : 1 + 0 + 1 = 2. Même situation : on pose 0, et la retenue repart comme une vague vers la dernière colonne.</li>
+  <li>Dernière colonne, poids 8 : 0 + 0 + 1 = 1. On pose 1. Le résultat se lit sous la ligne : 1001, c'est-à-dire 9.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Vérifions en décimal : 6 + 3 = 9, et 1001 en binaire vaut bien 8 + 1 = 9. La colonne où l'on pose 0 et retient 1 joue exactement le rôle du passage à la dizaine à l'école ; seule la base change.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« 1 + 1 = 2. » Faux en binaire.</b> Le chiffre 2 n'existe pas : seuls 0 et 1 existent. On écrit 10, un « zéro » suivi d'une retenue de 1. Dire 2 est l'erreur la plus fréquente chez les débutants.</div>
+<div class="note pitfall"><b>« Oublier la retenue entrante. »</b> Chaque colonne reçoit trois éléments : le bit de a, le bit de b, et la retenue venue de la droite. Sans elle, le résultat deviendrait 1011, c'est-à-dire 11, au lieu de 1001, c'est-à-dire 9.</div>
+<div class="note"><b>La retenue se propage de droite à gauche</b>, exactement comme la dizaine qui traverse les colonnes dans une addition décimale. Si une retenue sort de la dernière colonne de gauche, on écrit simplement un chiffre de plus : l'addition de deux nombres de n bits peut donner un résultat de n + 1 bits.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'arithmétique binaire est exposée dès le XVII<sup>e</sup> siècle. Leibniz la décrit dans un manuscrit de 1679, puis publie en 1703, dans les mémoires de l'Académie royale des sciences de Paris, son <i>Explication de l'arithmétique binaire</i>, où il montre que toute l'arithmétique ordinaire se refait avec les seuls chiffres 0 et 1. Le calcul posé en colonnes, avec ses retenues, s'y trouve déjà tout monté.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="portes-logiques.html">Les portes logiques</a></li>
+  <li><a href="octet.html">L'octet</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/additionneur.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

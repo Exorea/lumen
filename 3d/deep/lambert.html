@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Lambert's cosine law</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 5" data-level-fr="Niveau 5">
+<article class="deep">
+
+<h1 lang="en">Lambert's cosine law</h1>
+<h1 lang="fr">Loi du cosinus de Lambert</h1>
+<p class="lede" lang="en">Why a tilted surface looks dimmer: the same beam of light spreads over a larger footprint, and brightness falls exactly as cos θ.</p>
+<p class="lede" lang="fr">Pourquoi une surface inclinée paraît plus sombre : le même faisceau s’étale davantage et la luminosité baisse exactement en cos θ.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Light that hits a <b>matte surface</b> is scattered in every direction, like a ball off a rough wall. How much light the surface <i>receives</i> depends on its angle: facing the light it catches the whole beam; tilted, the same beam spreads over a larger patch. Each square metre of surface then gets less energy — exactly <b>cos θ</b> times less, where θ is the angle between the surface's <b>normal</b> (its perpendicular direction <span class="c4">n</span>) and the direction <span class="c1">L</span> towards the light.</p>
+<p>Why it matters: this single cosine gives 3D objects their sense of volume. A flat colour cannot tell a sphere from a disk; the gradual falloff of light towards the shadow side can. The term below is the <b>diffuse</b> part of almost every lighting model (Phong, PBR), evaluated by GPUs for millions of pixels each frame.</p>
+<p>In the formula, <code>I</code> is the light reaching the eye, <code>I<sub>light</sub></code> the lamp's intensity, <code>k<sub>d</sub></code> the surface colour, and <code>max(0, n·L)</code> the cosine term — for unit vectors, <code>n·L</code> is exactly cos θ.</p>
+</div>
+<div lang="fr">
+<p>La lumière qui frappe une <b>surface mate</b> est renvoyée dans toutes les directions. Mais la quantité reçue dépend de l’angle : face à la lumière, la surface capte tout le faisceau ; inclinée, le même faisceau s’étale sur une empreinte plus grande. Chaque mètre carré reçoit alors moins d’énergie — exactement <b>cos θ</b> fois moins, où θ est l’angle entre la <b>normale</b> de la surface (sa direction perpendiculaire <span class="c4">n</span>) et la direction <span class="c1">L</span> vers la lumière.</p>
+<p>Pourquoi c’est important : ce seul cosinus donne aux objets 3D leur impression de volume. Une couleur plate ne distingue pas une sphère d’un disque ; la décroissance de la lumière vers le côté ombre, si. Le terme ci-dessous est la partie <b>diffuse</b> de presque tous les modèles d’éclairage (Phong, PBR), évaluée par les GPU pour des millions de pixels à chaque image.</p>
+<p>Dans la formule, <code>I</code> est la lumière reçue par l’œil, <code>I<sub>light</sub></code> l’intensité de la lampe, <code>k<sub>d</sub></code> la couleur de la surface, et <code>max(0, n·L)</code> le terme en cosinus — pour des vecteurs unitaires, <code>n·L</code> vaut exactement cos θ.</p>
+</div>
+<div class="formula">
+<span class="acc">I</span> = <span class="c3">I<sub>light</sub></span> · k<sub>d</sub> · max(0, <span class="c4">n</span> · <span class="c1">L</span>)<br>
+<span class="c4">n</span> · <span class="c1">L</span> = cos θ &nbsp;&nbsp;·&nbsp;&nbsp; footprint = <span class="frac"><span class="c3">w</span><span><span class="c1">cos θ</span></span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="vertical beam of width w hitting a surface tilted by 60 degrees">
+  <!-- sun -->
+  <circle cx="300" cy="24" r="10" fill="#ffd166"/>
+  <g stroke="#ffd166" stroke-width="2.5" stroke-linecap="round">
+    <line x1="313" y1="24" x2="319" y2="24"/>
+    <line x1="309.2" y1="33.2" x2="313.4" y2="37.4"/>
+    <line x1="300" y1="37" x2="300" y2="43"/>
+    <line x1="290.8" y1="33.2" x2="286.6" y2="37.4"/>
+    <line x1="287" y1="24" x2="281" y2="24"/>
+    <line x1="290.8" y1="14.8" x2="286.6" y2="10.6"/>
+    <line x1="300" y1="11" x2="300" y2="5"/>
+    <line x1="309.2" y1="14.8" x2="313.4" y2="10.6"/>
+  </g>
+  <text lang="en" x="328" y="20" font-size="13" fill="#ffd166">light</text>
+  <text lang="fr" x="328" y="20" font-size="13" fill="#ffd166">lumière</text>
+  <!-- beam width dimension -->
+  <line x1="260" y1="50" x2="340" y2="50" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="260" y1="46" x2="260" y2="54" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="340" y1="46" x2="340" y2="54" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="348" y="55" font-size="15" font-style="italic" fill="#8a95b3">w</text>
+  <!-- vertical beam rays: hit the surface y = 170 + (x-300)*tan(60°) -->
+  <g stroke="#ffd166" stroke-width="2.5" stroke-linecap="round" opacity=".9">
+    <line x1="260" y1="58" x2="260" y2="100.7"/>
+    <line x1="286.7" y1="58" x2="286.7" y2="146.9"/>
+    <line x1="313.3" y1="58" x2="313.3" y2="193.1"/>
+    <line x1="340" y1="58" x2="340" y2="239.3"/>
+  </g>
+  <text lang="en" x="24" y="244" font-size="13" fill="#8a95b3">vertical beam of width w</text>
+  <text lang="fr" x="24" y="244" font-size="13" fill="#8a95b3">faisceau vertical de largeur w</text>
+  <!-- reference line theta = 0 -->
+  <line x1="185" y1="170" x2="415" y2="170" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="422" y="164" font-size="13" fill="#8a95b3">θ = 0</text>
+  <text lang="en" x="422" y="192" font-size="13" fill="#8a95b3">facing the light</text>
+  <text lang="fr" x="422" y="192" font-size="13" fill="#8a95b3">face à la lumière</text>
+  <!-- surface tilted 60°, from (250,83.4) to (350,256.6) -->
+  <line x1="250" y1="83.4" x2="350" y2="256.6" stroke="#4fd1c5" stroke-width="11" stroke-linecap="round"/>
+  <text lang="en" x="240" y="78" font-size="13" font-style="italic" fill="#4fd1c5" text-anchor="end">surface</text><text lang="fr" x="240" y="78" font-size="13" font-style="italic" fill="#4fd1c5" text-anchor="end">surface</text>
+  <!-- footprint along the surface, from (260,100.7) to (340,239.3): w / cos 60° = 2w -->
+  <line x1="260" y1="100.7" x2="340" y2="239.3" stroke="#ffd166" stroke-width="5"/>
+  <text lang="en" x="248" y="205" font-size="14" fill="#ffd166" text-anchor="end">footprint = w / cos θ = 2w</text>
+  <text lang="fr" x="248" y="205" font-size="14" fill="#ffd166" text-anchor="end">empreinte = w / cos θ = 2w</text>
+  <!-- L arrow (straight up) -->
+  <line x1="300" y1="170" x2="300" y2="96" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="300,86 293,102 307,102" fill="#ff7a59"/>
+  <text x="290" y="94" font-size="20" font-weight="700" font-style="italic" fill="#ff7a59" text-anchor="end">L</text>
+  <!-- n arrow (perpendicular to surface) -->
+  <line x1="300" y1="170" x2="361" y2="135" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="373,127.5 363,140.2 357,129.8" fill="#7cc4ff"/>
+  <text x="381" y="124" font-size="20" font-weight="700" font-style="italic" fill="#7cc4ff">n</text>
+  <!-- angle arc between L and n -->
+  <path d="M 300 126 A 44 44 0 0 1 338.1 148" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <text x="334" y="122" text-anchor="middle" font-size="15" font-style="italic" fill="#ff7a59">θ = 60°</text>
+</svg>
+<figcaption lang="en">A vertical beam of width w hits a surface tilted by θ = 60°. It spreads over a footprint w / cos θ = 2w, so each unit of surface receives cos 60° = 0.5 times the light of a facing surface.</figcaption>
+<figcaption lang="fr">Un faisceau vertical de largeur w frappe une surface inclinée de θ = 60°. Il s’étale sur une empreinte w / cos θ = 2w : chaque unité de surface reçoit cos 60° = 0,5 fois la lumière d’une surface bien en face.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>A vertical beam of width <code>w</code> carries a fixed power down onto the surface.</li>
+<li>Where it lands, it covers a longer footprint: in the right triangle formed by beam and surface, cos θ = w / footprint, hence footprint = w / cos θ (Thales' theorem).</li>
+<li>The beam's energy is fixed, so spread over a longer footprint each metre of surface receives cos θ times less: brightness ∝ cos θ.</li>
+<li>With unit vectors this cosine is just a dot product: cos θ = n·L — and past 90° the surface faces away, hence max(0, n·L).</li>
+<li>On a curved object each point has its own normal, so the same formula shades every patch — the sphere in the animation — fading smoothly to black at the shadow line.</li>
+</ol>
+<p><b>Worked example.</b> The sun is overhead, so L = (0, 1), and a sheet is tilted by θ = 60°: its normal is n = (sin 60°, cos 60°) = (0.866, 0.5). Then n·L = 0.5 = cos 60°. A beam of 100 W spread over w = 1 m gives 100 W/m² on a horizontal sheet; on the tilted sheet the footprint is w / cos θ = 1 / 0.5 = 2 m, so it receives 100 / 2 = 50 W/m² — exactly half. Tilt further, to θ = 120°: n·L = cos 120° = −0.5, clamped to 0 — the back of the sheet is dark.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Un faisceau vertical de largeur <code>w</code> porte une puissance fixée.</li>
+<li>À l’arrivée, il couvre une empreinte plus longue : dans le triangle rectangle formé par faisceau et surface, cos θ = w / empreinte, donc empreinte = w / cos θ (Thalès).</li>
+<li>L’énergie du faisceau est fixe : répartie sur une empreinte plus longue, chaque mètre de surface reçoit cos θ fois moins.</li>
+<li>Avec des vecteurs unitaires, ce cosinus est un produit scalaire : cos θ = n·L, d’où max(0, n·L) au-delà de 90°.</li>
+<li>Sur un objet courbe, chaque point a sa propre normale : la même formule colore chaque facette — la sphère de l’animation — et s’éteint en douceur à la ligne d’ombre.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Le soleil est au zénith, donc L = (0 ; 1), et une feuille est inclinée de θ = 60° : sa normale est n = (sin 60° ; cos 60°) = (0,866 ; 0,5). Alors n·L = 0,5 = cos 60°. Un faisceau de 100 W réparti sur w = 1 m donne 100 W/m² sur une feuille horizontale ; sur la feuille inclinée, l’empreinte vaut w / cos θ = 1 / 0,5 = 2 m, elle reçoit donc 100 / 2 = 50 W/m² — moitié moins. Inclinons jusqu’à θ = 120° : n·L = cos 120° = −0,5, ramené à 0 — le dos de la feuille est dans le noir.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>The max(0, ·) is not optional.</b> Past 90°, n·L is negative and the surface faces away; without the clamp it would glow on its dark side. It receives nothing, so 0 is correct.</p>
+<p class="note pitfall"><b>Both vectors must be unit length.</b> n·L = cos θ holds only if |n| = |L| = 1; if a transformation stretched the normal (non-uniform scaling), normalize it again before lighting.</p>
+<p class="note pitfall"><b>Watch the direction of L.</b> L points from the surface <i>towards</i> the light. For a nearby lamp it varies from point to point, L = (light − P)/|light − P|; for the sun it is the same everywhere. Reversed, it flips the sign of n·L.</p>
+<p class="note good"><b>Lambert is the matte ideal.</b> Chalk, paper and unpolished wood follow it closely; glossy paint does not — it needs a specular highlight on top (see Phong). A perfect Lambertian white surface re-emits all it receives equally in every direction — hence matte paint looks the same from any angle.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Le max(0, ·) n’est pas facultatif.</b> Au-delà de 90°, n·L est négatif et la surface tourne le dos à la lumière ; sans la borne, elle s’éclairerait du côté sombre. Or elle ne reçoit rien : 0 est la bonne réponse.</p>
+<p class="note pitfall"><b>Les deux vecteurs doivent être unitaires.</b> n·L = cos θ n’est vrai que si |n| = |L| = 1. Si une transformation a étiré la normale (échelle non uniforme), renormalisez-la avant usage.</p>
+<p class="note pitfall"><b>Attention au sens de L.</b> L va de la surface <i>vers</i> la lumière. Pour une lampe proche, il varie d’un point à l’autre, L = (lampe − P)/|lampe − P| ; pour le soleil, il est le même partout. Inversé, il change le signe de n·L.</p>
+<p class="note good"><b>Lambert est l’idéal des surfaces mates.</b> La craie, le papier et le bois brut le suivent de près ; la peinture brillante, non — il lui faut un reflet spéculaire par-dessus (voir Phong). Une surface lambertienne parfaitement blanche renvoie toute la lumière reçue également dans toutes les directions : la peinture mate paraît identique sous tous les angles.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>The law is named after Johann Heinrich Lambert (1728–1777), a Swiss-German mathematician and physicist. In his 1760 treatise <i>Photometria</i> he showed that a perfectly diffusing surface sends back light with an intensity proportional to the cosine of the angle of incidence — the rule the animation shows. The same book contains the absorption law later called Beer–Lambert. Computer graphics borrowed it in the 1970s: Bui Tuong Phong built his 1975 model on it, adding a specular highlight; max(0, N·L) has been in every real-time renderer since. “Lambertian” now describes any surface that follows the law, from chalk to matte paint.</p>
+</div>
+<div lang="fr">
+<p>La loi doit son nom à Johann Heinrich Lambert (1728–1777), mathématicien et physicien suisse. Dans son traité de 1760, <i>Photometria</i>, il montre qu’une surface parfaitement diffusante renvoie une intensité proportionnelle au cosinus de l’angle d’incidence — la règle de l’animation. Le même ouvrage contient la loi d’absorption dite de Beer–Lambert. L’informatique graphique l’emprunte dans les années 1970 : Bui Tuong Phong fonde son modèle de 1975 dessus, en y ajoutant le reflet spéculaire ; max(0, N·L) équipe depuis tous les moteurs de rendu en temps réel. « Lambertien » désigne aujourd’hui toute surface qui suit la loi, de la craie à la peinture mate.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="normals.html"><span lang="en">Face normals</span><span lang="fr">Normales aux faces</span></a></li>
+  <li><a href="phong.html"><span lang="en">Phong reflection model</span><span lang="fr">Modèle de réflexion de Phong</span></a></li>
+  <li><a href="shading-models.html"><span lang="en">Flat, Gouraud and Phong shading</span><span lang="fr">Ombrage plat, de Gouraud et de Phong</span></a></li>
+  <li><a href="pbr.html"><span lang="en">Physically based rendering</span><span lang="fr">Rendu physiquement réaliste</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales' theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/lambert.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

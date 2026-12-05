@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · L'algèbre de Boole</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L'algèbre de Boole — circuit A, B, C. ET = ×, OU = somme bornée à 1.
+   topo 0 : A et B en série ; topo 1 : A et B en parallèle ; topo 2 : A en série avec (B parallèle C).
+   Identité montrée : (A ET B) OU (A ET C) = A ET (B OU C). Les 8 combinaisons vérifient les deux côtés. */
+const E = {};                                   // éléments SVG et mémoires
+const T = [                                     // géométrie des trois topologies
+ { A:[210,115], B:[370,115], C:[410,385], brO:0, cO:0,
+   top:[[[70,115],[172,115]], [[248,115],[332,115]], [[408,115],[610,115]],
+        [[610,115],[610,115]], [[610,115],[610,115]]],
+   br:[[[70,385],[70,385]], [[70,385],[70,385]], [[70,385],[70,385]], [[70,385],[70,385]]],
+   d1:[70,385,0], d2:[610,385,0] },
+ { A:[340,115], B:[340,385], C:[410,385], brO:1, cO:0,
+   top:[[[70,115],[302,115]], [[378,115],[610,115]],
+        [[610,115],[610,115]], [[610,115],[610,115]], [[610,115],[610,115]]],
+   br:[[[70,385],[302,385]], [[378,385],[610,385]], [[610,385],[610,385]], [[610,385],[610,385]]],
+   d1:[70,385,1], d2:[610,385,1] },
+ { A:[210,115], B:[410,115], C:[410,385], brO:1, cO:1,
+   top:[[[70,115],[172,115]], [[248,115],[320,115]], [[320,115],[372,115]],
+        [[448,115],[500,115]], [[500,115],[610,115]]],
+   br:[[[320,115],[320,385]], [[320,385],[372,385]], [[448,385],[500,385]], [[500,385],[500,115]]],
+   d1:[320,115,1], d2:[500,115,1] } ];
+
+window.VM_EXPLAIN = {
+  boole:`<p>George Boole (1854) a eu l'idée de calculer avec le vrai et le faux : <b>vrai = 1</b>, <b>faux = 0</b>.</p>
+  <p><b>ET</b> se calcule comme une multiplication : il ne reste vrai que si les deux sont vrais (1 × 0 = 0).</p>
+  <p><b>OU</b> se calcule comme une somme bornée à 1 : il suffit d'un vrai (1 + 0 = 1, et 1 + 1 reste 1).</p>
+  <p>En série, les interrupteurs se multiplient ; en parallèle, ils s'additionnent. D'où la factorisation :
+  (A ET B) OU (A ET C) = A ET (B OU C), vraie pour les 8 combinaisons de A, B, C.</p>
+  <p>C'est la base des circuits logiques : chaque ordinateur calcule des milliards de 0 et de 1 ainsi.</p>` };
+
+VM.run({
+  title:"L'algèbre de Boole", level:'Niveau 2',
+  base:{topo:0, a:0, b:0, c:0, formula:0, handles:0},
+  hint:'✋ clique les interrupteurs',
+  formula:'<span id="fSer"></span><span id="fPar"></span><span id="fFull"></span>',
+  steps:[
+    {caption:'En série : A ET B.', tag:'règle', state:{a:1, formula:1}, dur:5200},
+    {caption:'Vrai = 1, faux = 0 : on calcule.', tag:'règle', state:{topo:1}, tween:1700, dur:6200},
+    {caption:'On factorise, comme en algèbre.', tag:'exemple', state:{topo:2}, tween:1700, dur:6800},
+    {caption:'Les deux côtés valent 1.', state:{b:0, c:1}, dur:6000},
+    {caption:'À toi : clique les interrupteurs.', state:{b:1, c:0, handles:1}, tween:1300, hold:true},
+  ],
+  setup(c){
+    const C=c.col;
+    const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+    E.mix=(h1,h2,k)=>{ const x=hx(h1), y=hx(h2);
+      return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*k).toString(16).padStart(2,'0')).join(''); };
+    // panneau droit
+    c.el(c.layer('pan'),'rect',{x:680,y:60,width:280,height:440,rx:16,fill:C.panel,stroke:C.line,'stroke-width':2});
+    const L=c.layer('cir');
+    const wire=(x1,y1,x2,y2)=>c.el(L,'line',{x1,y1,x2,y2,stroke:C.line,'stroke-width':5,'stroke-linecap':'round'});
+    const dash=()=>c.el(L,'line',{stroke:C.c3,'stroke-width':5,'stroke-linecap':'round','stroke-dasharray':'0.1 15'});
+    // circuit fixe : rails, batterie, lampe (sens conventionnel du courant pour les pointillés)
+    E.fLT=wire(70,115,70,240); E.fLB=wire(70,258,70,470); E.fBOT=wire(70,470,610,470);
+    E.fRT=wire(610,115,610,212); E.fRB=wire(610,288,610,470);
+    c.el(L,'line',{x1:46,y1:240,x2:94,y2:240,stroke:C.ink,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(L,'line',{x1:58,y1:258,x2:82,y2:258,stroke:C.ink,'stroke-width':8,'stroke-linecap':'round'});
+    E.dashF=[[70,240,70,115],[70,470,70,258],[610,470,70,470],[610,115,610,212],[610,288,610,470]]
+      .map(([x1,y1,x2,y2])=>c.el(L,'line',{x1,y1,x2,y2,stroke:C.c3,'stroke-width':5,'stroke-linecap':'round','stroke-dasharray':'0.1 15'}));
+    // fils variables (haut et branche médiane)
+    E.top=[]; E.br=[]; E.dashT=[]; E.dashB=[];
+    for(let k=0;k<5;k++){ E.top.push(wire(0,0,0,0)); E.dashT.push(dash()); }
+    for(let k=0;k<4;k++){ E.br.push(wire(0,0,0,0)); E.dashB.push(dash()); }
+    // nœuds de jonction
+    E.d1=c.el(L,'circle',{r:5.5,fill:C.ink}); E.d2=c.el(L,'circle',{r:5.5,fill:C.ink});
+    // lampe
+    E.glow=c.el(L,'circle',{cx:610,cy:250,r:56,fill:C.c3,opacity:0});
+    E.bulb=c.el(L,'circle',{cx:610,cy:250,r:38,fill:C.panel,stroke:C.line,'stroke-width':4});
+    E.x1=c.el(L,'line',{x1:586,y1:226,x2:634,y2:274,stroke:C.ink,'stroke-width':4,'stroke-linecap':'round'});
+    E.x2=c.el(L,'line',{x1:634,y1:226,x2:586,y2:274,stroke:C.ink,'stroke-width':4,'stroke-linecap':'round'});
+    // interrupteurs
+    const mkSw=(col,lettre)=>{ const g=c.el(L,'g',{opacity:1});
+      const t1=c.el(g,'circle',{r:5,fill:C.ink}), t2=c.el(g,'circle',{r:5,fill:C.ink});
+      const lev=c.el(g,'line',{stroke:col,'stroke-width':5.5,'stroke-linecap':'round'});
+      const lab=c.el(g,'text',{'font-size':30,'font-weight':700,'text-anchor':'middle',fill:col});
+      lab.textContent=lettre; return {g,t1,t2,lev,lab}; };
+    E.swA=mkSw(C.c1,'A'); E.swB=mkSw(C.c2,'B'); E.swC=mkSw(C.c4,'C');
+    // équations du panneau (mots ET / OU, valeurs vivantes)
+    const T_=(e,t,f)=>{ const sp=c.el(e,'tspan',{fill:f}); sp.textContent=t; return sp; };
+    const eq=(x,y)=>{ const e=c.el(L,'text',{x,y,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C.ink});
+      const a=T_(e,'A',C.c1), m=T_(e,' ET ',C.ink), b=T_(e,'B',C.c2), q=T_(e,' = ',C.ink), v=T_(e,'0',C.c3);
+      return {e,m,v}; };
+    E.eT=eq(820,118); E.eO=eq(820,118); E.eO.m.textContent=' OU ';
+    // identité qui se simplifie
+    E.idn=c.el(L,'g',{opacity:0});
+    c.el(E.idn,'rect',{x:698,y:81,width:13,height:13,rx:4,fill:C.acc});
+    const l1=c.el(E.idn,'text',{x:720,y:92,'font-size':18,'font-weight':700,fill:C.ink});
+    T_(l1,'(',C.ink); T_(l1,'A',C.c1); T_(l1,' ET ',C.ink); T_(l1,'B',C.c2); T_(l1,')',C.ink);
+    T_(l1,' OU ',C.ink); T_(l1,'(',C.ink); T_(l1,'A',C.c1); T_(l1,' ET ',C.ink); T_(l1,'C',C.c4); T_(l1,')',C.ink);
+    c.el(E.idn,'rect',{x:698,y:115,width:13,height:13,rx:4,fill:C.good});
+    const l2=c.el(E.idn,'text',{x:720,y:126,'font-size':18,'font-weight':700,fill:C.ink});
+    T_(l2,'= ',C.ink); T_(l2,'A',C.c1); T_(l2,' ET (',C.ink); T_(l2,'B',C.c2); T_(l2,' OU ',C.ink); T_(l2,'C',C.c4); T_(l2,')',C.ink);
+    c.el(L,'text',{x:700,y:158,'font-size':16,fill:C.muted}).textContent='V = 1, F = 0';
+    c.el(L,'line',{x1:700,y1:176,x2:938,y2:176,stroke:C.line,'stroke-width':1.5});
+    // table V/F à deux interrupteurs (étapes série et parallèle)
+    E.t4=c.el(L,'g',{}); E.t4hi=c.el(E.t4,'rect',{x:702,width:236,height:36,rx:9,fill:C.ink,'fill-opacity':.08,y:272});
+    const head=(g,x,y,t,f,s)=>c.el(g,'text',{x,y,'font-size':s,'font-weight':700,'text-anchor':'middle',fill:f}).textContent=t;
+    head(E.t4,728,205,'A',C.c1,20); head(E.t4,788,205,'B',C.c2,20);
+    E.hET=c.el(E.t4,'text',{x:856,y:205,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:C.muted}); E.hET.textContent='ET';
+    E.hOU=c.el(E.t4,'text',{x:924,y:205,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:C.muted}); E.hOU.textContent='OU';
+    c.el(E.t4,'line',{x1:702,y1:224,x2:938,y2:224,stroke:C.line,'stroke-width':1.5});
+    const cell=(g,x,y,v,s)=>c.el(g,'text',{x,y,'font-size':s,'font-weight':700,'text-anchor':'middle',
+      fill:v?C.good:C.muted}).textContent=v?'V':'F';
+    [[0,0],[0,1],[1,0],[1,1]].forEach(([A,B],r)=>{ const y=272+r*54;
+      cell(E.t4,728,y,A,21); cell(E.t4,788,y,B,21);
+      cell(E.t4,856,y,A*B,21); cell(E.t4,924,y,Math.min(1,A+B),21); });
+    E.t4y=[272,326,380,434];
+    // table des 8 combinaisons (identité, étapes 3 à 5)
+    E.t8=c.el(L,'g',{opacity:0});
+    head(E.t8,715,205,'A',C.c1,19); head(E.t8,750,205,'B',C.c2,19); head(E.t8,785,205,'C',C.c4,19);
+    c.el(E.t8,'rect',{x:829,y:184,width:42,height:30,rx:9,fill:'none',stroke:C.acc,'stroke-width':2.5});
+    c.el(E.t8,'rect',{x:899,y:184,width:42,height:30,rx:9,fill:'none',stroke:C.good,'stroke-width':2.5});
+    E.p1v=c.el(E.t8,'text',{x:850,y:205,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:C.ink});
+    E.p2v=c.el(E.t8,'text',{x:920,y:205,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:C.ink});
+    head(E.t8,886,205,'=',C.muted,20);
+    c.el(E.t8,'line',{x1:702,y1:224,x2:938,y2:224,stroke:C.line,'stroke-width':1.5});
+    E.t8hi=c.el(E.t8,'rect',{x:702,width:236,height:28,rx:8,fill:C.ink,'fill-opacity':.08,y:250});
+    for(let i=0;i<8;i++){ const A=(i>>2)&1, B=(i>>1)&1, D=i&1, y=252+i*30;
+      cell(E.t8,715,y,A,18); cell(E.t8,750,y,B,18); cell(E.t8,785,y,D,18);
+      cell(E.t8,850,y,Math.min(1,A*B+A*D),19); cell(E.t8,920,y,A*Math.min(1,B+D),19); }
+    // interactif : cliquer un interrupteur le bascule
+    const tog=k=>{ if(c.state.handles<.5) return; c.stop(k); c.state[k]=1-Math.round(c.state[k]); };
+    E.linked=false;
+    E.link=()=>{ if(E.linked) return; E.linked=true;
+      c.drag(E.swA.g,()=>{},()=>tog('a')); c.drag(E.swB.g,()=>{},()=>tog('b')); c.drag(E.swC.g,()=>{},()=>tog('c')); };
+    E.fSer=document.getElementById('fSer'); E.fPar=document.getElementById('fPar'); E.fFull=document.getElementById('fFull');
+    E.memo={};
+  },
+  render(c,s,t){
+    const C=c.col, mix=E.mix;
+    const u=c.clamp(s.topo,0,2), i=Math.min(1,Math.floor(u)), f=u-i;
+    const P=T[i], Q=T[Math.min(2,i+1)];
+    const ln=(x,y)=>x+(y-x)*f;
+    // lampe : série ×, parallèle somme bornée, puis A ET (B OU C)
+    const u1=c.clamp(s.topo,0,1), u2=c.clamp(s.topo-1,0,1);
+    const vS=s.a*s.b, vP=Math.min(1,s.a+s.b), vF=s.a*Math.min(1,s.b+s.c);
+    let v=vS+(vP-vS)*u1; v+=(vF-v)*u2;
+    const seg=(e,a,b,shadow,xtra)=>{ const x1=ln(a[0][0],b[0][0]), y1=ln(a[0][1],b[0][1]),
+        x2=ln(a[1][0],b[1][0]), y2=ln(a[1][1],b[1][1]);
+      const op=Math.min(1,Math.hypot(x2-x1,y2-y1)/30)*(xtra===undefined?1:xtra);
+      c.set(e,{x1,y1,x2,y2,opacity:op});
+      if(shadow) c.set(shadow,{x1,y1,x2,y2});
+      return op; };
+    const opsT=[],opsB=[];
+    for(let k=0;k<5;k++) opsT.push(seg(E.top[k],P.top[k],Q.top[k],E.dashT[k]));
+    const brO=ln(P.brO,Q.brO);
+    for(let k=0;k<4;k++) opsB.push(seg(E.br[k],P.br[k],Q.br[k],E.dashB[k],brO));
+    // courant : pointillés jaunes qui avancent quand la lampe éclaire
+    const off=-(t*45)%15.1;
+    E.dashF.forEach(e=>c.set(e,{opacity:.9*v,'stroke-dashoffset':off}));
+    E.dashT.forEach((e,k)=>c.set(e,{opacity:.9*v*opsT[k],'stroke-dashoffset':off}));
+    E.dashB.forEach((e,k)=>c.set(e,{opacity:.9*v*opsB[k],'stroke-dashoffset':off}));
+    // interrupteurs
+    const place=(sw,pos,val,op)=>{ const x=pos[0], y=pos[1], ang=(1-c.clamp(val,0,1))*0.61;
+      c.set(sw.t1,{cx:x-38,cy:y}); c.set(sw.t2,{cx:x+38,cy:y});
+      c.set(sw.lev,{x1:x-38,y1:y,x2:x-38+76*Math.cos(ang),y2:y-76*Math.sin(ang)});
+      c.set(sw.lab,{x,y:y-52});
+      c.set(sw.g,{opacity:op,pointerEvents:(op>.5&&s.handles>.5)?'auto':'none'});
+      sw.g.style.cursor=s.handles>.5?'pointer':'default'; };
+    place(E.swA,[ln(P.A[0],Q.A[0]),ln(P.A[1],Q.A[1])],s.a,1);
+    place(E.swB,[ln(P.B[0],Q.B[0]),ln(P.B[1],Q.B[1])],s.b,1);
+    const cO=ln(P.cO,Q.cO);
+    place(E.swC,[ln(P.C[0],Q.C[0]),ln(P.C[1],Q.C[1])],s.c,cO);
+    if(s.handles>.5) E.link();
+    // nœuds de jonction
+    c.set(E.d1,{cx:ln(P.d1[0],Q.d1[0]),cy:ln(P.d1[1],Q.d1[1]),opacity:ln(P.d1[2],Q.d1[2])});
+    c.set(E.d2,{cx:ln(P.d2[0],Q.d2[0]),cy:ln(P.d2[1],Q.d2[1]),opacity:ln(P.d2[2],Q.d2[2])});
+    // lampe
+    c.set(E.glow,{opacity:.22*v*(0.9+0.1*Math.sin(5*t))});
+    c.set(E.bulb,{fill:mix(C.panel,C.c3,v),stroke:mix(C.line,C.c3,v)});
+    c.set(E.x1,{stroke:mix(C.ink,C.c3,v)}); c.set(E.x2,{stroke:mix(C.ink,C.c3,v)});
+    // panneau : équation du circuit, identité, tables
+    c.set(E.eT.e,{opacity:c.clamp(1-u,0,1)}); E.eT.v.textContent=Math.round(s.a*s.b);
+    c.set(E.eO.e,{opacity:c.clamp(u,0,1)*c.clamp(2-u,0,1)});
+    E.eO.v.textContent=Math.round(Math.min(1,s.a+s.b));
+    c.set(E.idn,{opacity:c.clamp(u-1,0,1)});
+    const ra=Math.round(s.a), rb=Math.round(s.b), rc=Math.round(s.c);
+    E.p1v.textContent=Math.min(1,ra*rb+ra*rc)?'V':'F';
+    E.p2v.textContent=(ra*Math.min(1,rb+rc))?'V':'F';
+    c.set(E.t4,{opacity:c.clamp(2-u,0,1)});
+    c.set(E.t4hi,{y:E.t4y[ra*2+rb]-25});
+    c.set(E.hET,{fill:mix(C.muted,C.ink,c.clamp(1-u,0,1))});
+    c.set(E.hOU,{fill:mix(C.muted,C.ink,c.clamp(u,0,1)*c.clamp(2-u,0,1))});
+    c.set(E.t8,{opacity:c.clamp(u-1,0,1)});
+    c.set(E.t8hi,{y:252+(ra*4+rb*2+rc)*30-21});
+    // formule du bas : littéral puis nombres, même valeurs que la figure
+    E.fSer.style.opacity=c.clamp(1-u,0,1);
+    E.fPar.style.opacity=c.clamp(u,0,1)*c.clamp(2-u,0,1);
+    E.fFull.style.opacity=c.clamp(u-1,0,1);
+    const vf=Math.round(vF);
+    const s1=`<b style="color:${C.c1}">A</b> × <b style="color:${C.c2}">B</b> = ${ra} × ${rb} = <b style="color:${C.c3}">${ra*rb}</b>`;
+    const s2=`<b style="color:${C.c1}">A</b> + <b style="color:${C.c2}">B</b> = ${ra} + ${rb} = <b style="color:${C.c3}">${Math.min(1,ra+rb)}</b>`;
+    const s3=`(<b style="color:${C.c1}">${ra}</b>×<b style="color:${C.c2}">${rb}</b>)+(<b style="color:${C.c1}">${ra}</b>×<b style="color:${C.c4}">${rc}</b>) = <b style="color:${C.c3}">${vf}</b> = <b style="color:${C.c1}">${ra}</b>×(<b style="color:${C.c2}">${rb}</b>+<b style="color:${C.c4}">${rc}</b>)`;
+    if(E.memo.s1!==s1){ E.fSer.innerHTML=s1; E.memo.s1=s1; }
+    if(E.memo.s2!==s2){ E.fPar.innerHTML=s2; E.memo.s2=s2; }
+    if(E.memo.s3!==s3){ E.fFull.innerHTML=s3; E.memo.s3=s3; }
+  },
+});
+</script></body></html>

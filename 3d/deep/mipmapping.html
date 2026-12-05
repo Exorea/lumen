@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Mipmapping</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 6" data-level-fr="Niveau 6">
+<article class="deep">
+
+<h1 lang="en">Mipmapping</h1>
+<h1 lang="fr">Mipmapping</h1>
+<p class="lede" lang="en">Far from the camera one pixel spans many texels; reading a pyramid of pre-averaged levels — one per scale — keeps the image smooth, not shimmering.</p>
+<p class="lede" lang="fr">Loin de la caméra, un pixel couvre de nombreux texels ; une pyramide de niveaux pré-moyennés garde l’image lisse.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>A texture is a grid of tiny colour cells, the <b>texels</b>. Up close, one pixel sees one or two texels: crisp. Far away, one pixel can span hundreds of texels: if the renderer still reads a single texel, it picks one cell out of hundreds, almost at random, and the surface shimmers with <b>moiré</b> as the camera moves. Coarse sampling folds high frequencies into false slow ones — the same aliasing as a slanted edge’s staircase, but inside the texture.</p>
+<p>A <b>mipmap</b> prepares the fix in advance: a pyramid of copies of the texture, each level half as wide and half as tall, every texel being the average of the 2×2 block above it. Averaging is a small blur, a filter that removes details too fine for the distance. For each pixel, the renderer picks the level whose texels match the pixel’s <b>footprint</b> — the number of texels it spans. Far away, the surface reads the small pre-averaged levels and fades smoothly to the texture’s mean colour instead of shimmering.</p>
+<p>Two numbers drive the choice; since each level doubles the texel size, they are linked by a base-2 logarithm:</p>
+</div>
+<div lang="fr">
+<p>Une texture est une grille de petites cellules de couleur, les <b>texels</b>. De près, un pixel voit un ou deux texels. De loin, un pixel peut en couvrir des centaines : si le moteur lit un seul texel, il en choisit un parmi des centaines, presque au hasard, et la surface miroite de <b>moiré</b>. Échantillonner trop grossièrement replie les hautes fréquences en faux motifs lents — le même crénelage qu’un bord incliné, mais dans la texture.</p>
+<p>Un <b>mipmap</b> prépare le remède : une pyramide de copies de la texture, chaque niveau deux fois moins large et moins haut, chaque texel étant la moyenne du bloc 2×2 au-dessus. Une moyenne, c’est un léger flou — un filtre qui retire les détails trop fins pour la distance de vue. Le moteur choisit pour chaque pixel le niveau dont les texels correspondent à son <b>empreinte</b> — les texels qu’il couvre. De loin, la surface lit les petits niveaux pré-moyennés et s’estompe vers la couleur moyenne de la texture au lieu de miroiter.</p>
+<p>Deux nombres pilotent ce choix ; chaque niveau doublant la taille des texels, ils sont reliés par un logarithme de base 2 :</p>
+</div>
+<div class="formula"><span class="acc"><span lang="en">level</span><span lang="fr">niveau</span></span> = log<sub>2</sub>(<span class="c3"><span lang="en">footprint</span><span lang="fr">empreinte</span></span>) &nbsp;&nbsp;·&nbsp;&nbsp; mip[k+1] = <span class="frac"><span><span class="c1">a</span>+<span class="c2">b</span>+<span class="c3">c</span>+<span class="c4">d</span></span><span>4</span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="pixel footprint and mip pyramid">
+<defs>
+<pattern id="chk" width="40" height="40" patternUnits="userSpaceOnUse">
+  <rect width="40" height="40" fill="#2b3450"/>
+  <rect width="20" height="20" fill="#e8ecf6"/>
+  <rect x="20" y="20" width="20" height="20" fill="#e8ecf6"/>
+</pattern>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+  <path d="M0 0 L10 5 L0 10 z" fill="#8a95b3"/>
+</marker>
+</defs>
+<!-- left: one pixel's footprint on level 0 -->
+<text lang="en" x="24" y="24" font-size="13" fill="#8a95b3">level 0, zoomed in</text><text lang="fr" x="24" y="24" font-size="13" fill="#8a95b3">niveau 0, agrandi</text>
+<rect x="24" y="36" width="160" height="160" fill="url(#chk)" stroke="#3a4566" stroke-width="1.5"/>
+<rect x="64" y="76" width="80" height="80" fill="#9b8cff" fill-opacity=".15" stroke="#9b8cff" stroke-width="3"/>
+<text lang="en" x="104" y="70" font-size="13" text-anchor="middle" fill="#9b8cff" stroke="#0d1220" stroke-width="3" style="paint-order:stroke">one pixel</text><text lang="fr" x="104" y="70" font-size="13" text-anchor="middle" fill="#9b8cff" stroke="#0d1220" stroke-width="3" style="paint-order:stroke">un pixel</text>
+<text lang="en" x="104" y="122" font-size="12" text-anchor="middle" fill="#9b8cff" stroke="#0d1220" stroke-width="3" style="paint-order:stroke">4×4 = 16 texels</text><text lang="fr" x="104" y="122" font-size="12" text-anchor="middle" fill="#9b8cff" stroke="#0d1220" stroke-width="3" style="paint-order:stroke">4×4 = 16 texels</text>
+<line x1="192" y1="116" x2="244" y2="116" stroke="#8a95b3" stroke-width="2" marker-end="url(#arr)"/>
+<rect x="250" y="96" width="40" height="40" fill="#ffd166" stroke="#0d1220" stroke-width="1.5"/>
+<text x="270" y="90" font-size="13" text-anchor="middle" fill="#ffd166">L2 · 16×16</text>
+<text lang="en" x="270" y="152" font-size="12" text-anchor="middle" fill="#8a95b3">mean of 16 texels</text><text lang="fr" x="270" y="152" font-size="12" text-anchor="middle" fill="#8a95b3">moy. de 16 texels</text>
+<text lang="en" x="24" y="232" font-size="13">footprint 4 → log₂ 4 = 2 → sample L2</text><text lang="fr" x="24" y="232" font-size="13">empreinte 4 → log₂ 4 = 2 → on lit L2</text>
+<!-- right: the mip pyramid -->
+<text lang="en" x="340" y="24" font-size="13" fill="#8a95b3">the mip pyramid</text><text lang="fr" x="340" y="24" font-size="13" fill="#8a95b3">la pyramide de mips</text>
+<rect x="340" y="36" width="80" height="80" fill="#ff7a59" fill-opacity=".9" stroke="#0d1220"/>
+<text x="430" y="81" font-size="14" font-weight="600" fill="#ff7a59">L0 · 64×64</text>
+<rect x="340" y="120" width="40" height="40" fill="#4fd1c5" fill-opacity=".9" stroke="#0d1220"/>
+<text x="430" y="145" font-size="14" font-weight="600" fill="#4fd1c5">L1 · 32×32</text>
+<rect x="340" y="164" width="20" height="20" fill="#ffd166" fill-opacity=".9" stroke="#0d1220"/>
+<text x="430" y="179" font-size="14" font-weight="600" fill="#ffd166">L2 · 16×16</text>
+<rect x="340" y="188" width="10" height="10" fill="#7cc4ff" fill-opacity=".9" stroke="#0d1220"/>
+<rect x="340" y="202" width="5" height="5" fill="#9b8cff" fill-opacity=".9" stroke="#0d1220"/>
+<rect x="340" y="211" width="2.5" height="2.5" fill="#7ee787" fill-opacity=".9" stroke="#0d1220"/>
+<rect x="340" y="217.5" width="1.25" height="1.25" fill="#e8ecf6" stroke="#0d1220"/>
+<text x="430" y="209" font-size="14" font-weight="600" fill="#8a95b3">L3 … L6 · 8×8 → 1×1</text>
+<text lang="en" x="340" y="244" font-size="12" fill="#8a95b3">each level = 2×2 average of the one above</text><text lang="fr" x="340" y="244" font-size="12" fill="#8a95b3">chaque niveau = moyenne 2×2 de celui d'au-dessus</text>
+</svg>
+<figcaption lang="en">Left: zoom on level 0 — one pixel (violet) covers 16 texels, so footprint = 4 and level = log₂ 4 = 2; level 2 (yellow) returns one texel already averaged over those 16. Right: the pyramid, one colour per level as in the animation, down to the 1×1 mean.</figcaption>
+<figcaption lang="fr">Gauche : zoom sur le niveau 0 — un pixel (violet) couvre 16 texels : empreinte = 4, niveau = log₂ 4 = 2 ; le niveau 2 (jaune) renvoie un texel déjà moyenné sur ces 16. Droite : la pyramide, une couleur par niveau comme dans l’animation, jusqu’à la moyenne 1×1.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Start from the full texture: level 0 (64×64 texels in the animation).</li>
+<li>Build level 1 by replacing each 2×2 block of level 0 with its average; repeat for every level, down to a single 1×1 texel — the mean colour of the texture. Each level is half as wide and half as tall.</li>
+<li>For each screen pixel, project it and its neighbours onto the surface and measure the largest jump in texture coordinates: footprint = max(|Δu|, |Δv|) × 64.</li>
+<li>Turn the footprint into a level: level = round(log₂ footprint), kept between 0 and 6. Level k has texels 2<sup>k</sup> times larger, so log₂ matches texel size to footprint.</li>
+<li>Read one texel from that level (nearest, or bilinear inside it): one lookup returns a colour already averaged over what the pixel covers.</li>
+</ol>
+<p><b>Worked example.</b> The animation’s 64×64 checkerboard repeats every 4 m on the floor, so 1 m = 16 texels. Take a pixel covering a 0.25 m × 0.25 m patch of floor: footprint = (0.25 / 4) × 64 = 4 texels, so level = log₂ 4 = 2 and the renderer samples mip level 2 (16×16). Each texel of level 2 averages a 4×4 block of the original — what this pixel covers. Sampling level 0 instead reads 1 texel out of 16: black or white at random, the moiré. Footprint 6 texels → log₂ 6 ≈ 2.58 → level 3.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On part de la texture pleine : le niveau 0 (64×64 texels dans l’animation).</li>
+<li>On construit le niveau 1 en remplaçant chaque bloc 2×2 du niveau 0 par sa moyenne ; on répète à chaque étage jusqu’à un seul texel 1×1, la couleur moyenne de la texture. Chaque niveau est deux fois moins large et moins haut.</li>
+<li>Pour chaque pixel, on projette le pixel et ses voisins sur la surface : empreinte = max(|Δu|, |Δv|) × 64, plus grand saut de coordonnées.</li>
+<li>On convertit l’empreinte en niveau : niveau = arrondi(log₂ empreinte), borné entre 0 et 6. Au niveau k, les texels sont 2<sup>k</sup> fois plus grands : log₂ cale leur taille sur l’empreinte.</li>
+<li>On lit un texel dans ce niveau (au plus proche, ou bilinéaire) : une lecture renvoie une couleur déjà moyennée sur ce que le pixel couvre.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Le damier 64×64 de l’animation se répète tous les 4 m au sol, donc 1 m = 16 texels. Un pixel couvrant 0,25 m × 0,25 m au sol a pour empreinte (0,25 / 4) × 64 = 4 texels : niveau = log₂ 4 = 2, le moteur échantillonne le niveau 2 (16×16). Chaque texel de ce niveau moyenne un bloc 4×4 de l’original, soit 16 texels. Au niveau 0, on lirait 1 texel sur 16 : noir ou blanc au hasard, le moiré. Empreinte 6 → log₂ 6 ≈ 2,58 → niveau 3.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Mipmaps cure texture shimmering, not edge staircases.</b> Jaggies on silhouettes come from geometry sampled on the pixel grid and are handled by anti-aliasing (MSAA); a mipmapped scene can still have jagged edges.</p>
+<p class="note pitfall"><b>Grazing angles.</b> Seen almost edge-on, a surface has a long thin footprint; the animation’s max(|Δu|, |Δv|) picks one level for both directions, so the short axis is over-blurred. Anisotropic filtering (2×–16×) samples several texels along the long axis and averages them.</p>
+<p class="note pitfall"><b>Level popping.</b> As the camera moves, log₂(footprint) crosses an integer and the level jumps: the texture suddenly turns twice as sharp or blurry. Rounding (as in the animation) limits the jump; trilinear filtering blends the neighbouring levels, hiding it.</p>
+<p class="note good"><b>Memory and speed.</b> The pyramid holds 1 + 1/4 + 1/16 + … = 4/3 times the texels of the original — one third more, not double (a 64×64 texture: 4096 → 5461 texels). The far levels are tiny and fit in the GPU cache: mipmapping is often faster than point sampling, not just prettier.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Les mipmaps guérissent le miroitement des textures, pas l’escalier des bords</b> : les crénelages des silhouettes viennent de l’anticrénelage (MSAA), pas des mips.</p>
+<p class="note pitfall"><b>Les vues rasantes.</b> Vue presque de profil, une surface a une empreinte longue et fine ; le max(|Δu|, |Δv|) de l’animation choisit un seul niveau pour les deux directions : l’axe court devient trop flou. Le filtrage anisotrope (2× à 16×) échantillonne plusieurs texels le long de l’axe long.</p>
+<p class="note pitfall"><b>Les sauts de niveau.</b> Quand la caméra avance, log₂(empreinte) franchit un entier et le niveau saute d’un cran : la texture devient deux fois plus nette ou floue d’un coup. L’arrondi (comme dans l’animation) limite le saut ; le filtrage trilinéaire mélange les niveaux voisins, rendant le changement invisible.</p>
+<p class="note good"><b>Mémoire et vitesse.</b> La pyramide contient 1 + 1/4 + 1/16 + … = 4/3 fois les texels de l’original — un tiers de plus, pas le double (une texture 64×64 passe de 4096 à 5461 texels). Les niveaux lointains tiennent dans le cache du GPU : le mipmapping est souvent plus rapide que l’échantillonnage ponctuel.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>Lance Williams coined the term <b>mip map</b> in his 1983 paper <i>Pyramidal parametrics</i> (SIGGRAPH): “mip” from the Latin <i>multum in parvo</i>, “much in a small space” — it let him texture surfaces without moiré.</p>
+<p>Image pyramids already existed — Burt and Adelson’s Laplacian pyramid (1983) compresses a picture level by level; Williams applied them to textures, precomputed once per texture.</p>
+<p>In 1984 Franklin Crow proposed <b>summed-area tables</b>, which average any rectangular block of a texture exactly — the generalisation of the 2×2 average for non-square footprints.</p>
+<p>By the early 2000s trilinear and anisotropic filtering were standard on consumer graphics cards; mipmapping became invisible plumbing in every 3D game.</p>
+</div>
+<div lang="fr">
+<p>Lance Williams a forgé le terme <b>mip map</b> en 1983 dans <i>Pyramidal parametrics</i> (SIGGRAPH) : « mip » vient du latin <i>multum in parvo</i>, « beaucoup en peu de place » — de quoi texturer sans moiré.</p>
+<p>Les pyramides d’images existaient déjà — la pyramide laplacienne de Burt et Adelson (1983) ; Williams les applique aux textures, précalculées une fois par texture.</p>
+<p>En 1984, Franklin Crow a proposé les <b>tables de sommes cumulées</b>, qui moyennent exactement tout rectangle d’une texture, même non carré.</p>
+<p>Au début des années 2000, le filtrage trilinéaire et anisotrope était standard sur les cartes graphiques grand public : le mipmapping est devenu une mécanique invisible des jeux 3D.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="texture-filtering.html"><span lang="en">Texture filtering</span><span lang="fr">Filtrage de texture</span></a></li>
+  <li><a href="antialiasing.html"><span lang="en">Aliasing and anti-aliasing</span><span lang="fr">Crénelage et anticrénelage</span></a></li>
+  <li><a href="uv-mapping.html"><span lang="en">UV mapping</span><span lang="fr">Application UV</span></a></li>
+  <li><a href="perspective-correct.html"><span lang="en">Perspective-correct interpolation</span><span lang="fr">Interpolation corrigée en perspective</span></a></li>
+  <li><a href="../../maths/pages/somme-geometrique.html"><span lang="en">Geometric series 1 + ¼ + 1/16 + … = 4/3 (maths)</span><span lang="fr">Série géométrique 1 + ¼ + 1/16 + … = 4/3 (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/mipmapping.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

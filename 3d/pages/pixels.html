@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Pixels and raster images</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Pixels and raster images (Level 1).
+   A vector picture (sky c4, ground band c2, sun c3, house c1 + roof) lives in a frame.
+   A zoom window (square outline, side = frame/3) moves onto the roof edge; the picture is
+   then resampled into a grid — each cell takes the colour at its centre — and the vector
+   fades out: it is now a raster image. Zooming x3 around the roof edge (clipped to the
+   frame) makes the cells big squares with a staircase edge. The highlighted cell shows its
+   R, G, B values (0-255) as bars in the right panel, then the byte counter W x H x 3.
+   Interactive: drag the highlight square over the grid (snaps to cells) and drag the
+   resolution slider (8x6, 16x12, 32x24, 64x48 — all four grids precomputed in setup). */
+const FX=40, FY=60, FW=560, FH=420;              // picture frame: x 40-600, y 60-480 (4:3, so cells stay square for every grid)
+const ZS=FW/3;                                    // zoom window side = frame/3 (a x3 zoom shows exactly this window)
+const GROUND_Y=0.78*FH;
+const SUN={x:0.76*FW, y:0.20*FH, r:0.085*FW};
+const HOUSE={x0:0.26*FW, x1:0.52*FW, y0:0.50*FH, y1:GROUND_Y};
+const ROOF={ax:0.39*FW, ay:0.30*FH, bx:0.22*FW, by:0.50*FH, cx:0.56*FW, cy:0.50*FH};
+const ZC={x:(ROOF.ax+ROOF.bx)/2, y:(ROOF.ay+ROOF.by)/2};   // zoom centre: midpoint of the left roof edge
+const RES=[{c:8,r:6},{c:16,r:12},{c:32,r:24},{c:64,r:48}];
+const CH=[['R','#ff6b6b'],['G','#8be26e'],['B','#6f9bff']]; // channel colours, used everywhere
+const hexRGB=h=>{const n=parseInt(h.replace('#',''),16);return [n>>16&255,n>>8&255,n&255];};
+const css=v=>'rgb('+v[0]+','+v[1]+','+v[2]+')';
+let C1,C2,C3,C4,ROOF_RGB;
+function inTri(px,py,P){
+  const d1=(P.bx-P.ax)*(py-P.ay)-(P.by-P.ay)*(px-P.ax);
+  const d2=(P.cx-P.bx)*(py-P.by)-(P.cy-P.by)*(px-P.bx);
+  const d3=(P.ax-P.cx)*(py-P.cy)-(P.ay-P.cy)*(px-P.cx);
+  return !(((d1<0)||(d2<0)||(d3<0))&&((d1>0)||(d2>0)||(d3>0)));
+}
+function sample(x,y){                              // colour at frame-local point (x,y), 0-255 per channel
+  if(inTri(x,y,ROOF)) return ROOF_RGB;
+  if(x>=HOUSE.x0&&x<=HOUSE.x1&&y>=HOUSE.y0&&y<=HOUSE.y1) return C1;
+  const dx=x-SUN.x, dy=y-SUN.y;
+  if(dx*dx+dy*dy<=SUN.r*SUN.r) return C3;
+  if(y>=GROUND_Y) return C2;
+  return C4;
+}
+let E={};
+VM.run({
+  title:'Pixels and raster images',
+  level:'Level 1',
+  hint:'✋ drag the square, pick a resolution',
+  formula:`<span class="mono" style="font-size:.6em;color:var(--muted)">image</span><span class="eq">=</span><span id="fW" style="color:var(--c4);font-weight:700">32</span><span class="eq">×</span><span id="fH" style="color:var(--c4);font-weight:700">24</span><span>pixels</span><span class="eq" style="margin:0 12px">·</span><span>pixel</span><span class="eq">=</span><span>(</span><span style="color:#ff6b6b">R</span><span class="eq">,</span><span style="color:#8be26e">G</span><span class="eq">,</span><span style="color:#6f9bff">B</span><span>)</span><span class="eq">,</span><span style="color:var(--muted);font-size:.72em">each 0–255</span><span id="fNow" class="mono" style="font-size:.55em;color:var(--muted);margin-left:18px">now <span id="fP">(12, 10)</span> = (<span id="fR" style="color:#ff6b6b">184</span>, <span id="fG" style="color:#8be26e">88</span>, <span id="fB" style="color:#6f9bff">64</span>)</span><span id="fBytes" class="mono" style="font-size:.55em;color:var(--muted);margin-left:18px">768 × 3 = 2304 bytes</span>`,
+  base:{pic:0, zoomWin:0, raster:0, zoom:0, probe:0, bytes:0, formula:0, handles:0, res:2, hx:12, hy:10},
+  steps:[
+    {caption:'A smooth picture of shapes.',        state:{pic:1}, dur:4200},
+    {caption:'The zoom window finds the roof.',    state:{zoomWin:1}, tween:2200, dur:4600},
+    {caption:'Each cell takes its centre colour.', state:{raster:1, formula:1}, tween:5600, dur:8600},
+    {caption:'Zoom in: the pixels get big.',       state:{zoom:1}, tween:2800, dur:5600},
+    {caption:'One pixel holds three numbers.',      state:{probe:1}, dur:5200},
+    {caption:'Count the bytes of the image.',      state:{bytes:1}, dur:5600},
+    {caption:'Drag the square or the slider.',     state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    C1=hexRGB(col.c1); C2=hexRGB(col.c2); C3=hexRGB(col.c3); C4=hexRGB(col.c4);
+    ROOF_RGB=C1.map(v=>Math.round(v*0.72));
+    const clip=el(c.svg,'clipPath',{id:'fclip'});
+    el(clip,'rect',{x:FX,y:FY,width:FW,height:FH,rx:8});
+    /* world: vector picture + the four raster grids, clipped to the frame, zoomed together */
+    const Lw=layer('world');
+    E.clipG=el(Lw,'g',{'clip-path':'url(#fclip)'});   // clip on an untransformed parent: the frame clip never moves
+    E.world=el(E.clipG,'g');                          // the zoom transform goes on this child only
+    E.vec=el(E.world,'g');
+    el(E.vec,'rect',{x:FX,y:FY,width:FW,height:FH,fill:col.c4});
+    el(E.vec,'rect',{x:FX,y:FY+GROUND_Y,width:FW,height:FH-GROUND_Y,fill:col.c2});
+    el(E.vec,'circle',{cx:FX+SUN.x,cy:FY+SUN.y,r:SUN.r,fill:col.c3,stroke:VM.shade(col.c3,.75),'stroke-width':2});
+    el(E.vec,'rect',{x:FX+HOUSE.x0,y:FY+HOUSE.y0,width:HOUSE.x1-HOUSE.x0,height:HOUSE.y1-HOUSE.y0,fill:col.c1,stroke:VM.shade(col.c1,.75),'stroke-width':2});
+    el(E.vec,'polygon',{points:(FX+ROOF.ax)+','+(FY+ROOF.ay)+' '+(FX+ROOF.bx)+','+(FY+ROOF.by)+' '+(FX+ROOF.cx)+','+(FY+ROOF.cy),fill:css(ROOF_RGB),stroke:VM.shade(col.c1,.6),'stroke-width':2,'stroke-linejoin':'round'});
+    E.grids=RES.map(G=>{
+      const cw=FW/G.c, ch=FH/G.r, g=el(E.world,'g',{display:'none'});
+      const cells=[];
+      for(let j=0;j<G.r;j++) for(let i=0;i<G.c;i++){
+        const rgb=sample((i+.5)*cw,(j+.5)*ch);   // resampled once, at the cell centre
+        cells.push({el:el(g,'rect',{x:FX+i*cw,y:FY+j*ch,width:cw+0.6,height:ch+0.6,'class':'nss',stroke:col.line,'stroke-opacity':.35,'stroke-width':1,fill:css(rgb),opacity:0}),rgb:rgb,shown:false});
+      }
+      return {cols:G.c,rows:G.r,cw:cw,ch:ch,g:g,cells:cells,lastHi:-1,on:false};
+    });
+    E.hl=el(E.world,'rect',{'class':'nss',fill:col.acc,'fill-opacity':.14,stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'7 5',opacity:0});
+    /* chrome: frame, mode label, zoom window */
+    const Lf=layer('chrome');
+    E.frame=el(Lf,'rect',{x:FX,y:FY,width:FW,height:FH,rx:8,fill:'none',stroke:col.line,'stroke-width':2,opacity:0});
+    E.modeLab=el(Lf,'text',{x:FX,y:FY-12,fill:col.muted,'font-size':16,opacity:0});
+    E.zwG=el(Lf,'g',{opacity:0});
+    E.zw=el(E.zwG,'rect',{width:ZS,height:ZS,rx:4,fill:col.acc,'fill-opacity':.07,stroke:col.acc,'stroke-width':2.5,'stroke-dasharray':'9 7'});
+    E.zwT=el(E.zwG,'text',{fill:col.acc,'font-size':19,'font-weight':700,'text-anchor':'end'}); E.zwT.textContent='×3';
+    /* right panel: pixel readout */
+    const Lp=layer('panel');
+    E.div=el(Lp,'line',{x1:662,y1:48,x2:662,y2:502,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.pG=el(Lp,'g',{opacity:0});
+    E.pTitle=el(E.pG,'text',{x:690,y:88,fill:col.ink,'font-size':20,'font-weight':600});
+    E.bars=[];
+    const BY=[108,146,184];
+    CH.forEach((ch,i)=>{
+      const lab=el(E.pG,'text',{x:690,y:BY[i]+13,fill:ch[1],'font-size':19,'font-style':'italic','font-weight':600}); lab.textContent=ch[0];
+      el(E.pG,'rect',{x:722,y:BY[i],width:186,height:16,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+      const f=el(E.pG,'rect',{x:722,y:BY[i],width:0,height:16,rx:8,fill:ch[1]});
+      const v=el(E.pG,'text',{x:916,y:BY[i]+13,'text-anchor':'start',fill:ch[1],'font-size':16,'class':'mono'});
+      E.bars.push({f:f,v:v});
+    });
+    const a0=el(E.pG,'text',{x:722,y:220,fill:col.muted,'font-size':15}); a0.textContent='0';
+    const a1=el(E.pG,'text',{x:908,y:220,'text-anchor':'end',fill:col.muted,'font-size':15}); a1.textContent='255';
+    E.sw=el(E.pG,'rect',{x:722,y:236,width:186,height:36,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const scap=el(E.pG,'text',{x:722,y:294,fill:col.muted,'font-size':15}); scap.textContent='the pixel colour';
+    /* byte counter */
+    E.bG=el(Lp,'g',{opacity:0});
+    E.bT1=el(E.bG,'text',{x:690,y:338,fill:col.ink,'font-size':18,'font-weight':600});
+    E.bT2=el(E.bG,'text',{x:690,y:370,fill:col.acc,'font-size':18,'font-weight':600});
+    el(E.bG,'rect',{x:690,y:386,width:14,height:14,fill:CH[0][1]});
+    el(E.bG,'rect',{x:708,y:386,width:14,height:14,fill:CH[1][1]});
+    el(E.bG,'rect',{x:726,y:386,width:14,height:14,fill:CH[2][1]});
+    const bch=el(E.bG,'text',{x:750,y:398,fill:col.muted,'font-size':15}); bch.textContent='3 bytes per pixel';
+    /* resolution slider */
+    E.sG=el(Lp,'g',{opacity:0});
+    const st=el(E.sG,'text',{x:690,y:442,fill:col.ink,'font-size':16,'font-weight':600}); st.textContent='resolution';
+    el(E.sG,'rect',{x:690,y:454,width:240,height:8,rx:4,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    RES.forEach((G,i)=>{ const x=690+i/3*240;
+      el(E.sG,'line',{x1:x,y1:449,x2:x,y2:467,stroke:col.muted,'stroke-width':1.5});
+      const t=el(E.sG,'text',{x:x,y:486,'text-anchor':'middle',fill:col.muted,'font-size':15}); t.textContent=G.c+'×'+G.r; });
+    E.sVal=el(E.sG,'text',{x:960,y:442,'text-anchor':'end',fill:col.acc,'font-size':16,'class':'mono'});
+    /* drag handles */
+    const Lh=layer('handles');
+    E.haloS=el(Lh,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    E.handS=el(Lh,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
+    E.grab=el(Lh,'rect',{x:FX,y:FY,width:FW,height:FH,fill:'none','pointer-events':'all',opacity:0});
+    E.grab.style.pointerEvents='none'; E.haloS.style.pointerEvents='none';
+    c.drag(E.grab,p=>{                        // drag over the grid: snap to the cell under the pointer
+      const z=1+2*c.state.zoom, zx=FX+ZC.x, zy=FY+ZC.y;
+      const wx=zx+(p.x-zx)/z, wy=zy+(p.y-zy)/z;   // invert the zoom transform
+      const R=E.grids[c.clamp(Math.round(c.state.res),0,3)];
+      c.state.hx=c.clamp(Math.floor((wx-FX)/R.cw),0,R.cols-1);
+      c.state.hy=c.clamp(Math.floor((wy-FY)/R.ch),0,R.rows-1);
+      c.stop('hx','hy');
+    });
+    c.drag(E.haloS,p=>{ c.state.res=c.clamp(Math.round((p.x-690)/240*3),0,3); c.stop('res'); });
+    E.fW=document.getElementById('fW'); E.fH=document.getElementById('fH');
+    E.fP=document.getElementById('fP'); E.fR=document.getElementById('fR');
+    E.fG=document.getElementById('fG'); E.fB=document.getElementById('fB');
+    E.fNow=document.getElementById('fNow');
+    E.fBytes=document.getElementById('fBytes');
+  },
+  render(c,s,t){
+    const {set,col,clamp,lerp}=c;
+    const ri=clamp(Math.round(s.res),0,3), R=E.grids[ri];
+    const z=1+2*s.zoom, zx=FX+ZC.x, zy=FY+ZC.y;   // zoom 0 -> 1 maps to scale 1 -> 3
+    set(E.world,{transform:'translate('+zx+' '+zy+') scale('+z+') translate('+(-zx)+' '+(-zy)+')'});
+    set(E.vec,{opacity:s.pic*(1-s.raster)});       // vector fades out as the raster fades in
+    /* raster grids: only the active resolution is displayed; reveal is scanline order */
+    E.grids.forEach((G,gi)=>{
+      if(gi!==ri){ if(G.on){G.on=false; G.g.setAttribute('display','none');} return; }
+      if(!G.on){G.on=true; G.g.setAttribute('display','inline');}
+      const N=G.cols*G.rows, lim=clamp(Math.floor(s.raster*N),0,N);
+      for(let k=0;k<N;k++){ const cell=G.cells[k], on=k<lim;
+        if(on!==cell.shown){ cell.shown=on; set(cell.el,{opacity:on?1:0}); } }
+      const hi=(s.raster>0.001&&s.raster<0.999)?clamp(lim-1,0,N-1):-1;   // cell being sampled now
+      if(hi!==G.lastHi){
+        if(G.lastHi>=0){ const p=G.cells[G.lastHi].el; p.setAttribute('stroke',col.line); p.setAttribute('stroke-opacity','.35'); p.setAttribute('stroke-width','1'); }
+        if(hi>=0){ const q=G.cells[hi].el; q.setAttribute('stroke',col.acc); q.setAttribute('stroke-opacity','.95'); q.setAttribute('stroke-width','2.5'); }
+        G.lastHi=hi;
+      }
+    });
+    set(E.frame,{opacity:s.pic});
+    E.modeLab.textContent=s.raster>0.5?('raster image · '+R.cols+' × '+R.rows):'vector picture';
+    set(E.modeLab,{opacity:s.pic});
+    /* zoom window: slides from the frame centre onto the roof edge, fades out on zoom */
+    const e=c.smooth(0,1,s.zoomWin);
+    const cx=lerp(FX+FW/2,zx,e), cy=lerp(FY+FH/2,zy,e);
+    set(E.zw,{x:cx-ZS/2,y:cy-ZS/2});
+    set(E.zwT,{x:cx+ZS/2-10,y:cy-ZS/2+26});
+    set(E.zwG,{opacity:s.zoomWin*(1-c.smooth(0,.25,s.zoom))});   // gone as soon as we zoom in
+    /* highlighted pixel */
+    const hc=clamp(Math.round(s.hx),0,R.cols-1), hr=clamp(Math.round(s.hy),0,R.rows-1);
+    set(E.hl,{x:FX+hc*R.cw,y:FY+hr*R.ch,width:R.cw,height:R.ch,opacity:s.probe});
+    const cell=R.cells[hr*R.cols+hc];
+    const rgb=cell?cell.rgb:[0,0,0];
+    /* right panel */
+    set(E.div,{opacity:s.probe*0.9});
+    set(E.pG,{opacity:s.probe});
+    E.pTitle.textContent='pixel ('+hc+', '+hr+')';
+    for(let i=0;i<3;i++){ set(E.bars[i].f,{width:rgb[i]/255*186}); E.bars[i].v.textContent=rgb[i]; }
+    set(E.sw,{fill:css(rgb)});
+    set(E.bG,{opacity:s.bytes});
+    const tot=R.cols*R.rows, n=Math.round(s.bytes*tot);
+    E.bT1.textContent=R.cols+' × '+R.rows+' = '+n+' pixels';
+    E.bT2.textContent=n+' × 3 bytes = '+(n*3)+' bytes';
+    /* resolution slider */
+    set(E.sG,{opacity:s.handles});
+    const sx=690+ri/3*240;
+    set(E.handS,{cx:sx,cy:458,opacity:s.handles});
+    set(E.haloS,{cx:sx,cy:458,'fill-opacity':(s.handles*(.15+.07*Math.sin(t*3))).toFixed(3)});
+    E.sVal.textContent=R.cols+'×'+R.rows;
+    E.haloS.style.pointerEvents=s.handles>0.5?'auto':'none';
+    E.grab.style.pointerEvents=s.handles>0.5?'all':'none';
+    /* live values in the formula */
+    if(E.fW){
+      E.fW.textContent=R.cols; E.fH.textContent=R.rows;
+      E.fP.textContent='('+hc+', '+hr+')';
+      E.fR.textContent=rgb[0]; E.fG.textContent=rgb[1]; E.fB.textContent=rgb[2];
+      E.fNow.style.opacity=s.probe;
+      E.fBytes.textContent=n+' × 3 = '+(n*3)+' bytes';
+      E.fBytes.style.opacity=s.bytes;
+    }
+  }
+});
+</script>
+</body>
+</html>

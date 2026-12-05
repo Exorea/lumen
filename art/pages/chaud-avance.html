@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Le chaud avance, le froid recule</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let h=[.5,.5];
+ART.run({T:'Le chaud avance, le froid recule',L:'Couleur',base:{r:90,b:90,l:50},
+ pics:{br:['bruegel-harvesters'],ga:['gauguin-self-portrait']},
+ S:[
+  ['Même taille : le rouge semble plus près.','règle',{}],
+  ['Bleu plus grand : il avance !','limite',{r:55,b:130},5000],
+  ['Bruegel : blé doré devant, bleu au loin.','exemple',{sc:0,br:1},5200],
+  ['Gauguin : le rouge est derrière.','contre-exemple',{br:0,ga:1},5200],
+  ['Change les tailles.',0,{ga:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ deux curseurs',
+ setup(c,m){ c.el(m.sc,'rect',{x:60,y:24,width:880,height:430,fill:'#2b2f3a'}); m.r=c.el(m.sc,'circle',{cx:320,cy:238,fill:'#e5432f'}); m.b=c.el(m.sc,'circle',{cx:680,cy:238,fill:'#2f6fe5'});
+  m.u1=ART.slider(c,m.ctl,200,496,240,()=>h[0],v=>{h[0]=v;},'#e5432f'); m.u2=ART.slider(c,m.ctl,560,496,240,()=>h[1],v=>{h[1]=v;},'#2f6fe5'); },
+ reset(){h=[.5,.5];},
+ render(c,s,t,m){ m.r.setAttribute('r',c.lerp(s.r,40+h[0]*110,s.fr)); m.b.setAttribute('r',c.lerp(s.b,40+h[1]*110,s.fr)); m.u1();m.u2(); }});
+</script></body></html>

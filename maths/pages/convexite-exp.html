@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Convexité de l’exponentielle</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Convexité de l'exponentielle (Tle spé) : e^x ≥ 1 + x, la courbe est au-dessus de ses tangentes. */
+const XMIN=-2.4, XMAX=2.1, YMIN=-0.6, YMAX=8.2;
+const SX=570/(XMAX-XMIN), SY=460/(YMAX-YMIN);
+const X=x=>60+(x-XMIN)*SX;
+const Y=y=>500-(y-YMIN)*SY;
+const GX=[-1.5,-0.7,0.7,1.6];           // abscisses des segments d'écart
+let E={}, CL=1;
+const fmt=v=>{ if(Math.abs(v)<0.005) v=0; return v.toFixed(2).replace('.',','); };
+
+VM.run({
+  title:'Convexité de l’exponentielle', level:'Tle spé', hint:'✋ glisse le point M',
+  formula:`<span><span style="color:var(--muted)">∀ x ∈ ℝ,</span> <span style="color:var(--c1)">e<sup>x</sup></span> <span class="eq">≥</span> <span style="color:var(--c2)">1 + x</span> <span style="color:var(--muted)">égalité en x = 0</span></span>`,
+  base:{axes:0,curve:0,tan0:0,tanA:0,m:0,gaps:0,a:0,formula:0,handles:0},
+  steps:[
+    {caption:'La courbe de la fonction exp.',       state:{axes:1,curve:1}, dur:5200},
+    {caption:'Tangente en 0 : y = 1 + x.',          state:{tan0:1,m:1}, dur:5200},
+    {caption:'Elle glisse, toujours en dessous.',   state:{tanA:1,a:1.25}, dur:5600},
+    {caption:'Convexe : au-dessus des tangentes.',  state:{a:-1.15}, dur:5600},
+    {caption:'Écart eˣ − (1 + x) ≥ 0.',              state:{a:0,gaps:1}, dur:5600},
+    {caption:'Donc eˣ ≥ 1 + x, pour tout x.',      state:{formula:1}, dur:5600},
+    {caption:'À toi : déplace le point M.',         state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col}=c;
+    const Lax=c.layer('axes'), Llg=c.layer('legende'), Lcv=c.layer('courbe'),
+          Ltg=c.layer('tangentes'), Lgp=c.layer('ecarts'), Lpt=c.layer('points'), Lpn=c.layer('panneau');
+    // --- repère ---
+    E.axg=el(Lax,'g',{opacity:0});
+    el(E.axg,'line',{x1:X(XMIN),y1:Y(0),x2:X(XMAX),y2:Y(0),stroke:col.muted,'stroke-width':2});
+    el(E.axg,'line',{x1:X(0),y1:Y(YMIN),x2:X(0),y2:Y(YMAX),stroke:col.muted,'stroke-width':2});
+    el(E.axg,'path',{d:`M${X(XMAX)} ${Y(0)} l-11 -5.5 l0 11 z`,fill:col.muted});
+    el(E.axg,'path',{d:`M${X(0)} ${Y(YMAX)} l-5.5 11 l11 0 z`,fill:col.muted});
+    [-2,-1,1,2].forEach(x=>{
+      el(E.axg,'line',{x1:X(x),y1:Y(0),x2:X(x),y2:Y(0)+6,stroke:col.muted,'stroke-width':2});
+      const t=el(E.axg,'text',{x:X(x),y:Y(0)-9,'font-size':14,fill:col.muted,'text-anchor':'middle'}); t.textContent=x;
+    });
+    [2,4,6,8].forEach(y=>{
+      el(E.axg,'line',{x1:X(0)-6,y1:Y(y),x2:X(0),y2:Y(y),stroke:col.muted,'stroke-width':2});
+      const t=el(E.axg,'text',{x:X(0)-10,y:Y(y)+5,'font-size':14,fill:col.muted,'text-anchor':'end'}); t.textContent=y;
+    });
+    const o=el(E.axg,'text',{x:X(0)-10,y:Y(0)+18,'font-size':14,fill:col.muted,'text-anchor':'end'}); o.textContent='0';
+    // --- légende (coin haut gauche) ---
+    E.lgC=el(Llg,'g',{opacity:0});
+    el(E.lgC,'line',{x1:72,y1:64,x2:104,y2:64,stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    let t=el(E.lgC,'text',{x:114,y:70,'font-size':19,fill:col.c1});
+    el(t,'tspan',{}).textContent='y = e';
+    el(t,'tspan',{dy:-7,'font-size':13}).textContent='x';
+    E.lgT=el(Llg,'g',{opacity:0});
+    el(E.lgT,'line',{x1:72,y1:94,x2:104,y2:94,stroke:col.c2,'stroke-width':3,'stroke-dasharray':'10 8','stroke-linecap':'round'});
+    t=el(E.lgT,'text',{x:114,y:100,'font-size':19,fill:col.c2}); t.textContent='y = 1 + x';
+    E.lgG=el(Llg,'g',{opacity:0});
+    el(E.lgG,'line',{x1:72,y1:124,x2:104,y2:124,stroke:col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    t=el(E.lgG,'text',{x:114,y:130,'font-size':19,fill:col.c3});
+    el(t,'tspan',{}).textContent='e';
+    el(t,'tspan',{dy:-7,'font-size':13}).textContent='x';
+    el(t,'tspan',{dy:7}).textContent=' − (1 + x)';
+    // --- courbe de exp ---
+    let d='';
+    for(let i=0;i<=90;i++){ const x=XMIN+(XMAX-XMIN)*i/90; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(Math.min(Math.exp(x),YMAX)).toFixed(1); }
+    E.curve=el(Lcv,'path',{d,fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+    CL=E.curve.getTotalLength();
+    // --- tangente en 0 : y = 1 + x ---
+    E.tan0=el(Ltg,'line',{x1:X(-1.6),y1:Y(YMIN),x2:X(XMAX),y2:Y(1+XMAX),stroke:col.c2,'stroke-width':3,
+      'stroke-dasharray':'10 8','stroke-linecap':'round',opacity:0});
+    // --- tangente mobile en a : y = e^a(x − a) + e^a ---
+    E.tanA=el(Ltg,'path',{d:'',fill:'none',stroke:col.acc,'stroke-width':4,'stroke-linecap':'round',opacity:0});
+    // --- écarts verticaux e^x − (1 + x) ---
+    E.segs=GX.map(()=>el(Lgp,'line',{stroke:col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0}));
+    E.segA=el(Lgp,'line',{stroke:col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    // --- point M(a ; e^a) ---
+    E.mHalo=el(Lpt,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    E.mCore=el(Lpt,'circle',{r:6,fill:col.acc,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.mLab=el(Lpt,'text',{fill:col.acc,'font-size':20,'font-weight':700,'text-anchor':'middle',opacity:0});
+    E.mLab.textContent='M';
+    E.aTick=el(Lpt,'line',{stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.aLab=el(Lpt,'text',{fill:col.acc,'font-size':17,'font-style':'italic',opacity:0});
+    E.aLab.textContent='a';
+    c.drag(E.mHalo,p=>{ c.state.a=c.clamp((p.x-60)/SX+XMIN,-2.2,1.9); },()=>{ c.stop('a'); });
+    // --- panneau de valeurs (droite) ---
+    E.pan=el(Lpn,'g',{opacity:0});
+    el(E.pan,'rect',{x:680,y:100,width:280,height:240,rx:14,fill:col.panel,stroke:col.line});
+    const title=el(E.pan,'text',{x:700,y:132,'font-size':16,fill:col.muted}); title.textContent='Tangente au point M';
+    let t2=el(E.pan,'text',{x:700,y:178,'font-size':20});
+    el(t2,'tspan',{fill:col.muted}).textContent='a = ';
+    E.vA=el(t2,'tspan',{fill:col.acc,'font-weight':700});
+    t2=el(E.pan,'text',{x:700,y:222,'font-size':20});
+    el(t2,'tspan',{fill:col.muted}).textContent='e';
+    el(t2,'tspan',{dy:-7,'font-size':13,fill:col.muted}).textContent='a';
+    el(t2,'tspan',{dy:7,fill:col.muted}).textContent=' = ';
+    E.vE=el(t2,'tspan',{fill:col.c1,'font-weight':700});
+    E.vT=el(E.pan,'text',{x:700,y:266,'font-size':19,fill:col.acc});
+    const t3=el(E.pan,'text',{x:700,y:310,'font-size':18});
+    el(t3,'tspan',{fill:col.muted}).textContent='e';
+    el(t3,'tspan',{dy:-6,'font-size':12,fill:col.muted}).textContent='a';
+    el(t3,'tspan',{dy:6,fill:col.muted}).textContent=' − (1 + a) = ';
+    E.vG=el(t3,'tspan',{fill:col.c3,'font-weight':700});
+  },
+  render(c,s,t){
+    const {set,line,clamp}=c, col=c.col;
+    const a=s.a, ea=Math.exp(a);
+    // repère et courbe
+    set(E.axg,{opacity:s.axes});
+    set(E.curve,{'stroke-dasharray':CL,'stroke-dashoffset':CL*(1-s.curve)});
+    set(E.lgC,{opacity:s.curve}); set(E.lgT,{opacity:s.tan0}); set(E.lgG,{opacity:s.gaps});
+    // tangente en 0
+    set(E.tan0,{opacity:s.tan0});
+    // tangente en a (découpée dans le cadre)
+    let d='';
+    for(let x=XMIN;x<=XMAX+1e-9;x+=0.05){
+      const y=ea*(x-a)+ea;
+      if(y>=YMIN&&y<=YMAX) d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1);
+    }
+    set(E.tanA,{d,opacity:s.tanA*clamp(Math.abs(a)/0.12,0,1)});
+    // écarts verticaux entre y = 1 + x et la courbe
+    E.segs.forEach((e,i)=>{
+      const x=GX[i];
+      line(e,{x:X(x),y:Y(Math.min(Math.exp(x),YMAX))},{x:X(x),y:Y(Math.max(YMIN,1+x))});
+      set(e,{opacity:s.gaps});
+    });
+    line(E.segA,{x:X(a),y:Y(Math.min(YMAX,ea))},{x:X(a),y:Y(Math.max(YMIN,1+a))});
+    set(E.segA,{opacity:s.gaps*s.handles});
+    // point M et son abscisse a
+    const P={x:X(a),y:Y(Math.min(YMAX,ea))};
+    set(E.mCore,{cx:P.x,cy:P.y,opacity:s.m});
+    set(E.mHalo,{cx:P.x,cy:P.y,'fill-opacity':s.handles*(0.16+0.1*Math.sin(t*3))});
+    E.mHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    const nl=Math.hypot(ea,1);
+    set(E.mLab,{x:clamp(P.x-26*ea/nl,50,635),y:clamp(P.y-26/nl,30,510),opacity:s.m});
+    line(E.aTick,{x:X(a),y:Y(0)},{x:X(a),y:Y(0)+6});
+    set(E.aTick,{opacity:s.m});
+    set(E.aLab,{x:X(a)+9,y:Y(0)+17,opacity:s.m});
+    // panneau de valeurs en direct
+    set(E.pan,{opacity:s.tan0});
+    E.vA.textContent=fmt(a);
+    E.vE.textContent=fmt(ea);
+    E.vG.textContent=fmt(ea-1-a);
+    if(Math.abs(a)<0.005){ E.vT.textContent='y = 1 + x'; E.vT.setAttribute('fill',col.c2); }
+    else{
+      E.vT.textContent='y = '+fmt(ea)+'(x '+(a<0?'+ '+fmt(-a):'− '+fmt(a))+') + '+fmt(ea);
+      E.vT.setAttribute('fill',col.acc);
+    }
+  }
+});
+</script>
+</body>
+</html>

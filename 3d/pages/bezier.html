@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Bézier curves (de Casteljau)</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Bézier curves — de Casteljau's algorithm (Level 8). Pure 2D SVG page.
+   Four control points P0..P3 (c1..c4) joined by the dashed control polygon.
+   Parameter t in [0,1]. Level 1: Q_i = (1−t)P_i + t P_{i+1} (three points, colour mixes);
+   level 2: R_i = (1−t)Q_i + t Q_{i+1}; level 3: B(t) = (1−t)R_0 + t R_1 (violet, large).
+   Sweeping t from 0 to 1 traces the cubic Bézier curve
+   B(t) = (1−t)³P0 + 3(1−t)²t P1 + 3(1−t)t² P2 + t³P3,
+   which stays inside the convex hull of the control points, starts at P0 tangent
+   to P0P1 and ends at P3 tangent to P2P3. Last step: drag the points or the t slider. */
+const P0d={x:110,y:380}, P1d={x:230,y:110}, P2d={x:470,y:440}, P3d={x:590,y:150};
+let pts={P0:{...P0d},P1:{...P1d},P2:{...P2d},P3:{...P3d}};
+const SX0=730, SX1=945, SY=470;           // t slider geometry
+const BX=700, BW=220, BY0=172, BSTEP=38;   // weight bars geometry
+const hx=h=>{const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255];};
+const mixR=(A,B)=>[Math.round((A[0]+B[0])/2),Math.round((A[1]+B[1])/2),Math.round((A[2]+B[2])/2)];
+const css=A=>`rgb(${A[0]},${A[1]},${A[2]})`;
+const NRM=p=>{const l=Math.hypot(p.x,p.y)||1;return {x:p.x/l,y:p.y/l};};
+/* convex hull, monotone chain (safe for degenerate/collinear input) */
+function hullOf(p){
+  const q=[...p].sort((a,b)=>a.x-b.x||a.y-b.y);
+  const cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+  const lo=[],up=[];
+  for(const pt of q){ while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],pt)<=0) lo.pop(); lo.push(pt); }
+  for(let i=q.length-1;i>=0;i--){ const pt=q[i]; while(up.length>=2&&cr(up[up.length-2],up[up.length-1],pt)<=0) up.pop(); up.push(pt); }
+  lo.pop(); up.pop();
+  return lo.concat(up);
+}
+/* arrow length so the tangent arrow never leaves the scene box [40,640]x[40,510] */
+function arrowLen(p,d,maxL){
+  let L=maxL;
+  if(d.x>1e-9) L=Math.min(L,(640-p.x)/d.x); else if(d.x<-1e-9) L=Math.min(L,(40-p.x)/d.x);
+  if(d.y>1e-9) L=Math.min(L,(510-p.y)/d.y); else if(d.y<-1e-9) L=Math.min(L,(40-p.y)/d.y);
+  return Math.max(20,Math.min(maxL,L));
+}
+let E={};
+
+VM.run({
+  title:'Bézier curves (de Casteljau)',
+  level:'Level 8',
+  hint:'✋ drag the points or t',
+  formula:`<span style="color:var(--accent);font-weight:700">B(t)</span><span class="eq">=</span>`+
+    `<span>(1−t)<sup>3</sup></span><span style="color:var(--c1)">P<sub>0</sub></span><span class="eq">+</span>`+
+    `<span>3(1−t)<sup>2</sup>t</span><span style="color:var(--c2)">P<sub>1</sub></span><span class="eq">+</span>`+
+    `<span>3(1−t)t<sup>2</sup></span><span style="color:var(--c3)">P<sub>2</sub></span><span class="eq">+</span>`+
+    `<span>t<sup>3</sup></span><span style="color:var(--c4)">P<sub>3</sub></span>`+
+    `<span class="mono" style="font-size:.55em;color:var(--muted);margin-left:16px">t = <span id="ftv" style="color:var(--c3)">0.00</span></span>`,
+  base:{poly:0, lvl1:0, lvl2:0, lvl3:0, curve:0, hull:0, tang:0, bars:0, formula:0, handles:0, t:0},
+  steps:[
+    {caption:'Four control points, one polygon.',        state:{poly:1}, dur:4200},
+    {caption:'At t = 0.3, three points appear.',         state:{lvl1:1, t:0.3}, tween:1600, dur:5400},
+    {caption:'Again on the two new segments.',           state:{lvl2:1}, dur:4200},
+    {caption:'Once more: the point B(t).',               state:{lvl3:1}, dur:4600},
+    {caption:'Sweep t from 0 to 1.',                     state:{curve:1, t:1, bars:1, formula:1}, tween:9000, dur:11200},
+    {caption:'The curve stays in the convex hull.',      state:{hull:1, t:0.35}, tween:2600, dur:6500},
+    {caption:'Starts along P0P1, ends along P2P3.',      state:{tang:1}, dur:5600},
+    {caption:'Drag the points or t.',                    state:{handles:1}, hold:true},
+  ],
+  reset(){ pts={P0:{...P0d},P1:{...P1d},P2:{...P2d},P3:{...P3d}}; },
+  setup(c){
+    const {el,col,layer}=c;
+    const CS=[col.c1,col.c2,col.c3,col.c4];
+    const CC=CS.map(hx);
+    /* level colours: mixes of the control-point colours */
+    const qC=[mixR(CC[0],CC[1]),mixR(CC[1],CC[2]),mixR(CC[2],CC[3])];
+    const rC=[mixR(qC[0],qC[1]),mixR(qC[1],qC[2])];
+    const seg1C=[css(mixR(qC[0],qC[1])),css(mixR(qC[1],qC[2]))];
+    const seg2C=css(mixR(rC[0],rC[1]));
+    const Lh=layer('hull'), Lp=layer('poly'), Lv=layer('lev'), Lc=layer('curve'),
+          Ld=layer('dots'), Lpn=layer('panel'), Lhd=layer('hand');
+    E.hull=el(Lh,'polygon',{fill:col.acc,stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'6 6',
+      'fill-opacity':0,'stroke-opacity':0});
+    E.hullT=el(Lh,'text',{fill:col.acc,'font-size':15,'font-style':'italic','text-anchor':'middle',opacity:0});
+    E.hullT.textContent='convex hull';
+    E.poly=el(Lp,'polyline',{fill:'none',stroke:col.muted,'stroke-width':2,'stroke-dasharray':'8 7',
+      'stroke-linecap':'round',opacity:0});
+    E.seg1=seg1C.map(cc=>el(Lv,'line',{stroke:cc,'stroke-width':3.5,'stroke-linecap':'round',opacity:0}));
+    E.seg2=el(Lv,'line',{stroke:seg2C,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    E.q=qC.map(cc=>el(Lv,'circle',{r:6.5,fill:css(cc),stroke:col.bg,'stroke-width':2,opacity:0}));
+    E.r=rC.map(cc=>el(Lv,'circle',{r:7.5,fill:css(cc),stroke:col.bg,'stroke-width':2,opacity:0}));
+    E.trace=el(Lc,'polyline',{fill:'none',stroke:col.acc,'stroke-width':3.5,'stroke-linecap':'round',
+      'stroke-linejoin':'round',pathLength:1,'stroke-dasharray':'1','stroke-dashoffset':1,opacity:0});
+    E.bD=el(Ld,'circle',{r:9,fill:col.acc,stroke:col.bg,'stroke-width':2.5,opacity:0});
+    E.bT=el(Ld,'text',{fill:col.acc,'font-size':20,'font-weight':700,'font-style':'italic',opacity:0});
+    E.bT.textContent='B(t)';
+    /* tangent arrows: at P0 along P0P1 (c1), at P3 along P2P3 (c4) */
+    E.tan=CS.slice(0,1).concat([CS[3]]).map(cc=>{
+      const l=el(Ld,'line',{stroke:cc,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+      const h=el(Ld,'path',{fill:cc,opacity:0});
+      return {l,h};
+    });
+    E.cp=[];
+    ['P0','P1','P2','P3'].forEach((n,i)=>{
+      const g=el(Ld,'g',{opacity:0});
+      const d=el(g,'circle',{r:7,fill:CS[i],stroke:col.bg,'stroke-width':2});
+      const t=el(g,'text',{fill:col.ink,'font-size':19,'font-weight':600,'font-style':'italic'});
+      t.textContent=n;
+      E.cp.push({g,d,t});
+    });
+    E.halo=CS.map(ci=>el(Lhd,'circle',{r:18,fill:ci,'fill-opacity':0}));
+    E.halo.forEach((h,i)=>{
+      c.drag(h,p=>{
+        p={x:c.clamp(p.x,55,625), y:c.clamp(p.y,60,495)};
+        const P=[pts.P0,pts.P1,pts.P2,pts.P3];
+        if(P.every((o,j)=>j===i||c.dist(p,o)>70)) pts['P'+i]=p;
+      });
+    });
+    /* ---- right panel ---- */
+    E.div=el(Lpn,'line',{x1:665,y1:45,x2:665,y2:505,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.rlab=el(Lpn,'text',{x:700,y:100,fill:col.muted,'font-size':18,'font-style':'italic',opacity:0});
+    E.rlab.textContent='t =';
+    E.rval=el(Lpn,'text',{x:744,y:101,fill:col.c3,'font-size':20,'font-weight':700,class:'mono',opacity:0});
+    E.barsG=el(Lpn,'g',{opacity:0});
+    el(E.barsG,'text',{x:700,y:150,fill:col.muted,'font-size':15}).textContent='weights of the points';
+    E.bar=[];
+    for(let i=0;i<4;i++){
+      const y=BY0+i*BSTEP;
+      const lab=el(E.barsG,'text',{x:692,y:y+13,'text-anchor':'end',fill:CS[i],'font-size':17,'font-style':'italic','font-weight':600});
+      lab.textContent='P'+i;
+      el(E.barsG,'rect',{x:BX,y:y,width:BW,height:16,rx:8,fill:col.panel,stroke:CS[i],'stroke-opacity':.45,'stroke-width':1.5});
+      const f=el(E.barsG,'rect',{x:BX,y:y,width:0,height:16,rx:8,fill:CS[i]});
+      const v=el(E.barsG,'text',{x:955,y:y+13,'text-anchor':'end',fill:CS[i],'font-size':15,class:'mono'});
+      E.bar.push({f,v});
+    }
+    E.sumG=el(Lpn,'g',{opacity:0});
+    {
+      const y=BY0+4*BSTEP;
+      const lab=el(E.sumG,'text',{x:692,y:y+13,'text-anchor':'end',fill:col.muted,'font-size':17,'font-style':'italic'});
+      lab.textContent='Σ';
+      el(E.sumG,'rect',{x:BX,y:y,width:BW,height:16,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+      E.sumF=el(E.sumG,'rect',{x:BX,y:y,width:0,height:16,rx:8,fill:col.good});
+      E.sumV=el(E.sumG,'text',{x:955,y:y+13,'text-anchor':'end',fill:col.good,'font-size':15,class:'mono'});
+    }
+    /* t slider */
+    E.slG=el(Lpn,'g',{opacity:0});
+    {
+      const lab=el(E.slG,'text',{x:700,y:SY+5,fill:col.muted,'font-size':16,'font-style':'italic'});
+      lab.textContent='t';
+      el(E.slG,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:col.line,'stroke-width':6,'stroke-linecap':'round',class:'nss'});
+      [SX0,SX1].forEach(x=>el(E.slG,'line',{x1:x,y1:SY-8,x2:x,y2:SY+8,stroke:col.muted,'stroke-width':2,class:'nss'}));
+      const s0=el(E.slG,'text',{x:SX0,y:SY+24,'text-anchor':'middle',fill:col.muted,'font-size':15}); s0.textContent='0';
+      const s1=el(E.slG,'text',{x:SX1,y:SY+24,'text-anchor':'middle',fill:col.muted,'font-size':15}); s1.textContent='1';
+      E.hit=el(E.slG,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:'#000','stroke-opacity':0,'stroke-width':30,'pointer-events':'none'});
+      E.sh=el(E.slG,'circle',{r:16,fill:col.c3,'fill-opacity':0});
+      E.sk=el(E.slG,'circle',{r:10,fill:col.c3,stroke:col.panel,'stroke-width':2.5});
+      const onS=p=>{ c.state.t=c.clamp((p.x-SX0)/(SX1-SX0),0,1); c.stop('t'); };
+      c.drag(E.sk,onS);
+      c.drag(E.sh,onS);
+      c.drag(E.hit,onS);
+    }
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp,col}=c;
+    const P=[pts.P0,pts.P1,pts.P2,pts.P3];
+    const tt=clamp(s.t,0,1), v=1-tt;
+    /* de Casteljau construction at parameter t */
+    const Q=[lerp(P[0],P[1],tt),lerp(P[1],P[2],tt),lerp(P[2],P[3],tt)];
+    const R=[lerp(Q[0],Q[1],tt),lerp(Q[1],Q[2],tt)];
+    const B=lerp(R[0],R[1],tt);
+    const cen={x:(P[0].x+P[1].x+P[2].x+P[3].x)/4, y:(P[0].y+P[1].y+P[2].y+P[3].y)/4};
+    /* convex hull shading */
+    const H=hullOf(P);
+    set(E.hull,{points:H.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' '),
+      'fill-opacity':(s.hull*0.13).toFixed(3),'stroke-opacity':(s.hull*0.8).toFixed(3)});
+    if(H.length>=3){
+      const hx=H.reduce((a,p)=>a+p.x,0)/H.length, hy=H.reduce((a,p)=>a+p.y,0)/H.length;
+      set(E.hullT,{x:clamp(hx,90,600), y:clamp(hy,60,500), opacity:s.hull});
+    } else set(E.hullT,{opacity:0});
+    /* dashed control polygon */
+    set(E.poly,{points:P.map(p=>p.x+','+p.y).join(' '), opacity:s.poly*0.8});
+    /* curve trace: cubic Bézier in Bernstein form, revealed up to max(t, curve) */
+    let tp='';
+    for(let i=0;i<=72;i++){
+      const u=i/72, w=1-u;
+      const x=w*w*w*P[0].x+3*w*w*u*P[1].x+3*w*u*u*P[2].x+u*u*u*P[3].x;
+      const y=w*w*w*P[0].y+3*w*w*u*P[1].y+3*w*u*u*P[2].y+u*u*u*P[3].y;
+      tp+=(i?' ':'')+x.toFixed(1)+','+y.toFixed(1);
+    }
+    const rev=clamp(Math.max(tt,s.curve),0,1);
+    set(E.trace,{points:tp, opacity:s.curve, 'stroke-dashoffset':(1-rev).toFixed(4)});
+    /* level 1 and 2 segments + points */
+    line(E.seg1[0],Q[0],Q[1]); set(E.seg1[0],{opacity:s.lvl1});
+    line(E.seg1[1],Q[1],Q[2]); set(E.seg1[1],{opacity:s.lvl1});
+    E.q.forEach((e,i)=>set(e,{cx:Q[i].x, cy:Q[i].y, opacity:s.lvl1}));
+    line(E.seg2,R[0],R[1]); set(E.seg2,{opacity:s.lvl2});
+    E.r.forEach((e,i)=>set(e,{cx:R[i].x, cy:R[i].y, opacity:s.lvl2}));
+    /* final point B(t) */
+    set(E.bD,{cx:B.x, cy:B.y, opacity:s.lvl3});
+    set(E.bT,{x:clamp(B.x+18,60,600), y:clamp(B.y-16,30,505), opacity:s.lvl3});
+    /* tangent arrows at both ends */
+    const tang=[
+      {p:P[0], d:NRM({x:P[1].x-P[0].x, y:P[1].y-P[0].y})},
+      {p:P[3], d:NRM({x:P[3].x-P[2].x, y:P[3].y-P[2].y})},
+    ];
+    tang.forEach((a,i)=>{
+      const L=arrowLen(a.p,a.d,85), e={x:a.p.x+a.d.x*L, y:a.p.y+a.d.y*L};
+      line(E.tan[i].l,a.p,e); set(E.tan[i].l,{opacity:s.tang});
+      const n={x:-a.d.y, y:a.d.x}, bx=e.x-a.d.x*13, by=e.y-a.d.y*13;
+      set(E.tan[i].h,{opacity:s.tang,
+        d:`M${e.x.toFixed(1)} ${e.y.toFixed(1)}L${(bx+n.x*6).toFixed(1)} ${(by+n.y*6).toFixed(1)}L${(bx-n.x*6).toFixed(1)} ${(by-n.y*6).toFixed(1)}Z`});
+    });
+    /* control points, labels, drag halos */
+    const pe=s.handles>0.5?'auto':'none';
+    E.cp.forEach((o,i)=>{
+      const p=P[i];
+      set(o.g,{opacity:s.poly}); set(o.d,{cx:p.x, cy:p.y});
+      const d=NRM({x:p.x-cen.x, y:p.y-cen.y});
+      set(o.t,{x:clamp(p.x+d.x*27,30,632), y:clamp(p.y+d.y*27,25,525)});
+      set(E.halo[i],{cx:p.x, cy:p.y, 'fill-opacity':(s.handles*(0.16+0.1*Math.sin(t*3))).toFixed(3)});
+      E.halo[i].style.pointerEvents=pe;
+    });
+    /* ---- panel ---- */
+    set(E.div,{opacity:clamp(s.lvl1,0,1)*0.9});
+    set(E.rlab,{opacity:s.lvl1}); set(E.rval,{opacity:s.lvl1});
+    E.rval.textContent=tt.toFixed(2);
+    set(E.barsG,{opacity:s.bars, transform:`translate(${((1-s.bars)*36).toFixed(1)},0)`});
+    /* Bernstein weights w_i(t) */
+    const w=[v*v*v, 3*v*v*tt, 3*v*tt*tt, tt*tt*tt];
+    let sum=0;
+    E.bar.forEach((b,i)=>{ sum+=w[i]; set(b.f,{width:(clamp(w[i],0,1)*BW).toFixed(1)}); b.v.textContent=w[i].toFixed(2); });
+    set(E.sumG,{opacity:s.bars});
+    set(E.sumF,{width:(clamp(sum,0,1)*BW).toFixed(1)});
+    E.sumV.textContent=sum.toFixed(2);
+    /* t slider */
+    set(E.slG,{opacity:s.handles});
+    const kx=SX0+tt*(SX1-SX0);
+    set(E.sk,{cx:kx, cy:SY});
+    set(E.sh,{cx:kx, cy:SY, r:15+2*Math.sin(t*3), 'fill-opacity':(s.handles*0.18).toFixed(3)});
+    E.sk.style.pointerEvents=pe; E.sh.style.pointerEvents=pe;
+    E.hit.style.pointerEvents=s.handles>0.5?'stroke':'none';
+    /* live value in the formula */
+    const fv=document.getElementById('ftv'); if(fv) fv.textContent=tt.toFixed(2);
+  }
+});
+</script>
+</body>
+</html>

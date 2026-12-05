@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Phong reflection model</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Phong reflection model (Level 5).
+   Right panel: a unit sphere at the origin drawn as 36x24 lat/long patches projected with
+   VM.v3.toScreen and painter-sorted (the camera is fixed, so screen points, view vectors and
+   draw order are precomputed once in setup). Lighting is evaluated per patch at the exact patch
+   centre: with N the patch normal, L toward the light, V toward the camera, R = 2(N.L)N - L,
+   H = normalize(L+V):
+     colour = base*(k_a + k_d*max(0,N.L)) + white*k_s*max(0,R.V)^n   (RGB computed manually,
+     clamped to 255); in the Blinn-Phong variant R.V is replaced by N.H.
+   Left: side view (projection onto the yz-plane) at the marked point P on the sphere: N (c4),
+   L to the light (c3), R reflected (c1), V to the viewer (c2, projected), H dashed (accent) and
+   the angle alpha between R and V. The light stays in the yz-plane, so the live N.L and R.V
+   shown in the formula bar are the true 3D dot products at P. */
+const V=VM.v3;
+const CAM={yaw:-0.62,pitch:-0.16,dist:4.2,f:400,cx:818,cy:268};  // fixed observer camera
+const NLON=36,NLAT=24,MLON=20,MLAT=12;                            // big / mini sphere patches
+const KA=0.25,KD=0.85,KS=0.95;                                   // ambient / diffuse / specular
+const PSI=40*Math.PI/180;                                        // marked point, in the yz-plane
+const PS={x:0,y:Math.sin(PSI),z:Math.cos(PSI)};
+const C2={x:240,y:310},S=110;                                    // diagram: (z,y) -> (C2.x+z*S, C2.y-y*S)
+const MINI_X=[115,255,395,535],MINI_CY=470,MR=0.3;               // mini spheres row
+const SL={x0:712,x1:926,y:442};                                  // shininess slider track
+const LYMIN=-0.9,LYMAX=1.25,LZMIN=0.95,LZMAX=1.5,RMIN=1.15,RMAX=1.9; // light bounds (yz-plane)
+const sA=Math.sin(0.62),cA=Math.cos(0.62),sP=Math.sin(0.16),cP=Math.cos(0.16); // view basis, x=0 plane
+let E={};
+const unit=v=>{const l=Math.hypot(v.x,v.y)||1;return{x:v.x/l,y:v.y/l};};
+function camPos(){return V.rotY(V.rotX({x:0,y:0,z:CAM.dist},CAM.pitch),CAM.yaw);}
+function spherePatches(nlon,nlat,scale){
+  const out=[];
+  for(let i=0;i<nlat;i++){
+    const p0=-Math.PI/2+Math.PI*i/nlat,p1=-Math.PI/2+Math.PI*(i+1)/nlat;
+    for(let j=0;j<nlon;j++){
+      const t0=2*Math.PI*j/nlon,t1=2*Math.PI*(j+1)/nlon;
+      const pt=(p,t)=>({x:Math.cos(p)*Math.sin(t)*scale,y:Math.sin(p)*scale,z:Math.cos(p)*Math.cos(t)*scale});
+      const w=[pt(p0,t0),pt(p0,t1),pt(p1,t1),pt(p1,t0)];
+      const c=pt((p0+p1)/2,(t0+t1)/2);          // exact patch centre on the sphere
+      out.push({w:w,c:c,n:V.norm(c)});
+    }
+  }
+  return out;
+}
+/* per-patch Phong colour at the patch centre; mode: 'amb' | 'dif' | 'spe' | 'full' */
+function shadePatch(p,s,Lp,mode){
+  const L=V.norm(V.sub(Lp,p.c));
+  const ndl=V.dot(p.n,L);
+  const diff=ndl>0?ndl:0;
+  const R=V.sub(V.mul(p.n,2*ndl),L);
+  const H=V.norm(V.add(L,p.wv));
+  const rdv=V.dot(R,p.wv),ndh=V.dot(p.n,H);
+  const sb=rdv+(ndh-rdv)*s.blinn;                 // Blinn-Phong morph
+  const spec=Math.pow(sb>0?sb:0,s.shin);
+  let k=0,add=0;
+  if(mode==='amb')k=KA;
+  else if(mode==='dif')k=KD*diff;
+  else if(mode==='spe')add=KS*spec;
+  else{k=KA+KD*diff*s.dif;add=KS*spec*s.spe;}
+  const r=Math.min(255,Math.round(124*k+255*add)); // base = --c4 rgb(124,196,255)
+  const g=Math.min(255,Math.round(196*k+255*add));
+  const b=Math.min(255,Math.round(255*k+255*add));
+  return 'rgb('+r+','+g+','+b+')';
+}
+VM.run({
+  title:'Phong reflection model', level:'Level 5', hint:'✋ drag the light or the n slider',
+  formula:`<span style="color:var(--c4)">I</span><span class="eq">=</span><span style="color:var(--c4)">k<sub>a</sub></span><span class="eq">+</span><span style="white-space:nowrap"><span style="color:var(--c3)">k<sub>d</sub></span>·max(0, <span style="color:var(--c4)">N</span>·<span style="color:var(--c3)">L</span>)</span><span class="eq">+</span><span style="white-space:nowrap"><span style="color:var(--c1)">k<sub>s</sub></span>·max(0, <span id="frv"><span style="color:var(--c1)">R</span>·<span style="color:var(--c2)">V</span></span><span id="fnh" style="display:none"><span style="color:var(--c4)">N</span>·<span style="color:var(--accent)">H</span></span>)<sup><span style="color:var(--accent)">n</span></sup></span><span class="mono" style="font-size:.55em;color:var(--muted);margin-left:16px"><span style="color:var(--c4)">N</span>·<span style="color:var(--c3)">L</span>=<span id="nlv">0.00</span> · <span id="rvlab" style="color:var(--c1)">R·V</span>=<span id="rvv">0.00</span> · <span style="color:var(--accent)">n</span>=<span id="nv">8</span></span>`,
+  base:{sphere:0,diag:0,dif:0,spe:0,comp:0,slider:0,blinn:0,shin:8,ly:1.3,lz:1.0,formula:0,handles:0},
+  steps:[
+    {caption:'Ambient light only.',             state:{sphere:1,diag:1}, dur:3800},
+    {caption:'Diffuse: Lambert cosine law.',    state:{dif:1,formula:1}, tween:1500, dur:5400},
+    {caption:'Specular highlight appears.',     state:{spe:1}, tween:1500, dur:5400},
+    {caption:'Three components add up.',        state:{comp:1}, tween:1800, dur:5200},
+    {caption:'Shininess narrows the highlight.',state:{slider:1,shin:96}, tween:2800, dur:5600},
+    {caption:'Blinn-Phong: half vector H.',     state:{blinn:1}, tween:1800, dur:5600},
+    {caption:'Now drag the light.',             state:{ly:-0.85,lz:1.45,handles:1}, tween:2600, hold:true, dur:6000},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const Lp0=layer('panel'),Lm=layer('minis'),Ls=layer('scene'),Ld=layer('diag'),Lh=layer('handles');
+    const C=camPos();
+    /* ---- right panel ---- */
+    E.pRect=el(Lp0,'rect',{x:680,y:60,width:276,height:424,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5,opacity:0});
+    E.pTitle=el(Lp0,'text',{x:818,y:82,'text-anchor':'middle','font-size':15,fill:col.muted,opacity:0}); E.pTitle.textContent='shaded sphere';
+    E.sTrack=el(Lp0,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.line,'stroke-width':4,'stroke-linecap':'round',opacity:0});
+    E.sn=el(Lp0,'text',{x:SL.x0-18,y:SL.y+6,'font-size':17,'font-style':'italic',fill:col.acc,opacity:0}); E.sn.textContent='n';
+    E.s2=el(Lp0,'text',{x:SL.x0,y:SL.y+24,'text-anchor':'middle','font-size':15,fill:col.muted,opacity:0}); E.s2.textContent='2';
+    E.s128=el(Lp0,'text',{x:SL.x1,y:SL.y+24,'text-anchor':'middle','font-size':15,fill:col.muted,opacity:0}); E.s128.textContent='128';
+    E.sVal=el(Lp0,'text',{x:818,y:418,'text-anchor':'middle','font-size':16,class:'mono',fill:col.acc,opacity:0});
+    E.sKnob=el(Lp0,'circle',{r:9,fill:col.acc,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.sHalo=el(Lh,'circle',{r:18,fill:col.acc,'fill-opacity':0,stroke:col.acc,'stroke-width':2,opacity:0});
+    c.drag(E.sHalo,p=>{const t=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1);c.state.shin=Math.pow(2,1+6*t);c.stop('shin');});
+    /* ---- big sphere: static geometry, precompute screen points, visibility, painter order ---- */
+    const big=spherePatches(NLON,NLAT,1);
+    for(const p of big){
+      p.wv=V.norm(V.sub(C,p.c));
+      p.vis=V.dot(p.n,p.wv)>-0.02;
+      p.pts=p.w.map(q=>{const sc=V.toScreen(q,CAM);return sc.x.toFixed(1)+','+sc.y.toFixed(1);}).join(' ');
+      p.el=el(Ls,'polygon',{points:p.pts,'stroke-width':0.7,opacity:0});
+    }
+    big.sort((a,b)=>V.toScreen(b.c,CAM).depth-V.toScreen(a.c,CAM).depth);   // far first
+    for(const p of big) Ls.appendChild(p.el);
+    E.big=big;
+    const org=V.toScreen({x:0,y:0,z:0},CAM);
+    E.rim=el(Ls,'circle',{cx:org.x,cy:org.y,r:CAM.f/Math.sqrt(CAM.dist*CAM.dist-1),fill:'none',stroke:col.c4,'stroke-width':2,opacity:0});
+    const psc=V.toScreen(PS,CAM);
+    E.psRing=el(Ls,'circle',{r:11,fill:'none',stroke:col.acc,'stroke-width':2,opacity:0});
+    E.psDot=el(Ls,'circle',{r:5,fill:col.acc,opacity:0});
+    E.psLab=el(Ls,'text',{x:psc.x+16,y:psc.y-12,'font-size':17,'font-style':'italic',fill:col.acc,opacity:0}); E.psLab.textContent='P';
+    E.lRay=el(Ls,'line',{stroke:col.c3,'stroke-width':1.6,'stroke-dasharray':'5 6',opacity:0});
+    E.lDot=el(Ls,'circle',{r:7,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.lHalo=el(Lh,'circle',{r:18,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
+    c.drag(E.lHalo,p=>{                                   // unproject pointer onto the yz-plane
+      p={x:c.clamp(p.x,700,945),y:c.clamp(p.y,100,470)};
+      let y=c.state.ly,z=c.state.lz;
+      for(let k=0;k<5;k++){
+        const D=Math.max(CAM.dist-sP*y-cP*cA*z,0.6),A=CAM.f/D;
+        z=(p.x-CAM.cx)/(sA*A);
+        y=((CAM.cy-p.y)/A+sP*cA*z)/cP;
+      }
+      y=c.clamp(y,LYMIN,LYMAX); z=c.clamp(z,LZMIN,LZMAX);
+      let r=Math.hypot(y,z); if(r>RMAX){y*=RMAX/r;z*=RMAX/r;} if(r<RMIN&&r>1e-6){y*=RMIN/r;z*=RMIN/r;}
+      c.state.ly=y; c.state.lz=z; c.stop('ly','lz');
+    });
+    /* ---- left diagram (yz cross-section) ---- */
+    E.dLab=el(Ld,'text',{x:70,y:92,'font-size':15,fill:col.muted,opacity:0}); E.dLab.textContent='side view';
+    E.dCirc=el(Ld,'circle',{cx:C2.x,cy:C2.y,r:S,fill:col.panel,'fill-opacity':0.35,stroke:col.line,'stroke-width':2,opacity:0});
+    E.dTan=el(Ld,'line',{stroke:col.line,'stroke-width':2,opacity:0});
+    E.dP=el(Ld,'circle',{r:5,fill:col.ink,opacity:0});
+    function mkVec(colr,dash,name){
+      const ln=el(Ld,'line',{stroke:colr,'stroke-width':4,'stroke-linecap':'round'});
+      if(dash)ln.setAttribute('stroke-dasharray',dash);
+      const ar=el(Ld,'polygon',{fill:colr});
+      const lb=el(Ld,'text',{fill:colr,'font-size':20,'font-style':'italic','font-weight':600,'text-anchor':'middle'});
+      lb.textContent=name;
+      return {ln:ln,ar:ar,lb:lb};
+    }
+    E.vN=mkVec(col.c4,null,'N'); E.vL=mkVec(col.c3,null,'L'); E.vR=mkVec(col.c1,null,'R');
+    E.vV=mkVec(col.c2,null,'V'); E.vH=mkVec(col.acc,'7 6','H');
+    E.arc=el(Ld,'path',{fill:'none',stroke:col.ink,'stroke-width':2,opacity:0});
+    E.arcLab=el(Ld,'text',{fill:col.ink,'font-size':18,'font-style':'italic','text-anchor':'middle',opacity:0}); E.arcLab.textContent='α';
+    E.dlDot=el(Ld,'circle',{r:7,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
+    E.dlHalo=el(Lh,'circle',{r:18,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
+    c.drag(E.dlHalo,p=>{                                   // drag inside the diagram plane
+      let a=c.clamp((p.x-C2.x)/S,LZMIN,LZMAX), b=c.clamp(-(p.y-C2.y)/S,LYMIN,LYMAX);  // a=z, b=y
+      let r=Math.hypot(a,b); if(r>RMAX){a*=RMAX/r;b*=RMAX/r;} if(r<RMIN&&r>1e-6){a*=RMIN/r;b*=RMIN/r;}
+      c.state.lz=a; c.state.ly=b; c.stop('ly','lz');
+    });
+    /* ---- mini spheres: k_a + k_d + k_s = I ---- */
+    E.speDisc=el(Lm,'circle',{cx:MINI_X[2],cy:MINI_CY,r:32,fill:'#0a0f1c',stroke:col.line,'stroke-width':1.2,opacity:0}); // dark disc behind the k_s sphere
+    const miniW=spherePatches(MLON,MLAT,MR);
+    for(const p of miniW) p.wv=V.norm(V.sub(C,p.c));
+    const camM0={yaw:CAM.yaw,pitch:CAM.pitch,dist:3.4,f:340,cx:MINI_X[0],cy:MINI_CY};
+    miniW.sort((a,b)=>V.toScreen(b.c,camM0).depth-V.toScreen(a.c,camM0).depth);
+    E.mini=MINI_X.map(x=>{
+      const camM={yaw:CAM.yaw,pitch:CAM.pitch,dist:3.4,f:340,cx:x,cy:MINI_CY};
+      return miniW.map(p=>{
+        const pts=p.w.map(q=>{const sc=V.toScreen(q,camM);return sc.x.toFixed(1)+','+sc.y.toFixed(1);}).join(' ');
+        return {c:p.c,n:p.n,wv:p.wv,vis:V.dot(p.n,p.wv)>-0.02,el:el(Lm,'polygon',{points:pts,'stroke-width':0.7,opacity:0})};
+      });
+    });
+    E.mini.forEach(arr=>arr.forEach(p=>Lm.appendChild(p.el)));
+    const mnames=['k_a','k_d','k_s','I'],mcols=['var(--c4)','var(--c3)','var(--c1)','var(--ink)'];
+    E.mLab=MINI_X.map((x,i)=>{const t=el(Lm,'text',{x:x,y:MINI_CY+46,'text-anchor':'middle','font-size':16,'font-style':'italic',fill:mcols[i],opacity:0});t.textContent=mnames[i];return t;});
+    E.plus=[185,325].map(x=>{const t=el(Lm,'text',{x:x,y:MINI_CY+8,'text-anchor':'middle','font-size':24,fill:col.ink,opacity:0});t.textContent='+';return t;});
+    E.eqT=el(Lm,'text',{x:465,y:MINI_CY+8,'text-anchor':'middle','font-size':24,fill:col.ink,opacity:0}); E.eqT.textContent='=';
+  },
+  render(c,s,t){
+    const {set,col}=c,V=c.v3;
+    const C=camPos();
+    /* light: clamped to the front of the yz-plane, outside the sphere */
+    let ly=c.clamp(s.ly,LYMIN,LYMAX), lz=c.clamp(s.lz,LZMIN,LZMAX);
+    let rr=Math.hypot(ly,lz); if(rr>RMAX){ly*=RMAX/rr;lz*=RMAX/rr;} if(rr<RMIN&&rr>1e-6){ly*=RMIN/rr;lz*=RMIN/rr;}
+    const Lp={x:0,y:ly,z:lz};
+    /* exact lighting at the marked point P */
+    const L=V.norm(V.sub(Lp,PS)), Wv=V.norm(V.sub(C,PS));
+    const ndl=V.dot(PS,L), R=V.sub(V.mul(PS,2*ndl),L), H=V.norm(V.add(L,Wv));
+    const rdv=V.dot(R,Wv), ndh=V.dot(PS,H);
+    /* ---- right panel + big sphere ---- */
+    const sp=s.sphere;
+    set(E.pRect,{opacity:sp}); set(E.pTitle,{opacity:sp});
+    for(const p of E.big){
+      const op=(p.vis&&sp>0.003)?sp:0;
+      if(op<=0){ if(p._o!==0){set(p.el,{opacity:0});p._o=0;} continue; }
+      const fill=shadePatch(p,s,Lp,'full');
+      if(p._f!==fill||p._o!==op){ set(p.el,{fill:fill,stroke:fill,opacity:op}); p._f=fill; p._o=op; }
+    }
+    const org=V.toScreen({x:0,y:0,z:0},CAM);
+    set(E.rim,{cx:org.x,cy:org.y,opacity:sp*0.5});
+    const psc=V.toScreen(PS,CAM);
+    set(E.psDot,{cx:psc.x,cy:psc.y,opacity:s.diag});
+    set(E.psRing,{cx:psc.x,cy:psc.y,r:10+2*Math.sin(t*3),opacity:s.diag*0.8});
+    set(E.psLab,{x:psc.x+16,y:psc.y-12,opacity:s.diag});
+    const lsc=V.toScreen(Lp,CAM);
+    set(E.lDot,{cx:lsc.x,cy:lsc.y,opacity:sp});
+    set(E.lRay,{x1:lsc.x,y1:lsc.y,x2:psc.x,y2:psc.y,opacity:sp*0.4});
+    const hp=s.handles*(0.16+0.08*Math.sin(t*3));
+    set(E.lHalo,{cx:lsc.x,cy:lsc.y,opacity:s.handles,'fill-opacity':hp});
+    E.lHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    /* ---- left diagram ---- */
+    const dg=s.diag;
+    set(E.dLab,{opacity:dg});
+    set(E.dCirc,{opacity:dg});
+    const P_d={x:C2.x+PS.z*S,y:C2.y-PS.y*S};
+    const N_s=unit({x:PS.z,y:-PS.y});
+    set(E.dTan,{x1:P_d.x+N_s.y*130,y1:P_d.y-N_s.x*130,x2:P_d.x-N_s.y*130,y2:P_d.y+N_s.x*130,opacity:dg});
+    set(E.dP,{cx:P_d.x,cy:P_d.y,opacity:dg});
+    const L_s=unit({x:L.z,y:-L.y}), R_s=unit({x:R.z,y:-R.y}), V_s=unit({x:Wv.z,y:-Wv.y}), H_s=unit({x:H.z,y:-H.y});
+    const ld={x:C2.x+lz*S,y:C2.y-ly*S};
+    const Ldir=unit({x:ld.x-P_d.x,y:ld.y-P_d.y});
+    const Llen=Math.max(30,Math.min(130,Math.hypot(ld.x-P_d.x,ld.y-P_d.y)-12));
+    function vec(v,dir,len,op){
+      const tip={x:P_d.x+dir.x*len,y:P_d.y+dir.y*len};
+      c.line(v.ln,P_d,tip); set(v.ln,{opacity:op});
+      const px=-dir.y,py=dir.x,bx=tip.x-dir.x*13,by=tip.y-dir.y*13;
+      set(v.ar,{points:tip.x+','+tip.y+' '+(bx+px*6)+','+(by+py*6)+' '+(bx-px*6)+','+(by-py*6),opacity:op});
+      set(v.lb,{x:tip.x+dir.x*22,y:tip.y+dir.y*22+7,opacity:op});
+    }
+    vec(E.vN,N_s,112,dg);
+    vec(E.vL,Ldir,Llen,s.dif);
+    vec(E.vR,R_s,112,s.spe*(1-s.blinn));
+    vec(E.vV,V_s,112,s.spe);
+    vec(E.vH,H_s,112,s.spe*s.blinn);
+    set(E.dlDot,{cx:ld.x,cy:ld.y,opacity:s.dif});
+    set(E.dlHalo,{cx:ld.x,cy:ld.y,opacity:s.handles,'fill-opacity':hp});
+    E.dlHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    /* angle alpha: between R and V, morphing to between N and H in Blinn-Phong */
+    if(s.spe>0.003){
+      const aR=Math.atan2(R_s.y,R_s.x),aV=Math.atan2(V_s.y,V_s.x),aN=Math.atan2(N_s.y,N_s.x),aH=Math.atan2(H_s.y,H_s.x);
+      const bl=s.blinn;
+      const da1=(((aN-aR+Math.PI)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)-Math.PI;
+      const da2=(((aH-aV+Math.PI)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)-Math.PI;
+      const a1=aR+da1*bl,a2=aV+da2*bl;
+      let dA=a2-a1; while(dA>Math.PI)dA-=2*Math.PI; while(dA<-Math.PI)dA+=2*Math.PI;
+      const r0=38;
+      const p1={x:P_d.x+r0*Math.cos(a1),y:P_d.y+r0*Math.sin(a1)},p2={x:P_d.x+r0*Math.cos(a2),y:P_d.y+r0*Math.sin(a2)};
+      set(E.arc,{d:'M'+p1.x.toFixed(1)+' '+p1.y.toFixed(1)+' A'+r0+' '+r0+' 0 0 '+(dA>0?1:0)+' '+p2.x.toFixed(1)+' '+p2.y.toFixed(1),opacity:s.spe*0.85});
+      const am=a1+dA/2;
+      set(E.arcLab,{x:P_d.x+(r0+20)*Math.cos(am),y:P_d.y+(r0+20)*Math.sin(am)+6,opacity:s.spe});
+    } else { set(E.arc,{opacity:0}); set(E.arcLab,{opacity:0}); }
+    /* ---- mini spheres ---- */
+    const modes=['amb','dif','spe','full'];
+    for(let k=0;k<4;k++){
+      for(const p of E.mini[k]){
+        const op=(p.vis&&s.comp>0.003)?s.comp:0;
+        if(op<=0){ if(p._o!==0){set(p.el,{opacity:0});p._o=0;} continue; }
+        const fill=shadePatch(p,s,Lp,modes[k]);
+        if(p._f!==fill||p._o!==op){ set(p.el,{fill:fill,stroke:fill,opacity:op}); p._f=fill; p._o=op; }
+      }
+      set(E.mLab[k],{opacity:s.comp});
+    }
+    set(E.speDisc,{opacity:s.comp});
+    E.plus.forEach(e=>set(e,{opacity:s.comp}));
+    set(E.eqT,{opacity:s.comp});
+    /* ---- shininess slider ---- */
+    const sl=s.slider;
+    set(E.sTrack,{opacity:sl}); set(E.sn,{opacity:sl}); set(E.s2,{opacity:sl}); set(E.s128,{opacity:sl});
+    set(E.sVal,{opacity:sl}); set(E.sKnob,{opacity:sl});
+    const tt=(Math.log2(Math.max(s.shin,2))-1)/6, hx=SL.x0+tt*(SL.x1-SL.x0);
+    set(E.sKnob,{cx:hx,cy:SL.y});
+    set(E.sHalo,{cx:hx,cy:SL.y,opacity:sl*s.handles,'fill-opacity':sl*s.handles*(0.16+0.08*Math.sin(t*3))});
+    E.sHalo.style.pointerEvents=s.handles>0.5?'auto':'none';
+    E.sVal.textContent='n = '+Math.round(s.shin);
+    /* ---- formula live values ---- */
+    const q=id=>document.getElementById(id);
+    if(q('nlv')){
+      q('nlv').textContent=ndl.toFixed(2);
+      q('rvv').textContent=(s.blinn>0.5?ndh:rdv).toFixed(2);
+      q('nv').textContent=Math.round(s.shin);
+      const rl=q('rvlab'); rl.textContent=s.blinn>0.5?'N·H':'R·V';
+      rl.style.color=s.blinn>0.5?'var(--accent)':'var(--c1)';
+      q('frv').style.display=s.blinn>0.5?'none':'';
+      q('fnh').style.display=s.blinn>0.5?'':'none';
+    }
+  }
+});
+</script>
+</body>
+</html>

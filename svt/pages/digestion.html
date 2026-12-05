@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Digestion et absorption</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître p (0→1) : position de la bouchée le long du tube digestif.
+   La bouchée est un point du tracé lu avec getPointAtLength : elle suit réellement le trajet
+   dessiné (p = 0 bouche, ~0,15 œsophage, ~0,35 estomac, ~0,7 intestin grêle, ~0,9 gros intestin,
+   1 anus). Tout est fonction pure de p et du temps t : revenir en arrière fonctionne. */
+const SEGS=[
+ ['M',124,114],
+ ['C',134,140,148,172,158,196],   // œsophage → cardia
+ ['C',186,202,212,220,220,250],   // estomac (fundus)
+ ['C',226,276,218,294,228,304],   // estomac → pylorus
+ ['C',240,314,248,330,236,346],   // descente dans les boucles
+ ['C',200,352,160,350,138,350],   // rangée 1
+ ['C',122,350,116,358,116,370],   // U1
+ ['C',160,374,220,372,262,372],   // rangée 2
+ ['C',280,372,288,380,288,392],   // U2
+ ['C',240,396,180,394,140,394],   // rangée 3
+ ['C',122,394,116,402,116,414],   // U3
+ ['C',160,418,220,416,260,416],   // rangée 4
+ ['C',278,416,286,424,286,436],   // U4
+ ['C',240,440,170,438,132,438],   // rangée 5
+ ['C',114,438,108,448,106,458],   // → cæcum
+ ['C',100,468,88,464,84,448],     // cæcum → ascendant
+ ['C',78,400,78,368,82,344],      // ascendant
+ ['C',84,334,96,330,112,330],     // coude
+ ['C',180,326,260,326,306,332],   // transverse
+ ['C',322,335,328,342,328,352],   // coude
+ ['C',330,392,330,422,326,448],   // descendant
+ ['C',322,470,292,480,252,482],   // sigmoïde
+ ['C',232,484,214,486,204,488],   // → anus
+];
+const toD=segs=>segs.map(s=>s[0]+s.slice(1).join(' ')).join(' ');
+const D_TUBE=toD(SEGS);                                   // tracé complet (mesure)
+const D_UP=toD(SEGS.slice(0,15));                        // bouche → cæcum
+const D_COLON='M106 458 '+toD(SEGS.slice(15));            // gros intestin
+const D_STOM='M158 196 C186 202 212 220 220 250 C226 276 218 294 228 304';
+const D_POUCH='M158 192 C198 188 234 216 240 256 C245 290 230 312 206 314 C184 316 170 302 172 282 C174 256 146 228 158 192 Z';
+const D_HEAD='M152 164 C148 154 140 149 131 145 C122 141 118 133 122 126 C116 122 115 115 121 111 C114 106 113 98 120 93 C116 85 120 72 129 65 C139 50 161 44 179 50 C199 56 209 76 207 98 C205 122 197 145 187 159 C176 167 162 168 152 164 Z';
+const FINGERS=[455,525,595];
+const LUMEN=[[418,326],[630,330],[483,322],[556,326],[487,352],[549,356],[421,358],[620,360],[478,372],[566,372],[612,344],[474,334]];
+
+VM.run({
+  title:'Digestion et absorption', level:'5e',
+  base:{p:0, formula:0, handles:0},
+  hint:'✋ glisse la bouchée le long du tube',
+  formula:'<span><span style="color:var(--c3)">Aliments</span> → <span style="color:var(--c1)">nutriments</span> → <span style="color:var(--c4)">sang</span> · <span id="vm-nut">0</span>/12</span>',
+  steps:[
+    {caption:'La bouchée descend l’œsophage.', state:{p:0.15}, dur:4200},
+    {caption:'L’estomac la brasse 3\u00A0h.', state:{p:0.35}, tween:2200, dur:4600},
+    {caption:'Les sucs la transforment.', state:{p:0.5}, tween:1800, dur:4600},
+    {caption:'Elle devient des nutriments.', state:{p:0.65}, tween:2000, dur:4600},
+    {caption:'Intestin grêle : 6\u00A0m, 7\u00A0h.', state:{p:0.8}, tween:1800, dur:4600},
+    {caption:'Les nutriments passent au sang.', state:{p:0.95, formula:1}, tween:1800, dur:5400},
+    {caption:'À toi de jouer.', state:{p:0.6, handles:1}, tween:2600, hold:true},
+  ],
+  setup(c){
+    const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+    this.mix=(a,b,k)=>{const A=hex(a),B=hex(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*k)).join(',')+')';};
+
+    // ---------- tube digestif (figure de gauche, x 60–360) ----------
+    const T=c.layer('tube');
+    c.el(T,'path',{d:D_COLON,fill:'none',stroke:c.col.line,'stroke-width':22,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:D_COLON,fill:'none',stroke:c.col.c2,'stroke-width':16,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:D_UP,fill:'none',stroke:c.col.line,'stroke-width':19,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:D_UP,fill:'none',stroke:c.col.c2,'stroke-width':13,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // estomac : poche en J + portion de tube élargie
+    c.el(T,'path',{d:D_POUCH,fill:c.col.c2,'fill-opacity':0.22});
+    c.el(T,'path',{d:D_STOM,fill:'none',stroke:c.col.line,'stroke-width':33,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:D_STOM,fill:'none',stroke:c.col.c2,'stroke-width':26,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(T,'path',{d:D_POUCH,fill:'none',stroke:c.col.c2,'stroke-width':3,'stroke-linejoin':'round'});
+    // tête de profil (la bouche est à gauche du visage)
+    c.el(T,'path',{d:D_HEAD,fill:c.col.panel,stroke:c.col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    c.el(T,'circle',{cx:147,cy:82,r:3.5,fill:c.col.ink});
+    // tracé de mesure + échantillonnage p ↔ longueur
+    this.tract=c.el(T,'path',{d:D_TUBE,fill:'none',stroke:'none'});
+    this.len=this.tract.getTotalLength();
+    this.samples=[]; const M=1400;
+    for(let i=0;i<=M;i++){const q=this.tract.getPointAtLength(i/M*this.len);this.samples.push({L:i/M*this.len,x:q.x,y:q.y});}
+    const nearL=pt=>{let bi=0,bd=1e18;for(let i=0;i<this.samples.length;i++){const s=this.samples[i],d=(s.x-pt.x)*(s.x-pt.x)+(s.y-pt.y)*(s.y-pt.y);if(d<bd){bd=d;bi=i;}}return this.samples[bi].L;};
+    this.anc=[{p:0,l:0},{p:0.15,l:nearL({x:146,y:170})},{p:0.35,l:nearL({x:218,y:256})},{p:0.5,l:nearL({x:228,y:304})},{p:0.7,l:nearL({x:200,y:394})},{p:0.9,l:nearL({x:328,y:400})},{p:1,l:this.len}];
+    // frontières anatomiques sur le tracé, pour nommer l’organe où se trouve réellement la bouchée
+    this.lim={cardia:nearL({x:158,y:196}), pylorus:nearL({x:228,y:304}), cecum:nearL({x:106,y:458})};
+    this.paramToL=p=>{const a=this.anc;for(let i=0;i<a.length-1;i++){if(p<=a[i+1].p||i===a.length-2){const k=(p-a[i].p)/Math.max(1e-6,a[i+1].p-a[i].p);return a[i].l+(a[i+1].l-a[i].l)*c.clamp(k,0,1);}}return a[a.length-1].l;};
+    this.lToP=L=>{const a=this.anc;for(let i=0;i<a.length-1;i++){if(L<=a[i+1].l||i===a.length-2){const k=(L-a[i].l)/Math.max(1e-6,a[i+1].l-a[i].l);return a[i].p+(a[i+1].p-a[i].p)*c.clamp(k,0,1);}}return 1;};
+    // flèches de sens le long du tube
+    this.arr=[];this.arrA=[];this.arrB=[];
+    [0.2,0.55,0.8].forEach(pp=>{const Lj=this.paramToL(pp);
+      this.arr.push(c.arrow(T,c.col.bg,4));
+      this.arrA.push(this.tract.getPointAtLength(Math.max(0,Lj-9)));
+      this.arrB.push(this.tract.getPointAtLength(Math.min(this.len,Lj+9)));});
+    // étiquettes
+    const lab=(x,y,s,fill,anch,rot)=>{const e=c.el(T,'text',{x:x,y:y,fill:fill||c.col.c2,'font-size':16,'text-anchor':anch||'start'});if(rot)e.setAttribute('transform',rot);e.textContent=s;return e;};
+    lab(112,80,'bouche',c.col.c2,'end');
+    lab(132,180,'œsophage',c.col.c2,'end');
+    lab(258,252,'estomac');
+    c.el(T,'line',{x1:252,y1:257,x2:243,y2:261,stroke:c.col.c2,'stroke-width':1.5});
+    lab(398,350,'intestin grêle',c.col.c2,'end');
+    c.el(T,'line',{x1:290,y1:356,x2:264,y2:366,stroke:c.col.c2,'stroke-width':1.5});
+    lab(354,470,'gros intestin',c.col.c2,'start','rotate(-90 354 470)');
+    lab(192,498,'anus',c.col.muted,'end');
+    lab(398,60,'schéma, pas à l’échelle',c.col.muted,'end');
+    // la bouchée + sa poignée de glisser
+    this.bolus=c.el(T,'circle',{r:14,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.grip=c.el(T,'circle',{r:26,fill:c.col.c3,'fill-opacity':0});
+    c.drag(this.grip,pt=>{let bi=0,bd=1e18;
+      for(let i=0;i<this.samples.length;i++){const s=this.samples[i],d=(s.x-pt.x)*(s.x-pt.x)+(s.y-pt.y)*(s.y-pt.y);if(d<bd){bd=d;bi=i;}}
+      c.stop('p'); c.state.p=c.clamp(this.lToP(this.samples[bi].L),0,1);});
+
+    // ---------- zoom : villosités (x 400–640) ----------
+    const Z=c.layer('zoom');
+    const zlab=(x,y,s,fill,anch)=>{const e=c.el(Z,'text',{x:x,y:y,fill:fill||c.col.muted,'font-size':16,'text-anchor':anch||'start'});e.textContent=s;return e;};
+    zlab(405,56,'zoom d’une villosité intestinale');
+    zlab(405,76,'schéma, pas à l’échelle');
+    zlab(520,278,'villosités',c.col.c2,'middle');
+    zlab(636,292,'lumière de l’intestin',c.col.muted,'end');
+    // paroi de l’intestin
+    c.el(Z,'line',{x1:408,y1:395,x2:632,y2:395,stroke:c.col.c2,'stroke-width':30,'stroke-linecap':'round'});
+    // vaisseau sanguin sous la paroi
+    c.el(Z,'line',{x1:412,y1:445,x2:628,y2:445,stroke:c.col.c4,'stroke-width':12,'stroke-linecap':'round'});
+    // 3 villosités en doigt + réseau capillaire à l’intérieur
+    FINGERS.forEach(x=>{
+      c.el(Z,'line',{x1:x,y1:393,x2:x,y2:318,stroke:c.col.c2,'stroke-width':26,'stroke-linecap':'round'});
+      c.el(Z,'line',{x1:x,y1:390,x2:x,y2:332,stroke:c.col.c4,'stroke-width':9,'stroke-linecap':'round'});
+      c.el(Z,'line',{x1:x,y1:388,x2:x,y2:445,stroke:c.col.c4,'stroke-width':9});
+      c.el(Z,'line',{x1:x,y1:362,x2:x+11,y2:374,stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+      c.el(Z,'line',{x1:x,y1:362,x2:x-11,y2:374,stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    });
+    zlab(636,430,'paroi de l’intestin',c.col.c2,'end');
+    zlab(520,478,'capillaire sanguin',c.col.c4,'middle');
+    // 12 particules : aliments c3 dans la lumière, nutriments c1 qui traversent vers le sang
+    this.S=LUMEN.map(p=>({x:p[0],y:p[1]}));
+    this.nuts=this.S.map(p=>c.el(Z,'circle',{cx:p.x,cy:p.y,r:5,fill:c.col.c3}));
+
+    // ---------- panneau de droite (x 685–957) ----------
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:685,y:50,width:272,height:445,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:705,y:84,fill:c.col.muted,'font-size':16}).textContent='la bouchée est dans :';
+    this.tOrgan=c.el(P,'text',{x:705,y:120,fill:c.col.c3,'font-size':26,'font-weight':700});
+    this.tDuree=c.el(P,'text',{x:705,y:148,fill:c.col.muted,'font-size':16});
+    [170,282,358].forEach(y=>c.el(P,'line',{x1:705,y1:y,x2:937,y2:y,stroke:c.col.line,'stroke-width':1.5}));
+    const row=(y,label,val)=>{const t=c.el(P,'text',{x:705,y:y,'font-size':16});
+      const a=c.el(t,'tspan',{fill:c.col.muted}); a.textContent=label;
+      const b=c.el(t,'tspan',{dx:6,fill:c.col.ink,'font-weight':600}); b.textContent=val;};
+    row(198,'estomac :','3\u00A0h');
+    row(228,'intestin grêle :','6\u00A0m, 7\u00A0h');
+    row(258,'transit total','≈\u00A024\u00A0h');
+    c.el(P,'text',{x:705,y:308,fill:c.col.muted,'font-size':16}).textContent='replis et villosités :';
+    c.el(P,'text',{x:705,y:336,fill:c.col.acc,'font-size':20,'font-weight':700}).textContent='surface ×\u00A0600';
+    c.el(P,'text',{x:705,y:384,fill:c.col.muted,'font-size':16}).textContent='nutriments dans le sang :';
+    this.tNut=c.el(P,'text',{x:705,y:414,fill:c.col.c1,'font-size':26,'font-weight':700});
+    this.passDot=c.el(P,'circle',{cx:693,cy:438,r:5,fill:c.col.muted});
+    this.passT1=c.el(P,'text',{x:705,y:444,fill:c.col.muted,'font-size':16}); this.passT1.textContent='les nutriments passent';
+    this.passT2=c.el(P,'text',{x:705,y:468,fill:c.col.muted,'font-size':16}); this.passT2.textContent='dans le sang';
+
+    this.organ=L=> L<this.lim.cardia*0.5 ? {nom:'la bouche',duree:'la mastication'}
+      : L<this.lim.cardia ? {nom:'l’œsophage',duree:'quelques secondes'}
+      : L<=this.lim.pylorus ? {nom:'l’estomac',duree:'pendant 3\u00A0h'}
+      : L<this.lim.cecum ? {nom:'l’intestin grêle',duree:'pendant 7\u00A0h'}
+      : L<this.len-5 ? {nom:'le gros intestin',duree:'les déchets avancent'}
+      : {nom:'la sortie',duree:'les déchets sortent'};
+  },
+  render(c,s,t){
+    const p=s.p;
+    // bouchée sur le tracé (getPointAtLength) ; brassée dans l’estomac ; grise à la sortie
+    const L=this.paramToL(p);
+    const pos=this.tract.getPointAtLength(L);
+    const pos2=this.tract.getPointAtLength(Math.min(this.len,L+3));
+    const dx=pos2.x-pos.x, dy=pos2.y-pos.y, d=Math.hypot(dx,dy)||1;
+    let ox=0, oy=0;
+    if(p>0.25&&p<0.55){ const w=3.2*Math.sin(t*5); ox=-dy/d*w; oy=dx/d*w; }
+    const dDig=c.clamp((p-0.35)/0.3,0,1);      // digestion : aliments → nutriments
+    const kd=c.clamp((p-0.92)/0.08,0,1);        // déchets en fin de trajet
+    const bx=pos.x+ox, by=pos.y+oy;
+    c.set(this.bolus,{cx:bx.toFixed(1),cy:by.toFixed(1),r:(14-5*dDig).toFixed(2),fill:this.mix(c.col.c3,c.col.muted,kd)});
+    c.set(this.grip,{cx:bx.toFixed(1),cy:by.toFixed(1)});
+    this.grip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    for(let j=0;j<3;j++) this.arr[j].set(this.arrA[j],this.arrB[j],0.35+0.25*Math.sin(t*3+j*2.1));
+    // panneau : organe et durée en direct (selon la position réelle sur le tracé)
+    const o=this.organ(L);
+    this.tOrgan.textContent=o.nom;
+    this.tDuree.textContent=o.duree;
+    // absorption : 0 tant que p < 0,6, puis 12 nutriments dans le sang à p = 1
+    const g=c.clamp((p-0.6)/0.4,0,1);
+    const n=Math.min(12,Math.floor(g*12+1e-6));
+    this.tNut.textContent=VM.fmt(n,0)+'/12';
+    const sp=document.getElementById('vm-nut'); if(sp) sp.textContent=n;
+    const pc=g>0?c.col.c1:c.col.muted;
+    c.set(this.passDot,{fill:pc,opacity:g>0?1:0.35});
+    c.set(this.passT1,{fill:pc}); c.set(this.passT2,{fill:pc});
+    // nutriments : visibles à partir de l’estomac, ils traversent la villosité vers le sang
+    const vis=c.clamp((p-0.35)/0.15,0,1);
+    for(let i=0;i<12;i++){
+      const u=c.clamp(g*12-i,0,1);
+      const xv=FINGERS[i%3], slotY=338+14*Math.floor(i/3);
+      const P0=this.S[i], P1={x:xv,y:300}, P2={x:xv,y:slotY};
+      let pt= u<0.5 ? c.lerp(P0,P1,u*2) : c.lerp(P1,P2,(u-0.5)*2);
+      const w=1-u;
+      pt={x:pt.x+w*2.4*Math.sin(t*1.6+i*1.3), y:pt.y+w*2*Math.cos(t*1.2+i*2.1)};
+      c.set(this.nuts[i],{cx:pt.x.toFixed(1),cy:pt.y.toFixed(1),fill:this.mix(c.col.c3,c.col.c1,dDig),opacity:vis});
+    }
+  },
+});
+</script></body></html>

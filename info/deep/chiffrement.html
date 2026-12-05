@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le chiffrement · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le chiffrement</b></nav><span class="lt-acts"><a href="../pages/chiffrement.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>Le chiffrement</h1>
+<p class="lede">Quand un message voyage, il passe par des machines que tu ne connais pas : n'importe qui sur la route peut le lire. Le chiffrement mélange les lettres de façon à ce que seul le destinataire, qui possède la clé, puisse les remettre en ordre. Cette page creuse ce que montre l'animation : le décalage de lettres, le modulo 26, et le passage aux clés publiques et privées.</p>
+
+<h2>L'idée</h2>
+<p>Chiffrer un message, c'est appliquer à ses lettres une transformation <b>réversible</b> qui dépend d'une <b>clé</b> : un nombre que seuls l'émetteur et le destinataire connaissent. Sans la clé, le résultat — le <b>charabia</b> — est difficile à remonter. Avec la clé, le destinataire applique la transformation inverse et retrouve le message clair, lettre pour lettre.</p>
+<div class="formula">Chiffre de César, avec un décalage k (de 1 à 25) :<br>
+lettre chiffrée = (position de la lettre + k) modulo 26, avec A = 0, B = 1, …, Z = 25</div>
+<p>Le mot « modulo » se lit ainsi : on compte en tournant autour de l'alphabet. Après Z (25), on ne sort pas de l'alphabet : on revient à A (0). Décaler B de 3 donne E, car 1 + 3 = 4. Décaler Z de 3 donne 28, puis 28 − 26 = 2, soit C : la lettre chiffrée reste toujours dans l'alphabet.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Le message BONJOUR devient ERQMRXU après un décalage de 3 lettres ; un cadran d'alphabet montre que Z plus 3 donne C : après Z, on revient à A">
+  <text x="50" y="36" font-size="13" fill="#8a95b3">message clair</text>
+  <rect x="50" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <rect x="100" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <rect x="150" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <rect x="200" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <rect x="250" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <rect x="300" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <rect x="350" y="48" width="44" height="44" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="72" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">B</text>
+  <text x="122" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">O</text>
+  <text x="172" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">N</text>
+  <text x="222" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">J</text>
+  <text x="272" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">O</text>
+  <text x="322" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">U</text>
+  <text x="372" y="78" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#7cc4ff">R</text>
+  <line x1="222" y1="104" x2="222" y2="196" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="222,204 216,192 228,192" fill="#3a4566"/>
+  <circle cx="246" cy="140" r="8" fill="none" stroke="#4fd1c5" stroke-width="3"/>
+  <line x1="254" y1="140" x2="272" y2="140" stroke="#4fd1c5" stroke-width="3" stroke-linecap="round"/>
+  <line x1="259" y1="140" x2="259" y2="148" stroke="#4fd1c5" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="266" y1="140" x2="266" y2="150" stroke="#4fd1c5" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="284" y="147" font-size="18" font-weight="700" fill="#4fd1c5">+3</text>
+  <rect x="50" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <rect x="100" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <rect x="150" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <rect x="200" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <rect x="250" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <rect x="300" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <rect x="350" y="206" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <text x="72" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">E</text>
+  <text x="122" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">R</text>
+  <text x="172" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">Q</text>
+  <text x="222" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">M</text>
+  <text x="272" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">R</text>
+  <text x="322" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">X</text>
+  <text x="372" y="236" text-anchor="middle" font-size="24" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">U</text>
+  <text x="50" y="276" font-size="13" fill="#8a95b3">charabia, illisible sans la clé</text>
+  <circle cx="510" cy="150" r="58" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <text x="510" y="110" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#8a95b3">A</text>
+  <text x="520" y="111" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#8a95b3">B</text>
+  <text x="530" y="115" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#4fd1c5">C</text>
+  <text x="499" y="111" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#ffd166">Z</text>
+  <text x="489" y="115" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#8a95b3">Y</text>
+  <text x="480" y="121" text-anchor="middle" font-size="13" font-weight="700" font-family="ui-monospace,Menlo,monospace" fill="#8a95b3">X</text>
+  <circle cx="554" cy="150" r="2" fill="#3a4566"/>
+  <circle cx="541" cy="181" r="2" fill="#3a4566"/>
+  <circle cx="510" cy="194" r="2" fill="#3a4566"/>
+  <circle cx="479" cy="181" r="2" fill="#3a4566"/>
+  <circle cx="466" cy="150" r="2" fill="#3a4566"/>
+  <path d="M484 78.6 A 76 76 0 0 1 550.3 85.5" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <polygon points="558.8,90.8 547.7,89.7 553,81.3" fill="#ffd166"/>
+  <text x="510" y="40" text-anchor="middle" font-size="13" fill="#8a95b3">après Z, on revient à A</text>
+  <text x="510" y="246" text-anchor="middle" font-size="13" fill="#4fd1c5">Z + 3 = 28 ; 28 − 26 = 2 → C</text>
+</svg>
+<figcaption>Avec la clé +3, chaque lettre avance de 3 dans l'alphabet ; après Z, on revient à A. Le destinataire recule de 3 : il retrouve BONJOUR.</figcaption>
+</figure>
+<ol>
+  <li>Chaque lettre du message clair est remplacée par sa position : BONJOUR devient 1, 14, 13, 9, 14, 20, 17.</li>
+  <li>On ajoute la clé k = 3 à chaque position : 4, 17, 16, 12, 17, 23, 20.</li>
+  <li>Chaque position est ramenée dans l'alphabet par le <b>modulo 26</b> : ici aucune ne dépasse 25, mais Z (25) + 3 = 28 donnerait 28 − 26 = 2, soit C.</li>
+  <li>Les nouvelles positions donnent les lettres du charabia : ERQMRXU. Ce charabia voyage sur le réseau : un espion qui l'intercepte voit des lettres, pas des mots.</li>
+  <li>Le destinataire retranche 3 de chaque position, puis remet le résultat dans l'alphabet : 4 − 3 = 1 donne B, 17 − 3 = 14 donne O… BONJOUR revient.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Avec la clé 3, chaque lettre de BONJOUR avance de 3 : B → E, O → R, N → Q, J → M, O → R, U → X, R → U, d'où ERQMRXU. Pour déchiffrer, on recule de 3 : E recule de 3 et retrouve B, X recule de 3 et retrouve U. En décalant de 1, puis de 2, … jusqu'à 25, la bonne clé est celle qui fait revenir un mot français à l'arrivée : il n'y a que 25 essais à faire, et une machine les fait en un clin d'œil.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Après Z, on sort de l'alphabet. » Non.</b> Le modulo 26 fait revenir à A : Z + 3 donne C, jamais une lettre hors de l'alphabet. Le même problème se pose en déchiffrant, vers l'arrière : A recule de 3, on obtient la position 0 − 3 = −3, et −3 + 26 = 23, soit X. On ajoute ou on retranche 26 autant de fois qu'il faut pour retomber entre 0 et 25.</div>
+<div class="note pitfall"><b>« 25 décalages, c'est déjà solide. » Non.</b> Essayer toutes les clés une par une s'appelle la <b>force brute</b>. Avec 25 décalages, quelques minutes à la main suffisent, un instant pour une machine. C'est pourquoi les vraies clés sont des nombres à des centaines de chiffres : le nombre de clés à essayer devient astronomique, et la force brute n'a plus le temps de finir.</div>
+<div class="note"><b>Chiffrer n'est pas hacher.</b> Le chiffrement est réversible : avec la clé, on retrouve exactement le message clair. Le hachage, lui, calcule une empreinte courte dont on ne peut <b>pas</b> remonter au texte : il n'y a ni clé, ni déchiffrement. Les deux outils servent donc à des choses différentes.</div>
+<div class="note"><b>Clé publique, clé privée.</b> Le défaut du chiffre de César : la même clé sert à chiffrer et à déchiffrer, et il faut la transporter secrètement. Les systèmes modernes séparent les deux : chacun publie une <b>clé publique</b> avec laquelle tout le monde peut lui chiffrer un message ; lui seul peut le déchiffrer, avec sa <b>clé privée</b>, qui ne voyage jamais. Le secret devient transportable. Mais si la clé privée fuit, tout l'échange fuit.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Suétone, qui écrit vers 121 après J.-C. la vie des douze Césars, raconte que Jules César, dans sa correspondance privée, remplaçait chaque lettre par celle qui la suit de trois rangs (D pour A) : un décalage de 3. Le principe — une transformation connue, une clé secrète — reste celui d'aujourd'hui. La grande nouveauté date des années 1970 : en 1976, Diffie et Hellman publient les principes de la cryptographie à clé publique, et en 1977 Rivest, Shamir et Adleman décrivent RSA, un système où chiffrer et déchiffrer utilisent deux clés différentes.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="hachage.html">Le hachage</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="paquets-tcp.html">Paquets et TCP/IP</a></li>
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/chiffrement.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

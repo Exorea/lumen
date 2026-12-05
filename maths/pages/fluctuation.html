@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Échantillonnage et fluctuation</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Échantillonnage et fluctuation (2nde) : p = 0,4, fréquences observées de 200 échantillons. */
+const P=0.4, M=200, NMAX=500;
+const SEEDS=[62,42,100,200];   // 62 au départ : ≥ 94 % des points dans l’intervalle pour tout n de 25 à 500 ; les autres graines font passer le taux sous 95 % pour certains n
+const BX0=60, BX1=620, BY0=150, BY1=420, DOM=0.8, AY=445;
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let seed=SEEDS[0];
+const S=[], Y=[];
+/* S[i][j] = nombre de succès parmi les j premiers tirages de l'échantillon i ; Y[i] = position verticale fixe du point i dans la bande */
+function build(){ const r=mulberry32(seed), ry=mulberry32(seed^0x9e3779b9);
+  for(let i=0;i<M;i++){ let acc=0; const row=[0]; for(let j=0;j<NMAX;j++){ acc+=r()<P?1:0; row.push(acc); } S[i]=row; Y[i]=ry(); } }
+build();
+
+const E={};
+const xf=(c,f)=>BX0+c.clamp(f,0,DOM)/DOM*(BX1-BX0);
+const fmt=(v,d)=>v.toFixed(d).replace('.',',');
+const xSlider=n=>700+(n-25)/(NMAX-25)*240;   // n ≥ 25 : condition d’usage de l’intervalle
+
+VM.run({
+  title:'Échantillonnage et fluctuation', level:'2nde', hint:'✋ glisse le curseur de n',
+  formula:`<span style="color:var(--c2)">I</span><span class="eq"> = </span>[ <span style="color:var(--accent)">p</span> <span class="eq">−</span> ${VM.frac(1,'√<span id="fna">n</span>','var(--c2)')} <span class="eq">;</span> <span style="color:var(--accent)">p</span> <span class="eq">+</span> ${VM.frac(1,'√<span id="fnb">n</span>','var(--c2)')} <span style="color:var(--c2)">]</span> <span class="eq">—</span> <span id="fpct" style="color:var(--good)">…</span><span style="color:var(--muted);font-size:.7em"> des fréquences dans I</span>`,
+  base:{intro:0,cloud:0,interval:0,bounds:0,count:0,formula:0,handles:0,n:25},
+  steps:[
+    {caption:'Une expérience de probabilité p = 0,4.', state:{intro:1}},
+    {caption:'On tire 200 échantillons de taille n.',    state:{cloud:1}},
+    {caption:'Autour de p, un intervalle.',             state:{interval:1}},
+    {caption:'Bornes : p − 1/√n et p + 1/√n.',          state:{bounds:1,formula:1}, dur:5200},
+    {caption:'Environ 95 % des points tombent dedans.', state:{count:1}, dur:5200},
+    {caption:'Avec n = 100, tout se resserre.',         state:{n:100}, dur:5600},
+    {caption:'Avec n = 400, encore plus resserré.',     state:{n:400}, dur:6000},
+    {caption:'Varie n, ou tire une autre graine.',       state:{handles:1,n:150}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    /* --- figure --- */
+    const Lbg=layer('bg'), Lint=layer('int'), Lpts=layer('pts'), Lp=layer('pl'), Lbl=layer('lbl');
+    E.bg=el(Lbg,'g',{opacity:0});
+    el(E.bg,'rect',{x:BX0,y:BY0,width:BX1-BX0,height:BY1-BY0,rx:12,fill:col.panel,'fill-opacity':.55,stroke:col.line,'stroke-width':1.5});
+    el(E.bg,'line',{class:'nss',x1:BX0,y1:AY,x2:BX1,y2:AY,stroke:col.line,'stroke-width':2});
+    for(let k=0;k<=4;k++){ const f=k*0.2, x=BX0+f/DOM*(BX1-BX0);
+      el(E.bg,'line',{class:'nss',x1:x,y1:AY,x2:x,y2:AY+8,stroke:col.muted,'stroke-width':2});
+      const t=el(E.bg,'text',{x:x,y:AY+26,'text-anchor':'middle','font-size':15,fill:col.muted});
+      t.textContent=k===0?'0':fmt(f,1);
+    }
+    const ax=el(E.bg,'text',{x:BX1,y:AY-9,'text-anchor':'end','font-size':15,fill:col.muted});
+    ax.textContent='fréquence observée f';
+    /* intervalle de fluctuation */
+    E.intRect=el(Lint,'rect',{x:BX0,y:BY0,width:0,height:BY1-BY0,fill:col.c2,opacity:0});
+    E.bL=el(Lint,'line',{class:'nss',stroke:col.c2,'stroke-width':2.5,opacity:0});
+    E.bR=el(Lint,'line',{class:'nss',stroke:col.c2,'stroke-width':2.5,opacity:0});
+    /* nuage de points */
+    E.pts=[]; for(let i=0;i<M;i++) E.pts.push(el(Lpts,'circle',{r:3.2,fill:col.c1,opacity:0}));
+    /* droite verticale p */
+    E.pl=el(Lp,'line',{class:'nss',x1:340,y1:132,x2:340,y2:AY,stroke:col.acc,'stroke-width':2,'stroke-dasharray':'6 6',opacity:0});
+    E.pt=el(Lp,'text',{x:340,y:120,'text-anchor':'middle','font-size':18,'font-weight':600,fill:col.acc,opacity:0});
+    E.pt.textContent='p = 0,4';
+    /* étiquettes des bornes */
+    E.blL=el(Lbl,'text',{y:496,'text-anchor':'end','font-size':14,fill:col.c2,opacity:0});
+    E.blL.textContent='p − 1/√n';
+    E.blR=el(Lbl,'text',{y:496,'text-anchor':'start','font-size':14,fill:col.c2,opacity:0});
+    E.blR.textContent='p + 1/√n';
+    /* --- panneau de droite --- */
+    const Lpan=layer('panel');
+    el(Lpan,'rect',{x:680,y:64,width:280,height:452,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.gN=el(Lpan,'g',{opacity:0});
+    const title=el(E.gN,'text',{x:700,y:100,'font-size':16,fill:col.muted});
+    title.textContent=M+' échantillons';
+    E.tn=el(E.gN,'text',{x:700,y:142,'font-size':24,'font-weight':700,fill:col.c3,class:'mono'});
+    E.th=el(E.gN,'text',{x:700,y:180,'font-size':20,fill:col.c2,class:'mono'});
+    E.gI=el(Lpan,'g',{opacity:0});
+    E.tI=el(E.gI,'text',{x:700,y:218,'font-size':20,fill:col.c2,class:'mono'});
+    el(Lpan,'line',{class:'nss',x1:700,y1:240,x2:940,y2:240,stroke:col.line,'stroke-width':1.5});
+    E.gC=el(Lpan,'g',{opacity:0});
+    const cl=el(E.gC,'text',{x:700,y:274,'font-size':17,fill:col.muted});
+    cl.textContent='simulation, points dans I :';
+    E.tc=el(E.gC,'text',{x:700,y:316,'font-size':30,'font-weight':700,fill:col.c1,class:'mono'});
+    E.tp=el(E.gC,'text',{x:700,y:356,'font-size':24,'font-weight':700,fill:col.good,class:'mono'});
+    E.tseed=el(E.gC,'text',{x:700,y:384,'font-size':13,fill:col.muted});
+    E.tseed.textContent='graine : '+seed;
+    el(E.gC,'text',{x:700,y:402,'font-size':13,fill:col.muted}).textContent='d’autres graines → d’autres nuages';
+    el(E.gC,'text',{x:700,y:420,'font-size':13,fill:col.muted}).textContent='le taux peut passer sous 95 %';
+    /* curseur de n */
+    E.gS=el(Lpan,'g',{opacity:0});
+    [100,400].forEach(n=>{ const x=xSlider(n);
+      el(E.gS,'line',{class:'nss',x1:x,y1:466,x2:x,y2:478,stroke:col.line,'stroke-width':2});
+      const t=el(E.gS,'text',{x:x,y:456,'text-anchor':'middle','font-size':11,fill:col.muted});
+      t.textContent=n;
+    });
+    el(E.gS,'line',{class:'nss',x1:700,y1:472,x2:940,y2:472,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    E.sfill=el(E.gS,'line',{class:'nss',x1:700,y1:472,x2:700,y2:472,stroke:col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    const t10=el(E.gS,'text',{x:700,y:500,'text-anchor':'middle','font-size':13,fill:col.muted}); t10.textContent='25';
+    const t500=el(E.gS,'text',{x:940,y:500,'text-anchor':'middle','font-size':13,fill:col.muted}); t500.textContent='500';
+    const hg=el(E.gS,'g');
+    E.halo=el(hg,'circle',{cx:700,cy:472,r:20,fill:col.acc,'fill-opacity':0});
+    E.grip=el(hg,'circle',{cx:700,cy:472,r:11,fill:col.c3,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    c.drag(E.halo,p=>{
+      const x=c.clamp(p.x,700,940);
+      c.state.n=Math.round(25+(x-700)/240*(NMAX-25));
+      c.stop('n');
+    });
+    /* bouton « nouvelle graine » : reprend le tirage des 200 échantillons avec la graine suivante */
+    E.seedBtn=el(E.gS,'g',{role:'button',tabindex:'-1','aria-label':'Nouvelle graine : tirer 200 autres échantillons'});
+    E.seedBtn.style.cursor='pointer';
+    el(E.seedBtn,'rect',{x:800,y:366,width:126,height:21,rx:11,fill:col.panel,stroke:col.c3,'stroke-width':1.5});
+    const sbt=el(E.seedBtn,'text',{x:863,y:381,'text-anchor':'middle','font-size':13,'font-weight':600,fill:col.c3});
+    sbt.textContent='↻ nouvelle graine';
+    const reseed=()=>{ seed=SEEDS[(SEEDS.indexOf(seed)+1)%SEEDS.length]; build();
+      E.tseed.textContent='graine : '+seed; };
+    E.seedBtn.addEventListener('click',reseed);
+    E.seedBtn.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); e.stopPropagation(); reseed(); } });
+    /* spans vivants de la formule */
+    E.fna=document.getElementById('fna'); E.fnb=document.getElementById('fnb'); E.fpct=document.getElementById('fpct');
+  },
+  render(c,s,t){
+    const {set,clamp,line}=c;
+    const nEff=clamp(Math.round(s.n),1,NMAX);
+    const h=1/Math.sqrt(nEff);
+    const xL=xf(c,P-h), xR=xf(c,P+h);
+    set(E.bg,{opacity:s.intro});
+    set(E.pl,{opacity:s.intro}); set(E.pt,{opacity:s.intro});
+    set(E.intRect,{x:xL,width:Math.max(0,xR-xL),y:BY0,height:BY1-BY0,opacity:.13*s.interval});
+    const bOp=s.interval*(.55+.45*s.bounds);
+    line(E.bL,{x:xL,y:BY0},{x:xL,y:BY1}); set(E.bL,{opacity:bOp});
+    line(E.bR,{x:xR,y:BY0},{x:xR,y:BY1}); set(E.bR,{opacity:bOp});
+    set(E.blL,{x:clamp(xL-6,50,614),opacity:s.bounds});
+    set(E.blR,{x:clamp(xR+6,66,620),opacity:s.bounds});
+    let cnt=0;
+    for(let i=0;i<M;i++){
+      const f=S[i][nEff]/nEff;
+      const inside=f>=P-h-1e-9&&f<=P+h+1e-9;   // une fréquence pile sur une borne est dans I
+      if(inside)cnt++;
+      const rev=clamp(s.cloud*1.3-(clamp(f,0,DOM)/DOM)*.3,0,1);
+      const op=rev*(1-s.count)+rev*s.count*(inside?.95:.15);
+      set(E.pts[i],{cx:xf(c,f),cy:BY0+10+Y[i]*(BY1-BY0-20),opacity:op});
+    }
+    const pct=100*cnt/M;
+    set(E.gN,{opacity:s.cloud}); set(E.gI,{opacity:s.interval});
+    set(E.gC,{opacity:s.count}); set(E.gS,{opacity:s.handles});
+    E.tn.textContent='n = '+nEff;
+    E.th.textContent='1/√n = '+fmt(h,2);
+    E.tI.textContent='I ≈ ['+fmt(P-h,2)+' ; '+fmt(P+h,2)+']';
+    E.tc.textContent=cnt+' / '+M;
+    E.tp.textContent='soit '+fmt(pct,1)+' %';
+    const xh=xSlider(nEff);
+    set(E.sfill,{x2:xh});
+    set(E.grip,{cx:xh});
+    set(E.halo,{cx:xh,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.seedBtn.setAttribute('tabindex',s.handles>.5?'0':'-1');
+    E.seedBtn.style.pointerEvents=s.handles>.5?'auto':'none';
+    if(E.fna){ E.fna.textContent=nEff; E.fnb.textContent=nEff; E.fpct.textContent=fmt(pct,1)+' %'; }
+  }
+});
+</script>
+</body>
+</html>

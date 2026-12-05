@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Les lois de groupement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.3;
+ART.run({T:'Les lois de groupement',L:'Regard',base:{g:0,col:0,cl:0,pr:1},
+ S:[
+  ['Une grille de points.',0,{}],
+  ['Proximité : des colonnes.','loi',{g:1}],
+  ['Ressemblance : des lignes.','loi',{g:0,col:1}],
+  ['Les deux : qui gagne ?','limite',{g:.5}],
+  ['Fermeture : on voit un triangle.','loi',{pr:0,cl:1},5200],
+  ['Dose les deux.',0,{pr:1,cl:0,g:0,col:1,fr:1,handles:1}]],
+ hint:'✋ glisse l’écart',
+ setup(c,m){ m.p=c.el(m.sc,'g',{}); m.d=[]; for(let j=0;j<6;j++)for(let i=0;i<8;i++)m.d.push({i,j,e:c.el(m.p,'circle',{r:19})}); m.t=c.el(m.sc,'g',{}); const V=[[500,90],[320,400],[680,400]],bg=c.col.bg; V.forEach(v=>c.el(m.t,'circle',{cx:v[0],cy:v[1],r:72,fill:c.col.c4})); c.el(m.t,'path',{d:'M500 90L680 400L320 400Z',fill:bg}); m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
+ reset(){u=.3;},
+ render(c,s,t,m){ ART.op(m.p,s.pr);ART.op(m.t,s.cl); const g=c.lerp(s.g,u,s.fr); m.d.forEach(d=>{const x=220+d.i*80+g*16*(d.i%2?-1:1); c.set(d.e,{cx:x,cy:50+d.j*78,fill:`rgb(${[[200,255],[210,122],[236,89]].map(v=>Math.round(c.lerp(v[0],v[1],d.j%2?s.col:0)))})`});}); m.up(); }});
+</script></body></html>

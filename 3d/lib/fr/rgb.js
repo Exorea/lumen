@@ -1,0 +1,27 @@
+/* French dictionary for pages/rgb.html */
+window.VM_FR = {
+  strings: {
+    "Additive RGB colour": "Couleur RVB additive",
+    "Lumen 3D · Additive RGB colour": "Lumen 3D · Couleur RVB additive",
+    "✋ drag the R, G, B sliders": "✋ fais glisser les curseurs R, G, B",
+    "A red light on black.": "Une lumière rouge sur fond noir.",
+    "Add green: the overlap turns yellow.": "Ajoute du vert : le chevauchement devient jaune.",
+    "Add blue: cyan, magenta, white.": "Ajoute du bleu : cyan, magenta, blanc.",
+    "Red to zero: white turns cyan.": "Rouge à zéro : le blanc devient cyan.",
+    "A screen pixel is three sub-pixels.": "Un pixel d’écran fait trois sous-pixels.",
+    "The three values add up.": "Les trois valeurs s’additionnent.",
+    "Mix your own colour.": "Mélange ta propre couleur.",
+    "colour": "couleur",
+    "white = (255, 255, 255) · black = (0, 0, 0)": "blanc = (255, 255, 255) · noir = (0, 0, 0)",
+    "red": "rouge",
+    "green": "vert",
+    "blue": "bleu",
+    "yellow": "jaune",
+    "magenta": "magenta",
+    "cyan": "cyan",
+    "white": "blanc",
+    "one pixel, zoomed": "un pixel, zoomé",
+    "mixed colour": "couleur mélangée",
+  },
+  patterns: [],
+};

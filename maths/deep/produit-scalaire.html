@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produit scalaire · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Produit scalaire</b></nav><span class="lt-acts"><a href="../pages/produit-scalaire.html">▶ Animation</a><span class="lvl">1re spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Produit scalaire</h1>
+  <p class="lede">Deux vecteurs ne se multiplient pas comme des nombres : leur produit scalaire est un nombre, qui mesure « combien » un vecteur avance dans la direction de l’autre. C’est le test d’orthogonalité.</p>
+
+  <h2>L’énoncé</h2>
+  <p>Soient deux vecteurs non nuls, le vecteur u et le vecteur v, de même origine et formant un angle θ (compris entre 0° et 180°). Le <b>produit scalaire</b> de u et v, noté <i>u</i> · <i>v</i>, est le nombre :</p>
+  <div class="formula"><i>u</i> · <i>v</i> = <span class="c1">‖u‖</span> × <span class="c2">‖v‖</span> × cos <span class="acc">θ</span></div>
+  <p>‖u‖ et ‖v‖ désignent les <b>normes</b> des vecteurs, c’est-à-dire leurs longueurs. On peut définir le même nombre avec un projeté : si H est le projeté orthogonal de l’extrémité du vecteur v sur la droite portée par le vecteur u, alors :</p>
+  <div class="formula"><i>u</i> · <i>v</i> = <span class="c1">‖u‖</span> × <span class="c3">OH</span></div>
+  <p>où <span class="c3">OH</span> est la <b>mesure algébrique</b> du projeté (positive si H est du même côté de O que u, négative sinon). Les deux formules coïncident, car OH = ‖v‖ × cos θ.</p>
+  <p>Dans un repère orthonormé (axes perpendiculaires, même unité), on calcule directement avec les coordonnées : si le vecteur u vaut (x ; y) et le vecteur v (x′ ; y′), alors :</p>
+  <div class="formula"><i>u</i> · <i>v</i> = x × x′ + y × y′</div>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Deux vecteurs u et v de même origine O, droite (d) portée par u, projeté orthogonal H de v sur (d), angle θ entre les deux vecteurs">
+      <line x1="50" y1="230" x2="459" y2="47" stroke="#8a95b3" stroke-width="2" stroke-dasharray="9 8" stroke-linecap="round"/>
+      <text x="470" y="40" font-size="20" font-style="italic" style="fill:#8a95b3">d</text>
+      <line x1="140" y1="190" x2="276" y2="130" stroke="#ffd166" stroke-width="8" stroke-linecap="round"/>
+      <line x1="336" y1="265" x2="276" y2="130" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="6 6"/>
+      <path d="M287 125 L292 136 L281 141" fill="none" stroke="#e8ecf6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="140" y1="190" x2="396" y2="76" stroke="#ff7a59" stroke-width="6" stroke-linecap="round"/>
+      <polygon points="396,76 386,87 381,76" fill="#ff7a59"/>
+      <line x1="140" y1="190" x2="336" y2="265" stroke="#4fd1c5" stroke-width="6" stroke-linecap="round"/>
+      <polygon points="336,265 321,266 325,254" fill="#4fd1c5"/>
+      <path d="M186 170 A50 50 0 0 1 187 208" fill="none" stroke="#9b8cff" stroke-width="3" stroke-linecap="round"/>
+      <text x="212" y="190" font-size="22" font-style="italic" text-anchor="middle" style="fill:#9b8cff">θ</text>
+      <circle cx="140" cy="190" r="5.5" fill="#e8ecf6"/>
+      <circle cx="276" cy="130" r="5.5" fill="#ffd166"/>
+      <text x="122" y="198" font-size="20" font-weight="600" text-anchor="end">O</text>
+      <text x="262" y="152" font-size="20" font-weight="600" text-anchor="middle" style="fill:#ffd166">H</text>
+      <text x="200" y="146" font-size="18" font-style="italic" text-anchor="middle" style="fill:#ffd166">OH</text>
+      <g transform="translate(257,109)">
+        <text font-size="24" font-weight="700" font-style="italic" text-anchor="middle" dominant-baseline="central" style="fill:#ff7a59">u</text>
+        <path d="M-9 -16 L7 -16 M1 -20 L8 -16 L1 -12" fill="none" stroke="#ff7a59" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g transform="translate(247,205)">
+        <text font-size="24" font-weight="700" font-style="italic" text-anchor="middle" dominant-baseline="central" style="fill:#4fd1c5">v</text>
+        <path d="M-9 -16 L7 -16 M1 -20 L8 -16 L1 -12" fill="none" stroke="#4fd1c5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>
+    <figcaption>H est le projeté orthogonal de l’extrémité du vecteur v sur la droite (d) portée par u : [VH] est perpendiculaire à (d). Le produit scalaire vaut ‖u‖ × OH, compté négativement si H est de l’autre côté de O.</figcaption>
+  </figure>
+  <ol>
+    <li><b>On projette orthogonalement.</b> Depuis l’extrémité du vecteur v, on trace la perpendiculaire à la droite (d) portée par le vecteur u : elle coupe (d) au point H (codage de l’angle droit sur la figure).</li>
+    <li><b>Le projeté dépend de l’angle.</b> Le triangle formé par O, H et l’extrémité de v est rectangle en H, d’angle θ en O : la mesure algébrique OH vaut ‖v‖ × cos θ. Elle diminue quand θ grandit, s’annule à 90°, devient négative au-delà.</li>
+    <li><b>On multiplie par la norme de u.</b> Le produit scalaire est cette mesure algébrique « ramenée à l’échelle » du vecteur u : <i>u</i> · <i>v</i> = ‖u‖ × OH = ‖u‖ × ‖v‖ × cos θ.</li>
+    <li><b>En coordonnées, on retrouve le même nombre.</b> En projetant sur les deux axes d’un repère orthonormé, on obtient <i>u</i> · <i>v</i> = x x′ + y y′, d’où la formule avec cos θ.</li>
+  </ol>
+  <div class="note good"><b>Exemple.</b> Pour ‖u‖ = 3, ‖v‖ = 5 et θ = 60° : <i>u</i> · <i>v</i> = 3 × 5 × cos 60° = 15 × 0,5 = <b>7,5</b>. Par les coordonnées : si le vecteur u vaut (2 ; 3) et le vecteur v (4 ; −1), alors <i>u</i> · <i>v</i> = 2 × 4 + 3 × (−1) = 8 − 3 = <b>5</b>.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note"><b>θ = 90° : les vecteurs sont orthogonaux.</b> Si l’angle est droit, cos θ = 0, le projeté H est confondu avec O et <i>u</i> · <i>v</i> = 0. Réciproquement, si u et v sont non nuls et si <i>u</i> · <i>v</i> = 0, alors cos θ = 0 donc θ = 90°. Deux vecteurs non nuls sont orthogonaux <b>si et seulement si</b> leur produit scalaire est nul. (Si l’un des deux vecteurs est le vecteur nul, le produit est nul aussi, mais on réserve « orthogonaux » aux vecteurs non nuls.)</div>
+  <div class="note pitfall"><b>Au-delà de 90°, le produit devient négatif.</b> Si θ &gt; 90°, alors cos θ &lt; 0 : H passe de l’autre côté de O, la mesure OH est négative et <i>u</i> · <i>v</i> &lt; 0. Un produit scalaire n’est pas une longueur, il peut être négatif.</div>
+  <div class="note pitfall"><b>Le résultat est un nombre, pas un vecteur.</b> <i>u</i> · <i>v</i> n’a ni direction ni sens : on ne peut ni le dessiner comme une flèche, ni l’additionner à un vecteur. Le mot « scalaire » signifie justement « un seul nombre ».</div>
+  <div class="note pitfall"><b>Ne pas oublier le cos θ.</b> En général, <i>u</i> · <i>v</i> ≠ ‖u‖ × ‖v‖. On a <i>u</i> · <i>v</i> = ‖u‖ × ‖v‖ seulement si θ = 0° (vecteurs colinéaires, c’est-à-dire portés par la même droite, de même sens), et <i>u</i> · <i>v</i> = −‖u‖ × ‖v‖ si θ = 180° (sens contraires).</div>
+
+  <h2>Un peu d’histoire</h2>
+  <p>La formule <i>u</i> · <i>v</i> = ‖u‖ × ‖v‖ × cos θ est proche de la loi des cosinus, le « théorème d’Al-Kashi » (XV<sup>e</sup> siècle), qui relie les côtés d’un triangle à l’un de ses angles. Le produit scalaire comme opération sur les vecteurs a été isolé à la fin du XIX<sup>e</sup> siècle : dans les années 1880, l’Américain Josiah Willard Gibbs et le Britannique Oliver Heaviside ont chacun défini un « produit ponctuel » entre deux vecteurs (dot product), plus commode que les quaternions de Hamilton ; des idées voisines apparaissent dès 1844 chez l’Allemand Hermann Grassmann. La définition par les coordonnées s’est imposée au début du XX<sup>e</sup> siècle, quand les vecteurs en repère sont entrés dans l’enseignement.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="chasles.html">Relation de Chasles</a></li>
+    <li><a href="trigonometrie.html">Trigonométrie</a></li>
+    <li><a href="pythagore.html">Théorème de Pythagore</a></li>
+    <li><a href="reciproque-pythagore.html">Réciproque de Pythagore</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/produit-scalaire.html">▶ Revoir l’animation</a>
+</article>
+</body>
+</html>

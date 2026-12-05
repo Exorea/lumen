@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Homogeneous coordinates</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Homogeneous coordinates (Level 2).
+   A 2D point (x, y) is written as the 3D homogeneous vector (x, y, w), drawn in world space as
+   {x, y:w, z:y}: the vertical axis is w. The floor is the plane w = 0, the 2D world lives on the
+   plane w = 1, and every point (x, y, w) lies on the ray from the origin O through (x, y, 1).
+   The 3x3 shear [[1,0,tx],[0,1,ty],[0,0,1]] acts on (x, y, 1) and slides the shape INSIDE the
+   plane w = 1: a 2D translation, impossible for a 2x2 matrix (the origin stays fixed).
+   A point with w = 2 on the same ray maps back to the same 2D point after dividing by w. */
+const RED='#ff5d5d';
+const V=VM.v3;
+const TRI=[{n:'A',x:1.0,y:0.7},{n:'B',x:-0.9,y:0.9},{n:'C',x:-0.3,y:-0.8}];  // 2D shape on w = 1
+const GX=(TRI[0].x+TRI[1].x+TRI[2].x)/3, GY=(TRI[0].y+TRI[1].y+TRI[2].y)/3;   // centroid
+const G=2, GF=1.5;                                 // grid half-extents: plane w = 1, floor w = 0
+const cam={yaw:0,pitch:Math.PI/2,dist:5,f:660,cx:340,cy:270};  // orbit camera, starts top-down
+let userCam=false;
+const E={};
+// screen point -> point of the plane w = w (ray from the camera through the pixel, cut at height w)
+function screenToPlane(p,w){
+  const u=(p.x-cam.cx)/cam.f, v=(cam.cy-p.y)/cam.f;
+  const C=V.rotY(V.rotX({x:0,y:0,z:cam.dist},cam.pitch),cam.yaw);
+  const d=V.rotY(V.rotX({x:u,y:v,z:-1},cam.pitch),cam.yaw);
+  if(Math.abs(d.y)<1e-6) return {x:GX,z:GY};
+  const t=Math.max(0,(w-C.y)/d.y);
+  const q=V.add(C,V.mul(d,t));
+  return {x:q.x,z:q.z};
+}
+// formula: [x' y' 1]^T = [[1 0 tx],[0 1 ty],[0 0 1]] . [x y 1]^T  (brackets via inline-grid borders)
+const vec3=cs=>`<span class="mono" style="display:inline-grid;grid-template-columns:auto;gap:2px 14px;border-left:2px solid;border-right:2px solid;padding:0 9px;white-space:nowrap">${cs.map(c=>`<span style="text-align:center">${c}</span>`).join('')}</span>`;
+const mat3=cs=>`<span class="mono" style="display:inline-grid;grid-template-columns:repeat(3,auto);gap:2px 14px;border-left:2px solid;border-right:2px solid;padding:0 8px;white-space:nowrap">${cs.map(c=>`<span style="text-align:center">${c}</span>`).join('')}</span>`;
+const formula=
+  vec3(['<span style="color:var(--c3)">x′</span>','<span style="color:var(--c3)">y′</span>','<span style="color:var(--c4)">1</span>'])
+ +'<span class="eq">=</span>'
+ +mat3(['1','0','<span id="ftx" style="color:var(--c1)">0.00</span>',
+        '0','1','<span id="fty" style="color:var(--c2)">0.00</span>',
+        '0','0','1'])
+ +'<span class="eq">·</span>'
+ +vec3(['<span>x</span>','<span>y</span>','<span style="color:var(--c4)">1</span>']);
+
+VM.run({
+  title:'Homogeneous coordinates',
+  level:'Level 2',
+  hint:'✋ drag the handle on the plane, or orbit the scene',
+  formula:formula,
+  base:{shape:0,floor:0,plane:0,vec:0,shear:0,cross:0,w2:0,formula:0,handles:0,
+        camYaw:0,camPitch:1.5708,camF:660,camCX:340,camCY:270,tx:0,ty:0},
+  steps:[
+    {caption:'A flat 2D shape.',                 state:{shape:1}, dur:4600},
+    {caption:'Up to the plane w = 1.',           state:{camYaw:-.6,camPitch:.35,camF:534,camCX:314,camCY:459,floor:1,plane:1}, tween:2600, dur:6000},
+    {caption:'Each vertex is a 3D vector.',      state:{vec:1}, dur:5200},
+    {caption:'A 3×3 shear slides the plane.',    state:{shear:1,tx:.7,ty:.5,formula:1}, tween:2400, dur:6400},
+    {caption:'A 2×2 matrix cannot translate.',   state:{cross:1}, dur:5600},
+    {caption:'Same ray: divide by w.',           state:{w2:1,cross:0}, dur:6200},
+    {caption:'Drag the handle or orbit.',        state:{handles:1}, hold:true},
+  ],
+  reset(){ userCam=false; },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lbg=layer('bg'), Lfl=layer('floor'), Lpl=layer('plane'), Lray=layer('rays'),
+          Lsh=layer('shape'), Llb=layer('labels'), Lpn=layer('panel'), Lhd=layer('handles');
+    // orbit catcher (active on the last step only)
+    E.bg=el(Lbg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,p=>{ if(last){ cam.yaw=c.clamp(cam.yaw-(p.x-last.x)*.008,-.80,-.25);
+                              cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,.20,.38);} last=p; userCam=true; },
+      p=>{last=p;}, ()=>{last=null;});
+    // floor plane w = 0 (faint)
+    E.floorPoly=el(Lfl,'polygon',{fill:col.muted,'fill-opacity':.06});
+    E.fGrid=[]; for(let i=0;i<18;i++) E.fGrid.push(el(Lfl,'line',{class:'nss',stroke:col.line,'stroke-width':1.2}));
+    E.w0lab=el(Llb,'text',{fill:col.muted,'font-size':16,'font-style':'italic'}); E.w0lab.textContent='w = 0';
+    // plane w = 1 (blue grid floating above the floor)
+    E.planePoly=el(Lpl,'polygon',{fill:col.c4,'fill-opacity':.07,stroke:col.c4,'stroke-width':2,'stroke-linejoin':'round'});
+    E.pGrid=[]; for(let i=0;i<18;i++) E.pGrid.push(el(Lpl,'line',{class:'nss',stroke:col.c4,'stroke-width':1.1}));
+    E.w1lab=el(Llb,'text',{fill:col.c4,'font-size':16,'font-style':'italic'}); E.w1lab.textContent='w = 1';
+    E.wAxis=el(Lpl,'line',{class:'nss',stroke:col.c4,'stroke-width':1.6,'stroke-dasharray':'3 6'});
+    E.wAxisL=el(Llb,'text',{fill:col.c4,'font-size':17,'font-style':'italic'}); E.wAxisL.textContent='w';
+    E.tick1=el(Lpl,'line',{class:'nss',stroke:col.c4,'stroke-width':2});
+    // flat 2D axes (visible in the top view only)
+    E.axX=el(Lpl,'line',{class:'nss',stroke:col.muted,'stroke-width':1.6});
+    E.axY=el(Lpl,'line',{class:'nss',stroke:col.muted,'stroke-width':1.6});
+    E.axXL=el(Llb,'text',{fill:col.muted,'font-size':16,'font-style':'italic'}); E.axXL.textContent='x';
+    E.axYL=el(Llb,'text',{fill:col.muted,'font-size':16,'font-style':'italic'}); E.axYL.textContent='y';
+    // w = 2 ray (dashed) and the divide-by-w arrow
+    E.ray2=el(Lray,'line',{class:'nss',stroke:col.c4,'stroke-width':2.5,'stroke-dasharray':'7 6','stroke-linecap':'round'});
+    E.p2dot=el(Lray,'circle',{r:6,fill:col.c4,stroke:col.bg,'stroke-width':2});
+    E.cRing=el(Lray,'circle',{r:8,fill:'none',stroke:col.c4,'stroke-width':2.5});
+    E.divArr=el(Lray,'line',{class:'nss',stroke:col.acc,'stroke-width':3,'stroke-linecap':'round'});
+    E.divHead=el(Lray,'polygon',{fill:col.acc});
+    E.p2lab=el(Llb,'text',{fill:col.c4,'font-size':16,'font-style':'italic'}); E.p2lab.textContent='(2x, 2y, 2)';
+    E.divLab=el(Llb,'text',{fill:col.acc,'font-size':17,'font-weight':600,'font-style':'italic'}); E.divLab.textContent='÷ w';
+    // the 2D shape on w = 1 (and its ghost at the origin position)
+    E.ghost=el(Lsh,'polygon',{fill:'none',stroke:col.c3,'stroke-width':2,'stroke-dasharray':'6 5','stroke-linejoin':'round'});
+    E.tri=el(Lsh,'polygon',{fill:col.c3,'fill-opacity':.85,stroke:VM.shade(col.c3,.6),'stroke-width':2,'stroke-linejoin':'round'});
+    E.vdots=TRI.map(()=>el(Lsh,'circle',{r:5,fill:col.c3,stroke:col.bg,'stroke-width':1.5}));
+    E.vlabs=TRI.map(t=>{const e=el(Llb,'text',{fill:col.ink,'font-size':17,'font-weight':600,'text-anchor':'middle'}); e.textContent=t.n; return e;});
+    // origin O (on w = 0) and the vector O -> A
+    E.org=el(Lsh,'circle',{r:5,fill:col.ink});
+    E.orgL=el(Llb,'text',{fill:col.ink,'font-size':17,'font-weight':600}); E.orgL.textContent='O';
+    E.vec=el(Lray,'line',{class:'nss',stroke:col.c4,'stroke-width':3,'stroke-linecap':'round'});
+    E.vecHead=el(Lray,'polygon',{fill:col.c4});
+    E.vecLab=el(Llb,'text',{fill:col.c4,'font-size':16,'font-style':'italic'}); E.vecLab.textContent='(x, y, 1)';
+    // translation arrows tx (c1) and ty (c2) inside the plane w = 1
+    E.aTx=el(Lsh,'line',{class:'nss',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.hTx=el(Lsh,'polygon',{fill:col.c1});
+    E.lTx=el(Llb,'text',{fill:col.c1,'font-size':17,'font-weight':700,'font-style':'italic'}); E.lTx.textContent='tx';
+    E.aTy=el(Lsh,'line',{class:'nss',stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    E.hTy=el(Lsh,'polygon',{fill:col.c2});
+    E.lTy=el(Llb,'text',{fill:col.c2,'font-size':17,'font-weight':700,'font-style':'italic'}); E.lTy.textContent='ty';
+    // red cross on the failed 2x2 attempt (the origin stays fixed)
+    E.x1=el(Lsh,'line',{stroke:RED,'stroke-width':6,'stroke-linecap':'round'});
+    E.x2=el(Lsh,'line',{stroke:RED,'stroke-width':6,'stroke-linecap':'round'});
+    // 2D handle on the plane (drags tx, ty)
+    E.halo=el(Lhd,'circle',{r:17,fill:col.acc});
+    E.grip=el(Lhd,'circle',{r:7.5,fill:col.c3,stroke:col.bg,'stroke-width':2.5,'pointer-events':'none'});
+    c.drag(E.halo,p=>{
+      const q=screenToPlane(p,1);
+      c.state.tx=c.clamp(q.x-GX,-.6,.6);
+      c.state.ty=c.clamp(q.z-GY,-.6,.6);
+    },()=>c.stop('tx','ty'));
+    // right panel
+    const P=Lpn;
+    E.pan=el(P,'rect',{x:680,y:46,width:280,height:352,rx:18,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.ph=el(P,'text',{x:700,y:82,fill:col.muted,'font-size':16,'letter-spacing':'2'}); E.ph.textContent='HOMOGENEOUS POINT';
+    E.r1=el(P,'text',{x:700,y:120,'font-size':18,class:'mono'});
+    el(E.r1,'tspan',{fill:col.muted}).textContent='A = (';
+    E.pax=el(E.r1,'tspan',{fill:col.c3});
+    el(E.r1,'tspan',{fill:col.muted}).textContent=', ';
+    E.pay=el(E.r1,'tspan',{fill:col.c3});
+    E.pwt=el(E.r1,'tspan',{fill:col.c4}); E.pwt.textContent=', 1';
+    el(E.r1,'tspan',{fill:col.muted}).textContent=')';
+    E.r2=el(P,'text',{x:700,y:154,'font-size':17,class:'mono'});
+    el(E.r2,'tspan',{fill:col.muted}).textContent='P = (';
+    E.ppx=el(E.r2,'tspan',{fill:col.c4});
+    el(E.r2,'tspan',{fill:col.muted}).textContent=', ';
+    E.ppy=el(E.r2,'tspan',{fill:col.c4});
+    el(E.r2,'tspan',{fill:col.muted}).textContent=', 2)';
+    E.r3=el(P,'text',{x:700,y:182,'font-size':17,class:'mono'});
+    el(E.r3,'tspan',{fill:col.acc}).textContent='÷ 2 → (';
+    E.pqx=el(E.r3,'tspan',{fill:col.c3});
+    el(E.r3,'tspan',{fill:col.muted}).textContent=', ';
+    E.pqy=el(E.r3,'tspan',{fill:col.c3});
+    el(E.r3,'tspan',{fill:col.muted}).textContent=', 1)';
+    E.div=el(P,'line',{x1:700,y1:206,x2:940,y2:206,stroke:col.line,'stroke-width':1.5});
+    E.rtx=el(P,'text',{x:700,y:240,'font-size':17,class:'mono'});
+    el(E.rtx,'tspan',{fill:col.muted}).textContent='tx = ';
+    E.ptx=el(E.rtx,'tspan',{fill:col.c1});
+    E.rty=el(P,'text',{x:700,y:270,'font-size':17,class:'mono'});
+    el(E.rty,'tspan',{fill:col.muted}).textContent='ty = ';
+    E.pty=el(E.rty,'tspan',{fill:col.c2});
+    E.note=el(P,'text',{x:700,y:300,fill:col.muted,'font-size':16}); E.note.textContent='2D translation inside w = 1.';
+    E.c1t=el(P,'text',{x:700,y:336,fill:col.muted,'font-size':16}); E.c1t.textContent='a 2×2 matrix keeps O fixed:';
+    E.c2t=el(P,'text',{x:706,y:364,'font-size':16,class:'mono',fill:col.ink}); E.c2t.textContent='[a b; c d]·(0, 0) = (0, 0)';
+    E.xc1=el(P,'line',{stroke:RED,'stroke-width':5,'stroke-linecap':'round'});
+    E.xc2=el(P,'line',{stroke:RED,'stroke-width':5,'stroke-linecap':'round'});
+  },
+  render(c,s,t){
+    const {set,line,clamp}=c, col=c.col;
+    if(c.step()<VM.count-1) userCam=false;               // going back restores the scripted camera
+    if(!userCam){ cam.yaw=s.camYaw; cam.pitch=s.camPitch; cam.f=s.camF; cam.cx=s.camCX; cam.cy=s.camCY; }
+    const S=(x,y,w)=>V.toScreen({x:x,y:w,z:y},cam);       // homogeneous (x, y, w) -> screen
+    const pts=a=>a.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+    const head=(e,a,b,colr)=>{const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,nx=-uy,ny=ux;
+      set(e,{points:`${b.x.toFixed(1)},${b.y.toFixed(1)} ${(b.x-15*ux+7.5*nx).toFixed(1)},${(b.y-15*uy+7.5*ny).toFixed(1)} ${(b.x-15*ux-7.5*nx).toFixed(1)},${(b.y-15*uy-7.5*ny).toFixed(1)}`,fill:colr});};
+    const lab=(e,p,dx,dy,op)=>set(e,{x:clamp(p.x+dx,12,588),y:clamp(p.y+dy,18,532),opacity:op});
+    // floor w = 0
+    set(E.floorPoly,{points:pts([S(-GF,-GF,0),S(GF,-GF,0),S(GF,GF,0),S(-GF,GF,0)]),opacity:.9*s.floor});
+    for(let i=0;i<9;i++){ const v=-GF+i*(2*GF/8);
+      line(E.fGrid[2*i],S(v,-GF,0),S(v,GF,0));   set(E.fGrid[2*i],{opacity:.5*s.floor});
+      line(E.fGrid[2*i+1],S(-GF,v,0),S(GF,v,0)); set(E.fGrid[2*i+1],{opacity:.5*s.floor});
+    }
+    lab(E.w0lab,S(GF,-GF,0),10,-12,s.floor);
+    // plane w = 1
+    set(E.planePoly,{points:pts([S(-G,-G,1),S(G,-G,1),S(G,G,1),S(-G,G,1)]),opacity:s.plane});
+    for(let i=0;i<9;i++){ const v=-G+i*0.5;
+      line(E.pGrid[2*i],S(v,-G,1),S(v,G,1));   set(E.pGrid[2*i],{opacity:.38*s.plane});
+      line(E.pGrid[2*i+1],S(-G,v,1),S(G,v,1)); set(E.pGrid[2*i+1],{opacity:.38*s.plane});
+    }
+    lab(E.w1lab,S(-G,G,1),10,-6,s.plane);
+    const O=S(0,0,0);
+    // vertical w axis from O (on w = 0) up through the plane; top clamped to stay in frame
+    let wt=2.4; for(let k=0;k<20;k++){ const q=S(0,0,wt); if(q.y>=22&&q.depth>1.2) break; wt-=.12; }
+    wt=Math.max(.4,wt);
+    const wTop=S(0,0,wt);
+    line(E.wAxis,O,wTop); set(E.wAxis,{opacity:.9*s.plane});
+    lab(E.wAxisL,wTop,8,-8,s.plane);
+    line(E.tick1,S(-.14,0,1),S(.14,0,1)); set(E.tick1,{opacity:s.plane});
+    // flat 2D axes (top view only)
+    const fa=s.shape*(1-s.plane)*.9;
+    line(E.axX,S(-1.7,0,1),S(1.7,0,1)); set(E.axX,{opacity:fa});
+    line(E.axY,S(0,-1.7,1),S(0,1.7,1)); set(E.axY,{opacity:fa});
+    lab(E.axXL,S(1.85,0,1),4,5,fa); lab(E.axYL,S(0,1.85,1),4,5,fa);
+    // w = 2 point on the ray through vertex C, guarded so it never leaves the frame
+    const Cx=TRI[2].x+s.tx, Cy=TRI[2].y+s.ty;
+    const Cp=S(Cx,Cy,1);
+    let lam=1, P2=S(2*Cx,2*Cy,2);
+    for(let k=0;k<26;k++){
+      if(P2.depth>=1.8 && P2.x>=24&&P2.x<=648&&P2.y>=24&&P2.y<=516) break;
+      lam*=.88; P2=S(2*Cx*lam,2*Cy*lam,2*lam);
+    }
+    const w2op=s.w2*clamp(lam/.5,0,1);
+    line(E.ray2,O,P2); set(E.ray2,{opacity:w2op});
+    set(E.p2dot,{cx:P2.x,cy:P2.y,opacity:w2op});
+    set(E.cRing,{cx:Cp.x,cy:Cp.y,opacity:w2op});
+    line(E.divArr,P2,Cp); set(E.divArr,{opacity:w2op});
+    head(E.divHead,P2,Cp,col.acc); set(E.divHead,{opacity:w2op});
+    lab(E.p2lab,P2,12,-10,w2op);
+    lab(E.divLab,{x:(P2.x+Cp.x)/2,y:(P2.y+Cp.y)/2},10,-10,w2op);
+    // shape on w = 1 + ghost at the original position
+    const tv=TRI.map(p=>({x:p.x+s.tx,y:p.y+s.ty}));
+    set(E.tri,{points:pts(tv.map(p=>S(p.x,p.y,1))),opacity:s.shape});
+    set(E.ghost,{points:pts(TRI.map(p=>S(p.x,p.y,1))),opacity:.55*s.shear});
+    const gc=S(GX+s.tx,GY+s.ty,1);
+    tv.forEach((p,i)=>{ const sp=S(p.x,p.y,1);
+      set(E.vdots[i],{cx:sp.x,cy:sp.y,opacity:s.shape});
+      const dx=sp.x-gc.x, dy=sp.y-gc.y, l=Math.hypot(dx,dy)||1;
+      lab(E.vlabs[i],sp,dx/l*24,dy/l*24+6,s.shape);
+    });
+    // origin O + vector O -> A (up from the floor to the shape)
+    set(E.org,{cx:O.x,cy:O.y,opacity:Math.max(s.floor,s.vec)});
+    lab(E.orgL,O,-12,-10,Math.max(s.floor,s.vec));
+    const A=S(tv[0].x,tv[0].y,1);
+    line(E.vec,O,A); set(E.vec,{opacity:s.vec});
+    head(E.vecHead,O,A,col.c4); set(E.vecHead,{opacity:s.vec});
+    lab(E.vecLab,A,16,-14,s.vec);
+    // translation arrows tx, ty inside the plane
+    const g0=S(GX,GY,1), g1=S(GX+s.tx,GY,1), g2=S(GX+s.tx,GY+s.ty,1);
+    if(Math.abs(s.tx)>.02){ line(E.aTx,g0,g1); head(E.hTx,g0,g1,col.c1);
+      set(E.aTx,{opacity:s.shear}); set(E.hTx,{opacity:s.shear});
+      lab(E.lTx,{x:(g0.x+g1.x)/2,y:(g0.y+g1.y)/2},0,-10,s.shear);
+    } else { set(E.aTx,{opacity:0}); set(E.hTx,{opacity:0}); set(E.lTx,{opacity:0}); }
+    if(Math.abs(s.ty)>.02){ line(E.aTy,g1,g2); head(E.hTy,g1,g2,col.c2);
+      set(E.aTy,{opacity:s.shear}); set(E.hTy,{opacity:s.shear});
+      lab(E.lTy,{x:(g1.x+g2.x)/2,y:(g1.y+g2.y)/2},12,18,s.shear);
+    } else { set(E.aTy,{opacity:0}); set(E.hTy,{opacity:0}); set(E.lTy,{opacity:0}); }
+    // red cross on O (failed 2x2 translation)
+    const xh=13;
+    line(E.x1,{x:O.x-xh,y:O.y-xh},{x:O.x+xh,y:O.y+xh});
+    line(E.x2,{x:O.x-xh,y:O.y+xh},{x:O.x+xh,y:O.y-xh});
+    set(E.x1,{opacity:s.cross}); set(E.x2,{opacity:s.cross});
+    // handle on the plane
+    set(E.halo,{cx:gc.x,cy:gc.y,opacity:s.handles,'fill-opacity':(.18+.08*Math.sin(t*3))*s.handles});
+    set(E.grip,{cx:gc.x,cy:gc.y,opacity:s.handles});
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    // panel values
+    set(E.pan,{opacity:s.shape}); set(E.ph,{opacity:s.shape}); set(E.r1,{opacity:s.shape});
+    E.pax.textContent=tv[0].x.toFixed(2); E.pay.textContent=tv[0].y.toFixed(2);
+    set(E.pwt,{opacity:s.plane});
+    set(E.r2,{opacity:s.w2}); set(E.r3,{opacity:s.w2});
+    E.ppx.textContent=(2*Cx).toFixed(2); E.ppy.textContent=(2*Cy).toFixed(2);
+    E.pqx.textContent=Cx.toFixed(2); E.pqy.textContent=Cy.toFixed(2);
+    set(E.div,{opacity:Math.max(s.shear,s.cross)});
+    set(E.rtx,{opacity:s.shear}); set(E.rty,{opacity:s.shear}); set(E.note,{opacity:s.shear});
+    E.ptx.textContent=s.tx.toFixed(2); E.pty.textContent=s.ty.toFixed(2);
+    set(E.c1t,{opacity:s.cross}); set(E.c2t,{opacity:s.cross});
+    line(E.xc1,{x:683,y:349},{x:697,y:363}); line(E.xc2,{x:697,y:349},{x:683,y:363});
+    set(E.xc1,{opacity:s.cross}); set(E.xc2,{opacity:s.cross});
+    // live values in the formula
+    const q=id=>document.getElementById(id);
+    if(q('ftx')) q('ftx').textContent=s.tx.toFixed(2);
+    if(q('fty')) q('fty').textContent=s.ty.toFixed(2);
+  }
+});
+</script></body></html>

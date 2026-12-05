@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Théorème de Thalès · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Théorème de Thalès</b></nav><span class="lt-acts"><a href="../pages/thales.html">▶ Animation</a><span class="lvl">3e</span></span></div></header>
+
+<article class="deep">
+  <h1>Théorème de Thalès</h1>
+  <p class="lede">Quand deux parallèles coupent deux droites qui se croisent, elles découpent des longueurs proportionnelles. C'est l'outil de base pour calculer une longueur qu'on ne peut pas mesurer directement.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit deux droites (d) et (d') sécantes en A. On place B et M sur (d), C et N sur (d'), tous différents de A. <b>Si les droites (MN) et (BC) sont parallèles</b>, alors :</p>
+  <div class="formula"><span class="frac c1"><span>AM</span><span>AB</span></span> = <span class="frac c2"><span>AN</span><span>AC</span></span> = <span class="frac c3"><span>MN</span><span>BC</span></span></div>
+  <p>Ce rapport commun se note souvent <b>k</b>. Les points peuvent être du même côté de A (configuration « triangle emboîté ») ou de part et d'autre de A (configuration « papillon ») : l'égalité reste vraie dans les deux cas.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Triangle ABC et triangle AMN emboîtés, (MN) parallèle à (BC)">
+      <polygon points="320,30 120,270 560,270" fill="#9b8cff" fill-opacity=".08" stroke="#3a4566"/>
+      <line x1="320" y1="30" x2="120" y2="270" stroke="#ff7a59" stroke-width="4" stroke-opacity=".35"/>
+      <line x1="320" y1="30" x2="200" y2="174" stroke="#ff7a59" stroke-width="4"/>
+      <line x1="320" y1="30" x2="560" y2="270" stroke="#4fd1c5" stroke-width="4" stroke-opacity=".35"/>
+      <line x1="320" y1="30" x2="464" y2="174" stroke="#4fd1c5" stroke-width="4"/>
+      <line x1="120" y1="270" x2="560" y2="270" stroke="#ffd166" stroke-width="4" stroke-opacity=".35"/>
+      <line x1="200" y1="174" x2="464" y2="174" stroke="#ffd166" stroke-width="4"/>
+      <text x="320" y="20" text-anchor="middle">A</text><text x="104" y="286">B</text><text x="566" y="286">C</text>
+      <text x="178" y="172">M</text><text x="472" y="172">N</text>
+      <text x="610" y="176" font-size="14" fill="#8a95b3" text-anchor="end">(MN) ∥ (BC)</text>
+    </svg>
+    <figcaption>Le petit triangle AMN est une réduction du grand triangle ABC, de centre A.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Mêmes angles.</b> Comme (MN) ∥ (BC), les angles en M et en B sont correspondants, donc égaux ; de même en N et en C. L'angle en A est commun. Les triangles AMN et ABC ont donc les mêmes angles.</li>
+    <li><b>Même forme.</b> Deux triangles qui ont les mêmes angles sont des agrandissements ou des réductions l'un de l'autre : on passe de ABC à AMN en multipliant <i>toutes</i> les longueurs par le même nombre k.</li>
+    <li><b>Les rapports.</b> AM = k × AB, AN = k × AC et MN = k × BC. En divisant, on obtient les trois rapports égaux à k.</li>
+  </ol>
+  <p>Une autre preuve, plus ancienne, utilise les <b>aires</b> : les triangles BMN et CMN ont la même base [MN] et la même hauteur (la distance entre les deux parallèles), donc la même aire. En comparant ces aires à celles des triangles AMN, on retrouve AM/AB = AN/AC.</p>
+  <div class="note good"><b>Exemple.</b> AM = 3 cm, AB = 5 cm, MN = 4,2 cm. Alors k = 3/5 = 0,6 et BC = MN ÷ k = 4,2 ÷ 0,6 = 7 cm.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Vérifier le parallélisme.</b> Le théorème ne s'applique que si l'on sait que (MN) ∥ (BC). Sans cette hypothèse, les rapports n'ont aucune raison d'être égaux.</div>
+  <div class="note pitfall"><b>Ne pas mélanger les segments.</b> On compare toujours un côté du petit triangle au côté correspondant du grand : AM/AB, et non AM/MB. Avec MB, l'égalité est fausse pour le troisième rapport MN/BC.</div>
+  <div class="note"><b>Droite des milieux.</b> Si M et N sont les milieux de [AB] et [AC], alors k = 1/2 : (MN) est parallèle à (BC) et MN = BC/2. C'est le cas particulier vu en 4e.</div>
+  <div class="note"><b>La réciproque.</b> Si AM/AB = AN/AC et si les points A, M, B et A, N, C sont dans le même ordre, alors (MN) ∥ (BC). Elle sert à <i>prouver</i> que deux droites sont parallèles.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>On attribue ce résultat à Thalès de Milet (VI<sup>e</sup> siècle av. J.-C.). Selon la légende rapportée par Plutarque, il aurait mesuré la hauteur de la grande pyramide de Khéops en comparant son ombre à celle d'un bâton planté verticalement : au même instant, les rayons du soleil sont parallèles, et les rapports « hauteur / ombre » sont les mêmes. La démonstration écrite la plus ancienne qui nous soit parvenue se trouve dans les <i>Éléments</i> d'Euclide (livre VI). Dans beaucoup de pays, le nom de « théorème de Thalès » désigne d'ailleurs un autre résultat : le triangle inscrit dans un demi-cercle.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="thales-cercle.html">Triangle inscrit dans un demi-cercle</a></li>
+    <li><a href="agrandissement.html">Agrandissement : aires et volumes</a></li>
+    <li><a href="trigonometrie.html">Trigonométrie</a></li>
+    <li><a href="angles-paralleles.html">Angles et droites parallèles</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/thales.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Back-face culling</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Back-face culling (Level 4). Orbit camera on a closed mesh: a UV sphere of 6 x 10 = 60 quad
+   faces, flat shaded with VM.shade, painter-sorted far -> near. For every face: outward normal
+   n = (C-A) x (D-B) normalised, view vector v = camera - face centre (world space).
+   Test: n . v > 0 -> front face, kept and drawn (teal c2); n . v <= 0 -> back face, culled (c1).
+   On a closed convex mesh the back faces can never be visible, so about half of them are skipped.
+   The test step sweeps face by face around the view axis: the violet outline is the face being
+   tested and its n.v value is shown live. Right panel: counter (drawn / culled / % saved), the
+   picked face's value, and a side view: cross-section through the view axis (circle of face
+   normals, the eye, the half that faces it). Last step: drag to orbit (counts update live),
+   tap the chip to show the culled faces as wireframe. */
+const V=VM.v3;
+const MR=1.6, NLAT=6, NLON=10;                       // UV sphere: 6 x 10 = 60 quad faces
+const LIGHT=V.norm({x:-.45,y:.8,z:.55});              // fixed world light, flat shading
+const orbit={yaw:.7,pitch:.35,user:false};
+const CAMD=8.0, CAMF=992, CCX=320, CCY=275;           // scene camera (centre of the left area)
+const PX=684, PW=272;                                 // right panel x 684..956
+const CX=820, CY=378, RR=90, ED=122, K2=RR/MR;        // side-view circle + eye distance
+let E={};
+
+// ---- mesh: 60 quads, winding fixed so the normal points outward ----
+const VERTS=[];
+for(let i=0;i<=NLAT;i++){
+  const la=-Math.PI/2+i*Math.PI/NLAT;
+  for(let j=0;j<=NLON;j++){
+    const lo=j*2*Math.PI/NLON;
+    VERTS.push({x:MR*Math.cos(la)*Math.cos(lo), y:MR*Math.sin(la), z:MR*Math.cos(la)*Math.sin(lo)});
+  }
+}
+const vid=(i,j)=>i*(NLON+1)+((j%NLON+NLON)%NLON);
+const FACES=[];
+for(let i=0;i<NLAT;i++)for(let j=0;j<NLON;j++){
+  const f=[vid(i,j),vid(i,j+1),vid(i+1,j+1),vid(i+1,j)];
+  const A=VERTS[f[0]],B=VERTS[f[1]],C=VERTS[f[2]],D=VERTS[f[3]];
+  const ctr={x:(A.x+B.x+C.x+D.x)/4,y:(A.y+B.y+C.y+D.y)/4,z:(A.z+B.z+C.z+D.z)/4};
+  const n=V.norm(V.cross(V.sub(C,A),V.sub(D,B)));
+  FACES.push(V.dot(n,ctr)<0?[f[0],f[3],f[2],f[1]]:f);  // outward winding
+}
+
+// ---- colour helpers (VM.shade gives rgb(), mixR blends two rgb() colours) ----
+const rgbOf=s=>{const m=/rgb\((\d+),(\d+),(\d+)\)/.exec(s);return m?[ +m[1],+m[2],+m[3]]:[0,0,0];};
+const mixR=(a,b,t)=>{const A=rgbOf(a),B=rgbOf(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')';};
+const fmt=d=>(d>=0?'+':'')+d.toFixed(2);
+
+VM.run({
+  title:'Back-face culling', level:'Level 4', hint:'✋ drag to orbit · tap the chip',
+  formula:`<span class="mono" style="font-size:.72em;color:var(--muted)">cull if</span>
+    <span style="color:var(--c3);font-style:italic;font-weight:700">n</span><span class="eq">·</span><span style="color:var(--c4);font-style:italic;font-weight:700">v</span><span class="eq">≤</span><span class="mono" style="color:var(--c1);font-weight:700">0</span>
+    <span class="mono" style="font-size:.6em;color:var(--muted);margin-left:14px">(<span style="color:var(--c4);font-style:italic">v</span> = camera − face centre)</span>`,
+  base:{mesh:0,nrm:0,scan:0,cull:0,cscan:0,count:0,pick:0,side:0,formula:0,handles:0,wire:0},
+  steps:[
+    {caption:'A closed mesh, turning slowly.',     state:{mesh:1}, dur:6500},
+    {caption:'Each face has a normal.',            state:{nrm:1}, dur:5200},
+    {caption:'Front or back? Test n · v.',         state:{scan:1, formula:1}, tween:3400, dur:6800},
+    {caption:'n · v ≤ 0: culled.',                 state:{cull:1, cscan:1}, tween:2600, dur:6000},
+    {caption:'Back faces are never drawn.',        state:{count:1}, dur:6000},
+    {caption:'One face, tested up close.',         state:{pick:1}, dur:6200},
+    {caption:'The same test, seen from the side.', state:{side:1}, dur:6800},
+    {caption:'Drag to orbit. Tap the chip.',       state:{handles:1}, hold:true},
+  ],
+  reset(){ orbit.yaw=.7; orbit.pitch=.35; orbit.user=false; },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lbg=layer('bg'), Lf=layer('faces'), Lw=layer('wire'), Ln=layer('nrm'),
+          Lp=layer('pick'), Lpn=layer('panel'), Lh=layer('handles');
+    [Lf,Lw,Ln,Lp,Lpn].forEach(l=>l.setAttribute('pointer-events','none'));
+    // orbit: drag the empty scene (active on the last step)
+    E.bg=el(Lbg,'rect',{x:0,y:0,width:664,height:540,fill:'transparent'});
+    let last=null;
+    c.drag(E.bg,
+      p=>{ if(last){ orbit.yaw-=(p.x-last.x)*.008; orbit.pitch=c.clamp(orbit.pitch+(p.y-last.y)*.006,-.55,.95); } last=p; orbit.user=true; },
+      p=>{ last=p; }, ()=>{ last=null; });
+    // filled faces (painter-sorted every frame) + wireframe overlay for culled faces
+    E.fill=FACES.map(()=>el(Lf,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round',opacity:0}));
+    E.wire=FACES.map(()=>el(Lw,'polygon',{fill:'none',stroke:col.c1,'stroke-width':1.6,'stroke-linejoin':'round',opacity:0}));
+    // short normal arrow on every face (c3), 0.35 units
+    E.nrm=FACES.map(()=>{ const g=el(Ln,'g',{opacity:0});
+      const l=el(g,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:col.c3}); return {g,l,h}; });
+    // picked-face overlay: violet quad + long n (c3) and v (c4) arrows + dot product value
+    E.pk=el(Lp,'polygon',{fill:col.acc,'fill-opacity':.14,stroke:col.acc,'stroke-width':3,'stroke-linejoin':'round',opacity:0});
+    const mkA=(cc,w)=>{ const g=el(Lp,'g',{opacity:0});
+      const l=el(g,'line',{stroke:cc,'stroke-width':w,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:cc});
+      const t=el(g,'text',{fill:cc,'font-size':21,'font-weight':700,'font-style':'italic','text-anchor':'middle'});
+      return {g,l,h,t}; };
+    E.an=mkA(col.c3,5); E.an.t.textContent='n';
+    E.av=mkA(col.c4,5); E.av.t.textContent='v';
+    E.dot=el(Lp,'text',{fill:col.good,'font-size':20,'font-weight':700,'text-anchor':'middle',class:'mono',opacity:0});
+    // ---- right panel, top: counter drawn / culled / % saved + stacked bar + picked value ----
+    E.panG=el(Lpn,'g',{opacity:0});
+    el(E.panG,'rect',{x:PX,y:44,width:PW,height:190,rx:12,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const t1=el(E.panG,'text',{x:PX+16,y:74,fill:col.muted,'font-size':15,'letter-spacing':'1.5'}); t1.textContent='FACES PER FRAME';
+    const row=(y,lab,cc)=>{ const l=el(E.panG,'text',{x:PX+16,y:y,'font-size':17,fill:col[cc]}); l.textContent=lab;
+      return el(E.panG,'text',{x:PX+PW-16,y:y,'text-anchor':'end','font-size':20,'class':'mono',fill:col[cc]}); };
+    E.nDraw=row(106,'drawn','c2'); E.nCull=row(136,'culled','c1'); E.pct=row(166,'saved','good');
+    el(E.panG,'rect',{x:PX+16,y:184,width:240,height:14,rx:7,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    E.barF=el(E.panG,'rect',{x:PX+16,y:184,width:0,height:14,rx:7,fill:col.c2});
+    E.barB=el(E.panG,'rect',{x:PX+16,y:184,width:0,height:14,rx:7,fill:col.c1});
+    E.pkG=el(E.panG,'g',{opacity:0});
+    const pl=el(E.pkG,'text',{x:PX+16,y:224,'font-size':15,fill:col.muted}); pl.textContent='picked face';
+    E.pkv=el(E.pkG,'text',{x:PX+PW-16,y:224,'text-anchor':'end','font-size':17,'class':'mono',fill:col.good});
+    // ---- right panel, bottom: side view (cross-section through the view axis) ----
+    E.sideG=el(Lpn,'g',{opacity:0});
+    el(E.sideG,'rect',{x:PX,y:244,width:PW,height:256,rx:12,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const t2=el(E.sideG,'text',{x:PX+16,y:272,fill:col.muted,'font-size':15,'letter-spacing':'1.5'}); t2.textContent='SIDE VIEW';
+    E.arc=el(E.sideG,'path',{fill:'none',stroke:col.c2,'stroke-width':7,'stroke-linecap':'round',opacity:.45});
+    el(E.sideG,'circle',{cx:CX,cy:CY,r:RR,fill:'none',stroke:col.line,'stroke-width':1.5});
+    E.axis2=el(E.sideG,'line',{stroke:col.c4,'stroke-width':1.5,'stroke-dasharray':'4 5',opacity:.55});
+    E.sdots=FACES.map(()=>el(E.sideG,'circle',{r:3.5,opacity:0}));
+    E.snrm=FACES.map(()=>{ const g=el(E.sideG,'g',{opacity:0});
+      const l=el(g,'line',{stroke:col.c3,'stroke-width':2.5,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:col.c3}); return {g,l,h}; });
+    E.eyeG=el(E.sideG,'g');
+    el(E.eyeG,'ellipse',{rx:14,ry:9,fill:col.c4,stroke:col.bg,'stroke-width':2});
+    el(E.eyeG,'circle',{r:4,fill:col.ink});
+    E.eyeT=el(E.sideG,'text',{fill:col.c4,'font-size':16,'text-anchor':'middle'}); E.eyeT.textContent='eye';
+    // ---- chip: toggle culled faces as wireframe ----
+    E.chip=el(Lh,'g',{opacity:0});
+    E.chipR=el(E.chip,'rect',{x:56,y:494,width:212,height:34,rx:17,fill:col.panel,stroke:col.line,'stroke-width':2});
+    E.chipT=el(E.chip,'text',{x:88,y:517,'font-size':16,fill:col.ink}); E.chipT.textContent='culled wireframe';
+    E.knob=el(E.chip,'circle',{r:9,cy:511,fill:col.muted});
+    c.drag(E.chip,()=>{},()=>{ c.state.wire=c.state.wire>.5?0:1; c.stop('wire'); });
+  },
+  render(c,s,t){
+    const {set,col}=c;
+    const yaw=orbit.yaw+(orbit.user?0:t*.22), pitch=orbit.pitch+(orbit.user?0:.04*Math.sin(t*.18));
+    const cam={yaw:yaw,pitch:pitch,dist:CAMD,f:CAMF,cx:CCX,cy:CCY};
+    const cp={x:CAMD*Math.cos(pitch)*Math.sin(yaw), y:-CAMD*Math.sin(pitch), z:CAMD*Math.cos(pitch)*Math.cos(yaw)};
+    const scr=VERTS.map(v=>V.toScreen(v,cam));
+    const NF=FACES.length;
+    // per-face data: normal, centre, view vector, dot product, depth
+    const F=FACES.map((f,i)=>{
+      const w=f.map(j=>VERTS[j]);
+      const n=V.norm(V.cross(V.sub(w[2],w[0]),V.sub(w[3],w[1])));
+      const ctr={x:(w[0].x+w[1].x+w[2].x+w[3].x)/4, y:(w[0].y+w[1].y+w[2].y+w[3].y)/4, z:(w[0].z+w[1].z+w[2].z+w[3].z)/4};
+      const v=V.sub(cp,ctr), d=V.dot(n,v);
+      return {i:i,f:f,n:n,ctr:ctr,v:v,d:d,front:d>0,
+              dep:(scr[f[0]].depth+scr[f[1]].depth+scr[f[2]].depth+scr[f[3]].depth)/4};
+    });
+    // sweep order: angle of the face centre around the view axis
+    const ul=Math.hypot(cp.x,cp.z)||1, u={x:cp.x/ul,y:0,z:cp.z/ul}, perp={x:-u.z,y:0,z:u.x};
+    F.forEach(fc=>{ fc.ang=Math.atan2(fc.ctr.x*perp.x+fc.ctr.z*perp.z, fc.ctr.x*u.x+fc.ctr.z*u.z); });
+    const order=F.slice().sort((a,b)=>a.ang-b.ang);
+    order.forEach((fc,k)=>{ fc.rank=k; });
+    const tested=fc=>c.clamp(s.scan*NF-fc.rank,0,1);   // 1 once the test sweep has passed the face
+    const cullS =fc=>c.clamp(s.cscan*NF-fc.rank,0,1);   // 1 once the cull sweep has passed the face
+    const scanning=s.scan>.001&&s.scan<.9995;
+    const curFace=scanning?order[Math.min(NF-1,Math.floor(s.scan*NF))]:null;
+    // picked face: the front face most facing the camera (an actual face of the mesh)
+    let pk=0, bd=-1e9;
+    F.forEach(fc=>{ if(fc.front&&fc.d>bd){ bd=fc.d; pk=fc.i; } });
+    if(!(bd>-1e9)){ pk=0; bd=F[0].d; }
+    const focus=(s.pick>.001)?F[pk]:curFace;
+    const focusD=(s.pick>.001)?bd:(curFace?curFace.d:0);
+    const pts=fc=>fc.f.map(j=>scr[j].x.toFixed(1)+','+scr[j].y.toFixed(1)).join(' ');
+    // filled faces, painter-sorted far -> near; blue until tested, then teal (front) / orange (back)
+    F.slice().sort((a,b)=>b.dep-a.dep).forEach(fc=>{
+      const k=.3+.75*Math.max(0,V.dot(fc.n,LIGHT));
+      const cc=mixR(VM.shade(col.c4,k), VM.shade(fc.front?col.c2:col.c1,k), tested(fc));
+      const dim=(fc.i===pk)?1:1-.4*s.pick;
+      const op=s.mesh*(fc.front?1:(1-cullS(fc)))*dim;
+      set(E.fill[fc.i],{points:pts(fc), fill:cc, opacity:op,
+        stroke:(fc===curFace)?col.acc:col.bg, 'stroke-width':(fc===curFace)?4:1.5, 'stroke-opacity':op});
+      E.fill[fc.i].parentNode.appendChild(E.fill[fc.i]);
+    });
+    // culled faces as wireframe (x-ray overlay), only when the chip is on
+    F.forEach(fc=>{ set(E.wire[fc.i],{points:pts(fc), opacity:fc.front?0:s.mesh*s.cull*s.wire}); });
+    // short normal arrows (0.35 units); back-face normals faded once tested, gone once culled
+    F.forEach((fc,i)=>{ const o=E.nrm[i];
+      const op=s.nrm*(fc.front?1:(1-.85*tested(fc))*(1-cullS(fc)));
+      set(o.g,{opacity:op});
+      if(op>.001){
+        const s0=V.toScreen(fc.ctr,cam), s1=V.toScreen(V.add(fc.ctr,V.mul(fc.n,.35)),cam);
+        const dx=s1.x-s0.x, dy=s1.y-s0.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l;
+        set(o.l,{x1:s0.x,y1:s0.y,x2:s1.x-ux*10,y2:s1.y-uy*10});
+        set(o.h,{points:`${s1.x},${s1.y} ${s1.x-ux*11-uy*6},${s1.y-uy*11+ux*6} ${s1.x-ux*11+uy*6},${s1.y-uy*11-ux*6}`});
+      }
+    });
+    // picked face: violet quad + long n and v arrows; live n.v value on the focus face
+    const fc=F[pk], sC=V.toScreen(fc.ctr,cam);
+    set(E.pk,{points:pts(fc),opacity:s.pick});
+    const sN=V.toScreen(V.add(fc.ctr,V.mul(fc.n,1.0)),cam);
+    const vh=V.norm(fc.v), sV=V.toScreen(V.add(fc.ctr,V.mul(vh,1.3)),cam);
+    const arr=(o,a,b,hl)=>{ const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+      set(o.l,{x1:a.x,y1:a.y,x2:b.x-ux*hl,y2:b.y-uy*hl});
+      set(o.h,{points:`${b.x},${b.y} ${b.x-ux*hl-uy*hl*.55},${b.y-uy*hl+ux*hl*.55} ${b.x-ux*hl+uy*hl*.55},${b.y-uy*hl-ux*hl*.55}`});
+      return {ux:ux,uy:uy}; };
+    const un=arr(E.an,sC,sN,16), uv=arr(E.av,sC,sV,16);
+    set(E.an.g,{opacity:s.pick}); set(E.av.g,{opacity:s.pick});
+    set(E.an.t,{x:c.clamp(sN.x+un.ux*22,30,640),y:c.clamp(sN.y+un.uy*22+7,25,522)});
+    set(E.av.t,{x:c.clamp(sV.x+uv.ux*22,30,640),y:c.clamp(sV.y+uv.uy*22+7,25,522)});
+    if(focus){
+      const sf=V.toScreen(focus.ctr,cam);
+      set(E.dot,{x:c.clamp(sf.x+46,60,610), y:c.clamp(sf.y-52,40,500),
+        opacity:(s.pick>.001)?s.pick:1, fill:focusD>0?col.good:col.c1});
+      E.dot.textContent='n·v = '+fmt(focusD);
+    } else set(E.dot,{opacity:0});
+    // counter panel
+    set(E.panG,{opacity:s.count});
+    const drawn=F.reduce((a,f2)=>a+(f2.front?1:0),0), culled=NF-drawn, pct=Math.round(100*culled/NF);
+    E.nDraw.textContent=drawn; E.nCull.textContent=culled; E.pct.textContent=pct+' %';
+    const wF=240*drawn/NF;
+    set(E.barF,{width:wF}); set(E.barB,{x:PX+16+wF,width:240-wF});
+    set(E.pkG,{opacity:s.count*s.pick});
+    E.pkv.textContent=fmt(bd)+(bd>0?' → keep':' → cull');
+    set(E.pkv,{fill:bd>0?col.good:col.c1});
+    // side view: cross-section through the view axis
+    set(E.sideG,{opacity:s.side});
+    if(s.side>.001){
+      const ex=c.clamp(CX+ED*(cp.x*u.x+cp.z*u.z)/CAMD, PX+16, PX+PW-18);
+      const ey=c.clamp(CY-ED*cp.y/CAMD, 292, 482);
+      const ae=Math.atan2(-(ey-CY), ex-CX);
+      set(E.arc,{d:`M${(CX+RR*Math.cos(ae-Math.PI/2)).toFixed(1)} ${(CY+RR*Math.sin(ae-Math.PI/2)).toFixed(1)} A${RR} ${RR} 0 0 1 ${(CX+RR*Math.cos(ae+Math.PI/2)).toFixed(1)} ${(CY+RR*Math.sin(ae+Math.PI/2)).toFixed(1)}`});
+      set(E.axis2,{x1:ex,y1:ey,x2:CX,y2:CY});
+      set(E.eyeG,{transform:`translate(${ex.toFixed(1)},${ey.toFixed(1)})`});
+      set(E.eyeT,{x:ex, y:c.clamp(ey+28,290,494)});
+      F.forEach((f2,i)=>{
+        const off=Math.abs(f2.ctr.x*perp.x+f2.ctr.z*perp.z);
+        const o=E.sdots[i], a=E.snrm[i];
+        if(off<.3){
+          const px=CX+(f2.ctr.x*u.x+f2.ctr.z*u.z)*K2, py=CY-f2.ctr.y*K2;
+          set(o,{cx:px.toFixed(1),cy:py.toFixed(1),fill:f2.front?col.c2:col.c1,opacity:1});
+          const nx=f2.n.x*u.x+f2.n.z*u.z, ny=f2.n.y, nl=Math.hypot(nx,ny)||1, ux=nx/nl, uy=-ny/nl;
+          const tx=px+ux*24, ty=py+uy*24;
+          set(a.g,{opacity:1});
+          set(a.l,{x1:px.toFixed(1),y1:py.toFixed(1),x2:(tx-ux*9).toFixed(1),y2:(ty-uy*9).toFixed(1)});
+          set(a.h,{points:`${tx.toFixed(1)},${ty.toFixed(1)} ${(tx-ux*10-uy*5).toFixed(1)},${(ty-uy*10+ux*5).toFixed(1)} ${(tx-ux*10+uy*5).toFixed(1)},${(ty-uy*10-ux*5).toFixed(1)}`});
+        } else { set(o,{opacity:0}); set(a.g,{opacity:0}); }
+      });
+    }
+    // handles: orbit + chip
+    E.bg.style.pointerEvents=s.handles>.5?'auto':'none';
+    set(E.chip,{opacity:s.handles});
+    E.chip.style.pointerEvents=s.handles>.5?'auto':'none';
+    const on=s.wire>.5;
+    set(E.chipR,{stroke:on?col.c1:col.line, fill:on?col.c1:col.panel, 'fill-opacity':on?.18:1});
+    set(E.knob,{cx:on?56+212-22:56+22, fill:on?col.c1:col.muted});
+    set(E.chipT,{fill:on?col.c1:col.ink});
+  }
+});
+</script>
+</body>
+</html>

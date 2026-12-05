@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probabilités conditionnelles · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Probabilités conditionnelles</b></nav><span class="lt-acts"><a href="../pages/proba-conditionnelles.html">▶ Animation</a><span class="lvl">1re spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Probabilités conditionnelles</h1>
+  <p class="lede">Quand on sait que A s'est réalisé, tout se passe comme si l'univers se rétrécissait à A : la probabilité de B « sachant A » se note P<sub>A</sub>(B).</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit A et B deux événements d'une expérience aléatoire, avec <b>P(A) ≠ 0</b>. La <b>probabilité de B sachant A</b>, notée <b>P<sub>A</sub>(B)</b>, est la probabilité que B se réalise sachant que A est déjà réalisé. Alors :</p>
+  <div class="formula"><span class="acc">P(A ∩ B)</span> = <span class="c1">P(A)</span> × <span class="c2">P<sub>A</sub>(B)</span></div>
+  <p>A et Ā découpent l'univers en deux morceaux. B se réalise soit dans A, soit dans Ā, deux cas <b>incompatibles</b> (qui ne peuvent pas se réaliser ensemble) : on additionne. C'est la <b>formule des probabilités totales</b> :</p>
+  <div class="formula"><span class="good">P(B)</span> = <span class="c1">P(A)</span> × <span class="c2">P<sub>A</sub>(B)</span> + <span class="c4">P(Ā)</span> × <span class="c2">P<sub>Ā</sub>(B)</span></div>
+  <p>Pour définir P<sub>Ā</sub>(B), il faut aussi P(Ā) ≠ 0, c'est-à-dire P(A) ≠ 1.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="Carré unité découpé en bandes A et Ā puis en B, et arbre pondéré équivalent à droite">
+      <rect x="50" y="36" width="144" height="153" fill="#9b8cff" fill-opacity="0.38"/>
+      <rect x="50" y="189" width="144" height="51" fill="#ff7a59" fill-opacity="0.16"/>
+      <rect x="194" y="36" width="96" height="82" fill="#4fd1c5" fill-opacity="0.28"/>
+      <rect x="194" y="118" width="96" height="122" fill="#7cc4ff" fill-opacity="0.14"/>
+      <rect x="50" y="36" width="240" height="204" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+      <line x1="194" y1="36" x2="194" y2="240" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="50" y1="189" x2="194" y2="189" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="194" y1="118" x2="290" y2="118" stroke="#8a95b3" stroke-width="2"/>
+      <text x="58" y="28" font-size="14" fill="#8a95b3">Ω</text>
+      <text x="122" y="28" text-anchor="middle" font-size="17" font-weight="700" fill="#ff7a59">A</text>
+      <text x="242" y="28" text-anchor="middle" font-size="17" font-weight="700" fill="#7cc4ff">Ā</text>
+      <text x="122" y="102" text-anchor="middle" font-size="16" font-weight="700" fill="#9b8cff" stroke="#151c2f" stroke-width="4" paint-order="stroke">A ∩ B</text>
+      <text x="122" y="124" text-anchor="middle" font-size="13" fill="#ffd166" stroke="#151c2f" stroke-width="4" paint-order="stroke">= 0,6 × 0,75 = 0,45</text>
+      <text x="64" y="60" font-size="13" font-weight="700" fill="#4fd1c5">B</text>
+      <text x="64" y="232" font-size="13" font-weight="700" fill="#8a95b3">B</text>
+      <line x1="58" y1="221" x2="70" y2="221" stroke="#8a95b3" stroke-width="2"/>
+      <text x="206" y="60" font-size="13" font-weight="700" fill="#4fd1c5">B</text>
+      <text x="206" y="232" font-size="13" font-weight="700" fill="#8a95b3">B</text>
+      <line x1="200" y1="221" x2="212" y2="221" stroke="#8a95b3" stroke-width="2"/>
+      <line x1="50" y1="256" x2="290" y2="256" stroke="#8a95b3" stroke-width="1.5"/>
+      <line x1="50" y1="250" x2="50" y2="262" stroke="#8a95b3" stroke-width="1.5"/>
+      <line x1="194" y1="250" x2="194" y2="262" stroke="#8a95b3" stroke-width="1.5"/>
+      <line x1="290" y1="250" x2="290" y2="262" stroke="#8a95b3" stroke-width="1.5"/>
+      <text x="122" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#ff7a59">P(A) = 0,6</text>
+      <text x="242" y="280" text-anchor="middle" font-size="13" font-weight="600" fill="#7cc4ff">P(Ā) = 0,4</text>
+      <line x1="380" y1="140" x2="465" y2="72" stroke="#ff7a59" stroke-width="6" stroke-linecap="round"/>
+      <line x1="380" y1="140" x2="465" y2="208" stroke="#7cc4ff" stroke-width="5" stroke-linecap="round"/>
+      <line x1="465" y1="72" x2="562" y2="34" stroke="#4fd1c5" stroke-width="7" stroke-linecap="round"/>
+      <line x1="465" y1="72" x2="562" y2="108" stroke="#8a95b3" stroke-width="4" stroke-linecap="round"/>
+      <line x1="465" y1="208" x2="562" y2="172" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+      <line x1="465" y1="208" x2="562" y2="246" stroke="#8a95b3" stroke-width="6" stroke-linecap="round"/>
+      <text x="422" y="97" text-anchor="middle" font-size="11" font-weight="700" fill="#ff7a59" stroke="#151c2f" stroke-width="4" paint-order="stroke">P(A) = 0,6</text>
+      <text x="422" y="187" text-anchor="middle" font-size="11" font-weight="700" fill="#7cc4ff" stroke="#151c2f" stroke-width="4" paint-order="stroke">P(Ā) = 0,4</text>
+      <text x="516" y="42" text-anchor="middle" font-size="11" font-weight="700" fill="#4fd1c5" stroke="#151c2f" stroke-width="4" paint-order="stroke">P<tspan dy="3" font-size="8">A</tspan><tspan dy="-3">(B) = 0,75</tspan></text>
+      <text x="524" y="100" text-anchor="middle" font-size="11" font-weight="700" fill="#8a95b3" stroke="#151c2f" stroke-width="4" paint-order="stroke">0,25</text>
+      <text x="508" y="184" text-anchor="middle" font-size="11" font-weight="700" fill="#4fd1c5" stroke="#151c2f" stroke-width="4" paint-order="stroke">P<tspan dy="3" font-size="8">Ā</tspan><tspan dy="-3">(B) = 0,4</tspan></text>
+      <text x="524" y="240" text-anchor="middle" font-size="11" font-weight="700" fill="#8a95b3" stroke="#151c2f" stroke-width="4" paint-order="stroke">0,6</text>
+      <circle cx="380" cy="140" r="11" fill="#3a4566" fill-opacity="0.35" stroke="#8a95b3" stroke-width="1.5"/>
+      <text x="380" y="141" text-anchor="middle" dominant-baseline="central" font-size="13" fill="#e8ecf6">Ω</text>
+      <circle cx="465" cy="72" r="11" fill="#ff7a59"/>
+      <text x="465" y="73" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="#0d1220">A</text>
+      <circle cx="465" cy="208" r="11" fill="#7cc4ff"/>
+      <text x="465" y="209" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="#0d1220">A</text>
+      <line x1="458" y1="198" x2="472" y2="198" stroke="#0d1220" stroke-width="2"/>
+      <circle cx="562" cy="34" r="10" fill="#9b8cff"/>
+      <text x="562" y="35" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#0d1220">B</text>
+      <circle cx="562" cy="108" r="10" fill="#8a95b3"/>
+      <text x="562" y="109" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#0d1220">B</text>
+      <line x1="557" y1="101" x2="567" y2="101" stroke="#0d1220" stroke-width="2"/>
+      <circle cx="562" cy="172" r="10" fill="#4fd1c5"/>
+      <text x="562" y="173" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#0d1220">B</text>
+      <circle cx="562" cy="246" r="10" fill="#8a95b3"/>
+      <text x="562" y="247" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#0d1220">B</text>
+      <line x1="557" y1="239" x2="567" y2="239" stroke="#0d1220" stroke-width="2"/>
+      <text x="562" y="62" text-anchor="middle" font-size="11.5" font-weight="600" fill="#9b8cff" stroke="#151c2f" stroke-width="4" paint-order="stroke">A ∩ B = 0,45</text>
+      <text x="562" y="136" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8a95b3" stroke="#151c2f" stroke-width="4" paint-order="stroke">A ∩ non B = 0,15</text>
+      <text x="562" y="200" text-anchor="middle" font-size="11.5" font-weight="600" fill="#4fd1c5" stroke="#151c2f" stroke-width="4" paint-order="stroke">Ā ∩ B = 0,16</text>
+      <text x="562" y="274" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8a95b3" stroke="#151c2f" stroke-width="4" paint-order="stroke">Ā ∩ non B = 0,24</text>
+      <text x="471" y="294" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" stroke="#151c2f" stroke-width="4" paint-order="stroke">P(B) = 0,45 + 0,16 = 0,61</text>
+    </svg>
+    <figcaption>À gauche : le carré unité Ω découpé en bandes A (largeur P(A) = 0,6) et Ā, puis horizontalement selon P<sub>A</sub>(B) = 0,75 et P<sub>Ā</sub>(B) = 0,4 ; l'aire de A ∩ B vaut 0,6 × 0,75 = 0,45. À droite, l'arbre pondéré lit le même calcul : on multiplie les poids le long de chaque chemin, d'où P(B) = 0,45 + 0,16 = 0,61.</figcaption>
+  </figure>
+  <ol>
+    <li><b>L'univers est un carré d'aire 1.</b> Chaque événement y est une région, et sa probabilité est l'aire de cette région.</li>
+    <li><b>Découpe verticale.</b> La bande A a pour largeur P(A) = 0,6, la bande Ā pour largeur P(Ā) = 0,4 = 1 − 0,6 : comme la hauteur vaut 1, l'aire de chaque bande est sa probabilité.</li>
+    <li><b>Découpe horizontale, « sachant ».</b> Dans la bande A, la partie du haut représente B : sa hauteur vaut P<sub>A</sub>(B) = 0,75, la proportion de B dans A. Dans la bande Ā, elle vaut P<sub>Ā</sub>(B) = 0,4.</li>
+    <li><b>L'intersection est un produit.</b> A ∩ B est le rectangle en haut à gauche : aire = largeur × hauteur = P(A) × P<sub>A</sub>(B) = 0,6 × 0,75 = 0,45, la formule de l'énoncé lue sur le dessin.</li>
+    <li><b>Les probabilités totales.</b> B réunit les deux morceaux « B » des bandes, qui ne se recouvrent pas : P(B) = 0,45 + 0,16 = 0,61. Sur l'arbre, on lit la même chose : on multiplie les poids le long de chaque chemin.</li>
+  </ol>
+  <div class="note good"><b>Exemple chiffré.</b> Dans un lycée, A = « l'élève a choisi l'option maths » et B = « l'élève obtient la mention ». On sait que P(A) = 0,6, P<sub>A</sub>(B) = 0,75 et P<sub>Ā</sub>(B) = 0,4. Alors P(A ∩ B) = 0,6 × 0,75 = <b>0,45</b> : 45 % des élèves ont l'option maths et la mention. Et P(B) = 0,45 + 0,4 × 0,4 = <b>0,61</b> : 61 % ont la mention.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>Ne pas confondre P<sub>A</sub>(B) et P(A ∩ B).</b> Ici, P<sub>A</sub>(B) = 0,75 et P(A ∩ B) = 0,45 : deux nombres différents. P<sub>A</sub>(B) est une proportion dans la bande A ; P(A ∩ B) est une aire dans tout le carré. « Sachant A » rétrécit l'univers.</div>
+  <div class="note pitfall"><b>En général, P(A ∩ B) ≠ P(A) × P(B).</b> Ici, P(A) × P(B) = 0,6 × 0,61 = 0,366, au lieu de 0,45. L'égalité P(A ∩ B) = P(A) × P(B) définit le cas où A et B sont <b>indépendants</b> : savoir A ne change rien à la probabilité de B, soit P<sub>A</sub>(B) = P(B).</div>
+  <div class="note pitfall"><b>On ne conditionne jamais par l'impossible.</b> P<sub>A</sub>(B) n'existe que si P(A) ≠ 0, et P<sub>Ā</sub>(B) que si P(Ā) ≠ 0. « Sachant un événement qui ne peut pas se réaliser » n'a pas de sens.</div>
+  <div class="note"><b>On peut « remonter » le conditionnement.</b> Si P(B) ≠ 0, la probabilité de A sachant B se calcule par P<sub>B</sub>(A) = P(A ∩ B) ÷ P(B). Dans l'exemple : P<sub>B</sub>(A) = 0,45 ÷ 0,61 ≈ 0,74. Parmi les élèves avec la mention, environ 74 % ont l'option maths.</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>Le calcul des probabilités naît en 1654 de la correspondance entre Blaise Pascal et Pierre de Fermat à propos du « problème des partis » : comment répartir équitablement les gains d'une partie de dés interrompue. En 1763, à titre posthume, paraît un essai du révérend Thomas Bayes où figure la formule qui « renverse » une probabilité conditionnelle (retrouver P<sub>B</sub>(A) à partir de P<sub>A</sub>(B)). En 1933, Andreï Kolmogorov donne aux probabilités leurs axiomes modernes : la probabilité conditionnelle y est une vraie probabilité, calculée sur l'univers restreint à A.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="arbre-probabilites.html">Arbre de probabilités</a></li>
+    <li><a href="fluctuation.html">Échantillonnage et fluctuation</a></li>
+    <li><a href="binomiale-galton.html">Loi binomiale et planche de Galton</a></li>
+    <li><a href="grands-nombres.html">Loi des grands nombres</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/proba-conditionnelles.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

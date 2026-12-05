@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Séisme : trouver l’épicentre</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître p (0→1) : temps écoulé t = 40p secondes depuis la rupture de la faille.
+   Fronts d'ondes centrés sur l'épicentre E : r_P = 6t km = 240p px, r_S = 3t km = 120p px (1 px = 1 km).
+   rupt (0→1) : la faille se rompt, ses deux blocs se décalent de part et d'autre du foyer.
+   loc (0→1) : tracé des cercles de localisation, chacun visible seulement si P et S sont arrivés à la station.
+   Tout est fonction pure de l'état s et du temps t : retour arrière sans erreur. */
+const E={x:340,y:280};                                   // épicentre (surface), au-dessus du foyer
+const ST=[                                               // stations : position, distance à E (px = km), arrivées P/S, écart
+  {x:340,y:220,d:60,tP:10,tS:20,dt:10,let:'A'},
+  {x:430,y:280,d:90,tP:15,tS:30,dt:15,let:'B'},
+  {x:220,y:280,d:120,tP:20,tS:40,dt:20,let:'C'},
+];
+const star=(cx,cy,R,r)=>{let d='';for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4,rad=i%2?r:R;
+  d+=(i?'L':'M')+(cx+rad*Math.cos(a)).toFixed(1)+' '+(cy+rad*Math.sin(a)).toFixed(1);}return d+'Z';};
+
+VM.run({
+  title:'Séisme : trouver l’épicentre', level:'5e',
+  base:{p:0, loc:0, rupt:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de temps',
+  formula:'<span><span style="color:var(--c3);font-weight:700">d = 6 × Δt</span> · pour A : 6 × 10 s = 60 km</span>',
+  steps:[
+    {caption:'La faille rompt au foyer.', state:{p:0.05, rupt:1}, dur:3600},
+    {caption:'Les ondes P partent, vites.', state:{p:0.2}, tween:1800, dur:4200},
+    {caption:'Les ondes S partent, lentes.', state:{p:0.35}, tween:1800, dur:4200},
+    {caption:'A enregistre P puis S.', state:{p:0.55}, tween:2000, dur:4600},
+    {caption:'Trois écarts : 10, 15, 20 s.', state:{p:1}, tween:2600, dur:4800},
+    {caption:'Trois cercles, un point.', state:{p:1, loc:1, formula:1}, tween:1600, dur:5200},
+    {caption:'À toi de jouer.', state:{p:0.75, loc:1, formula:1, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const halo=(e,col)=>{e.setAttribute('stroke',col||c.col.panel);e.setAttribute('stroke-width',4);e.setAttribute('paint-order','stroke');return e;};
+    // ---------- carte ----------
+    const BG=c.layer('bg');
+    c.el(BG,'rect',{x:60,y:60,width:560,height:420,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const ttl=halo(c.el(BG,'text',{x:60,y:50,fill:c.col.ink,'font-size':16})); ttl.textContent='carte de la région (schéma)';
+    const cp=c.el(BG,'clipPath',{id:'clip-carte'});
+    c.el(cp,'rect',{x:60,y:60,width:560,height:420,rx:10});
+    // légende des ondes (coin haut droit, hors de portée des fronts, r_P max = 240 px)
+    c.el(BG,'circle',{cx:548,cy:76,r:5,fill:'none',stroke:c.col.c1,'stroke-width':4});
+    const l1=halo(c.el(BG,'text',{x:560,y:82,fill:c.col.ink,'font-size':16})); l1.textContent='onde P';
+    c.el(BG,'circle',{cx:548,cy:100,r:5,fill:'none',stroke:c.col.c2,'stroke-width':3,'stroke-dasharray':'6 5'});
+    const l2=halo(c.el(BG,'text',{x:560,y:106,fill:c.col.ink,'font-size':16})); l2.textContent='onde S';
+    const nt=halo(c.el(BG,'text',{x:610,y:468,fill:c.col.muted,'font-size':16,'text-anchor':'end'})); nt.textContent='distances et fronts : 1 px = 1 km';
+    // ---------- faille : deux segments qui se décalent à la rupture ----------
+    const F=c.layer('faille');
+    this.f1=c.el(F,'line',{stroke:c.col.c1,'stroke-width':4.5,'stroke-dasharray':'0.1 12','stroke-linecap':'round'});
+    this.f2=c.el(F,'line',{stroke:c.col.c1,'stroke-width':4.5,'stroke-dasharray':'0.1 12','stroke-linecap':'round'});
+    const lf=halo(c.el(F,'text',{x:600,y:140,fill:c.col.c1,'font-size':16,'font-weight':600,'text-anchor':'end'})); lf.textContent='faille';
+    // ---------- fronts d'ondes (coupés au cadre de la carte) ----------
+    const W=c.layer('ondes'); c.set(W,{'clip-path':'url(#clip-carte)'});
+    this.discP=c.el(W,'circle',{cx:E.x,cy:E.y,r:0,fill:c.col.c1});
+    this.wP=c.el(W,'circle',{cx:E.x,cy:E.y,r:0,fill:'none',stroke:c.col.c1,'stroke-width':5});
+    this.discS=c.el(W,'circle',{cx:E.x,cy:E.y,r:0,fill:c.col.c2});
+    this.wS=c.el(W,'circle',{cx:E.x,cy:E.y,r:0,fill:'none',stroke:c.col.c2,'stroke-width':4,'stroke-dasharray':'12 9'});
+    // ---------- cercles de localisation (c3, tracés progressifs, se coupent en E) ----------
+    const L=c.layer('loc');
+    this.locC=ST.map((st,i)=>{
+      const e=c.el(L,'circle',{cx:st.x,cy:st.y,r:st.d,fill:'none',stroke:c.col.c3,'stroke-width':3.5,opacity:0});
+      const len=2*Math.PI*st.d;
+      const pos=[{x:340,y:150,a:'middle'},{x:430,y:388,a:'middle'},{x:146,y:278,a:'middle'}][i];
+      const lab=halo(c.el(L,'text',{x:pos.x,y:pos.y,fill:c.col.c3,'font-size':16,'font-weight':700,'text-anchor':pos.a,opacity:0}));
+      lab.textContent=st.d+' km';
+      return {e,len,lab};
+    });
+    // ---------- stations : triangle, lettre à côté, étiquettes P/S à l'écart ----------
+    const S=c.layer('stations');
+    this.tagP=[]; this.tagS=[]; this.bipP=[]; this.bipS=[];
+    const tagPos=[
+      {l:{x:356,y:246,a:'start'}, p:{x:346,y:202,a:'middle'}, s:{x:346,y:182,a:'middle'}},
+      {l:{x:430,y:303,a:'middle'}, p:{x:456,y:266,a:'start'},  s:{x:456,y:284,a:'start'}},
+      {l:{x:220,y:303,a:'middle'}, p:{x:246,y:272,a:'start'},  s:{x:246,y:290,a:'start'}},
+    ];
+    ST.forEach((st,i)=>{
+      c.el(S,'path',{d:`M${st.x} ${st.y-10} L${st.x+9} ${st.y+7} L${st.x-9} ${st.y+7} Z`,
+        fill:c.col.ink,stroke:c.col.bg,'stroke-width':2,'stroke-linejoin':'round'});
+      const tp=tagPos[i];
+      const l=halo(c.el(S,'text',{x:tp.l.x,y:tp.l.y,fill:c.col.ink,'font-size':17,'font-weight':700,'text-anchor':tp.l.a}));
+      l.textContent=st.let;
+      const tP=halo(c.el(S,'text',{x:tp.p.x,y:tp.p.y,fill:c.col.c1,'font-size':16,'font-weight':600,'text-anchor':tp.p.a,opacity:0}));
+      tP.textContent='P '+st.tP+' s';
+      const tS=halo(c.el(S,'text',{x:tp.s.x,y:tp.s.y,fill:c.col.c2,'font-size':16,'font-weight':600,'text-anchor':tp.s.a,opacity:0}));
+      tS.textContent='S '+st.tS+' s';
+      this.tagP.push(tP); this.tagS.push(tS);
+      this.bipP.push(c.el(S,'circle',{cx:st.x,cy:st.y,r:0,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0}));
+      this.bipS.push(c.el(S,'circle',{cx:st.x,cy:st.y,r:0,fill:'none',stroke:c.col.c2,'stroke-width':3,opacity:0}));
+    });
+    // ---------- épicentre : seul point porté sur la carte ----------
+    const FO=c.layer('foyer');
+    this.flash=c.el(FO,'circle',{cx:E.x,cy:E.y,r:8,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+    c.el(FO,'circle',{cx:E.x,cy:E.y,r:7,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+    this.eRing=c.el(FO,'circle',{cx:E.x,cy:E.y,r:11,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+    const le=halo(c.el(FO,'text',{x:360,y:322,fill:c.col.acc,'font-size':16,'font-weight':600})); le.textContent='E : épicentre';
+    // ---------- encart « coupe » (bas à gauche) : le foyer est en profondeur ----------
+    const CP=c.layer('coupe');
+    c.el(CP,'rect',{x:70,y:388,width:250,height:88,rx:8,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    const ct=halo(c.el(CP,'text',{x:84,y:406,fill:c.col.muted,'font-size':16}),c.col.bg); ct.textContent='coupe (schéma)';
+    const ce=halo(c.el(CP,'text',{x:306,y:406,fill:c.col.ink,'font-size':16,'text-anchor':'end'}),c.col.bg); ce.textContent='épicentre E';
+    c.el(CP,'line',{x1:84,y1:428,x2:310,y2:428,stroke:c.col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(CP,'line',{x1:100,y1:430,x2:146,y2:472,stroke:c.col.c1,'stroke-width':3.5,'stroke-dasharray':'0.1 8','stroke-linecap':'round'});
+    c.el(CP,'circle',{cx:130,cy:428,r:5.5,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    c.el(CP,'line',{x1:130,y1:434,x2:130,y2:448,stroke:c.col.acc,'stroke-width':2.5,'stroke-dasharray':'4 4'});
+    this.flash2=c.el(CP,'circle',{cx:130,cy:458,r:6,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+    c.el(CP,'path',{d:star(130,458,8,3.5),fill:c.col.acc});
+    const cf=c.el(CP,'text',{x:144,y:463,'font-size':16});
+    const cf1=c.el(cf,'tspan',{fill:c.col.acc,'font-weight':700}); cf1.textContent='foyer';
+    const cf2=c.el(cf,'tspan',{fill:c.col.muted,dx:6}); cf2.textContent='en profondeur';
+    // ---------- panneau de valeurs ----------
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:685,y:55,width:272,height:423,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const pl=c.el(P,'text',{x:705,y:92,fill:c.col.muted,'font-size':16}); pl.textContent='temps écoulé';
+    this.tBig=c.el(P,'text',{x:705,y:132,'font-size':30,'font-weight':700,fill:c.col.ink});
+    c.el(P,'line',{x1:705,y1:156,x2:937,y2:156,stroke:c.col.line,'stroke-width':1.5});
+    const vrow=(y,label,letter,color)=>{
+      const t=c.el(P,'text',{x:705,y:y,'font-size':17,fill:c.col.ink});
+      c.el(t,'tspan',{}).textContent=label;
+      c.el(t,'tspan',{dy:3,'font-size':12}).textContent=letter;
+      c.el(t,'tspan',{dy:-3}).textContent=' = ';
+      return c.el(t,'tspan',{fill:color,'font-weight':700});
+    };
+    const vP=vrow(188,'v','P',c.col.c1); vP.textContent='6\u00A0km/s';
+    const vS=vrow(216,'v','S',c.col.c2); vS.textContent='3\u00A0km/s';
+    this.rPv=vrow(244,'r','P',c.col.c1);
+    this.rSv=vrow(272,'r','S',c.col.c2);
+    c.el(P,'line',{x1:705,y1:294,x2:937,y2:294,stroke:c.col.line,'stroke-width':1.5});
+    const df=c.el(P,'text',{x:705,y:326,'font-size':18,'font-weight':700,fill:c.col.c3}); df.textContent='d = 6 × Δt (km)';
+    this.row=ST.map((st,i)=>{
+      const row=c.el(P,'text',{x:705,y:358+i*30,'font-size':16});
+      const t1=c.el(row,'tspan',{fill:c.col.muted}); t1.textContent=st.let+' : Δt '+st.dt+'\u00A0s → ';
+      const t2=c.el(row,'tspan',{fill:c.col.c3,'font-weight':700}); t2.textContent='d = '+st.d+'\u00A0km';
+      return row;
+    });
+    c.el(P,'line',{x1:705,y1:440,x2:937,y2:440,stroke:c.col.line,'stroke-width':1.5});
+    const pn=c.el(P,'text',{x:705,y:464,fill:c.col.muted,'font-size':16}); pn.textContent='P arrive toujours avant S.';
+    // ---------- curseur de temps (poignée interactive) ----------
+    this.sG=c.layer('curseur');
+    c.el(this.sG,'line',{x1:70,y1:512,x2:630,y2:512,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(this.sG,'line',{x1:70,y1:512,x2:70,y2:512,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    [70,350,630].forEach(x=>c.el(this.sG,'line',{x1:x,y1:505,x2:x,y2:519,stroke:c.col.muted,'stroke-width':2}));
+    const lt=c.el(this.sG,'text',{x:70,y:498,fill:c.col.muted,'font-size':16}); lt.textContent='temps';
+    this.sT=c.el(this.sG,'text',{x:150,y:498,'font-size':18,'font-weight':700,fill:c.col.c3,'text-anchor':'middle'});
+    const e0=c.el(this.sG,'text',{x:70,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e0.textContent='0 s';
+    const e1=c.el(this.sG,'text',{x:630,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e1.textContent='40 s';
+    this.sHandle=c.el(this.sG,'circle',{cx:70,cy:512,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.sGrip=c.el(this.sG,'circle',{cx:70,cy:512,r:22,fill:c.col.c3,'fill-opacity':0});
+    c.drag(this.sGrip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-70)/560,0,1); });
+  },
+  render(c,s,t){
+    const p=s.p, T=40*p, rP=240*p, rS=120*p, loc=s.loc, rupt=s.rupt;
+    // rupture au foyer : flash sur la carte et dans la coupe
+    const f=1-c.smooth(0.02,0.16,p);
+    c.set(this.flash,{r:(6+34*(1-f)).toFixed(1),opacity:(0.9*f).toFixed(2)});
+    c.set(this.flash2,{r:(4+13*(1-f)).toFixed(1),opacity:(0.9*f).toFixed(2)});
+    // faille en deux blocs décalés de part et d'autre du foyer (perpendiculaire à la faille)
+    const px=0.581, py=0.814, off=4*rupt, gap=12*rupt;
+    const d1x=200/244.2, d1y=-140/244.2, d2x=220/272.0, d2y=-160/272.0;
+    c.set(this.f1,{x1:(140-px*off).toFixed(1),y1:(420-py*off).toFixed(1),
+                   x2:(E.x-d1x*gap-px*off).toFixed(1),y2:(E.y-d1y*gap-py*off).toFixed(1)});
+    c.set(this.f2,{x1:(E.x+d2x*gap+px*off).toFixed(1),y1:(E.y+d2y*gap+py*off).toFixed(1),
+                   x2:(560+px*off).toFixed(1),y2:(120+py*off).toFixed(1)});
+    // fronts d'ondes : P (c1) toujours devant S (c2)
+    const oP=c.smooth(0.05,0.18,p), oS=c.smooth(0.24,0.4,p);
+    c.set(this.discP,{r:Math.max(rP,0.01),opacity:(0.08*oP).toFixed(3)});
+    c.set(this.wP,{r:Math.max(rP,0.01),opacity:oP.toFixed(2)});
+    c.set(this.discS,{r:Math.max(rS,0.01),opacity:(0.07*oS).toFixed(3)});
+    c.set(this.wS,{r:Math.max(rS,0.01),opacity:oS.toFixed(2)});
+    // stations : « bip » au passage d'un front, étiquette P/S ensuite
+    for(let i=0;i<3;i++){
+      const st=ST[i];
+      c.set(this.tagP[i],{opacity:c.smooth(st.d-5,st.d+5,rP).toFixed(2)});
+      c.set(this.tagS[i],{opacity:c.smooth(st.d-5,st.d+5,rS).toFixed(2)});
+      const dP=rP-st.d, dS=rS-st.d;
+      c.set(this.bipP[i],{r:Math.max(0,Math.min(dP,24)).toFixed(1),opacity:(dP>=0?Math.max(0,1-dP/24):0).toFixed(2)});
+      c.set(this.bipS[i],{r:Math.max(0,Math.min(dS,24)).toFixed(1),opacity:(dS>=0?Math.max(0,1-dS/24):0).toFixed(2)});
+    }
+    // cercles de localisation : visibles seulement si P et S sont arrivés à la station
+    for(let i=0;i<3;i++){
+      const o=this.locC[i], st=ST[i];
+      const vis=(T>=st.tS-1e-6)?1:0, lv=loc*vis;
+      c.set(o.e,{'stroke-dasharray':(o.len*lv).toFixed(1)+' '+o.len.toFixed(1),opacity:(lv<=0?0:0.3+0.7*lv).toFixed(2)});
+      c.set(o.lab,{opacity:lv.toFixed(2)});
+    }
+    c.set(this.eRing,{r:(11+3*Math.sin(t*4)).toFixed(1),opacity:(0.9*loc).toFixed(2)});
+    // panneau : valeurs en direct
+    this.tBig.textContent='t = '+VM.fmt(T,0)+'\u00A0s';
+    this.rPv.textContent=VM.fmt(rP,0)+'\u00A0km';
+    this.rSv.textContent=VM.fmt(rS,0)+'\u00A0km';
+    for(let i=0;i<3;i++) c.set(this.row[i],{opacity:(T>=ST[i].tS-1e-6?1:0.35).toFixed(2)});
+    // curseur
+    const hx=70+p*560;
+    c.set(this.sFill,{x2:hx.toFixed(1)});
+    c.set(this.sHandle,{cx:hx.toFixed(1)});
+    c.set(this.sGrip,{cx:hx.toFixed(1)});
+    this.sT.textContent='t = '+VM.fmt(T,0)+'\u00A0s';
+    c.set(this.sT,{x:c.clamp(hx,150,550).toFixed(1)});
+    c.set(this.sG,{opacity:(0.55+0.45*s.handles).toFixed(2)});
+    this.sGrip.style.pointerEvents=s.handles>0.5?'auto':'none';
+  },
+});
+</script></body></html>

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Triangle rasterization</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Triangle rasterization (Level 4).
+   A 32x20 pixel grid; a triangle ABC is rasterized by testing each pixel centre P
+   with the three 2D edge functions  E_AB(P) = (B-A) x (P-A)  (2D cross product).
+   P is inside iff all three edge values have the same sign (>= 0 after winding
+   normalisation), i.e. iff P lies in the intersection of the three inner half-planes.
+   Scanning is row-major over the pixel centres, restricted to the triangle's
+   bounding box; inside pixels are filled violet. Edge values are displayed in
+   cell² units (cross product divided by CELL²). Last step: drag A, B or C. */
+const GX=40, GY=100, COLS=32, ROWS=20, CELL=18, N=COLS*ROWS, CU=CELL*CELL;
+const CENT=[];
+for(let k=0;k<N;k++) CENT.push({x:GX+((k%COLS)+.5)*CELL, y:GY+(((k/COLS)|0)+.5)*CELL});
+const P0={A:{x:150,y:200},B:{x:480,y:160},C:{x:340,y:410}};
+let pts=JSON.parse(JSON.stringify(P0));
+const PX=700, PW=250;
+let E={};
+
+VM.run({
+  title:'Triangle rasterization', level:'Level 4', hint:'✋ drag A, B or C',
+  formula:`<span style="color:var(--c1)">E<sub>AB</sub>(P)</span><span class="eq">=</span>(B−A)×(P−A)<span class="eq" style="margin-left:26px">inside ⇔</span><span style="color:var(--c1)">E<sub>AB</sub></span><span class="eq">,</span><span style="color:var(--c2)">E<sub>BC</sub></span><span class="eq">,</span><span style="color:var(--c3)">E<sub>CA</sub></span><span class="eq">≥ 0</span>`,
+  base:{grid:0,tri:0,e1:0,e2:0,e3:0,progress:0,bbox:0,panel:0,formula:0,handles:0},
+  steps:[
+    {caption:'A triangle over a pixel grid.',       state:{grid:1,tri:1}},
+    {caption:'Edge AB keeps one half-plane.',       state:{e1:1}, tween:1400},
+    {caption:'Edge BC adds a second one.',          state:{e2:1}, tween:1400},
+    {caption:'The intersection is the triangle.',   state:{e3:1,formula:1}, tween:1800},
+    {caption:'Test each pixel centre, row by row.', state:{progress:.42,panel:1}, tween:4200, dur:6400},
+    {caption:'Fill where all three tests pass.',    state:{progress:1}, tween:2000, dur:4600},
+    {caption:'Only the bounding box is tested.',    state:{bbox:1}},
+    {caption:'Drag the vertices.',                  state:{handles:1}, hold:true},
+  ],
+  reset(){ pts=JSON.parse(JSON.stringify(P0)); },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lbg=layer('bg'), Ltint=layer('tint'), Lcell=layer('cells'), Ltri=layer('tri'),
+          Lbox=layer('box'), Lscan=layer('scan'), Lv=layer('verts'), Lpn=layer('panel');
+    E.clip=el(Lbg,'clipPath',{id:'gclip'});
+    el(E.clip,'rect',{x:GX,y:GY,width:COLS*CELL,height:ROWS*CELL});
+    E.gridBg=el(Lbg,'rect',{x:GX,y:GY,width:COLS*CELL,height:ROWS*CELL,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.glabel=el(Lbg,'text',{x:GX,y:GY+ROWS*CELL+28,fill:col.muted,'font-size':15});
+    E.glabel.textContent=COLS+' × '+ROWS+' pixel grid';
+    const tg=el(Ltint,'g',{'clip-path':'url(#gclip)'});
+    E.tint=[0,1,2].map(()=>el(tg,'polygon',{stroke:'none'}));
+    E.cells=[];
+    for(let k=0;k<N;k++){
+      const i=k%COLS, j=(k/COLS)|0;
+      E.cells.push(el(Lcell,'rect',{x:GX+i*CELL+.5,y:GY+j*CELL+.5,width:CELL-1,height:CELL-1,rx:2,
+        fill:'none',stroke:col.line,'stroke-opacity':.4,'stroke-width':1}));
+    }
+    E.triFill=el(Ltri,'polygon',{fill:col.acc,stroke:'none'});
+    E.outline=[0,1,2].map(()=>el(Ltri,'line',{stroke:col.c4,'stroke-width':1.5,fill:'none'}));
+    E.edge=[0,1,2].map(k=>el(Ltri,'line',{stroke:[col.c1,col.c2,col.c3][k],'stroke-width':3.5,'stroke-linecap':'round',fill:'none'}));
+    E.elab=[0,1,2].map(k=>{const t=el(Ltri,'text',{fill:[col.c1,col.c2,col.c3][k],'font-size':16,'font-weight':600,'text-anchor':'middle'});
+      t.textContent='E_'+'AB,BC,CA'.split(',')[k]; return t;});
+    E.box=el(Lbox,'rect',{fill:'none',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'7 6'});
+    E.cur=el(Lscan,'rect',{width:18,height:18,rx:3,fill:col.c4,stroke:col.ink,'stroke-width':2});
+    E.sign=[0,1,2].map(k=>el(Lscan,'text',{fill:[col.c1,col.c2,col.c3][k],'font-size':15,'font-weight':700,'text-anchor':'middle'}));
+    E.V={};
+    ['A','B','C'].forEach(n=>{
+      const g=el(Lv,'g'), cc={A:col.c1,B:col.c2,C:col.c3}[n];
+      const halo=el(g,'circle',{r:15,fill:cc,'fill-opacity':0});
+      const dot=el(g,'circle',{r:5.5,fill:cc,stroke:col.bg,'stroke-width':1.5});
+      const lab=el(g,'text',{fill:col.ink,'font-size':19,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'});
+      lab.textContent=n;
+      E.V[n]={g,halo,dot,lab};
+      c.drag(halo,p=>{ pts[n]={x:c.clamp(p.x,GX+8,GX+COLS*CELL-8), y:c.clamp(p.y,GY+8,GY+ROWS*CELL-8)}; });
+    });
+    // right panel: current pixel, edge values at P (cell units), counters
+    const pg=E.pg=el(Lpn,'g');
+    const h1=el(pg,'text',{x:PX,y:112,fill:col.muted,'font-size':15}); h1.textContent='current pixel';
+    E.pT=el(pg,'text',{x:PX,y:140,fill:col.ink,'font-size':16,'class':'mono'});
+    el(pg,'line',{x1:PX,y1:158,x2:PX+PW,y2:158,stroke:col.line,'stroke-width':1});
+    const hE=el(pg,'text',{x:PX,y:186,fill:col.muted,'font-size':15}); hE.textContent='edge values at P (cell²)';
+    E.ev=[0,1,2].map(k=>{
+      const y=214+k*28, cc=[col.c1,col.c2,col.c3][k];
+      const lb=el(pg,'text',{x:PX,y:y,fill:cc,'font-size':16,'font-weight':600});
+      lb.textContent='E_'+'AB,BC,CA'.split(',')[k];
+      return el(pg,'text',{x:PX+82,y:y,fill:cc,'font-size':16,'class':'mono'});
+    });
+    el(pg,'line',{x1:PX,y1:300,x2:PX+PW,y2:300,stroke:col.line,'stroke-width':1});
+    const h2=el(pg,'text',{x:PX,y:326,fill:col.muted,'font-size':15}); h2.textContent='counters';
+    const lt=el(pg,'text',{x:PX,y:354,fill:col.muted,'font-size':15}); lt.textContent='tested';
+    E.ntest=el(pg,'text',{x:PX+76,y:354,fill:col.ink,'font-size':15,'class':'mono'});
+    el(pg,'rect',{x:PX,y:362,width:PW,height:10,rx:5,fill:col.panel,stroke:col.line,'stroke-width':1});
+    E.barT=el(pg,'rect',{x:PX,y:362,width:0,height:10,rx:5,fill:col.c4});
+    const lf=el(pg,'text',{x:PX,y:400,fill:col.muted,'font-size':15}); lf.textContent='filled';
+    E.nfill=el(pg,'text',{x:PX+76,y:400,fill:col.acc,'font-size':15,'class':'mono'});
+    el(pg,'rect',{x:PX,y:408,width:PW,height:10,rx:5,fill:col.panel,stroke:col.line,'stroke-width':1});
+    E.barF=el(pg,'rect',{x:PX,y:408,width:0,height:10,rx:5,fill:col.acc});
+    E.bboxT=el(pg,'text',{x:PX,y:452,fill:col.muted,'font-size':15,'class':'mono'});
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    const A=pts.A, B=pts.B, C=pts.C;
+    set(E.gridBg,{opacity:s.grid});
+    set(E.glabel,{opacity:s.grid});
+    // 2D edge functions (cross product); winding normalised so "inside" is >= 0
+    const cr=(P,Q,X)=>(Q.x-P.x)*(X.y-P.y)-(Q.y-P.y)*(X.x-P.x);
+    const o=cr(A,B,C), flip=o<0?-1:1, ok=Math.abs(o)>1e-9;
+    const eF=[X=>flip*cr(A,B,X), X=>flip*cr(B,C,X), X=>flip*cr(C,A,X)];
+    const inside=X=>ok && eF[0](X)>=0 && eF[1](X)>=0 && eF[2](X)>=0;
+    // edges: half-plane tint (clipped to the grid), coloured edge, label, outline
+    const edg=[{P:A,Q:B,R:C,k:0,col:col.c1,st:s.e1},{P:B,Q:C,R:A,k:1,col:col.c2,st:s.e2},{P:C,Q:A,R:B,k:2,col:col.c3,st:s.e3}];
+    edg.forEach(e=>{
+      const k=e.k, dx=e.Q.x-e.P.x, dy=e.Q.y-e.P.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l;
+      let nx=-uy, ny=ux; const mx=(e.P.x+e.Q.x)/2, my=(e.P.y+e.Q.y)/2;
+      if(nx*(e.R.x-mx)+ny*(e.R.y-my)<0){ nx=-nx; ny=-ny; }
+      const L=1600;
+      set(E.tint[k],{points:[[e.P.x+ux*L,e.P.y+uy*L],[e.Q.x-ux*L,e.Q.y-uy*L],
+          [e.Q.x-ux*L+nx*L,e.Q.y-uy*L+ny*L],[e.P.x+ux*L+nx*L,e.P.y+uy*L+ny*L]]
+          .map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' '),
+        fill:e.col,'fill-opacity':(0.13*e.st).toFixed(3)});
+      c.line(E.edge[k],e.P,e.Q); set(E.edge[k],{opacity:e.st});
+      set(E.elab[k],{x:mx-nx*26, y:my-ny*26+5, opacity:e.st});
+      c.line(E.outline[k],e.P,e.Q);
+      set(E.outline[k],{pathLength:100,'stroke-dasharray':100,'stroke-dashoffset':(100*(1-s.tri)).toFixed(2)});
+    });
+    set(E.triFill,{points:A.x+','+A.y+' '+B.x+','+B.y+' '+C.x+','+C.y,'fill-opacity':(.15*s.e3).toFixed(3)});
+    // bounding box in pixel indices
+    const i0=clamp(Math.floor((Math.min(A.x,B.x,C.x)-GX)/CELL),0,COLS-1),
+          i1=clamp(Math.floor((Math.max(A.x,B.x,C.x)-GX)/CELL),0,COLS-1),
+          j0=clamp(Math.floor((Math.min(A.y,B.y,C.y)-GY)/CELL),0,ROWS-1),
+          j1=clamp(Math.floor((Math.max(A.y,B.y,C.y)-GY)/CELL),0,ROWS-1);
+    set(E.box,{x:GX+i0*CELL, y:GY+j0*CELL, width:(i1-i0+1)*CELL, height:(j1-j0+1)*CELL, opacity:s.bbox});
+    // row-major scan over pixel centres, driven by progress (0..1 = fraction tested)
+    const ctr={x:(A.x+B.x+C.x)/3, y:(A.y+B.y+C.y)/3};
+    const kMax=clamp(Math.floor(s.progress*N),0,N);
+    let curK=kMax<N?kMax:N-1;
+    if(s.progress>=1){ let bd=1e18;
+      for(let k=0;k<N;k++){ const p=CENT[k], d=(p.x-ctr.x)*(p.x-ctr.x)+(p.y-ctr.y)*(p.y-ctr.y); if(d<bd){ bd=d; curK=k; } }
+    }
+    let tested=0, filled=0;
+    const cellOff={fill:'none','fill-opacity':0,stroke:col.line,'stroke-opacity':(0.4*s.grid).toFixed(3)};
+    for(let k=0;k<N;k++){
+      const i=k%COLS, j=(k/COLS)|0;
+      const tst=k<kMax && (s.bbox<=0 || (i>=i0&&i<=i1&&j>=j0&&j<=j1));
+      if(tst){ tested++;
+        if(inside(CENT[k])){ filled++; set(E.cells[k],{fill:col.acc,'fill-opacity':.9,stroke:col.acc}); }
+        else set(E.cells[k],cellOff);
+      } else set(E.cells[k],cellOff);
+    }
+    // cursor + per-edge signs on the pixel currently being tested
+    const showScan=s.panel>0 && s.progress>0.001;
+    const cp=CENT[curK], evR=[flip*cr(A,B,cp)/CU, flip*cr(B,C,cp)/CU, flip*cr(C,A,cp)/CU];
+    const curIn=ok && evR[0]>=0 && evR[1]>=0 && evR[2]>=0;
+    set(E.cur,{x:cp.x-9, y:cp.y-9, opacity:showScan?1:0,
+      fill:curIn?col.acc:col.c4, 'fill-opacity':showScan?(curIn?.4:.12).toFixed(2):0});
+    E.sign.forEach((tx,k)=>{ set(tx,{x:cp.x+(k-1)*14, y:cp.y-14, opacity:showScan?1:0});
+      tx.textContent=evR[k]>=0?'+':'−'; });
+    // right panel
+    set(E.pg,{opacity:s.panel, transform:'translate('+((1-s.panel)*30).toFixed(1)+',0)'});
+    E.pT.textContent='P = ('+(curK%COLS)+', '+((curK/COLS)|0)+')';
+    const fmt=v=>{ let q=v.toFixed(1).replace('-','−'); if(q.endsWith('.0')) q=q.slice(0,-2); return q; };
+    E.ev.forEach((tx,k)=>{ tx.textContent=fmt(evR[k]); });
+    E.ntest.textContent=tested+' / '+N;
+    E.nfill.textContent=filled;
+    set(E.barT,{width:(clamp(tested/N,0,1)*PW).toFixed(1)});
+    set(E.barF,{width:(clamp(filled/N,0,1)*PW).toFixed(1)});
+    E.bboxT.textContent='bbox '+(i1-i0+1)+' × '+(j1-j0+1)+' cells';
+    set(E.bboxT,{opacity:s.bbox});
+    // vertices (draggable on the last step)
+    ['A','B','C'].forEach(n=>{
+      const P=pts[n], o=E.V[n];
+      set(o.halo,{cx:P.x, cy:P.y, 'fill-opacity':(s.handles*(.16+.08*Math.sin(t*3))).toFixed(3)});
+      set(o.dot,{cx:P.x, cy:P.y});
+      let dx=P.x-ctr.x, dy=P.y-ctr.y; const l=Math.hypot(dx,dy)||1;
+      set(o.lab,{x:P.x+dx/l*24, y:P.y+dy/l*24});
+      o.g.setAttribute('opacity',s.tri);
+      o.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+  }
+});
+</script>
+</body>
+</html>

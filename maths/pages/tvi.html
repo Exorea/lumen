@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Théorème des valeurs intermédiaires</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* TVI (Tle spé) — f continue sur [a ; b] avec f(a) < k < f(b), droite y = k.
+   Ici f(x) = 0,3x³ − x + 1 sur [−2 ; 2] : f(−2) = 0,6 < k < 1,4 = f(2).
+   Le tracé de a vers b coupe forcément y = k (solutions c par dichotomie).
+   Contre-exemple : fonction discontinue à saut en 0 (0,2x+0,5 puis 0,2x+1,5)
+   qui satisfait f(a) < k < f(b) sans jamais atteindre k.
+   Dernière étape : on déplace y = k, les c se mettent à jour en direct. */
+const O={x:330,y:379}, U=130;                 // origine et unité du repère (px)
+const PLOT={x0:40,y0:60,x1:640,y1:500};       // zone de tracé
+const a=-2, b=2;
+const X=v=>O.x+U*v, Y=v=>O.y-U*v;
+const f=x=>0.3*x*x*x-x+1;
+const gl=x=>0.2*x+0.5, gr=x=>0.2*x+1.5;       // branches discontinues (saut en 0)
+const fr=v=>(v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
+let E={};
+
+function curvePathF(p){ // courbe de f tracée de a vers a+(b−a)*p
+  let d=''; const N=160, xe=a+(b-a)*Math.max(0,Math.min(1,p));
+  for(let i=0;i<=N;i++){ const x=a+(b-a)*i/N; if(x>xe+1e-9) break;
+    d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(f(x)).toFixed(1); }
+  return d;
+}
+const pathG=(()=>{ // fonction discontinue : deux branches, saut en 0
+  let d=''; const N=120;
+  for(let i=0;i<N;i++){ const x=a+(0-a)*i/N; d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(gl(x)).toFixed(1); }
+  d+='M'+X(0).toFixed(1)+' '+Y(gr(0)).toFixed(1);
+  for(let i=0;i<=N;i++){ const x=(b)*i/N; d+='L'+X(x).toFixed(1)+' '+Y(gr(x)).toFixed(1); }
+  return d; })();
+function solve(k){ // toutes les solutions de f(x)=k sur [a ; b], par dichotomie
+  const out=[], N=800;
+  let px=a, py=f(a)-k;
+  for(let i=1;i<=N;i++){
+    const x=a+(b-a)*i/N, y=f(x)-k;
+    if(py===0) out.push(px);
+    if(py*y<0){ let lo=px, hi=x, flo=py;
+      for(let j=0;j<50;j++){ const m=(lo+hi)/2, fm=f(m)-k;
+        if(flo*fm<=0) hi=m; else { lo=m; flo=fm; } }
+      out.push((lo+hi)/2);
+    }
+    px=x; py=y;
+  }
+  if(py===0) out.push(b);
+  return out.filter((v,i)=>out.every((w,j)=>j>=i||Math.abs(w-v)>1e-7));
+}
+
+VM.run({
+  title:'Théorème des valeurs intermédiaires', level:'Tle spé', hint:'✋ glisse la droite y = k',
+  formula:`<span style="color:var(--c1)">f(a) &lt; k &lt; f(b)</span><span class="eq">⟹</span><span style="color:var(--acc)">∃c ∈ [a;b],</span><span style="color:var(--c1)">f(c)=k</span><span class="eq">→</span><span id="cval" class="mono" style="color:var(--good)">c = …</span>`,
+  base:{axes:0,grad:0,ends:0,kline:0,k:.65,curve:0,cross:0,disc:0,panel:0,formula:0,handles:0},
+  steps:[
+    {caption:'Repère, bornes a et b.',            state:{axes:1,grad:1,ends:1}, dur:4200},
+    {caption:'Une droite horizontale y = k.',     state:{kline:1,k:1,panel:1}, tween:1800, dur:4400},
+    {caption:'Tracé de f, de a vers b.',          state:{curve:1}, tween:3400, dur:6000},
+    {caption:'Elle coupe y = k en c.',            state:{cross:1}, dur:4600},
+    {caption:'Sans continuité, le saut évite k.', state:{cross:0,disc:1}, tween:1800, dur:5600},
+    {caption:'f continue ⟹ ∃c, f(c) = k.',        state:{disc:0,cross:1,formula:1}, tween:1800, dur:5600},
+    {caption:'Glisse la droite y = k.',           state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const clip=el(c.svg,'clipPath',{id:'plotclip'});
+    el(clip,'rect',{x:PLOT.x0,y:PLOT.y0,width:PLOT.x1-PLOT.x0,height:PLOT.y1-PLOT.y0});
+    // --- grille et axes ---
+    const Lg=layer('grid'), La=layer('axes');
+    E.grid=[];
+    [-2,-1,1,2].forEach(k=>E.grid.push(el(Lg,'line',{class:'nss',x1:X(k),y1:PLOT.y0,x2:X(k),y2:PLOT.y1,stroke:col.line,'stroke-width':1})));
+    [1,2].forEach(k=>E.grid.push(el(Lg,'line',{class:'nss',x1:PLOT.x0,y1:Y(k),x2:PLOT.x1,y2:Y(k),stroke:col.line,'stroke-width':1})));
+    E.axX=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.axY=el(La,'line',{class:'nss',stroke:col.ink,'stroke-width':2.5,'stroke-linecap':'round'});
+    E.arrX=el(La,'polygon',{fill:col.ink}); E.arrY=el(La,'polygon',{fill:col.ink});
+    E.ticks=[]; E.tkLbl=[];
+    [-2,-1,1,2].forEach(k=>{ const x=X(k);
+      E.ticks.push(el(La,'line',{class:'nss',x1:x,y1:O.y-6,x2:x,y2:O.y+6,stroke:col.muted,'stroke-width':1.6})); });
+    [-1,1].forEach(k=>{ const t=el(La,'text',{x:X(k),y:O.y+22,'text-anchor':'middle','font-size':12.5,fill:col.muted}); t.textContent=k; E.tkLbl.push(t); });
+    [1,2].forEach(k=>{ const y=Y(k);
+      E.ticks.push(el(La,'line',{class:'nss',x1:O.x-6,y1:y,x2:O.x+6,y2:y,stroke:col.muted,'stroke-width':1.6}));
+      const t=el(La,'text',{x:O.x-10,y:y+4.5,'text-anchor':'end','font-size':12.5,fill:col.muted}); t.textContent=k; E.tkLbl.push(t); });
+    const o=el(La,'text',{x:O.x-10,y:O.y+22,'text-anchor':'end','font-size':13,fill:col.muted}); o.textContent='O'; E.tkLbl.push(o);
+    const lx=el(La,'text',{x:PLOT.x1+12,y:O.y+6,'font-size':16,fill:col.muted,'font-style':'italic'}); lx.textContent='x'; E.tkLbl.push(lx);
+    const ly=el(La,'text',{x:O.x+10,y:PLOT.y0-8,'font-size':16,fill:col.muted,'font-style':'italic'}); ly.textContent='y'; E.tkLbl.push(ly);
+    // --- courbes ---
+    const Lc=el(layer('curves'),'g',{'clip-path':'url(#plotclip)'});
+    E.curveF=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    E.curveG=el(Lc,'path',{class:'nss',fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    const Ll=layer('labels');
+    E.curveLbl=el(Ll,'text',{x:56,y:88,'font-size':19,'font-weight':600,fill:col.c1,opacity:0});
+    E.curveLbl.textContent='f(x) = 0,3x³ − x + 1';
+    E.discLbl=el(Ll,'text',{x:56,y:118,'font-size':17,'font-style':'italic',fill:col.acc,opacity:0});
+    E.discLbl.textContent='fonction discontinue : saut en 0';
+    // --- extrémités A, B et intervalle [a ; b] ---
+    const Le=layer('ends');
+    E.int=el(Le,'line',{class:'nss',stroke:col.c4,'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    E.lblA=el(Le,'text',{x:X(a),y:O.y+24,'text-anchor':'middle','font-size':16,'font-style':'italic',fill:col.c4,opacity:0}); E.lblA.textContent='a';
+    E.lblB=el(Le,'text',{x:X(b),y:O.y+24,'text-anchor':'middle','font-size':16,'font-style':'italic',fill:col.c4,opacity:0}); E.lblB.textContent='b';
+    const mkPt=n=>{ const g=el(Le,'g',{opacity:0});
+      const dot=el(g,'circle',{r:6.5,fill:col.c4,'pointer-events':'none'});
+      const t=el(g,'text',{fill:col.c4,'font-size':22,'font-weight':700,'text-anchor':'middle','pointer-events':'none'});
+      t.textContent=n; return {g,dot,t}; };
+    E.A=mkPt('A'); E.B=mkPt('B');
+    // --- saut (contre-exemple) ---
+    const Lj=layer('jump');
+    E.jOpen=el(Lj,'circle',{r:6,fill:col.bg,stroke:col.c1,'stroke-width':3,opacity:0});
+    E.jClosed=el(Lj,'circle',{r:6,fill:col.c1,opacity:0});
+    // --- droite y = k (déplaçable) ---
+    const Lk=layer('kline');
+    E.kLine=el(Lk,'line',{class:'nss',stroke:col.acc,'stroke-width':3,'stroke-dasharray':'12 8','stroke-linecap':'round',opacity:0});
+    E.kGrab=el(Lk,'line',{stroke:col.acc,'stroke-opacity':0,'stroke-width':30,'pointer-events':'stroke',opacity:0});
+    E.kTick=el(Lk,'line',{class:'nss',stroke:col.acc,'stroke-width':2.5,opacity:0});
+    E.kTickLbl=el(Lk,'text',{fill:col.acc,'font-size':16,'font-weight':700,'font-style':'italic','text-anchor':'end',opacity:0}); E.kTickLbl.textContent='k';
+    E.kTxt=el(Lk,'text',{fill:col.acc,'font-size':18,'font-weight':700,'font-style':'italic','text-anchor':'end',opacity:0}); E.kTxt.textContent='y = k';
+    E.kDot=el(Lk,'circle',{r:6.5,fill:col.acc,'pointer-events':'none',opacity:0});
+    E.kHalo=el(Lk,'circle',{r:17,fill:col.acc,'fill-opacity':0});
+    const onK=p=>{ c.state.k=c.clamp((O.y-p.y)/U, f(a)+.04, f(b)-.04); };
+    c.drag(E.kHalo,onK,()=>{ c.stop('k'); });
+    c.drag(E.kGrab,onK,()=>{ c.stop('k'); });
+    // --- solutions c (pool de 4) ---
+    const Ls=layer('sol');
+    E.cSol=[0,1,2,3].map(()=>{ const g=el(Ls,'g',{opacity:0});
+      const dash=el(g,'line',{class:'nss',stroke:col.good,'stroke-width':2,'stroke-dasharray':'5 5'});
+      const dot=el(g,'circle',{r:7,fill:col.good,'pointer-events':'none'});
+      const t=el(g,'text',{fill:col.good,'font-size':19,'font-weight':700,'font-style':'italic','pointer-events':'none'});
+      t.textContent='c'; return {g,dash,dot,t}; });
+    // --- panneau de valeurs ---
+    const Lb=layer('panel');
+    E.panelG=el(Lb,'g',{opacity:0});
+    el(E.panelG,'rect',{x:680,y:92,width:280,height:300,rx:16,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const ti=el(E.panelG,'text',{x:820,y:126,'text-anchor':'middle','font-size':15,fill:col.muted}); ti.textContent='Valeurs en direct';
+    const mkRow=(y,label,cc,fs)=>{ const l=el(E.panelG,'text',{x:704,y:y,'font-size':21,'font-weight':700,fill:col[cc]}); l.textContent=label;
+      return el(E.panelG,'text',{x:936,y:y,'text-anchor':'end','font-size':fs||19,class:'mono',fill:col[cc]}); };
+    E.vA=mkRow(162,'a','c4'); E.vB=mkRow(204,'b','c4');
+    E.vFa=mkRow(246,'f(a)','c1'); E.vFb=mkRow(288,'f(b)','c1');
+    E.vK=mkRow(330,'k','acc'); E.vC=mkRow(372,'c','good',16);
+    [183,225,267,309,351].forEach(y=>el(E.panelG,'line',{x1:704,y1:y,x2:936,y2:y,stroke:col.line,'stroke-width':1}));
+    E.cval=document.getElementById('cval');
+  },
+  render(c,s,t){
+    const {set,line,clamp,lerp}=c;
+    const kS=clamp(s.k,f(a)+.02,f(b)-.02);
+    const yk=Y(clamp(s.k,-1,4.2));
+    const fa=lerp(f(a),gl(a),s.disc), fb=lerp(f(b),gr(b),s.disc);
+    // repère
+    line(E.axX,{x:PLOT.x0,y:O.y},{x:PLOT.x1,y:O.y}); set(E.axX,{opacity:s.axes});
+    line(E.axY,{x:O.x,y:PLOT.y1},{x:O.x,y:PLOT.y0}); set(E.axY,{opacity:s.axes});
+    set(E.arrX,{points:`${PLOT.x1-11},${O.y-5} ${PLOT.x1+9},${O.y} ${PLOT.x1-11},${O.y+5}`,opacity:s.axes});
+    set(E.arrY,{points:`${O.x-5},${PLOT.y0+11} ${O.x},${PLOT.y0-9} ${O.x+5},${PLOT.y0+11}`,opacity:s.axes});
+    E.grid.forEach(g=>set(g,{opacity:.22*s.grad}));
+    E.ticks.forEach(tk=>set(tk,{opacity:s.grad}));
+    E.tkLbl.forEach(tt=>set(tt,{opacity:s.grad}));
+    // courbes
+    const cop=Math.min(1,s.curve*1.15);
+    set(E.curveF,{d:curvePathF(s.curve),opacity:(1-s.disc)*cop});
+    set(E.curveG,{d:pathG,opacity:s.disc*cop});
+    set(E.curveLbl,{opacity:s.curve*(1-s.disc)});
+    set(E.discLbl,{opacity:s.disc*cop});
+    // extrémités et intervalle
+    line(E.int,{x:X(a),y:O.y},{x:X(b),y:O.y}); set(E.int,{opacity:.85*s.ends});
+    set(E.lblA,{opacity:s.ends}); set(E.lblB,{opacity:s.ends});
+    const A={x:X(a),y:Y(fa)}, B={x:X(b),y:Y(fb)};
+    set(E.A.g,{opacity:s.ends}); set(E.A.dot,{cx:A.x,cy:A.y}); set(E.A.t,{x:A.x,y:A.y-15});
+    set(E.B.g,{opacity:s.ends}); set(E.B.dot,{cx:B.x,cy:B.y}); set(E.B.t,{x:B.x,y:B.y-15});
+    // saut
+    set(E.jOpen,{cx:X(0),cy:Y(lerp(f(0),gl(0),s.disc)),opacity:s.disc});
+    set(E.jClosed,{cx:X(0),cy:Y(lerp(f(0),gr(0),s.disc)),opacity:s.disc});
+    // droite y = k
+    line(E.kLine,{x:PLOT.x0,y:yk},{x:PLOT.x1,y:yk}); set(E.kLine,{opacity:s.kline});
+    line(E.kGrab,{x:PLOT.x0,y:yk},{x:PLOT.x1,y:yk}); set(E.kGrab,{opacity:s.kline});
+    line(E.kTick,{x:O.x-7,y:yk},{x:O.x+7,y:yk}); set(E.kTick,{opacity:s.kline});
+    set(E.kTickLbl,{x:O.x-11,y:yk+5,opacity:s.kline});
+    set(E.kTxt,{x:PLOT.x1-10,y:yk-10,opacity:s.kline});
+    set(E.kDot,{cx:600,cy:yk,opacity:s.kline});
+    set(E.kHalo,{cx:600,cy:yk,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+    E.kHalo.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.kGrab.style.pointerEvents=s.handles>.5?'stroke':'none';
+    // solutions c (dichotomie)
+    const sols=solve(kS);
+    const cOp=s.cross*(1-s.disc);
+    E.cSol.forEach((sol,i)=>{ const on=i<sols.length, op=on?cOp:0;
+      if(on){ const px=X(sols[i]);
+        line(sol.dash,{x:px,y:O.y},{x:px,y:yk});
+        set(sol.dot,{cx:px,cy:yk}); set(sol.t,{x:px+10,y:O.y-8}); }
+      set(sol.g,{opacity:op}); });
+    // panneau et formule : valeurs en direct
+    set(E.panelG,{opacity:s.panel,transform:`translate(${(1-s.panel)*30},0)`});
+    E.vA.textContent=fr(a); E.vB.textContent=fr(b);
+    E.vFa.textContent=fr(fa); E.vFb.textContent=fr(fb);
+    E.vK.textContent=fr(kS);
+    const list=sols.map(fr).join(' ; ');
+    E.vC.textContent=(cOp>.5&&sols.length)?list:'—';
+    if(E.cval) E.cval.textContent=sols.length?('c ≈ '+sols.map(fr).join(' ; ')):'c = —';
+  }
+});
+</script>
+</body>
+</html>

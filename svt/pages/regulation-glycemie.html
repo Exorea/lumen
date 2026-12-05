@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · La régulation de la glycémie</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Paramètre maître p (0→1) : t = 6·p heures. Glycémie en g/L, courbe linéaire par morceaux.
+   1 g/L = 5,55 mmol/L. Au-dessus de la consigne (1,0 g/L) : surtout insuline (stockage) ;
+   en dessous : surtout glucagon (libération). Les deux hormones sont toujours présentes. */
+VM.run({
+  title:'La régulation de la glycémie', level:'Tle spé',
+  base:{p:1/6, curve:0, formula:0, handles:0},
+  hint:'✋ glisse le point le long de la courbe',
+  formula:'<span>Glycémie maintenue proche de 1 g/L.</span>',
+  steps:[
+    {caption:'Le repas fait monter la glycémie.', state:{p:1/6, curve:1}, dur:4200},
+    {caption:'Le pancréas sécrète l’insuline.', state:{p:0.25}, dur:4400},
+    {caption:'Le glucose est stocké.', state:{p:1/3}, dur:4200},
+    {caption:'Retour à la consigne : 1 g/L.', state:{p:0.5, formula:1}, tween:2000, dur:4800},
+    {caption:'À jeun, le glucagon agit.', state:{p:0.75}, tween:2200, dur:4600},
+    {caption:'La glycémie remonte.', state:{p:11/12}, tween:1600, dur:4200},
+    {caption:'À toi de jouer.', state:{p:5/12, handles:1}, tween:2500, hold:true},
+  ],
+  setup(c){
+    // ---------- géométrie du graphe ----------
+    const GL=60, GR=620, GT=100, GB=440, TMAX=6;                 // temps x 60–620 (0–6 h), glycémie y 100–440 (0,5–1,6 g/L)
+    const tx=h=>GL+h/TMAX*(GR-GL);
+    const gy=g=>GB-(g-0.5)/(1.6-0.5)*(GB-GT);
+    const PTS=[[0,1.0],[1,1.5],[3,1.0],[5,0.7],[6,1.0]];           // courbe linéaire par morceaux (h, g/L)
+    const gly=h=>{ let i=0; while(i<PTS.length-2 && h>PTS[i+1][0]) i++;
+      const a=PTS[i], b=PTS[i+1]; return a[1]+(b[1]-a[1])*(h-a[0])/(b[0]-a[0]); };
+    this.PTS=PTS; this.tx=tx; this.gy=gy; this.gly=gly;
+
+    // ---------- graphe ----------
+    const G=c.layer('graph');
+    const ax={stroke:c.col.line,'stroke-width':2.5};
+    c.el(G,'line',{...ax,x1:GL,y1:90,x2:GL,y2:GB});
+    c.el(G,'line',{...ax,x1:GL-6,y1:GB,x2:GR+8,y2:GB});
+    c.el(G,'text',{x:GL,y:78,fill:c.col.muted,'font-size':16}).textContent='glycémie (g/L)';
+    for(let h=0;h<=6;h++) c.el(G,'text',{x:tx(h),y:428,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent=h+' h';
+    [[0.5,'0,5'],[1.0,'1,0'],[1.5,'1,5']].forEach(v=>{
+      c.el(G,'text',{x:GL-10,y:gy(v[0])+6,fill:c.col.ink,'font-size':17,'text-anchor':'end'}).textContent=v[1]; });
+    // consigne 1,0 g/L en pointillés jaunes
+    c.el(G,'line',{x1:GL,y1:gy(1),x2:GR,y2:gy(1),stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'8 8'});
+    c.el(G,'text',{x:GL+8,y:gy(1)+26,fill:c.col.c3,'font-size':16}).textContent='consigne : 1,0 g/L';
+    // courbe : tracé gris complet + tracé orange progressif
+    const d='M'+PTS.map(p=>tx(p[0])+' '+gy(p[1])).join('L');
+    c.el(G,'path',{d,fill:'none',stroke:c.col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    this.curve=c.el(G,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.len=this.curve.getTotalLength();
+    this.cum=[0];
+    for(let i=1;i<PTS.length;i++)
+      this.cum.push(this.cum[i-1]+c.dist({x:tx(PTS[i-1][0]),y:gy(PTS[i-1][1])},{x:tx(PTS[i][0]),y:gy(PTS[i][1])}));
+    this.dot=c.el(G,'circle',{r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    // poignée : on glisse le point horizontalement, t reste borné à 0–6 h
+    c.drag(this.dot,p=>{ const h=c.clamp((p.x-GL)/(GR-GL)*TMAX,0,TMAX); c.stop('p'); c.state.p=h/TMAX; });
+
+    // ---------- pancréas, foie et hormones (y 450–500) ----------
+    const O=c.layer('organs');
+    c.el(O,'path',{d:'M100 475 C100 458 130 452 180 452 C230 452 260 458 260 475 C260 492 230 498 180 498 C130 498 100 492 100 475 Z',
+      fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    c.el(O,'text',{x:180,y:481,fill:c.col.ink,'font-size':17,'text-anchor':'middle'}).textContent='pancréas';
+    c.el(O,'path',{d:'M380 476 C380 456 415 450 460 450 C505 450 540 456 540 476 C540 494 505 500 460 500 C415 500 380 494 380 476 Z',
+      fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    c.el(O,'text',{x:460,y:482,fill:c.col.ink,'font-size':17,'text-anchor':'middle'}).textContent='foie';
+    this.aIns=c.arrow(O,c.col.c2,5); this.aGlu=c.arrow(O,c.col.acc,5);
+    (this.lIns=c.el(O,'text',{x:320,y:458,fill:c.col.c2,'font-size':16,'text-anchor':'middle','font-weight':600})).textContent='insuline';
+    (this.lGlu=c.el(O,'text',{x:320,y:502,fill:c.col.acc,'font-size':16,'text-anchor':'middle','font-weight':600})).textContent='glucagon';
+
+    // ---------- panneau de lecture (x 680–960) ----------
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    const lab=(y,s)=>c.el(PA,'text',{x:700,y,fill:c.col.muted,'font-size':16}).textContent=s;
+    lab(95,'Temps écoulé');
+    (this.vT=c.el(PA,'text',{x:700,y:126,fill:c.col.ink,'font-size':24,'font-weight':700})).textContent='';
+    lab(172,'Glycémie');
+    (this.vG=c.el(PA,'text',{x:700,y:206,fill:c.col.c1,'font-size':28,'font-weight':700})).textContent='';
+    (this.vM=c.el(PA,'text',{x:700,y:238,fill:c.col.c1,'font-size':19})).textContent='';
+    lab(284,'Hormone sécrétée');
+    (this.vH=c.el(PA,'text',{x:700,y:314,fill:c.col.ink,'font-size':20,'font-weight':600})).textContent='';
+    lab(362,'Action sur le foie');
+    (this.vA=c.el(PA,'text',{x:700,y:392,fill:c.col.ink,'font-size':18})).textContent='';
+    c.el(PA,'text',{x:700,y:458,fill:c.col.muted,'font-size':16}).textContent='consigne : 1,0 g/L';
+    c.el(PA,'text',{x:700,y:480,fill:c.col.muted,'font-size':16}).textContent='≈ 5,6 mmol/L';
+  },
+  render(c,s,t){
+    const T=6*s.p, g=this.gly(T), d=g-1;
+    // tracé progressif de la courbe jusqu'au point courant
+    let i=0; while(i<this.PTS.length-2 && T>this.PTS[i+1][0]) i++;
+    const a=this.PTS[i], b=this.PTS[i+1];
+    const fr=c.clamp((T-a[0])/(b[0]-a[0]),0,1);
+    const L=this.cum[i]+fr*(this.cum[i+1]-this.cum[i]);
+    c.set(this.curve,{'stroke-dasharray':L+' '+this.len,opacity:s.curve});
+    c.set(this.dot,{cx:this.tx(T),cy:this.gy(g),opacity:s.curve});
+    this.dot.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // les deux hormones sont toujours présentes ; l'écart à la consigne dose leur poids
+    const oI=.25+.75*c.clamp(d/.3,0,1), oG=.25+.75*c.clamp(-d/.3,0,1);
+    this.aIns.set({x:266,y:468},{x:374,y:468},oI);
+    this.aGlu.set({x:266,y:484},{x:374,y:484},oG);
+    c.set(this.lIns,{opacity:oI}); c.set(this.lGlu,{opacity:oG});
+    // panneau : valeurs en direct (1 g/L = 5,55 mmol/L)
+    this.vT.textContent='t = '+VM.fmt(T,1)+' h';
+    this.vG.textContent=VM.fmt(g,2)+' g/L';
+    this.vM.textContent='≈ '+VM.fmt(g*5.55+1e-9,1)+' mmol/L';
+    let h,act,hc;
+    if(d>0.02){ h='surtout insuline'; act='stockage du glucose'; hc=c.col.c2; }
+    else if(d<-0.02){ h='surtout glucagon'; act='libération de glucose'; hc=c.col.acc; }
+    else { h='insuline ≈ glucagon'; act='glycémie stable'; hc=c.col.ink; }
+    this.vH.textContent=h; c.set(this.vH,{fill:hc});
+    this.vA.textContent=act;
+  },
+});
+</script></body></html>

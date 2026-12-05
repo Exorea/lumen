@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · PBR: roughness and metalness</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 8" data-level-fr="Niveau 8">
+<article class="deep">
+
+<h1 lang="en">PBR: physically based rendering</h1>
+<h1 lang="fr">PBR : le rendu physiquement réaliste</h1>
+<p class="lede" lang="en">How two physical parameters — roughness and metalness — turn a plain sphere into believable metal, plastic or glass.</p>
+<p class="lede" lang="fr">Comment deux paramètres physiques — rugosité et caractère métallique — transforment une sphère ordinaire en métal, plastique ou verre crédibles.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Light reaching your eye after touching a surface has bounced once off it. PBR (physically based rendering) computes that bounce from physics: it pictures the surface as a crowd of <b>microfacets</b> — tiny flat mirrors whose normals <code>m</code> scatter around the average normal <span class="c4">n</span>. Two parameters drive the model: <b>roughness</b>, the spread of those mirrors (α = roughness²), and <b>metalness</b>, which says whether the surface conducts like a metal.</p>
+<p>Why it matters: the parameters are physical, so one material looks right under any lighting — sun, lamp or night — and real materials can be measured and reused. Films and games use this model today; the animation's spheres are shaded with exactly the equations below.</p>
+<p>At each point, light from the direction <span class="c3">l</span> towards the eye <span class="c4">v</span> splits in two: a <b>diffuse</b> part scattered inside the material (the Lambert term), and a <b>specular</b> part reflected by the microfacets — the Cook–Torrance product of the distribution <span class="c2">D</span>, the Fresnel term <span class="acc">F</span> and the geometry <span class="good">G</span>:</p>
+</div>
+<div lang="fr">
+<p>La lumière qui atteint votre œil s’est réfléchie une fois sur une surface. Le PBR (rendu physiquement réaliste) calcule ce rebond à partir de la physique : la surface y est une foule de <b>microfacettes</b>, de petits miroirs plans de normales <code>m</code> écartées de la normale moyenne <span class="c4">n</span>. Deux paramètres pilotent le modèle : la <b>rugosité</b> (roughness), l’écart de ces miroirs (α = rugosité²), et le <b>caractère métallique</b> (metalness) : la surface conduit-elle comme un métal ?</p>
+<p>L’intérêt : des paramètres physiques, donc un même matériau correct sous tout éclairage, mesurable et réutilisable. Les sphères de l’animation utilisent exactement les équations ci-dessous.</p>
+<p>En chaque point, la lumière venant de <span class="c3">l</span> vers l’œil <span class="c4">v</span> se partage en deux : une partie <b>diffuse</b> (réfléchie à l’intérieur du matériau, terme de Lambert) et une partie <b>spéculaire</b> réfléchie par les microfacettes — le produit de Cook–Torrance <span class="c2">D</span>·<span class="acc">F</span>·<span class="good">G</span> :</p>
+</div>
+<div class="formula">
+<span style="font-style:italic">f</span> = k<sub>d</sub> · <span class="frac"><span><span class="c1">albedo</span></span><span>π</span></span> · (<span class="c4">n</span>·<span class="c3">l</span>) + <span class="frac"><span><span class="c2">D</span>·<span class="acc">F</span>·<span class="good">G</span></span><span>4(<span class="c4">n</span>·<span class="c3">l</span>)(<span class="c4">n</span>·<span class="c3">v</span>)</span></span> · (<span class="c4">n</span>·<span class="c3">l</span>)<br>
+<span style="font-size:.68em">k<sub>d</sub> = (1 − metalness)(1 − <span class="acc">F</span>) · α = roughness² · <span class="acc">F₀</span> = 0.04 <span lang="en">(non-metal)</span><span lang="fr">(non-métal)</span> <span lang="en">or</span><span lang="fr">ou</span> <span class="c1">albedo</span> <span lang="en">(metal)</span><span lang="fr">(métal)</span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="microfacets and half-vector; highlight size vs roughness">
+  <defs>
+    <marker id="ah4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7cc4ff"/></marker>
+    <marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd166"/></marker>
+    <marker id="ahv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e8ecf6"/></marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9b8cff"/></marker>
+  </defs>
+  <!-- left panel: microfacet diagram -->
+  <line x1="318" y1="28" x2="318" y2="242" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="36" y1="200" x2="292" y2="200" stroke="#8a95b3" stroke-width="3" stroke-linecap="round"/>
+  <g stroke="#8a95b3" stroke-width="2.5" stroke-linecap="round">
+    <line x1="83.3" y1="197.5" x2="106.7" y2="202.5"/>
+    <line x1="108.2" y1="201.7" x2="131.8" y2="198.3"/>
+    <line x1="168.7" y1="195.9" x2="191.3" y2="204.1"/>
+    <line x1="193.4" y1="203.1" x2="216.6" y2="196.9"/>
+    <line x1="218.1" y1="198.7" x2="241.9" y2="201.3"/>
+  </g>
+  <line x1="134.5" y1="195.9" x2="165.5" y2="204.1" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="90" y1="96" x2="150" y2="200" stroke="#ffd166" stroke-width="2" stroke-dasharray="5 5" opacity=".55"/>
+  <line x1="150" y1="200" x2="110" y2="130.7" stroke="#ffd166" stroke-width="4" stroke-linecap="round" marker-end="url(#ah3)"/>
+  <line x1="150" y1="200" x2="219.3" y2="160" stroke="#e8ecf6" stroke-width="4" stroke-linecap="round" marker-end="url(#ahv)"/>
+  <line x1="150" y1="200" x2="150" y2="124" stroke="#7cc4ff" stroke-width="4" stroke-linecap="round" marker-end="url(#ah4)"/>
+  <line x1="150" y1="200" x2="172.8" y2="115" stroke="#9b8cff" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round" marker-end="url(#aha)"/>
+  <text x="158" y="132" font-size="19" font-weight="700" font-style="italic" fill="#7cc4ff">n</text>
+  <text x="98" y="124" font-size="19" font-weight="700" font-style="italic" fill="#ffd166">l</text>
+  <text x="226" y="162" font-size="19" font-weight="700" font-style="italic" fill="#e8ecf6">v</text>
+  <text x="180" y="112" font-size="19" font-weight="700" font-style="italic" fill="#9b8cff">h</text>
+  <text lang="en" x="36" y="226" font-size="12.5" fill="#8a95b3">average surface (normal n)</text>
+  <text lang="fr" x="36" y="226" font-size="12.5" fill="#8a95b3">surface moyenne (normale n)</text>
+  <text lang="en" x="36" y="246" font-size="12.5" fill="#8a95b3">tilted microfacets; the teal one has m = h</text>
+  <text lang="fr" x="36" y="246" font-size="12.5" fill="#8a95b3">microfacettes inclinées ; la turquoise a m = h</text>
+  <!-- right panel: three spheres, growing highlight -->
+  <text lang="en" x="469" y="52" font-size="13" fill="#8a95b3" text-anchor="middle">one light, three roughnesses</text>
+  <text lang="fr" x="469" y="52" font-size="13" fill="#8a95b3" text-anchor="middle">une même lumière, trois rugosités</text>
+  <g>
+    <circle cx="380" cy="140" r="36" fill="#182036" stroke="#3a4566" stroke-width="1.5"/>
+    <circle cx="367" cy="127" r="8" fill="#ffd166" opacity=".28"/>
+    <circle cx="367" cy="127" r="3.5" fill="#fff8e0" opacity=".95"/>
+    <circle cx="469" cy="140" r="36" fill="#182036" stroke="#3a4566" stroke-width="1.5"/>
+    <circle cx="456" cy="127" r="17" fill="#ffd166" opacity=".28"/>
+    <circle cx="456" cy="127" r="9" fill="#fff8e0" opacity=".95"/>
+    <circle cx="558" cy="140" r="36" fill="#182036" stroke="#3a4566" stroke-width="1.5"/>
+    <circle cx="545" cy="127" r="28" fill="#ffd166" opacity=".28"/>
+    <circle cx="545" cy="127" r="15" fill="#fff8e0" opacity=".95"/>
+  </g>
+  <text lang="en" x="380" y="194" font-size="14" text-anchor="middle">roughness</text><text lang="fr" x="380" y="194" font-size="14" text-anchor="middle">rugosité</text>
+  <text lang="en" x="469" y="194" font-size="14" text-anchor="middle">roughness</text><text lang="fr" x="469" y="194" font-size="14" text-anchor="middle">rugosité</text>
+  <text lang="en" x="558" y="194" font-size="14" text-anchor="middle">roughness</text><text lang="fr" x="558" y="194" font-size="14" text-anchor="middle">rugosité</text>
+  <text lang="en" x="380" y="212" font-size="14" font-weight="700" text-anchor="middle">0.1</text><text lang="fr" x="380" y="212" font-size="14" font-weight="700" text-anchor="middle">0,1</text>
+  <text lang="en" x="469" y="212" font-size="14" font-weight="700" text-anchor="middle">0.5</text><text lang="fr" x="469" y="212" font-size="14" font-weight="700" text-anchor="middle">0,5</text>
+  <text lang="en" x="558" y="212" font-size="14" font-weight="700" text-anchor="middle">0.9</text><text lang="fr" x="558" y="212" font-size="14" font-weight="700" text-anchor="middle">0,9</text>
+  <text x="380" y="232" font-size="12" fill="#8a95b3" text-anchor="middle">D ≈ 3183</text>
+  <text lang="en" x="469" y="232" font-size="12" fill="#8a95b3" text-anchor="middle">D ≈ 5.1</text><text lang="fr" x="469" y="232" font-size="12" fill="#8a95b3" text-anchor="middle">D ≈ 5,1</text>
+  <text lang="en" x="558" y="232" font-size="12" fill="#8a95b3" text-anchor="middle">D ≈ 0.49</text><text lang="fr" x="558" y="232" font-size="12" fill="#8a95b3" text-anchor="middle">D ≈ 0,49</text>
+</svg>
+<figcaption lang="en">Left: the surface as a crowd of microfacets, tiny mirrors whose normals m scatter around n; only the facet with m = h reflects l towards the eye v. Right: the same lamp on spheres of roughness 0.1, 0.5, 0.9 — the highlight widens while peak D collapses from 3183 to 0.49.</figcaption>
+<figcaption lang="fr">Gauche : la surface, foule de microfacettes de normales m écartées de n ; seule celle où m = h renvoie l vers v. Droite : même lampe sur des sphères de rugosité 0,1 à 0,9 — le reflet s’élargit, le pic D s’effondre de 3183 à 0,49.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Build the <b>half-vector</b> h = norm(l + v): the direction halfway between light and eye. A microfacet sends light from l to v only when its normal m equals h.</li>
+<li><b>D</b> (GGX) counts the microfacets pointing along h: D = α²/(π((n·h)²(α²−1)+1)²). Small α: huge D at n·h = 1, near zero elsewhere — a sharp highlight; large α: low, broad — a soft sheen.</li>
+<li><b>F</b> (Schlick) is the fraction of light one facet reflects: F = F₀ + (1−F₀)(1−v·h)⁵. Non-metals: F₀ = 0.04 (4% head-on); metals: F₀ = albedo, which tints the reflection. As v·h → 0 (grazing), F → 1: edges turn mirror-like.</li>
+<li><b>G</b> (Smith) removes the rays blocked by neighbouring facets (shadowing and masking): G = G₁(n·l)·G₁(n·v), with G₁(x) = x/(x(1−k)+k) and k = (roughness+1)²/8. Rougher surfaces lose more light here.</li>
+<li>Add the two terms: diffuse = k<sub>d</sub>·albedo/π·(n·l)·I and specular = D·F·G/(4(n·l)(n·v))·(n·l)·I, with k<sub>d</sub> = (1−metalness)(1−F) so the surface never reflects more energy than it receives.</li>
+</ol>
+<p><b>Worked example.</b> At the brightest point of the sphere, n = h. With eye v = (0, 0, 1) and light l = (0, 0.6, 0.8), h = norm(l + v) = (0, 0.316, 0.949), so n·l = n·v = v·h = 0.949. Roughness 0.1: α = 0.01, D ≈ 3183, k ≈ 0.151, G ≈ 0.984, F ≈ 0.04 (since (1−0.949)⁵ ≈ 3.6×10⁻⁷); with I = 3 the specular term D·F·G·I/(4×0.949) ≈ 99 — the pixel saturates to white: a mirror-like dot. Roughness 0.9: α = 0.81, D ≈ 0.485, G ≈ 0.953, specular ≈ 0.015, while the diffuse 0.96×0.949×3/π ≈ 0.87 dominates — a faint sheen on an orange surface.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On construit le <b>demi-vecteur</b> h = norm(l + v), à mi-chemin entre lumière et œil : une microfacette renvoie l vers v seulement si sa normale m vaut h.</li>
+<li><b>D</b> (GGX) compte les microfacettes pointées vers h : D = α²/(π((n·h)²(α²−1)+1)²). α petit : D énorme en n·h = 1, presque nul ailleurs — reflet net ; α grand : D faible et large — voile doux.</li>
+<li><b>F</b> (Schlick) est la fraction réfléchie par une facette : F = F₀ + (1−F₀)(1−v·h)⁵. Non-métaux : F₀ = 0,04 ; métaux : F₀ = albédo, qui colore le reflet. En vue rasante (v·h → 0), F → 1 : les bords deviennent miroirs.</li>
+<li><b>G</b> (Smith) retire les rayons bloqués par les facettes voisines : G = G₁(n·l)·G₁(n·v), avec G₁(x) = x/(x(1−k)+k) et k = (rugosité+1)²/8. Plus c’est rugueux, plus on perd de lumière ici.</li>
+<li>On ajoute les deux termes : diffus = k<sub>d</sub>·albédo/π·(n·l)·I et spéculaire = D·F·G/(4(n·l)(n·v))·(n·l)·I, avec k<sub>d</sub> = (1−métal)(1−F) : la surface ne réfléchit jamais plus d’énergie qu’elle n’en reçoit.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Au point le plus brillant, n = h. Avec v = (0 ; 0 ; 1) et l = (0 ; 0,6 ; 0,8), h = norm(l + v) = (0 ; 0,316 ; 0,949) : n·l = n·v = v·h = 0,949. Rugosité 0,1 : α = 0,01, D ≈ 3183, k ≈ 0,151, G ≈ 0,984, F ≈ 0,04 ; avec I = 3, le spéculaire D·F·G·I/(4×0,949) ≈ 99 — le pixel sature en blanc. Rugosité 0,9 : α = 0,81, D ≈ 0,485, G ≈ 0,953, spéculaire ≈ 0,015, et le diffus 0,96×0,949×3/π ≈ 0,87 domine — un léger voile orange.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Roughness 0 is a perfect mirror — and a division by zero.</b> α = 0 makes D infinite, so engines clamp roughness to a minimum (the animation stays ≥ 0.1): a perfect mirror is a limit, not a value.</p>
+<p class="note pitfall"><b>Metalness is really 0 or 1.</b> Only true metals have F₀ = albedo; the grid's 0.5 row just shows the blend. Rust on metal is a thin dielectric layer on top, not metalness = 0.5.</p>
+<p class="note pitfall"><b>4% is an average.</b> F₀ = 0.04 fits glass and many plastics, but water ≈ 0.02, diamond ≈ 0.17 — hence the measured F₀ tables used in production.</p>
+<p class="note good"><b>Energy conservation is built in.</b> k<sub>d</sub> = (1−metalness)(1−F) shrinks the diffuse as the specular grows, and π and 4(n·l)(n·v) normalize the rest: a PBR material never reflects more light than it receives.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Rugosité 0 : miroir parfait — et division par zéro.</b> α = 0 rend D infini : les moteurs bornent la rugosité (l’animation ne descend pas sous 0,1) ; le miroir parfait est une limite, pas une valeur.</p>
+<p class="note pitfall"><b>Le caractère métallique vaut vraiment 0 ou 1.</b> Seuls les vrais métaux ont F₀ = albédo ; la ligne 0,5 de la grille montre le mélange. La rouille est une fine couche diélectrique sur le métal, pas métal = 0,5.</p>
+<p class="note pitfall"><b>4 % est une moyenne.</b> F₀ = 0,04 convient au verre et aux plastiques ; l’eau vaut ≈ 0,02, le diamant ≈ 0,17 — d’où les tables de F₀ mesurées.</p>
+<p class="note good"><b>La conservation de l’énergie est intégrée.</b> k<sub>d</sub> = (1−métal)(1−F) réduit le diffus quand le spéculaire grandit : un matériau PBR ne réfléchit jamais plus de lumière qu’il n’en reçoit.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>The microfacet idea dates to Torrance and Sparrow (1967); today's model was published by Cook and Torrance in 1982. The GGX distribution came from Trowbridge and Reitz (1975) and reached rendering through Walter et al. (2007); Schlick's Fresnel formula is from 1994. Disney's "principled" PBR (Burley, 2012) put artistic controls on this physics, game engines made roughness/metalness standard in the 2010s, and real materials are now measured in labs (MERL database, 2003) and reused.</p>
+</div>
+<div lang="fr">
+<p>L’idée des microfacettes remonte à Torrance et Sparrow (1967) ; le modèle actuel a été publié par Cook et Torrance en 1982. La distribution GGX vient de Trowbridge et Reitz (1975), puis Walter et al. (2007) ; la formule de Schlick date de 1994. Le PBR « principled » de Disney (Burley, 2012) a posé des réglages artistiques sur cette physique ; les moteurs de jeu en ont fait le standard dans les années 2010 (matériaux mesurés, base MERL, 2003).</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="lambert.html"><span lang="en">Lambert's cosine law</span><span lang="fr">Loi du cosinus de Lambert</span></a></li>
+  <li><a href="phong.html"><span lang="en">Phong reflection model</span><span lang="fr">Modèle de réflexion de Phong</span></a></li>
+  <li><a href="shading-models.html"><span lang="en">Flat, Gouraud and Phong shading</span><span lang="fr">Ombrage plat, de Gouraud et de Phong</span></a></li>
+  <li><a href="reflection-refraction.html"><span lang="en">Reflection and refraction</span><span lang="fr">Réflexion et réfraction</span></a></li>
+  <li><a href="path-tracing.html"><span lang="en">Path tracing</span><span lang="fr">Traçage de chemins</span></a></li>
+  <li><a href="../../maths/pages/produit-scalaire.html"><span lang="en">Dot product (maths)</span><span lang="fr">Produit scalaire (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/pbr.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

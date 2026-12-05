@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Z-buffer (depth buffer)</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Z-buffer (depth buffer) — Level 4.
+   Two triangles overlap on a 24x16 pixel screen. Each triangle is a plane in 3D, so its
+   fragment depth z is affine in screen coordinates (u,v) — exactly true for the
+   post-projection z that a GPU stores in the depth buffer. Convention (stated once, in the
+   formula line): the camera looks down -z, so smaller z = nearer. Buffers: colour buffer
+   (left, x 40-480) + depth buffer (right, x 520-960), both 24x16, initially empty grids;
+   clear sets colour = background and depth = +infinity (black; near = light grey, far =
+   dark). Rasterization scans pixels row-major (progress p1 then p2 = fraction of pixels
+   processed) and for each fragment:  if z < z_buf[x,y]  ->  write colour[x,y] and
+   z_buf[x,y], else keep the old pixel. The triangles interpenetrate, so painter's
+   algorithm (fixed draw order) is wrong at the crossing while the z-buffer is right
+   everywhere. Last step: drag the slider to tilt triangle 2's depth plane — both buffers
+   recompute live. */
+const COLS=24, ROWS=16, N=COLS*ROWS;
+const LX=40, RX=520, BY=44, BW=440, BH=376, CW=BW/COLS, CH=BH/ROWS;
+const RED='#ff7070';
+const T1={col:'c1',v:[{u:2,v:2,z:.30},{u:22,v:3,z:.85},{u:12,v:14,z:.25}]};
+const T2={col:'c2',v:[{u:3,v:13,z:.80},{u:21,v:12,z:.30},{u:13,v:2,z:.55}]};
+const S=(u,v)=>({x:LX+u*CW, y:BY+v*CH});                 // (u,v) in cell units -> left-buffer SVG
+function planeOf(T,tilt){                                  // z = a + b*u + c*v through the 3 vertices
+  const A=T.v[0],B=T.v[1],C=T.v[2];
+  const d1x=B.u-A.u, d1y=B.v-A.v, d2x=C.u-A.u, d2y=C.v-A.v;
+  const dz1=B.z-A.z, dz2=C.z-A.z;
+  const det=(d1x*d2y-d1y*d2x)||1e-9;
+  let b=(dz1*d2y-d1y*dz2)/det, g=(d1x*dz2-dz1*d2x)/det, a=A.z-b*A.u-g*A.v;
+  if(tilt){ b+=(0.22/12)*tilt; a-=0.22*tilt; }             // tilt: rotate tri 2's depth plane around u=12
+  return {a:a,b:b,c:g,f:(u,v)=>a+b*u+g*v};
+}
+const P1=planeOf(T1,0);
+function insideFn(T){                                      // half-plane test, winding normalised
+  const A=T.v[0],B=T.v[1],C=T.v[2];
+  const cr=(P,Q,u,v)=>(Q.u-P.u)*(v-P.v)-(Q.v-P.v)*(u-P.u);
+  const o=cr(A,B,C.u,C.v), f=Math.abs(o)<1e-9?1:(o<0?-1:1);
+  return (u,v)=>f*cr(A,B,u,v)>=0 && f*cr(B,C,u,v)>=0 && f*cr(C,A,u,v)>=0;
+}
+const IN1=insideFn(T1), IN2=insideFn(T2);
+let E={};
+
+VM.run({
+  title:'Z-buffer (depth buffer)', level:'Level 4', hint:'✋ drag the tilt slider',
+  formula:`<span class="mono" style="font-size:.6em;color:var(--muted)">if</span>
+<span style="color:var(--c3);font-style:italic">z</span><span class="eq">&lt;</span><span style="color:var(--c4);font-style:italic">z<sub>buf</sub></span><span class="mono" style="font-size:.6em;color:var(--muted)">[x,y]</span>
+<span class="mono" style="font-size:.6em;color:var(--muted)">then</span><span style="color:var(--c1)">colour</span><span class="mono" style="font-size:.6em;color:var(--muted)">[x,y]=c</span><span class="eq">,</span><span style="color:var(--c4);font-style:italic">z<sub>buf</sub></span><span class="mono" style="font-size:.6em;color:var(--muted)">[x,y]=</span><span style="color:var(--c3);font-style:italic">z</span>
+<span class="mono" style="font-size:.6em;color:var(--muted)">else keep</span>
+<span class="mono" style="font-size:.55em;color:var(--muted);margin-left:20px">smaller z = nearer (camera looks down −z) · now z=<span id="zv" style="color:var(--c3)">–</span> vs z<sub>buf</sub>=<span id="zb" style="color:var(--c4)">–</span> → <span id="zr">–</span></span>`,
+  base:{scene:0, depth:0, clear:0, readout:0, p1:0, p2:0, cross:0, painter:0, formula:0, handles:0, tilt:0},
+  steps:[
+    {caption:'Two triangles overlap on screen.',   state:{scene:1}},
+    {caption:'Every fragment carries its depth.',   state:{depth:1, formula:1}, tween:1600},
+    {caption:'Clear both buffers to ∞.',            state:{clear:1, readout:1}, tween:1800, dur:5200},
+    {caption:'Scan triangle 1, write each fragment.', state:{p1:1}, tween:6800, dur:8400},
+    {caption:'Scan triangle 2, test each pixel.',   state:{p2:1}, tween:6800, dur:8400},
+    {caption:'The crossing line appears.',          state:{cross:1}, dur:5200},
+    {caption:"Painter's fixed order fails here.",   state:{painter:1}, dur:5600},
+    {caption:'Drag the slider to tilt it.',         state:{painter:0, handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    // ---- pixel buffers: colour (left), depth (right); empty grids until cleared ----
+    const Lc=layer('cellsL'); E.gA=el(Lc,'g'); E.gB=el(Lc,'g',{opacity:0});
+    const Lr=layer('cellsR');
+    E.cA=[]; E.cB=[]; E.cR=[];
+    for(let k=0;k<N;k++){
+      const i=k%COLS, j=(k/COLS)|0, x=i*CW, y=j*CH;
+      E.cA.push(el(E.gA,'rect',{x:LX+x+0.8,y:BY+y+0.8,width:CW-1.6,height:CH-1.6,rx:2,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
+      E.cB.push(el(E.gB,'rect',{x:LX+x+0.8,y:BY+y+0.8,width:CW-1.6,height:CH-1.6,rx:2,fill:col.bg,stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
+      E.cR.push(el(Lr,'rect',{x:RX+x+0.8,y:BY+y+0.8,width:CW-1.6,height:CH-1.6,rx:2,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
+    }
+    // ---- buffer chrome: frames + titles + status labels ----
+    const Lfr=layer('frames');
+    E.frG=el(Lfr,'g',{opacity:0});
+    el(E.frG,'rect',{x:LX,y:BY,width:BW,height:BH,rx:4,fill:'none',stroke:col.line,'stroke-width':1.5});
+    el(E.frG,'rect',{x:RX,y:BY,width:BW,height:BH,rx:4,fill:'none',stroke:col.line,'stroke-width':1.5});
+    const t1=el(E.frG,'text',{x:LX,y:32,fill:col.ink,'font-size':17,'font-weight':600}); t1.textContent='colour buffer — the screen';
+    const t2=el(E.frG,'text',{x:RX,y:32,fill:col.ink,'font-size':17,'font-weight':600}); t2.textContent='depth buffer z[x, y]';
+    E.modeLab=el(E.frG,'text',{x:LX,y:441,fill:col.good,'font-size':16,'font-weight':600,opacity:0});
+    const lg=el(E.frG,'text',{x:RX,y:441,fill:col.muted,'font-size':15}); lg.textContent='light = near · dark = far · black = ∞';
+    // ---- triangles on the screen ----
+    const Ltr=layer('tris');
+    E.poly=[]; E.dots=[]; E.vlab=[];
+    [T1,T2].forEach((T,ti)=>{
+      const cr=col[T.col];
+      E.poly.push(el(Ltr,'polygon',{fill:cr,'fill-opacity':.08,stroke:cr,'stroke-width':2.5,'stroke-linejoin':'round',opacity:0}));
+      E.dots.push([]); E.vlab.push([]);
+      T.v.forEach(()=>{
+        E.dots[ti].push(el(Ltr,'circle',{r:4.5,fill:cr,opacity:0}));
+        E.vlab[ti].push(el(Ltr,'text',{fill:cr,'font-size':15,'font-weight':600,'text-anchor':'middle',opacity:0}));
+      });
+    });
+    E.pEll=el(Ltr,'ellipse',{fill:'none',stroke:RED,'stroke-width':2,'stroke-dasharray':'6 5',opacity:0});
+    E.pLab=el(Ltr,'text',{fill:RED,'font-size':16,'font-weight':700,'text-anchor':'middle',opacity:0});
+    E.pLab.textContent="painter's wrong here";
+    // ---- crossing line z1 = z2 ----
+    const Lcr=layer('cross');
+    E.crossLn=el(Lcr,'line',{stroke:col.c3,'stroke-width':2.5,'stroke-dasharray':'7 5','stroke-linecap':'round',opacity:0});
+    E.crossLb=el(Lcr,'text',{fill:col.c3,'font-size':16,'font-weight':700,opacity:0}); E.crossLb.textContent='z₁ = z₂';
+    // ---- current-fragment cursors (both buffers) ----
+    const Lsc=layer('scan');
+    E.curL=el(Lsc,'rect',{width:CW-1,height:CH-1,rx:3,fill:col.acc,'fill-opacity':.18,stroke:col.acc,'stroke-width':2,opacity:0});
+    E.curR=el(Lsc,'rect',{width:CW-1,height:CH-1,rx:3,fill:'none',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'4 3',opacity:0});
+    // ---- bottom-left panel: depth-test readout + scan bar ----
+    const Lpn=layer('panel');
+    E.rg=el(Lpn,'g',{opacity:0});
+    el(E.rg,'rect',{x:40,y:452,width:600,height:80,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.rT1=el(E.rg,'text',{x:56,y:481,fill:col.ink,'font-size':16});
+    E.rT2=el(E.rg,'text',{x:56,y:509,fill:col.good,'font-size':17,'font-weight':700});
+    E.rLab=el(E.rg,'text',{x:436,y:474,fill:col.muted,'font-size':15}); E.rLab.textContent='scan';
+    el(E.rg,'rect',{x:436,y:482,width:188,height:9,rx:4.5,fill:col.bg,stroke:col.line,'stroke-width':1});
+    E.rBar=el(E.rg,'rect',{x:436,y:482,width:0,height:9,rx:4.5,fill:col.acc});
+    E.rCnt=el(E.rg,'text',{x:436,y:509,fill:col.muted,'font-size':15,'class':'mono'});
+    // ---- bottom-right: tilt slider ----
+    E.sg=el(Lpn,'g',{opacity:0});
+    const sg=el(E.sg,'text',{x:690,y:474,fill:col.ink,'font-size':16,'font-weight':600}); sg.textContent='tilt triangle 2';
+    E.tiltVal=el(E.sg,'text',{x:950,y:474,fill:col.c2,'font-size':16,'text-anchor':'end','class':'mono'});
+    el(E.sg,'rect',{x:690,y:486,width:260,height:8,rx:4,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    el(E.sg,'line',{x1:820,y1:481,x2:820,y2:499,stroke:col.muted,'stroke-width':1.5});
+    const Lhd=layer('handles');
+    E.halo=el(Lhd,'circle',{r:17,fill:col.c2,'fill-opacity':0});
+    E.hand=el(Lhd,'circle',{r:9,fill:col.c2,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
+    c.drag(E.halo,p=>{
+      const tv=c.clamp((p.x-690)/260*2-1,-1,1);
+      c.state.tilt=Math.round(tv*50)/50;
+    },()=>{ c.stop('tilt'); });
+    E.fzv=document.getElementById('zv'); E.fzb=document.getElementById('zb'); E.fzr=document.getElementById('zr');
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    const P2=planeOf(T2,s.tilt);
+    const kMax1=clamp(Math.floor(s.p1*N),0,N), kMax2=clamp(Math.floor(s.p2*N),0,N);
+    const clearK=clamp(Math.floor(s.clear*N),0,N);
+    const active=s.p2>0?2:1;
+    // ---- rasterize both triangles into the buffers (pure function of s) ----
+    const owner=new Array(N).fill(0), ownP=new Array(N).fill(0), zb=new Array(N).fill(Infinity);
+    const wrong=new Array(N).fill(false);
+    let w1=0, w2=0, r2=0, lastF=null;
+    for(let k=0;k<N;k++){
+      const u=(k%COLS)+.5, v=((k/COLS)|0)+.5;
+      const a=IN1(u,v), b=IN2(u,v);
+      const z1=P1.f(u,v), z2=P2.f(u,v);
+      ownP[k]= b?2:(a?1:0);
+      if(a&&b&&z1<z2) wrong[k]=true;                       // painter would put tri 2 here but tri 1 is nearer
+      if(k<kMax1&&a){ owner[k]=1; zb[k]=z1; w1++; if(active===1) lastF={k:k,z:z1,prev:Infinity,ok:true}; }
+      if(k<kMax2&&b){ const pv=zb[k], ok=z2<pv;
+        if(ok){ owner[k]=2; zb[k]=z2; w2++; } else r2++;
+        if(active===2) lastF={k:k,z:z2,prev:pv,ok:ok}; }
+    }
+    // ---- paint the cells: written > cleared > empty ----
+    const upA=s.painter<0.999, upB=s.painter>0.001;
+    set(E.gA,{opacity:1-s.painter}); set(E.gB,{opacity:s.painter});
+    for(let k=0;k<N;k++){
+      if(upA){
+        const f = owner[k]===1?col.c1 : owner[k]===2?col.c2 : (k<clearK?col.bg:'none');
+        set(E.cA[k],{fill:f});
+      }
+      if(upB){
+        const f = ownP[k]===1?col.c1 : ownP[k]===2?col.c2 : col.bg;
+        set(E.cB[k],{fill:f, stroke:wrong[k]?RED:col.line,
+          'stroke-opacity':wrong[k]?s.painter:.35, 'stroke-width':wrong[k]?2:1});
+      }
+      const z=zb[k];
+      let f;
+      if(isFinite(z)){ const vv=Math.round(255*clamp(1-z,0,1)); f='rgb('+vv+','+vv+','+vv+')'; }
+      else if(k<clearK) f='#000000';                        // ∞ = black
+      else f='none';                                        // untouched
+      set(E.cR[k],{fill:f});
+    }
+    // ---- buffer chrome + triangles with their vertex depths ----
+    set(E.frG,{opacity:s.scene});
+    [T1,T2].forEach((T,ti)=>{
+      const pts=T.v.map(p=>{const q=S(p.u,p.v); return q.x.toFixed(1)+','+q.y.toFixed(1);}).join(' ');
+      set(E.poly[ti],{points:pts,opacity:s.scene});
+      const cen={u:(T.v[0].u+T.v[1].u+T.v[2].u)/3, v:(T.v[0].v+T.v[1].v+T.v[2].v)/3};
+      const pl=ti===1?P2:P1;
+      T.v.forEach((p,vi)=>{
+        const q=S(p.u,p.v);
+        set(E.dots[ti][vi],{cx:q.x,cy:q.y,opacity:s.scene});
+        const lx=S(p.u+(cen.u-p.u)*.30, p.v+(cen.v-p.v)*.30);
+        set(E.vlab[ti][vi],{x:clamp(lx.x,LX+34,LX+BW-34), y:clamp(lx.y,BY+15,BY+BH-10), opacity:s.depth});
+        E.vlab[ti][vi].textContent='z = '+pl.f(p.u,p.v).toFixed(2);
+      });
+    });
+    // ---- crossing line z1 = z2 on the screen ----
+    const den=P1.b-P2.b;
+    if(Math.abs(den)>1e-6 && s.cross>0){
+      const uAt=v=>clamp(((P2.a-P1.a)+(P2.c-P1.c)*v)/den,0.5,23.5);
+      const p0=S(uAt(1),1), p1=S(uAt(15),15);
+      c.line(E.crossLn,p0,p1); set(E.crossLn,{opacity:s.cross});
+      const mid=S((uAt(1)+uAt(15))/2,8);
+      set(E.crossLb,{x:clamp(mid.x+12,LX+40,LX+BW-40), y:clamp(mid.y-12,BY+16,BY+BH-8), opacity:s.cross});
+    } else { set(E.crossLn,{opacity:0}); set(E.crossLb,{opacity:0}); }
+    // ---- painter's-algorithm error region ----
+    if(s.painter>0.001){
+      let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,nw=0;
+      for(let k=0;k<N;k++) if(wrong[k]){
+        const q=S((k%COLS)+.5,((k/COLS)|0)+.5);
+        x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); y0=Math.min(y0,q.y); y1=Math.max(y1,q.y); nw++;
+      }
+      if(nw>0){
+        set(E.pEll,{cx:(x0+x1)/2, cy:(y0+y1)/2, rx:(x1-x0)/2+14, ry:(y1-y0)/2+12, opacity:s.painter});
+        set(E.pLab,{x:clamp((x0+x1)/2,LX+80,LX+BW-80), y:clamp(y0-12,BY+16,BY+BH-8), opacity:s.painter});
+      } else { set(E.pEll,{opacity:0}); set(E.pLab,{opacity:0}); }
+    } else { set(E.pEll,{opacity:0}); set(E.pLab,{opacity:0}); }
+    // ---- current fragment: cursors + depth-test readout ----
+    set(E.rg,{opacity:s.readout});
+    let curK=-1;
+    if(s.readout>0 && lastF){
+      curK=lastF.k;
+      const i=curK%COLS, j=(curK/COLS)|0;
+      E.rT1.textContent='triangle '+active+' · pixel ('+i+', '+j+') · z = '+lastF.z.toFixed(2);
+      const pv=isFinite(lastF.prev)?lastF.prev.toFixed(2):'∞';
+      E.rT2.textContent = lastF.ok
+        ? lastF.z.toFixed(2)+' < '+pv+'  ✓ write'
+        : lastF.z.toFixed(2)+' ≥ '+pv+'  ✗ keep';
+      set(E.rT2,{fill:lastF.ok?col.good:RED});
+      const kM=active===2?kMax2:kMax1;
+      set(E.rBar,{width:(clamp(kM/N,0,1)*188).toFixed(1)});
+      E.rCnt.textContent = active===2? ('written '+w2+' · kept '+r2) : ('written '+w1);
+      E.rLab.textContent='scan';
+    } else if(s.readout>0 && clearK>0 && kMax1===0 && kMax2===0){
+      E.rT1.textContent='clear: colour = background, z_buf = ∞';
+      E.rT2.textContent='';
+      set(E.rBar,{width:(clearK/N*188).toFixed(1)});
+      E.rCnt.textContent=clearK+' / '+N+' pixels';
+      E.rLab.textContent='clear';
+    } else {
+      E.rT1.textContent='…'; E.rT2.textContent=''; E.rCnt.textContent='';
+      set(E.rBar,{width:0}); E.rLab.textContent='scan';
+    }
+    if(curK>=0){
+      const i=curK%COLS, j=(curK/COLS)|0;
+      set(E.curL,{x:LX+i*CW+0.5, y:BY+j*CH+0.5, opacity:1});
+      set(E.curR,{x:RX+i*CW+0.5, y:BY+j*CH+0.5, opacity:1});
+    } else { set(E.curL,{opacity:0}); set(E.curR,{opacity:0}); }
+    // ---- status label: only once triangle 2 is fully rasterized ----
+    E.modeLab.textContent = s.painter>0.5
+      ? 'painter: tri 2 on top — wrong at the crossing'
+      : 'z-buffer result: correct everywhere';
+    set(E.modeLab,{fill:s.painter>0.5?RED:col.good, opacity:s.p2>=0.999?1:0});
+    // ---- tilt slider (visible on the last step only) ----
+    set(E.sg,{opacity:s.handles});
+    const hx=820+clamp(s.tilt,-1,1)*130;
+    set(E.hand,{cx:hx,cy:490,opacity:s.handles});
+    set(E.halo,{cx:hx,cy:490,'fill-opacity':(s.handles*(.15+.07*Math.sin(t*3))).toFixed(3)});
+    E.tiltVal.textContent='tilt = '+(s.tilt<0?'−':'+')+Math.abs(s.tilt).toFixed(2);
+    E.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    // ---- live values in the formula ----
+    if(E.fzv){
+      E.fzv.textContent = lastF? lastF.z.toFixed(2) : '–';
+      E.fzb.textContent = lastF? (isFinite(lastF.prev)?lastF.prev.toFixed(2):'∞') : '–';
+      E.fzr.textContent = lastF? (lastF.ok?'write':'keep') : '–';
+      E.fzr.style.color = lastF? (lastF.ok?col.good:RED) : col.muted;
+    }
+  }
+});
+</script>
+</body>
+</html>

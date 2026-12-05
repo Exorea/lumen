@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Transform order matters</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Transform order matters: M = T·R ≠ R·T.
+   Two panels, the same arrow-house at the origin O. Left: rotate R(θ) about O, then translate T.
+   Right: translate T, then rotate about O. Ghost outlines keep the start and intermediate poses.
+   Bottom strip (from the mini step): S then T vs T then S, then an angle slider (0–180°) and a
+   draggable T vector — both panels update live and Δ = distance between the two results. */
+const U = 35;                                       // px per world unit in the main panels
+const PAN = [
+  {px:40,  py:44, pw:440, ph:346, gx0:45,  gx1:475, gy0:52, gy1:382, ox:260, oy:217},
+  {px:520, py:44, pw:440, ph:346, gx0:525, gx1:955, gy0:52, gy1:382, ox:740, oy:217},
+];
+const HOUSE = [{x:-1,y:-0.8},{x:1,y:-0.8},{x:1,y:0.4},{x:0,y:1.4},{x:-1,y:0.4}]; // arrow-house, y up
+const ARR   = [{x:0,y:-0.5},{x:0,y:1.05},{x:-0.24,y:0.5},{x:0.24,y:0.5}];        // heading arrow
+const MINI = [
+  {cx:140, cy:474, gx0:65,  gx1:215, gy0:428, gy1:520, u:16},
+  {cx:360, cy:474, gx0:285, gx1:435, gy0:428, gy1:520, u:16},
+];
+const MT = {x:1.1, y:0.35};                         // mini translation, world units
+const SL = {x0:560, x1:820, y:506};                 // angle slider track (inside right box)
+const E = {P:[], mini:[]};
+
+VM.run({
+  title:'Transform order matters', level:'Level 2',
+  hint:'✋ drag the angle slider or the teal vector',
+  formula:`<span class="mono">M = <b style="color:var(--c2)">T</b><span class="eq">·</span><b style="color:var(--c1)">R</b></span>
+    <span class="eq" style="font-size:1.25em">≠</span>
+    <span class="mono"><b style="color:var(--c1)">R</b><span class="eq">·</span><b style="color:var(--c2)">T</b></span>
+    <span class="eq">— M applies</span> <b style="color:var(--c1)">R</b> <span class="eq">first (read right to left).</span>
+    <span class="eq">Δ =</span> <span id="fdist" class="mono" style="color:var(--accent)">0.00</span>`,
+  base:{intro:0, op1:0, op2:0, diff:0, mats:0, mini:0, handles:0, formula:0, angle:90, tx:3, ty:0, s:1},
+  steps:[
+    {caption:'Same house, same two operations.',   state:{intro:1}},
+    {caption:'Left rotates, right translates.',     state:{op1:1}, dur:5200},
+    {caption:'Then the second operation.',          state:{op2:1}, dur:5200},
+    {caption:'The final poses differ.',             state:{diff:1}},
+    {caption:'Matrices do not commute.',            state:{mats:1, formula:1}, dur:5200},
+    {caption:'Scale and translate disagree too.',   state:{mini:1, s:1.5}, dur:5600},
+    {caption:'Drag the angle and the vector.',      state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el, col, layer} = c;
+    const Lbg=layer('bg'), Lgh=layer('ghost'), Lobj=layer('obj'), Lvec=layer('vec'),
+          Lres=layer('res'), Lmini=layer('mini'), Lctl=layer('ctl'), Ltop=layer('top');
+    E.Lmini=Lmini; E.Lctl=Lctl;
+
+    PAN.forEach((Pn, i)=>{
+      const g={};
+      el(Lbg,'rect',{x:Pn.px, y:Pn.py, width:Pn.pw, height:Pn.ph, rx:14, fill:col.panel, stroke:col.line});
+      // grid: 430 x 330 px, one line per world unit (35 px)
+      let d='';
+      for(let x=Pn.gx0; x<=Pn.gx1; x+=U) d+=`M${x} ${Pn.gy0}V${Pn.gy1}`;
+      d+=`M${Pn.gx1} ${Pn.gy0}V${Pn.gy1}`;
+      for(let y=Pn.gy0; y<=Pn.gy1; y+=U) d+=`M${Pn.gx0} ${y}H${Pn.gx1}`;
+      d+=`M${Pn.gx0} ${Pn.gy1}H${Pn.gx1}`;
+      g.grid=el(Lbg,'path',{d, stroke:col.line, 'stroke-width':1, fill:'none', opacity:0});
+      // axes with arrowheads (+x right, +y up)
+      const ag=el(Lbg,'g',{opacity:0});
+      el(ag,'line',{x1:Pn.gx0, y1:Pn.oy, x2:Pn.gx1-9, y2:Pn.oy, stroke:col.muted, 'stroke-width':1.5});
+      el(ag,'polygon',{points:`${Pn.gx1-2},${Pn.oy} ${Pn.gx1-11},${Pn.oy-4.5} ${Pn.gx1-11},${Pn.oy+4.5}`, fill:col.muted});
+      el(ag,'line',{x1:Pn.ox, y1:Pn.gy1, x2:Pn.ox, y2:Pn.gy0+9, stroke:col.muted, 'stroke-width':1.5});
+      el(ag,'polygon',{points:`${Pn.ox},${Pn.gy0+2} ${Pn.ox-4.5},${Pn.gy0+11} ${Pn.ox+4.5},${Pn.gy0+11}`, fill:col.muted});
+      g.axes=ag;
+      // tag above the panel: "R then T" / "T then R", plus " = T·R" / " = R·T" from the matrix step
+      const tag=el(Ltop,'text',{x:Pn.ox, y:30, 'font-size':20, 'font-weight':700, 'text-anchor':'middle', opacity:0});
+      const w = i===0 ? ['R',' then ','T'] : ['T',' then ','R'];
+      const wc= i===0 ? [col.c1,col.ink,col.c2] : [col.c2,col.ink,col.c1];
+      w.forEach((wd,j)=>{ const ts=el(tag,'tspan',{fill:wc[j]}); ts.textContent=wd; });
+      const rw= i===0 ? [' = ','T','·','R'] : [' = ','R','·','T'];
+      const rc= i===0 ? [col.muted,col.c2,col.muted,col.c1] : [col.muted,col.c1,col.muted,col.c2];
+      g.resT=rw.map((wd,j)=>{ const ts=el(tag,'tspan',{fill:rc[j], opacity:0}); ts.textContent=wd; return ts; });
+      g.tag=tag;
+      // ghosts: start pose (muted dashed) and pose after the first operation (violet dashed)
+      g.g1=el(Lgh,'polygon',{fill:'none', stroke:col.muted, 'stroke-width':2, 'stroke-dasharray':'7 6', opacity:0});
+      g.g2=el(Lgh,'polygon',{fill:col.acc, 'fill-opacity':.07, stroke:col.acc, 'stroke-width':2, 'stroke-dasharray':'7 6', opacity:0});
+      // the house + its heading arrow
+      const og=el(Lobj,'g');
+      g.house=el(og,'polygon',{fill:col.c4, 'fill-opacity':.88, stroke:VM.shade(col.c4,1.35),
+        'stroke-width':2, 'stroke-linejoin':'round', opacity:0});
+      g.arr=el(og,'path',{fill:'none', stroke:col.ink, 'stroke-width':2.4, 'stroke-linecap':'round',
+        'stroke-linejoin':'round', opacity:0});
+      // rotation arc about O (c1), grows with this panel's rotation operation
+      g.arc=el(Lobj,'path',{fill:'none', stroke:col.c1, 'stroke-width':3, 'stroke-linecap':'round', opacity:0});
+      g.arcH=el(Lobj,'polygon',{fill:col.c1, opacity:0});
+      // translation vector T (c2), grows with this panel's translation op; knob = drag handle
+      g.vline=el(Lvec,'line',{stroke:col.c2, 'stroke-width':3.5, 'stroke-linecap':'round', opacity:0});
+      g.vhead=el(Lvec,'path',{fill:'none', stroke:col.c2, 'stroke-width':3.5, 'stroke-linecap':'round',
+        'stroke-linejoin':'round', opacity:0});
+      g.vt=el(Lvec,'text',{fill:col.c2, 'font-size':17, 'font-weight':700, opacity:0,
+        stroke:col.bg, 'stroke-width':3, 'paint-order':'stroke'});
+      g.vt.textContent='T';
+      g.vknob=el(Lvec,'circle',{r:8.5, fill:col.c2, stroke:col.panel, 'stroke-width':2, opacity:0});
+      g.vhalo=el(Lvec,'circle',{r:17, fill:col.c2, 'fill-opacity':0, opacity:0});
+      const onT=(p)=>{
+        let tx=c.clamp((p.x-Pn.ox)/U, -3.4, 3.4), ty=c.clamp((Pn.oy-p.y)/U, -2.4, 2.4);
+        const l=Math.hypot(tx,ty);                       // keep the whole house inside its panel
+        if(l>3.5){ tx*=3.5/l; ty*=3.5/l; }
+        c.state.tx=tx; c.state.ty=ty;
+      };
+      c.drag(g.vknob, onT, ()=>c.stop('tx','ty'));
+      c.drag(g.vhalo, onT, ()=>c.stop('tx','ty'));
+      g.dot=el(Lres,'circle',{r:3.5, fill:col.ink, opacity:0});   // origin, drawn above the house
+      E.P.push(g);
+    });
+
+    // ≠ between the two panel tags (matrix step)
+    E.neq=el(Ltop,'text',{x:500, y:42, 'font-size':36, 'font-weight':700, 'text-anchor':'middle',
+      fill:col.acc, opacity:0});
+    E.neq.textContent='≠';
+    // Δ connector between the two final results
+    E.dline=el(Lres,'line',{stroke:col.acc, 'stroke-width':2.5, 'stroke-dasharray':'8 6', opacity:0});
+    E.ddot=[0,1].map(()=>el(Lres,'circle',{r:4.5, fill:col.acc, opacity:0}));
+    E.dlab=el(Lres,'text',{fill:col.acc, 'font-size':16, 'font-weight':600, 'text-anchor':'middle',
+      opacity:0, stroke:col.bg, 'stroke-width':3, 'paint-order':'stroke'});
+
+    // ---- bottom strip: only visible from the mini step ----
+    el(Lmini,'rect',{x:40,  y:402, width:440, height:128, rx:14, fill:col.panel, stroke:col.line});
+    el(Lmini,'rect',{x:520, y:402, width:440, height:128, rx:14, fill:col.panel, stroke:col.line});
+    MINI.forEach((m, i)=>{
+      const g={};
+      let d='';
+      for(let x=m.gx0; x<=m.gx1; x+=m.u) d+=`M${x} ${m.gy0}V${m.gy1}`;
+      d+=`M${m.gx1} ${m.gy0}V${m.gy1}`;
+      for(let y=m.gy0; y<=m.gy1; y+=m.u) d+=`M${m.gx0} ${y}H${m.gx1}`;
+      d+=`M${m.gx0} ${m.gy1}H${m.gx1}`;
+      el(Lmini,'path',{d, stroke:col.line, 'stroke-width':1, opacity:.5, fill:'none'});
+      el(Lmini,'line',{x1:m.gx0, y1:m.cy, x2:m.gx1, y2:m.cy, stroke:col.muted, 'stroke-width':1, opacity:.55});
+      el(Lmini,'line',{x1:m.cx, y1:m.gy0, x2:m.cx, y2:m.gy1, stroke:col.muted, 'stroke-width':1, opacity:.55});
+      el(Lmini,'circle',{cx:m.cx, cy:m.cy, r:2.5, fill:col.ink});
+      const tag=el(Lmini,'text',{x:m.cx, y:420, 'font-size':16, 'font-weight':700, 'text-anchor':'middle'});
+      const w = i===0 ? ['S',' then ','T'] : ['T',' then ','S'];
+      const wc= i===0 ? [col.c3,col.ink,col.c2] : [col.c2,col.ink,col.c3];
+      w.forEach((wd,j)=>{ const ts=el(tag,'tspan',{fill:wc[j]}); ts.textContent=wd; });
+      g.g1=el(Lmini,'polygon',{fill:'none', stroke:col.muted, 'stroke-width':1.5, 'stroke-dasharray':'5 5', opacity:.9});
+      const og=el(Lmini,'g');
+      g.house=el(og,'polygon',{fill:col.c4, 'fill-opacity':.88, stroke:VM.shade(col.c4,1.35),
+        'stroke-width':1.5, 'stroke-linejoin':'round'});
+      g.arr=el(og,'path',{fill:'none', stroke:col.ink, 'stroke-width':1.6, 'stroke-linecap':'round',
+        'stroke-linejoin':'round'});
+      E.mini.push(g);
+    });
+    // right box: S·T ≠ T·S + live values of S and T
+    const lt=el(Lmini,'text',{x:740, y:450, 'font-size':28, 'font-weight':700, 'text-anchor':'middle'});
+    [['S',col.c3],['·',col.muted],['T',col.c2],[' ≠ ',col.acc],['T',col.c2],['·',col.muted],['S',col.c3]]
+      .forEach(([wd,cc])=>{ const ts=el(lt,'tspan',{fill:cc}); ts.textContent=wd; });
+    E.note=el(Lmini,'text',{x:740, y:470, 'font-size':15, 'text-anchor':'middle', fill:col.muted});
+
+    // ---- controls (last step): angle slider in the right box ----
+    const cg=el(Lctl,'g',{opacity:0}); E.cg=cg;
+    const lab=el(cg,'text',{x:SL.x0, y:488, fill:col.muted, 'font-size':15}); lab.textContent='angle θ (CCW)';
+    el(cg,'line',{x1:SL.x0, y1:SL.y, x2:SL.x1, y2:SL.y, stroke:col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    [SL.x0,SL.x1].forEach(x=>el(cg,'line',{x1:x, y1:SL.y-8, x2:x, y2:SL.y+8, stroke:col.muted, 'stroke-width':2}));
+    const t0=el(cg,'text',{x:SL.x0, y:527, fill:col.muted, 'font-size':15, 'text-anchor':'middle'}); t0.textContent='0°';
+    const t1=el(cg,'text',{x:SL.x1, y:527, fill:col.muted, 'font-size':15, 'text-anchor':'middle'}); t1.textContent='180°';
+    E.hit=el(cg,'line',{x1:SL.x0, y1:SL.y, x2:SL.x1, y2:SL.y, stroke:'#000', 'stroke-opacity':0,
+      'stroke-width':30, 'pointer-events':'stroke'});
+    E.khalo=el(cg,'circle',{r:16, fill:col.c1, 'fill-opacity':0});
+    E.knob=el(cg,'circle',{r:9, fill:col.c1, stroke:col.panel, 'stroke-width':2.5});
+    const onA=(p)=>{ c.state.angle=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0), 0, 1)*180; };
+    c.drag(E.knob, onA, ()=>c.stop('angle'));
+    c.drag(E.khalo, onA, ()=>c.stop('angle'));
+    c.drag(E.hit, onA, ()=>c.stop('angle'));
+    E.angT=el(cg,'text',{x:950, y:490, 'text-anchor':'end', fill:col.c1, 'font-size':18, 'font-weight':600, 'class':'mono'});
+    E.disT=el(cg,'text',{x:950, y:523, 'text-anchor':'end', fill:col.acc, 'font-size':17, 'font-weight':600, 'class':'mono'});
+  },
+  render(c, s, t){
+    const {set, line, clamp} = c;
+    const rad=s.angle*Math.PI/180;
+    const rotA=(p,a)=>{ const cs=Math.cos(a), sn=Math.sin(a);
+      return {x:p.x*cs-p.y*sn, y:p.x*sn+p.y*cs}; };          // counter-clockwise, y up
+    // left panel: R first (op1), then T (op2)  →  M = T·R
+    const xfL=p=>{ const q=rotA(p, rad*s.op1); return {x:q.x+s.tx*s.op2, y:q.y+s.ty*s.op2}; };
+    // right panel: T first (op1), then R (op2) →  M = R·T
+    const xfR=p=>rotA({x:p.x+s.tx*s.op1, y:p.y+s.ty*s.op1}, rad*s.op2);
+    const scr=(p,Pn)=>({x:Pn.ox+U*p.x, y:Pn.oy-U*p.y});
+    const pts=(arr,xf,Pn)=>arr.map(p=>{ const q=scr(xf(p),Pn);
+      return q.x.toFixed(1)+','+q.y.toFixed(1); }).join(' ');
+    const arrD=(xf,Pn)=>{ const a=ARR.map(p=>scr(xf(p),Pn));
+      return `M${a[0].x.toFixed(1)} ${a[0].y.toFixed(1)}L${a[1].x.toFixed(1)} ${a[1].y.toFixed(1)}`+
+        `M${a[2].x.toFixed(1)} ${a[2].y.toFixed(1)}L${a[1].x.toFixed(1)} ${a[1].y.toFixed(1)}L${a[3].x.toFixed(1)} ${a[3].y.toFixed(1)}`; };
+    const vis=clamp(s.intro*1.5, 0, 1);
+
+    E.P.forEach((g, i)=>{
+      const Pn=PAN[i], xf=i===0?xfL:xfR;
+      set(g.grid,{opacity:.55*vis});
+      set(g.axes,{opacity:.7*vis});
+      set(g.tag,{opacity:vis});
+      g.resT.forEach(ts=>set(ts,{opacity:s.mats}));
+      set(g.dot,{opacity:vis});
+      // ghosts: start pose, then pose after the first operation
+      set(g.g1,{points:pts(HOUSE, p=>p, Pn), opacity:clamp(s.op1,0,1)*.9});
+      const mid = i===0 ? p=>rotA(p, rad*s.op1) : p=>({x:p.x+s.tx*s.op1, y:p.y+s.ty*s.op1});
+      set(g.g2,{points:pts(HOUSE, mid, Pn), opacity:clamp(s.op1*1.2,0,1)*.95});
+      // the house
+      set(g.house,{points:pts(HOUSE, xf, Pn), opacity:vis});
+      set(g.arr,{d:arrD(xf,Pn), opacity:vis});
+      // rotation arc about O (radius 62 px), grows with this panel's rotation op
+      const aOp = i===0 ? s.op1 : s.op2;
+      const phi = rad*aOp, R=62;
+      const x1=Pn.ox+R*Math.cos(phi), y1=Pn.oy-R*Math.sin(phi);
+      if(phi>0.01){
+        set(g.arc,{d:`M${Pn.ox+R} ${Pn.oy}A${R} ${R} 0 ${phi>Math.PI?1:0} 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+          opacity:aOp});
+        const tx=-Math.sin(phi), ty=-Math.cos(phi), nx=-ty, ny=tx;   // tangent at the arc tip
+        set(g.arcH,{points:`${x1.toFixed(1)},${y1.toFixed(1)} ${(x1-13*tx+5*nx).toFixed(1)},${(y1-13*ty+5*ny).toFixed(1)} ${(x1-13*tx-5*nx).toFixed(1)},${(y1-13*ty-5*ny).toFixed(1)}`,
+          opacity:aOp});
+      } else { set(g.arc,{opacity:0}); set(g.arcH,{opacity:0}); }
+      // translation vector, grows with this panel's translation op
+      const tOp = i===0 ? s.op2 : s.op1;
+      const vT={x:s.tx*tOp, y:s.ty*tOp};
+      const O=scr({x:0,y:0},Pn), tip=scr(vT,Pn);
+      const vop=clamp(tOp*3, 0, 1);
+      line(g.vline, O, tip); set(g.vline,{opacity:vop});
+      const dx=tip.x-O.x, dy=tip.y-O.y, l=Math.hypot(dx,dy)||1, ux=dx/l, uy=dy/l, nx=-uy, ny=ux, q=9;
+      set(g.vhead,{d:`M${(tip.x-ux*q+nx*q).toFixed(1)} ${(tip.y-uy*q+ny*q).toFixed(1)}L${tip.x.toFixed(1)} ${tip.y.toFixed(1)}L${(tip.x-ux*q-nx*q).toFixed(1)} ${(tip.y-uy*q-ny*q).toFixed(1)}`,
+        opacity:vop});
+      set(g.vt,{x:tip.x+12, y:tip.y-10, opacity:vop});
+      // drag knob at the tip of the full vector T
+      const full=scr({x:s.tx, y:s.ty}, Pn);
+      set(g.vknob,{cx:full.x, cy:full.y, opacity:s.handles});
+      set(g.vhalo,{cx:full.x, cy:full.y, opacity:s.handles, 'fill-opacity':s.handles*(.15+.1*Math.sin(t*3))});
+      const pe=s.handles>.5?'auto':'none';
+      g.vknob.style.pointerEvents=pe; g.vhalo.style.pointerEvents=pe;
+    });
+
+    set(E.neq,{opacity:s.mats});
+    // Δ connector between the two final results (centers = images of O)
+    const cL=xfL({x:0,y:0}), cR=xfR({x:0,y:0});
+    const Lc=scr(cL,PAN[0]), Rc=scr(cR,PAN[1]);
+    const d=Math.hypot(cL.x-cR.x, cL.y-cR.y);
+    set(E.dline,{x1:Lc.x, y1:Lc.y, x2:Rc.x, y2:Rc.y, opacity:s.diff});
+    set(E.ddot[0],{cx:Lc.x, cy:Lc.y, opacity:s.diff});
+    set(E.ddot[1],{cx:Rc.x, cy:Rc.y, opacity:s.diff});
+    const dxr=Rc.x-Lc.x, tt=dxr>1?clamp((500-Lc.x)/dxr,0,1):.5;
+    set(E.dlab,{x:500, y:Lc.y+tt*(Rc.y-Lc.y)-14, opacity:s.diff});
+    E.dlab.textContent='Δ = '+d.toFixed(2);
+    const fd=document.getElementById('fdist'); if(fd) fd.textContent=d.toFixed(2);
+
+    // mini demo: left S then T (M = T·S), right T then S (M = S·T)
+    set(E.Lmini,{opacity:clamp(s.mini*3, 0, 1)});
+    const a=clamp(s.mini*2, 0, 1), b=clamp(s.mini*2-1, 0, 1), sc=1+(s.s-1)*a;
+    E.mini.forEach((g, i)=>{
+      const m=MINI[i];
+      const xf = i===0 ? p=>({x:p.x*sc+MT.x*b, y:p.y*sc+MT.y*b})
+                      : p=>({x:(p.x+MT.x*a)*sc, y:(p.y+MT.y*a)*sc});
+      const sm=p=>({x:m.cx+m.u*p.x, y:m.cy-m.u*p.y});
+      const pm=arr=>arr.map(p=>{ const q=sm(xf(p)); return q.x.toFixed(1)+','+q.y.toFixed(1); }).join(' ');
+      set(g.house,{points:pm(HOUSE)});
+      const ar=ARR.map(p=>sm(xf(p)));
+      set(g.arr,{d:`M${ar[0].x.toFixed(1)} ${ar[0].y.toFixed(1)}L${ar[1].x.toFixed(1)} ${ar[1].y.toFixed(1)}`+
+        `M${ar[2].x.toFixed(1)} ${ar[2].y.toFixed(1)}L${ar[1].x.toFixed(1)} ${ar[1].y.toFixed(1)}L${ar[3].x.toFixed(1)} ${ar[3].y.toFixed(1)}`});
+      set(g.g1,{points:HOUSE.map(p=>{ const q=sm(p); return q.x.toFixed(1)+','+q.y.toFixed(1); }).join(' ')});
+    });
+    E.note.textContent=`S ×${s.s.toFixed(2)} · T (${MT.x.toFixed(2)}, ${MT.y.toFixed(2)})`;
+
+    // angle slider + live readouts
+    set(E.cg,{opacity:s.handles});
+    const kx=SL.x0+clamp(s.angle,0,180)/180*(SL.x1-SL.x0);
+    set(E.knob,{cx:kx, cy:SL.y});
+    set(E.khalo,{cx:kx, cy:SL.y, r:16+2*Math.sin(t*3), 'fill-opacity':s.handles*.18});
+    E.angT.textContent='θ = '+s.angle.toFixed(0)+'°';
+    E.disT.textContent='Δ = '+d.toFixed(2)+' u';
+    E.hit.style.pointerEvents=s.handles>.5?'stroke':'none';
+    E.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.khalo.style.pointerEvents=s.handles>.5?'auto':'none';
+  }
+});
+</script></body></html>

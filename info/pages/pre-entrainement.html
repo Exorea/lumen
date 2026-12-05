@@ -1,0 +1,280 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Pré-entraînement et ajustement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Pré-entraînement (phase 1) puis ajustement (phase 2) : les MÊMES poids (molettes) servent aux deux.
+   Phase 1 : prédiction du mot suivant sur chaque texte. Phase 2 : mêmes prédictions,
+   réponses d'assistant en cible — elle ajuste, elle ne remplace pas.
+   Tout le dessin est une fonction pure de l'état s et du temps t (retour en arrière fidèle). */
+'use strict';
+
+const FRAGS=[['le ciel est','bleu'],['la mer est','salée'],['il fait','chaud'],['le train','roule'],['le chat','dort']];
+const PAIRS=[['Comment saluer ?','Bonjour !'],['2 + 2 ?','4'],['Capitale du Japon ?','Tokyo'],['Conjugue : finir','je finis']];
+const P1R=[['bleu',61],['gris',24],['autres',15]];          // somme = 100 %
+const P2R=[['Bonjour',58],['Salut',27],['autres',15]];      // somme = 100 %
+const V1=118, SP=142, NC=6, CW=134, LC=NC*SP;               // flux des textes
+const DX=[220,340,460], DY=265, DR=26;                      // molettes (poids, partagées)
+const KSPD=[41,58,73], KOFF1=[15,130,250], KOFF2=[80,200,320], FIXA=[35,150,265];
+const pol=(x,y,r,a)=>({x:x+r*Math.cos(a*Math.PI/180), y:y+r*Math.sin(a*Math.PI/180)});
+const fmtInt=n=>{n=Math.max(0,Math.floor(n)); let s=String(n), o=''; while(s.length>3){o='\u00A0'+s.slice(-3)+o; s=s.slice(0,-3);} return s+o;};
+
+let f1r,f2r,bd1,bd2,lb1,lb2,learnT,cibT,g1f,g1d,g2f,qt,rt,g2d,g2c,
+    cards=[],ndl=[],hvl=[],da=[],rowF=[],rowD=[],rowT=[],
+    i1t,i2t,t1v,d1v,stTx,gt1,gt2,gtM,pGg,fxEl,fxMode=-1,lockG,mk;
+
+window.VM_EXPLAIN={'pre-entrainement':
+ '<p>Le <b>pré-entraînement</b> (phase 1) fait défiler des milliards de textes. À chaque texte, le '
+ +'modèle calcule une prédiction du mot suivant, la compare à la suite réelle du texte et corrige '
+ +'légèrement ses poids — les molettes. Il apprend ainsi la langue, les faits et les styles, sans '
+ +'qu\u2019on lui donne de consigne.</p>'
+ +'<p>L\u2019<b>ajustement dirigé</b> (phase 2) réutilise exactement les mêmes poids : des dialogues '
+ +'question–réponse défilent et la bonne réponse d\u2019assistant sert de cible. Elle oriente les '
+ +'corrections : la phase 2 affine la phase 1, elle ne la remplace pas.</p>'
+ +'<p>Pendant une conversation avec vous, les poids ne bougent plus : le modèle calcule seulement, '
+ +'il ne continue pas à apprendre.</p>'};
+
+VM.run({
+  title:'Pré-entraînement et ajustement', level:'Niveau 8',
+  hint:'\u270B clique Phase 1 ou Phase 2',
+  base:{p1:0, p2:0, learn:0, corr:0, demo:0, frozen:0, sel:1, formula:0, handles:0},
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'D\u2019abord : un entraînement massif.', tag:'règle', state:{p1:1}, dur:5400},
+    {caption:'Langue, faits, style, sans consigne.', state:{learn:1}, dur:5200},
+    {caption:'Puis : un ajustement dirigé.', tag:'règle', state:{p2:1}, dur:5400},
+    {caption:'La cible oriente la correction.', tag:'exemple', state:{corr:1, formula:1}, dur:5600},
+    {caption:'À « Bonjour », deux suites.', state:{demo:1}, dur:5600},
+    {caption:'En dialogue, poids figés.', tag:'limite', state:{frozen:1}, dur:5600},
+    {caption:'Bascule entre les phases.', state:{demo:0, handles:1}, hold:true},
+  ],
+
+  setup(c){
+    const col=c.col;
+    fxEl=document.getElementById('fx');
+
+    // ---------- scène 1 : textes (phase 1) ----------
+    const L1=c.layer('s1');
+    f1r=c.el(L1,'rect',{x:40,y:60,width:600,height:158,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    bd1=c.el(L1,'rect',{x:40,y:60,width:600,height:158,rx:14,fill:'none',stroke:col.c4,'stroke-width':3,opacity:0});
+    lb1=c.el(L1,'text',{x:64,y:94,'font-size':17,'font-weight':700,fill:col.c1}); lb1.textContent='Phase 1 · textes';
+    learnT=c.el(L1,'text',{x:616,y:94,'text-anchor':'end','font-size':17,'font-weight':700,fill:col.c3});
+    learnT.textContent='langue · faits · style';
+    cibT=c.el(L1,'text',{x:616,y:210,'text-anchor':'end','font-size':16,fill:col.c3});
+    cibT.textContent='cible : la suite du texte';
+    g1f=c.el(L1,'g',{});
+    for(let i=0;i<NC;i++){
+      const g=c.el(g1f,'g');
+      c.el(g,'rect',{x:0,y:138,width:CW,height:54,rx:10,fill:col.bg,stroke:col.c1,'stroke-width':1.5,'stroke-opacity':.6});
+      const f=c.el(g,'text',{x:CW/2,y:161,'font-size':16,'text-anchor':'middle',fill:col.c1});
+      f.textContent=FRAGS[i%FRAGS.length][0];
+      const w=c.el(g,'text',{x:CW/2,y:182,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.c3});
+      w.textContent='\u2192 '+FRAGS[i%FRAGS.length][1];
+      cards.push(g);
+    }
+    mk=c.el(L1,'path',{d:'M330 122 L350 122 L340 136 Z',fill:col.c4,opacity:0});
+    g1d=c.el(L1,'g',{opacity:0});
+    c.el(g1d,'rect',{x:64,y:114,width:118,height:48,rx:12,fill:col.bg,stroke:col.c4,'stroke-width':2.5});
+    const btx1=c.el(g1d,'text',{x:123,y:145,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:col.c4});
+    btx1.textContent='Bonjour';
+    const a1=c.arrow(g1d,col.c4); a1.set({x:190,y:138},{x:228,y:138},1);
+    const o1t=c.el(g1d,'text',{x:244,y:148,'font-size':22,'font-weight':700,fill:col.c1});
+    o1t.textContent='Il fait beau';
+    const s1t=c.el(g1d,'text',{x:244,y:180,'font-size':16,fill:col.c1});
+    s1t.textContent='prolonge le texte';
+
+    // ---------- scène 2 : dialogues (phase 2) ----------
+    const L2=c.layer('s2');
+    f2r=c.el(L2,'rect',{x:40,y:312,width:600,height:173,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    bd2=c.el(L2,'rect',{x:40,y:312,width:600,height:173,rx:14,fill:'none',stroke:col.c4,'stroke-width':3,opacity:0});
+    lb2=c.el(L2,'text',{x:64,y:346,'font-size':17,'font-weight':700,fill:col.c2}); lb2.textContent='Phase 2 · dialogues';
+    g2f=c.el(L2,'g',{});
+    c.el(g2f,'rect',{x:70,y:368,width:235,height:54,rx:12,fill:col.bg,stroke:col.c2,'stroke-width':2});
+    const aQ=c.arrow(g2f,col.c2); aQ.set({x:313,y:395},{x:347,y:395},1);
+    c.el(g2f,'rect',{x:355,y:368,width:240,height:54,rx:12,fill:col.bg,stroke:col.c4,'stroke-width':2.5});
+    qt=c.el(g2f,'text',{x:86,y:401,'font-size':17,fill:col.c2});
+    rt=c.el(g2f,'text',{x:371,y:401,'font-size':17,'font-weight':700,fill:col.c2});
+    g2d=c.el(L2,'g',{opacity:0});
+    c.el(g2d,'rect',{x:64,y:368,width:118,height:48,rx:12,fill:col.bg,stroke:col.c4,'stroke-width':2.5});
+    const btx2=c.el(g2d,'text',{x:123,y:399,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:col.c4});
+    btx2.textContent='Bonjour';
+    const ad=c.arrow(g2d,col.c4); ad.set({x:190,y:392},{x:228,y:392},1);
+    const o2t=c.el(g2d,'text',{x:244,y:401,'font-size':21,'font-weight':700,fill:col.c2});
+    o2t.textContent='Bonjour ! Comment aider ?';
+    const s2t=c.el(g2d,'text',{x:244,y:433,'font-size':16,fill:col.c2});
+    s2t.textContent='répond comme un assistant';
+    g2c=c.el(L2,'g',{opacity:0});
+    c.el(g2c,'rect',{x:64,y:354,width:240,height:44,rx:10,fill:col.bg,stroke:col.c2,'stroke-width':2});
+    const cq1=c.el(g2c,'text',{x:78,y:382,'font-size':16,fill:col.c2}); cq1.textContent='Comment saluer ?';
+    c.el(g2c,'rect',{x:330,y:354,width:200,height:44,rx:10,fill:col.bg,stroke:col.c4,'stroke-width':2.5});
+    const cr1=c.el(g2c,'text',{x:344,y:382,'font-size':16,'font-weight':700,fill:col.c2}); cr1.textContent='Bonjour !';
+    c.el(g2c,'rect',{x:64,y:402,width:240,height:44,rx:10,fill:col.bg,stroke:col.c2,'stroke-width':2});
+    const cq2=c.el(g2c,'text',{x:78,y:430,'font-size':16,fill:col.c2}); cq2.textContent='Et pour dire merci ?';
+    c.el(g2c,'rect',{x:330,y:402,width:200,height:44,rx:10,fill:col.bg,stroke:col.c4,'stroke-width':2.5});
+    const cr2=c.el(g2c,'text',{x:344,y:430,'font-size':16,'font-weight':700,fill:col.c2}); cr2.textContent='De rien !';
+    const cvT=c.el(g2c,'text',{x:64,y:470,'font-size':16,fill:col.c4}); cvT.textContent='votre conversation';
+
+    // ---------- molettes (poids, partagées) ----------
+    const L3=c.layer('dials');
+    const labP=c.el(L3,'text',{x:160,y:271,'text-anchor':'end','font-size':17,'font-weight':700,fill:col.c3});
+    labP.textContent='poids';
+    for(let i=0;i<3;i++){
+      const g=c.el(L3,'g');
+      c.el(g,'line',{x1:DX[i],y1:224,x2:DX[i],y2:236,stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 4'});
+      c.el(g,'line',{x1:DX[i],y1:294,x2:DX[i],y2:306,stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'3 4'});
+      c.el(g,'circle',{cx:DX[i],cy:DY,r:DR,fill:col.bg,stroke:col.c3,'stroke-width':2.5});
+      for(let k=0;k<8;k++){
+        const p1=pol(DX[i],DY,DR-9,k*45), p2=pol(DX[i],DY,DR-3,k*45);
+        c.el(g,'line',{x1:p1.x,y1:p1.y,x2:p2.x,y2:p2.y,stroke:col.line,'stroke-width':1.5});
+      }
+      ndl.push(c.el(g,'line',{x1:DX[i],y1:DY+10,x2:DX[i],y2:DY-17,stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'}));
+      c.el(g,'circle',{cx:DX[i],cy:DY,r:4.5,fill:col.c3});
+      hvl.push(c.el(g,'circle',{cx:DX[i],cy:DY,r:DR+8,fill:'none',stroke:col.c4,'stroke-width':2.5,opacity:0}));
+      da.push(c.arrow(g,col.c4));
+    }
+    lockG=c.el(L3,'g',{opacity:0});
+    c.el(lockG,'path',{d:'M545 258 v-8 a8 8 0 0 1 16 0 v8',fill:'none',stroke:col.c3,'stroke-width':2.5});
+    c.el(lockG,'rect',{x:539,y:258,width:28,height:21,rx:5,fill:col.bg,stroke:col.c3,'stroke-width':2.5});
+    c.el(lockG,'circle',{cx:553,cy:268,r:3,fill:col.c3});
+    const lkt=c.el(lockG,'text',{x:553,y:302,'font-size':16,'text-anchor':'middle',fill:col.c3});
+    lkt.textContent='figés';
+
+    // ---------- panneau droit ----------
+    const PG=c.layer('panel');
+    c.el(PG,'rect',{x:680,y:56,width:280,height:462,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const ti=c.el(PG,'text',{x:704,y:90,'font-size':17,'font-weight':700,fill:col.ink}); ti.textContent='Suivi';
+    for(let j=0;j<2;j++){
+      const y=104+j*36, cyy=y+15;
+      rowF.push(c.el(PG,'rect',{x:702,y:y,width:236,height:30,rx:15,fill:'none',stroke:col.c4,'stroke-width':2,opacity:0}));
+      rowD.push(c.el(PG,'circle',{cx:720,cy:cyy,r:5.5,fill:j?col.c2:col.c1}));
+      const tt=c.el(PG,'text',{x:736,y:cyy+6,'font-size':16,fill:j?col.c2:col.c1});
+      tt.textContent=j?'Phase 2 · dialogues':'Phase 1 · textes';
+      rowT.push(tt);
+    }
+    const hit=c.el(PG,'rect',{x:698,y:100,width:244,height:72,fill:'none'});
+    const pick=p=>{
+      if(c.state.handles<.5) return;
+      const v=p.y<136?0:1;
+      if(v!==c.state.sel) c.state.sel=v;
+    };
+    c.drag(hit,pick,pick);
+    c.el(PG,'line',{x1:704,y1:184,x2:936,y2:184,stroke:col.line,'stroke-width':1.5,'stroke-opacity':.7});
+    const l1=c.el(PG,'text',{x:704,y:212,'font-size':16,fill:col.muted}); l1.textContent='textes vus';
+    t1v=c.el(PG,'text',{x:936,y:212,'text-anchor':'end','font-size':19,'font-weight':700,fill:col.c1});
+    const l2=c.el(PG,'text',{x:704,y:240,'font-size':16,fill:col.muted}); l2.textContent='dialogues vus';
+    d1v=c.el(PG,'text',{x:936,y:240,'text-anchor':'end','font-size':19,'font-weight':700,fill:col.c2});
+    c.el(PG,'line',{x1:704,y1:256,x2:936,y2:256,stroke:col.line,'stroke-width':1.5,'stroke-opacity':.7});
+    gt1=c.el(PG,'text',{x:704,y:278,'font-size':16,fill:col.c1,'fill-opacity':.75,opacity:0});
+    gt1.textContent='\u2248 10\u00B9\u00B2 mots en tout';
+    gt2=c.el(PG,'text',{x:704,y:300,'font-size':16,fill:col.c2,'fill-opacity':.75,opacity:0});
+    gt2.textContent='\u2248 100\u00A0000 dialogues en tout';
+    gtM=c.el(PG,'text',{x:704,y:322,'font-size':16,fill:col.muted,opacity:0});
+    gtM.textContent='(ordres de grandeur)';
+    c.el(PG,'line',{x1:704,y1:336,x2:936,y2:336,stroke:col.line,'stroke-width':1.5,'stroke-opacity':.7});
+    const pG=pGg=c.el(PG,'g',{opacity:0});
+    const ph=c.el(pG,'text',{x:704,y:360,'font-size':16,'font-weight':700,fill:col.ink}); ph.textContent='Prédiction';
+    const tp=c.el(pG,'text',{x:936,y:360,'text-anchor':'end','font-size':16,fill:col.muted}); tp.textContent='total 100\u00A0%';
+    const mkList=(parent,ctxLabel,rows,scale)=>{
+      const g=c.el(parent,'g',{});
+      const ic=c.el(g,'text',{x:704,y:384,'font-size':16,'font-weight':700,fill:ctxLabel[1]});
+      ic.textContent=ctxLabel[0];
+      rows.forEach((r,k)=>{
+        const y=408+k*24;
+        const w=c.el(g,'text',{x:704,y:y,'font-size':16,fill:col.c3}); w.textContent=r[0];
+        c.el(g,'rect',{x:790,y:y-11,width:Math.max(2,Math.round(80*r[1]/scale)),height:10,rx:5,fill:col.c3,'fill-opacity':.85});
+        const p=c.el(g,'text',{x:936,y:y,'text-anchor':'end','font-size':16,'font-weight':700,fill:col.c3});
+        p.textContent=r[1]+'\u00A0%';
+      });
+      return g;
+    };
+    i1t=mkList(pG,['le ciel est \u2192',col.c1],P1R,P1R[0][1]);
+    i2t=mkList(pG,['Q · Bonjour ! \u2192',col.c2],P2R,P2R[0][1]);
+    stTx=c.el(PG,'text',{x:704,y:480,'font-size':17,'font-weight':700,fill:col.muted});
+
+    // ---------- note d'échelle ----------
+    const NT=c.layer('note');
+    const nt=c.el(NT,'text',{x:44,y:512,'font-size':16,fill:col.muted});
+    nt.textContent='schéma, pas à l\u2019échelle';
+  },
+
+  render(c,s,t){
+    const col=c.col;
+    const fz=c.smooth(.25,.75,s.frozen);
+    const w2=c.clamp(s.p2,0,1), w1=c.clamp(s.p1*(1-w2),0,1);
+    const r1=c.smooth(0,.4,s.p1), r2=c.smooth(0,.4,s.p2);
+    const act=(s.handles>.5)?c.clamp(s.sel,0,1):((s.p2>.5)?1:0);
+    const shown=c.clamp(s.formula*1.7,0,1);
+    const C1=Math.floor(t*V1/SP);                  // textes passés sous le repère
+    const C2=Math.floor(t*.5);                     // dialogues affichés
+    const corrW=c.clamp(s.corr*(1-fz)*c.smooth(.3,.7,w2),0,1);
+
+    // ---------- scène 1 ----------
+    c.set(f1r,{opacity:r1});
+    c.set(bd1,{opacity:w1});
+    c.set(lb1,{opacity:r1});
+    c.set(learnT,{opacity:s.learn*r1*(1-s.demo)});
+    c.set(cibT,{opacity:s.learn*r1*(1-s.demo)});
+    for(let i=0;i<NC;i++){
+      const x=45+(((i*SP - t*V1)%LC)+LC)%LC, xc=x+CW/2;
+      const o=r1*(1-s.demo)*c.smooth(112,152,xc)*c.smooth(580,530,xc);
+      c.set(cards[i],{opacity:o, transform:'translate('+x+' 0)'});
+    }
+    c.set(g1d,{opacity:s.demo*r1*(1-fz)});
+    c.set(mk,{opacity:w1*(1-s.demo)});
+
+    // ---------- scène 2 ----------
+    c.set(f2r,{opacity:r2});
+    c.set(bd2,{opacity:w2});
+    c.set(lb2,{opacity:r2});
+    c.set(g2f,{opacity:r2*(1-s.demo)*(1-s.frozen)});
+    const pair=PAIRS[((C2%PAIRS.length)+PAIRS.length)%PAIRS.length];
+    if(qt) qt.textContent='Q · '+pair[0];
+    if(rt) rt.textContent='R · '+pair[1];
+    c.set(g2d,{opacity:s.demo*r2*(1-fz)});
+    c.set(g2c,{opacity:s.frozen*r2});
+
+    // ---------- molettes ----------
+    c.set(lockG,{opacity:s.frozen});
+    for(let i=0;i<3;i++){
+      if(!ndl[i]||!hvl[i]||!da[i]) continue;
+      const rot=(t*V1/SP)*KSPD[i]+(act>.5?KOFF2[i]:KOFF1[i]);
+      const d=((FIXA[i]-rot)%360+540)%360-180;
+      ndl[i].setAttribute('transform','rotate('+(rot+fz*d)+' '+DX[i]+' '+DY+')');
+      c.set(hvl[i],{opacity:c.clamp(corrW*(.55+.45*Math.sin(t*5+i*1.3)),0,1)});
+      da[i].set(pol(DX[i],DY,DR+16,-56),pol(DX[i],DY,DR+16,-16),corrW);
+    }
+
+    // ---------- panneau ----------
+    if(rowF[0]) c.set(rowF[0],{stroke:col.c4,opacity:shown*(act<.5?1:.2)});
+    if(rowF[1]) c.set(rowF[1],{stroke:col.c2,opacity:shown*(act>.5?1:.2)});
+    if(t1v) t1v.textContent=fmtInt(C1);
+    if(d1v) d1v.textContent=fmtInt(C2);
+    c.set(gt1,{opacity:r1});
+    c.set(gt2,{opacity:r2});
+    c.set(gtM,{opacity:Math.max(r1,r2)});
+    c.set(pGg,{opacity:shown});
+    c.set(i1t,{opacity:1-act});
+    c.set(i2t,{opacity:act});
+    if(stTx){
+      let stt, stc;
+      if(fz>.5){ stt='poids figés'; stc=col.c3; }
+      else if(act>.5){ stt='ajustement dirigé'; stc=col.c4; }
+      else { stt='entraînement massif'; stc=col.c1; }
+      stTx.textContent=stt; stTx.setAttribute('fill',stc);
+    }
+
+    // ---------- formule ----------
+    const want=fz>.5?1:0;
+    if(fxEl&&want!==fxMode){
+      fxMode=want;
+      fxEl.innerHTML = want
+        ? '<span style="color:'+col.c3+';font-weight:700">poids</span><span> nouveau = </span>'
+          +'<span style="color:'+col.c3+';font-weight:700">poids</span>'
+          +'<span style="color:'+col.muted+'"> (aucune correction)</span>'
+        : '<span style="color:'+col.c3+';font-weight:700">poids</span><span> nouveau = </span>'
+          +'<span style="color:'+col.c3+';font-weight:700">poids</span><span> + </span>'
+          +'<span style="color:'+col.c4+';font-weight:700">correction</span>';
+    }
+  }
+});
+</script></body></html>

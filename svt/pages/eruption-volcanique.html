@@ -1,0 +1,196 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Deux types d’éruptions</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre p (0→1) : teneur en gaz dissous du magma, de 1 % (p=0) à 6 % (p=1).
+   p ≤ 0,4 (gaz ≤ 3 %) : éruption effusive, coulée de lave fluide sur le flanc droit.
+   p > 0,4 : éruption explosive, bulles qui grossissent en montant, éclatement au cratère,
+   panache de cendres, blocs projetés sur des paraboles.
+   Toutes les positions sont des fonctions pures de p et du temps t (modulo, pas d’accumulation). */
+const GY=460, CRX=340, CRY=212;                 // sol, centre et rebord du cratère
+const ss=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};
+const flankY=x=>{                               // surface du cône à l’abscisse x
+  if(x<=90||x>=590) return GY;
+  if(x<322) return GY-248*ss((x-90)/232);
+  if(x>358) return CRY+248*ss((x-358)/232);
+  return CRY+18*Math.sin(Math.PI*(x-322)/36);   // cuvette du cratère
+};
+const smoothPath=pts=>{ let d='M'+pts[0].x+' '+pts[0].y;
+  for(let i=1;i<pts.length-1;i++){ const mx=(pts[i].x+pts[i+1].x)/2, my=(pts[i].y+pts[i+1].y)/2;
+    d+='Q'+pts[i].x+' '+pts[i].y+' '+mx+' '+my; }
+  const l=pts[pts.length-1]; return d+'L'+l.x+' '+l.y; };
+const BLOCKS=[                                  // 8 blocs : paraboles (atterrissage, hauteur d’arc, période, phase)
+  {lx:150,h:110,T:1.7,ph:0.00},{lx:205,h:90,T:2.1,ph:0.37},{lx:255,h:135,T:1.9,ph:0.62},
+  {lx:300,h:75,T:2.4,ph:0.21},{lx:385,h:95,T:2.0,ph:0.83},{lx:435,h:130,T:2.3,ph:0.10},
+  {lx:490,h:105,T:1.8,ph:0.50},{lx:545,h:85,T:2.2,ph:0.74},
+].map(b=>({...b,ly:flankY(b.lx)}));
+const star=(cx,cy,R,r)=>{let d='';for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4,rad=i%2?r:R;
+  d+=(i?'L':'M')+(cx+rad*Math.cos(a)).toFixed(1)+' '+(cy+rad*Math.sin(a)).toFixed(1);}return d+'Z';};
+const SL={x0:70,x1:610,y:516};                  // curseur « gaz dissous »
+
+VM.run({
+  title:'Deux types d’éruptions', level:'5e',
+  base:{p:0.05, formula:0, handles:0},
+  hint:'✋ glisse le curseur « gaz dissous »',
+  formula:'<span>gaz dissous <span id="f-gaz" style="color:var(--c3)">1,0&nbsp;%</span> ; éruption <span id="f-type" style="color:var(--c1)">effusive</span></span>',
+  steps:[
+    {caption:'Le magma monte.', state:{p:0.1}, dur:4000},
+    {caption:'Peu de gaz, lave fluide.', state:{p:0.3}, tween:2000, dur:4200},
+    {caption:'La coulée descend le flanc.', state:{p:0.4}, tween:2200, dur:4800},
+    {caption:'Les bulles grossissent.', state:{p:0.6}, tween:2400, dur:4800},
+    {caption:'Le magma se fragmente.', state:{p:0.8}, tween:2200, dur:4600},
+    {caption:'Panache de cendres.', state:{p:1, formula:1}, tween:2600, dur:5400},
+    {caption:'À toi de jouer.', state:{p:0.7, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const halo=e=>{e.setAttribute('stroke',c.col.panel);e.setAttribute('stroke-width',4);e.setAttribute('paint-order','stroke');return e;};
+    // ---------- fond : panneau gauche, sol, notes ----------
+    const F=c.layer('fond');
+    c.el(F,'rect',{x:40,y:36,width:600,height:450,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'rect',{x:40,y:GY,width:600,height:26,fill:c.col.line,opacity:0.28});
+    c.el(F,'line',{x1:40,y1:GY,x2:640,y2:GY,stroke:c.col.line,'stroke-width':2.5});
+    const n1=halo(c.el(F,'text',{x:52,y:64,fill:c.col.muted,'font-size':16})); n1.textContent='coupe d’un volcan';
+    const n2=halo(c.el(F,'text',{x:52,y:84,fill:c.col.muted,'font-size':16})); n2.textContent='schéma, pas à l’échelle';
+    const n3=halo(c.el(F,'text',{x:340,y:478,fill:c.col.muted,'font-size':16,'text-anchor':'middle'})); n3.textContent='magma sous terre, lave à la surface';
+    // ---------- volcan : cône en courbes lisses ----------
+    const V=c.layer('volcan');
+    const pts=[]; for(let x=90;x<=590;x+=10) pts.push({x,y:flankY(x)});
+    c.el(V,'path',{d:smoothPath(pts)+'Z',fill:c.col.line,'fill-opacity':0.16,stroke:c.col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    this.cratLab=halo(c.el(V,'text',{x:318,y:204,fill:c.col.muted,'font-size':16,'text-anchor':'end'})); this.cratLab.textContent='cratère';
+    // ---------- magma : cheminée continue jusqu’au cratère, chambre, bulles ----------
+    const M=c.layer('magma');
+    c.el(M,'rect',{x:331.5,y:224,width:17,height:172,rx:8,fill:c.col.c1,opacity:0.92});
+    c.el(M,'ellipse',{cx:340,cy:424,rx:92,ry:33,fill:c.col.c1,opacity:0.92,stroke:c.col.bg,'stroke-width':3});
+    this.chPos=[[-50,10],[-25,20],[0,8],[28,18],[52,8],[-8,24]];
+    this.chR=[4,5,3.5,4.5,3,5.5];
+    this.chBub=this.chPos.map((bp,i)=>c.el(M,'circle',{cx:340+bp[0],cy:424+bp[1],r:this.chR[i],fill:c.col.c3,stroke:c.col.bg,'stroke-width':1.5}));
+    this.rise=[]; for(let i=0;i<8;i++) this.rise.push(c.el(M,'circle',{cx:340,cy:380,r:3,fill:c.col.c3,stroke:c.col.bg,'stroke-width':1}));
+    // étiquettes à côté, avec traits de rappel
+    const L=c.layer('labels');
+    c.el(L,'line',{x1:238,y1:424,x2:246,y2:424,stroke:c.col.muted,'stroke-width':1.5});
+    const cl=halo(c.el(L,'text',{x:234,y:428,fill:c.col.muted,'font-size':16,'text-anchor':'end'})); cl.textContent='chambre magmatique';
+    c.el(L,'line',{x1:350,y1:304,x2:358,y2:304,stroke:c.col.muted,'stroke-width':1.5});
+    const cm=halo(c.el(L,'text',{x:362,y:308,fill:c.col.muted,'font-size':16,'text-anchor':'start'})); cm.textContent='cheminée';
+    // ---------- lave (effusive) : coulée qui suit exactement le flanc ----------
+    const LV=c.layer('lave');
+    let fd='M338 222'; for(let x=352;x<=556;x+=13) fd+='L'+x+' '+(flankY(x)-7).toFixed(1); fd+='L598 456';
+    this.flow=c.el(LV,'path',{d:fd,fill:'none',stroke:c.col.c1,'stroke-width':14,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.flowLen=this.flow.getTotalLength();
+    this.lac=c.el(LV,'ellipse',{cx:340,cy:222,rx:14,ry:4.5,fill:c.col.c1,opacity:0});
+    this.flowDots=[0,1,2].map(()=>c.el(LV,'circle',{cx:340,cy:300,r:3,fill:c.col.c3,stroke:c.col.bg,'stroke-width':1,opacity:0}));
+    this.lavaArrow=c.arrow(LV,c.col.c1,4);
+    this.laveLab=halo(c.el(LV,'text',{x:606,y:430,fill:c.col.c1,'font-size':17,'font-weight':700,'text-anchor':'end',opacity:0})); this.laveLab.textContent='lave';
+    // ---------- panache de cendres (explosive) ----------
+    const P=c.layer('panache');
+    this.puffs=[]; for(let j=0;j<8;j++) this.puffs.push(c.el(P,'ellipse',{cx:340,cy:210,rx:10,ry:7,fill:c.col.c4,stroke:c.col.c4,'stroke-width':2,opacity:0}));
+    this.cendLab=halo(c.el(P,'text',{x:296,y:78,fill:c.col.c4,'font-size':16,'text-anchor':'end',opacity:0})); this.cendLab.textContent='cendres';
+    // ---------- blocs projetés sur des paraboles ----------
+    const B=c.layer('blocs');
+    this.blocks=BLOCKS.map((b,i)=>c.el(B,'circle',{cx:340,cy:220,r:5+i%2,fill:c.col.ink,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    this.blocLab=halo(c.el(B,'text',{x:624,y:130,fill:c.col.ink,'font-size':16,'text-anchor':'end',opacity:0})); this.blocLab.textContent='blocs';
+    // ---------- éclatement et fragments au cratère ----------
+    const BO=c.layer('boom');
+    this.ring=c.el(BO,'circle',{cx:340,cy:214,r:8,fill:'none',stroke:c.col.acc,'stroke-width':5,opacity:0});
+    this.flash=c.el(BO,'path',{fill:c.col.acc,opacity:0});
+    this.frags=[]; for(let i=0;i<5;i++) this.frags.push(c.el(BO,'circle',{cx:340,cy:220,r:3,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1,opacity:0}));
+    // ---------- panneau de valeurs (ordres de grandeur) ----------
+    const PA=c.layer('panneau');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const pt=c.el(PA,'text',{x:700,y:68,fill:c.col.muted,'font-size':16}); pt.textContent='ordres de grandeur';
+    const mk=(y,txt)=>{const e=c.el(PA,'text',{x:700,y:y,fill:c.col.muted,'font-size':16}); e.textContent=txt; return e;};
+    mk(98,'teneur en gaz dissous');
+    this.gazBig=c.el(PA,'text',{x:700,y:134,'font-size':28,'font-weight':700,fill:c.col.c3});
+    c.el(PA,'line',{x1:700,y1:154,x2:940,y2:154,stroke:c.col.line,'stroke-width':1.5});
+    mk(180,'type d’éruption');
+    this.typeVal=c.el(PA,'text',{x:700,y:212,'font-size':24,'font-weight':700,fill:c.col.c1});
+    c.el(PA,'line',{x1:700,y1:232,x2:940,y2:232,stroke:c.col.line,'stroke-width':1.5});
+    mk(258,'coulée de lave');
+    this.laveVal=c.el(PA,'text',{x:700,y:288,'font-size':19,'font-weight':700,fill:c.col.c1});
+    mk(316,'panache de cendres');
+    this.panVal=c.el(PA,'text',{x:700,y:346,'font-size':19,'font-weight':700,fill:c.col.c4});
+    mk(374,'blocs projetés');
+    this.blocVal=c.el(PA,'text',{x:700,y:404,'font-size':19,'font-weight':700,fill:c.col.ink});
+    mk(432,'pente du cône');
+    this.penteVal=c.el(PA,'text',{x:700,y:462,'font-size':19,'font-weight':700,fill:c.col.ink});
+    // ---------- curseur « gaz dissous » ----------
+    const U=c.layer('ui');
+    this.sG=c.el(U,'g',{opacity:0.35});
+    c.el(this.sG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.sFill=c.el(this.sG,'line',{x1:SL.x0,y1:SL.y,x2:SL.x0,y2:SL.y,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    for(let i=0;i<6;i++){ const x=SL.x0+i*108;
+      c.el(this.sG,'line',{x1:x,y1:SL.y-7,x2:x,y2:SL.y+7,stroke:c.col.muted,'stroke-width':2});
+      if(i===0||i===5){ const tx=c.el(this.sG,'text',{x:x,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); tx.textContent=(i===0?'1':'6')+'\u00A0%'; } }
+    const sl=c.el(this.sG,'text',{x:SL.x0,y:496,fill:c.col.muted,'font-size':16}); sl.textContent='gaz dissous';
+    this.sVal=c.el(this.sG,'text',{x:SL.x1,y:496,fill:c.col.c3,'font-size':18,'font-weight':700,'text-anchor':'end'});
+    this.sH=c.el(this.sG,'circle',{cx:SL.x0,cy:SL.y,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.sGrip=c.el(this.sG,'circle',{cx:SL.x0,cy:SL.y,r:22,fill:c.col.c3,'fill-opacity':0});
+    c.drag(this.sGrip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-SL.x0)/(SL.x1-SL.x0),0,1); });
+    // ---------- formule ----------
+    this.fg=document.getElementById('f-gaz');
+    this.ft=document.getElementById('f-type');
+  },
+  render(c,s,t){
+    const p=s.p, g=1+5*p;
+    const eff=1-c.smooth(0.40,0.44,p);            // 1 = régime effusif
+    const effu=eff>0.5;
+    const fl=c.smooth(0.18,0.40,p)*(1-c.smooth(0.42,0.46,p));  // coulée (nulle si p ≥ 0,46)
+    const plumeV=c.smooth(0.44,0.62,p);           // panache (nul si p ≤ 0,44)
+    const span=152*plumeV;                        // hauteur du panache, de (340,214) à y 62
+    const blk=c.smooth(0.50,0.72,p);              // blocs
+    const brst=c.smooth(0.55,0.80,p);             // éclatement
+    const expl=c.smooth(0.45,0.70,p);             // grossissement des bulles
+    // chambre : plusieurs petites bulles qui ondulent
+    this.chBub.forEach((b,i)=>{ const bp=this.chPos[i];
+      c.set(b,{cx:(340+bp[0]+2*Math.sin(t*1.3+i*1.9)).toFixed(1),cy:(424+bp[1]+1.6*Math.cos(t*1.1+i*2.3)).toFixed(1),
+        r:(this.chR[i]*(1+0.9*expl)).toFixed(1)}); });
+    // cheminée : nombreuses bulles qui montent ; explosif = elles grossissent en montant
+    this.rise.forEach((b,i)=>{ const y=392-((t*40+i*46)%166), prog=(392-y)/166;
+      c.set(b,{cx:(340+4*Math.sin(t*2+i*1.7)).toFixed(1),cy:y.toFixed(1),
+        r:Math.min(8,(2.2+1.6*p)*(1+3.2*expl*prog)).toFixed(1)}); });
+    // lave : lac au cratère, coulée de largeur constante qui s’étend le long du flanc
+    c.set(this.lac,{opacity:fl.toFixed(2)});
+    const L=this.flowLen;
+    c.set(this.flow,{'stroke-dasharray':(L*fl).toFixed(1)+' '+L.toFixed(1),opacity:fl>0.01?1:0});
+    this.flowDots.forEach((d,i)=>{ const u=(t*0.06+i*0.33)%1, pt=this.flow.getPointAtLength(u*L*fl);
+      c.set(d,{cx:pt.x.toFixed(1),cy:pt.y.toFixed(1),opacity:fl>0.02?0.9:0}); });
+    this.lavaArrow.set({x:450,y:flankY(450)-18},{x:500,y:flankY(500)-18},fl*0.9);
+    c.set(this.laveLab,{opacity:fl.toFixed(2)});
+    c.set(this.cratLab,{opacity:(1-c.smooth(0.5,0.68,p)).toFixed(2)});
+    // panache : bouffées qui montent (gaz chauds moins denses)
+    this.puffs.forEach((e,j)=>{ const fr=(j+t*0.35)/8, fy=fr-Math.floor(fr), yy=214-span*fy;
+      const o=plumeV*c.clamp(fy*6,0,1)*c.clamp((1-fy)*4,0,1), rx=8+(214-yy)*0.16;
+      c.set(e,{cx:340,cy:yy.toFixed(1),rx:rx.toFixed(1),ry:(rx*0.7).toFixed(1),opacity:(o*0.6).toFixed(2)}); });
+    c.set(this.cendLab,{opacity:plumeV.toFixed(2)});
+    // blocs : paraboles, montent puis retombent sur le sol ou les flancs
+    this.blocks.forEach((e,i)=>{ const B=BLOCKS[i], u=(t/B.T+B.ph)%1;
+      const x=CRX+(B.lx-CRX)*u, y=CRY+(B.ly-CRY)*u-4*B.h*u*(1-u);
+      c.set(e,{cx:x.toFixed(1),cy:y.toFixed(1),opacity:blk.toFixed(2)}); });
+    c.set(this.blocLab,{opacity:blk.toFixed(2)});
+    // éclatement au cratère : anneau qui gonfle, étoile, fragments de magma
+    const rr=(t*110)%64;
+    c.set(this.ring,{r:(8+rr).toFixed(1),opacity:(brst*(1-rr/64)*0.9).toFixed(2)});
+    const sr=9+6*(0.5+0.5*Math.sin(t*8));
+    c.set(this.flash,{d:star(340,208,sr,sr*0.45),opacity:(brst*(0.55+0.45*Math.sin(t*9))).toFixed(2)});
+    this.frags.forEach((f,i)=>{ const y=222-((t*70+i*31)%90);
+      c.set(f,{cx:(340+7*Math.sin(t*3+i*2.4)).toFixed(1),cy:y.toFixed(1),opacity:(brst*(1-(222-y)/90)).toFixed(2)}); });
+    // panneau : valeurs en direct
+    this.gazBig.textContent=VM.fmt(g,1)+'\u00A0%';
+    this.typeVal.textContent=effu?'effusive':'explosive';
+    this.typeVal.setAttribute('fill',effu?c.col.c1:c.col.acc);
+    this.laveVal.textContent=effu?'2\u00A0m/s = 7,2\u00A0km/h':'0\u00A0m/s';
+    this.panVal.textContent=VM.fmt(12*span/152,0)+'\u00A0km';
+    this.blocVal.textContent=VM.fmt(150*c.smooth(0.5,1,p),0)+'\u00A0m/s';
+    this.penteVal.textContent=effu?'8\u00B0':'30\u00B0';
+    // curseur
+    const hx=SL.x0+p*(SL.x1-SL.x0);
+    c.set(this.sFill,{x2:hx.toFixed(1)}); c.set(this.sH,{cx:hx.toFixed(1)}); c.set(this.sGrip,{cx:hx.toFixed(1)});
+    this.sVal.textContent=VM.fmt(g,1)+'\u00A0%';
+    c.set(this.sG,{opacity:(0.35+0.65*s.handles).toFixed(2)});
+    this.sGrip.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // formule en direct
+    this.fg.textContent=VM.fmt(g,1)+'\u00A0%';
+    this.ft.textContent=effu?'effusive':'explosive';
+    this.ft.style.color=effu?c.col.c1:c.col.acc;
+  },
+});
+</script></body></html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Datation relative</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Datation relative : un paramètre maître p (0→1) fait descendre la ligne de lecture
+   de y=90 (couche A, la plus jeune) à y=440 (couche E, la plus ancienne).
+   Faille normale : le compartiment de DROITE est abaissé de 30 px.
+   Discordance : D et E sont inclinées à 15° et tronquées par la surface ondulée. */
+const OFF=30;                                    // rejet vertical du compartiment droit (faille normale)
+const TAN=Math.tan(15*Math.PI/180);              // pendage des couches D et E sous la discordance
+const LAYERS=[                                   // cinq couches, de haut (jeune) en bas (ancien)
+  {L:'A', rock:'calcaire',     foss:'à nummulites'},
+  {L:'B', rock:'marnes',       foss:'à ammonites'},
+  {L:'C', rock:'grès',         foss:'à trilobites'},
+  {L:'D', rock:'schistes',     foss:''},
+  {L:'E', rock:'grès anciens', foss:''},
+];
+const BND=[90,160,230,305,375,440];              // cotes des limites de couches en rive gauche
+const fx=y=>520+40*(y-90)/350;                   // abscisse de la faille à la cote y : (520,90) → (560,440)
+const wy=x=>305+4*Math.sin((x-40)*2*Math.PI/90); // surface d'érosion ondulée (discordance)
+const l1=x=>375+(x-40)*TAN;                      // limite D/E inclinée de 15°
+const l1x=y=>40+(y-375)/TAN;                     // abscisse où la limite D/E atteint la cote y
+
+VM.run({
+  title:'Datation relative', level:'Tle spé',
+  base:{p:.08, formula:0, handles:0, fault:0, disc:0, foss:0},
+  hint:'✋ glisse la ligne de lecture',
+  formula:'<span>Le plus profond est le plus ancien.</span>',
+  steps:[
+    {caption:'Cinq couches superposées.', state:{p:.08}, dur:3600},
+    {caption:'La plus profonde est la plus ancienne.', state:{p:.9, formula:1}, tween:2600, dur:5200},
+    {caption:'La faille décale les couches.', state:{p:.62, fault:1}, dur:4600},
+    {caption:'La discordance, surface d’érosion.', state:{p:.46, disc:1}, dur:4600},
+    {caption:'Fossiles stratigraphiques repères.', state:{p:.3, foss:1}, dur:4600},
+    {caption:'À toi de jouer.', state:{p:.55, handles:1}, hold:true},
+  ],
+  setup(c){
+    const halo={stroke:c.col.panel,'stroke-width':6,'paint-order':'stroke','stroke-linejoin':'round'};
+    // intersection surface ondulée / faille (point fixe)
+    let xi=545, yi=wy(xi); for(let k=0;k<12;k++){ xi=fx(yi); yi=wy(xi); }
+    // segment de la surface ondulée entre x0 et x1 (off = rejet vertical du compartiment droit)
+    const waveSeg=(x0,x1,off,lead)=>{
+      const pts=[]; const st=x1>=x0?10:-10;
+      for(let x=x0;(x1-x)*st>=0;x+=st) pts.push([x,wy(x)+off]);
+      if(Math.abs(pts[pts.length-1][0]-x1)>1e-6) pts.push([x1,wy(x1)+off]);
+      let d=(lead?'M':'')+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+      for(let k=1;k<pts.length;k++){
+        const mx=((pts[k-1][0]+pts[k][0])/2).toFixed(1), my=((pts[k-1][1]+pts[k][1])/2).toFixed(1);
+        d+=`Q${pts[k-1][0].toFixed(1)} ${pts[k-1][1].toFixed(1)} ${mx} ${my}`;
+      }
+      return d+'L'+pts[pts.length-1][0].toFixed(1)+' '+pts[pts.length-1][1].toFixed(1);
+    };
+    // ---------- strates ----------
+    const S=c.layer('strata');
+    const st={fill:c.col.panel,stroke:c.col.line,'stroke-width':2,'stroke-linejoin':'round'};
+    // compartiment gauche ( rive gauche de la faille ) : A, B, C horizontales ; D, E inclinées 15° et tronquées
+    const dA =`M40 90 L${fx(90)} 90 L${fx(160)} 160 L40 160 Z`;
+    const dB =`M40 160 L${fx(160)} 160 L${fx(230)} 230 L40 230 Z`;
+    const dC =`M40 230 L${fx(230)} 230 L${xi.toFixed(1)} ${yi.toFixed(1)} `+waveSeg(xi,40,0,false)+'Z';
+    const dD =`M40 ${wy(40).toFixed(1)} `+waveSeg(40,xi,0,false)+`L${fx(440)} 440 L40 440 Z`;
+    const dE =`M40 ${l1(40).toFixed(1)} L${l1x(440).toFixed(1)} 440 L40 440 Z`;
+    // compartiment droit : abaissé de 30 px (faille normale)
+    const dAr=`M${fx(120)} 120 L640 120 L640 190 L${fx(190)} 190 Z`;
+    const dBr=`M${fx(190)} 190 L640 190 L640 260 L${fx(260)} 260 Z`;
+    const dCr=`M${fx(260)} 260 L640 260 L640 ${(wy(640)+OFF).toFixed(1)} `+waveSeg(640,xi,OFF,false)+'Z';
+    const dDr=`M${xi.toFixed(1)} ${(yi+OFF).toFixed(1)} `+waveSeg(xi,640,OFF,false)+`L640 440 L${fx(440)} 440 Z`;
+    [dAr,dBr,dCr,dDr,dA,dB,dC,dD,dE].forEach(d=>c.el(S,'path',{d,...st}));
+    // discordance : surface d'érosion irrégulière entre C et D (le compartiment droit est rejeté)
+    c.el(S,'path',{d:waveSeg(40,xi,0,true),fill:'none',stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(S,'path',{d:waveSeg(xi,640,OFF,true),fill:'none',stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});
+    // faille normale : coupe toutes les couches, plus jeune qu'elles
+    c.el(S,'line',{x1:520,y1:90,x2:560,y2:440,stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    // ---------- surbrillance de la couche atteinte (formes statiques, une par couche et par compartiment) ----------
+    const H=c.layer('hl');
+    this.hlL=[dA,dB,dC,dD,dE].map(d=>c.el(H,'path',{d,fill:c.col.c2,opacity:0}));
+    this.hlR=[dAr,dBr,dCr,dDr,null].map(d=>d?c.el(H,'path',{d,fill:c.col.c2,opacity:0}):null);
+    // ---------- fossiles ----------
+    const F=c.layer('fossils');
+    this.fossCirc=[];
+    const fossil=(cx,cy,kind)=>{
+      if(kind==='num'){ c.el(F,'circle',{cx,cy,r:11,fill:'none',stroke:c.col.ink,'stroke-width':2.5});
+        c.el(F,'circle',{cx,cy,r:5,fill:'none',stroke:c.col.ink,'stroke-width':2}); }
+      if(kind==='amm'){ c.el(F,'path',{d:`M${cx} ${cy}m10 0a10 10 0 1 0 -20 0a8 8 0 1 0 16 0a6 6 0 1 0 -12 0a4 4 0 1 0 8 0a2 2 0 1 0 -4 0`,
+        fill:'none',stroke:c.col.ink,'stroke-width':2.5,'stroke-linecap':'round'}); }
+      if(kind==='tri'){ c.el(F,'ellipse',{cx,cy,rx:15,ry:10,fill:'none',stroke:c.col.ink,'stroke-width':2.5});
+        [-6,0,6].forEach(dx=>c.el(F,'line',{x1:cx+dx,y1:cy-(dx?7:9.5),x2:cx+dx,y2:cy+(dx?7:9.5),stroke:c.col.ink,'stroke-width':2})); }
+      this.fossCirc.push(c.el(F,'circle',{cx,cy,r:20,fill:'none',stroke:c.col.c3,'stroke-width':2.5,'stroke-dasharray':'5 6',opacity:0}));
+    };
+    [[250,125],[430,125]].forEach(p=>fossil(p[0],p[1],'num'));
+    [[250,195],[430,195]].forEach(p=>fossil(p[0],p[1],'amm'));
+    [[250,265],[430,265]].forEach(p=>fossil(p[0],p[1],'tri'));
+    // ---------- étiquettes ----------
+    const G=c.layer('labels');
+    const txt=(x,y,s,f,o)=>{
+      const e=c.el(G,'text',{x,y,'font-size':o&&o.size||16,'text-anchor':o&&o.anchor||'start',
+        'font-weight':o&&o.bold?700:400,fill:f,...halo});
+      if(o&&o.op!==undefined) e.setAttribute('opacity',o.op);
+      e.textContent=s; return e;
+    };
+    txt(56,68,'Coupe géologique',c.col.muted);
+    txt(56,488,'schéma, pas à l’échelle',c.col.muted);
+    // lettres et roches de chaque couche (D et E suivent leur pendage en rive gauche)
+    txt(58,132,'A',c.col.ink,{bold:1,size:20}); txt(88,131,'calcaire',c.col.muted);
+    txt(58,202,'B',c.col.ink,{bold:1,size:20}); txt(88,201,'marnes',c.col.muted);
+    txt(58,274,'C',c.col.ink,{bold:1,size:20}); txt(88,273,'grès',c.col.muted);
+    txt(58,353,'D',c.col.ink,{bold:1,size:20}); txt(88,352,'schistes',c.col.muted);
+    txt(58,431,'E',c.col.ink,{bold:1,size:20}); txt(88,430,'grès anciens',c.col.muted);
+    // noms des fossiles, à côté des symboles de leur couche
+    this.fossLabs=[
+      txt(340,131,'nummulites',c.col.ink,{anchor:'middle',op:0}),
+      txt(340,201,'ammonites',c.col.ink,{anchor:'middle',op:0}),
+      txt(340,271,'trilobites',c.col.ink,{anchor:'middle',op:0}),
+    ];
+    this.dLab=txt(160,293,'discordance',c.col.c3,{anchor:'middle',op:0});
+    this.fLab=txt(508,64,'faille normale',c.col.acc,{anchor:'end',op:0});
+    this.fLead=c.el(G,'line',{x1:512,y1:70,x2:520,y2:87,stroke:c.col.acc,'stroke-width':2,opacity:0});
+    this.aw1=c.arrow(G,c.col.acc,4); this.aw2=c.arrow(G,c.col.acc,4);
+    // ---------- ligne de lecture ----------
+    const R=c.layer('read');
+    this.rline=c.el(R,'line',{x1:40,y1:118,x2:640,y2:118,stroke:c.col.c2,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.hit=c.el(R,'line',{x1:40,y1:118,x2:640,y2:118,stroke:c.col.c2,'stroke-width':22,opacity:0,'pointer-events':'all'});
+    this.handle=c.el(R,'circle',{cx:628,cy:118,r:11,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    const onMove=p=>{ c.stop('p'); c.state.p=c.clamp((p.y-90)/350,0,1); };
+    c.drag(this.handle,onMove); c.drag(this.hit,onMove);
+    // ---------- panneau de droite ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:820,y:74,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent='Couche atteinte par la ligne';
+    this.pBig=c.el(P,'text',{x:820,y:134,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    this.pName=c.el(P,'text',{x:820,y:166,'font-size':19,'text-anchor':'middle',fill:c.col.ink});
+    this.pRank=c.el(P,'text',{x:820,y:198,'font-size':18,'font-weight':600,'text-anchor':'middle',fill:c.col.c3});
+    this.pRel1=c.el(P,'text',{x:820,y:228,'font-size':16,'text-anchor':'middle',fill:c.col.muted});
+    this.pRel2=c.el(P,'text',{x:820,y:252,'font-size':16,'text-anchor':'middle',fill:c.col.muted});
+    this.rows=LAYERS.map((L,i)=>{ const y=272+i*40, g=c.el(P,'g',{});
+      const r=c.el(g,'rect',{x:696,y,width:248,height:34,rx:8,fill:c.col.c2,opacity:0});
+      const lt=c.el(g,'text',{x:712,y:y+23,'font-size':18,'font-weight':700,fill:c.col.muted}); lt.textContent=L.L;
+      const nm=c.el(g,'text',{x:742,y:y+23,'font-size':16,fill:c.col.muted}); nm.textContent=L.rock;
+      const rk=c.el(g,'text',{x:936,y:y+23,'font-size':16,'text-anchor':'end',fill:c.col.muted}); rk.textContent='rang '+(i+1);
+      return {r,lt,nm,rk}; });
+  },
+  render(c,s,t){
+    const yL=90+350*s.p;
+    let i=0; while(i<4&&yL>=BND[i+1]) i++;
+    c.set(this.rline,{y1:yL,y2:yL}); c.set(this.hit,{y1:yL,y2:yL}); c.set(this.handle,{cy:yL});
+    const on=s.handles>.5;
+    this.hit.style.pointerEvents=on?'all':'none';
+    this.handle.style.pointerEvents=on?'auto':'none';
+    // surbrillance de la couche atteinte, de part et d’autre de la faille
+    this.hlL.forEach((e,k)=>c.set(e,{opacity:k===i?.16:0}));
+    this.hlR.forEach((e,k)=>{ if(e) c.set(e,{opacity:k===i?.16:0}); });
+    // panneau : rang exact et relations d’âge relatif
+    const L=LAYERS[i];
+    const below=LAYERS.slice(i+1).map(o=>o.L), above=LAYERS.slice(0,i).map(o=>o.L);
+    const joinFr=a=>a.length>1?a.slice(0,-1).join(', ')+' et '+a[a.length-1]:a.join('');
+    this.pBig.textContent=L.L;
+    this.pName.textContent=L.rock+(L.foss?' '+L.foss:'');
+    this.pRank.textContent=L.L+' : rang '+(i+1)+' sur 5';
+    this.pRel1.textContent= i===0?'la plus jeune des cinq': i===4?'la plus ancienne des cinq':'plus récente que '+joinFr(below);
+    this.pRel2.textContent= (i===0||i===4)?'':'plus ancienne que '+joinFr(above);
+    this.rows.forEach((r,k)=>{ const act=k===i;
+      c.set(r.r,{opacity:act?.18:0});
+      c.set(r.lt,{fill:act?c.col.c2:c.col.muted});
+      c.set(r.nm,{fill:act?c.col.ink:c.col.muted});
+      c.set(r.rk,{fill:act?c.col.c3:c.col.muted}); });
+    // annotations étape par étape
+    c.set(this.fLab,{opacity:s.fault}); c.set(this.fLead,{opacity:s.fault});
+    this.aw1.set({x:514,y:200},{x:514,y:180},s.fault);   // bloc gauche soulevé
+    this.aw2.set({x:548,y:192},{x:548,y:214},s.fault);   // bloc droit abaissé
+    c.set(this.dLab,{opacity:s.disc});
+    this.fossLabs.forEach(e=>c.set(e,{opacity:s.foss}));
+    this.fossCirc.forEach(e=>c.set(e,{opacity:s.foss}));
+  },
+});
+</script></body></html>

@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pré-entraînement et ajustement · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Pré-entraînement et ajustement</b></nav><span class="lt-acts"><a href="../pages/pre-entrainement.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>Pré-entraînement et ajustement</h1>
+<p class="lede">Un modèle de langage a d'abord lu des milliards de textes, puis des dialogues questions-réponses. Cette page creuse ce que montre l'animation : ce que change chaque phase, pourquoi les mêmes poids servent deux fois, et pourquoi ils ne bougent plus quand tu discutes avec lui.</p>
+
+<h2>L'idée</h2>
+<p>Un modèle de langage est un grand réseau de neurones dont le comportement est entièrement fixé par ses <b>poids</b> : des nombres, ajustés pendant l'entraînement, qui déterminent les probabilités du token suivant (voir les pages sur le neurone et la rétropropagation). Un modèle comme ceux que tu utilises est fabriqué en <b>deux phases d'entraînement</b>, avec exactement les mêmes poids du début à la fin.</p>
+<p><b>Phase 1, le pré-entraînement.</b> Le modèle déroule des milliards de textes : pages web, articles, livres, discussions. Sur chaque texte, sa seule tâche est de prédire le token suivant. Personne ne lui dit jamais quoi répondre à une question : la cible, c'est le texte lui-même, sa simple suite.</p>
+<p><b>Phase 2, l'ajustement.</b> On lui montre des dialogues : une question, puis une bonne réponse d'assistant. Le mécanisme ne change pas — toujours prédire des tokens — mais les cibles deviennent des réponses d'assistant.</p>
+<div class="formula">
+Phase 1 — cible : la suite du texte (« … sur le canapé. »)<br>
+Phase 2 — cible : la réponse d'assistant (« Je vais bien, merci. »)<br>
+Mêmes poids dans les deux phases : seules les cibles changent
+</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Deux phases d'entraînement : en phase 1, des textes défilent et les molettes de poids tournent ; en phase 2, des dialogues question-réponse dirigent les corrections ; pendant la conversation, les poids sont figés">
+  <text x="40" y="36" font-size="15" font-weight="bold" fill="#ff7a59">Phase 1 · pré-entraînement</text>
+  <rect x="40" y="48" width="270" height="66" rx="8" fill="none" stroke="#ff7a59" stroke-width="2"/>
+  <text x="54" y="70" font-size="12" fill="#ff7a59">« Il était une »</text>
+  <text x="54" y="88" font-size="12" fill="#ff7a59">« Recette : farine, »</text>
+  <text x="54" y="106" font-size="12" fill="#ff7a59">« Le maire a annoncé »</text>
+  <line x1="316" y1="81" x2="346" y2="81" stroke="#ff7a59" stroke-width="2.5"/>
+  <polygon points="356,81 344,75 344,87" fill="#ff7a59"/>
+  <circle cx="392" cy="81" r="24" fill="none" stroke="#ffd166" stroke-width="3"/>
+  <line x1="392" y1="81" x2="392" y2="62" stroke="#ffd166" stroke-width="3"/>
+  <path d="M 424 74 A 33 33 0 0 0 385 49" fill="none" stroke="#ffd166" stroke-width="2"/>
+  <polygon points="377,49 389,42 391,56" fill="#ffd166"/>
+  <text x="392" y="128" text-anchor="middle" font-size="13" fill="#ffd166">poids ajustés</text>
+  <text x="430" y="74" font-size="13" fill="#8a95b3">prédire le token</text>
+  <text x="430" y="92" font-size="13" fill="#8a95b3">suivant, partout</text>
+  <text x="40" y="164" font-size="15" font-weight="bold" fill="#4fd1c5">Phase 2 · ajustement</text>
+  <rect x="40" y="176" width="270" height="30" rx="10" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="54" y="196" font-size="12" fill="#4fd1c5">Q · Comment vas-tu ?</text>
+  <rect x="40" y="214" width="270" height="30" rx="10" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="54" y="234" font-size="12" fill="#4fd1c5">A · Je vais bien, merci.</text>
+  <line x1="316" y1="210" x2="346" y2="210" stroke="#4fd1c5" stroke-width="2.5"/>
+  <polygon points="356,210 344,204 344,216" fill="#4fd1c5"/>
+  <circle cx="392" cy="210" r="24" fill="none" stroke="#ffd166" stroke-width="3"/>
+  <line x1="392" y1="210" x2="392" y2="191" stroke="#ffd166" stroke-width="3"/>
+  <text x="392" y="258" text-anchor="middle" font-size="13" fill="#ffd166">mêmes poids, cibles changées</text>
+  <text x="430" y="203" font-size="13" fill="#8a95b3">corrections dirigées</text>
+  <text x="430" y="221" font-size="13" fill="#8a95b3">vers la réponse</text>
+  <line x1="40" y1="278" x2="600" y2="278" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <text x="40" y="296" font-size="13" fill="#8a95b3">Phase 3, la conversation : plus aucun ajustement</text>
+  <circle cx="470" cy="290" r="10" fill="none" stroke="#8a95b3" stroke-width="2.5"/>
+  <line x1="470" y1="290" x2="470" y2="281" stroke="#8a95b3" stroke-width="2.5"/>
+  <text x="490" y="294" font-size="13" fill="#8a95b3">poids figés</text>
+</svg>
+<figcaption>Les deux phases entraînent exactement les mêmes poids : en phase 1, la cible est la suite d'un texte quelconque ; en phase 2, c'est la réponse d'assistant d'un dialogue. Pendant la conversation, plus aucune correction n'a lieu.</figcaption>
+</figure>
+<ol>
+  <li><b>Phase 1.</b> Le modèle parcourt un texte. À chaque position, il prédit le token suivant ; on compare avec le vrai token du texte, et on corrige légèrement les poids dans le sens qui réduit l'erreur (le même principe que la descente de gradient).</li>
+  <li>Ces corrections minuscules, répétées sur des milliards de textes, installent la langue, les faits courants, les styles d'écriture. Personne n'a étiqueté « ceci est une règle de grammaire » : tout sort du seul exercice de prédiction.</li>
+  <li><b>Phase 2.</b> Le mécanisme est identique : prédire des tokens. Mais les exemples sont des dialogues — une question, puis la réponse attendue de l'assistant — et on corrige les poids quand la prédiction s'en écarte.</li>
+  <li>La <b>direction</b> des corrections change : les mêmes poids glissent vers le comportement d'assistant. L'ajustement modifie le modèle pré-entraîné, il ne repart pas de zéro.</li>
+  <li>Entraînement terminé, les poids sont <b>figés</b>. Pendant la conversation, aucune correction n'a lieu : chaque réponse est un calcul avec les mêmes poids, jusqu'au dernier token.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Sur un modèle d'exemple, juste après le token « Bonjour » : en fin de phase 1, la distribution met « , » à 22 %, « ! » à 14 %, « je » à 9 %, le reste à 55 % — le modèle prolonge un fragment de texte. Après l'ajustement, la même position met « Je » à 61 %, « Bonjour » à 12 %, « ! » à 8 % — le modèle démarre une réponse d'assistant. Mêmes poids de départ, cibles différentes, donc distributions différentes (valeurs de démonstration).</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le modèle apprend de notre conversation. » Non.</b> Pendant la conversation, les poids sont figés : aucune correction n'a lieu. Chaque réponse est calculée avec les poids d'aujourd'hui, identiques à ceux d'hier. Le modèle ne garde de vos échanges que le texte du contexte envoyé, jamais une mise à jour de ses poids.</div>
+<div class="note pitfall"><b>« La phase 2 remplace la phase 1. » Non.</b> L'ajustement part du modèle pré-entraîné et n'en modifie les poids qu'à la marge. Sur quelques milliers à quelques millions de dialogues, impossible de réapprendre une langue entière : la connaissance vient de la phase 1, la phase 2 dirige seulement la manière de s'en servir.</div>
+<div class="note"><b>L'ajustement se fait souvent en plusieurs étapes.</b> Une méthode répandue ajoute des préférences humaines : on fait comparer plusieurs réponses par des personnes, et les poids sont corrigés pour favoriser celles qui ont été jugées meilleures (on parle de RLHF, apprentissage par renforcement à partir de retours humains). L'idée reste la même : orienter les mêmes poids vers le comportement attendu.</div>
+<div class="note"><b>L'ajustement apprend un style, pas la vérité.</b> La phase 2 enseigne à répondre comme un assistant : ton utile, format clair, refus quand il faut. Elle ne rend pas les prédictions vraies : un modèle bien ajusté peut encore énoncer un fait faux avec assurance (voir la page sur les hallucinations).</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le pré-entraînement massif a pris son essor avec les grands modèles de langage. GPT-3, publié en 2020 par l'entreprise OpenAI, est entraîné à prédire le token suivant sur environ 300 milliards de tokens, d'après l'article scientifique qui le décrit. En 2022, l'article d'InstructGPT (Ouyang et ses collègues) montre l'intérêt de l'ajustement : un modèle de 1,3 milliard de paramètres, entraîné sur des réponses rédigées puis comparées par des humains, est préféré par les évaluateurs au modèle GPT-3 bien plus gros, de 175 milliards de paramètres. Ce résultat a popularisé la succession pré-entraînement massif puis ajustement dirigé, devenue standard depuis.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="predire-token.html">Prédire le mot suivant</a></li>
+  <li><a href="tokens.html">Les tokens</a></li>
+  <li><a href="retropropagation.html">La rétropropagation</a></li>
+  <li><a href="hallucinations.html">Les hallucinations</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/pre-entrainement.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

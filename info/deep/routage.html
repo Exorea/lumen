@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le routage · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le routage</b></nav><span class="lt-acts"><a href="../pages/routage.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>Le routage</h1>
+<p class="lede">Quand tu ouvres une page web, ta demande traverse quelques routeurs qui ne se connaissent presque pas. Comment trouvent-ils le chemin, sans carte d'ensemble ? C'est le routage.</p>
+
+<h2>L'idée</h2>
+<p>Sur Internet, ta demande passe de machine en machine : ce sont les <b>routeurs</b>. Chaque routeur ne connaît que ses voisins immédiats, et garde une petite table qui dit, pour chaque destination, vers quel voisin envoyer le paquet. Puis il passe le relais, sans jamais savoir qui viendra après. La règle tient en une phrase :</p>
+<div class="formula">Chaque routeur ne connaît que ses voisins.<br>Pour chaque destination, il garde le voisin qui annonce la plus courte distance.</div>
+<p>Ces « distances » ne sont pas toujours des kilomètres : on peut compter des sauts, un temps de trajet ou un prix. Les routeurs s'échangent leurs distances à intervalles réguliers, et chaque table se met à jour toute seule. C'est ce mécanisme purement local qui fait voyager tes paquets à travers le monde.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Réseau de six routeurs : la route choisie (jaune) contourne le lien coupé (tirets bleus) en passant par le routeur du sud">
+  <!-- liens gris -->
+  <line x1="80" y1="235" x2="180" y2="150" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="180" y1="150" x2="330" y2="85" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="180" y1="150" x2="320" y2="245" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="320" y1="245" x2="470" y2="160" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="470" y1="160" x2="567" y2="80" stroke="#3a4566" stroke-width="2.5"/>
+  <!-- lien coupé -->
+  <line x1="330" y1="85" x2="470" y2="160" stroke="#7cc4ff" stroke-width="2.5" stroke-dasharray="7 7"/>
+  <text x="415" y="108" font-size="14" fill="#7cc4ff" text-anchor="middle">lien coupé</text>
+  <!-- route active -->
+  <polyline points="80,235 180,150 330,85 320,245 470,160 585,80" fill="none" stroke="#ffd166" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- routeurs -->
+  <circle cx="80" cy="235" r="17" fill="#ff7a59"/>
+  <circle cx="180" cy="150" r="17" fill="#4fd1c5"/>
+  <circle cx="330" cy="85" r="17" fill="#4fd1c5"/>
+  <circle cx="320" cy="245" r="17" fill="#4fd1c5"/>
+  <circle cx="470" cy="160" r="17" fill="#4fd1c5"/>
+  <rect x="567" y="62" width="36" height="36" rx="4" fill="#9b8cff"/>
+  <text x="80" y="274" text-anchor="middle" font-size="14" fill="#8a95b3">émetteur</text>
+  <text x="585" y="120" text-anchor="middle" font-size="14" fill="#8a95b3">récepteur</text>
+  <text x="180" y="120" text-anchor="middle" font-size="13" fill="#8a95b3">R1</text>
+  <text x="330" y="55" text-anchor="middle" font-size="13" fill="#8a95b3">R2</text>
+  <text x="320" y="285" text-anchor="middle" font-size="13" fill="#8a95b3">R3</text>
+  <text x="470" y="196" text-anchor="middle" font-size="13" fill="#8a95b3">R4</text>
+  <!-- paquets -->
+  <circle cx="130" cy="192" r="7" fill="#ff7a59"/>
+  <circle cx="255" cy="118" r="7" fill="#ff7a59"/>
+  <circle cx="395" cy="202" r="7" fill="#ff7a59"/>
+</svg>
+<figcaption>La route choisie (jaune) contourne le lien coupé (tirets bleus) en repassant par le routeur du sud ; les paquets (orange) suivent ce détour sans jamais voir la carte d'ensemble.</figcaption>
+</figure>
+<ol>
+  <li>Un paquet arrive à un routeur. Celui-ci lit seulement l'adresse de destination, inscrite dans l'en-tête du paquet, puis consulte sa table : « pour cette destination, envoyer à tel voisin ».</li>
+  <li>Le routeur ne connaît que ses voisins et les distances qu'ils annoncent. Il ne voit jamais la carte d'ensemble : personne ne la possède.</li>
+  <li>Quand une annonce change, chaque table se recalcule : on garde le voisin qui annonce la plus petite distance, à laquelle on ajoute le saut pour l'atteindre.</li>
+  <li>Si un lien tombe en panne, son annonce disparaît : les tables voisines basculent vers un autre voisin, et le flux se détourne tout seul.</li>
+  <li>Couper un lien ne stoppe donc pas le trafic : il le détourne. Le réseau cherche une autre route, même plus longue.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Le routeur R1 hésite entre deux voisins. R2 annonce : « je joins le récepteur en 2 sauts ». R3 annonce : « je le joins en 5 sauts ». R1 calcule : via R2, 2 + 1 = 3 sauts ; via R3, 5 + 1 = 6 sauts. Il inscrit « via R2, 3 sauts » dans sa table. Si R2 retire son annonce parce que son lien est coupé, R1 bascule : via R3, 6 sauts valent mieux que rien.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le routeur voit la carte du réseau. » Faux.</b> Il ne connaît que ses voisins et les distances qu'ils annoncent. Sa table se remplit par échanges successifs, un peu comme une rumeur qui se propage de proche en proche : chaque routeur fait confiance à ce qu'on lui dit, sans vérifier.</div>
+<div class="note pitfall"><b>« Couper un lien arrête le trafic. » Non.</b> Le flux se détourne vers une autre route, parfois beaucoup plus longue. Et si tous les paquets affluaient d'un coup sur la seule route restante, elle risquerait la <b>congestion</b> : les files d'attente s'allongent, tout ralentit, exactement comme un embouteillage sur une déviation.</div>
+<div class="note pitfall"><b>« Plus court veut toujours dire meilleur. » Pas forcément.</b> La distance peut compter des sauts, un temps de trajet ou un prix. Et un détour plus long peut éviter un lien déjà saturé : arriver vite sur une route bondée vaut souvent moins que partir par un chemin calme.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le mathématicien américain <b>Richard Bellman</b> publie en <b>1958</b> une méthode de programmation dynamique qui calcule des plus courts chemins sans voir tout le réseau : chaque nœud se fie aux distances annoncées par ses voisins. Cette idée équipe les premiers protocoles de routage d'ARPANET, l'ancêtre d'Internet, dès la fin des années 1960, ainsi que des protocoles encore utilisés aujourd'hui comme RIP. La commutation de paquets, elle, est défendue au début des années 1960 par <b>Paul Baran</b> aux États-Unis, puis par <b>Donald Davies</b> au National Physical Laboratory en Angleterre : c'est Davies qui invente le mot « paquet ».</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="binaire.html">Le binaire</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/routage.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

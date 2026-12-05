@@ -1,0 +1,197 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Chaîne alimentaire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Chaîne alimentaire : Soleil → plante (producteur) → lapin (proie) → renard (prédateur).
+   p = avancement de la chaîne (apparition des maillons) ; r = fraction d'énergie transmise à chaque maillon.
+   Énergies : plante 100 u (fixe), lapin 100r u, renard 100r² u ; pertes en chaleur : 100(1−r) puis 100r(1−r) u.
+   La flèche du Soleil n'a pas de nombre : la plante capte une partie de la lumière.
+   Toute la figure est fonction pure de l'état s et du temps t (rien n'accumule). */
+const f2=x=>{let s=VM.fmt(x,2); if(s.indexOf(',')>=0) s=s.replace(/0+$/,'').replace(/,$/,''); return s;};
+
+VM.run({
+  title:'Chaîne alimentaire', level:'6e',
+  base:{p:0.05, r:0.10, full:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur « % transmis »',
+  formula:'<span>Environ <b id="vm-rpc">10</b>&nbsp;% transmis, le reste perdu.</span>',
+  steps:[
+    {caption:'Le Soleil envoie de l’énergie.', state:{p:0.05}, dur:4000},
+    {caption:'La plante en capte une partie.', state:{p:0.25}, tween:2400, dur:4200},
+    {caption:'Le lapin mange la plante.', state:{p:0.45}, tween:2400, dur:4200},
+    {caption:'Le renard mange le lapin.', state:{p:0.65}, tween:2600, dur:4400},
+    {caption:'Une grande partie est perdue.', state:{p:0.80}, tween:2600, dur:4600},
+    {caption:'Bilan : environ 10 % transmis.', state:{p:1, r:0.10, full:1, formula:1}, tween:3000, dur:5200},
+    {caption:'À toi de régler le transfert.', state:{p:0.5, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    // ---------- cadre de la figure ----------
+    const FIG=c.layer('fig');
+    c.el(FIG,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,'fill-opacity':0.6,stroke:c.col.line,'stroke-width':2});
+    c.el(FIG,'text',{x:60,y:524,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    c.el(FIG,'text',{x:620,y:524,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent='flèche → : est mangé par';
+    // ---------- Soleil (c3), en haut à gauche ----------
+    const SU=c.layer('sun');
+    c.el(SU,'circle',{cx:85,cy:95,r:44,fill:c.col.c3,opacity:0.15});
+    this.sun=c.el(SU,'circle',{cx:85,cy:95,r:32,fill:c.col.c3});
+    this.rays=[22.5,67.5,112.5,157.5,202.5,247.5,292.5,337.5].map(a=>({
+      el:c.el(SU,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0.85}), a}));
+    c.el(SU,'text',{x:136,y:101,fill:c.col.c3,'font-size':17}).textContent='Soleil';
+    // ---------- producteur : touffe d'herbe (good), x 80–230 ----------
+    const PL=c.layer('plant');
+    this.plantG=c.el(PL,'g',{opacity:0});
+    c.el(this.plantG,'line',{x1:80,y1:458,x2:230,y2:458,stroke:c.col.good,'stroke-width':4,'stroke-linecap':'round',opacity:0.9});
+    ['M96 458 Q90 428 98 396','M114 458 Q120 424 112 386','M132 458 Q126 430 136 404',
+     'M150 458 Q156 422 146 374','M168 458 Q162 430 172 398','M186 458 Q192 426 182 392',
+     'M204 458 Q198 432 208 406','M222 458 Q228 424 218 388'
+    ].forEach(d=>c.el(this.plantG,'path',{d,fill:'none',stroke:c.col.good,'stroke-width':5,'stroke-linecap':'round'}));
+    c.el(this.plantG,'ellipse',{cx:112,cy:382,rx:4.5,ry:8,fill:c.col.good,transform:'rotate(-8 112 382)'});
+    c.el(this.plantG,'ellipse',{cx:208,cy:384,rx:4.5,ry:8,fill:c.col.good,transform:'rotate(6 208 384)'});
+    const labPlant=c.el(this.plantG,'text',{x:155,y:482,'text-anchor':'middle','font-size':16});
+    c.el(labPlant,'tspan',{fill:c.col.good,'font-weight':700}).textContent='plante';
+    c.el(labPlant,'tspan',{fill:c.col.muted,dx:6}).textContent='(producteur)';
+    this.plantVal=c.el(this.plantG,'text',{x:240,y:462,fill:c.col.good,'font-size':19,'font-weight':700});
+    this.plantVal.textContent='100\u00A0u';
+    // ---------- lapin (c4), proie, centre (400, 370), tourné vers la plante ----------
+    const RA=c.layer('rabbit');
+    this.rabbitG=c.el(RA,'g',{opacity:0});
+    c.el(this.rabbitG,'ellipse',{cx:400,cy:372,rx:38,ry:26,fill:c.col.c4});
+    c.el(this.rabbitG,'circle',{cx:358,cy:346,r:17,fill:c.col.c4});
+    c.el(this.rabbitG,'ellipse',{cx:351,cy:322,rx:6,ry:17,fill:c.col.c4,transform:'rotate(-15 351 322)'});
+    c.el(this.rabbitG,'ellipse',{cx:365,cy:320,rx:6,ry:17,fill:c.col.c4,transform:'rotate(10 365 320)'});
+    c.el(this.rabbitG,'circle',{cx:352,cy:343,r:2.6,fill:c.col.bg});
+    c.el(this.rabbitG,'circle',{cx:342,cy:350,r:2.2,fill:c.col.bg});
+    c.el(this.rabbitG,'circle',{cx:440,cy:358,r:8,fill:'#ffffff',opacity:0.92,stroke:c.col.c4,'stroke-width':2});
+    c.el(this.rabbitG,'ellipse',{cx:386,cy:394,rx:13,ry:6,fill:c.col.c4});
+    c.el(this.rabbitG,'ellipse',{cx:414,cy:394,rx:11,ry:5,fill:c.col.c4});
+    c.el(this.rabbitG,'text',{x:400,y:434,'text-anchor':'middle',fill:c.col.c4,'font-size':16,'font-weight':700}).textContent='lapin';
+    c.el(this.rabbitG,'text',{x:400,y:454,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='proie';
+    // ---------- renard (c1), prédateur, centre ~(545, 195), tourné vers le lapin ----------
+    const FO=c.layer('fox');
+    this.foxG=c.el(FO,'g',{opacity:0});
+    c.el(this.foxG,'ellipse',{cx:548,cy:202,rx:44,ry:25,fill:c.col.c1});
+    c.el(this.foxG,'ellipse',{cx:612,cy:198,rx:20,ry:13,fill:c.col.c1,transform:'rotate(-25 612 198)'});
+    c.el(this.foxG,'circle',{cx:629,cy:185,r:6.5,fill:'#ffffff',opacity:0.92});
+    c.el(this.foxG,'circle',{cx:502,cy:184,r:17,fill:c.col.c1});
+    c.el(this.foxG,'path',{d:'M491 171 Q483 158 485 148 Q495 155 503 165 Z',fill:c.col.c1});
+    c.el(this.foxG,'path',{d:'M506 169 Q513 156 516 148 Q521 160 520 171 Z',fill:c.col.c1});
+    c.el(this.foxG,'path',{d:'M490 190 Q470 195 465 200 Q472 206 491 208 Z',fill:c.col.c1});
+    c.el(this.foxG,'circle',{cx:497,cy:180,r:2.6,fill:c.col.bg});
+    c.el(this.foxG,'ellipse',{cx:530,cy:226,rx:7,ry:12,fill:c.col.c1});
+    c.el(this.foxG,'ellipse',{cx:566,cy:226,rx:7,ry:12,fill:c.col.c1});
+    c.el(this.foxG,'text',{x:548,y:264,'text-anchor':'middle',fill:c.col.c1,'font-size':16,'font-weight':700}).textContent='renard';
+    c.el(this.foxG,'text',{x:548,y:284,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='prédateur';
+    // ---------- flèches de flux (couleur de l'émetteur) et pertes en chaleur (acc) ----------
+    const FL=c.layer('flux');
+    this.arrSun=c.arrow(FL,c.col.c3,5);
+    this.labSun=c.el(FL,'text',{x:140,y:208,'text-anchor':'start',fill:c.col.c3,'font-size':16,opacity:0});
+    this.labSun.textContent='lumière';
+    this.arrP=c.arrow(FL,c.col.good,5);
+    this.labP=c.el(FL,'text',{x:292,y:380,'text-anchor':'middle',fill:c.col.good,'font-size':18,'font-weight':700,opacity:0});
+    this.arrF=c.arrow(FL,c.col.c4,5);
+    this.labF=c.el(FL,'text',{x:470,y:320,'text-anchor':'start',fill:c.col.c4,'font-size':18,'font-weight':700,opacity:0});
+    this.arrL1=c.arrow(FL,c.col.acc,5);
+    this.labL1=c.el(FL,'text',{x:260,y:350,'text-anchor':'start',fill:c.col.acc,'font-size':18,'font-weight':700,opacity:0});
+    this.arrL2=c.arrow(FL,c.col.acc,5);
+    this.labL2=c.el(FL,'text',{x:388,y:288,'text-anchor':'end',fill:c.col.acc,'font-size':18,'font-weight':700,opacity:0});
+    // ---------- panneau de droite : barres + bilan + curseur ----------
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'text',{x:820,y:72,'text-anchor':'middle',fill:c.col.ink,'font-size':18,'font-weight':700}).textContent='Bilan d’énergie';
+    c.el(PA,'text',{x:820,y:96,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='u : unité d’énergie';
+    const mkRow=(name,col,y)=>{
+      const g=c.el(PA,'g',{opacity:0});
+      c.el(g,'text',{x:700,y:y-8,'font-size':16,fill:col}).textContent=name;
+      c.el(g,'rect',{x:700,y:y,width:240,height:16,rx:5,fill:c.col.line,opacity:0.35});
+      const bar=c.el(g,'rect',{x:700,y:y,width:240,height:16,rx:5,fill:col});
+      const val=c.el(g,'text',{x:932,y:y+13,'text-anchor':'end',fill:c.col.bg,'font-size':16,'font-weight':700});
+      return {g,bar,val,y};
+    };
+    this.rowP=mkRow('plante',c.col.good,120);
+    this.rowL=mkRow('lapin',c.col.c4,170);
+    this.rowR=mkRow('renard',c.col.c1,220);
+    this.bilanG=c.el(PA,'g',{opacity:0});
+    c.el(this.bilanG,'text',{x:700,y:272,'font-size':16,fill:c.col.muted}).textContent='pertes :';
+    c.el(this.bilanG,'text',{x:700,y:294,'font-size':16,fill:c.col.muted}).textContent='chaleur, restes, déchets';
+    this.bilan1=c.el(this.bilanG,'text',{x:700,y:322,'font-size':17,fill:c.col.acc,'font-weight':600});
+    this.bilan2=c.el(this.bilanG,'text',{x:700,y:348,'font-size':17,fill:c.col.ink});
+    this.bilanPct=c.el(this.bilanG,'text',{x:700,y:374,'font-size':16,fill:c.col.muted});
+    c.el(PA,'line',{x1:700,y1:392,x2:940,y2:392,stroke:c.col.line,'stroke-width':2,opacity:0.7});
+    // curseur « % transmis » (étape interactive)
+    this.sliderG=c.el(PA,'g',{opacity:0});
+    this.sliderLab=c.el(this.sliderG,'text',{x:700,y:414,'font-size':17,fill:c.col.ink});
+    c.el(this.sliderG,'line',{x1:700,y1:440,x2:940,y2:440,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.sliderG,'line',{x1:700,y1:440,x2:724,y2:440,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.handle=c.el(this.sliderG,'circle',{cx:724,cy:440,r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.sliderG,'text',{x:700,y:470,'font-size':16,fill:c.col.muted}).textContent='1\u00A0%';
+    c.el(this.sliderG,'text',{x:940,y:470,'text-anchor':'end','font-size':16,fill:c.col.muted}).textContent='20\u00A0%';
+    c.drag(this.handle,pt=>{
+      const u=c.clamp((pt.x-700)/240,0,1);
+      c.stop('r');
+      c.state.r=(1+Math.round(u*19))/100;   // de 1 % à 20 %, par pas de 1 %
+    });
+  },
+  render(c,s,t){
+    const p=s.p, r=s.r;
+    const vis=(a,b)=>Math.max(c.smooth(a,b,p), s.full);
+    // Soleil : rayons pulsants
+    c.set(this.sun,{r:32+1.5*Math.sin(t*2)});
+    this.rays.forEach((ry,k)=>{
+      const a=ry.a*Math.PI/180, o=40+4*Math.sin(t*2.2+k*1.7);
+      c.line(ry.el,{x:85+36*Math.cos(a),y:95+36*Math.sin(a)},{x:85+o*Math.cos(a),y:95+o*Math.sin(a)});
+    });
+    // apparitions selon p (full fige la chaîne complète aux étapes 6 et 7)
+    const oSun=vis(0.01,0.04);
+    this.arrSun.set({x:115,y:125},{x:166,y:390},oSun);
+    c.set(this.labSun,{opacity:oSun});
+    const vp=vis(0.16,0.24);
+    c.set(this.plantG,{opacity:vp});
+    const vr=vis(0.32,0.42), va=vis(0.34,0.44);
+    c.set(this.rabbitG,{opacity:vr});
+    this.arrP.set({x:234,y:408},{x:368,y:386},va*(0.8+0.2*Math.sin(t*3)));
+    c.set(this.labP,{opacity:va});
+    const vf=vis(0.50,0.60), vfa=vis(0.52,0.62);
+    c.set(this.foxG,{opacity:vf});
+    this.arrF.set({x:444,y:340},{x:500,y:204},vfa*(0.8+0.2*Math.sin(t*3+1)));
+    c.set(this.labF,{opacity:vfa});
+    const vl=vis(0.66,0.76);
+    this.arrL1.set({x:248,y:396},{x:248,y:304},vl*(0.75+0.25*Math.sin(t*3)));
+    this.arrL2.set({x:400,y:344},{x:400,y:246},vl*(0.75+0.25*Math.sin(t*3+1)));
+    c.set(this.labL1,{opacity:vl}); c.set(this.labL2,{opacity:vl});
+    // ---------- valeurs en direct (fonction de r) ----------
+    const eL=100*r, eR=100*r*r;
+    const p1=100*(1-r), p2=100*r*(1-r);
+    this.labP.textContent=f2(eL)+'\u00A0u';
+    this.labF.textContent=f2(eR)+'\u00A0u';
+    this.labL1.textContent='−'+f2(p1)+'\u00A0u';
+    this.labL2.textContent='−'+f2(p2)+'\u00A0u';
+    // panneau : barres (largeur ∝ énergie, plante = 100 u en référence)
+    const setRow=(row,w,txt,col,o)=>{
+      c.set(row.g,{opacity:o});
+      c.set(row.bar,{width:Math.max(w,0.5)});
+      if(w>70) c.set(row.val,{x:700+w-8,y:row.y+13,'text-anchor':'end',fill:c.col.bg});
+      else c.set(row.val,{x:700+w+8,y:row.y+13,'text-anchor':'start',fill:col});
+      row.val.textContent=txt;
+    };
+    setRow(this.rowP,240,'100\u00A0u',c.col.good,vp);
+    setRow(this.rowL,240*r,f2(eL)+'\u00A0u',c.col.c4,vr);
+    setRow(this.rowR,240*r*r,f2(eR)+'\u00A0u',c.col.c1,vf);
+    // bilan : les pertes affichées totalisent exactement ce qui manque pour faire 100 u
+    const vb=vis(0.86,0.96);
+    c.set(this.bilanG,{opacity:vb});
+    const tot=p1+p2;
+    this.bilan1.textContent=f2(p1)+' + '+f2(p2)+' = '+f2(tot)+'\u00A0u';
+    this.bilan2.textContent=f2(tot)+' + '+f2(eR)+' = 100\u00A0u';
+    this.bilanPct.textContent='environ '+f2(100*r)+'\u00A0% par maillon';
+    // curseur
+    const hx=700+(r-0.01)/0.19*240;
+    c.set(this.prog,{x2:hx});
+    c.set(this.handle,{cx:hx});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    c.set(this.sliderG,{opacity:s.handles});
+    this.sliderLab.textContent='% transmis : '+f2(100*r)+'\u00A0%';
+    // formule : pourcentage en direct
+    const rpc=document.getElementById('vm-rpc');
+    if(rpc) rpc.textContent=f2(100*r);
+  },
+});
+</script></body></html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raisonnement par récurrence · Pour aller plus loin · Mathématiques · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Raisonnement par récurrence</b></nav><span class="lt-acts"><a href="../pages/recurrence.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+
+<article class="deep">
+  <h1>Raisonnement par récurrence</h1>
+  <p class="lede">Prouver une propriété pour tous les entiers, un par un, serait interminable. Le raisonnement par récurrence règle le problème en trois étapes : on démarre, on transmet de proche en proche, et tous les entiers y passent — comme une rangée de dominos.</p>
+
+  <h2>L'énoncé</h2>
+  <p>Soit P(n) une propriété qui dépend d'un entier naturel n, par exemple « la somme des n premiers nombres impairs vaut n² ». Le raisonnement par récurrence dit que :</p>
+  <div class="formula"><span class="c1">P(0) est vraie</span> et <span class="c2">P(n) ⇒ P(n + 1) pour tout entier n</span> <span class="acc">entraînent</span> <span class="c3">P(n) est vraie pour tout entier n</span></div>
+  <p>On appelle <b>initialisation</b> la première condition, <b>hérédité</b> la seconde, et <b>conclusion</b> la conséquence. On peut aussi partir d'un rang n<sub>0</sub> : si P(n<sub>0</sub>) est vraie et si l'hérédité fait passer de n à n + 1 pour tout n ≥ n<sub>0</sub>, alors P(n) est vraie pour tout n ≥ n<sub>0</sub>.</p>
+
+  <h2>Comment ça marche, pas à pas</h2>
+  <figure class="fig">
+    <svg viewBox="0 0 640 300" role="img" aria-label="À gauche, une rangée de dominos dont le domino 0 est tombé, avec une flèche « n vers n + 1 » entre deux dominos ; à droite, un carré 4 × 4 rempli par couches en L de 1, 3, 5 et 7 cases.">
+      <defs>
+        <marker id="arrw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9b8cff"/>
+        </marker>
+      </defs>
+      <!-- rangée de dominos -->
+      <line x1="14" y1="232" x2="316" y2="232" stroke="#3a4566" stroke-width="3" stroke-linecap="round"/>
+      <rect x="20" y="208" width="78" height="24" rx="4" fill="#ff7a59" fill-opacity=".55"/>
+      <text x="59" y="221" text-anchor="middle" dominant-baseline="central" fill="#e8ecf6" font-size="16" font-weight="700">0</text>
+      <g>
+        <rect x="118" y="154" width="24" height="78" rx="4" fill="#ff7a59" fill-opacity=".92"/>
+        <text x="130" y="193" text-anchor="middle" dominant-baseline="central" fill="#0d1220" font-size="18" font-weight="700">1</text>
+        <rect x="158" y="154" width="24" height="78" rx="4" fill="#ff7a59" fill-opacity=".92"/>
+        <text x="170" y="193" text-anchor="middle" dominant-baseline="central" fill="#0d1220" font-size="18" font-weight="700">2</text>
+        <rect x="198" y="154" width="24" height="78" rx="4" fill="#ff7a59" fill-opacity=".92"/>
+        <text x="210" y="193" text-anchor="middle" dominant-baseline="central" fill="#0d1220" font-size="18" font-weight="700">3</text>
+        <rect x="238" y="154" width="24" height="78" rx="4" fill="#ff7a59" fill-opacity=".92"/>
+        <text x="250" y="193" text-anchor="middle" dominant-baseline="central" fill="#0d1220" font-size="18" font-weight="700">4</text>
+        <rect x="278" y="154" width="24" height="78" rx="4" fill="#ff7a59" fill-opacity=".92"/>
+        <text x="290" y="193" text-anchor="middle" dominant-baseline="central" fill="#0d1220" font-size="18" font-weight="700">5</text>
+      </g>
+      <text x="309" y="196" text-anchor="middle" fill="#8a95b3" font-size="20">…</text>
+      <path d="M214,138 Q230,114 246,138" fill="none" stroke="#9b8cff" stroke-width="3.5" stroke-linecap="round" marker-end="url(#arrw)"/>
+      <text x="230" y="106" text-anchor="middle" fill="#9b8cff" font-size="15" font-weight="700">n → n+1</text>
+      <text x="160" y="258" text-anchor="middle" fill="#8a95b3" font-size="13">le domino 0 tombe, la chute se transmet</text>
+      <!-- carré 4 × 4 par couches en L -->
+      <g stroke="#0d1220" stroke-width="2">
+        <rect x="400" y="190" width="42" height="42" rx="4" fill="#ff7a59" fill-opacity=".88"/>
+        <rect x="442" y="190" width="42" height="42" rx="4" fill="#ffd166" fill-opacity=".88"/>
+        <rect x="442" y="148" width="42" height="42" rx="4" fill="#ffd166" fill-opacity=".88"/>
+        <rect x="400" y="148" width="42" height="42" rx="4" fill="#ffd166" fill-opacity=".88"/>
+        <rect x="484" y="190" width="42" height="42" rx="4" fill="#7cc4ff" fill-opacity=".88"/>
+        <rect x="484" y="148" width="42" height="42" rx="4" fill="#7cc4ff" fill-opacity=".88"/>
+        <rect x="484" y="106" width="42" height="42" rx="4" fill="#7cc4ff" fill-opacity=".88"/>
+        <rect x="442" y="106" width="42" height="42" rx="4" fill="#7cc4ff" fill-opacity=".88"/>
+        <rect x="400" y="106" width="42" height="42" rx="4" fill="#7cc4ff" fill-opacity=".88"/>
+        <rect x="526" y="190" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+        <rect x="526" y="148" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+        <rect x="526" y="106" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+        <rect x="526" y="64" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+        <rect x="484" y="64" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+        <rect x="442" y="64" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+        <rect x="400" y="64" width="42" height="42" rx="4" fill="#4fd1c5" fill-opacity=".88"/>
+      </g>
+      <rect x="400" y="64" width="168" height="168" fill="none" stroke="#4fd1c5" stroke-width="3"/>
+      <g fill="#0d1220" font-size="15" font-weight="700" text-anchor="middle" dominant-baseline="central">
+        <text x="421" y="212">1</text>
+        <text x="463" y="170">3</text>
+        <text x="505" y="128">5</text>
+        <text x="547" y="86">7</text>
+      </g>
+      <text x="484" y="258" text-anchor="middle" fill="#8a95b3" font-size="13">1 + 3 + 5 + 7 = 16 cases, un carré 4 × 4</text>
+    </svg>
+    <figcaption>À gauche, la métaphore des dominos : P(0) fait tomber le domino 0, puis l'hérédité « n → n + 1 » transmet la chute de proche en proche. À droite, le carré de côté 4 rempli par couches en L de 1, 3, 5 et 7 cases.</figcaption>
+  </figure>
+  <ol>
+    <li><b>Initialisation.</b> On prouve P(0) vraie (ou P(n<sub>0</sub>), le premier rang utile) : le domino 0 tombe.</li>
+    <li><b>Hypothèse de récurrence.</b> On fixe un entier n et on <i>suppose</i> P(n) vraie : c'est le domino n, déjà tombé.</li>
+    <li><b>Hérédité.</b> Sous cette hypothèse, on démontre P(n + 1) vraie : le domino n fait tomber le domino n + 1.</li>
+    <li><b>Conclusion.</b> La propriété passe de 0 à 1, de 1 à 2, et ainsi de suite sans s'interrompre : elle est vraie pour tout n. Tous les dominos tombent.</li>
+  </ol>
+  <p>Prenons l'exemple animé, P(n) : « <span class="c3">1 + 3 + 5 + … + (2n − 1) = n<sup>2</sup></span> ». Dans un carré de côté n découpé en couches en L, la couche numéro k contient 2k − 1 cases : remplir le carré couche par couche, c'est ajouter 1, puis 3, puis 5, jusqu'à n<sup>2</sup> cases.</p>
+  <div class="note good"><b>Exemple chiffré.</b> Pour n = 4 : 1 + 3 + 5 + 7 = 16 = 4<sup>2</sup>. Prouvons la formule pour tout n. <b>Initialisation :</b> pour n = 0, la somme est vide, elle vaut 0 = 0<sup>2</sup>. <b>Hérédité :</b> si 1 + 3 + … + (2n − 1) = n<sup>2</sup>, alors en ajoutant 2n + 1 on obtient n<sup>2</sup> + 2n + 1 = (n + 1)<sup>2</sup>. <b>Conclusion :</b> la formule est vraie pour tout n.</div>
+
+  <h2>Cas particuliers et pièges</h2>
+  <div class="note pitfall"><b>L'hérédité seule ne suffit pas.</b> Si l'on prouve seulement « P(n) ⇒ P(n + 1) », rien ne démarre : les dominos restent debout. Prenons P(n) : « n > 10 » ; si n > 10, alors n + 1 > 10, pourtant P(0) est fausse.</div>
+  <div class="note pitfall"><b>Dans l'hérédité, on suppose P(n) vraie.</b> C'est l'hypothèse de récurrence. Erreur fréquente : utiliser P(n + 1) pour prouver P(n + 1), ce qui tourne en rond ; ou vouloir démontrer P(n) au lieu de l'implication seule.</div>
+  <div class="note pitfall"><b>Bien choisir le rang de départ.</b> Beaucoup de suites commencent à n = 1 ou n = 2 : on initialise à ce rang, et la conclusion vaut pour tout n au-delà.</div>
+  <div class="note"><b>Récurrence forte.</b> Quand P(n + 1) dépend de plusieurs rangs précédents, on suppose vraies toutes les P(k) pour k ≤ n afin de prouver P(n + 1) : c'est le cas pour la suite de Fibonacci, u(n + 2) = u(n + 1) + u(n).</div>
+
+  <h2>Un peu d'histoire</h2>
+  <p>L'idée germe bien avant d'être nommée. Dès 1575, le mathématicien sicilien Francesco Maurolico l'emploie dans ses <i>Arithmétiques</i> pour prouver que 1 + 3 + … + (2n − 1) = n<sup>2</sup>, l'exemple même de l'animation. On attribue souvent à Blaise Pascal la première formulation claire du principe, dans son <i>Traité du triangle arithmétique</i> (1654) : ses démonstrations s'appuient sur « deux lemmes », l'initialisation et l'hérédité. Le principe prend sa forme moderne avec les axiomes de Peano (1889). L'image des dominos, elle, est une métaphore bien plus récente.</p>
+
+  <h2>Notions liées</h2>
+  <ul class="related">
+    <li><a href="somme-gauss.html">Somme des entiers 1 + 2 + … + n</a></li>
+    <li><a href="somme-geometrique.html">Somme géométrique 1 + q + … + q<sup>n</sup></a></li>
+    <li><a href="tvi.html">Théorème des valeurs intermédiaires</a></li>
+    <li><a href="equa-diff.html">Équation différentielle y′ = ky</a></li>
+  </ul>
+
+  <a class="deep-cta" href="../pages/recurrence.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

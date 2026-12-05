@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Vitesse moyenne</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Vitesse moyenne (5e). Un cycliste parcourt une route sinueuse à vitesse constante v.
+   d = distance parcourue (le trajet, en orange sur la route) ; t = durée (chrono, turquoise).
+   Le graphe d(t) est une droite de pente v. Dernière étape : on règle v entre 2 et 12 m/s,
+   la droite d = v×t se retrace, le cycliste avance et les valeurs suivent en direct. */
+const PL={l:748,r:948,t:112,b:318};                  // zone du graphe (panneau droit)
+const TX=t=>PL.l+(t/60)*(PL.r-PL.l);                 // temps t (s) -> x
+const DY=d=>PL.b-(d/720)*(PL.b-PL.t);                // distance d (m) -> y
+const ROAD=[[90,450],[240,430],[230,300],[390,260],[370,150],[530,140]];   // route sinueuse
+const DMAX=720;                                      // la route entière vaut 720 m
+
+VM.run({
+  title:'Vitesse moyenne', level:'5e',
+  base:{t:0, v:6, graph:0, pente:0, corde:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de vitesse',
+  formula:'<span><span style="color:var(--c3);font-weight:700">v</span> = '+VM.frac('<span id="fd" style="color:var(--c1)">0\u00A0m</span>','<span id="ft" style="color:var(--c2)">0\u00A0s</span>')+' = <span id="fv" style="color:var(--c3);font-weight:700">6,0\u00A0m/s</span></span>',
+  steps:[
+    {caption:'Départ : t = 0\u00A0s.', state:{t:0}, dur:4200},
+    {caption:'Le cycliste roule à vitesse constante.', state:{t:60}, tween:6500, dur:7600},
+    {caption:'La courbe d(t) est une droite.', state:{graph:1}, tween:2800, dur:5200},
+    {caption:'La pente de la droite, c’est v.', state:{pente:1, corde:1}, tween:2200, dur:5600},
+    {caption:'v = d/t.', state:{formula:1}, tween:1600, dur:5200},
+    {caption:'À toi : règle la vitesse v.', state:{handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const txt=(parent,x,y,str,fill,size,anchor,w)=>{const e=c.el(parent,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'start'});if(w)e.setAttribute('font-weight',w);e.textContent=str;return e;};
+
+    /* ---------- route sinueuse (Catmull-Rom -> Bezier), échantillonnée pour l'abscisse curviligne ---------- */
+    const n=ROAD.length, pt=i=>ROAD[Math.max(0,Math.min(n-1,i))];
+    let d='M'+ROAD[0][0]+' '+ROAD[0][1]; const segs=[];
+    for(let i=0;i<n-1;i++){
+      const p0=pt(i-1),p1=pt(i),p2=pt(i+1),p3=pt(i+2);
+      const c1={x:p1[0]+(p2[0]-p0[0])/6, y:p1[1]+(p2[1]-p0[1])/6};
+      const c2={x:p2[0]-(p3[0]-p1[0])/6, y:p2[1]-(p3[1]-p1[1])/6};
+      d+='C'+c1.x.toFixed(1)+' '+c1.y.toFixed(1)+' '+c2.x.toFixed(1)+' '+c2.y.toFixed(1)+' '+p2[0]+' '+p2[1];
+      segs.push({p1:{x:p1[0],y:p1[1]},c1,c2,p2:{x:p2[0],y:p2[1]}});
+    }
+    const M=200, SX=[ROAD[0][0]], SY=[ROAD[0][1]], CUM=[0];
+    let lx=ROAD[0][0], ly=ROAD[0][1];
+    for(const s of segs) for(let k=1;k<=M;k++){
+      const u=k/M, w=1-u;
+      const x=w*w*w*s.p1.x+3*w*w*u*s.c1.x+3*w*u*u*s.c2.x+u*u*u*s.p2.x;
+      const y=w*w*w*s.p1.y+3*w*w*u*s.c1.y+3*w*u*u*s.c2.y+u*u*u*s.p2.y;
+      SX.push(x); SY.push(y); CUM.push(CUM[CUM.length-1]+Math.hypot(x-lx,y-ly)); lx=x; ly=y;
+    }
+    const LR=c.layer('road');
+    c.el(LR,'path',{d,fill:'none',stroke:ln,'stroke-width':36,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(LR,'path',{d,fill:'none',stroke:c.col.bg,'stroke-width':3,'stroke-dasharray':'14 12'});
+    this.trav=c.el(LR,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':36,'stroke-linecap':'butt','stroke-dasharray':'0 99999'});
+    this.roadLen=this.trav.getTotalLength();
+    /* position sur la route à la distance parcourue dd (m) : fonction pure de dd */
+    this.posAt=dd=>{
+      const target=Math.max(0,Math.min(DMAX,dd))/DMAX*this.roadLen;
+      let lo=0, hi=CUM.length-1;
+      while(lo<hi){const m=(lo+hi)>>1; if(CUM[m]<target) lo=m+1; else hi=m;}
+      const i=Math.max(1,lo), l0=CUM[i-1], l1=CUM[i];
+      const f=Math.max(0,Math.min(1,l1>l0?(target-l0)/(l1-l0):0));
+      const j=Math.min(SX.length-1,i+1), k=Math.max(0,i-1);
+      let tx=SX[j]-SX[k], ty=SY[j]-SY[k]; const nn=Math.hypot(tx,ty)||1;
+      return {x:SX[i-1]+(SX[i]-SX[i-1])*f, y:SY[i-1]+(SY[i]-SY[i-1])*f, tx:tx/nn, ty:ty/nn};
+    };
+    /* drapeaux départ / arrivée */
+    c.el(LR,'line',{x1:68,y1:472,x2:68,y2:436,stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(LR,'path',{d:'M68 436 L96 443 L68 450 Z',fill:ink});
+    txt(LR,72,496,'départ',mut,16,'middle');
+    c.el(LR,'line',{x1:556,y1:168,x2:556,y2:132,stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(LR,'path',{d:'M556 132 L584 139 L556 146 Z',fill:ink});
+    txt(LR,556,192,'arrivée · 720\u00A0m',mut,16,'middle');
+    txt(LR,45,36,'schéma, pas à l’échelle',mut,16);
+    /* corde (ligne droite départ -> cycliste) : ce n'est PAS d */
+    this.cordeG=c.el(LR,'g',{opacity:0});
+    c.el(this.cordeG,'line',{x1:200,y1:521,x2:232,y2:521,stroke:mut,'stroke-width':3,'stroke-dasharray':'8 8'});
+    txt(this.cordeG,240,527,'ligne droite en pointillés ≠ d',mut,16);
+    this.chord=c.el(this.cordeG,'line',{stroke:mut,'stroke-width':3,'stroke-dasharray':'8 8'});
+
+    /* ---------- cycliste ---------- */
+    const LB=c.layer('bike');
+    this.bike=c.el(LB,'g',{});
+    c.el(this.bike,'circle',{cx:-15,cy:0,r:11,fill:'none',stroke:ink,'stroke-width':3.5});
+    c.el(this.bike,'circle',{cx:15,cy:0,r:11,fill:'none',stroke:ink,'stroke-width':3.5});
+    c.el(this.bike,'path',{d:'M-15 0 L-3 -17 L15 0 Z M-3 -17 L-8 -17 M15 0 L20 -9',fill:'none',stroke:ink,'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    c.el(this.bike,'path',{d:'M-3 -17 L5 -31 M5 -31 L14 -22',fill:'none',stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(this.bike,'circle',{cx:7,cy:-36,r:6,fill:ink});
+    /* flèche vitesse, tangente à la trajectoire */
+    const AR=c.layer('arr');
+    this.varr=c.arrow(AR,c.col.c3,5);
+    this.vlab=txt(AR,0,0,'v',c.col.c3,20,'middle',700);
+    this.vlab.setAttribute('font-style','italic');
+
+    /* ---------- chrono ---------- */
+    const LC=c.layer('chrono');
+    c.el(LC,'circle',{cx:110,cy:120,r:40,fill:c.col.panel,stroke:ln,'stroke-width':3});
+    for(let k=0;k<12;k++){const a=k*30*Math.PI/180;
+      c.el(LC,'line',{x1:110+33*Math.cos(a),y1:120+33*Math.sin(a),x2:110+39*Math.cos(a),y2:120+39*Math.sin(a),stroke:mut,'stroke-width':2});}
+    this.hand=c.el(LC,'line',{x1:110,y1:120,x2:110,y2:90,stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(LC,'circle',{cx:110,cy:120,r:4,fill:c.col.c2});
+    txt(LC,110,72,'chrono',mut,16,'middle');
+    this.tT=txt(LC,110,192,'t = 0\u00A0s',c.col.c2,22,'middle',700);
+    this.dD=txt(LC,110,224,'d = 0\u00A0m',c.col.c1,22,'middle',700);
+
+    /* ---------- panneau droit : graphe d(t) + curseur ---------- */
+    const GP=c.layer('panel');
+    c.el(GP,'rect',{x:680,y:55,width:280,height:428,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(GP,820,88,'graphe d(t)',ink,19,'middle',700);
+    const ax={stroke:ln,'stroke-width':2.5};
+    c.el(GP,'line',{...ax,x1:PL.l,y1:PL.t-6,x2:PL.l,y2:PL.b});
+    c.el(GP,'path',{d:'M'+PL.l+' '+(PL.t-14)+' l-6 12 h12 Z',fill:ln});
+    c.el(GP,'line',{...ax,x1:PL.l,y1:PL.b,x2:PL.r+10,y2:PL.b});
+    c.el(GP,'path',{d:'M'+(PL.r+18)+' '+PL.b+' l-12 -6 v12 Z',fill:ln});
+    [240,480].forEach(dd=>c.el(GP,'line',{x1:PL.l,y1:DY(dd),x2:PL.r,y2:DY(dd),stroke:ln,'stroke-width':1.5,'stroke-dasharray':'3 6',opacity:.7}));
+    [20,40].forEach(tt=>c.el(GP,'line',{x1:TX(tt),y1:PL.t,x2:TX(tt),y2:PL.b,stroke:ln,'stroke-width':1.5,'stroke-dasharray':'3 6',opacity:.7}));
+    [[0,'0'],[240,'240'],[480,'480'],[720,'720']].forEach(p=>txt(GP,740,DY(p[0])+5,p[1],ink,16,'end'));
+    [[0,'0'],[20,'20'],[40,'40'],[60,'60']].forEach(p=>txt(GP,TX(p[0]),342,p[1],ink,16,'middle'));
+    const ym=txt(GP,700,215,'distance d (m)',c.col.c1,17,'middle');
+    ym.setAttribute('transform','rotate(-90 700 215)');
+    txt(GP,848,366,'temps t (s)',c.col.c2,17,'middle');
+    /* droite d(t) = v×t, tracée progressivement, et point courant */
+    this.gline=c.el(GP,'line',{x1:PL.l,y1:PL.b,x2:PL.l,y2:PL.b,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.gdot=c.el(GP,'circle',{r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    /* triangle de la pente (t de 15 à 45 s) */
+    this.tri=c.el(GP,'g',{opacity:0});
+    this.legT=c.el(this.tri,'line',{stroke:c.col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.legD=c.el(this.tri,'line',{stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    this.plab=txt(this.tri,0,0,'pente = v',c.col.c3,19,'middle',700);
+    this.triT=txt(GP,700,392,'Δt = 30\u00A0s',c.col.c2,17);
+    this.ddV=txt(GP,940,392,'Δd = 180\u00A0m',c.col.c1,17,'end',700);
+    /* curseur de vitesse v ∈ [2 ; 12] m/s (x 700–940) */
+    txt(GP,700,428,'vitesse v',c.col.c3,17);
+    this.vV=txt(GP,940,430,'6,0\u00A0m/s',c.col.c3,22,'end',700);
+    c.el(GP,'line',{x1:700,y1:448,x2:940,y2:448,stroke:ln,'stroke-width':6,'stroke-linecap':'round'});
+    this.sfill=c.el(GP,'line',{x1:700,y1:448,x2:700,y2:448,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    txt(GP,700,474,'2\u00A0m/s',mut,16);
+    txt(GP,940,474,'12\u00A0m/s',mut,16,'end');
+    this.grip=c.el(GP,'rect',{x:692,y:418,width:256,height:60,fill:'transparent'});
+    this.shandle=c.el(GP,'circle',{cx:700,cy:448,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.grip,p=>{ c.stop('v'); const u=c.clamp((p.x-700)/240,0,1); c.state.v=2+Math.round(u*100)/10; });
+  },
+  render(c,s,t){
+    const inter=s.handles>0.5;
+    /* temps affiché en secondes entières : d = v×t reste exact après arrondi */
+    const tq=inter?Math.floor((t*8)%60):Math.round(s.t);
+    const v=s.v, d=v*tq;
+    /* ---------- figure de gauche ---------- */
+    const P=this.posAt(d);
+    const ang=Math.atan2(P.ty,P.tx)*180/Math.PI;
+    c.set(this.bike,{transform:'translate('+P.x.toFixed(1)+' '+P.y.toFixed(1)+') rotate('+ang.toFixed(1)+')'});
+    c.set(this.trav,{'stroke-dasharray':(d/DMAX*this.roadLen).toFixed(1)+' '+(this.roadLen+2).toFixed(1)});
+    c.line(this.chord,{x:ROAD[0][0],y:ROAD[0][1]},{x:P.x,y:P.y});
+    c.set(this.cordeG,{opacity:s.corde*0.9});
+    const off=30, al=Math.min(40+4*v,76);
+    const tip={x:P.x+P.tx*(off+al), y:P.y+P.ty*(off+al)};
+    this.varr.set({x:P.x+P.tx*off, y:P.y+P.ty*off},tip,s.pente);
+    const mx=P.x+P.tx*(off+al/2), my=P.y+P.ty*(off+al/2);
+    c.set(this.vlab,{x:(mx-P.ty*24).toFixed(1), y:(my+P.tx*24).toFixed(1), opacity:s.pente});
+    const a=(-90+tq/60*360)*Math.PI/180;
+    c.line(this.hand,{x:110,y:120},{x:110+30*Math.cos(a), y:120+30*Math.sin(a)});
+    this.tT.textContent='t = '+VM.fmt(tq,0)+'\u00A0s';
+    this.dD.textContent='d = '+VM.fmt(d,0)+'\u00A0m';
+    /* ---------- graphe d(t) ---------- */
+    const ex=TX(60), ey=DY(Math.min(DMAX,60*v));
+    const gl=Math.hypot(ex-PL.l,ey-PL.b);
+    c.set(this.gline,{x2:ex.toFixed(1), y2:ey.toFixed(1), 'stroke-dasharray':(gl*s.graph).toFixed(1)+' '+(gl+2).toFixed(1), opacity:s.graph});
+    const dotT=Math.min(tq,60*s.graph);
+    c.set(this.gdot,{cx:TX(dotT).toFixed(1), cy:DY(v*dotT).toFixed(1), opacity:s.graph});
+    const p1={x:TX(15),y:DY(15*v)}, co={x:TX(45),y:DY(15*v)}, p2={x:TX(45),y:DY(45*v)};
+    c.line(this.legT,p1,co); c.line(this.legD,co,p2);
+    c.set(this.tri,{opacity:s.pente}); c.set(this.triT,{opacity:s.pente}); c.set(this.ddV,{opacity:s.pente});
+    this.ddV.textContent='Δd = '+VM.fmt(30*v,0)+'\u00A0m';
+    const pm=-0.08583*v, pn=Math.hypot(1,pm);
+    c.set(this.plab,{x:(TX(52)+24*pm/pn).toFixed(1), y:(DY(52*v)-24/pn).toFixed(1)});
+    /* ---------- panneau ---------- */
+    const hx=700+(v-2)/10*240;
+    c.set(this.sfill,{x2:hx.toFixed(1)});
+    c.set(this.shandle,{cx:hx.toFixed(1)});
+    this.grip.style.pointerEvents=inter?'auto':'none';
+    this.vV.textContent=VM.fmt(v,1)+'\u00A0m/s';
+    /* ---------- formule ---------- */
+    const fd=document.getElementById('fd'); if(fd) fd.textContent=VM.fmt(d,0)+'\u00A0m';
+    const ft=document.getElementById('ft'); if(ft) ft.textContent=VM.fmt(tq,0)+'\u00A0s';
+    const fv=document.getElementById('fv'); if(fv) fv.textContent=VM.fmt(v,1)+'\u00A0m/s';
+  },
+});
+</script></body></html>

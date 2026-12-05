@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Lambert's cosine law</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Lambert's cosine law (Level 5). Side view: vertical light beam of width w hitting a surface tilted by θ.
+   n = surface normal, L = direction towards the light (straight up). n·L = cos θ.
+   Footprint = w / cos θ, received energy per unit length ∝ cos θ. Right: a sphere shaded with max(0, n·L). */
+const S={x:300,y:385}, HALF=170, RAYS=7, W=132, TOPY=150;
+const SC={x:825,y:270}, R=125, NLAT=16, NLON=24;
+let E={}, patches=[];
+const deg=Math.PI/180;
+
+VM.run({
+  title:"Lambert's cosine law", level:'Level 5', hint:'✋ drag the end of the surface',
+  formula:`<span>I</span><span class="eq">=</span><span style="color:var(--c3)">I<sub>light</sub></span><span class="eq">·</span><span>k<sub>d</sub></span><span class="eq">·</span>
+    <span>max(0, <span style="color:var(--c4)">n</span> · <span style="color:var(--c1)">L</span>)</span>
+    <span class="mono" style="font-size:.66em;color:var(--muted);margin-left:16px">θ = <span id="tv" style="color:var(--c1)">0</span>° · cos θ = <span id="cv" style="color:var(--ink)">1.00</span> · footprint = <span id="fv" style="color:var(--c3)">1.00</span> w</span>`,
+  base:{rays:0,tilt:0,foot:0,vec:0,sphere:0,formula:0,handles:0},
+  steps:[
+    {caption:'A surface faces the light.',  state:{rays:1}},
+    {caption:'Tilt it: the beam spreads.',  state:{tilt:60}, tween:1800},
+    {caption:'Footprint = w / cos θ.',      state:{foot:1}},
+    {caption:'Brightness = n · L = cos θ.', state:{vec:1,formula:1}},
+    {caption:'Past 90°: no light at all.',  state:{tilt:115}, tween:1800},
+    {caption:'Same law, on a sphere.',      state:{tilt:40,sphere:1}, tween:1800},
+    {caption:'Your turn: tilt the surface and watch cos θ change.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const sc=layer('scene'), sp=layer('sphere'), hd=layer('handles');
+    E.band=el(sc,'polygon',{fill:col.c3,'fill-opacity':.09});
+    E.rays=[...Array(RAYS)].map(()=>el(sc,'line',{stroke:col.c3,'stroke-width':2,'stroke-linecap':'round'}));
+    E.sun=el(sc,'g',{transform:`translate(${S.x},${TOPY-45})`});
+    el(E.sun,'circle',{r:20,fill:col.c3});
+    for(let k=0;k<8;k++){const a=k*Math.PI/4; el(E.sun,'line',{x1:27*Math.cos(a),y1:27*Math.sin(a),x2:36*Math.cos(a),y2:36*Math.sin(a),stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});}
+    E.surf=el(sc,'line',{'stroke-width':12,'stroke-linecap':'round'});
+    E.foot=el(sc,'line',{stroke:col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    E.footT=el(sc,'text',{fill:col.c3,'font-size':19,'text-anchor':'middle'});
+    E.wDim=el(sc,'g');
+    E.wLine=el(E.wDim,'line',{stroke:col.muted,'stroke-width':1.5});
+    E.wT=el(E.wDim,'text',{fill:col.muted,'font-size':19,'font-style':'italic','text-anchor':'middle'}); E.wT.textContent='w';
+    E.arc=el(sc,'path',{fill:'none',stroke:col.c1,'stroke-width':2});
+    E.thT=el(sc,'text',{fill:col.c1,'font-size':20,'font-style':'italic','text-anchor':'middle'}); E.thT.textContent='θ';
+    const arrow=(cc)=>{const g=el(sc,'g'); const l=el(g,'line',{stroke:cc,'stroke-width':3.5,'stroke-linecap':'round'});
+      const h=el(g,'polygon',{fill:cc}); const t=el(g,'text',{fill:cc,'font-size':22,'font-weight':700,'font-style':'italic','text-anchor':'middle'}); return {g,l,h,t};};
+    E.L=arrow(col.c1); E.L.t.textContent='L';
+    E.n=arrow(col.c4); E.n.t.textContent='n';
+    E.zero=el(sc,'text',{fill:col.c1,'font-size':19,'text-anchor':'middle'}); E.zero.textContent='max(0, n·L) = 0';
+    // sphere: front hemisphere, lat/long patches (orthographic view along +z)
+    E.sg=el(sp,'g');
+    el(E.sg,'rect',{x:SC.x-R-30,y:SC.y-R-30,width:2*R+60,height:2*R+90,rx:10,fill:col.panel,stroke:col.line});
+    const P=(la,lo)=>({x:Math.cos(la)*Math.sin(lo),y:Math.sin(la),z:Math.cos(la)*Math.cos(lo)});
+    for(let i=0;i<NLAT;i++)for(let j=0;j<NLON;j++){
+      const la0=-90*deg+i*180*deg/NLAT, la1=la0+180*deg/NLAT, lo0=-90*deg+j*180*deg/NLON, lo1=lo0+180*deg/NLON;
+      const q=[P(la0,lo0),P(la0,lo1),P(la1,lo1),P(la1,lo0)];
+      const m=VM.v3.norm(P((la0+la1)/2,(lo0+lo1)/2));
+      const e=el(E.sg,'polygon',{points:q.map(p=>`${SC.x+p.x*R},${SC.y-p.y*R}`).join(' '),'stroke-width':.6});
+      patches.push({e,m});
+    }
+    E.sunS=el(E.sg,'circle',{r:9,fill:col.c3});
+    const st=el(E.sg,'text',{x:SC.x,y:SC.y+R+44,fill:col.muted,'font-size':16,'text-anchor':'middle'}); st.textContent='each patch: max(0, n·L)';
+    // handle: end of the surface
+    E.h=el(hd,'circle',{r:16,fill:col.c2,'fill-opacity':.25,stroke:col.c2,'stroke-width':2.5});
+    c.drag(E.h,p=>{ let a=Math.atan2(p.y-S.y,p.x-S.x)/deg; c.state.tilt=c.clamp(a,-170,170); c.stop('tilt'); });
+  },
+  render(c,s,t){
+    const {set,col}=c, V=VM.v3;
+    const th=s.tilt*deg, u={x:Math.cos(th),y:Math.sin(th)};           // surface direction (screen coords)
+    const nrm={x:Math.sin(th),y:-Math.cos(th)};                         // normal (up when θ = 0)
+    const cos=Math.cos(th), lit=Math.max(0,cos);
+    const A={x:S.x-u.x*HALF,y:S.y-u.y*HALF}, B={x:S.x+u.x*HALF,y:S.y+u.y*HALF};
+    set(E.surf,{x1:A.x,y1:A.y,x2:B.x,y2:B.y,stroke:VM.shade(col.c2,.22+.85*lit)});
+    // rays: vertical, x = S.x + offset; hit where the vertical line meets the surface line
+    const hits=[];
+    for(let k=0;k<RAYS;k++){
+      const x=S.x+(k/(RAYS-1)-.5)*W;
+      let uu=Math.abs(u.x)>1e-4?(x-S.x)/u.x:1e9, y=S.y+uu*u.y, hit=Math.abs(uu)<=HALF;
+      if(!hit) y=515;
+      hits.push({x,y,hit});
+      set(E.rays[k],{x1:x,y1:TOPY,x2:x,y2:y,opacity:s.rays*(hit?.95:.25)});
+    }
+    const h0=hits[0], h1=hits[RAYS-1];
+    set(E.band,{points:`${h0.x},${TOPY} ${h1.x},${TOPY} ${h1.x},${h1.y} ${h0.x},${h0.y}`,opacity:s.rays});
+    set(E.sun,{opacity:s.rays});
+    // footprint
+    const fp=Math.abs(cos)>1e-3?1/Math.abs(cos):99;
+    const footOk=h0.hit&&h1.hit&&cos>1e-3;
+    set(E.foot,{x1:h0.x,y1:h0.y,x2:h1.x,y2:h1.y,opacity:s.foot*(footOk?1:0)});
+    const fm={x:(h0.x+h1.x)/2+nrm.x*(-34),y:(h0.y+h1.y)/2+nrm.y*(-34)};
+    set(E.footT,{x:620,y:525,'text-anchor':'end',opacity:s.foot*(footOk?1:0)});
+    E.footT.textContent=footOk?`footprint = w / cos θ = ${fp.toFixed(2)} w`:'';
+    set(E.wLine,{x1:h0.x,y1:TOPY-8,x2:h1.x,y2:TOPY-8}); set(E.wT,{x:h1.x+18,y:TOPY-2});
+    set(E.wDim,{opacity:s.foot});
+    // vectors n and L from the surface centre
+    const draw=(a,dir,len,lab)=>{ const tip={x:S.x+dir.x*len,y:S.y+dir.y*len};
+      set(a.l,{x1:S.x,y1:S.y,x2:tip.x-dir.x*10,y2:tip.y-dir.y*10});
+      const px=-dir.y,py=dir.x;
+      set(a.h,{points:`${tip.x},${tip.y} ${tip.x-dir.x*16+px*8},${tip.y-dir.y*16+py*8} ${tip.x-dir.x*16-px*8},${tip.y-dir.y*16-py*8}`});
+      set(a.t,{x:tip.x+dir.x*20+(lab==='n'?14:-14),y:tip.y+dir.y*20+7}); set(a.g,{opacity:s.vec}); };
+    draw(E.L,{x:0,y:-1},95,'L'); draw(E.n,nrm,95,'n');
+    // angle arc between L (up) and n
+    const r=42, a0=-90*deg, a1=-90*deg+th, large=Math.abs(th)>Math.PI?1:0, sw=th>0?1:0;
+    set(E.arc,{d:`M${S.x+r*Math.cos(a0)} ${S.y+r*Math.sin(a0)} A${r} ${r} 0 ${large} ${sw} ${S.x+r*Math.cos(a1)} ${S.y+r*Math.sin(a1)}`,opacity:s.vec*(Math.abs(s.tilt)>3?1:0)});
+    const am=-90*deg+th/2;
+    set(E.thT,{x:S.x+(r+18)*Math.cos(am),y:S.y+(r+18)*Math.sin(am)+7,opacity:s.vec*(Math.abs(s.tilt)>3?1:0)});
+    set(E.zero,{x:430,y:470,'text-anchor':'start',opacity:s.vec*(cos<0?1:0)});
+    // sphere, light rotated by the same angle θ around the view axis
+    const Ld=V.norm({x:-Math.sin(th),y:Math.cos(th),z:.45});
+    set(E.sg,{opacity:s.sphere,transform:`translate(${(1-s.sphere)*40},0)`});
+    if(s.sphere>.01) patches.forEach(p=>{ const k=.12+.9*Math.max(0,V.dot(p.m,Ld)); const f=VM.shade(col.c2,k); set(p.e,{fill:f,stroke:f}); });
+    const sl=V.norm({x:Ld.x,y:Ld.y,z:0});
+    set(E.sunS,{cx:SC.x+sl.x*(R+16),cy:SC.y-sl.y*(R+16)});
+    // handle
+    set(E.h,{cx:B.x,cy:B.y,opacity:s.handles}); E.h.style.pointerEvents=s.handles>.5?'auto':'none';
+    const q=id=>document.getElementById(id);
+    if(q('tv')){ q('tv').textContent=Math.round(Math.abs(s.tilt)); q('cv').textContent=cos.toFixed(2);
+      q('fv').textContent=cos>1e-3?fp.toFixed(2):'∞'; }
+  }
+});
+</script>
+</body>
+</html>

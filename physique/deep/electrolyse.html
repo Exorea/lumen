@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Électrolyse · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Électrolyse</b></nav><span class="lt-acts"><a href="../pages/electrolyse.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
+<article class="deep">
+<h1>Électrolyse</h1>
+<p class="lede">Pourquoi un dépôt rouge de cuivre apparaît-il sur l’électrode − quand on fait passer un courant dans un bain de sulfate de cuivre ? Cette page creuse le seuil de tension et le calcul de la masse déposée.</p>
+
+<h2>La loi</h2>
+<p>L’<b>électrolyse</b> est une <b>réaction chimique forcée</b> par un générateur de tension continue : de l’énergie électrique est convertie en énergie chimique, l’inverse d’une pile. Le liquide doit être un <b>électrolyte</b> : une solution contenant des ions mobiles, ici du sulfate de cuivre dissous dans l’eau (ions Cu<sup>2+</sup> et SO<sub>4</sub><sup>2−</sup>).</p>
+<div class="formula">q = I·t &nbsp;(q en C, I en A, t en s)<br>
+n(e<sup>−</sup>) = q/F &nbsp;avec F = 96 485 C·mol<sup>−1</sup> (constante de Faraday)<br>
+m(Cu) = M(Cu)·I·t/(2F) &nbsp;avec M(Cu) = 63,5 g·mol<sup>−1</sup><br>
+<span style="font-size:17px">le « 2 » est le nombre d’électrons captés par chaque ion Cu<sup>2+</sup></span></div>
+<p><b>Conditions de validité :</b> la tension U doit dépasser un <b>seuil</b> (ici U<sub>seuil</sub> ≈ 1,5 V, à cause des <b>surtensions</b> aux électrodes : tension supplémentaire nécessaire pour que les réactions y démarrent) ; en dessous, I ≈ 0. Au-dessus, I croît : ici I = (U − U<sub>seuil</sub>)/r. La masse suppose que <b>tout le courant</b> sert au dépôt du cuivre, avec t en <b>secondes</b>.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Deux électrodes plongent dans le bain : la <b>cathode</b> (borne −) et l’<b>anode</b> (borne +). Voici ce qui se passe.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Caractéristique I = f(U) : courant nul sous le seuil de 1,5 V à cause des surtensions, puis droite passant par le point U = 3,5 V et I = 0,50 A">
+  <line x1="80" y1="260" x2="80" y2="44" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="80,32 74,44 86,44" fill="#3a4566"/>
+  <line x1="80" y1="260" x2="600" y2="260" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="612,260 600,254 600,266" fill="#3a4566"/>
+  <text x="92" y="42" font-size="15" font-weight="700" fill="#ff7a59">I (A)</text>
+  <text x="600" y="294" text-anchor="end" font-size="15" font-weight="700" fill="#7cc4ff">U (V)</text>
+  <line x1="80" y1="190" x2="580" y2="190" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <line x1="80" y1="120" x2="580" y2="120" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <line x1="80" y1="50" x2="580" y2="50" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <line x1="247" y1="260" x2="247" y2="50" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <line x1="413" y1="260" x2="413" y2="50" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <line x1="580" y1="260" x2="580" y2="50" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <text x="72" y="265" text-anchor="end" font-size="13" fill="#8a95b3">0</text>
+  <text x="72" y="195" text-anchor="end" font-size="13" fill="#8a95b3">0,4</text>
+  <text x="72" y="125" text-anchor="end" font-size="13" fill="#8a95b3">0,8</text>
+  <text x="72" y="55" text-anchor="end" font-size="13" fill="#8a95b3">1,2</text>
+  <text x="247" y="278" text-anchor="middle" font-size="13" fill="#8a95b3">2</text>
+  <text x="413" y="278" text-anchor="middle" font-size="13" fill="#8a95b3">4</text>
+  <text x="580" y="278" text-anchor="middle" font-size="13" fill="#8a95b3">6</text>
+  <line x1="205" y1="260" x2="205" y2="100" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="6 6"/>
+  <text x="213" y="106" font-size="14" fill="#ffd166">seuil ≈ 1,5 V</text>
+  <path d="M80 260 L205 260 L580 63" fill="none" stroke="#ff7a59" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="142" y="246" text-anchor="middle" font-size="14" font-weight="700" fill="#ff7a59">I ≈ 0</text>
+  <text x="142" y="228" text-anchor="middle" font-size="12" fill="#ffd166">(surtensions)</text>
+  <text x="500" y="172" text-anchor="middle" font-size="14" fill="#ff7a59">I = (U − 1,5)/4</text>
+  <line x1="371" y1="260" x2="371" y2="180" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="5 5"/>
+  <line x1="80" y1="172.5" x2="364" y2="172.5" stroke="#ff7a59" stroke-width="2" stroke-dasharray="5 5"/>
+  <circle cx="371" cy="172.5" r="7" fill="#ff7a59" stroke="#0d1220" stroke-width="2.5"/>
+  <text x="88" y="164" font-size="14" fill="#ff7a59">I = 0,50 A</text>
+  <text x="363" y="254" text-anchor="end" font-size="14" fill="#7cc4ff">U = 3,5 V</text>
+</svg>
+<figcaption>Caractéristique I = f(U) du bain de CuSO<sub>4</sub> : sous le seuil (≈ 1,5 V), I ≈ 0 à cause des surtensions ; au-delà, I croît en ligne droite (à U = 3,5 V, I = 0,50 A, point orange).</figcaption>
+</figure>
+<ol>
+  <li>Le générateur fait circuler des <b>électrons</b> dans les fils : ils arrivent à la cathode par la borne − et repartent de l’anode vers la borne +.</li>
+  <li>Dans la solution, ce sont les <b>ions</b> qui se déplacent : les Cu<sup>2+</sup> vers la cathode (−), les SO<sub>4</sub><sup>2−</sup> vers l’anode (+). Les électrons, eux, ne traversent jamais la solution.</li>
+  <li>Tant que U &lt; U<sub>seuil</sub>, les surtensions bloquent le transfert d’électrons aux électrodes : I ≈ 0, aucun dépôt.</li>
+  <li>Au-dessus du seuil, à la <b>cathode</b>, chaque ion Cu<sup>2+</sup> capte 2 électrons : <b>Cu<sup>2+</sup> + 2 e<sup>−</sup> → Cu</b>, qui se dépose en couche rouge. À l’<b>anode</b>, l’eau forme du dioxygène : <b>2 H<sub>2</sub>O → O<sub>2</sub> + 4 H<sup>+</sup> + 4 e<sup>−</sup></b> (bulles).</li>
+  <li>Bilan : la charge passée vaut q = I·t, soit n(e<sup>−</sup>) = q/F moles d’électrons. Chaque Cu<sup>2+</sup> exigeant 2 e<sup>−</sup>, on a n(Cu) = q/(2F) et m(Cu) = n(Cu)·M(Cu).</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> À U = 3,5 V, I = (3,5 − 1,5)/4 = 0,50 A. Pendant Δt = 1 800 s : q = I·Δt = 0,50 × 1 800 = 900 C. Alors n(Cu) = q/(2F) = 900/(2 × 96 485) = 4,66×10<sup>−3</sup> mol, et m(Cu) = 4,66×10<sup>−3</sup> × 63,5 = 0,296 g ≈ <b>0,30 g de cuivre</b> déposés.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>Sous le seuil, « de la tension, mais pas de courant ».</b> Tant que U &lt; U<sub>seuil</sub> ≈ 1,5 V, I ≈ 0 même si U &gt; 0 : les surtensions aux électrodes empêchent le transfert d’électrons.</div>
+<div class="note pitfall"><b>« Le cuivre se dépose à la borne +. » Non.</b> La réduction Cu<sup>2+</sup> + 2 e<sup>−</sup> → Cu a lieu à la <b>cathode</b>, électrode reliée au <b>−</b> en électrolyse ; à l’anode (+), c’est l’oxydation (dégagement de O<sub>2</sub>). Méfiance : dans une pile, les polarités sont inversées (la cathode y est la borne +).</div>
+<div class="note pitfall"><b>Deux erreurs de calcul fréquentes.</b> Dans q = I·t, t est en <b>secondes</b> (30 min = 1 800 s, pas 30). Et le « 2 » de 2F vient des <b>deux électrons</b> captés par chaque ion Cu<sup>2+</sup> : l’oublier double la masse prédite.</div>
+<div class="note"><b>Les électrons ne traversent pas la solution</b> : dans le bain, le courant est porté par les ions. À l’inverse, une <b>pile électrochimique</b> produit un courant spontanément.</div>
+
+<h2>Un peu d’histoire</h2>
+<p>En <b>1800</b>, la <b>pile d’Alessandro Volta</b> fournit un courant continu stable. Dès <b>mai 1800</b>, <b>William Nicholson</b> et <b>Anthony Carlisle</b> l’utilisent pour décomposer l’eau en dihydrogène et dioxygène. En <b>1807</b>, <b>Humphry Davy</b> isole par électrolyse le sodium et le potassium. En <b>1833-1834</b>, <b>Michael Faraday</b> énonce les lois quantitatives de l’électrolyse et propose les mots <b>électrode, anode, cathode, ion, électrolyse</b> ; la constante F = 96 485 C·mol<sup>−1</sup> porte aujourd’hui son nom (constante de Faraday). En <b>1886</b>, le Français <b>Paul Héroult</b> et l’Américain <b>Charles Martin Hall</b> déposent indépendamment le procédé de production de l’aluminium par électrolyse de l’alumine fondue.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="pile-electrochimique.html">Pile électrochimique</a></li>
+  <li><a href="loi-ohm.html">Loi d’Ohm</a></li>
+  <li><a href="quotient-de-reaction.html">Quotient de réaction</a></li>
+  <li><a href="puissance-energie.html">Puissance et énergie</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/electrolyse.html">▶ Revoir l’animation</a>
+</article>
+</body></html>

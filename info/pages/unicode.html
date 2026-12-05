@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Texte : d'ASCII à Unicode</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+'use strict';
+/* D'ASCII à Unicode : une grande lettre (x 40–180), sa fiche (x 200–640 : numéro, octets en binaire),
+   tables ASCII et Unicode côte à côte (x 680–960). Données exactes :
+   A = 65 = 01000001 ; é = U+00E9 = 233 → 195, 169 ; € = U+20AC = 8364 → 226, 130, 172 ;
+   中 = U+4E2D = 20013 → 228, 184, 173 ; 😀 = U+1F600 = 128512 → 240, 159, 152, 128.
+   Tout le dessin est une fonction pure de l'état cumulé (s) : le retour en arrière reste juste. */
+
+const CH = [
+  { g:'A',   n:65,     b:[65] },
+  { g:'é',   n:233,    b:[195, 169] },
+  { g:'€',   n:8364,   b:[226, 130, 172] },
+  { g:'中',  n:20013,  b:[228, 184, 173] },
+  { g:'😀',  n:128512, b:[240, 159, 152, 128] }
+];
+const bin8 = n => n.toString(2).padStart(8, '0');
+const MONO = 'ui-monospace, Menlo, monospace';
+
+let letterEl, badgeG, numEl, uEl, qEl, octLab, byteEls,
+    bitG, bitEls, bitSum,
+    lineG, lineQ, lineN,
+    ruleG, ruleArrow,
+    tileL, tiles, absentG,
+    uniG, uniRows, asciiRows;
+
+/* Poignée : sélection d'un caractère de la rangée du bas (clic ou glisser). */
+function pickTile(c, p){
+  if (c.state.handles < .5 || p.y < 356 || p.y > 504) return;
+  const i = Math.floor((p.x - 48) / 118);
+  if (i < 0 || i > 4 || c.state.sel === i) return;
+  c.stop('sel');
+  c.state.sel = i;
+}
+
+VM.run({
+  title: "Texte : d'ASCII à Unicode",
+  level: 'Niveau 1',
+  base: { sel:0, miss:0, uni:0, utf:0, bits:0, linev:0, rule:0, lim:0, formula:0, handles:0 },
+  hint: '✋ clique un caractère',
+  formula: '<span id="fx1"></span><span id="fx2" style="color:var(--c3)"></span>',
+  steps: [
+    { caption:'« A » vaut 65 en ASCII.', tag:'exemple', state:{ bits:1 }, dur:5200 },
+    { caption:'« é » manque dans ASCII.', state:{ sel:1, bits:0, miss:1, linev:1 }, dur:5600 },
+    { caption:'Unicode : « é » porte le numéro 233.', state:{ miss:0, uni:1 }, dur:5600 },
+    { caption:'En UTF-8 : deux octets, 195 et 169.', state:{ utf:1, formula:1 }, dur:5600 },
+    { caption:'Un encodage : un accord commun.', tag:'règle', state:{ linev:0, rule:1 }, dur:5600 },
+    { caption:'De 1 à 4 octets par caractère.', tag:'limite', state:{ rule:0, lim:1 }, dur:5200 },
+    { caption:'À toi : clique un caractère.', state:{ sel:2, handles:1 }, hold:true }
+  ],
+
+  setup(c){
+    const k = c.col;
+    const F = c.layer('fig');
+
+    // grande lettre (c1) et badge « absent » (étape 2), zone x 40–180
+    letterEl = c.el(F, 'text',
+      { x:110, y:250, 'font-size':140, 'font-weight':700, 'text-anchor':'middle', fill:k.c1 });
+    badgeG = c.el(F, 'g', { opacity:0 });
+    c.el(badgeG, 'circle', { cx:110, cy:92, r:22, fill:k.c1 });
+    const bq = c.el(badgeG, 'text',
+      { x:110, y:102, 'font-size':28, 'font-weight':700, 'text-anchor':'middle', fill:k.bg });
+    bq.textContent = '?';
+
+    // fiche : numéro (c2) puis octets en binaire (c3), zone x 200–640
+    c.el(F, 'rect', { x:200, y:56, width:440, height:264, rx:16,
+      fill:k.panel, stroke:k.line, 'stroke-width':2 });
+    c.el(F, 'text', { x:224, y:96, 'font-size':16, fill:k.muted }).textContent = 'numéro';
+    numEl = c.el(F, 'text', { x:224, y:156, 'font-size':56, 'font-weight':700, fill:k.c2 });
+    uEl = c.el(F, 'text', { y:150, 'font-size':19, fill:k.c2, opacity:0 });
+    qEl = c.el(F, 'text', { x:224, y:156, 'font-size':56, 'font-weight':700, fill:k.c1, opacity:0 });
+    qEl.textContent = '?';
+    octLab = c.el(F, 'text', { x:224, y:208, 'font-size':16, fill:k.muted, opacity:0 });
+    octLab.textContent = 'octets en binaire';
+    byteEls = [];
+    for (let i = 0; i < 4; i++){
+      const g = c.el(F, 'g', { opacity:0 });
+      const x = 222 + i * 102;
+      c.el(g, 'rect', { x, y:220, width:92, height:46, rx:8,
+        fill:'none', stroke:k.line, 'stroke-width':2 });
+      const bt = c.el(g, 'text',
+        { x:x + 46, y:249, 'font-size':16, 'font-family':MONO, 'text-anchor':'middle', fill:k.c3 });
+      const dt = c.el(g, 'text', { x:x + 46, y:290, 'font-size':18, 'font-weight':700,
+        'text-anchor':'middle', fill:k.c3 });
+      byteEls.push({ g, bt, dt });
+    }
+
+    // étape 1 : un octet = 8 bits (65 en binaire), x 200–640
+    bitG = c.layer('bits');
+    c.el(bitG, 'text', { x:200, y:338, 'font-size':16, fill:k.muted }).textContent = '1 octet = 8 bits';
+    bitEls = [];
+    for (let i = 0; i < 8; i++){
+      const x = 200 + i * 54;
+      const r = c.el(bitG, 'rect', { x, y:352, width:46, height:46, rx:8,
+        fill:k.panel, stroke:k.line, 'stroke-width':2 });
+      const tx = c.el(bitG, 'text',
+        { x:x + 23, y:383, 'font-size':20, 'font-family':MONO, 'text-anchor':'middle', fill:k.muted });
+      const w = c.el(bitG, 'text', { x:x + 23, y:424, 'font-size':16, 'text-anchor':'middle', fill:k.muted });
+      w.textContent = String(128 >> i);
+      bitEls.push({ r, t:tx });
+    }
+    bitSum = c.el(bitG, 'text', { x:412, y:462, 'font-size':22, 'font-weight':700,
+      'text-anchor':'middle', fill:k.c2 });
+
+    // étapes 2 à 4 : droite des codes 0–255, ASCII s'arrête à 127 (à l'échelle), x 220–620
+    lineG = c.layer('droite');
+    c.el(lineG, 'line', { x1:220, y1:424, x2:419, y2:424, stroke:k.c4, 'stroke-width':6, 'stroke-linecap':'round' });
+    c.el(lineG, 'line', { x1:419, y1:424, x2:620, y2:424, stroke:k.line, 'stroke-width':6, 'stroke-linecap':'round' });
+    c.el(lineG, 'line', { x1:220, y1:417, x2:220, y2:431, stroke:k.muted, 'stroke-width':2 });
+    c.el(lineG, 'line', { x1:419, y1:414, x2:419, y2:434, stroke:k.c4, 'stroke-width':3 });
+    c.el(lineG, 'line', { x1:620, y1:417, x2:620, y2:431, stroke:k.muted, 'stroke-width':2 });
+    const tick = (txt, x, f) => {
+      const e = c.el(lineG, 'text', { x, y:458, 'font-size':16, 'text-anchor':'middle', fill:f || k.muted });
+      e.textContent = txt;
+    };
+    tick('0', 220); tick('127', 419, k.c4); tick('255', 620);
+    const asc = c.el(lineG, 'text', { x:320, y:492, 'font-size':16, 'text-anchor':'middle', fill:k.c4 });
+    asc.textContent = 'ASCII';
+    const px = 220 + 233 / 255 * 400; // position du code 233, à l'échelle
+    c.el(lineG, 'line', { x1:px, y1:414, x2:px, y2:390, stroke:k.c1, 'stroke-width':3 });
+    c.el(lineG, 'circle', { cx:px, cy:424, r:8, fill:k.c1 });
+    lineQ = c.el(lineG, 'text', { x:px, y:382, 'font-size':24, 'font-weight':700, 'text-anchor':'middle', fill:k.c1 });
+    lineQ.textContent = '?';
+    lineN = c.el(lineG, 'text', { x:px, y:382, 'font-size':24, 'font-weight':700, 'text-anchor':'middle', fill:k.c2, opacity:0 });
+    lineN.textContent = '233';
+
+    // étape 5 : règle — le numéro est fixe, l'accord définit les octets, x 200–640
+    ruleG = c.layer('regle');
+    const n233 = c.el(ruleG, 'text', { x:244, y:407, 'font-size':38, 'font-weight':700, 'text-anchor':'middle', fill:k.c2 });
+    n233.textContent = '233';
+    const labN = c.el(ruleG, 'text', { x:244, y:442, 'font-size':16, 'text-anchor':'middle', fill:k.muted });
+    labN.textContent = 'numéro';
+    ruleArrow = c.arrow(ruleG, k.muted);
+    c.el(ruleG, 'rect', { x:340, y:366, width:280, height:56, rx:12, fill:k.panel, stroke:k.good, 'stroke-width':2 });
+    c.el(ruleG, 'text', { x:356, y:400, 'font-size':16, fill:k.muted }).textContent = 'UTF-8';
+    const bOK = c.el(ruleG, 'text', { x:412, y:401, 'font-size':26, 'font-weight':700, fill:k.c3 });
+    bOK.textContent = '195 · 169';
+    c.el(ruleG, 'path', { d:'M556 384 l14 14 l26 -30', fill:'none', stroke:k.good,
+      'stroke-width':5, 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+    c.el(ruleG, 'rect', { x:340, y:436, width:280, height:56, rx:12, fill:'none',
+      stroke:k.c1, 'stroke-width':2, 'stroke-dasharray':'7 7' });
+    const bad = c.el(ruleG, 'text', { x:480, y:472, 'font-size':22, 'font-weight':700, 'text-anchor':'middle', fill:k.c1 });
+    bad.textContent = '233 sur 1 octet';
+    c.el(ruleG, 'line', { x1:356, y1:464, x2:604, y2:464, stroke:k.c1, 'stroke-width':4, opacity:.9 });
+
+    // étapes 6 et 7 : rangée des caractères (1 à 4 octets), interactive à la fin
+    tileL = c.layer('tuiles');
+    tiles = [];
+    const counts = ['1 octet', '2 octets', '3 octets', '3 octets', '4 octets'];
+    for (let i = 0; i < 5; i++){
+      const x = 48 + i * 118;
+      const g = c.el(tileL, 'g');
+      const rect = c.el(g, 'rect', { x, y:366, width:108, height:128, rx:14,
+        fill:k.panel, stroke:k.line, 'stroke-width':2 });
+      const gl = c.el(g, 'text', { x:x + 54, y:434, 'font-size':i === 4 ? 42 : 46, 'font-weight':700,
+        'text-anchor':'middle', fill:k.c1 });
+      gl.textContent = CH[i].g;
+      const cn = c.el(g, 'text', { x:x + 54, y:478, 'font-size':16, 'text-anchor':'middle', fill:k.c3 });
+      cn.textContent = counts[i];
+      tiles.push({ g, rect });
+    }
+    for (let i = 0; i < 5; i++) c.drag(tiles[i].g, p => pickTile(c, p), p => pickTile(c, p));
+
+    // panneau droit : tables ASCII et Unicode côte à côte, x 680–960
+    const TB = c.layer('tables');
+    c.el(TB, 'rect', { x:680, y:80, width:120, height:360, rx:14, fill:k.panel, stroke:k.line, 'stroke-width':2 });
+    c.el(TB, 'text', { x:740, y:116, 'font-size':18, 'font-weight':700, 'text-anchor':'middle', fill:k.ink })
+      .textContent = 'ASCII';
+    const aY = [154, 190, 226, 262, 298, 334];
+    const aData = [['A', '65', 0], ['B', '66', -1], ['C', '67', -1], ['…', null, -1], ['a', '97', -1], ['0', '48', -1]];
+    asciiRows = aData.map((row, j) => {
+      const y = aY[j], dot = row[1] === null;
+      const chE = c.el(TB, 'text', { x:dot ? 740 : 694, y, 'font-size':18,
+        'text-anchor':dot ? 'middle' : 'start', fill:dot ? k.muted : k.c1, opacity:dot ? .5 : 1 });
+      chE.textContent = row[0];
+      let codeE = null;
+      if (row[1]){
+        codeE = c.el(TB, 'text', { x:786, y, 'font-size':18, 'text-anchor':'end', fill:k.c2 });
+        codeE.textContent = row[1];
+      }
+      return { key:row[2], chE, codeE };
+    });
+    c.el(TB, 'text', { x:740, y:414, 'font-size':16, 'text-anchor':'middle', fill:k.muted })
+      .textContent = '128 codes';
+    // « é » barré, à côté de la table (pas une ligne de la table)
+    absentG = c.el(TB, 'g', { opacity:0 });
+    const ez = c.el(absentG, 'text', { x:706, y:486, 'font-size':24, 'font-weight':700,
+      'text-anchor':'middle', fill:k.c1 });
+    ez.textContent = 'é';
+    c.el(absentG, 'line', { x1:694, y1:477, x2:718, y2:477, stroke:k.c1, 'stroke-width':3, 'stroke-linecap':'round' });
+    const ezA = c.el(absentG, 'text', { x:728, y:484, 'font-size':16, fill:k.c1 });
+    ezA.textContent = 'absent';
+
+    uniG = c.el(TB, 'g', { opacity:0 });
+    c.el(uniG, 'rect', { x:820, y:80, width:140, height:360, rx:14, fill:k.panel, stroke:k.line, 'stroke-width':2 });
+    c.el(uniG, 'text', { x:890, y:116, 'font-size':18, 'font-weight':700, 'text-anchor':'middle', fill:k.ink })
+      .textContent = 'Unicode';
+    const uY = [154, 190, 226, 262, 298];
+    const uData = [['A', '65', 0], ['é', '233', 1], ['€', '8364', 2], ['中', '20013', 3], ['😀', '128512', 4]];
+    uniRows = uData.map((row, j) => {
+      const y = uY[j];
+      const chE = c.el(uniG, 'text', { x:834, y, 'font-size':18, 'text-anchor':'start', fill:k.c1 });
+      chE.textContent = row[0];
+      const codeE = c.el(uniG, 'text', { x:946, y, 'font-size':18, 'text-anchor':'end', fill:k.c2 });
+      codeE.textContent = row[1];
+      return { key:row[2], chE, codeE };
+    });
+    const udots = c.el(uniG, 'text', { x:890, y:334, 'font-size':18, 'text-anchor':'middle', fill:k.muted, opacity:.5 });
+    udots.textContent = '…';
+    c.el(uniG, 'text', { x:890, y:414, 'font-size':16, 'text-anchor':'middle', fill:k.muted })
+      .textContent = '150 000+ codes';
+  },
+
+  render(c, s, t){
+    const k = c.col;
+    const sel = c.clamp(s.sel, 0, 4);
+    const d = Math.round(sel);
+    const ch = CH[d];
+    const fade = 1 - Math.min(1, Math.abs(sel - d) * 3);
+
+    // lettre et badge
+    letterEl.textContent = ch.g;
+    c.set(letterEl, { opacity:fade });
+    c.set(badgeG, { opacity:s.miss * fade });
+
+    // numéro de code
+    const known = (d === 0 ? 1 : s.uni);
+    numEl.textContent = ch.n;
+    c.set(numEl, { opacity:known * (1 - s.miss) * fade });
+    uEl.textContent = 'U+' + ch.n.toString(16).toUpperCase().padStart(4, '0');
+    c.set(uEl, { x:224 + String(ch.n).length * 31 + 16, opacity:s.uni * (1 - s.miss) * fade });
+    c.set(qEl, { opacity:s.miss * fade });
+
+    // octets en binaire
+    const bop = (d === 0 ? 1 : s.utf) * (1 - s.miss) * fade;
+    c.set(octLab, { opacity:bop });
+    for (let i = 0; i < 4; i++){
+      const be = byteEls[i], on = i < ch.b.length;
+      c.set(be.g, { opacity:on ? bop : 0 });
+      if (on){
+        be.bt.textContent = bin8(ch.b[i]);
+        be.dt.textContent = ch.b[i];
+      }
+    }
+
+    // les huit bits de l'octet (étape 1)
+    c.set(bitG, { opacity:s.bits });
+    const terms = [];
+    for (let i = 0; i < 8; i++){
+      const bit = (ch.n >> (7 - i)) & 1;
+      bitEls[i].t.textContent = bit;
+      c.set(bitEls[i].t, { fill:bit ? k.c3 : k.muted });
+      c.set(bitEls[i].r, { stroke:bit ? k.c3 : k.line });
+      if (bit) terms.push(128 >> i);
+    }
+    bitSum.textContent = '= ' + terms.join(' + ') + ' = ' + ch.n;
+
+    // droite des codes
+    c.set(lineG, { opacity:s.linev });
+    c.set(lineQ, { opacity:s.linev * (1 - s.uni) });
+    c.set(lineN, { opacity:s.uni * s.linev });
+
+    // règle d'encodage
+    c.set(ruleG, { opacity:s.rule });
+    ruleArrow.set({ x:284, y:394 }, { x:330, y:394 });
+
+    // rangée de caractères
+    c.set(tileL, { opacity:s.lim });
+    tiles.forEach((tl, i) => {
+      const act = i === d;
+      c.set(tl.rect, { stroke:act ? k.c1 : k.line, 'stroke-width':act ? 3.5 : 2 });
+      tl.g.style.cursor = (s.handles > .5) ? 'pointer' : 'default';
+    });
+
+    // tables : surbrillance du caractère courant ; « é absent » sous la table ASCII
+    asciiRows.forEach(r => {
+      const act = r.key === d;
+      c.set(r.chE, { opacity:act ? 1 : .55 });
+      if (r.codeE) c.set(r.codeE, { opacity:act ? 1 : .55 });
+    });
+    c.set(absentG, { opacity:Math.max(s.miss, d === 1 ? s.lim : 0) });
+    c.set(uniG, { opacity:s.uni });
+    uniRows.forEach(r => {
+      const act = r.key === d;
+      c.set(r.chE, { opacity:act ? 1 : .55 });
+      c.set(r.codeE, { opacity:act ? 1 : .55 });
+    });
+
+    // formule vivante
+    const hx = ch.n.toString(16).toUpperCase().padStart(4, '0');
+    document.getElementById('fx1').innerHTML =
+      '«<span style="color:' + k.c1 + '">' + ch.g + '</span>» = U+' + hx +
+      ' = <span style="color:' + k.c2 + '">' + ch.n + '</span>';
+    document.getElementById('fx2').textContent =
+      '; ' + ch.b.length + (ch.b.length > 1 ? ' octets : ' : ' octet : ') + ch.b.join(' · ');
+  }
+});
+</script>
+</body>
+</html>

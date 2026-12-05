@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · La symétrie</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+let u=.75;
+ART.run({T:'La symétrie',L:'Cadrage',base:{ax:0,d:0},
+ pics:{bo:['botticelli-adoration',(c,g,P)=>ART.ln(c,g,P(.47,0),P(.47,1),c.col.c2,4,{'stroke-dasharray':'12 8'})],va:['degas-woman-vase',(c,g,P,R)=>{ART.ln(c,g,P(.5,0),P(.5,1),c.col.c2,4,{'stroke-dasharray':'12 8'});ART.ring(c,g,P(.84,.35),R.w*.13,R.h*.2,c.col.c1);}]},
+ S:[
+  ['Deux moitiés.',0,{}],
+  ['L’axe : elles se répondent.','règle',{ax:1}],
+  ['Un écart attire l’œil.','règle',{d:1}],
+  ['Botticelli : tout encadre le centre.','exemple',{sc:0,bo:1,boo:1},5200],
+  ['Degas : la femme est au bord.','contre-exemple',{bo:0,va:1,vao:1},5200],
+  ['Romps la symétrie.',0,{va:0,sc:1,fr:1,handles:1}]],
+ hint:'✋ glisse une colonne',
+ setup(c,m){ c.el(m.sc,'rect',{x:120,y:24,width:760,height:440,fill:'#1c2740'}); const e=(t,a)=>c.el(m.sc,t,a); e('path',{d:'M250 130L500 50L750 130Z',fill:'#8fa3cf'}); for(const x of [290,390,610])e('rect',{x:x-22,y:140,width:44,height:260,fill:'#c9d3ec'}); m.col=e('rect',{y:140,width:44,height:260}); e('rect',{x:230,y:400,width:540,height:26,fill:'#8fa3cf'}); m.ax=e('line',{x1:500,x2:500,y1:30,y2:458,stroke:c.col.c2,'stroke-width':4,'stroke-dasharray':'12 8'}); m.x=740; c.drag(m.col,p=>{if(c.state.fr>.5)m.x=c.clamp(p.x,660,850);}); },
+ reset(m){m.x=740;},
+ render(c,s,t,m){ const x=c.lerp(710+s.d*70,m.x,s.fr); m.col.setAttribute('x',x-22); m.col.setAttribute('fill',Math.abs(x-710)<6?'#c9d3ec':c.col.c1); ART.op(m.ax,s.ax); }});
+</script></body></html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les graphes · Pour aller plus loin · Informatique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top">
+<div class="lt-in">
+<nav class="lt-path"><a href="../../index.html">Lumen</a> <i>·</i> <a href="../index.html">Informatique</a> <i>·</i> <b>Les graphes</b></nav>
+<span class="lt-acts"><a href="../pages/graphes.html">▶ Animation</a> <span class="lvl">Niveau 4</span></span>
+</div>
+</header>
+<article class="deep">
+<h1>Les graphes</h1>
+<p class="lede">Une carte de villes, un réseau d'amitiés, Internet : derrière ces objets très différents se cache le même objet mathématique, le graphe. Cette page creuse ce que montre l'animation : comment une simple onde, qui suit les routes une à une, calcule sans rien deviner la distance de toutes les villes à une ville de départ.</p>
+
+<h2>L'idée</h2>
+<p>Un graphe est un objet fait de deux ingrédients seulement. Des points, appelés <b>nœuds</b> (ou <b>sommets</b>), et des liens entre ces points, appelés <b>arêtes</b>. Une carte routière devient un graphe si on ne garde que les villes et les routes. Un réseau social aussi : les personnes sont les nœuds, les amitiés les liens. Internet encore : des machines reliées par des câbles. Le reste du dessin — les tailles, les positions, les formes — ne compte pas.</p>
+<p>On choisit un point de départ, appelé <b>source</b> (dans l'animation, une ville). La <b>distance</b> d'un nœud à la source, c'est le plus petit nombre de liens qu'il faut suivre pour aller de la source jusqu'à ce nœud.</p>
+<div class="formula">distance(source, ville) = plus petit nombre de liens à suivre depuis la source</div>
+<p>Deux précisions importantes. Cette distance se compte en <b>liens</b>, un par un, pas en kilomètres. Et si aucune suite de liens ne mène de la source jusqu'à un nœud, alors ces deux points ne sont pas reliés : leur distance est <b>infinie</b>, l'onde ne les atteindra jamais.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>L'animation lance une onde depuis la source, comme un caillou jeté dans l'eau. Mais avec une règle stricte : l'onde ne voyage que <b>le long des liens</b>, à vitesse constante, un lien par battement. Voici le réseau des six villes de l'animation, avec la distance de chacune à la ville A :</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Réseau de six villes reliées par sept routes, avec la distance de chaque ville à la source A">
+  <g stroke="#3a4566" stroke-width="4" stroke-linecap="round">
+    <line x1="70" y1="70" x2="330" y2="50"/>
+    <line x1="70" y1="70" x2="60" y2="220"/>
+    <line x1="330" y1="50" x2="560" y2="130"/>
+    <line x1="330" y1="50" x2="330" y2="190"/>
+    <line x1="560" y1="130" x2="330" y2="190"/>
+    <line x1="60" y1="220" x2="330" y2="190"/>
+    <line x1="330" y1="190" x2="185" y2="258"/>
+  </g>
+  <circle cx="70" cy="70" r="24" fill="none" stroke="#ff7a59" stroke-width="3"/>
+  <circle cx="70" cy="70" r="17" fill="#7cc4ff" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="330" cy="50" r="17" fill="#4fd1c5" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="560" cy="130" r="17" fill="#4fd1c5" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="60" cy="220" r="17" fill="#4fd1c5" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="330" cy="190" r="17" fill="#4fd1c5" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="185" cy="258" r="17" fill="#4fd1c5" stroke="#3a4566" stroke-width="2.5"/>
+  <text x="70" y="76" text-anchor="middle" font-size="17" font-weight="bold" fill="#0d1220">A</text>
+  <text x="330" y="56" text-anchor="middle" font-size="17" font-weight="bold" fill="#0d1220">B</text>
+  <text x="560" y="136" text-anchor="middle" font-size="17" font-weight="bold" fill="#0d1220">C</text>
+  <text x="60" y="226" text-anchor="middle" font-size="17" font-weight="bold" fill="#0d1220">D</text>
+  <text x="330" y="196" text-anchor="middle" font-size="17" font-weight="bold" fill="#0d1220">E</text>
+  <text x="185" y="264" text-anchor="middle" font-size="17" font-weight="bold" fill="#0d1220">F</text>
+  <text x="70" y="16" text-anchor="middle" font-size="14" font-weight="bold" fill="#7cc4ff">source</text>
+  <text x="70" y="36" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffd166">d = 0</text>
+  <text x="330" y="20" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffd166">d = 1</text>
+  <text x="601" y="134" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffd166">d = 2</text>
+  <text x="60" y="262" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffd166">d = 1</text>
+  <text x="380" y="222" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffd166">d = 2</text>
+  <text x="185" y="294" text-anchor="middle" font-size="14" font-weight="bold" fill="#ffd166">d = 3</text>
+</svg>
+<figcaption>Le réseau de l'animation, vu depuis la source A (l'anneau orange marque son émission). L'onde touche B et D au premier battement, C et E au deuxième, F au troisième.</figcaption>
+</figure>
+<ol>
+  <li>À l'instant 0, l'onde part de la source : sa distance vaut 0, elle est la première allumée.</li>
+  <li>Premier battement : l'onde atteint toutes les <b>voisines directes</b> de la source, c'est-à-dire les nœuds reliés à elle par un seul lien. Leur distance vaut 1.</li>
+  <li>Battement suivant : l'onde atteint les voisines de ces voisines, sauf celles déjà allumées. Leur distance vaut 2. Puis 3, puis 4… L'onde avance de proche en proche.</li>
+  <li>Chaque ville ne s'allume qu'<b>une seule fois</b>, à la première arrivée de l'onde. Cette première arrivée est forcément le plus court chemin : l'onde avance à la même vitesse sur toutes les routes et ne peut pas couper à travers la carte.</li>
+  <li>Quand plus aucune ville nouvelle ne s'allume, la table des distances est complète. Dans l'animation, tu peux cliquer une autre ville : l'onde repart et la table se recalcule.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Depuis A : B et D sont reliées directement à A, donc à distance 1. E est reliée à B et à D, donc deux chemins de longueur 2 y mènent (A→B→E et A→D→E) : sa distance est 2. C n'a que deux routes, depuis B et depuis E ; le chemin A→B→C donne 2, on ne peut pas faire mieux. F n'est reliée qu'à E, donc le plus court chemin est A→B→E→F : 3 routes. D'où la table : A 0, B 1, D 1, C 2, E 2, F 3.</div>
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'onde va tout droit. » Non.</b> Elle suit les routes, jamais la ligne droite. Deux villes peuvent être très proches à vol d'oiseau et pourtant éloignées en nombre de routes, si aucune route ne les relie directement. Et si deux nœuds ne sont pas reliés du tout, même par un détour, leur distance est infinie : l'onde ne les atteindra jamais.</div>
+<div class="note pitfall"><b>« La distance, c'est une longueur. »</b> Pas ici : on compte les routes, sans regarder les kilomètres. Une route de 2 km et une de 200 km comptent chacune pour 1. Si les liens portent des longueurs ou des durées qu'il faut respecter, le calcul change : c'est l'algorithme publié par Edsger Dijkstra en 1959 qui s'en charge.</div>
+<div class="note"><b>La table dépend de la source.</b> Les distances se mesurent toujours depuis la source choisie. Depuis F, par exemple, tout change : E est à 1 route, B, C et D à 2, et A à 3 (F→E→B→A ou F→E→D→A). Une même onde, lancée d'une autre ville, recalcule toute la table : c'est exactement ce que fait l'animation quand tu cliques sur une ville.</div>
+<div class="note"><b>Le degré d'un nœud</b> est le nombre de liens qui le touchent. Ici, E touche 4 routes (degré 4) et F une seule (degré 1). On peut toujours vérifier un dessin de graphe : la somme de tous les degrés vaut le double du nombre de liens, car chaque lien touche exactement deux nœuds (ici 14, soit 2 × 7 routes). Enfin, un lien peut être à double sens, comme une route, ou à sens unique : sur le web, un lien mène d'une page vers une autre, pas en sens inverse. On parle alors de graphe orienté.</div>
+<h2>Un peu d'histoire</h2>
+<p>En 1736, le mathématicien suisse Leonhard Euler s'intéresse à une question posée à Königsberg, alors en Prusse (aujourd'hui Kaliningrad, en Russie). La ville est traversée par un fleuve qui entoure deux îles, reliées aux rives et entre elles par sept ponts. Peut-on faire une promenade qui traverse chaque pont une fois et une seule ? Euler ne cherche pas les promenades une par une : il compte, pour chacune des quatre parties de terre, le nombre de ponts qui la touchent, c'est-à-dire son degré. Pour qu'une telle promenade existe, au plus deux de ces parties peuvent avoir un degré impair. Or à Königsberg les quatre ont un degré impair : 3, 3, 3 et 5. La promenade est donc impossible. Ce raisonnement, publié en 1736, est considéré comme l'acte de naissance de la théorie des graphes.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="algorithme.html">Qu'est-ce qu'un algorithme ?</a></li>
+  <li><a href="complexite.html">La complexité</a></li>
+  <li><a href="routage.html">Le routage</a></li>
+  <li><a href="paquets-tcp.html">Paquets et TCP/IP</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/graphes.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

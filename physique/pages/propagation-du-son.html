@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Propagation du son</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Propagation du son (3e). Un clap : les particules d’air oscillent sur place (onde longitudinale,
+   déplacement longitudinal fonction de x − v·t) — seule la compression avance. Deux micros
+   M1 (0 m) et M2 (3,4 m) mesurent un retard de 10 ms : v = d/t = 3,4 m / 0,010 s = 340 m/s dans
+   l’air. Le diapason montre que f ne change que la hauteur du son (440 Hz aigu, 110 Hz grave),
+   pas v. Étape finale : on glisse M2 de 1,0 à 10,0 m, t₂ = d/340 et v = d/t₂ sont recalculés. */
+const V_AIR=340, X0=140, PX=48;   // célérité du son dans l’air (m/s) ; règle : x = X0 + d·PX, d en m sur 1–10 m
+const CEL=110;                    // célérité apparente du front à l’écran (px/s)
+const RED='#e5484d';              // point repéré
+
+VM.run({
+  title:'Propagation du son', level:'3e',
+  base:{wave:0, mics:0, calc:0, tune:0, formula:0, handles:0, d2:3.4},
+  hint:'✋ glisse le micro M2',
+  formula:'<span><span style="color:var(--accent);font-weight:700">v</span><span class="eq"> = </span>'
+    +VM.frac('<span style="color:var(--c2);font-weight:700">d</span>','<span style="color:var(--c3);font-weight:700">t</span>')
+    +'<span class="eq"> = </span><span id="fdd" style="color:var(--c2)">…</span><span class="eq"> / </span>'
+    +'<span id="ftt" style="color:var(--c3)">…</span><span class="eq"> = </span><span id="fvv" style="color:var(--accent);font-weight:700">…</span></span>',
+  steps:[
+    {caption:'Un clap : l’air vibre sur place.', state:{wave:1}, dur:5600},
+    {caption:'Deux micros captent le son.', state:{mics:1}, dur:5600},
+    {caption:'La compression va à 340 m/s.', state:{calc:1}, dur:5600},
+    {caption:'Diapason : 440 Hz aigu, 110 Hz grave.', state:{tune:1}, dur:6400},
+    {caption:'On calcule : v = d/t.', state:{formula:1}, dur:5200},
+    {caption:'À toi : glisse le micro M2.', state:{d2:5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const mut=c.col.muted, ink=c.col.ink, ln=c.col.line;
+    const FIG=c.layer('fig'), FR=c.layer('front'), PT=c.layer('part'), RU=c.layer('ruler'), PA=c.layer('panel');
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill:f,'font-size':size,'text-anchor':anchor||'start'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+
+    /* ---------- figure de gauche : haut-parleur + particules d’air ---------- */
+    txt(FIG,48,38,'schéma, pas à l’échelle',mut,16);
+    txt(FIG,620,64,'particules d’air',mut,16,'end');
+    c.el(FIG,'rect',{x:52,y:150,width:62,height:140,rx:10,fill:c.col.panel,stroke:ln,'stroke-width':3});
+    c.el(FIG,'circle',{cx:83,cy:220,r:24,fill:'none',stroke:ln,'stroke-width':3});
+    this.memb=c.el(FIG,'rect',{x:110,y:162,width:11,height:116,rx:3,fill:c.col.c1});
+    txt(FIG,83,322,'haut-parleur',mut,16,'middle');
+    const rnd=VM.rng(11); this.P=[];
+    for(let j=0;j<10;j++) for(let i=0;i<14;i++){
+      const e=c.el(PT,'circle',{r:5,fill:mut});
+      this.P.push({bx:150+i*460/13+(rnd()-.5)*5, by:84+j*272/9+(rnd()-.5)*6, e});
+    }
+    /* point repéré en rouge : il reste à sa place, la particule oscille autour */
+    const hl=this.P[6];
+    this.mark=c.el(PT,'g',{opacity:0});
+    c.el(this.mark,'line',{x1:hl.bx-9,y1:hl.by,x2:hl.bx+9,y2:hl.by,stroke:RED,'stroke-width':2,'stroke-dasharray':'3 3',opacity:.8});
+    c.el(this.mark,'circle',{cx:hl.bx,cy:hl.by,r:13,fill:'none',stroke:RED,'stroke-width':3});
+    c.el(this.mark,'circle',{cx:hl.bx,cy:hl.by,r:3.5,fill:RED});
+    txt(this.mark,hl.bx,64,'elle oscille sur place',RED,16,'middle');
+    /* front de compression (bande orange qui avance) */
+    this.frontG=c.el(FR,'g',{opacity:0});
+    c.el(this.frontG,'rect',{x:-16,y:76,width:32,height:292,rx:10,fill:c.col.c1,'fill-opacity':.16});
+    c.el(this.frontG,'line',{x1:0,y1:80,x2:0,y2:364,stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round'});
+
+    /* ---------- règle graduée et micros ---------- */
+    this.rul=c.el(RU,'g',{opacity:0});
+    c.el(this.rul,'line',{x1:X0,y1:430,x2:X0+10*PX,y2:430,stroke:ink,'stroke-width':3,'stroke-linecap':'round'});
+    for(let m=0;m<=10;m++){const x=X0+m*PX;
+      c.el(this.rul,'line',{x1:x,y1:430,x2:x,y2:m%2?437:441,stroke:mut,'stroke-width':2});
+      if(m%2===0) txt(this.rul,x,458,m===10?'10\u00A0m':String(m),mut,16,'middle');
+    }
+    c.el(this.rul,'line',{x1:X0,y1:430,x2:X0,y2:414,stroke:c.col.c2,'stroke-width':3});
+    c.el(this.rul,'circle',{cx:X0,cy:406,r:7,fill:c.col.c2});
+    txt(this.rul,X0,390,'M1',c.col.c2,17,'middle',700);
+    this.f1=c.el(this.rul,'circle',{cx:X0,cy:406,r:7,fill:c.col.c3,opacity:0});
+    this.m2s=c.el(this.rul,'line',{x1:X0,y1:430,x2:X0,y2:414,stroke:c.col.c2,'stroke-width':3});
+    this.m2h=c.el(this.rul,'circle',{cx:X0,cy:406,r:6,fill:c.col.c2});
+    this.f2=c.el(this.rul,'circle',{cx:X0,cy:406,r:7,fill:c.col.c3,opacity:0});
+    this.m2g=c.el(this.rul,'circle',{cx:X0,cy:406,r:14,fill:c.col.c2,'fill-opacity':.22,stroke:c.col.c2,'stroke-width':3,opacity:0});
+    this.m2l=txt(this.rul,X0,390,'M2',c.col.c2,17,'middle',700);
+    /* double flèche d entre M1 et M2 */
+    this.dl=c.el(this.rul,'line',{x1:X0,y1:486,x2:X0,y2:486,stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round'});
+    this.dh1=c.el(this.rul,'path',{fill:c.col.c2});
+    this.dh2=c.el(this.rul,'path',{fill:c.col.c2});
+    this.dlab=txt(this.rul,X0,478,'d',c.col.c2,18,'middle',700);
+    const mv=p=>{c.stop('d2'); c.state.d2=Math.round(c.clamp((p.x-X0)/PX,1,10)*10)/10;};
+    c.drag(this.m2g,mv); c.drag(this.m2h,mv);
+
+    /* ---------- panneau de valeurs (droite) ---------- */
+    c.el(PA,'rect',{x:680,y:48,width:280,height:452,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(PA,820,82,'Mesures',mut,17,'middle');
+    this.mrows=c.el(PA,'g',{opacity:0});
+    const row=(y,label,col)=>{txt(this.mrows,700,y,label,ink,17);return c.el(this.mrows,'text',{x:940,y:y,'text-anchor':'end',fill:col,'font-size':20,'font-weight':700});};
+    row(118,'d₁ (M1)',c.col.c2).textContent='0\u00A0m';
+    this.vD2=row(148,'d₂ (M2)',c.col.c2);
+    this.vD=row(178,'d = d₂ − d₁',c.col.c2);
+    row(212,'t₁ (M1)',c.col.c3).textContent='0\u00A0ms';
+    this.vT2=row(242,'t₂ (M2)',c.col.c3);
+    c.el(PA,'line',{x1:700,y1:258,x2:940,y2:258,stroke:ln,'stroke-width':1.5});
+    /* résultat du calcul v = d/t */
+    this.calcG=c.el(PA,'g',{opacity:0});
+    const lab=c.el(this.calcG,'text',{x:700,y:284,'font-size':17,fill:mut});
+    lab.textContent='vitesse ';
+    c.el(lab,'tspan',{fill:c.col.acc,'font-weight':700}).textContent='v';
+    this.vV=c.el(this.calcG,'text',{x:940,y:284,'text-anchor':'end',fill:c.col.acc,'font-size':22,'font-weight':700});
+    const cl=c.el(this.calcG,'text',{x:820,y:312,'text-anchor':'middle','font-size':16});
+    const mk=(t,f,id)=>{const ts=c.el(cl,'tspan',{fill:f}); if(id) ts.id=id; ts.textContent=t; return ts;};
+    mk('v = ',mut,null); this.cd=mk('…',c.col.c2,'cd'); mk(' / ',mut,null); this.ct=mk('…',c.col.c3,'ct'); mk(' = ',mut,null); this.cv=mk('…',c.col.acc,'cv');
+    txt(this.calcG,700,336,'dans l’air : v ≈ 340\u00A0m/s',mut,16);
+    /* diapason : deux fréquences dans le même repère de temps (4 périodes contre 1) */
+    this.tuneG=c.el(PA,'g',{opacity:0});
+    txt(this.tuneG,700,362,'f = 440\u00A0Hz → aigu',c.col.c4,17,null,700);
+    let w1='M700 386'; for(let k=1;k<=240;k++) w1+='L'+(700+k)+' '+(386-12*Math.sin(2*Math.PI*4*k/240)).toFixed(1);
+    c.el(this.tuneG,'path',{d:w1,fill:'none',stroke:c.col.c4,'stroke-width':3.5,'stroke-linecap':'round'});
+    txt(this.tuneG,700,426,'f = 110\u00A0Hz → grave',c.col.c4,17,null,700);
+    let w2='M700 444'; for(let k=1;k<=240;k++) w2+='L'+(700+k)+' '+(444-11*Math.sin(2*Math.PI*k/240)).toFixed(1);
+    c.el(this.tuneG,'path',{d:w2,fill:'none',stroke:c.col.c4,'stroke-width':3.5,'stroke-linecap':'round'});
+    c.el(this.tuneG,'line',{x1:700,y1:466,x2:920,y2:466,stroke:ln,'stroke-width':2});
+    c.el(this.tuneG,'path',{d:'M932 466 L920 460 L920 472 Z',fill:ln});
+    txt(this.tuneG,940,471,'t',mut,16,'middle');
+    txt(this.tuneG,700,484,'v ne dépend pas de f',mut,16);
+
+    this.fdd=c.formula.querySelector('#fdd'); this.ftt=c.formula.querySelector('#ftt'); this.fvv=c.formula.querySelector('#fvv');
+  },
+  render(c,s,t){
+    const d2=c.clamp(s.d2,1,10), x2=X0+d2*PX;
+    const tsec=d2/V_AIR, tms=tsec*1000, v=tsec>1e-9?d2/tsec:0;
+    const dec=tsec>=0.1?2:tsec>=0.01?3:tsec>=0.001?4:5;
+    /* front de compression : paquet qui avance à CEL px/s, déplacement fonction de x − v·t */
+    const u=(CEL*t)%480, xf=X0+u, pf=u/480;
+    const fade=c.smooth(0,.06,pf)*(1-c.smooth(.94,1,pf)), wO=s.wave*fade;
+    c.set(this.frontG,{transform:'translate('+xf.toFixed(1)+' 0)',opacity:wO});
+    const A=7*s.wave, K=2*Math.PI/85, S=70, xc=xf-20;
+    for(const p of this.P){
+      const du=p.bx-xc;
+      const xi=A*Math.cos(K*du)*Math.exp(-(du*du)/(2*S*S));
+      c.set(p.e,{cx:(p.bx+xi).toFixed(1), cy:p.by.toFixed(1)});
+    }
+    c.set(this.memb,{x:(110+4*s.wave*Math.sin(2*Math.PI*t+.6)).toFixed(1)});
+    c.set(this.mark,{opacity:s.wave});
+    /* les micros flashent (jaune = temps) quand la compression passe */
+    c.set(this.f1,{opacity:c.clamp(1-Math.abs(xf-X0)/20,0,1)*wO*s.mics});
+    c.set(this.f2,{cx:x2, opacity:c.clamp(1-Math.abs(xf-x2)/20,0,1)*wO*s.mics});
+    /* règle, micros, double flèche d */
+    c.set(this.rul,{opacity:s.mics});
+    c.set(this.m2s,{x1:x2,x2:x2}); c.set(this.m2h,{cx:x2}); c.set(this.m2g,{cx:x2,opacity:s.handles}); c.set(this.m2l,{x:x2});
+    const pe=s.handles>.5?'auto':'none';
+    this.m2g.style.pointerEvents=pe; this.m2h.style.pointerEvents=pe;
+    c.set(this.dl,{x1:X0,x2:x2});
+    this.dh1.setAttribute('d','M'+X0+' 486 L'+(X0+14)+' 480 L'+(X0+14)+' 492 Z');
+    this.dh2.setAttribute('d','M'+x2.toFixed(1)+' 486 L'+(x2-14).toFixed(1)+' 480 L'+(x2-14).toFixed(1)+' 492 Z');
+    this.dlab.textContent='d = '+VM.fmt(d2,1)+'\u00A0m'; c.set(this.dlab,{x:(X0+x2)/2});
+    /* panneau : valeurs en direct */
+    c.set(this.mrows,{opacity:s.mics}); c.set(this.calcG,{opacity:s.calc}); c.set(this.tuneG,{opacity:s.tune});
+    this.vD2.textContent=VM.fmt(d2,1)+'\u00A0m';
+    this.vD.textContent=VM.fmt(d2,1)+'\u00A0m';
+    this.vT2.textContent=VM.fmt(tms,1)+'\u00A0ms';
+    this.vV.textContent=VM.fmt(v,0)+'\u00A0m/s';
+    this.cd.textContent=VM.fmt(d2,1)+'\u00A0m';
+    this.ct.textContent=VM.fmt(tsec,4)+'\u00A0s';
+    this.cv.textContent=VM.fmt(v,0)+'\u00A0m/s';
+    this.fdd.textContent=VM.fmt(d2,1)+'\u00A0m';
+    this.ftt.textContent=VM.fmt(tsec,4)+'\u00A0s';
+    this.fvv.textContent=VM.fmt(v,0)+'\u00A0m/s';
+  },
+});
+</script></body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Fécondation et diversité</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Fécondation et diversité (3e), réécrite par Claude.
+   p (0→1) : 0–0,2 les parents ; 0,2–0,45 un chromosome de chaque paire va dans le gamète ;
+   0,45–0,7 les gamètes se rejoignent et fusionnent ; 0,7–1 l'œuf, chromosomes rangés par paires.
+   tp, tm (1→4) : tirage du père et de la mère. Grand chromosome : 1er de la paire si tirage 1 ou 2 ;
+   petit : 1er si tirage impair. Père : c1 / c3 ; mère : c2 / c4. Schéma : 2 paires, 23 chez l'humain. */
+const sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);};
+const PERE={x:170,y:150}, MERE={x:470,y:150}, OEUF={x:380,y:385};
+const L={big:70,small:42};
+const pick=t=>{const k=Math.round(Math.max(1,Math.min(4,t)));return {big:k<=2?0:1, small:(k%2===1)?0:1, k};};
+
+VM.run({
+  title:'Fécondation et diversité', level:'3e',
+  base:{p:0.05, tp:1, tm:1, formula:0, handles:0},
+  hint:'✋ glisse les curseurs « tirage »',
+  formula:'<span>23 du père + 23 de la mère = 46 chromosomes</span>',
+  steps:[
+    {caption:'Chaque parent a 2 paires.', state:{p:0.05}, dur:4200},
+    {caption:'Un chromosome de chaque paire.', state:{p:0.42}, tween:2800, dur:4800},
+    {caption:'Le choix se fait au hasard.', state:{tp:3, tm:2}, tween:1500, dur:4800},
+    {caption:'Les gamètes fusionnent.', state:{p:0.68}, tween:2800, dur:4600},
+    {caption:'L’œuf a 2 paires.', state:{p:1}, tween:2400, dur:4600},
+    {caption:'Chaque enfant est différent.', state:{tp:2, tm:4, formula:1}, tween:1500, dur:5200},
+    {caption:'À toi de jouer.', state:{tp:3, tm:1, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const col={P:[c.col.c1,c.col.c3], M:[c.col.c2,c.col.c4]};
+    const tx=(g,x,y,s,f,k)=>{const e=c.el(g,'text',{x,y,fill:f,'font-size':17,'text-anchor':'middle',...(k||{})});e.textContent=s;return e;};
+    const F=c.layer('fig');
+    c.el(F,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    [[PERE,'père'],[MERE,'mère']].forEach(([o,n])=>{
+      c.el(F,'circle',{cx:o.x,cy:o.y,r:82,fill:c.col.bg,'fill-opacity':.5,stroke:c.col.line,'stroke-width':3});
+      tx(F,o.x,o.y-94,n,c.col.ink,{'font-size':19,'font-weight':700});
+    });
+    tx(F,56,470,'schéma : 2 paires dessinées,',c.col.muted,{'text-anchor':'start','font-size':16});
+    tx(F,56,490,'23 paires chez l’humain',c.col.muted,{'text-anchor':'start','font-size':16});
+    // chromosome = bâtonnet arrondi + centromère
+    const chrom=(g,len,color)=>{const e=c.el(g,'g',{});
+      c.el(e,'line',{x1:0,y1:-len/2,x2:0,y2:len/2,stroke:color,'stroke-width':13,'stroke-linecap':'round'});
+      c.el(e,'circle',{cx:0,cy:-len*0.12,r:4.5,fill:c.col.c3==color?c.col.bg:c.col.c3});return e;};
+    // chromosomes des parents (fixes) : paire grande à gauche, paire petite à droite
+    const C=c.layer('chrom');
+    this.par={};
+    ['P','M'].forEach(w=>{const o=w==='P'?PERE:MERE;
+      this.par[w]={big:[0,1].map(i=>({x:o.x-44+i*24,y:o.y})), small:[0,1].map(i=>({x:o.x+20+i*24,y:o.y}))};
+      ['big','small'].forEach(sz=>[0,1].forEach(i=>{const q=this.par[w][sz][i];
+        c.set(chrom(C,L[sz],col[w][i]),{transform:`translate(${q.x},${q.y})`});}));
+      tx(C,o.x-32,o.y+64,'paire 1',c.col.muted,{'font-size':14}); tx(C,o.x+32,o.y+64,'paire 2',c.col.muted,{'font-size':14});
+    });
+    // gamètes
+    const G=c.layer('gam');
+    this.sp=c.el(G,'g',{}); c.el(this.sp,'circle',{r:46,fill:c.col.c1,'fill-opacity':.12,stroke:c.col.c1,'stroke-width':3});
+    this.tail=c.el(this.sp,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    this.ov=c.el(G,'g',{}); c.el(this.ov,'circle',{r:58,fill:c.col.c2,'fill-opacity':.12,stroke:c.col.c2,'stroke-width':3});
+    this.lsp=tx(G,0,0,'spermatozoïde',c.col.c1,{'font-size':16}); this.lov=tx(G,0,0,'ovule',c.col.c2,{'font-size':16});
+    this.egg=c.el(G,'circle',{cx:OEUF.x,cy:OEUF.y,r:72,fill:c.col.c3,'fill-opacity':.1,stroke:c.col.c3,'stroke-width':4});
+    this.legg=tx(G,OEUF.x+88,OEUF.y+6,'œuf',c.col.c3,{'text-anchor':'start','font-size':19,'font-weight':700});
+    // chromosomes mobiles (2 du père, 2 de la mère), un jeu de couleurs par tirage
+    const M=c.layer('mob');
+    this.mob=['P','M'].map(w=>['big','small'].map(sz=>({w,sz,el:[0,1].map(i=>chrom(M,L[sz],col[w][i]))})));
+    // panneau
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    tx(P,820,74,'Fécondation',c.col.ink,{'font-size':19,'font-weight':700});
+    const row=(y,l,f)=>{tx(P,700,y,l,c.col.muted,{'text-anchor':'start','font-size':16});return tx(P,940,y,'',f,{'text-anchor':'end','font-size':20,'font-weight':700});};
+    this.vP=row(114,'tirage du père',c.col.c1); this.vM=row(146,'tirage de la mère',c.col.c2);
+    this.vN=row(188,'œufs possibles',c.col.c3);
+    tx(P,700,232,'chromosomes dans l’œuf :',c.col.muted,{'text-anchor':'start','font-size':16});
+    this.vE=tx(P,700,262,'',c.col.ink,{'text-anchor':'start','font-size':20,'font-weight':700});
+    tx(P,700,302,'chez l’humain : 23 + 23 = 46',c.col.ink,{'text-anchor':'start','font-size':16});
+    tx(P,700,326,'gamètes possibles par parent :',c.col.muted,{'text-anchor':'start','font-size':16});
+    tx(P,700,352,'2²³ = 8 388 608',c.col.acc,{'text-anchor':'start','font-size':20,'font-weight':700});
+    // curseurs
+    this.sl={};
+    [['tp',420,'père',c.col.c1],['tm',470,'mère',c.col.c2]].forEach(([k,y,n,f])=>{
+      tx(P,700,y+5,n,f,{'text-anchor':'start','font-size':16,'font-weight':700});
+      c.el(P,'line',{x1:760,y1:y,x2:930,y2:y,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+      [1,2,3,4].forEach(i=>tx(P,760+(i-1)*170/3,y-14,String(i),c.col.muted,{'font-size':14}));
+      const h=c.el(P,'circle',{cy:y,r:11,fill:f,stroke:c.col.bg,'stroke-width':3,class:'handle'});
+      c.drag(h,q=>{c.stop(k);c.state[k]=Math.round(c.clamp(1+(q.x-760)/(170/3),1,4));});
+      this.sl[k]={h,y};
+    });
+  },
+  render(c,s,t){
+    const mv=sm(.2,.42,s.p), fu=sm(.45,.68,s.p), eg=sm(.7,.95,s.p);
+    const SP={x:170-0+fu*(OEUF.x-170), y:330+fu*(OEUF.y-330)}, OV={x:470+fu*(OEUF.x-470), y:330+fu*(OEUF.y-330)};
+    const gop=sm(.15,.3,s.p)*(1-sm(.62,.7,s.p));
+    c.set(this.sp,{transform:`translate(${SP.x},${SP.y})`,opacity:gop}); c.set(this.ov,{transform:`translate(${OV.x},${OV.y})`,opacity:gop});
+    const w=Math.sin(t*6)*8; c.set(this.tail,{d:`M-46 0 C-66 ${w} -80 ${-w} -100 0`});
+    c.set(this.lsp,{x:170,y:398,opacity:gop*(1-fu)}); c.set(this.lov,{x:470,y:406,opacity:gop*(1-fu)});
+    c.set(this.egg,{opacity:sm(.62,.7,s.p)}); c.set(this.legg,{opacity:sm(.62,.7,s.p)});
+    const sel={P:pick(s.tp),M:pick(s.tm)};
+    this.mob.forEach((pair,wi)=>pair.forEach(m=>{
+      const ch=sel[m.w][m.sz], from=this.par[m.w][m.sz][ch];
+      const gam=m.w==='P'?SP:OV, dx=m.sz==='big'?-14:14;
+      let x=from.x+(gam.x+dx-from.x)*mv, y=from.y+(gam.y-from.y)*mv;
+      // dans l'œuf : grande paire à gauche, petite à droite ; père à gauche de la mère
+      const ex=OEUF.x+(m.sz==='big'?-32:28)+(m.w==='P'?-12:12);
+      x+= (ex-x)*eg; y+=(OEUF.y-y)*eg;
+      m.el.forEach((e,i)=>c.set(e,{transform:`translate(${x},${y})`,opacity:(i===ch?1:0)*sm(.18,.22,s.p)}));
+    }));
+    this.vP.textContent='n° '+sel.P.k; this.vM.textContent='n° '+sel.M.k; this.vN.textContent='4 × 4 = 16';
+    this.vE.textContent=s.p>.6?'2 + 2 = 4 (par paires)':'—';
+    ['tp','tm'].forEach(k=>{const v=Math.max(1,Math.min(4,s[k]));c.set(this.sl[k].h,{cx:760+(v-1)*170/3});
+      this.sl[k].h.style.pointerEvents=s.handles>.5?'auto':'none';});
+  },
+});
+</script></body></html>

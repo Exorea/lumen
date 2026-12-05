@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Bounding volume hierarchy</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 7" data-level-fr="Niveau 7">
+<article class="deep">
+
+<h1 lang="en">Bounding volume hierarchy (BVH)</h1>
+<h1 lang="fr">Hiérarchie de volumes englobants (BVH)</h1>
+<p class="lede" lang="en">Why one ray should never be tested against a million triangles — and how boxes nested inside boxes cut the number of tests towards log₂ n, the height of a balanced tree (a ray can still enter several branches; the worst case stays linear).</p>
+<p class="lede" lang="fr">Pourquoi ne jamais tester un rayon contre un million de triangles — et comment des boîtes emboîtées ramènent le nombre de tests vers log₂ n, la hauteur d’un arbre équilibré (un rayon peut encore entrer dans plusieurs branches ; le pire cas reste linéaire).</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A ray tracer's central question is easy to state: for each ray, which object does it hit first? A scene can hold millions of triangles, and a ray that tests them all costs <code>n</code> tests — billions per image. Yet a ray misses almost everything: most objects lie nowhere near its path.</p>
+<p>A <b>bounding volume hierarchy</b> (BVH) exploits this. Each object is wrapped in a cheap container, an <b>axis-aligned box</b> — in 3D a rectangular parallelepiped; the animation draws flat 2D boxes for clarity. Boxes are grouped into larger boxes, recursively, until one <b>root box</b> covers the scene: a tree whose nodes are boxes, whose leaves hold a pair of objects.</p>
+<p>To shoot a ray, walk the tree, not the scene. Each box gets the fast <b>slab test</b> — a ray against pairs of parallel planes. Miss the box and its whole subtree is skipped with that one test; hit it and you open it, testing both children, nearer first. Only in the leaves you enter does the ray meet real objects, with exact ray–circle or ray–triangle formulas.</p>
+</div>
+<div lang="fr">
+<p>La question centrale d'un lanceur de rayons est simple : pour chaque rayon, quel objet touche-t-il en premier ? Une scène peut contenir des millions de triangles, et un rayon qui les teste tous coûte <code>n</code> tests — des milliards par image. Pourtant, un rayon manque presque tout : la plupart des objets ne sont nulle part sur son trajet.</p>
+<p>Une <b>hiérarchie de volumes englobants</b> (BVH) exploite cela. Chaque objet est enveloppé dans un conteneur bon marché, une <b>boîte alignée sur les axes</b> — en 3D un parallélépipède rectangle ; l'animation dessine des boîtes plates en 2D pour plus de clarté. Des boîtes sont groupées dans des boîtes plus grandes, jusqu'à une <b>boîte racine</b> qui couvre la scène : un arbre dont les nœuds sont des boîtes et les feuilles, une paire d'objets.</p>
+<p>Pour lancer un rayon, on parcourt l'arbre, pas la scène. Chaque boîte subit le <b>test des tranches</b> (slab test), rapide — un rayon contre des paires de plans parallèles. Si le rayon manque la boîte, tout son sous-arbre est sauté par ce seul test ; s'il la touche, on l'ouvre et l'on teste ses deux enfants, le plus proche d'abord. Ce n'est que dans les feuilles atteintes que le rayon rencontre de vrais objets, avec les formules exactes rayon-cercle ou rayon-triangle.</p>
+</div>
+<div class="formula">
+<span class="c3"><span lang="en">tree height</span><span lang="fr">hauteur d’arbre</span></span> ≈ <span class="good">log<sub>2</sub> n</span> <span lang="en">· a ray tests from a few up to</span><span lang="fr">· un rayon teste de quelques boîtes jusqu’à</span> <span class="c1">n</span> <span lang="en">objects (worst case)</span><span lang="fr">objets (pire cas)</span><br>
+<span class="c4"><span lang="en">box hit</span><span lang="fr">boîte touchée</span></span> → <span class="acc"><span lang="en">open it</span><span lang="fr">on l'ouvre</span></span> · <span class="c4"><span lang="en">box miss</span><span lang="fr">boîte manquée</span></span> → <span class="acc"><span lang="en">skip its subtree</span><span lang="fr">on saute son sous-arbre</span></span><br>
+n = 1 000 000 ⇒ log<sub>2</sub> n ≈ 20 <span lang="en">levels of boxes, not 20 tests</span><span lang="fr">niveaux de boîtes, pas 20 tests</span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="nested boxes and a ray: the ray hits one object in the left subtree, the right subtree is skipped">
+  <!-- scene -->
+  <rect x="30" y="25" width="400" height="210" rx="6" fill="#7cc4ff" fill-opacity=".05" stroke="#7cc4ff" stroke-width="4"/>
+  <rect x="60" y="47" width="170" height="168" rx="4" fill="#7cc4ff" fill-opacity=".06" stroke="#6aa9e8" stroke-width="3"/>
+  <rect x="250" y="47" width="150" height="88" rx="4" fill="#8a95b3" fill-opacity=".04" stroke="#8a95b3" stroke-width="1.6" stroke-dasharray="7 6"/>
+  <rect x="75" y="72" width="70" height="128" rx="3" fill="#7cc4ff" fill-opacity=".07" stroke="#5b8fd0" stroke-width="2.2"/>
+  <rect x="155" y="72" width="60" height="128" rx="3" fill="#7cc4ff" fill-opacity=".07" stroke="#4d78b8" stroke-width="1.6"/>
+  <!-- objects -->
+  <circle cx="100" cy="105" r="8" fill="#ff7a59"/>
+  <circle cx="120" cy="170" r="8" fill="#ff7a59"/>
+  <circle cx="175" cy="105" r="8" fill="#ff7a59"/>
+  <circle cx="195" cy="122" r="8" fill="#ff7a59"/>
+  <circle cx="290" cy="80" r="8" fill="#8a95b3" opacity=".55"/>
+  <circle cx="355" cy="105" r="8" fill="#8a95b3" opacity=".55"/>
+  <!-- ray -->
+  <line x1="8" y1="170" x2="418" y2="170" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round"/>
+  <polygon points="418,170 402,163 402,177" fill="#ffd166"/>
+  <circle cx="8" cy="170" r="5.5" fill="#ffd166"/>
+  <circle cx="120" cy="170" r="14" fill="none" stroke="#7ee787" stroke-width="3"/>
+  <!-- scene labels -->
+  <text lang="en" x="38" y="42" font-size="14" font-weight="600" fill="#7cc4ff">L0 · root box</text>
+  <text lang="fr" x="38" y="42" font-size="14" font-weight="600" fill="#7cc4ff">N0 · boîte racine</text>
+  <text x="66" y="65" font-size="13" font-weight="600" fill="#6aa9e8">L1</text>
+  <text x="256" y="65" font-size="13" font-weight="600" fill="#8a95b3">L1</text>
+  <text x="81" y="89" font-size="12" font-weight="600" fill="#5b8fd0">L2</text>
+  <text x="161" y="89" font-size="12" font-weight="600" fill="#4d78b8">L2</text>
+  <text lang="en" x="34" y="158" font-size="14" fill="#ffd166">ray</text>
+  <text lang="fr" x="34" y="158" font-size="14" fill="#ffd166">rayon</text>
+  <text lang="en" x="136" y="222" font-size="14" fill="#7ee787">hit</text>
+  <text lang="fr" x="136" y="222" font-size="14" fill="#7ee787">touché</text>
+  <text lang="en" x="325" y="186" font-size="13" text-anchor="middle" fill="#8a95b3">miss → subtree skipped</text>
+  <text lang="fr" x="325" y="186" font-size="13" text-anchor="middle" fill="#8a95b3">manqué → sous-arbre sauté</text>
+  <!-- tree panel -->
+  <text lang="en" x="540" y="28" font-size="14" text-anchor="middle" fill="#8a95b3">BVH tree</text>
+  <text lang="fr" x="540" y="28" font-size="14" text-anchor="middle" fill="#8a95b3">arbre BVH</text>
+  <line x1="540" y1="58" x2="488" y2="112" stroke="#3a4566" stroke-width="1.6"/>
+  <line x1="540" y1="58" x2="592" y2="112" stroke="#8a95b3" stroke-width="1.6" stroke-dasharray="5 5"/>
+  <line x1="488" y1="112" x2="462" y2="166" stroke="#3a4566" stroke-width="1.6"/>
+  <line x1="488" y1="112" x2="514" y2="166" stroke="#3a4566" stroke-width="1.6"/>
+  <line x1="540" y1="58" x2="488" y2="112" stroke="#ffd166" stroke-width="2.2"/>
+  <line x1="488" y1="112" x2="462" y2="166" stroke="#ffd166" stroke-width="2.2"/>
+  <circle cx="540" cy="58" r="10" fill="#7cc4ff"/>
+  <circle cx="488" cy="112" r="9" fill="#6aa9e8"/>
+  <circle cx="592" cy="112" r="9" fill="none" stroke="#8a95b3" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <circle cx="462" cy="166" r="8" fill="#5b8fd0" stroke="#7ee787" stroke-width="2.5"/>
+  <circle cx="514" cy="166" r="8" fill="#4d78b8"/>
+  <text lang="en" x="462" y="194" font-size="12" text-anchor="middle" fill="#8a95b3">leaf</text>
+  <text lang="fr" x="462" y="194" font-size="12" text-anchor="middle" fill="#8a95b3">feuille</text>
+  <text lang="en" x="592" y="150" font-size="12" text-anchor="middle" fill="#8a95b3">skipped</text>
+  <text lang="fr" x="592" y="150" font-size="12" text-anchor="middle" fill="#8a95b3">sauté</text>
+</svg>
+<figcaption lang="en">A ray (yellow) crosses the root box and the left child, hitting one object (green ring); the right child is missed, so its objects are never tested — one box test prunes them all. Right: the same hierarchy as a tree, the pruned subtree in grey.</figcaption>
+<figcaption lang="fr">Un rayon (jaune) traverse la boîte racine et l'enfant gauche, et touche un objet (anneau vert) ; l'enfant droit est manqué, ses objets ne sont jamais testés — un seul test de boîte les épargne tous. À droite : la même hiérarchie en arbre, le sous-arbre sauté en gris.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Wrap each object in its smallest axis-aligned box — 16 little boxes in the animation.</li>
+<li>Build the tree top-down: cut the box of a set of objects along its longer axis, at the median of the object centres, so both halves hold about as many objects; recurse, and stop when a box holds at most 2 objects (a leaf). Sixteen objects: 16 → 8 → 4 → 2, levels L0 to L3.</li>
+<li>Shoot the ray from the root. Slab test: on each axis, find the interval of the parameter <code>t</code> for which the ray lies between the box's two planes; the ray hits the box exactly when all these intervals overlap.</li>
+<li>Miss → prune the whole subtree. Hit → recurse into both children, nearer child first.</li>
+<li>In a leaf, run the exact tests (ray–circle, ray–triangle) on its objects and keep the smallest <code>t</code>.</li>
+</ol>
+<p><b>Worked example.</b> In the animation's 16 objects (tree 16 → 8 → 4 → 2), a ray that misses the right half at L1 and reaches one leaf on the left performs 1 root + 2 + 2 + 2 box tests + 2 object tests = <b>9 tests</b>, skipping 14 objects — against 16 brute-force tests. Scale up: n = 1 000 000 triangles gives a tree about 20 levels high (log₂ n ≈ 20); each ray opens only the branches it enters — typically a few dozen cheap box tests instead of a million exact ones, and never more than n. The box test is plain arithmetic: ray O = (−1, 0.5), d = (1, 0), box x ∈ [2, 4], y ∈ [−1, 2] — x gives t ∈ [3, 5], y adds nothing (0.5 ∈ [−1, 2]): hit at t = 3. Raise the box to y ∈ [2, 3]: 0.5 is outside, miss.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Envelopper chaque objet dans sa plus petite boîte alignée sur les axes — 16 petites boîtes dans l'animation.</li>
+<li>Construire l'arbre de haut en bas : couper la boîte d'un ensemble d'objets selon son grand axe, à la médiane des centres, pour des moitiés égales ; recommencer jusqu'à une boîte de 2 objets maximum (une feuille). Seize objets : 16 → 8 → 4 → 2, niveaux N0–N3.</li>
+<li>Lancer le rayon depuis la racine. Test des tranches : sur chaque axe, trouver l'intervalle du paramètre <code>t</code> pour lequel le rayon est entre les deux plans de la boîte ; le rayon touche la boîte quand tous ces intervalles se chevauchent.</li>
+<li>Manqué → on élague tout le sous-arbre. Touché → on descend dans les deux enfants, le plus proche d'abord.</li>
+<li>Dans une feuille, lancer les tests exacts (rayon-cercle, rayon-triangle) et garder le plus petit <code>t</code>.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Avec les 16 objets de l'animation (arbre 16 → 8 → 4 → 2), un rayon qui manque la moitié droite en N1 et atteint une feuille à gauche effectue 1 test de racine + 2 + 2 + 2 tests de boîtes + 2 tests d'objets = <b>9 tests</b>, en sautant 14 objets — contre 16 tests en force brute. À grande échelle : n = 1 000 000 triangles donne un arbre d’environ 20 niveaux (log₂ n ≈ 20) ; chaque rayon n’ouvre que les branches qu’il traverse — typiquement quelques dizaines de tests de boîtes bon marché au lieu d’un million de tests exacts, et jamais plus de n. Le test de boîte n'est que de l'arithmétique : pour O = (−1 ; 0,5), d = (1 ; 0) et la boîte x ∈ [2 ; 4], y ∈ [−1 ; 2], l'axe des x donne t ∈ [3 ; 5] et y n'ajoute rien (0,5 ∈ [−1 ; 2]) : touché à t = 3. Boîte remontée à y ∈ [2 ; 3] : 0,5 est dehors, manqué.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>A box is only as useful as it is tight.</b> A long diagonal object gets a fat box that rays enter only to find nothing. The animation cuts along the longer axis; production BVHs choose splits with the <b>surface area heuristic</b> (SAH), minimizing estimated cost.</p>
+<p class="note pitfall"><b>Some rays defeat the tree.</b> A ray crossing a dense cluster opens almost every box and tests nearly everything — the cost drifts back to brute force. Shadow rays, flying in all directions, are the extreme case.</p>
+<p class="note pitfall"><b>Building the tree is not free.</b> A good BVH over a million triangles takes real CPU time, and animated scenes need a new one each frame — paid once per frame, amortized over millions of rays.</p>
+<p class="note good"><b>Order and early exit help.</b> Nearer child first finds the closest hit early, so the walk stops once no unvisited box can be nearer; a shadow ray stops at its first hit. In 3D the slab test just runs over three axes.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Une boîte ne vaut que par sa justesse.</b> Un objet long en diagonale reçoit une grosse boîte que des rayons traversent pour n'y rien trouver. L'animation coupe selon le grand axe ; les BVH de production choisissent leurs coupes à l'<b>heuristique d'aire de surface</b> (SAH), qui minimise le coût estimé.</p>
+<p class="note pitfall"><b>Certains rayons vainquent l'arbre.</b> Un rayon qui traverse un amas dense ouvre presque toutes les boîtes et teste presque tout — le coût retombe vers la force brute. Les rayons d'ombre, qui partent dans toutes les directions, en sont le cas extrême.</p>
+<p class="note pitfall"><b>Construire l'arbre n'est pas gratuit.</b> Un bon BVH sur un million de triangles demande du vrai temps de calcul, et une scène animée en a besoin d'un neuf à chaque image — payé une fois par image, amorti sur des millions de rayons.</p>
+<p class="note good"><b>Ordre et arrêt anticipé aident.</b> L'enfant le plus proche d'abord trouve le touché le plus proche tôt : le parcours s'arrête dès qu'aucune boîte restante ne peut être plus proche ; un rayon d'ombre s'arrête au premier touché. En 3D, le test porte sur trois axes.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>Modern ray tracing starts with Turner Whitted's 1980 paper, whose bottleneck was obvious: every ray tested against every object. The fix came at once — James Clark's 1976 hierarchical model is an early landmark, and Rubin and Whitted described a two-level bounding-volume structure for ray tracing in 1980. The rival kd-tree comes from Jon Bentley's 1975 paper, adapted in the late 1980s; from the 1990s, BVHs with the surface-area heuristic became the standard of production renderers. Since 2018, NVIDIA's RTX cards traverse BVHs in dedicated RT cores, at billions of rays per second.</p>
+</div>
+<div lang="fr">
+<p>Le lancer de rayons moderne commence avec l'article de Turner Whitted en 1980, dont le goulot était évident : chaque rayon testé contre chaque objet. Le remède arrive aussitôt — le modèle hiérarchique de James Clark (1976) est un jalon précoce, et Rubin et Whitted décrivent en 1980 une structure de volumes englobants à deux niveaux. La famille rivale, l'arbre kd, naît de l'article de Jon Bentley (1975), adapté à la fin des années 1980 ; à partir des années 1990, les BVH à heuristique d'aire de surface deviennent la norme des moteurs de production. Depuis 2018, les cartes NVIDIA RTX traversent les BVH dans des cœurs RT dédiés, à plusieurs milliards de rayons par seconde.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="ray-tracing.html"><span lang="en">Ray tracing (principle)</span><span lang="fr">Lancer de rayons (principe)</span></a></li>
+  <li><a href="ray-sphere.html"><span lang="en">Ray–sphere intersection</span><span lang="fr">Intersection rayon-sphère</span></a></li>
+  <li><a href="shadow-rays.html"><span lang="en">Shadow rays</span><span lang="fr">Rayons d'ombre</span></a></li>
+  <li><a href="path-tracing.html"><span lang="en">Path tracing and Monte Carlo noise</span><span lang="fr">Path tracing et bruit de Monte-Carlo</span></a></li>
+  <li><a href="frustum-clipping.html"><span lang="en">View frustum and clipping</span><span lang="fr">Pyramide de vue et découpage</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/bvh.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Cycle du carbone</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître p (0→1) : t = 50·p années.
+   Combustions constantes (+10 GtC/an) ; seule l’accumulation croît avec t :
+   l’air gagne +5 GtC/an × t, soit +250·p GtC au total (moitié des émissions).
+   Toute la figure est fonction pure de p et du temps t (rien n’accumule). */
+const NB='\u00A0';
+const fmtGt=x=>VM.fmt(x,0).replace(/\B(?=(\d{3})+(?!\d))/g,NB);
+
+VM.run({
+  title:'Cycle du carbone', level:'Tle spé',
+  base:{p:0, photo:0, resp:0, ocean:0, comb:0, volc:0, acc:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur des années',
+  formula:'<span>+10'+NB+'GtC/an, dont +5'+NB+'GtC restent dans l’air.</span>',
+  steps:[
+    {caption:'Quatre réservoirs de carbone.', state:{p:0}, dur:4200},
+    {caption:'Photosynthèse égale respiration.', state:{p:0.15, photo:1, resp:1}, tween:2200, dur:4800},
+    {caption:'L’océan absorbe du CO₂.', state:{p:0.3, ocean:1}, tween:2200, dur:4600},
+    {caption:'Combustions : + 10'+NB+'GtC/an.', state:{p:0.55, comb:1, volc:1, formula:1}, tween:2600, dur:5200},
+    {caption:'L’atmosphère se charge.', state:{p:0.8, acc:1}, tween:2600, dur:4600},
+    {caption:'À toi de jouer.', state:{p:0.4, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const txt=(parent,x,y,s,fill,k={})=>{const e=c.el(parent,'text',{x,y,fill:fill||c.col.ink,'font-size':16,...k});e.textContent=s;return e;};
+    // ---------- fond de la figure ----------
+    const F=c.layer('fond');
+    c.el(F,'rect',{x:40,y:40,width:600,height:460,rx:16,fill:c.col.panel,'fill-opacity':.55,stroke:c.col.line,'stroke-width':2});
+    txt(F,52,64,'schéma, pas à l’échelle',c.col.muted);
+    // ---------- les quatre réservoirs ----------
+    const B=c.layer('reservoirs');
+    const box=(x,y,w,h,colr)=>c.el(B,'rect',{x,y,width:w,height:h,rx:12,fill:colr,'fill-opacity':.22,stroke:colr,'stroke-width':3});
+    this.atmBox=box(200,60,260,90,c.col.c4);
+    box(60,250,180,100,c.col.good);
+    box(200,380,260,90,c.col.c2);
+    box(480,250,140,100,c.col.acc);
+    txt(B,330,96,'Atmosphère',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    this.vAtmB=txt(B,330,128,'800'+NB+'GtC',c.col.c4,{'text-anchor':'middle','font-size':22,'font-weight':700});
+    txt(B,150,288,'Biosphère',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    txt(B,150,322,'2'+NB+'100'+NB+'GtC',c.col.good,{'text-anchor':'middle','font-size':20,'font-weight':700});
+    txt(B,330,412,'Océans',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    txt(B,330,444,'38'+NB+'000'+NB+'GtC',c.col.c2,{'text-anchor':'middle','font-size':20,'font-weight':700});
+    txt(B,550,290,'Roches',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    txt(B,550,322,'immense',c.col.acc,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    // ---------- flèches de flux ----------
+    const A=c.layer('fleches');
+    this.aPhoto=c.arrow(A,c.col.good,6);
+    this.aResp=c.arrow(A,c.col.c1,6);
+    this.aDown=c.arrow(A,c.col.c2,5);
+    this.aUp=c.arrow(A,c.col.c2,5);
+    this.aComb=c.arrow(A,c.col.acc,7);
+    this.aVolc=c.arrow(A,c.col.muted,2.5);
+    [this.aPhoto,this.aResp,this.aDown,this.aUp,this.aComb,this.aVolc].forEach(a=>a.g.firstChild.setAttribute('stroke-dasharray','16 10'));
+    // ---------- étiquettes des flux ----------
+    const E=c.layer('etiquettes');
+    this.labPhoto=c.el(E,'g',{opacity:0});
+    txt(this.labPhoto,245,270,'photosynthèse',c.col.good);
+    txt(this.labPhoto,245,292,'120'+NB+'GtC/an',c.col.good,{'font-size':17,'font-weight':700});
+    this.labResp=c.el(E,'g',{opacity:0});
+    txt(this.labResp,48,185,'respiration',c.col.c1);
+    txt(this.labResp,48,207,'120'+NB+'GtC/an',c.col.c1,{'font-size':17,'font-weight':700});
+    this.labDown=c.el(E,'g',{opacity:0});
+    txt(this.labDown,388,200,'absorption',c.col.c2,{'text-anchor':'end'});
+    txt(this.labDown,388,372,'80'+NB+'GtC/an',c.col.c2,{'text-anchor':'end','font-size':17,'font-weight':700});
+    this.labUp=c.el(E,'g',{opacity:0});
+    txt(this.labUp,452,240,'dégazage',c.col.c2);
+    txt(this.labUp,452,372,'80'+NB+'GtC/an',c.col.c2,{'font-size':17,'font-weight':700});
+    this.labComb=c.el(E,'g',{opacity:0});
+    txt(this.labComb,508,170,'combustions',c.col.acc);
+    txt(this.labComb,508,192,'+ 10'+NB+'GtC/an',c.col.acc,{'font-size':17,'font-weight':700});
+    this.labVolc=c.el(E,'g',{opacity:0});
+    txt(this.labVolc,636,118,'0,1'+NB+'GtC/an',c.col.muted,{'text-anchor':'end'});
+    txt(this.labVolc,636,140,'volcanisme',c.col.muted,{'text-anchor':'end'});
+    this.labAcc=c.el(E,'g',{opacity:0});
+    txt(this.labAcc,636,72,'+ 5'+NB+'GtC/an',c.col.acc,{'text-anchor':'end','font-size':18,'font-weight':700});
+    txt(this.labAcc,636,94,'restent dans l’air',c.col.acc,{'text-anchor':'end'});
+    // ---------- panneau ----------
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,66,'Trois réservoirs actifs',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    // camembert : océans 93 %, biosphère 5 %, atmosphère 2 %
+    const pie=(cx,cy,r,a0,a1)=>{ const R=d=>d*Math.PI/180;
+      const x0=cx+r*Math.cos(R(a0)), y0=cy+r*Math.sin(R(a0));
+      const x1=cx+r*Math.cos(R(a1)), y1=cy+r*Math.sin(R(a1));
+      return 'M'+cx+' '+cy+' L'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 '+((a1-a0)>180?1:0)+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+' Z'; };
+    const CX=750, CY=158, RR=52;
+    c.el(P,'path',{d:pie(CX,CY,RR,-90,244.8),fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    c.el(P,'path',{d:pie(CX,CY,RR,244.8,262.8),fill:c.col.good,stroke:c.col.bg,'stroke-width':2});
+    c.el(P,'path',{d:pie(CX,CY,RR,262.8,270),fill:c.col.c4,stroke:c.col.bg,'stroke-width':2});
+    txt(P,757,195,'93'+NB+'%',c.col.bg,{'text-anchor':'middle','font-size':17,'font-weight':700});
+    const leg=(y,name,pct,colr)=>{ c.el(P,'rect',{x:812,y:y-13,width:14,height:14,rx:3,fill:colr});
+      const t=c.el(P,'text',{x:832,y,'font-size':16});
+      const a=c.el(t,'tspan',{fill:c.col.ink}); a.textContent=name+' ';
+      const b=c.el(t,'tspan',{fill:colr,'font-weight':700}); b.textContent=pct; };
+    leg(136,'océans','93'+NB+'%',c.col.c2);
+    leg(162,'biosphère','5'+NB+'%',c.col.good);
+    leg(188,'atmosphère','2'+NB+'%',c.col.c4);
+    txt(P,820,236,'total : 100'+NB+'%',c.col.ink,{'text-anchor':'middle','font-size':16,'font-weight':700});
+    txt(P,820,258,'roches exclues (immense)',c.col.muted,{'text-anchor':'middle'});
+    c.el(P,'line',{x1:700,y1:276,x2:940,y2:276,stroke:c.col.line,'stroke-width':2});
+    // valeurs en direct
+    const lig=(y,label,colr)=>{ const t=c.el(P,'text',{x:700,y});
+      const a=c.el(t,'tspan',{fill:c.col.muted,'font-size':16}); a.textContent=label;
+      const b=c.el(t,'tspan',{fill:colr,'font-size':20,'font-weight':700}); b.textContent=''; return b; };
+    this.vT=lig(304,'t = ',c.col.ink);
+    this.vA=lig(334,'atmosphère : ',c.col.c4);
+    this.vP=lig(364,'soit ',c.col.c4);
+    c.el(P,'line',{x1:700,y1:388,x2:940,y2:388,stroke:c.col.line,'stroke-width':2});
+    txt(P,700,412,'régler t (années)',c.col.muted);
+    // ---------- curseur des années ----------
+    const S=c.layer('curseur');
+    c.el(S,'line',{x1:700,y1:434,x2:940,y2:434,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(S,'line',{x1:700,y1:434,x2:700,y2:434,stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    [0,10,20,30,40,50].forEach(v=>{ const x=700+240*v/50; c.el(S,'line',{x1:x,y1:428,x2:x,y2:440,stroke:c.col.line,'stroke-width':2}); });
+    txt(S,700,460,'0',c.col.muted);
+    txt(S,820,460,'25',c.col.muted,{'text-anchor':'middle'});
+    txt(S,940,460,'50'+NB+'ans',c.col.muted,{'text-anchor':'end'});
+    this.handle=c.el(S,'g',{opacity:.35,transform:'translate(700 434)'});
+    c.el(this.handle,'circle',{cx:0,cy:0,r:20,fill:'transparent'});
+    c.el(this.handle,'circle',{cx:0,cy:0,r:11,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,p=>{ c.stop('p'); c.state.p=c.clamp((p.x-700)/240,0,1); });
+    txt(P,700,484,'1 ppm CO₂ ≈ 2,12 GtC',c.col.muted);
+  },
+  render(c,s,t){
+    const p=s.p, acc=s.comb*p;                    // accumulation 0→1 (croît avec t)
+    const gtc=800+250*acc, ppm=gtc/2.12, yr=50*p;   // GtC dans l’air, ppm, années
+    // flèches (positions fixes, sens du flux respecté)
+    this.aPhoto.set({x:320,y:152},{x:225,y:248},s.photo);   // air → biosphère
+    this.aResp.set({x:130,y:248},{x:255,y:152},s.resp);     // biosphère → air
+    this.aDown.set({x:400,y:152},{x:400,y:378},s.ocean);    // air → océans
+    this.aUp.set({x:440,y:378},{x:440,y:152},s.ocean);      // océans → air
+    this.aComb.set({x:540,y:246},{x:462,y:140},s.comb);     // roches → air (épaisseur fixe)
+    this.aVolc.set({x:620,y:246},{x:620,y:158},s.volc);     // roches → air
+    const off=(-(t*36)%26).toFixed(1);
+    [this.aPhoto,this.aResp,this.aDown,this.aUp,this.aComb,this.aVolc].forEach(a=>a.g.firstChild.setAttribute('stroke-dashoffset',off));
+    c.set(this.labPhoto,{opacity:s.photo});
+    c.set(this.labResp,{opacity:s.resp});
+    c.set(this.labDown,{opacity:s.ocean});
+    c.set(this.labUp,{opacity:s.ocean});
+    c.set(this.labComb,{opacity:s.comb});
+    c.set(this.labVolc,{opacity:s.volc});
+    c.set(this.labAcc,{opacity:s.acc});
+    // atmosphère : le stock affiché croît avec t
+    c.set(this.atmBox,{'fill-opacity':(0.22+0.30*acc).toFixed(3)});
+    this.vAtmB.textContent=fmtGt(gtc)+NB+'GtC';
+    // panneau : valeurs en direct
+    this.vT.textContent=VM.fmt(yr,1)+NB+'ans';
+    this.vA.textContent=fmtGt(gtc)+NB+'GtC';
+    this.vP.textContent='≈'+NB+VM.fmt(ppm,0)+NB+'ppm';
+    // curseur
+    const hx=700+240*p;
+    c.set(this.prog,{x2:hx.toFixed(1)});
+    const on=s.handles>0.5;
+    c.set(this.handle,{transform:'translate('+hx.toFixed(1)+' 434)',opacity:on?1:.35});
+    this.handle.style.pointerEvents=on?'auto':'none';
+  },
+});
+</script></body></html>

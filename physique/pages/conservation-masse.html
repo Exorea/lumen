@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Conservation de la masse</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Conservation de la masse : m_affichée = m_eau + m_sel.
+   La dissolution ne détruit pas la matière : l'affichage ne baisse jamais quand le sel « disparaît ». */
+const M_EAU=250, M_STOCK=20, N=30;          // masse d'eau (g), stock de sel (g), nb max de grains
+const SPOON={x:255,y:80};                   // centre du sachet de sel, au-dessus du bécher
+const TRACK={x0:700,x1:940,y:445};          // curseur horizontal m_sel (panneau droit)
+
+VM.run({
+  title:'Conservation de la masse', level:'6e',
+  base:{msel:0, verse:0, dissout:0, agit:0, aff:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur de sel',
+  formula:'<span style="color:var(--c3)">m<sub>totale</sub></span> <span class="eq">=</span> <span style="color:var(--c2)">m<sub>eau</sub></span> <span class="eq">+</span> <span style="color:var(--c1)">m<sub>sel</sub></span> <span class="eq">·</span> <span id="vm-live"></span>',
+  steps:[
+    {caption:'Eau seule sur la balance.', state:{aff:1}, dur:4200},
+    {caption:'On verse 5,0 g de sel.', state:{msel:5, verse:1}, tween:2600, dur:4800},
+    {caption:'On remue, le sel se dissout.', state:{agit:1, dissout:1}, tween:3400, dur:5200},
+    {caption:'La masse totale se conserve.', state:{formula:1}, dur:4600},
+    {caption:'À toi : règle le sel versé.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const rnd=VM.rng(11);
+    // ---------- figure de gauche : balance + bécher ----------
+    const L=c.layer('fig');
+    c.el(L,'text',{x:48,y:34,fill:c.col.muted,'font-size':16}).textContent='schéma, pas à l’échelle';
+    c.el(L,'path',{d:'M510 490 C575 506 622 462 674 470',fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(L,'rect',{x:130,y:461,width:380,height:46,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(L,'rect',{x:155,y:445,width:330,height:16,rx:3,fill:c.col.line});
+    c.el(L,'text',{x:320,y:489,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='balance';
+    c.el(L,'path',{d:'M185 215 V418 Q185 445 212 445 H408 Q435 445 435 418 V215',fill:c.col.panel,'fill-opacity':.55,stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    c.el(L,'line',{x1:178,y1:215,x2:194,y2:215,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(L,'line',{x1:426,y1:215,x2:442,y2:215,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(L,'text',{x:240,y:200,fill:c.col.muted,'font-size':17,'text-anchor':'middle'}).textContent='bécher d’eau';
+    // eau (m_eau, c2)
+    c.el(L,'rect',{x:196,y:300,width:228,height:134,fill:c.col.c2,opacity:.28});
+    c.el(L,'line',{x1:196,y1:300,x2:424,y2:300,stroke:c.col.c2,'stroke-width':3,opacity:.9});
+    // tige de remue et tourbillon
+    this.rod=c.el(L,'line',{x1:355,y1:180,x2:355,y2:379,stroke:c.col.muted,'stroke-width':7,'stroke-linecap':'round'});
+    this.swirls=[22,40,58].map(r=>c.el(L,'circle',{cx:310,cy:375,r,fill:'none',stroke:c.col.ink,'stroke-width':3,'stroke-dasharray':'26 18',opacity:0}));
+    // sachet de sel au-dessus du bécher
+    this.spoon=c.el(L,'g',{transform:'translate(255 80) rotate(-28)'});
+    c.el(this.spoon,'rect',{x:-38,y:-15,width:76,height:30,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    c.el(L,'text',{x:255,y:48,fill:c.col.c1,'font-size':17,'font-weight':700,'text-anchor':'middle'}).textContent='sel';
+    // grains de sel : trajectoire = fonction pure de l'état et du temps
+    this.grains=[];
+    const G=c.layer('grains');
+    for(let i=0;i<N;i++){
+      const pile={x:310+(i%6-2.5)*17+(rnd()-.5)*6, y:428-Math.floor(i/6)*11+(rnd()-.5)*4};
+      const spr={x:202+rnd()*216, y:312+rnd()*112};
+      this.grains.push({pile,spr,ph:rnd()*6.28,ph2:rnd()*6.28,e:c.el(G,'circle',{r:5.5,fill:c.col.c1,opacity:0})});
+    }
+    // ---------- panneau droit : afficheur, réserve, curseur ----------
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:465,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:820,y:68,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='masse affichée';
+    this.dispG=c.el(P,'g',{opacity:0});
+    c.el(this.dispG,'rect',{x:705,y:80,width:230,height:60,rx:10,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    this.mass=c.el(this.dispG,'text',{x:820,y:122,'text-anchor':'middle','font-size':32,'font-weight':700,fill:c.col.c3,'class':'mono'});
+    c.el(this.dispG,'circle',{cx:714,cy:163,r:6,fill:c.col.c2});
+    c.el(this.dispG,'text',{x:730,y:169,fill:c.col.c2,'font-size':18}).textContent='eau : '+VM.fmt(M_EAU,1)+' g';
+    const row=y=>c.el(this.dispG,'text',{x:730,y,'font-size':18});
+    c.el(this.dispG,'circle',{cx:714,cy:193,r:6,fill:c.col.c1});
+    this.selRow=row(199); this.selRow.setAttribute('fill',c.col.c1);
+    c.el(this.dispG,'circle',{cx:714,cy:223,r:6,fill:c.col.c3});
+    this.totRow=row(229); this.totRow.setAttribute('fill',c.col.c3);
+    c.el(P,'line',{x1:700,y1:258,x2:940,y2:258,stroke:c.col.line,'stroke-width':1.5});
+    c.el(P,'text',{x:820,y:288,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='réserve de sel';
+    this.pile=c.el(P,'path',{d:'M776 328 Q820 299 864 328 Z',fill:c.col.c1,opacity:.95});
+    c.el(P,'path',{d:'M764 352 L876 352 L864 328 L776 328 Z',fill:c.col.bg,stroke:c.col.line,'stroke-width':2,'stroke-linejoin':'round'});
+    this.resVal=c.el(P,'text',{x:820,y:384,'text-anchor':'middle','font-size':18,fill:c.col.c1});
+    // curseur m_sel
+    this.cursorG=c.el(P,'g',{opacity:0});
+    c.el(this.cursorG,'text',{x:820,y:420,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='masse de sel versée';
+    c.el(this.cursorG,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x1,y2:TRACK.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.cursorG,'line',{x1:TRACK.x0,y1:TRACK.y,x2:TRACK.x0,y2:TRACK.y,stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    this.handleFat=c.el(this.cursorG,'circle',{cx:TRACK.x0,cy:TRACK.y,r:18,fill:'#000','fill-opacity':0});
+    this.handle=c.el(this.cursorG,'circle',{cx:TRACK.x0,cy:TRACK.y,r:13,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.cursorG,'text',{x:TRACK.x0+12,y:480,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='0 g';
+    c.el(this.cursorG,'text',{x:TRACK.x1-12,y:480,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='20 g';
+    this.curVal=c.el(this.cursorG,'text',{x:820,y:482,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c1});
+    const onMove=p=>{ c.stop('msel'); c.state.msel=c.clamp((p.x-TRACK.x0)/(TRACK.x1-TRACK.x0),0,1)*M_STOCK; };
+    c.drag(this.handle,onMove); c.drag(this.handleFat,onMove);
+    this.live=c.formula.querySelector('#vm-live');
+  },
+  render(c,s,t){
+    const msel=s.msel, mTot=M_EAU+msel, rem=M_STOCK-msel;
+    // afficheur et valeurs : m_affichée = 250,0 + m_sel, toujours
+    c.set(this.dispG,{opacity:s.aff});
+    this.mass.textContent=VM.fmt(mTot,1)+' g';
+    this.selRow.textContent='sel versé : '+VM.fmt(msel,1)+' g';
+    this.totRow.textContent='total : '+VM.fmt(mTot,1)+' g';
+    this.resVal.textContent=VM.fmt(rem,1)+' g';
+    this.curVal.textContent=VM.fmt(msel,1)+' g';
+    this.live.textContent=VM.fmt(mTot,1)+' g = '+VM.fmt(M_EAU,1)+' g + '+VM.fmt(msel,1)+' g';
+    // réserve de sel restante
+    const h=5+rem/M_STOCK*24;
+    c.set(this.pile,{d:'M776 328 Q820 '+(328-h).toFixed(1)+' 864 328 Z'});
+    // sachet penché (verse) ; les grains tombent de son bec, leur nombre et leur chute suivent m_sel en direct
+    const deg=-28+40*s.verse, th=deg*Math.PI/180;
+    c.set(this.spoon,{transform:'translate('+SPOON.x+' '+SPOON.y+') rotate('+deg.toFixed(2)+')'});
+    const tip={x:SPOON.x+38*Math.cos(th)-15*Math.sin(th), y:SPOON.y+38*Math.sin(th)+15*Math.cos(th)};
+    const g1=msel*1.5;
+    for(let i=0;i<N;i++){
+      const g=this.grains[i];
+      const act=c.clamp((g1-i)*3,0,1);
+      const f=c.clamp((g1-i-.4)/1.3,0,1), fe=c.ease(f);
+      const fx=c.lerp(g.pile.x,g.spr.x,s.dissout), fy=c.lerp(g.pile.y,g.spr.y,s.dissout);
+      const x=c.lerp(tip.x,fx,fe)+26*Math.sin(Math.PI*fe);
+      const y=c.lerp(tip.y,fy,fe*fe);
+      const px=x+s.dissout*5*Math.sin(t*1.1+g.ph), py=y+s.dissout*4*Math.cos(t*0.9+g.ph2);
+      c.set(g.e,{cx:px.toFixed(1),cy:py.toFixed(1),r:(5.5-3.3*s.dissout).toFixed(2),opacity:(act*.95*(1-.4*s.dissout)).toFixed(2)});
+    }
+    // remuage
+    this.swirls.forEach((w,i)=>{ c.set(w,{opacity:(.38*s.agit).toFixed(2),'stroke-dashoffset':(-t*46*(1+i*.35)).toFixed(1)}); });
+    const a=(.10+.08*Math.sin(t*3.2))*s.agit;
+    c.set(this.rod,{opacity:s.agit.toFixed(2)});
+    c.line(this.rod,{x:355,y:180},{x:355+200*Math.sin(a),y:180+200*Math.cos(a)});
+    // curseur
+    const hx=TRACK.x0+s.msel/M_STOCK*(TRACK.x1-TRACK.x0);
+    c.set(this.handle,{cx:hx}); c.set(this.handleFat,{cx:hx}); c.set(this.prog,{x2:hx});
+    c.set(this.cursorG,{opacity:s.handles});
+    const pe=s.handles>.5?'auto':'none';
+    this.handle.style.pointerEvents=pe; this.handleFat.style.pointerEvents=pe;
+  },
+});
+</script></body></html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Art · Les harmonies de couleurs</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/oeuvres.js"></script><script src="../lib/art.js"></script><script>
+const RJB=['#e3242b','#ea5a1f','#f28c1c','#f6b81c','#fbe122','#a5cf3a','#3aa24a','#1f9a94','#2360b5','#4a4aa5','#6f3592','#a82a66'];
+const SH=[[0,1,2],[0,6,6],[0,4,8]], NM=['analogues','complémentaires','triade']; let ang=2;
+ART.run({T:'Les harmonies de couleurs',L:'Couleur',base:{n:0,a:0},
+ pics:{pa:['monet-parliament'],de:['delaunay-political-drama']},
+ S:[
+  ['Voisines : harmonie douce.','règle',{}],
+  ['Opposées : contraste fort.','règle',{n:1}],
+  ['En triangle : équilibre vif.','règle',{n:2}],
+  ['Monet : bleu contre orangé.','exemple',{sc:0,pa:1},5200],
+  ['Delaunay : tout le cercle !','contre-exemple',{pa:0,de:1},5200],
+  ['Tourne le gabarit.',0,{de:0,sc:1,n:1,fr:1,handles:1}]],
+ hint:'✋ tourne la poignée',
+ setup(c,m){ const g=m.sc,el=c.el; m.seg=RJB.map((f,i)=>{const P=(r,a)=>`${250+r*Math.sin(a)} ${250-r*Math.cos(a)}`,a=(i-.5)*Math.PI/6,b=(i+.5)*Math.PI/6;return el(g,'path',{d:`M${P(190,a)}A190 190 0 0 1 ${P(190,b)}L${P(110,b)}A110 110 0 0 0 ${P(110,a)}Z`,fill:f,stroke:c.col.bg,'stroke-width':2});});
+  m.arm=[0,1,2].map(()=>el(g,'line',{stroke:'#fff','stroke-width':4})); m.dot=[0,1,2].map(()=>el(g,'circle',{r:12,fill:'#fff',stroke:c.col.bg,'stroke-width':3}));
+  m.k=ART.mk(c,g,0,0); c.drag(m.k,p=>{if(c.state.fr>.5)ang=Math.atan2(p.x-250,-(p.y-250))/(Math.PI/6);});
+  m.po=[['rect',{x:540,y:50,width:400,height:400}],['circle',{cx:690,cy:210,r:110}],['path',{d:'M540 450L760 450L940 250L940 130Z'}]].map(x=>el(g,x[0],x[1])); m.nm=ART.text(c,g,740,490,'',{'font-size':24,'font-weight':700}); },
+ reset(){ang=2;},
+ render(c,s,t,m){ const i=Math.max(0,Math.min(2,Math.round(s.n))),b=s.fr>.5?ang:0, at=k=>c.lerp(SH[Math.floor(Math.min(1.999,s.n))][k],SH[Math.min(2,Math.floor(Math.min(1.999,s.n))+1)][k],Math.min(1,s.n-Math.floor(Math.min(1.999,s.n))));
+  [0,1,2].forEach(k=>{const a=(at(k)+b)*Math.PI/6,x=250+150*Math.sin(a),y=250-150*Math.cos(a);c.line(m.arm[k],{x:250,y:250},{x,y});c.set(m.dot[k],{cx:x,cy:y});
+   const q=((Math.round(SH[i][k]+b)%12)+12)%12; m.po[k].setAttribute('fill',RJB[q]);});
+  c.set(m.k,{cx:250+212*Math.sin(b*Math.PI/6),cy:250-212*Math.cos(b*Math.PI/6)}); ART.op(m.k,s.fr); m.po[2].setAttribute('opacity',i===1?.55:1); m.nm.textContent=NM[i]; }});
+</script></body></html>

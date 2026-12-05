@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le bit et le binaire · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le bit et le binaire</b></nav><span class="lt-acts"><a href="../pages/binaire.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>Le bit et le binaire</h1>
+<p class="lede">Ton ordinateur ne connaît que deux nombres : 0 et 1. Cette page creuse ce que montre l'animation : comment huit ampoules suffisent à compter jusqu'à 255, pourquoi on compte en base deux, et ce qui se passe quand la dernière case déborde.</p>
+
+<h2>L'idée</h2>
+<p>Un <b>bit</b> est la plus petite information qu'une machine manipule : il vaut 0 ou 1, rien d'autre. Un seul bit ne permet pas d'aller loin, alors on en aligne plusieurs. Pour lire le nombre obtenu, on donne à chaque case un <b>poids</b> : chaque case vaut le double de celle qui est à sa droite. Les poids sont donc 1, 2, 4, 8, 16, 32, 64, 128… de droite à gauche. On appelle ce système le <b>binaire</b>, ou base deux.</p>
+<p>Tu connais déjà ce mécanisme en base dix : dans 325, le 2 vaut 20 et le 3 vaut 300, car chaque rang vaut dix fois le précédent. En binaire, c'est pareil, mais chaque rang vaut <b>deux</b> fois le précédent, et les seuls chiffres autorisés sont 0 et 1.</p>
+<div class="formula">
+valeur = b<sub>7</sub> × 2<sup>7</sup> + b<sub>6</sub> × 2<sup>6</sup> + … + b<sub>1</sub> × 2<sup>1</sup> + b<sub>0</sub> × 2<sup>0</sup><br>
+avec chaque b<sub>i</sub> égal à 0 ou 1
+</div>
+<p>Le petit <sub>2</sub> que l'on écrit parfois à droite (par exemple 1011<sub>2</sub>) précise que le nombre est écrit en base deux.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Lecture d'un nombre binaire : chaque case porte un poids, on additionne les poids des cases allumées">
+  <text x="318" y="38" text-anchor="middle" font-size="15" fill="#8a95b3">les huit cases d'un octet, ici 00110101</text>
+  <text x="44" y="99" text-anchor="end" font-size="13" fill="#8a95b3">bit</text>
+  <text x="44" y="148" text-anchor="end" font-size="13" fill="#8a95b3">poids</text>
+  <rect x="64" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="128" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="192" y="64" width="58" height="56" rx="8" fill="#4fd1c5" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="256" y="64" width="58" height="56" rx="8" fill="#4fd1c5" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="320" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="384" y="64" width="58" height="56" rx="8" fill="#4fd1c5" stroke="#4fd1c5" stroke-width="2"/>
+  <rect x="448" y="64" width="58" height="56" rx="8" fill="#151c2f" stroke="#3a4566" stroke-width="2"/>
+  <rect x="512" y="64" width="58" height="56" rx="8" fill="#4fd1c5" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="93" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="157" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="221" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#0d1220">1</text>
+  <text x="285" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#0d1220">1</text>
+  <text x="349" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="413" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#0d1220">1</text>
+  <text x="477" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#8a95b3">0</text>
+  <text x="541" y="99" text-anchor="middle" font-size="26" font-weight="700" fill="#0d1220">1</text>
+  <text x="93" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">128</text>
+  <text x="157" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">64</text>
+  <text x="221" y="148" text-anchor="middle" font-size="15" fill="#ffd166">32</text>
+  <text x="285" y="148" text-anchor="middle" font-size="15" fill="#ffd166">16</text>
+  <text x="349" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">8</text>
+  <text x="413" y="148" text-anchor="middle" font-size="15" fill="#ffd166">4</text>
+  <text x="477" y="148" text-anchor="middle" font-size="15" fill="#8a95b3">2</text>
+  <text x="541" y="148" text-anchor="middle" font-size="15" fill="#ffd166">1</text>
+  <text x="318" y="205" text-anchor="middle" font-size="26" font-weight="700" fill="#7cc4ff">32 + 16 + 4 + 1 = 53</text>
+  <text x="318" y="248" text-anchor="middle" font-size="14" fill="#8a95b3">on additionne les poids des cases allumées ; les cases éteintes valent 0</text>
+</svg>
+<figcaption>Lecture d'un nombre binaire : sous chaque case, son poids. On additionne les poids des cases allumées, de droite à gauche.</figcaption>
+</figure>
+<ol>
+  <li>Avec une seule case, on ne peut écrire que 0 ou 1 : deux combinaisons.</li>
+  <li>Ajouter une case double le nombre de combinaisons : deux cases donnent 00, 01, 10 et 11, soit quatre valeurs. Avec huit cases, on atteint 256 combinaisons.</li>
+  <li>Pour lire un nombre binaire, on écrit d'abord les poids sous les cases, en partant de 1 à droite et en doublant à chaque rang vers la gauche.</li>
+  <li>On additionne ensuite les poids des cases qui contiennent 1 : c'est la valeur du nombre en base dix.</li>
+  <li>Dans l'autre sens, pour écrire un nombre en binaire, on retranche les plus gros poids possibles : 53 − 32 = 21, 21 − 16 = 5, 5 − 4 = 1, 1 − 1 = 0, d'où 110101.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons 110101<sub>2</sub>. De droite à gauche, les cases allumées portent les poids 1, 4, 16 et 32. On additionne : 32 + 16 + 4 + 1 = 53. Vérification dans l'autre sens : 53 − 32 = 21, 21 − 16 = 5, 5 − 4 = 1, 1 − 1 = 0. On retrouve bien 110101<sub>2</sub>. Et si on compte en binaire : 0, 1, 10, 11, 100… cela donne 0, 1, 2, 3, 4 en base dix.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« 10 en binaire, c'est dix. » Non.</b> 10<sub>2</sub> vaut 1 × 2 + 0 = 2. En binaire, il n'existe pas de chiffre 2 : dès qu'un rang atteint deux, on passe au rang suivant, comme on passe de 9 à 10 en base dix. C'est pour éviter la confusion qu'on écrit l'indice 2, par exemple 1011<sub>2</sub> = 11.</div>
+<div class="note pitfall"><b>« En binaire, 1 + 1 = 2. » Non plus.</b> Poser l'addition donne 1 + 1 = 10<sub>2</sub> : on écrit 0 et on <b>retient 1</b> sur le rang suivant, exactement comme 7 + 5 = 12 donne 2 et une retenue en base dix. C'est ce mécanisme de retenue qu'exécute un additionneur de processeur.</div>
+<div class="note"><b>Avec n bits, combien de valeurs ?</b> Exactement 2<sup>n</sup>, qui vont de 0 à 2<sup>n</sup> − 1. Huit bits donnent 2<sup>8</sup> = 256 valeurs, de 0 à 255. Il n'y a pas de 256 : pour l'écrire, il faudrait un neuvième bit. Quand un calcul dépasse la capacité du registre, ce bit supplémentaire est perdu : c'est le <b>débordement</b> que montre l'animation.</div>
+<div class="note"><b>Pourquoi la base deux plutôt que la base dix ?</b> Parce qu'un composant électronique distingue de façon fiable deux états — par exemple un courant présent ou absent — mais bien plus difficilement dix niveaux différents. Une tension qui s'affaiblit, du bruit : avec deux états, il suffit de savoir si l'on est au-dessus ou en dessous d'un seuil. Toute information, nombre, lettre, image ou son, finit donc par être écrite comme une suite de 0 et de 1.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'arithmétique binaire est décrite par le savant allemand <b>Gottfried Wilhelm Leibniz</b>, qui lui consacre un texte publié en <b>1703</b>. Il y montre qu'avec les seuls chiffres 0 et 1, on peut poser toutes les opérations habituelles. Leibniz a aussi remarqué que ses 0 et 1 rappelaient les hexagrammes du <i>Yi King</i>, un ancien livre chinois ; la ressemblance est réelle, mais les deux systèmes ont des buts différents. En <b>1854</b>, le Britannique <b>George Boole</b> décrit une algèbre du vrai et du faux avec deux valeurs. En <b>1937</b>, <b>Claude Shannon</b> montre dans son mémoire que des circuits électriques à deux états peuvent réaliser les calculs de cette algèbre : c'est l'un des fondements des ordinateurs modernes.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="octet.html">L'octet</a></li>
+  <li><a href="boole.html">L'algèbre de Boole</a></li>
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="bascule.html">La mémoire : la bascule</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/binaire.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

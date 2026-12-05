@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Le bit et le binaire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Page pilote (écrite par Claude, sert de gabarit). Huit ampoules = huit bits ; tout dépend de v (valeur 0→255),
+   nb (nombre d'ampoules visibles), blink (défilement automatique des combinaisons), ov (débordement). */
+const X=i=>850-i*100, Y=175, R=38;            // i = rang du bit (0 = poids 1, à droite)
+const SL={l:150,r:850,y:490};                  // curseur
+const bitsOf=n=>[...Array(8)].map((_,i)=>(n>>i)&1);
+let B=[], user=null;
+
+VM.run({
+  title:'Le bit et le binaire', level:'Niveau 1',
+  base:{nb:1, blink:1, v:0, w:0, dec:0, ov:0, formula:0, handles:0},
+  hint:'✋ clique les ampoules ou glisse le curseur',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'Un bit : 0 ou 1.', state:{}, dur:4200},
+    {caption:'Deux bits : quatre combinaisons.', state:{nb:2}, dur:6000},
+    {caption:'Chaque case vaut le double de sa voisine.', tag:'règle', state:{nb:8, blink:0, w:1}, tween:1800, dur:4800},
+    {caption:'On compte : 0, 1, 10, 11, 100…', state:{v:12, dec:1}, tween:9000, dur:10500},
+    {caption:'1011 = 8 + 2 + 1 = 11.', tag:'exemple', state:{v:11, formula:1}, tween:900, dur:5200},
+    {caption:'Huit bits : 255 au plus.', state:{v:255}, tween:1800, dur:4200},
+    {caption:'Un de plus : le 1 déborde, retour à 0.', tag:'limite', state:{ov:1}, tween:1600, dur:5200},
+    {caption:'À toi de compter.', state:{ov:0, v:77, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const L=c.layer('bits');
+    for(let i=0;i<8;i++){
+      const g=c.el(L,'g',{});
+      const glow=c.el(g,'circle',{cx:X(i),cy:Y,r:R+16,fill:c.col.c3,opacity:0});
+      const bulb=c.el(g,'circle',{cx:X(i),cy:Y,r:R,fill:c.col.panel,stroke:c.col.line,'stroke-width':4});
+      c.el(g,'path',{d:`M${X(i)-16} ${Y+R+2}h32v14h-32z`,fill:c.col.line});
+      const dig=c.el(g,'text',{x:X(i),y:Y+100,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+      const wt=c.el(g,'text',{x:X(i),y:Y+150,'font-size':22,'text-anchor':'middle',fill:c.col.muted}); wt.textContent=(1<<i);
+      g.addEventListener('click',()=>{ if(c.state.handles<.5) return; c.stop('v'); const n=Math.round(c.state.v)^(1<<i); c.state.v=n; });
+      B.push({g,glow,bulb,dig,wt});
+    }
+    // les combinaisons de deux bits
+    this.cb=c.el(L,'g',{}); this.cbt=['00','01','10','11'].map((k,j)=>{const e=c.el(this.cb,'text',{x:350+j*100,y:400,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}); e.textContent=k; return e;});
+    this.wl=c.el(L,'text',{x:60,y:Y+150,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); this.wl.textContent='valeur';
+    // bit qui déborde (9e rang, à gauche)
+    this.gh=c.el(L,'g',{});
+    c.el(this.gh,'circle',{cx:X(8),cy:Y,r:30,fill:c.col.c1});
+    c.el(this.gh,'text',{x:X(8),y:Y+62,'font-size':18,'text-anchor':'middle',fill:c.col.c1}).textContent='perdu';
+    const gt=c.el(this.gh,'text',{x:X(8),y:Y+12,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}); gt.textContent='1';
+    // valeur décimale
+    this.eq=c.el(L,'text',{x:500,y:418,'font-size':64,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    // curseur 0 → 255
+    const S=c.layer('slider'); this.S=S;
+    c.el(S,'line',{x1:SL.l,y1:SL.y,x2:SL.r,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    [[0,'0'],[128,'128'],[255,'255']].forEach(([n,s])=>{ const x=SL.l+n/255*(SL.r-SL.l);
+      c.el(S,'text',{x,y:SL.y+36,'font-size':17,'text-anchor':'middle',fill:c.col.muted}).textContent=s; });
+    this.knob=c.el(S,'circle',{r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.knob,p=>{ c.stop('v'); c.state.v=Math.round(c.clamp((p.x-SL.l)/(SL.r-SL.l),0,1)*255); });
+  },
+  render(c,s,t){
+    const nb=s.nb;
+    let n = s.blink>.5 ? Math.floor(t/1.1)%(1<<Math.round(nb)) : Math.round(c.clamp(s.v,0,255));
+    if(s.ov>.5) n=0;
+    const bits=bitsOf(n);
+    B.forEach((b,i)=>{
+      const vis=c.clamp(nb-i,0,1), on=bits[i];
+      c.set(b.g,{opacity:vis, transform:`translate(${-(8-nb)*50} 0)`});
+      b.g.style.cursor=s.handles>.5?'pointer':'default';
+      c.set(b.bulb,{fill:on?c.col.c3:c.col.panel, stroke:on?c.col.c3:c.col.line});
+      c.set(b.glow,{opacity:on?.18:0});
+      b.dig.textContent=on; c.set(b.dig,{fill:on?c.col.c3:c.col.muted});
+      c.set(b.wt,{opacity:s.w, fill:on&&s.w>.5?c.col.c3:c.col.muted});
+    });
+    c.set(this.wl,{opacity:s.w*(1-c.clamp(s.ov*3,0,1))});
+    c.set(this.cb,{opacity:s.blink*c.clamp(nb-1,0,1)*c.clamp(3-nb,0,1)});
+    this.cbt.forEach((e,j)=>c.set(e,{fill:j===n&&s.blink>.5?c.col.c3:c.col.muted}));
+    // débordement : le 1 du 9e rang apparaît puis tombe hors du registre
+    const o=s.ov, fall=c.smooth(.35,1,o);
+    c.set(this.gh,{opacity:c.clamp(o*3,0,1)*(1-.4*fall), transform:`translate(0 ${fall*250})`});
+    // valeur décimale et formule
+    this.eq.textContent='= '+n; c.set(this.eq,{opacity:s.dec});
+    const sb=n.toString(2), terms=bits.map((b,i)=>b?(1<<i):0).filter(x=>x).reverse();
+    document.getElementById('fx').innerHTML = `${sb}<sub>2</sub> = ${terms.length>1?terms.join(' + ')+' = ':''}${n}`;
+    c.set(this.S,{opacity:s.handles});
+    this.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.knob,{cx:SL.l+n/255*(SL.r-SL.l), cy:SL.y});
+  },
+});
+</script></body></html>

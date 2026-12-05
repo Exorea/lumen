@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les tokens · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Les tokens</b></nav><span class="lt-acts"><a href="../pages/tokens.html">▶ Animation</a><span class="lvl">Niveau 8</span></span></div></header>
+<article class="deep">
+<h1>Les tokens</h1>
+<p class="lede">Quand tu écris à un modèle de langage, il ne lit jamais tes lettres : il lit des numéros. Cette page creuse ce que montre l'animation : comment un texte est découpé en tokens, et pourquoi ce découpage compte.</p>
+
+<h2>L'idée</h2>
+<p>Un modèle de langage ne travaille pas sur des lettres. Avant tout calcul, un programme appelé <b>découpeur</b> coupe le texte en petits morceaux, les <b>tokens</b>. Un token, c'est parfois un mot entier, parfois un bout de mot (« anti », « lement »), parfois un simple signe (« . »). Chaque token correspond à une entrée d'une <b>table fixe</b>, le <b>vocabulaire</b>, d'environ 100 000 entrées, dressée avant l'entraînement.</p>
+<div class="formula">
+<b>token</b> = un morceau de texte (un mot, un bout de mot, un signe)<br>
+<b>vocabulaire</b> = la table fixe d'environ 100 000 entrées, dressée avant l'entraînement<br>
+le modèle ne voit que les <b>numéros</b>, jamais les lettres
+</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="La phrase Le chat dort. découpée en 4 tokens avec leurs numéros, puis le mot anticonstitutionnellement coupé en 3 morceaux">
+  <text x="320" y="28" text-anchor="middle" font-size="14" fill="#8a95b3">« Le chat dort. » se découpe en 4 tokens</text>
+  <rect x="132" y="46" width="80" height="52" rx="10" fill="#151c2f" stroke="#ff7a59" stroke-width="3"/>
+  <text x="172" y="80" text-anchor="middle" font-size="21" font-weight="700" fill="#ff7a59">Le</text>
+  <rect x="220" y="46" width="118" height="52" rx="10" fill="#151c2f" stroke="#ff7a59" stroke-width="3"/>
+  <text x="279" y="80" text-anchor="middle" font-size="21" font-weight="700" fill="#ff7a59">chat</text>
+  <rect x="346" y="46" width="110" height="52" rx="10" fill="#151c2f" stroke="#ff7a59" stroke-width="3"/>
+  <text x="401" y="80" text-anchor="middle" font-size="21" font-weight="700" fill="#ff7a59">dort</text>
+  <rect x="464" y="46" width="44" height="52" rx="10" fill="#151c2f" stroke="#ff7a59" stroke-width="3"/>
+  <text x="486" y="80" text-anchor="middle" font-size="21" font-weight="700" fill="#ff7a59">.</text>
+  <text x="172" y="128" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">502</text>
+  <text x="279" y="128" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">8 341</text>
+  <text x="401" y="128" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">15 997</text>
+  <text x="486" y="128" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">13</text>
+  <text x="320" y="152" text-anchor="middle" font-size="13" fill="#8a95b3">4 tokens pour 13 caractères</text>
+  <line x1="60" y1="172" x2="580" y2="172" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <text x="320" y="196" text-anchor="middle" font-size="14" fill="#8a95b3">un mot long se coupe : « anticonstitutionnellement »</text>
+  <rect x="94" y="208" width="96" height="48" rx="10" fill="#151c2f" stroke="#ffd166" stroke-width="3"/>
+  <text x="142" y="239" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd166">anti</text>
+  <rect x="198" y="208" width="230" height="48" rx="10" fill="#151c2f" stroke="#ffd166" stroke-width="3"/>
+  <text x="313" y="239" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd166">constitutionnel</text>
+  <rect x="436" y="208" width="110" height="48" rx="10" fill="#151c2f" stroke="#ffd166" stroke-width="3"/>
+  <text x="491" y="239" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd166">lement</text>
+  <text x="142" y="282" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">1 214</text>
+  <text x="313" y="282" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">40 782</text>
+  <text x="491" y="282" text-anchor="middle" font-size="19" font-weight="700" fill="#4fd1c5">8 116</text>
+</svg>
+<figcaption>En haut : « Le chat dort. » devient 4 tokens, puis 4 numéros (numéros d'exemple). En bas : un mot long se coupe en 3 morceaux, qui reçoivent chacun leur numéro.</figcaption>
+</figure>
+<ol>
+  <li>Le découpeur parcourt le texte et le coupe en morceaux qui figurent dans le vocabulaire. « Le chat dort. » devient « Le », « chat », « dort », « . » : <b>4 tokens</b>, alors que le texte compte 13 caractères, espaces et point compris.</li>
+  <li>Chaque token est remplacé par le <b>numéro</b> de son entrée dans la table : 502, 8 341, 15 997, 13 (numéros d'exemple). Dès ce moment, la phrase n'est plus qu'une liste de 4 nombres.</li>
+  <li>Un mot long se coupe en plusieurs morceaux : « anticonstitutionnellement » devient anti + constitutionnel + lement, soit <b>3 tokens</b> pour un seul mot.</li>
+  <li>Les numéros entrent dans le modèle : il ne voit <b>jamais les lettres</b>. Le point « . » est un token comme un autre, avec son numéro.</li>
+  <li>À la sortie, le modèle produit des numéros, que la table reconvertit en texte.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> « Le chat dort. » compte 13 caractères mais seulement 4 tokens. Le mot « anticonstitutionnellement » compte 25 lettres mais se coupe en 3 tokens : anti (4 lettres) + constitutionnel (15 lettres) + lement (6 lettres), et 4 + 15 + 6 = 25. Le compteur de l'animation affiche le nombre de morceaux : 4 pour la phrase, 3 pour le mot long. Les numéros viennent d'une table fixe d'environ 100 000 entrées ; ceux affichés ici sont donnés à titre d'exemple.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Un token, c'est un mot. » Non.</b> Le découpeur ne compte pas les mots : il cherche des morceaux <b>fréquents</b> dans le vocabulaire. « chat » est assez fréquent pour être un token entier, mais « anticonstitutionnellement » se coupe en 3. Un token n'est ni un mot ni une lettre : c'est un morceau présent dans la table.</div>
+<div class="note pitfall"><b>« Le même mot a toujours le même découpage. » Pas toujours.</b> Le découpage dépend du voisinage : dans beaucoup de systèmes, le token qui commence un mot contient aussi l'<b>espace</b> qui le précède, donc « chat » après un espace n'a pas le même token que « chat » collé à autre chose. Et un mot placé à l'intérieur d'un mot plus long est coupé différemment.</div>
+<div class="note pitfall"><b>« Le modèle voit mes mots. » Non.</b> Il ne reçoit que des numéros : les morceaux disparaissent dès l'étape 2, et le modèle calcule avec eux. Les lettres ne reviennent qu'à la fin, quand la table est relue en sens inverse.</div>
+<div class="note"><b>Le découpage change selon la langue.</b> Dans l'animation, la même phrase se coupe en 4 tokens en français et en 7 tokens en allemand : les vocabulaires sont surtout remplis de morceaux d'anglais, et les langues à mots composés ou moins fréquentes se découpent en plus de morceaux. C'est pourquoi les limites de longueur des modèles se comptent en <b>tokens</b>, pas en mots.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'idée de découper le texte en sous-unités statistiques vient de la compression de données : l'algorithme des <b>paires d'octets</b> (BPE, pour <i>byte pair encoding</i>) est publié par <b>Philip Gage</b> en <b>1994</b> pour compresser des fichiers. En <b>2016</b>, <b>Rico Sennrich</b>, <b>Barry Haddow</b> et <b>Alexandra Birch</b> l'adaptent à la traduction automatique : découper les mots rares en morceaux fréquents règle le problème des mots inconnus. Une variante, <b>WordPiece</b>, est proposée en <b>2012</b> par <b>Mike Schuster</b> et <b>Kaisuke Nakajima</b>. Les modèles de langage actuels reprennent ce principe de découpage en sous-unités apprises.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="unicode.html">Texte : d'ASCII à Unicode</a></li>
+  <li><a href="embeddings.html">Les plongements (embeddings)</a></li>
+  <li><a href="predire-token.html">Prédire le mot suivant</a></li>
+  <li><a href="transformer.html">Le transformer</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/tokens.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

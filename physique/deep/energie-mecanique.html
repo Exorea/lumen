@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conservation de l’énergie mécanique · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Conservation de l’énergie mécanique</b></nav><span class="lt-acts"><a href="../pages/energie-mecanique.html">▶ Animation</a><span class="lvl">1re spé</span></span></div></header>
+<article class="deep">
+<h1>Conservation de l’énergie mécanique</h1>
+<p class="lede">Un pendule oscille sans cesse : en haut il s’arrête un instant, en bas il passe au plus vite. Pourtant, sans frottements, une quantité ne change jamais : l’énergie mécanique E<sub>m</sub>. Cette page explique cette loi de conservation, d’où vient la hauteur h, et comment calculer les vitesses.</p>
+
+<h2>La loi</h2>
+<p>Tout objet possède de l’<b>énergie cinétique</b> E<sub>c</sub> = ½ × m × v<sup>2</sup>, qui dépend de sa vitesse, et de l’<b>énergie potentielle de pesanteur</b> E<sub>p</sub> = m × g × h, qui dépend de son altitude h. L’<b>énergie mécanique</b> E<sub>m</sub> est la somme des deux. m se mesure en kilogrammes (kg), v en m/s, h en mètres (m), g en N/kg ; les trois énergies se mesurent en <b>joules</b> (J).</p>
+<div class="formula">E<sub>m</sub> = E<sub>c</sub> + E<sub>p</sub> = ½ × m × v<sup>2</sup> + m × g × h = constante<br>
+(sans frottements, dans un référentiel galiléen ; g = 9,81 N/kg)</div>
+<p>La condition essentielle : <b>aucun frottement</b> (air, axe du pendule) ne doit dissiper d’énergie. Alors E<sub>c</sub> et E<sub>p</sub> se convertissent l’une en l’autre, mais leur somme E<sub>m</sub> reste constante. Le référentiel d’étude est le sol, supposé galiléen. On mesure h depuis le <b>point le plus bas</b> du mouvement, où E<sub>p</sub> est nulle.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Voici le pendule de l’animation : fil de longueur L = 1,0 m, masse m = 0,50 kg, écartée d’un angle θ<sub>0</sub> puis lâchée sans vitesse.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Pendule en position haute et en position basse : en haut l’énergie potentielle vaut 3,2 J et l’énergie cinétique 0 ; en bas c’est l’inverse ; l’énergie mécanique vaut 3,2 J dans les deux cas">
+  <line x1="320" y1="34" x2="320" y2="296" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="40" y="26" font-size="14" fill="#8a95b3">position haute : θ<tspan baseline-shift="sub" font-size="10">0</tspan> = 70°, v = 0</text>
+  <text x="360" y="26" font-size="14" fill="#8a95b3">position basse : v maximale</text>
+  <!-- pendule en haut (gauche) -->
+  <line x1="98" y1="46" x2="142" y2="46" stroke="#e8ecf6" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="46" r="5" fill="#e8ecf6"/>
+  <line x1="120" y1="46" x2="120" y2="216" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <path d="M 280 104 A 170 170 0 0 1 120 216" fill="none" stroke="#3a4566" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/>
+  <line x1="120" y1="46" x2="280" y2="104" stroke="#8a95b3" stroke-width="3"/>
+  <path d="M 120 80 A 34 34 0 0 0 152 58" fill="none" stroke="#7cc4ff" stroke-width="2.5"/>
+  <text x="150" y="94" text-anchor="middle" font-size="15" fill="#7cc4ff">θ<tspan baseline-shift="sub" font-size="10">0</tspan></text>
+  <circle cx="280" cy="104" r="16" fill="#7cc4ff" stroke="#0d1220" stroke-width="3"/>
+  <text x="280" y="80" text-anchor="middle" font-size="14" fill="#8a95b3">v = 0</text>
+  <line x1="120" y1="104" x2="306" y2="104" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <line x1="120" y1="216" x2="306" y2="216" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <line x1="300" y1="110" x2="300" y2="210" stroke="#e8ecf6" stroke-width="1.5"/>
+  <polygon points="300,104 295,114 305,114" fill="#e8ecf6"/>
+  <polygon points="300,216 295,206 305,206" fill="#e8ecf6"/>
+  <text x="310" y="164" font-size="16">h</text>
+  <text x="300" y="232" text-anchor="end" font-size="13" fill="#8a95b3">point le plus bas : h = 0</text>
+  <!-- jauges position haute -->
+  <text x="36" y="247" font-size="15" fill="#ffd166">E<tspan baseline-shift="sub" font-size="10">p</tspan></text>
+  <rect x="70" y="238" width="168" height="10" rx="3" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="70" y="238" width="168" height="10" rx="3" fill="#ffd166"/>
+  <text x="244" y="247" font-size="14" fill="#ffd166">3,2 J</text>
+  <text x="36" y="267" font-size="15" fill="#4fd1c5">E<tspan baseline-shift="sub" font-size="10">c</tspan></text>
+  <rect x="70" y="258" width="168" height="10" rx="3" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="244" y="267" font-size="14" fill="#4fd1c5">0 J</text>
+  <text x="36" y="287" font-size="15" fill="#ff7a59">E<tspan baseline-shift="sub" font-size="10">m</tspan></text>
+  <rect x="70" y="278" width="168" height="10" rx="3" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="70" y="278" width="168" height="10" rx="3" fill="#ff7a59"/>
+  <text x="244" y="287" font-size="14" fill="#ff7a59">3,2 J</text>
+  <!-- pendule en bas (droite) -->
+  <line x1="418" y1="46" x2="462" y2="46" stroke="#e8ecf6" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="440" cy="46" r="5" fill="#e8ecf6"/>
+  <path d="M 342 185 A 170 170 0 0 0 538 185" fill="none" stroke="#3a4566" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"/>
+  <line x1="440" y1="46" x2="440" y2="216" stroke="#8a95b3" stroke-width="3"/>
+  <circle cx="440" cy="216" r="16" fill="#7cc4ff" stroke="#0d1220" stroke-width="3"/>
+  <line x1="458" y1="216" x2="512" y2="216" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="524,216 512,210 512,222" fill="#4fd1c5"/>
+  <text x="500" y="204" text-anchor="middle" font-size="14" fill="#4fd1c5">v max</text>
+  <!-- jauges position basse -->
+  <text x="356" y="247" font-size="15" fill="#ffd166">E<tspan baseline-shift="sub" font-size="10">p</tspan></text>
+  <rect x="390" y="238" width="168" height="10" rx="3" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="564" y="247" font-size="14" fill="#ffd166">0 J</text>
+  <text x="356" y="267" font-size="15" fill="#4fd1c5">E<tspan baseline-shift="sub" font-size="10">c</tspan></text>
+  <rect x="390" y="258" width="168" height="10" rx="3" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="390" y="258" width="168" height="10" rx="3" fill="#4fd1c5"/>
+  <text x="564" y="267" font-size="14" fill="#4fd1c5">3,2 J</text>
+  <text x="356" y="287" font-size="15" fill="#ff7a59">E<tspan baseline-shift="sub" font-size="10">m</tspan></text>
+  <rect x="390" y="278" width="168" height="10" rx="3" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="390" y="278" width="168" height="10" rx="3" fill="#ff7a59"/>
+  <text x="564" y="287" font-size="14" fill="#ff7a59">3,2 J</text>
+</svg>
+<figcaption>Pendule (L = 1,0 m, m = 0,50 kg) écarté de θ<sub>0</sub> = 70° et lâché sans vitesse. En haut : E<sub>p</sub> = 3,2 J et E<sub>c</sub> = 0. En bas : E<sub>p</sub> = 0, E<sub>c</sub> = 3,2 J et v<sub>max</sub> ≈ 3,6 m/s. Dans les deux cas, E<sub>m</sub> = E<sub>p</sub> + E<sub>c</sub> = 3,2 J.</figcaption>
+</figure>
+<ol>
+  <li><b>Au lâcher, en haut :</b> la masse est immobile (v = 0), donc E<sub>c</sub> = 0. Toute l’énergie est potentielle : E<sub>p</sub> = m·g·h<sub>0</sub>, avec h<sub>0</sub> = L(1 − cos θ<sub>0</sub>), hauteur au-dessus du point le plus bas (géométrie du cercle de rayon L).</li>
+  <li><b>À la descente :</b> la pesanteur accélère la masse : v augmente, h diminue, et E<sub>p</sub> se transforme peu à peu en E<sub>c</sub>.</li>
+  <li><b>Au point le plus bas :</b> h = 0, donc E<sub>p</sub> = 0. Toute l’énergie est cinétique, E<sub>c</sub> = E<sub>m</sub>, et la vitesse est maximale : v<sub>max</sub> = √(2·E<sub>m</sub>/m).</li>
+  <li><b>À la remontée :</b> E<sub>c</sub> se reconvertit en E<sub>p</sub> ; la masse ralentit et s’arrête à la même hauteur h<sub>0</sub>, de l’autre côté.</li>
+  <li><b>Bilan :</b> à chaque instant, E<sub>p</sub> + E<sub>c</sub> = E<sub>m</sub> = constante. Sans frottements, le pendule oscillerait indéfiniment.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> L = 1,0 m, m = 0,50 kg, g = 9,81 N/kg, θ<sub>0</sub> = 70°. cos 70° ≈ 0,342, donc h<sub>0</sub> = 1,0 × (1 − 0,342) = 0,658 m. Au lâcher : E<sub>m</sub> = E<sub>p</sub> = 0,50 × 9,81 × 0,658 ≈ 3,23 J (soit environ 3,2 J). Au point le plus bas : E<sub>p</sub> = 0, E<sub>c</sub> = 3,23 J, d’où v<sub>max</sub> = √(2 × 3,23/0,50) = √12,9 ≈ 3,6 m/s.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>h se mesure depuis le point le plus bas, pas depuis le pivot.</b> Sur le cercle de rayon L, la hauteur au-dessus du point le plus bas vaut h = L(1 − cos φ), où φ est l’angle du fil avec la verticale. Erreur classique : écrire h = L·cos φ ou mesurer h depuis le plafond. Changer l’origine des altitudes décale toutes les valeurs de E<sub>p</sub> d’une même constante, mais E<sub>m</sub> ne change pas.</div>
+<div class="note pitfall"><b>Attention au mode de la calculatrice.</b> cos θ<sub>0</sub> se calcule avec θ<sub>0</sub> en <b>degrés</b> (mode DEG). En mode radians, « cos 70 » ne donne pas cos 70°.</div>
+<div class="note pitfall"><b>« En haut, la masse s’arrête : son énergie a disparu. » Non.</b> À cet instant, v = 0 donc E<sub>c</sub> = 0, mais E<sub>p</sub> est maximale : l’énergie est stockée sous forme potentielle, puis ressort en cinétique à la descente.</div>
+<div class="note"><b>Avec des frottements, E<sub>m</sub> diminue.</b> En réalité, l’air et l’axe frottent : une partie de E<sub>m</sub> se convertit en chaleur à chaque oscillation et l’amplitude θ<sub>0</sub> diminue. L’animation néglige ces frottements pour montrer la loi idéale. Si la masse est lâchée avec une vitesse initiale, la loi reste valable : E<sub>m</sub> vaut E<sub>p</sub> + E<sub>c</sub> au lâcher.</div>
+
+<h2>Un peu d’histoire</h2>
+<p>Dès le XVII<sup>e</sup> siècle, Galilée observe qu’un pendule remonte presque à sa hauteur de départ, et Huygens montre que, dans les chocs élastiques, la somme des m·v<sup>2</sup> se conserve. En 1686, Leibniz baptise « vis viva » cette quantité m·v<sup>2</sup>, ancêtre de l’énergie cinétique. Au XIX<sup>e</sup> siècle, les travaux de Julius Robert von Mayer (1842), James Prescott Joule (1843) et Hermann von Helmholtz (1847) établissent le principe général de conservation de l’énergie, valable même quand de la chaleur intervient — ce qui explique qu’avec les frottements, l’énergie mécanique d’un pendule finit par se dissiper en chaleur.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="energie-cinetique.html">Énergie cinétique (E<sub>c</sub> = ½·m·v<sup>2</sup>)</a></li>
+  <li><a href="poids-et-masse.html">Poids et masse (P = m·g)</a></li>
+  <li><a href="chaine-energetique.html">Chaîne énergétique et conversions</a></li>
+  <li><a href="mouvement-projectile.html">Mouvement de projectile (E<sub>m</sub> conservée aussi)</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/energie-mecanique.html">▶ Revoir l’animation</a>
+</article>
+</body></html>

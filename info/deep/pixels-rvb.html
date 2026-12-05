@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image : pixels et RVB · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Image : pixels et RVB</b></nav><span class="lt-acts"><a href="../pages/pixels-rvb.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>Image : pixels et RVB</h1>
+<p class="lede">Sur ton écran, chaque point de couleur est un petit carré : un pixel. Cette page creuse ce que montre l'animation : pourquoi trois lumières suffisent pour des millions de couleurs, et ce qui se passe quand on zoome trop loin.</p>
+
+<h2>L'idée</h2>
+<p>Un écran est recouvert d'une grille de petits carrés lumineux : les <b>pixels</b> (contraction de « picture element », élément d'image). Chaque pixel contient trois lumières : une rouge, une verte et une bleue. C'est le système <b>RVB</b>, pour rouge, vert, bleu (RGB en anglais).</p>
+<p>La règle est simple : un pixel, c'est <b>trois nombres</b>. Le premier règle la lumière rouge, le deuxième la verte, le troisième la bleue. Chaque nombre va de <b>0 à 255</b> : à 0, la lampe est éteinte ; à 255, elle est à fond. On écrit la couleur sous la forme (R, V, B).</p>
+<div class="formula">
+couleur d'un pixel = (R, V, B)<br>
+chaque composante est un nombre de 0 à 255 ; 0 = éteinte, 255 = à fond
+</div>
+<p>Pourquoi 255 ? Parce que chaque composante tient sur un <b>octet</b>, c'est-à-dire huit bits, et huit bits donnent 2<sup>8</sup> = 256 valeurs. Les trois lumières se <b>superposent</b> : c'est un mélange de lumière, pas de peinture. Un pixel peut ainsi afficher 256 × 256 × 256 = 16 777 216 couleurs.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un pixel éclaté en trois lampes rouge, verte et bleue, réglées à 52, 152 et 219, dont le mélange donne un bleu">
+  <text x="320" y="38" text-anchor="middle" font-size="15" fill="#8a95b3">un pixel éclaté en trois lampes : R = 52, V = 152, B = 219</text>
+  <line x1="370" y1="55" x2="370" y2="182" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <text x="370" y="48" text-anchor="middle" font-size="13" fill="#8a95b3">255</text>
+  <text x="40" y="83" font-size="18" font-weight="700" fill="#ff7a59">R</text>
+  <text x="64" y="83" font-size="13" fill="#8a95b3">rouge</text>
+  <rect x="130" y="67" width="49" height="20" rx="4" fill="#ff7a59"/>
+  <text x="187" y="82" font-size="14" fill="#ff7a59">52</text>
+  <text x="40" y="128" font-size="18" font-weight="700" fill="#4fd1c5">V</text>
+  <text x="66" y="128" font-size="13" fill="#8a95b3">vert</text>
+  <rect x="130" y="112" width="143" height="20" rx="4" fill="#4fd1c5"/>
+  <text x="281" y="127" font-size="14" fill="#4fd1c5">152</text>
+  <text x="40" y="173" font-size="18" font-weight="700" fill="#7cc4ff">B</text>
+  <text x="66" y="173" font-size="13" fill="#8a95b3">bleu</text>
+  <rect x="130" y="157" width="206" height="20" rx="4" fill="#7cc4ff"/>
+  <text x="344" y="172" font-size="14" fill="#7cc4ff">219</text>
+  <line x1="378" y1="77" x2="463" y2="107" stroke="#3a4566" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="378" y1="122" x2="460" y2="122" stroke="#3a4566" stroke-width="2.5" stroke-linecap="round"/>
+  <line x1="378" y1="167" x2="463" y2="137" stroke="#3a4566" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="505" cy="122" r="45" fill="rgb(52,152,219)"/>
+  <text x="505" y="127" text-anchor="middle" font-size="15" font-weight="700" fill="#0d1220">un bleu</text>
+  <text x="505" y="190" text-anchor="middle" font-size="13" fill="#8a95b3">mélange des trois lumières</text>
+  <rect x="130" y="225" width="30" height="26" rx="6" fill="#ffd166"/>
+  <text x="172" y="243" font-size="14" fill="#8a95b3">R = 255, V = 255, B = 0 : rouge + vert = jaune</text>
+  <text x="130" y="275" font-size="13" fill="#8a95b3">chaque lampe se règle de 0 (éteinte) à 255 (à fond)</text>
+</svg>
+<figcaption>Chaque lampe est réglée entre 0 et 255. Les trois lumières se superposent au même endroit : l'œil n'en voit qu'une seule.</figcaption>
+</figure>
+<ol>
+  <li>Les trois lampes s'allument <b>en même temps</b>. L'œil reçoit trois lumières superposées au même endroit : il ne peut pas les séparer, il voit une seule couleur.</li>
+  <li><b>Une seule lampe à fond</b> : R = 255, V = 0, B = 0 donne un rouge pur. De même, V = 255 seul donne un vert, B = 255 seul un bleu.</li>
+  <li><b>Deux lampes à fond</b> : R = 255, V = 255, B = 0 donne du <b>jaune</b>. C'est la lumière rouge additionnée à la verte, pas un mélange de peintures.</li>
+  <li><b>Les réglages intermédiaires</b> affinent la teinte. Avec R = 52, V = 152, B = 219, le bleu domine, le vert l'éclaircit et le rouge l'assombrit à peine : on obtient le bleu de l'animation.</li>
+  <li>Une photo entière, c'est la même chose des millions de fois. En zoomant trop, on voit les carrés : les contours font des escaliers, c'est la <b>pixellisation</b>.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une image plein écran de 1 920 × 1 080 pixels contient 1 920 × 1 080 = 2 073 600 pixels. Chaque pixel stocke trois nombres, R, V et B, chacun sur un octet : 3 × 2 073 600 = 6 220 800 octets, soit environ 6 Mo sans compression. Une seule photo, et déjà plus de six millions de nombres en mémoire.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Comme avec les peintures, bleu et jaune donnent du vert. » Non.</b> L'écran mélange de la <b>lumière</b> : c'est un mélange <b>additif</b>. Rouge + vert donne du jaune, et les trois à fond donnent du <b>blanc</b>. Les peintures, elles, absorbent la lumière : mélange <b>soustractif</b>, où bleu et jaune donnent du vert. Les résultats ne sont pas les mêmes.</div>
+<div class="note pitfall"><b>« Je mets la composante à 300 pour faire plus clair. » Impossible.</b> La composante tient sur un octet, donc au plus 255 : une valeur de 300 n'existe pas, la lampe est déjà à fond. Une valeur négative n'existe pas non plus : le minimum est 0.</div>
+<div class="note"><b>Valeurs particulières.</b> R = 0, V = 0, B = 0 : tout est éteint, le pixel est <b>noir</b>. R = 255, V = 255, B = 255 : tout à fond, le pixel est <b>blanc</b>. Si les trois nombres sont égaux, par exemple (128, 128, 128), le pixel est <b>gris</b> : plus les valeurs montent ensemble, plus le gris s'éclaircit.</div>
+<div class="note"><b>Et sur le papier ?</b> Une imprimante n'émet pas de lumière : elle dépose des encres qui en absorbent une partie. Elle utilise la <b>quadrichromie CMJN</b> (cyan, magenta, jaune, noir), un mélange soustractif. C'est pourquoi une couleur vue à l'écran ne sort jamais tout à fait identique sur le papier.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dès <b>1802</b>, le Britannique <b>Thomas Young</b> propose que l'œil distingue les couleurs grâce à trois familles de récepteurs ; <b>Hermann von Helmholtz</b> précise cette théorie au XIX<sup>e</sup> siècle. Nos yeux, eux aussi, « mélangent » par trois : c'est pourquoi trois lumières suffisent. En <b>1861</b>, l'Écossais <b>James Clerk Maxwell</b> réalise la première photographie en couleurs, en superposant trois images prises à travers des filtres rouge, vert et bleu. Les écrans en couleurs reprennent ce principe au XX<sup>e</sup> siècle, et le format numérique 24 bits, huit bits par composante, s'est généralisé dans les années 1990.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="octet.html">L'octet</a></li>
+  <li><a href="binaire.html">Le bit et le binaire</a></li>
+  <li><a href="echantillonnage.html">Son : échantillonnage</a></li>
+  <li><a href="compression.html">La compression</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/pixels-rvb.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

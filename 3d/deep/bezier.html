@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Bézier curves (de Casteljau)</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 8" data-level-fr="Niveau 8">
+<article class="deep">
+
+<h1 lang="en">Bézier curves and de Casteljau's algorithm</h1>
+<h1 lang="fr">Les courbes de Bézier et l'algorithme de de Casteljau</h1>
+<p class="lede" lang="en">How four control points define a smooth curve built with nothing but straight-line interpolations.</p>
+<p class="lede" lang="fr">Comment quatre points de contrôle définissent une courbe lisse, construite uniquement par interpolations linéaires.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A <b>Bézier curve</b> is a smooth curve defined by a few <b>control points</b>. Only the first and the last lie on the curve; the others merely pull it, like magnets. Move one and the whole curve reshapes smoothly — which is why these curves are the standard tool for vector outlines and animation paths.</p>
+<p>The animation shows the <b>cubic</b> case: four control points P<sub>0</sub>, P<sub>1</sub>, P<sub>2</sub>, P<sub>3</sub> (colours c1 to c4). At each parameter t between 0 and 1, the point of the curve is a <b>weighted sum</b> of the four:</p>
+</div>
+<div lang="fr">
+<p>Une <b>courbe de Bézier</b> est une courbe lisse définie par quelques <b>points de contrôle</b>. Seuls le premier et le dernier sont sur la courbe ; les autres ne font que l'attirer, comme des aimants. Déplacez-en un : toute la courbe se redessine en douceur, ce qui en fait l'outil standard des contours vectoriels et des trajectoires d'animation.</p>
+<p>L'animation montre le cas <b>cubique</b> : quatre points de contrôle P<sub>0</sub>, P<sub>1</sub>, P<sub>2</sub>, P<sub>3</sub> (couleurs c1 à c4). À chaque paramètre t entre 0 et 1, le point de la courbe est une <b>somme pondérée</b> des quatre :</p>
+</div>
+<div class="formula"><span class="acc" style="font-weight:700">B(t)</span> = (1−t)³<span class="c1">P<sub>0</sub></span> + 3(1−t)²t<span class="c2">P<sub>1</sub></span> + 3(1−t)t²<span class="c3">P<sub>2</sub></span> + t³<span class="c4">P<sub>3</sub></span><br>
+<span lang="en">weights </span><span lang="fr">poids </span>w<sub>0</sub>+w<sub>1</sub>+w<sub>2</sub>+w<sub>3</sub> <span class="good">= 1</span> <span lang="en">(each ≥ 0)</span><span lang="fr">(chacun ≥ 0)</span> &nbsp;·&nbsp; <span lang="en">one step</span><span lang="fr">une étape</span> <span class="c2">Q</span> = (1−t)<span class="c1">P<sub>0</sub></span> + t<span class="c2">P<sub>1</sub></span> ⟹ <span class="frac"><span>P<sub>0</sub>Q</span><span>QP<sub>1</sub></span></span> = <span class="frac"><span>t</span><span>1−t</span></span></div>
+<div lang="en">
+<p>The weights are the <b>Bernstein polynomials</b> of degree 3: never negative, always summing to 1 (the green bar of the animation).</p>
+</div>
+<div lang="fr">
+<p>Les poids sont les <b>polynômes de Bernstein</b> de degré 3 : jamais négatifs, toujours de somme 1 (la barre verte de l'animation).</p>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="de Casteljau construction">
+  <text x="24" y="26" font-size="15" style="fill:#8a95b3" lang="en">de Casteljau's construction</text>
+  <text x="24" y="26" font-size="15" style="fill:#8a95b3" lang="fr">construction de de Casteljau</text>
+  <text x="616" y="26" font-size="13" text-anchor="end" style="fill:#8a95b3" lang="en">dashed = control polygon</text>
+  <text x="616" y="26" font-size="13" text-anchor="end" style="fill:#8a95b3" lang="fr">tirets = polygone de contrôle</text>
+  <!-- the curve itself -->
+  <path d="M60,220 C190,90 450,90 580,220" fill="none" stroke="#9b8cff" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- control polygon -->
+  <polyline points="60,220 190,90 450,90 580,220" fill="none" stroke="#8a95b3" stroke-width="2" stroke-dasharray="8 7" stroke-linecap="round" opacity="0.85"/>
+  <!-- level 1 segments -->
+  <line x1="125" y1="155" x2="320" y2="90" stroke="#a7a68f" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="320" y1="90" x2="515" y2="155" stroke="#a7d196" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- level 2 segment -->
+  <line x1="222.5" y1="122.5" x2="417.5" y2="122.5" stroke="#adc39c" stroke-width="3.5" stroke-linecap="round"/>
+  <text x="140" y="138" font-size="13" style="fill:#8a95b3" lang="en">t = 0.5</text>
+  <text x="140" y="138" font-size="13" style="fill:#8a95b3" lang="fr">t = 0,5</text>
+  <!-- control points -->
+  <circle cx="60" cy="220" r="7" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="190" cy="90" r="7" fill="#4fd1c5" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="450" cy="90" r="7" fill="#ffd166" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="580" cy="220" r="7" fill="#7cc4ff" stroke="#0d1220" stroke-width="2"/>
+  <!-- level 1 points -->
+  <circle cx="125" cy="155" r="6.5" fill="#a7a68f" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="320" cy="90" r="6.5" fill="#a7d196" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="515" cy="155" r="6.5" fill="#becbb3" stroke="#0d1220" stroke-width="2"/>
+  <!-- level 2 points -->
+  <circle cx="222.5" cy="122.5" r="7.5" fill="#a7bc93" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="417.5" cy="122.5" r="7.5" fill="#b3cea5" stroke="#0d1220" stroke-width="2"/>
+  <!-- final point B(t) -->
+  <circle cx="320" cy="122.5" r="9.5" fill="#9b8cff" stroke="#0d1220" stroke-width="2.5"/>
+  <!-- labels -->
+  <text x="60" y="247" font-size="15" text-anchor="middle" font-style="italic" font-weight="600" style="fill:#ff7a59">P0</text>
+  <text x="190" y="73" font-size="15" text-anchor="middle" font-style="italic" font-weight="600" style="fill:#4fd1c5">P1</text>
+  <text x="450" y="73" font-size="15" text-anchor="middle" font-style="italic" font-weight="600" style="fill:#ffd166">P2</text>
+  <text x="580" y="247" font-size="15" text-anchor="middle" font-style="italic" font-weight="600" style="fill:#7cc4ff">P3</text>
+  <text x="103" y="160" font-size="14" text-anchor="end" font-style="italic" style="fill:#a7a68f">Q0</text>
+  <text x="320" y="73" font-size="14" text-anchor="middle" font-style="italic" style="fill:#a7d196">Q1</text>
+  <text x="537" y="160" font-size="14" text-anchor="start" font-style="italic" style="fill:#becbb3">Q2</text>
+  <text x="222" y="108" font-size="14" text-anchor="middle" font-style="italic" style="fill:#a7bc93">R0</text>
+  <text x="418" y="108" font-size="14" text-anchor="middle" font-style="italic" style="fill:#b3cea5">R1</text>
+  <text x="338" y="118" font-size="17" font-weight="700" font-style="italic" style="fill:#9b8cff">B(t)</text>
+</svg>
+<figcaption lang="en">De Casteljau's construction at t = 0.5 for P0 = (0, 0), P1 = (1, 1), P2 = (3, 1), P3 = (4, 0): the points Q, then R, then B(0.5) = (2, 0.75).</figcaption>
+<figcaption lang="fr">La construction de de Casteljau à t = 0,5 pour P0 = (0 ; 0), P1 = (1 ; 1), P2 = (3 ; 1), P3 = (4 ; 0) : les points Q, puis R, puis B(0,5) = (2 ; 0,75).</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Place four control points P<sub>0</sub>…P<sub>3</sub> and join them: the dashed control polygon.</li>
+<li>Choose t in [0, 1]. On each side of the polygon, take the point at fraction t: Q<sub>i</sub> = (1−t)·P<sub>i</sub> + t·P<sub>i+1</sub> — it cuts the segment in the ratio t : (1−t), the ratio of Thales' theorem.</li>
+<li>Join the Q points and repeat: R<sub>i</sub> = (1−t)·Q<sub>i</sub> + t·Q<sub>i+1</sub>. Join the R points and interpolate once more: B(t) = (1−t)·R<sub>0</sub> + t·R<sub>1</sub> — one point, on the curve.</li>
+<li>Sweep t from 0 to 1 and B(t) traces the whole curve (the violet trace). Only straight-line interpolations were used, which is why GPUs love it.</li>
+</ol>
+<p><b>Worked example.</b> Take P<sub>0</sub> = (0, 0), P<sub>1</sub> = (1, 1), P<sub>2</sub> = (3, 1), P<sub>3</sub> = (4, 0), t = 0.5. Since 1−t = t, every interpolation is a midpoint: Q<sub>0</sub> = (0.5, 0.5), Q<sub>1</sub> = (2, 1), Q<sub>2</sub> = (3.5, 0.5); then R<sub>0</sub> = (1.25, 0.75), R<sub>1</sub> = (2.75, 0.75); finally B(0.5) = (2, 0.75). The weights (1/8, 3/8, 3/8, 1/8) give the same point: 1/8·(0, 0) + 3/8·(1, 1) + 3/8·(3, 1) + 1/8·(4, 0) = (2, 0.75).</p>
+<p>Expanding the three nested interpolations gives exactly those Bernstein weights; and since the weights are ≥ 0 and sum to 1, B(t) always stays inside the <b>convex hull</b> of P<sub>0</sub>…P<sub>3</sub> — the dashed region of the animation.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On place P<sub>0</sub>…P<sub>3</sub> et on les relie : le polygone de contrôle en tirets.</li>
+<li>On choisit t entre 0 et 1. Sur chaque côté du polygone, le point à la fraction t : Q<sub>i</sub> = (1−t)·P<sub>i</sub> + t·P<sub>i+1</sub> — il coupe le segment dans le rapport t : (1−t), celui de Thalès.</li>
+<li>On relie les Q et l'on recommence : R<sub>i</sub> = (1−t)·Q<sub>i</sub> + t·Q<sub>i+1</sub> ; on relie les R et l'on interpole : B(t) = (1−t)·R<sub>0</sub> + t·R<sub>1</sub>, un point sur la courbe.</li>
+<li>En balayant t de 0 à 1, B(t) trace toute la courbe (la trace violette). Rien que des interpolations linéaires — ce que les GPU apprécient.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons P<sub>0</sub> = (0 ; 0), P<sub>1</sub> = (1 ; 1), P<sub>2</sub> = (3 ; 1), P<sub>3</sub> = (4 ; 0) et t = 0,5. Comme 1−t = t, chaque interpolation est une moyenne : Q<sub>0</sub> = (0,5 ; 0,5), Q<sub>1</sub> = (2 ; 1), Q<sub>2</sub> = (3,5 ; 0,5) ; puis R<sub>0</sub> = (1,25 ; 0,75), R<sub>1</sub> = (2,75 ; 0,75) ; enfin B(0,5) = (2 ; 0,75). Les poids (1/8, 3/8, 3/8, 1/8) redonnent le même point : 1/8·(0 ; 0) + 3/8·(1 ; 1) + 3/8·(3 ; 1) + 1/8·(4 ; 0) = (2 ; 0,75).</p>
+<p>En développant les trois interpolations emboîtées, on retrouve ces poids de Bernstein ; comme ils sont positifs et de somme 1, B(t) reste toujours dans l'<b>enveloppe convexe</b> de P<sub>0</sub>…P<sub>3</sub> — la région en tirets de l'animation.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Only the end points lie on the curve.</b> P<sub>1</sub> and P<sub>2</sub> only pull it; to pass through a point, make it an end point or split the curve there (tip below). The curve leaves P<sub>0</sub> towards P<sub>1</sub> and arrives at P<sub>3</sub> from P<sub>2</sub> — the animation's tangent arrows.</p>
+<p class="note pitfall"><b>One control point moves the whole curve.</b> For 0 &lt; t &lt; 1 all four weights are positive, so dragging P<sub>1</sub> reshapes everything, not a neighbourhood — handy for design, awkward for local edits; B-splines fix that.</p>
+<p class="note pitfall"><b>t is not the distance travelled.</b> B(t) leaves P<sub>0</sub> with speed 3·|P<sub>1</sub> − P<sub>0</sub>| and arrives at P<sub>3</sub> with speed 3·|P<sub>3</sub> − P<sub>2</sub>|, so animating t uniformly eases the motion in and out; constant speed needs arc length.</p>
+<p class="note good"><b>Splitting is free.</b> At a fixed t, the construction also gives the control points of the two halves: (P<sub>0</sub>, Q<sub>0</sub>, R<sub>0</sub>, B) and (B, R<sub>1</sub>, Q<sub>2</sub>, P<sub>3</sub>). Editors cut curves exactly this way; renderers repeat it until each piece is nearly straight.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Seules les extrémités sont sur la courbe.</b> P<sub>1</sub> et P<sub>2</sub> ne font qu'attirer la courbe ; pour passer par un point, faites-en une extrémité ou coupez-y (astuce ci-dessous). La courbe quitte P<sub>0</sub> vers P<sub>1</sub> et arrive en P<sub>3</sub> depuis P<sub>2</sub> : les flèches tangentes de l'animation.</p>
+<p class="note pitfall"><b>Un point de contrôle déplace toute la courbe.</b> Pour 0 &lt; t &lt; 1, les quatre poids sont positifs : tirer P<sub>1</sub> redessine tout, pas un voisinage — pratique en design, gênant en retouche locale ; les B-splines corrigent cela.</p>
+<p class="note pitfall"><b>t n'est pas la distance parcourue.</b> B(t) quitte P<sub>0</sub> avec la vitesse 3·|P<sub>1</sub> − P<sub>0</sub>| et atteint P<sub>3</sub> avec 3·|P<sub>3</sub> − P<sub>2</sub>| : animer t uniformément accélère puis ralentit ; une vitesse constante passe par la longueur d'arc.</p>
+<p class="note good"><b>Couper est gratuit.</b> À t fixé, la construction fournit aussi les points de contrôle des deux moitiés : (P<sub>0</sub>, Q<sub>0</sub>, R<sub>0</sub>, B) et (B, R<sub>1</sub>, Q<sub>2</sub>, P<sub>3</sub>). Les éditeurs coupent les courbes exactement ainsi ; les moteurs de rendu répètent jusqu'à obtenir des morceaux presque droits.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The curves are named after Pierre Bézier, a Renault engineer who published them in the early 1960s for digital car-body design; around the same time Paul de Casteljau at Citroën had invented the same algorithm (1959) and kept it secret — hence the construction's name. The weights were known earlier: in 1912 Bernstein proved that these polynomials approximate any continuous function, a constructive proof of Weierstrass's theorem. Since the 1980s Bézier segments have been the standard of digital outlines: PostScript glyphs are cubic Béziers, TrueType fonts quadratic.</p>
+</div>
+<div lang="fr">
+<p>Les courbes doivent leur nom à Pierre Bézier, ingénieur chez Renault, qui les publie au début des années 1960 pour la carrosserie numérique ; à la même époque, Paul de Casteljau chez Citroën invente le même algorithme (1959) et le garde secret — d'où le nom de la construction. Les poids étaient connus plus tôt : en 1912, Bernstein prouve que ces polynômes approchent toute fonction continue, une preuve constructive du théorème de Weierstrass. Depuis les années 1980, les segments de Bézier sont la norme des contours numériques : glyphes PostScript en cubiques, polices TrueType en quadratiques.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="subdivision.html"><span lang="en">Subdivision surfaces</span><span lang="fr">Surfaces de subdivision</span></a></li>
+  <li><a href="barycentric.html"><span lang="en">Barycentric coordinates</span><span lang="fr">Coordonnées barycentriques</span></a></li>
+  <li><a href="matrix-transform.html"><span lang="en">Matrix as a transformation</span><span lang="fr">La matrice comme transformation</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales' theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/bezier.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

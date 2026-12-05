@@ -1,0 +1,147 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Ombres et lumière</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Ombres et lumière — vue de profil, à l'échelle.
+   Source ponctuelle S, balle opaque de hauteur h = 20 cm (R = 20 px), mur à L = 100 cm de la balle.
+   d = source→balle, D = source→mur = d + 100 cm, ombre H = h·D/d (triangles semblables).
+   Les deux rayons sont des segments droits issus de S, passant par les bords de la balle. */
+VM.run({
+  title:'Ombres et lumière', level:'6e',
+  base:{sx:80, beam:0, rays:0, shadow:0, dimd:0, dimh:0, dimH:0, dimD:0, tri:0, ftri:0, fcalc:0, formula:0, handles:0},
+  hint:'✋ glisse la source',
+  formula:
+    '<span id="f-tri"><span style="color:var(--c4)">H</span><span class="eq">/</span><span style="color:var(--c2)">h</span> <span class="eq">=</span> <span style="color:var(--c1)">D</span><span class="eq">/</span><span style="color:var(--c1)">d</span></span>'
+   +'<span id="f-calc"><span style="color:var(--c4)">H</span> <span class="eq">=</span> <span style="color:var(--c2)">h</span> × '+VM.frac('D','d','var(--c1)')+'</span>'
+   +'<span id="f-num" style="color:var(--c4)"></span>',
+  steps:[
+    {caption:'Source loin : ombre courte.', state:{sx:80, beam:1, rays:1, shadow:1, dimd:1, dimh:1, dimH:1}, dur:4200},
+    {caption:'On rapproche la source.', state:{sx:200}, tween:2400, dur:3600},
+    {caption:'Le cône s’ouvre, l’ombre s’allonge.', state:{sx:320}, tween:2600, dur:4200},
+    {caption:'Deux triangles semblables.', state:{dimD:1, tri:1, ftri:1, formula:1}, dur:4800},
+    {caption:'On en déduit la formule.', state:{ftri:0, fcalc:1}, dur:4800},
+    {caption:'À toi de jouer !', state:{sx:240, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const Y=290, BX=360, R=20, WX=560;
+    // ---------- fond : note, sol, mur ----------
+    const bg=c.layer('bg');
+    c.el(bg,'text',{x:40,y:58,fill:c.col.muted,'font-size':16}).textContent='vue de profil, à l’échelle';
+    c.el(bg,'line',{x1:40,y1:505,x2:640,y2:505,stroke:c.col.line,'stroke-width':3});
+    c.el(bg,'rect',{x:WX,y:60,width:16,height:445,fill:'#2a3352',stroke:c.col.line,'stroke-width':2});
+    // ---------- cône de lumière et ombre ----------
+    const co=c.layer('cone');
+    this.beam=c.el(co,'path',{fill:c.col.c3});
+    this.umbra=c.el(co,'path',{fill:'#04060c'});
+    this.shad=c.el(co,'rect',{x:WX,y:270,width:16,height:40,fill:'#04060c'});
+    this.triS=c.el(co,'path',{fill:c.col.acc});
+    this.triB=c.el(co,'path',{fill:c.col.acc});
+    this.axis=c.el(co,'line',{stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'3 8'});
+    const ry=c.layer('ray');   // sous les objets : la balle masque le bout des rayons
+    // ---------- objets ----------
+    const ob=c.layer('ob');
+    c.el(ob,'circle',{cx:BX,cy:Y,r:R,fill:'#222b47',stroke:c.col.ink,'stroke-width':3});
+    c.el(ob,'text',{x:BX-30,y:Y+R+30,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='balle opaque';
+    c.el(ob,'text',{x:WX+24,y:76,fill:c.col.muted,'font-size':16,'text-anchor':'start'}).textContent='mur';
+    // ---------- rayons : segments droits issus de S ----------
+    this.ray1=c.el(ry,'line',{stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    this.ray2=c.el(ry,'line',{stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'});
+    this.em1=c.el(ry,'line',{stroke:c.col.c3,'stroke-width':2.5,'stroke-linecap':'round'});
+    this.em2=c.el(ry,'line',{stroke:c.col.c3,'stroke-width':2.5,'stroke-linecap':'round'});
+    this.em3=c.el(ry,'line',{stroke:c.col.c3,'stroke-width':2.5,'stroke-linecap':'round'});
+    // ---------- cotes ----------
+    const dm=c.layer('dm');
+    this.hL=c.el(dm,'line',{stroke:c.col.c2,'stroke-width':3});
+    this.hT=c.el(dm,'path',{fill:'none',stroke:c.col.c2,'stroke-width':2.5});
+    this.hLab=c.el(dm,'text',{x:410,y:Y+7,fill:c.col.c2,'font-size':20,'font-weight':700,'text-anchor':'start'}); this.hLab.textContent='h';
+    this.dL=c.el(dm,'line',{stroke:c.col.c1,'stroke-width':3});
+    this.dT=c.el(dm,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2.5});
+    this.dLab=c.el(dm,'text',{y:481,fill:c.col.c1,'font-size':20,'font-weight':700,'text-anchor':'middle'}); this.dLab.textContent='d';
+    this.eS=c.el(dm,'line',{stroke:c.col.line,'stroke-width':1.5});
+    this.eB=c.el(dm,'line',{stroke:c.col.line,'stroke-width':1.5});
+    this.DL=c.el(dm,'line',{stroke:c.col.c1,'stroke-width':2.5,'stroke-dasharray':'8 6'});
+    this.DT=c.el(dm,'path',{fill:'none',stroke:c.col.c1,'stroke-width':2.5});
+    this.DLab=c.el(dm,'text',{y:106,fill:c.col.c1,'font-size':20,'font-weight':700,'text-anchor':'middle'}); this.DLab.textContent='D';
+    this.HL=c.el(dm,'line',{stroke:c.col.c4,'stroke-width':3});
+    this.HT=c.el(dm,'path',{fill:'none',stroke:c.col.c4,'stroke-width':2.5});
+    this.HLab=c.el(dm,'text',{x:616,y:Y+7,fill:c.col.c4,'font-size':22,'font-weight':700,'text-anchor':'start'}); this.HLab.textContent='H';
+    // ---------- source (poignée) ----------
+    const sr=c.layer('sr');
+    this.glow=c.el(sr,'circle',{r:15,fill:c.col.c3});
+    this.ring=c.el(sr,'circle',{r:18,fill:'none',stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'5 6'});
+    this.core=c.el(sr,'circle',{r:5.5,fill:c.col.c3,stroke:c.col.bg,'stroke-width':2});
+    this.sLab=c.el(sr,'text',{y:Y-32,fill:c.col.c3,'font-size':17,'text-anchor':'middle'}); this.sLab.textContent='source S';
+    c.drag(this.glow,p=>{ c.stop('sx'); c.state.sx=c.clamp(p.x,80,320); });
+    // ---------- panneau de valeurs ----------
+    const pn=c.layer('pn');
+    c.el(pn,'rect',{x:680,y:70,width:280,height:390,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(pn,'text',{x:820,y:112,'text-anchor':'middle',fill:c.col.muted,'font-size':17}).textContent='Valeurs';
+    const row=(parent,y,col,letter,desc)=>{ c.el(parent,'text',{x:700,y,fill:col,'font-size':22,'font-weight':700}).textContent=letter;
+      c.el(parent,'text',{x:726,y,fill:c.col.muted,'font-size':16}).textContent=desc; };
+    const val=(parent,y,col)=>c.el(parent,'text',{x:944,y,'text-anchor':'end',fill:col,'font-size':21,'font-weight':700});
+    row(pn,170,c.col.c1,'d','source → balle'); this.vd=val(pn,170,c.col.c1);
+    row(pn,230,c.col.c2,'h','balle (fixe)');   this.vh=val(pn,230,c.col.c2);
+    this.rowD=c.el(pn,'g',{}); row(this.rowD,290,c.col.c1,'D','source → mur'); this.vD=val(this.rowD,290,c.col.c1);
+    row(pn,350,c.col.c4,'H','ombre au mur');    this.vH=val(pn,350,c.col.c4);
+    c.el(pn,'text',{x:820,y:415,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='balle – mur\u00A0: 100\u00A0cm';
+    c.el(pn,'text',{x:820,y:445,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='à l’échelle';
+    // ---------- formule ----------
+    this.ftri=c.formula.querySelector('#f-tri');
+    this.fcalc=c.formula.querySelector('#f-calc');
+    this.fnum=c.formula.querySelector('#f-num');
+  },
+  render(c,s,t){
+    const Y=290, BX=360, R=20, WX=560;
+    const sx=s.sx;
+    const dpx=Math.max(1,BX-sx), Dpx=WX-sx;              // distances en px (2 px = 1 cm)
+    const half=R*Dpx/dpx;                                // demi-ombre H/2 en px
+    const dCm=dpx*0.5, DCm=Dpx*0.5, hCm=20, HCm=hCm*DCm/Math.max(dCm,1e-9);
+    // cônes et rayons : toujours des segments droits issus de S
+    c.set(this.beam,{d:`M${sx} ${Y}L${BX} ${Y-R}L${BX} ${Y+R}Z`,opacity:.16*s.beam});
+    c.set(this.umbra,{d:`M${BX} ${Y-R}L${WX} ${Y-half}L${WX} ${Y+half}L${BX} ${Y+R}Z`,opacity:.6*s.shadow});
+    c.set(this.shad,{y:Y-half,height:2*half,opacity:.95*s.shadow});
+    c.set(this.triS,{d:`M${sx} ${Y}L${BX} ${Y-R}L${BX} ${Y+R}Z`,opacity:.12*s.tri});
+    c.set(this.triB,{d:`M${sx} ${Y}L${WX} ${Y-half}L${WX} ${Y+half}Z`,opacity:.09*s.tri});
+    c.line(this.axis,{x:sx,y:Y},{x:WX+16,y:Y}); c.set(this.axis,{opacity:.8*s.tri});
+    c.line(this.ray1,{x:sx,y:Y},{x:WX,y:Y-half});
+    c.line(this.ray2,{x:sx,y:Y},{x:WX,y:Y+half});
+    c.set(this.ray1,{opacity:s.rays}); c.set(this.ray2,{opacity:s.rays});
+    c.line(this.em1,{x:sx-12,y:Y-4},{x:sx-30,y:Y-14});
+    c.line(this.em2,{x:sx-12,y:Y},{x:sx-32,y:Y});
+    c.line(this.em3,{x:sx-12,y:Y+4},{x:sx-30,y:Y+14});
+    c.set(this.em1,{opacity:s.rays}); c.set(this.em2,{opacity:s.rays}); c.set(this.em3,{opacity:s.rays});
+    // cotes h, d, D, H
+    c.line(this.hL,{x:396,y:Y-R},{x:396,y:Y+R}); c.set(this.hL,{opacity:s.dimh});
+    c.set(this.hT,{d:`M388 ${Y-R}H404M388 ${Y+R}H404`,opacity:s.dimh});
+    c.set(this.hLab,{opacity:s.dimh});
+    c.line(this.dL,{x:sx,y:455},{x:BX,y:455}); c.set(this.dL,{opacity:s.dimd});
+    c.set(this.dT,{d:`M${sx} 447V463M${BX} 447V463`,opacity:s.dimd});
+    c.set(this.dLab,{x:(sx+BX)/2,opacity:s.dimd});
+    c.line(this.eS,{x:sx,y:350},{x:sx,y:447}); c.set(this.eS,{opacity:.8*s.dimd});
+    c.line(this.eB,{x:BX,y:350},{x:BX,y:447}); c.set(this.eB,{opacity:.8*s.dimd});
+    c.line(this.DL,{x:sx,y:120},{x:WX,y:120}); c.set(this.DL,{opacity:s.dimD});
+    c.set(this.DT,{d:`M${sx} 112V128M${WX} 112V128`,opacity:s.dimD});
+    c.set(this.DLab,{x:(sx+WX)/2,opacity:s.dimD});
+    c.line(this.HL,{x:600,y:Y-half},{x:600,y:Y+half}); c.set(this.HL,{opacity:s.dimH});
+    c.set(this.HT,{d:`M592 ${Y-half}H608M592 ${Y+half}H608`,opacity:s.dimH});
+    c.set(this.HLab,{opacity:s.dimH});
+    // source
+    c.set(this.glow,{cx:sx,cy:Y,opacity:.3+.1*Math.sin(t*3)});
+    c.set(this.ring,{cx:sx,cy:Y,opacity:s.handles});
+    c.set(this.core,{cx:sx,cy:Y});
+    c.set(this.sLab,{x:sx,opacity:.95});
+    this.glow.style.pointerEvents=s.handles>.5?'auto':'none';
+    // valeurs en direct (virgule décimale, unité avec espace insécable)
+    this.vd.textContent=VM.fmt(dCm,1)+'\u00A0cm';
+    this.vh.textContent=VM.fmt(hCm,1)+'\u00A0cm';
+    this.vD.textContent=VM.fmt(DCm,1)+'\u00A0cm';
+    this.vH.textContent=VM.fmt(HCm,1)+'\u00A0cm';
+    c.set(this.rowD,{opacity:s.dimD});
+    // formule : H/h = D/d, puis H = h × D/d, puis valeur en direct
+    this.ftri.style.opacity=s.ftri;
+    this.fcalc.style.opacity=s.fcalc;
+    this.fnum.style.opacity=s.handles;
+    if(s.handles>.5) this.fnum.textContent='= '+VM.fmt(HCm,1)+'\u00A0cm';
+  },
+});
+</script></body></html>

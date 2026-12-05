@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Somme des angles d'un polygone</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Somme des angles d'un polygone (5e) — depuis un sommet A, les diagonales
+ * découpent le polygone convexe à n côtés en (n − 2) triangles de 180°. */
+const CX=320, CY=255, R=158, MAX=10;          // centre et rayon de la figure
+const TX0=190, TX1=600, TY=505;               // piste du curseur n
+const E={};
+
+/* Polygone régulier à n côtés, légèrement déformé (déterministe en n et i). */
+function polyPts(n){
+  const pts=[];
+  for(let i=0;i<n;i++){
+    const a=-Math.PI/2 + i*2*Math.PI/n + 0.05*Math.sin(i*1.7+n*1.3);
+    const r=R*(1+0.08*Math.sin(i*2.3+1.2+n*0.9));
+    pts.push({x:CX+r*Math.cos(a), y:CY+r*Math.sin(a)});
+  }
+  return pts;
+}
+
+VM.run({
+  title:"Somme des angles d'un polygone", level:'5e', hint:'✋ glisse le curseur n',
+  formula:`<span style="color:var(--muted)">Somme des angles&#8195;=</span>
+    <span class="mono" style="color:var(--c4)">(</span><span class="mono" id="fN" style="color:var(--c4)">n</span><span class="mono" style="color:var(--muted)">&#8201;−&#8201;</span><span class="mono" id="fM" style="color:var(--accent)">2</span><span class="mono" style="color:var(--c4)">)</span><span class="eq">&#8201;×&#8201;</span><span class="mono">180°</span><span class="eq">&#8201;=&#8201;</span><span class="mono" id="fT" style="color:var(--accent)"></span><span class="eq">&#8201;×&#8201;</span><span class="mono">180°</span><span class="eq">&#8201;=&#8201;</span><span class="mono" id="fS" style="color:var(--good)">…</span><span class="mono" style="color:var(--good)">°</span>`,
+  base:{poly:0, diag:0, tris:0, count:0, formula:0, handles:0, n:4},
+  steps:[
+    {caption:'Un quadrilatère, 4 côtés.',              state:{poly:1}, dur:5200},
+    {caption:'Depuis A, on trace les diagonales.',     state:{diag:1}, dur:5200},
+    {caption:'Chaque triangle fait 180°.',             state:{tris:1}, dur:5600},
+    {caption:'4 côtés, 2 triangles, 360°.',            state:{count:1}, dur:6200},
+    {caption:'Pentagone : 5 côtés, 540°.',             state:{n:5}, tween:1500, dur:6200},
+    {caption:'Hexagone : 6 côtés, 720°.',              state:{n:6}, tween:1500, dur:6200},
+    {caption:'Somme = (n − 2) × 180°.',                state:{formula:1}, dur:6800},
+    {caption:'À toi : glisse le curseur n.',           state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col}=c;
+    /* figure : triangles, diagonales, puis contour et sommets par-dessus */
+    E.fig=el(c.svg,'g',{});
+    const Ltri=el(E.fig,'g'), Ldiag=el(E.fig,'g'), Lpoly=el(E.fig,'g');
+    E.tris=[]; E.triTxt=[];
+    for(let k=0;k<MAX-2;k++){
+      E.tris.push(el(Ltri,'polygon',{class:'nss','stroke-width':2,'stroke-linejoin':'round'}));
+      E.triTxt.push(el(Ltri,'text',{fill:col.ink,'font-size':18,'font-weight':700,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'}));
+    }
+    E.diags=[];
+    for(let j=0;j<MAX-3;j++) E.diags.push(el(Ldiag,'line',{class:'nss',stroke:col.muted,'stroke-width':2.5,'stroke-linecap':'round'}));
+    E.edges=[]; E.vdots=[]; E.vlab=[];
+    for(let i=0;i<MAX;i++){
+      E.edges.push(el(Lpoly,'line',{class:'nss',stroke:col.ink,'stroke-width':3,'stroke-linecap':'round'}));
+      E.vdots.push(el(Lpoly,'circle',{r:5,'pointer-events':'none'}));
+      E.vlab.push(el(Lpoly,'text',{fill:col.ink,'font-size':20,'font-weight':600,'text-anchor':'middle','pointer-events':'none'}));
+    }
+    /* panneau compteur (droite) : n côtés → (n − 2) triangles → (n − 2) × 180° */
+    const P=el(c.svg,'g');
+    E.panel=P;
+    el(P,'rect',{x:680,y:120,width:280,height:290,rx:18,fill:col.panel,'fill-opacity':.75,stroke:col.line,'stroke-width':2});
+    const pt=el(P,'text',{x:820,y:152,'text-anchor':'middle',fill:col.muted,'font-size':15,'letter-spacing':3});
+    pt.textContent='COMPTEUR';
+    const mkRow=(y,ck,pre,post)=>{
+      const g=el(P,'g');
+      const ex=el(g,'text',{x:700,y:y});
+      const t1=el(ex,'tspan',{fill:col[ck],'font-weight':700,'font-size':22}); t1.textContent=pre;
+      if(post){ const t2=el(ex,'tspan',{fill:col.ink,dx:7,'font-size':18}); t2.textContent=post; }
+      const val=el(g,'text',{x:940,y:y+2,'text-anchor':'end',fill:col[ck],'font-size':26,'font-weight':700,class:'mono'});
+      return {g,val};
+    };
+    E.rN=mkRow(205,'c4','n','côtés');
+    E.rT=mkRow(285,'acc','(n − 2)','triangles');
+    E.rS=mkRow(365,'good','(n − 2) × 180°','');
+    [240,320].forEach(y=>{ const a=el(P,'text',{x:820,y:y+7,'text-anchor':'middle',fill:col.muted,'font-size':20}); a.textContent='→'; });
+    /* curseur n de 3 à 10 (bas de la figure) */
+    const S=el(c.svg,'g');
+    E.slider=S;
+    el(S,'line',{x1:TX0,y1:TY,x2:TX1,y2:TY,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    E.sFill=el(S,'line',{x1:TX0,y1:TY,x2:TX0,y2:TY,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    for(let k=3;k<=10;k++){
+      const x=TX0+(k-3)/7*(TX1-TX0);
+      el(S,'line',{x1:x,y1:TY-7,x2:x,y2:TY+7,stroke:col.muted,'stroke-width':2});
+      const t=el(S,'text',{x:x,y:TY-14,'text-anchor':'middle',fill:col.muted,'font-size':13});
+      t.textContent=k;
+    }
+    E.sVal=el(S,'text',{x:172,y:TY+9,'text-anchor':'end',fill:col.c4,'font-size':25,'font-weight':700,class:'mono'});
+    E.sTrackHit=el(S,'line',{x1:TX0,y1:TY-22,x2:TX1,y2:TY+22,stroke:'#000','stroke-opacity':0,'stroke-width':44});
+    const hg=el(S,'g');
+    E.sHalo=el(hg,'circle',{r:20,fill:col.acc,'fill-opacity':0});
+    E.sCore=el(hg,'circle',{r:10,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    const setN=p=>{ c.state.n=c.clamp(Math.round(3+(p.x-TX0)/(TX1-TX0)*7),3,10); };
+    c.drag(E.sHalo,setN,()=>c.stop('n'));
+    c.drag(E.sTrackHit,setN,()=>c.stop('n'));
+  },
+  render(c,s,t){
+    const {set,line,lerp,clamp}=c, col=c.col, ease=c.ease;
+    const n=clamp(Math.round(s.n),3,10);
+    const P=polyPts(n);
+    /* petit gonflement pendant le morph entre deux polygones */
+    const frac=s.n-Math.floor(s.n);
+    const sc=1+0.05*Math.sin(Math.PI*clamp(frac,0,1));
+    set(E.fig,{transform:`translate(${CX} ${CY}) scale(${sc.toFixed(4)}) translate(${-CX} ${-CY})`});
+    const cols=[col.c1,col.c2,col.c3,col.c4,col.acc,col.good];
+    /* contour, tracé arête par arête */
+    for(let i=0;i<MAX;i++){ const e=E.edges[i];
+      if(i<n){ const a=P[i], b=P[(i+1)%n], pr=clamp(s.poly*n-i,0,1);
+        line(e,a,lerp(a,b,ease(pr))); set(e,{opacity:pr>0.001?1:0});
+      } else set(e,{opacity:0});
+    }
+    /* diagonales depuis le sommet A */
+    const m=Math.max(0,n-3);
+    for(let j=0;j<MAX-3;j++){ const d=E.diags[j];
+      if(j<m){ const tg=P[j+2], pr=clamp(s.diag*m-j,0,1);
+        line(d,P[0],lerp(P[0],tg,ease(pr))); set(d,{opacity:pr>0.001?1:0});
+      } else set(d,{opacity:0});
+    }
+    /* les n − 2 triangles colorés, chacun portant 180° */
+    const nt=n-2;
+    for(let k=0;k<MAX-2;k++){ const pg=E.tris[k], tx=E.triTxt[k], cc=cols[k%6];
+      if(k<nt){ const A=P[0], B=P[k+1], C=P[k+2], pr=clamp(s.tris*(nt+0.001)-k,0,1);
+        set(pg,{points:`${A.x.toFixed(1)},${A.y.toFixed(1)} ${B.x.toFixed(1)},${B.y.toFixed(1)} ${C.x.toFixed(1)},${C.y.toFixed(1)}`,
+          opacity:pr, fill:cc, 'fill-opacity':(0.24*pr).toFixed(3), stroke:cc, 'stroke-opacity':(0.85*pr).toFixed(3)});
+        set(tx,{x:(A.x+B.x+C.x)/3, y:(A.y+B.y+C.y)/3, opacity:pr});
+        tx.textContent='180°';
+      } else { set(pg,{opacity:0}); set(tx,{opacity:0}); }
+    }
+    /* sommets et lettres A, B, C… */
+    for(let i=0;i<MAX;i++){ const d=E.vdots[i], lb=E.vlab[i];
+      if(i<n){ const p=P[i], l=Math.hypot(p.x-CX,p.y-CY)||1, ux=(p.x-CX)/l, uy=(p.y-CY)/l;
+        set(d,{cx:p.x, cy:p.y, r:i===0?6.5:5, fill:i===0?col.acc:col.ink, opacity:s.poly});
+        set(lb,{x:p.x+ux*27, y:p.y+uy*27+7, fill:i===0?col.acc:col.ink, opacity:s.poly});
+        lb.textContent='ABCDEFGHIJ'[i];
+      } else { set(d,{opacity:0}); set(lb,{opacity:0}); }
+    }
+    /* compteur : n côtés → (n − 2) triangles → (n − 2) × 180° */
+    set(E.panel,{opacity:s.count, transform:`translate(${((1-s.count)*36).toFixed(1)} 0)`});
+    E.rN.val.textContent=n;
+    E.rT.val.textContent=nt;
+    E.rS.val.textContent=(nt*180)+'°';
+    /* valeurs en direct dans la formule */
+    const fN=document.getElementById('fN'); if(fN) fN.textContent=n;
+    
+    const fT=document.getElementById('fT'); if(fT) fT.textContent=nt;
+    const fS=document.getElementById('fS'); if(fS) fS.textContent=nt*180;
+    /* curseur n */
+    const sop=s.handles, hx=TX0+(n-3)/7*(TX1-TX0);
+    set(E.slider,{opacity:sop});
+    set(E.sFill,{x2:hx, opacity:sop*0.9});
+    set(E.sVal,{opacity:sop}); E.sVal.textContent='n = '+n;
+    set(E.sHalo,{cx:hx, cy:TY, opacity:sop, 'fill-opacity':sop*(0.18+0.1*Math.sin(t*3))});
+    set(E.sCore,{cx:hx, cy:TY, opacity:sop});
+    const pe=sop>0.5?'auto':'none';
+    E.sHalo.style.pointerEvents=pe;
+    E.sTrackHit.style.pointerEvents=pe;
+  }
+});
+</script>
+</body>
+</html>

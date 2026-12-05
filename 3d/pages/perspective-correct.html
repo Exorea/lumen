@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Perspective-correct interpolation</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Perspective-correct interpolation (Level 6).
+   A floor quad (two triangles ABC, ACD, seam AC) seen in perspective, textured with an 8×8 checkerboard.
+   Each screen cell finds its triangle and barycentric weights λ (in SCREEN space), then
+   affine:  uv = Σ λi uvi
+   correct: uv = (Σ λi uvi / wi) / (Σ λi / wi), with w = depth.  */
+const CELL=6, F=200, FY=270, HZ=105;                    // cell size, focal scale, horizon y
+const PAN=[{cx:255,label:'affine',col:'c1'},{cx:745,label:'perspective-correct',col:'c2'}];
+const X0=40, X1=470;                             // half-panel width bounds handled per panel
+let E={}, lastT=-1, grids=[];
+
+const V=[{X:-1,u:0,v:0,near:1},{X:1,u:1,v:0,near:1},{X:1,u:1,v:1,near:0},{X:-1,u:0,v:1,near:0}];  // A B C D
+const TRIS=[[0,1,2],[0,2,3]];
+
+function project(t){
+  const z0=1, z1=1.4+6*t;                       // depth of near and far edges
+  return V.map(p=>{ const z=p.near?z0:z1; return {x:p.X*F/z, y:FY/z, w:z, u:p.u, v:p.v}; });   // relative to panel origin
+}
+
+VM.run({
+  title:'Perspective-correct interpolation', level:'Level 6', hint:'✋ drag the tilt slider',
+  formula:`<span>u</span><span class="eq">=</span>${VM.frac('Σ λ<sub>i</sub> u<sub>i</sub> / w<sub>i</sub>','Σ λ<sub>i</sub> / w<sub>i</sub>','var(--c2)')}
+    <span class="eq" style="margin-left:14px">not</span><span style="color:var(--c1)">Σ λ<sub>i</sub> u<sub>i</sub></span>
+    <span class="mono" style="font-size:.62em;color:var(--muted);margin-left:14px">w = depth · far / near = <span id="rv">1.00</span></span>`,
+  base:{outline:0,texA:0,seam:0,texC:0,tilt:.55,formula:0,handles:0},
+  steps:[
+    {caption:'A floor: two triangles.',            state:{outline:1}},
+    {caption:'Affine: interpolate u, v on screen.', state:{texA:1}},
+    {caption:'Squares warp, the seam kinks.',       state:{seam:1}},
+    {caption:'Correct: interpolate u/w and 1/w.',   state:{texC:1,formula:1}},
+    {caption:'More tilt: affine gets worse.',       state:{tilt:1}, tween:2200},
+    {caption:'Your turn: drag the tilt slider and compare both panels.', state:{tilt:.55,handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const L=layer('panels'), T=layer('top');
+    PAN.forEach((P,k)=>{
+      const g=el(L,'g',{transform:`translate(${P.cx},${HZ})`});
+      el(g,'rect',{x:-225,y:-45,width:450,height:340,rx:12,fill:col.panel,stroke:col.line});
+      const lt=el(g,'text',{x:0,y:-19,'text-anchor':'middle','font-size':19,'font-weight':600,fill:col[P.col]}); lt.textContent=P.label;
+      const tex=el(g,'g'); const cells=[];
+      // pre-create the cell grid covering the region below the horizon
+      for(let y=10;y<278;y+=CELL) for(let x=-215;x<215;x+=CELL)
+        cells.push({x:x+CELL/2,y:y+CELL/2,e:el(tex,'rect',{x,y,width:CELL+.4,height:CELL+.4,opacity:0})});
+      const out=el(g,'polygon',{fill:'none',stroke:col.ink,'stroke-width':2,'stroke-linejoin':'round'});
+      const dia=el(g,'line',{stroke:col.ink,'stroke-width':1.5,'stroke-dasharray':'5 5'});
+      const seam=el(g,'line',{stroke:col[P.col],'stroke-width':4,'stroke-linecap':'round'});
+      grids.push({g,tex,cells,out,dia,seam});
+    });
+    // tilt slider
+    E.sl=el(T,'g');
+    el(E.sl,'line',{x1:330,x2:670,y1:500,y2:500,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
+    const st=el(E.sl,'text',{x:320,y:506,'text-anchor':'end','font-size':16,fill:col.muted}); st.textContent='tilt';
+    E.knob=el(E.sl,'circle',{cy:500,r:12,fill:col.acc});
+    c.drag(E.knob,p=>{ c.state.tilt=c.clamp((p.x-330)/340,0,1); c.stop('tilt'); });
+  },
+  render(c,s){
+    const {set,col}=c;
+    const Pp=project(s.tilt);
+    grids.forEach((G,k)=>{
+      set(G.out,{points:[0,1,2,3].map(i=>`${Pp[i].x},${Pp[i].y}`).join(' '),opacity:s.outline});
+      set(G.dia,{x1:Pp[0].x,y1:Pp[0].y,x2:Pp[2].x,y2:Pp[2].y,opacity:s.outline*(1-s.seam)});
+      set(G.seam,{x1:Pp[0].x,y1:Pp[0].y,x2:Pp[2].x,y2:Pp[2].y,opacity:s.seam*.9});
+      set(G.tex,{opacity:k===0?s.texA:s.texC});
+    });
+    if(Math.abs(s.tilt-lastT)>.002){ lastT=s.tilt;
+      const dark=col.panel, light='#d8deea', bg='#232c45';
+      grids.forEach((G,k)=>{
+        G.cells.forEach(cl=>{
+          let hit=null;
+          for(const t of TRIS){ const [a,b,d]=t.map(i=>Pp[i]);
+            const den=(b.y-d.y)*(a.x-d.x)+(d.x-b.x)*(a.y-d.y); if(Math.abs(den)<1e-9) continue;
+            const l0=((b.y-d.y)*(cl.x-d.x)+(d.x-b.x)*(cl.y-d.y))/den;
+            const l1=((d.y-a.y)*(cl.x-d.x)+(a.x-d.x)*(cl.y-d.y))/den, l2=1-l0-l1;
+            if(l0>=-1e-6&&l1>=-1e-6&&l2>=-1e-6){ hit={l:[l0,l1,l2],p:[a,b,d]}; break; } }
+          if(!hit){ set(cl.e,{opacity:0}); return; }
+          let u,v;
+          if(k===0){ u=hit.l.reduce((m,l,i)=>m+l*hit.p[i].u,0); v=hit.l.reduce((m,l,i)=>m+l*hit.p[i].v,0); }
+          else { const q=hit.l.reduce((m,l,i)=>m+l/hit.p[i].w,0);
+            u=hit.l.reduce((m,l,i)=>m+l*hit.p[i].u/hit.p[i].w,0)/q; v=hit.l.reduce((m,l,i)=>m+l*hit.p[i].v/hit.p[i].w,0)/q; }
+          const on=(Math.floor(c.clamp(u,0,.9999)*8)+Math.floor(c.clamp(v,0,.9999)*8))%2;
+          set(cl.e,{fill:on?light:bg,opacity:1});
+        });
+      });
+    }
+    set(E.sl,{opacity:s.handles}); set(E.knob,{cx:330+340*s.tilt}); E.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    const r=document.getElementById('rv'); if(r) r.textContent=(1.4+6*s.tilt).toFixed(2);
+  }
+});
+</script>
+</body>
+</html>

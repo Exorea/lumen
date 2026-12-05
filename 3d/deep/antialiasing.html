@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Aliasing and anti-aliasing</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Aliasing and anti-aliasing</h1>
+<h1 lang="fr">Crénelage et anticrénelage</h1>
+<p class="lede" lang="en">Why a slanted edge turns into a staircase on a pixel grid, and how taking several samples per pixel instead of one gives the edge smooth shades.</p>
+<p class="lede" lang="fr">Pourquoi un bord incliné devient un escalier sur une grille de pixels, et comment plusieurs échantillons par pixel au lieu d'un seul lissent le bord.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A screen can light only whole pixels, so every edge is decided pixel by pixel. Testing only the pixel centre makes each pixel fully in or fully out: a slanted edge becomes a staircase (the <span class="c1">jaggies</span>) that crawls when the scene moves. This mismatch between the smooth shape and its samples is called <b>aliasing</b>: frequencies too high for the pixel grid fold back as false, slow patterns.</p>
+<p>The fix is to measure how much of the pixel is really covered. Split it into <b>N sample points</b> and count how many fall inside the shape; that fraction is the <b>coverage</b>. The pixel then takes coverage × colour, so a half-covered pixel receives half the colour.</p>
+<p>Both ideas fit in one line:</p>
+</div>
+<div lang="fr">
+<p>Un écran ne peut allumer que des pixels entiers : chaque bord est décidé pixel par pixel. Ne tester que le centre rend chaque pixel entièrement dedans ou dehors : un bord incliné devient un escalier (les <span class="c1">jaggies</span>) qui « rampe » quand la scène bouge. Cet écart entre la forme lisse et ses échantillons s'appelle le <b>crénelage</b> : les fréquences trop hautes pour la grille se replient en faux motifs lents.</p>
+<p>Le remède : mesurer la fraction du pixel réellement couverte. On le découpe en <b>N points d'échantillonnage</b>, on compte ceux qui tombent dans la forme : cette fraction est la <b>couverture</b>. Le pixel prend alors couverture × couleur : à moitié couvert, il reçoit la moitié de la couleur.</p>
+<p>Les deux idées tiennent en une ligne :</p>
+</div>
+<div class="formula"><span lang="en">pixel colour</span><span lang="fr">couleur du pixel</span> = <span class="acc"><span lang="en">coverage</span><span lang="fr">couverture</span></span> × <span class="c4"><span lang="en">colour</span><span lang="fr">couleur</span></span> &nbsp;·&nbsp; <span class="acc"><span lang="en">coverage</span><span lang="fr">couverture</span></span> = <span class="frac"><span class="good"><span lang="en">samples inside</span><span lang="fr">échantillons dedans</span></span><span>N</span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="diagram: one pixel crossed by an edge, tested at 16 sample points, and the shades it produces">
+  <!-- left: one pixel, enlarged -->
+  <text lang="en" x="24" y="22" font-size="15" fill="#8a95b3">One pixel, enlarged</text>
+  <text lang="fr" x="24" y="22" font-size="15" fill="#8a95b3">Un pixel agrandi</text>
+  <rect x="24" y="34" width="160" height="160" rx="6" fill="#151c2f" stroke="#e8ecf6" stroke-width="2"/>
+  <polygon points="24,138 184,58 184,194 24,194" fill="#7cc4ff" fill-opacity="0.25"/>
+  <line x1="24" y1="138" x2="184" y2="58" stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M64 34V194 M104 34V194 M144 34V194 M24 74H184 M24 114H184 M24 154H184" stroke="#3a4566" stroke-width="1" opacity="0.6" fill="none"/>
+  <!-- 16 sample points: green = inside, grey = outside -->
+  <circle cx="44" cy="54" r="6" fill="#8a95b3" stroke="#0d1220"/>
+  <circle cx="44" cy="94" r="6" fill="#8a95b3" stroke="#0d1220"/>
+  <circle cx="44" cy="134" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="44" cy="174" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="84" cy="54" r="6" fill="#8a95b3" stroke="#0d1220"/>
+  <circle cx="84" cy="94" r="6" fill="#8a95b3" stroke="#0d1220"/>
+  <circle cx="84" cy="134" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="84" cy="174" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="124" cy="54" r="6" fill="#8a95b3" stroke="#0d1220"/>
+  <circle cx="124" cy="94" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="124" cy="134" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="124" cy="174" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="164" cy="54" r="6" fill="#8a95b3" stroke="#0d1220"/>
+  <circle cx="164" cy="94" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="164" cy="134" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <circle cx="164" cy="174" r="6" fill="#7ee787" stroke="#0d1220"/>
+  <!-- the single centre sample, N = 1 -->
+  <circle cx="104" cy="114" r="8" fill="none" stroke="#9b8cff" stroke-width="2.5"/>
+  <line x1="113" y1="114" x2="186" y2="114" stroke="#9b8cff" stroke-width="1.2" stroke-dasharray="3 4"/>
+  <text x="190" y="106" font-size="13" fill="#9b8cff">centre</text>
+  <text x="190" y="128" font-size="13" fill="#9b8cff">N = 1</text>
+  <!-- ideal edge label -->
+  <text lang="en" x="188" y="52" font-size="14" fill="#7cc4ff">ideal edge</text>
+  <text lang="fr" x="188" y="52" font-size="14" fill="#7cc4ff">arête idéale</text>
+  <!-- legend -->
+  <circle cx="30" cy="217" r="5" fill="#7ee787"/>
+  <circle cx="30" cy="237" r="5" fill="#8a95b3"/>
+  <text lang="en" x="42" y="222" font-size="13" fill="#8a95b3">sample inside — 10 of 16</text>
+  <text lang="fr" x="42" y="222" font-size="13" fill="#8a95b3">échantillon dedans — 10 sur 16</text>
+  <text lang="en" x="42" y="242" font-size="13" fill="#8a95b3">sample outside</text>
+  <text lang="fr" x="42" y="242" font-size="13" fill="#8a95b3">échantillon dehors</text>
+  <!-- right: resulting shades -->
+  <line x1="286" y1="30" x2="286" y2="200" stroke="#3a4566" stroke-width="1.5"/>
+  <text lang="en" x="300" y="22" font-size="15" fill="#8a95b3">Resulting pixel shades</text>
+  <text lang="fr" x="300" y="22" font-size="15" fill="#8a95b3">Teintes du pixel</text>
+  <rect x="300" y="44" width="90" height="90" rx="8" fill="#7cc4ff" stroke="#3a4566"/>
+  <rect x="410" y="44" width="90" height="90" rx="8" fill="#497097" stroke="#3a4566"/>
+  <rect x="520" y="44" width="90" height="90" rx="8" fill="#5585b1" stroke="#3a4566"/>
+  <text x="345" y="156" font-size="14" text-anchor="middle">N = 1 · 1/1</text>
+  <text x="455" y="156" font-size="14" text-anchor="middle">N = 4 · 2/4</text>
+  <text x="565" y="156" font-size="14" text-anchor="middle">N = 16 · 10/16</text>
+  <text lang="en" x="300" y="182" font-size="13" fill="#8a95b3">exact covered area: 60 % of the pixel</text>
+  <text lang="fr" x="300" y="182" font-size="13" fill="#8a95b3">aire exacte couverte : 60 % du pixel</text>
+</svg>
+<figcaption lang="en">One pixel enlarged: the ideal edge (blue) crosses it; 16 samples tested (green = inside, grey = outside), 10 inside. Right: the shade for N = 1, 4, 16; exact covered area 60%.</figcaption>
+<figcaption lang="fr">Un pixel agrandi : l'arête idéale (bleue) le traverse ; 16 points testés (vert = dedans, gris = dehors), 10 dedans. À droite, la teinte pour N = 1, 4, 16 ; aire exacte : 60 %.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Rasterize with one sample at each pixel centre: every pixel is fully in or fully out, and a slanted edge becomes a staircase (the jaggies).</li>
+<li>Split each pixel into N sample points on a regular n × n grid (N = n²): 4 samples means 2 × 2, 16 samples means 4 × 4.</li>
+<li>Test each sample against the shape — inside or outside — and count the inside ones.</li>
+<li>coverage = samples inside / N; fill the pixel with coverage × colour over the background.</li>
+<li>Do this for every pixel: edge pixels take intermediate shades, at the cost of N times more tests.</li>
+</ol>
+<p><b>Worked example.</b> One pixel, and an edge entering through its left side at 35% of the height from the bottom and leaving at 85% on the right (slope 0.5 ≈ 27°, close to the animation's 25°). The exact covered area is the average of the two heights: (0.35 + 0.85) / 2 = 0.60, i.e. 60% of the pixel. One centre sample falls inside: coverage = 1/1 = 100%. Four samples (2 × 2): two inside, coverage = 2/4 = 50%. Sixteen samples (4 × 4): column by column, 2 + 2 + 3 + 3 = 10 inside, coverage = 10/16 = 62.5%, within 2.5 points of the exact 60%. The pixel is filled with 62.5% of the triangle's blue.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>Rastériser avec un seul échantillon au centre de chaque pixel : chaque pixel est entièrement dedans ou dehors, un bord incliné devient un escalier.</li>
+<li>Découper chaque pixel en N points sur une grille régulière n × n (N = n²) : 4 = 2 × 2, 16 = 4 × 4.</li>
+<li>Tester chaque échantillon (dedans ou dehors) et compter ceux qui sont dedans.</li>
+<li>couverture = échantillons dedans / N ; remplir le pixel avec couverture × couleur.</li>
+<li>Le faire pour chaque pixel : les bords prennent des teintes intermédiaires, au prix de N fois plus de tests.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Un pixel, une arête qui entre à gauche à 35 % de la hauteur en partant du bas et ressort à droite à 85 % (pente 0,5 ≈ 27°, proche des 25° de l'animation). L'aire exacte couverte est la moyenne des deux hauteurs : (0,35 + 0,85) / 2 = 0,60, soit 60 % du pixel. Un échantillon au centre tombe dedans : couverture = 1/1 = 100 %. Quatre échantillons (2 × 2) : deux dedans, couverture = 2/4 = 50 %. Seize échantillons (4 × 4) : colonne par colonne, 2 + 2 + 3 + 3 = 10 dedans, couverture = 10/16 = 62,5 %, à 2,5 points des 60 % exacts. Le pixel reçoit 62,5 % du bleu du triangle.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>Aliasing is more than the staircase.</b> Any detail finer than the pixel grid folds into false patterns — the moiré of a striped shirt, the shimmer of a distant checkerboard (see mipmapping), wires that flash as the camera moves. Mipmaps apply the same fix to whole textures.</p>
+<p class="note pitfall"><b>A sharp edge can never be sampled exactly.</b> A step contains arbitrarily high frequencies, so no finite N removes aliasing. Random sampling reduces the error like 1/√N (halving it costs 4× more samples); a regular n × n grid on a straight edge moves the estimate in steps of 1/N.</p>
+<p class="note pitfall"><b>Cost.</b> N samples mean N inside tests per pixel. Hence the MSAA trick: test coverage at several points, but shade (lighting, texture) only once per pixel, then scale by coverage.</p>
+<p class="note good"><b>Exact coverage exists.</b> For a straight edge, the covered part of a pixel is a trapezoid whose area can be computed exactly (the 1984 A-buffer). Sampling is used because point tests are cheap and massively parallel.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Le crénelage est plus que l'escalier.</b> Tout détail plus fin que la grille se replie en faux motifs : le moiré d'une chemise à rayures, le miroitement d'un damier lointain (voir le mipmapping), des fils qui clignotent. Les mipmaps appliquent le même remède aux textures.</p>
+<p class="note pitfall"><b>Un bord net ne peut jamais être échantillonné exactement.</b> Une marche contient des fréquences arbitrairement hautes : aucun N fini ne supprime le crénelage. L'échantillonnage aléatoire réduit l'erreur comme 1/√N (diviser par deux coûte 4 fois plus d'échantillons) ; une grille n × n sur un bord droit la fait progresser par pas de 1/N.</p>
+<p class="note pitfall"><b>Le coût.</b> N échantillons signifient N tests par pixel. D'où l'astuce du MSAA : tester la couverture en plusieurs points, mais calculer l'ombrage (lumière, texture) une seule fois par pixel, puis multiplier par la couverture.</p>
+<p class="note good"><b>La couverture exacte existe.</b> Pour un bord droit, la partie couverte est un trapèze dont l'aire s'obtient exactement (le tampon A, 1984). On échantillonne parce que les tests de point sont bon marché et parallèles.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The word <b>aliasing</b> comes from signal processing: the sampling theorem of Nyquist (1928) and Shannon (1949) says a signal is recovered exactly only if sampled at more than twice its highest frequency — and a sharp edge has no highest frequency, so some aliasing always remains. Frank Crow described the aliasing of computer images in 1977 and proposed supersampling; Whitted's 1980 ray tracer cast several rays per pixel. In 1984, Carpenter's A-buffer computed the exact covered area of each pixel. Real-time antialiasing reached games at the end of the 1990s with the first MSAA cards (3dfx, NVIDIA); since about 2009, post-processing methods such as FXAA approximate the blur after rendering.</p>
+</div>
+<div lang="fr">
+<p>Le mot <b>aliasing</b> vient du traitement du signal : le théorème d'échantillonnage de Nyquist (1928) et Shannon (1949) dit qu'un signal n'est restitué exactement que s'il est échantillonné à plus du double de sa fréquence la plus haute — et un bord net n'a pas de fréquence maximale, si bien qu'il reste toujours un peu de crénelage. Frank Crow a décrit le crénelage des images en 1977 et proposé le suréchantillonnage ; Whitted (1980) envoyait plusieurs rayons par pixel. En 1984, le tampon A de Carpenter calculait l'aire exacte couverte par pixel. L'anticrénelage temps réel est arrivé dans les jeux à la fin des années 1990 (cartes MSAA de 3dfx, NVIDIA) ; depuis environ 2009, des post-traitements comme FXAA approchent le flou après le rendu.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="pixels.html"><span lang="en">Pixels and raster images</span><span lang="fr">Pixels et images matricielles</span></a></li>
+  <li><a href="bresenham.html"><span lang="en">Line drawing (Bresenham)</span><span lang="fr">Tracer une ligne (Bresenham)</span></a></li>
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Rastérisation de triangles</span></a></li>
+  <li><a href="mipmapping.html"><span lang="en">Mipmapping</span><span lang="fr">Mipmapping</span></a></li>
+  <li><a href="../../maths/pages/grands-nombres.html"><span lang="en">Law of large numbers (maths)</span><span lang="fr">Loi des grands nombres (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/antialiasing.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le processeur · Pour aller plus loin · Informatique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Informatique</a><i>·</i><b>Le processeur</b></nav><span class="lt-acts"><a href="../pages/processeur.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>Le processeur</h1>
+<p class="lede">Dans l'animation, trois registres R1, R2 et R3 reçoivent l'instruction ADD R3, R1, R2, et l'horloge fait défiler trois phases : lire, décoder, exécuter. Cette page explique ce mécanisme cycle par cycle, et pourquoi il se répète des milliards de fois par seconde.</p>
+
+<h2>L'idée</h2>
+<p>Un processeur exécute une suite d'instructions très simples : additionner, copier une valeur, comparer deux nombres. Chaque instruction est un nombre codé en binaire, rangé dans la mémoire de la machine. Pour travailler vite, le processeur garde à portée de main quelques <b>registres</b> : des cases minuscules, situées à l'intérieur même du processeur, où il lit et écrit presque instantanément. L'animation en montre trois, R1, R2 et R3.</p>
+<p>Le rythme est donné par l'<b>horloge</b> : un signal qui pulse des milliards de fois par seconde. À chaque battement, le processeur avance d'une étape, jamais plus.</p>
+<div class="formula">Chaque instruction passe par trois phases, une par battement d'horloge :<br>
+<b>lire</b> (aller chercher l'instruction en mémoire) → <b>décoder</b> (reconnaître l'opération et les registres concernés) → <b>exécuter</b> (faire le calcul et écrire le résultat)</div>
+<p>L'instruction <b>ADD R3, R1, R2</b> se lit : « R3 reçoit la somme du contenu de R1 et du contenu de R2 ». Écrire dans R3 ne modifie ni R1 ni R2 ; en revanche, l'ancienne valeur de R3 disparaît, remplacée par le résultat.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Unité de calcul avec les registres R1 égal 5, R2 égal 3 et R3 égal 8, une horloge qui pulse, et à droite les trois phases lire, décoder, exécuter">
+  <!-- unité de calcul -->
+  <rect x="40" y="36" width="310" height="248" rx="12" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="195" y="64" text-anchor="middle" font-size="13" fill="#8a95b3">instruction : ADD R3, R1, R2</text>
+
+  <rect x="60" y="84" width="110" height="40" rx="8" fill="#ff7a59"/>
+  <text x="115" y="110" text-anchor="middle" font-size="18" fill="#3a4566">R1 = 5</text>
+  <rect x="190" y="84" width="110" height="40" rx="8" fill="#4fd1c5"/>
+  <text x="245" y="110" text-anchor="middle" font-size="18" fill="#3a4566">R2 = 3</text>
+
+  <line x1="115" y1="124" x2="115" y2="152" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="115,162 109,152 121,152" fill="#3a4566"/>
+  <line x1="245" y1="124" x2="245" y2="152" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="245,162 239,152 251,152" fill="#3a4566"/>
+
+  <rect x="60" y="162" width="240" height="40" rx="8" fill="#7cc4ff"/>
+  <text x="180" y="188" text-anchor="middle" font-size="18" fill="#3a4566">R3 = 8</text>
+
+  <circle cx="300" cy="230" r="18" fill="#ffd166"/>
+  <circle cx="300" cy="230" r="26" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="4 5"/>
+  <text x="300" y="274" text-anchor="middle" font-size="13" fill="#8a95b3">horloge</text>
+
+  <!-- panneau des phases -->
+  <rect x="390" y="36" width="220" height="248" rx="12" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="500" y="64" text-anchor="middle" font-size="13" fill="#8a95b3">cycle 3 sur 3</text>
+
+  <rect x="430" y="80" width="140" height="36" rx="8" fill="#ff7a59"/>
+  <text x="500" y="104" text-anchor="middle" font-size="16" fill="#3a4566">1 · lire</text>
+  <line x1="500" y1="118" x2="500" y2="128" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="500,136 494,127 506,127" fill="#3a4566"/>
+
+  <rect x="430" y="136" width="140" height="36" rx="8" fill="#4fd1c5"/>
+  <text x="500" y="160" text-anchor="middle" font-size="16" fill="#3a4566">2 · décoder</text>
+  <line x1="500" y1="174" x2="500" y2="184" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="500,192 494,183 506,183" fill="#3a4566"/>
+
+  <rect x="430" y="192" width="140" height="36" rx="8" fill="#7cc4ff"/>
+  <text x="500" y="216" text-anchor="middle" font-size="16" fill="#3a4566">3 · exécuter</text>
+
+  <text x="500" y="256" text-anchor="middle" font-size="16" fill="#ffd166">3 GHz</text>
+  <text x="500" y="274" text-anchor="middle" font-size="12" fill="#8a95b3">3 milliards de cycles par seconde</text>
+</svg>
+<figcaption>L'exemple de l'animation : R1 = 5 et R2 = 3, l'instruction ADD R3, R1, R2 a été lue au cycle 1, décodée au cycle 2, puis exécutée au cycle 3 : R3 vaut 8. À droite, la phase courante et la fréquence de l'horloge.</figcaption>
+</figure>
+<ol>
+  <li><b>Cycle 1, lire.</b> Le processeur va chercher en mémoire l'instruction suivante, ADD R3, R1, R2, et la dépose dans un registre interne prévu pour cela.</li>
+  <li><b>Cycle 2, décoder.</b> Un circuit appelé <b>décodeur</b> reconnaît le motif binaire de l'instruction : l'opération est une addition, le résultat doit aller dans R3, et les deux nombres à additionner sont dans R1 et R2.</li>
+  <li><b>Cycle 3, exécuter.</b> Les valeurs de R1 et de R2 se propagent vers l'additionneur, qui calcule 5 + 3 = 8. Le résultat repart et s'écrit dans R3, qui s'allume.</li>
+  <li>Le processeur pointe alors l'instruction suivante en mémoire, et tout recommence : lire, décoder, exécuter, sans s'arrêter tant que la machine est allumée.</li>
+  <li>L'horloge fixe la cadence : à 3 GHz, elle bat 3 000 000 000 de fois par seconde, donc les trois phases ci-dessus défilent en un temps bien trop court pour être perceptible.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> À 3 GHz, les 3 cycles de notre ADD durent 3 ÷ 3 000 000 000 de seconde, soit un milliardième de seconde : une <b>nanoseconde</b>. Dans ce temps, la lumière, qui parcourt environ 300 000 km par seconde, n'avance que d'environ 30 centimètres. Le processeur enchaînant les instructions, il peut ainsi traiter près d'un milliard d'additions simples par seconde.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le processeur fait plusieurs choses en même temps. » Non, dans ce modèle.</b> Une phase par cycle d'horloge : pendant que l'ADD s'exécute, aucune autre instruction ne démarre. Jamais deux ADD en même temps. (Les vrais processeurs chevauchent les instructions et multiplient les cœurs, mais chaque cœur avance instruction par instruction.)</div>
+<div class="note pitfall"><b>« R3 garde une trace de son ancienne valeur. » Non.</b> Écrire dans un registre <b>écrase</b> son contenu. Si R3 valait 20 avant notre ADD, il vaut 8 après, et le 20 est perdu à jamais.</div>
+<div class="note"><b>Les GHz ne disent pas tout.</b> La fréquence compte les battements d'horloge, pas les calculs utiles : un processeur qui termine une instruction en 3 cycles battra un processeur de même fréquence qui en demande 6. Le nombre de cœurs et l'organisation interne comptent autant que les gigahertz.</div>
+<div class="note"><b>Le processeur n'exécute que les instructions qu'il connaît.</b> Son <b>jeu d'instructions</b> est figé à la fabrication : quelques dizaines d'opérations comme ADD. Une suite de bits qui ne correspond à aucune de ces opérations ne peut pas être exécutée. C'est pourquoi un programme doit être traduit pour la famille de processeur visée, travail dont s'occupe la compilation.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'idée du processeur moderne se précise en <b>1945</b>, quand le mathématicien <b>John von Neumann</b> rédige un rapport sur l'ordinateur EDVAC : le programme est rangé dans la même mémoire que les données, et le processeur lit les instructions l'une après l'autre. En <b>1971</b>, Intel commercialise le <b>4004</b>, souvent présenté comme le premier microprocesseur : tout le processeur tient sur une seule puce, avec une horloge d'environ 740 kHz, c'est-à-dire 740 000 cycles par seconde. Nos 3 cycles duraient donc environ 4 millionièmes de seconde, soit environ 4 000 fois plus lentement qu'à 3 GHz aujourd'hui.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="additionneur.html">L'additionneur</a></li>
+  <li><a href="von-neumann.html">L'architecture von Neumann</a></li>
+  <li><a href="bascule.html">La mémoire : la bascule</a></li>
+  <li><a href="machine-turing.html">La machine de Turing</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/processeur.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

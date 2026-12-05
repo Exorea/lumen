@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · L'additionneur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L'additionneur : 0110 + 0011 posés colonne par colonne, comme à l'école mais en base 2.
+   Chaque colonne est calculée quand p_i arrive à 1 ; la dernière étape laisse cliquer
+   les bits, l'addition se rejoue alors colonne par colonne (rejeu piloté par clickT),
+   et la formule affichée est recalculée à chaque frame à partir des bits affichés. */
+const A0=[0,1,1,0], B0=[1,1,0,0];            // 0110 = 6, 0011 = 3 (indice 0 = poids faible, à droite)
+const X=i=>552-114*i;                        // centres des colonnes, de la droite vers la gauche
+
+VM.run({
+  title:"L'additionneur", level:'Niveau 2',
+  base:{p0:0,p1:0,p2:0,p3:0,slow:0,formula:0,handles:0},
+  hint:'✋ clique les bits des deux rangées',
+  formula:'<span id="fx"></span>',
+  steps:[
+    {caption:'On pose 0110 + 0011, soit 6 + 3.', dur:4200},
+    {caption:'Colonne de droite : 0 + 1 = 1.', state:{p0:1}, dur:4200},
+    {caption:'1 + 1 = 10 : je pose 0, je retiens 1.', state:{p1:1}, dur:4600},
+    {caption:'La retenue se propage : 1 + 0 + 1 = 10.', state:{p2:1}, dur:4600},
+    {caption:'0 + 0 + 1 = 1. Résultat : 1001 = 9.', tag:'exemple', state:{p3:1}, dur:5000},
+    {caption:"Même mécanique qu'à l'école, en base 2.", tag:'règle', state:{formula:1}, dur:4600},
+    {caption:"La retenue qui traverse tout : l'étape la plus lente.", tag:'limite', state:{slow:1}, dur:5200},
+    {caption:'À toi : clique les bits.', state:{slow:0, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const g=c.layer('fig');
+    // chemin de la retenue (tracé derrière les boîtes), étape « limite »
+    this.slowLine=c.el(g,'line',{x1:206,y1:100,x2:556,y2:100,stroke:c.col.c3,'stroke-width':3,
+      'stroke-dasharray':'3 12','stroke-linecap':'round',opacity:0});
+    this.slowTxt=c.el(g,'text',{x:381,y:80,'font-size':18,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.slowTxt.textContent='le chemin de la retenue';
+    // boîtes de retenue au-dessus des colonnes
+    c.el(g,'text',{x:60,y:150,'font-size':18,'text-anchor':'start',fill:c.col.c3}).textContent='retenue';
+    this.carryVal=[];
+    for(let j=0;j<4;j++){
+      c.el(g,'rect',{x:X(j)-30,y:114,width:60,height:44,rx:10,fill:c.col.bg,stroke:c.col.c3,'stroke-width':2,opacity:.5});
+      this.carryVal.push(c.el(g,'text',{x:X(j),y:150,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0}));
+    }
+    // rangées des deux opérandes (cliquables à la dernière étape)
+    this.aD=[]; this.bD=[]; this.uA=null; this.uB=null; this.clickT=-1; this.canFlip=false;
+    for(let i=0;i<4;i++){
+      const ra=c.el(g,'rect',{x:X(i)-40,y:196,width:80,height:72,rx:12,fill:c.col.bg,stroke:c.col.c1,'stroke-width':3});
+      this.aD.push(c.el(g,'text',{x:X(i),y:247,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,'pointer-events':'none'}));
+      const rb=c.el(g,'rect',{x:X(i)-40,y:302,width:80,height:72,rx:12,fill:c.col.bg,stroke:c.col.c2,'stroke-width':3});
+      this.bD.push(c.el(g,'text',{x:X(i),y:353,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,'pointer-events':'none'}));
+      c.drag(ra,()=>{},()=>this.flip(0,i));
+      c.drag(rb,()=>{},()=>this.flip(1,i));
+    }
+    // signe + et trait du résultat
+    c.el(g,'text',{x:100,y:356,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}).textContent='+';
+    c.el(g,'line',{x1:60,y1:398,x2:602,y2:398,stroke:c.col.muted,'stroke-width':3,'stroke-linecap':'round'});
+    // rangée du résultat
+    this.rD=[]; this.ring=[];
+    for(let i=0;i<4;i++){
+      c.el(g,'rect',{x:X(i)-40,y:428,width:80,height:72,rx:12,fill:c.col.bg,stroke:c.col.c4,'stroke-width':3,opacity:.45});
+      this.rD.push(c.el(g,'text',{x:X(i),y:479,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c4,opacity:0}));
+      this.ring.push(c.el(g,'rect',{x:X(i)-46,y:190,width:92,height:190,rx:14,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0}));
+    }
+    // case de résultat à gauche : retenue finale (5ᵉ bit, seulement si la somme dépasse 15)
+    this.ovG=c.el(g,'g',{opacity:0});
+    c.el(this.ovG,'rect',{x:70,y:428,width:72,height:72,rx:12,fill:c.col.bg,stroke:c.col.c4,'stroke-width':3});
+    c.el(this.ovG,'text',{x:106,y:479,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c4}).textContent='1';
+    c.el(this.ovG,'text',{x:106,y:420,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='5ᵉ bit';
+    // point qui parcourt le chemin de la retenue
+    this.dot=c.el(g,'circle',{r:9,fill:c.col.c3,cx:552,cy:100,opacity:0});
+    // panneau décimal
+    c.el(g,'rect',{x:690,y:60,width:260,height:440,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(g,'text',{x:820,y:92,'font-size':19,'text-anchor':'middle',fill:c.col.muted}).textContent='décimal';
+    c.el(g,'rect',{x:726,y:112,width:188,height:80,rx:12,fill:c.col.bg,stroke:c.col.c1,'stroke-width':3});
+    this.dA=c.el(g,'text',{x:820,y:166,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    c.el(g,'text',{x:820,y:240,'font-size':38,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}).textContent='+';
+    c.el(g,'rect',{x:726,y:258,width:188,height:80,rx:12,fill:c.col.bg,stroke:c.col.c2,'stroke-width':3});
+    this.dB=c.el(g,'text',{x:820,y:312,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    c.el(g,'line',{x1:750,y1:366,x2:890,y2:366,stroke:c.col.muted,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(g,'rect',{x:726,y:388,width:188,height:80,rx:12,fill:c.col.bg,stroke:c.col.c4,'stroke-width':3});
+    this.dR=c.el(g,'text',{x:820,y:442,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.c4,opacity:0});
+  },
+  render(c,s,t){
+    // retour en arrière : on repose l'addition d'origine
+    if(c.step()<7){ this.uA=null; this.uB=null; this.clickT=-1; }
+    const A=this.uA||A0, B=this.uB||B0;
+    // calcul exact, colonne par colonne : pose = reste modulo 2, retenue = moitié entière
+    const S=[], C=[0];
+    for(let i=0;i<4;i++){ const v=A[i]+B[i]+C[i]; S.push(v); C.push(Math.floor(v/2)); }
+    const dA=A[0]+2*A[1]+4*A[2]+8*A[3], dB=B[0]+2*B[1]+4*B[2]+8*B[3], R=dA+dB;
+    // formule recalculée à chaque frame à partir des bits affichés
+    document.getElementById('fx').innerHTML=
+      `${[...A].reverse().join('')}<sub>2</sub> + ${[...B].reverse().join('')}<sub>2</sub> = ${R.toString(2)}<sub>2</sub> ; ${dA} + ${dB} = ${R}`;
+    // avancement : piloté par l'état, ou par le rejeu après un clic
+    let P;
+    if(this.uA&&s.handles>.5&&this.clickT>=0){
+      const e=(performance.now()-this.clickT)/1000;
+      P=[0,1,2,3].map(i=>c.clamp((e-.1-.5*i)/.45,0,1));
+    } else P=[s.p0,s.p1,s.p2,s.p3];
+    this.canFlip=s.handles>.5;
+    for(let i=0;i<4;i++){
+      this.aD[i].textContent=A[i]; this.bD[i].textContent=B[i];
+      this.rD[i].textContent=S[i]%2;
+      this.rD[i].setAttribute('opacity',c.clamp((P[i]-.5)/.35,0,1));
+      this.ring[i].setAttribute('opacity',c.clamp(1-Math.abs(P[i]-.55)*2.2,0,1)*.85);
+      this.aD[i].style.cursor=this.bD[i].style.cursor=this.canFlip?'pointer':'default';
+    }
+    for(let j=1;j<4;j++){
+      const p=c.clamp(P[j-1],0,1);
+      this.carryVal[j].textContent=C[j];
+      this.carryVal[j].setAttribute('opacity',c.clamp((p-.5)/.35,0,1));
+      this.carryVal[j].setAttribute('transform','translate('+(1-p)*114+' 0)');
+    }
+    // valeurs décimales
+    this.dA.textContent=dA; this.dB.textContent=dB;
+    this.dR.textContent=R;
+    this.dR.setAttribute('opacity',c.clamp((P[3]-.4)/.4,0,1));
+    // retenue finale : 5ᵉ bit si la somme dépasse 15
+    this.ovG.setAttribute('opacity',C[4]?c.clamp((P[3]-.5)/.3,0,1):0);
+    // le point parcourt le chemin de la retenue, de la droite vers la gauche
+    const u=(t*.45)%1;
+    this.dot.setAttribute('cx',552+(210-552)*u);
+    this.dot.setAttribute('opacity',s.slow*Math.sin(Math.PI*u));
+    this.slowLine.setAttribute('opacity',.8*s.slow);
+    this.slowTxt.setAttribute('opacity',s.slow);
+  },
+  flip(r,i){
+    if(!this.canFlip) return;
+    if(!this.uA){ this.uA=A0.slice(); this.uB=B0.slice(); }
+    if(r) this.uB[i]=1-this.uB[i]; else this.uA[i]=1-this.uA[i];
+    this.clickT=performance.now();
+  },
+});
+</script></body></html>

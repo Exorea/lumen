@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Informatique · Prédire le mot suivant</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Prédire le mot suivant — le modèle calcule une distribution de probabilités
+   (canapé 43 %, tapis 31 %, toit 12 %, autres 14 %, total 100 %), puis TIRE au sort
+   dans cette distribution : il n'impose pas le mot le plus probable.
+   Les 100 tirages sont fixés une fois pour toutes (43, 31, 12, 14 exactement) ;
+   la figure est une fonction pure de l'état s et du temps t (retour en arrière fidèle). */
+'use strict';
+
+const WORDS = ['canapé', 'tapis', 'toit', 'autres'];
+const P = [43, 31, 12, 14];                       // %, somme = 100
+const Y0 = 195, HMAX = 126, BW = 84;              // barres verticales
+const XBAR = i => 110 + i * 140;
+const SLOT = { x: 420, y: 248, w: 190, h: 54, cx: 515, cy: 275 };   // fente du mot manquant
+const ST = { x: 60, y: 345, w: 560, h: 46 };      // barre empilée (total 100 %)
+
+// 100 tirages : multiset exact 43/31/12/14, mélangé (VM.rng, une seule fois dans setup),
+// puis les trois premiers tirages sont fixés pour coller au scénario (canapé, tapis, toit).
+const seq = (() => {
+  const R = VM.rng(1207), a = [];
+  for (let k = 0; k < 4; k++) for (let j = 0; j < P[k]; j++) a.push(k);
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(R() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x;
+  }
+  [0, 1, 2].forEach((w, i) => {
+    const j = a.indexOf(w, i);
+    if (j > i) { const x = a[i]; a[i] = a[j]; a[j] = x; }
+  });
+  return a;
+})();
+
+let CC = [];
+let bars = [], pcts = [], labs = [], axis, phrase, slotG, qmark, slotW;
+let segs = [], segl = [], sumT, shanG, btnG, tokG, tokR, tokT;
+let prect, hdr, rowsG, obsG, ctr, ocnts = [];
+
+window.VM_EXPLAIN = {
+  'predire-token': `<p>Un modèle de langage ne choisit pas « le bon mot » : il calcule, pour chaque candidat, une probabilité qu'il soit le suivant, puis il tire le mot au hasard dans cette distribution.</p>
+  <p>La distribution totalise toujours 100 % : ici canapé 43 %, tapis 31 %, toit 12 %, autres 14 %. Un tirage échantillonne ces poids : sur 100 tirages, canapé sort en moyenne 43 fois, mais toit sort aussi, environ 12 fois.</p>
+  <p>Rien n'est décidé d'avance : les mêmes poids donnent des tirages différents. C'est un calcul statistique, pas une pensée. Claude Shannon, dès 1951, estimait la « prévisibilité » de l'anglais imprimé en faisant deviner la lettre suivante à des lecteurs : l'idée est la même.</p>`
+};
+
+VM.run({
+  title: 'Prédire le mot suivant',
+  level: 'Niveau 8',
+  base: { phrase: 0, bar: 0, stack: 0, n: 0, formula: 0, shannon: 0, handles: 0 },
+  hint: '✋ clique sur le bouton Tirer',
+  formula: '<span id="fx"></span>',
+  steps: [
+    { caption: 'Phrase incomplète : le modèle calcule.', state: { phrase: 1 }, dur: 4600 },
+    { caption: 'Une distribution de probabilités.', tag: 'règle', state: { bar: 1, stack: 1 }, dur: 5600 },
+    { caption: 'Tirage pondéré : canapé, 43 fois sur 100.', state: { n: 1 }, dur: 5400 },
+    { caption: 'On relance : tapis sort cette fois.', tag: 'exemple', state: { n: 2 }, dur: 5400 },
+    { caption: 'Mêmes poids, tirages différents : toit sort.', state: { n: 3 }, dur: 5600 },
+    { caption: 'Un calcul statistique, pas une pensée.', state: { formula: 1 }, dur: 5000 },
+    { caption: 'Shannon, 1951 : prédire l\u2019anglais imprimé.', state: { shannon: 1 }, dur: 5000 },
+    { caption: 'À toi de tirer.', state: { handles: 1 }, hold: true }
+  ],
+
+  setup(c) {
+    const col = c.col;
+    CC = [col.c1, col.c3, col.c4, col.muted];
+
+    // Formule (étape « calcul statistique ») : la distribution totalise 100 %.
+    document.getElementById('fx').innerHTML =
+      'canapé <span style="color:' + col.c1 + ';font-weight:700">43\u00A0%</span>'
+      + ' + tapis <span style="color:' + col.c3 + ';font-weight:700">31\u00A0%</span>'
+      + ' + toit <span style="color:' + col.c4 + ';font-weight:700">12\u00A0%</span>'
+      + ' + autres <span style="color:' + col.muted + ';font-weight:700">14\u00A0%</span>'
+      + ' = <span style="font-weight:700">100\u00A0%</span>';
+
+    const L = c.layer('fig');
+
+    // Barres de probabilités (échelle : 43 % = 126 px)
+    for (let i = 0; i < 4; i++) {
+      bars.push(c.el(L, 'rect', { x: XBAR(i) - BW / 2, y: Y0, width: BW, height: 0, rx: 7, fill: CC[i] }));
+      const p = c.el(L, 'text', { x: XBAR(i), y: Y0 - 12, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'middle', fill: CC[i], opacity: 0 });
+      p.textContent = P[i] + '\u00A0%';
+      pcts.push(p);
+      const w = c.el(L, 'text', { x: XBAR(i), y: 225, 'font-size': 19, 'text-anchor': 'middle', fill: CC[i], opacity: 0 });
+      w.textContent = WORDS[i];
+      labs.push(w);
+    }
+    axis = c.el(L, 'line', { x1: 68, y1: Y0, x2: 572, y2: Y0, stroke: col.line, 'stroke-width': 2, opacity: 0 });
+
+    // Phrase incomplète + fente du mot manquant
+    phrase = c.el(L, 'text', { x: 50, y: 280, 'font-size': 32, 'font-weight': 700, fill: col.c2, opacity: 0 });
+    phrase.textContent = 'Le chat dort sur le';
+    slotG = c.el(L, 'g', { opacity: 0 });
+    c.el(slotG, 'rect', { x: SLOT.x, y: SLOT.y, width: SLOT.w, height: SLOT.h, rx: 12, fill: 'none', stroke: col.line, 'stroke-width': 3, 'stroke-dasharray': '8 8' });
+    qmark = c.el(slotG, 'text', { x: SLOT.cx, y: SLOT.cy + 11, 'font-size': 30, 'text-anchor': 'middle', fill: col.muted });
+    qmark.textContent = '?';
+    slotW = c.el(slotG, 'text', { x: SLOT.cx, y: SLOT.cy + 11, 'font-size': 30, 'font-weight': 700, 'text-anchor': 'middle', opacity: 0 });
+
+    // Barre empilée : la totalité fait 100 %
+    let acc = 0;
+    for (let i = 0; i < 4; i++) {
+      const w = ST.w * P[i] / 100;
+      segs.push(c.el(L, 'rect', { x: ST.x + acc, y: ST.y, width: w, height: ST.h, fill: CC[i], stroke: col.bg, 'stroke-width': 2, opacity: 0 }));
+      const t = c.el(L, 'text', { x: ST.x + acc + w / 2, y: ST.y + 30, 'font-size': 17, 'text-anchor': 'middle', fill: col.ink, opacity: 0 });
+      t.textContent = P[i] + '\u00A0%';
+      segl.push(t);
+      acc += w;
+    }
+    sumT = c.el(L, 'text', { x: 60, y: 333, 'font-size': 18, fill: col.muted, opacity: 0 });
+    sumT.textContent = '43 + 31 + 12 + 14 = 100\u00A0%';
+
+    // Carte Shannon (repère historique du scénario)
+    shanG = c.el(L, 'g', { opacity: 0 });
+    c.el(shanG, 'rect', { x: 290, y: 412, width: 330, height: 62, rx: 12, fill: col.panel, stroke: col.line, 'stroke-width': 2 });
+    const s1 = c.el(shanG, 'text', { x: 310, y: 440, 'font-size': 21, 'font-weight': 700, fill: col.ink });
+    s1.textContent = 'Shannon, 1951';
+    const s2 = c.el(shanG, 'text', { x: 310, y: 464, 'font-size': 17, fill: col.muted });
+    s2.textContent = 'prédire l\u2019anglais imprimé';
+
+    // Bouton Tirer (interactif, dernière étape)
+    btnG = c.el(L, 'g', { opacity: 0 });
+    c.el(btnG, 'rect', { x: 60, y: 412, width: 190, height: 62, rx: 14, fill: col.c2 });
+    const bt = c.el(btnG, 'text', { x: 155, y: 452, 'font-size': 26, 'font-weight': 700, 'text-anchor': 'middle', fill: col.bg });
+    bt.textContent = 'Tirer';
+    c.drag(btnG, () => {}, () => {
+      const n = Math.round(c.state.n);
+      if (n < 100) { c.stop('n'); c.state.n = n + 1; }
+    });
+
+    // Jeton volant (tiré de la barre vers la fente)
+    tokG = c.el(L, 'g', { opacity: 0 });
+    tokR = c.el(tokG, 'rect', { x: -45, y: -22, width: 90, height: 44, rx: 11 });
+    tokT = c.el(tokG, 'text', { y: 8, 'font-size': 20, 'font-weight': 700, 'text-anchor': 'middle', fill: col.bg });
+
+    // Panneau droit : probabilités et fréquences observées
+    const R = c.layer('panneau');
+    prect = c.el(R, 'rect', { x: 680, y: 55, width: 280, height: 445, rx: 14, fill: col.panel, stroke: col.line, 'stroke-width': 2 });
+    hdr = c.el(R, 'text', { x: 704, y: 98, 'font-size': 21, 'font-weight': 700, fill: col.ink });
+    hdr.textContent = 'Probabilités';
+    rowsG = c.el(R, 'g', { opacity: 0 });
+    for (let i = 0; i < 4; i++) {
+      const y = 140 + i * 38;
+      c.el(rowsG, 'circle', { cx: 712, cy: y - 6, r: 7, fill: CC[i] });
+      const w = c.el(rowsG, 'text', { x: 728, y: y, 'font-size': 18, fill: CC[i] });
+      w.textContent = WORDS[i];
+      const p = c.el(rowsG, 'text', { x: 936, y: y, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'end', fill: CC[i] });
+      p.textContent = P[i] + '\u00A0%';
+    }
+    c.el(rowsG, 'line', { x1: 704, y1: 284, x2: 936, y2: 284, stroke: col.line, 'stroke-width': 2 });
+    obsG = c.el(R, 'g', { opacity: 0 });
+    const h2 = c.el(obsG, 'text', { x: 704, y: 320, 'font-size': 18, 'font-weight': 700, fill: col.ink });
+    h2.textContent = 'Fréquences';
+    ctr = c.el(obsG, 'text', { x: 936, y: 320, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', fill: col.c2 });
+    for (let i = 0; i < 4; i++) {
+      const y = 358 + i * 36;
+      const w = c.el(obsG, 'text', { x: 728, y: y, 'font-size': 17, fill: CC[i] });
+      w.textContent = WORDS[i];
+      const n = c.el(obsG, 'text', { x: 936, y: y, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'end', fill: col.ink });
+      n.textContent = '0';
+      ocnts.push(n);
+    }
+  },
+
+  render(c, s, t) {
+    // Nombre de tirages effectués (arrondi : bascule à mi-chemin du tween) ;
+    // chaque changement relance le vol du jeton.
+    const completed = Math.round(s.n);
+    if (this.pn !== completed) { this.pn = completed; this.tf = t; }
+    const p = completed > 0 ? c.clamp((t - this.tf) / 0.8, 0, 1) : 0;
+    const flying = completed > 0 && p > 0 && p < 1;
+    const cur = completed > 0 ? seq[completed - 1] : -1;
+    const hl = cur >= 0 ? 1 : 0;
+
+    // Barres de probabilités
+    for (let i = 0; i < 4; i++) {
+      const h = HMAX * (P[i] / 43) * s.bar;
+      // Barre du jeton courant surlignée en blanc ; pourcentages effacés pendant
+      // le vol du jeton (aucun chevauchement de textes).
+      c.set(bars[i], { y: Y0 - h, height: Math.max(h, 0), opacity: s.bar,
+        stroke: (i === cur && hl) ? '#ffffff' : 'none', 'stroke-width': 3.5 });
+      c.set(pcts[i], { y: Y0 - h - 12, opacity: s.bar * (flying ? 0 : 1) });
+      c.set(labs[i], { opacity: s.bar * (flying ? 0 : 1) });
+    }
+    c.set(axis, { opacity: s.bar });
+
+    // Phrase, fente, mot tiré. La fente affiche TOUJOURS le jeton tiré à cette
+    // étape (canapé, puis tapis, puis toit), dès que le compteur bascule.
+    c.set(phrase, { opacity: s.phrase });
+    c.set(slotG, { opacity: s.phrase });
+    if (cur >= 0) {
+      slotW.textContent = WORDS[cur];
+      slotW.setAttribute('fill', CC[cur]);
+      c.set(slotW, { opacity: 1 });
+      c.set(qmark, { opacity: 0 });
+    } else {
+      c.set(slotW, { opacity: 0 });
+      c.set(qmark, { opacity: 1 });
+    }
+
+    // Jeton en vol : il saute de sa barre (surlignée) vers la case de la phrase,
+    // en trajectoire courbe ; il fond à l'arrivée, sans recouvrir le texte.
+    if (flying) {
+      const w = cur;
+      const x0 = XBAR(w), y0 = Y0 - HMAX * (P[w] / 43) - 16;
+      const x = c.lerp(x0, SLOT.cx, p);
+      const y = c.lerp(y0, SLOT.cy, p) - 38 * Math.sin(Math.PI * p);
+      const wd = 44 + WORDS[w].length * 13;
+      tokR.setAttribute('fill', CC[w]);
+      c.set(tokR, { x: -wd / 2, width: wd });
+      tokT.textContent = WORDS[w];
+      const o = Math.min(c.clamp(p * 8, 0, 1), c.clamp((1 - p) * 10, 0, 1));
+      c.set(tokG, { opacity: o, transform: 'translate(' + x + ' ' + y + ')' });
+    } else {
+      c.set(tokG, { opacity: 0 });
+    }
+
+    // Barre empilée (total 100 %) et annotation
+    let acc = 0;
+    for (let i = 0; i < 4; i++) {
+      const w = ST.w * (P[i] / 100) * s.stack;
+      c.set(segs[i], { x: ST.x + acc, width: Math.max(w, 0), opacity: s.stack });
+      c.set(segl[i], { x: ST.x + acc + w / 2, opacity: s.stack * (w > 36 ? 1 : 0) });
+      acc += w;
+    }
+    c.set(sumT, { opacity: s.stack });
+
+    // Carte Shannon : visible à son étape seulement, masquée dès l'étape interactive.
+    c.set(shanG, { opacity: s.shannon * (1 - Math.min(1, s.handles)) });
+
+    // Bouton Tirer (interactif)
+    c.set(btnG, { opacity: s.handles * (completed >= 100 ? 0.45 : 1) });
+    btnG.style.pointerEvents = s.handles > .5 ? 'auto' : 'none';
+    btnG.style.cursor = s.handles > .5 ? 'pointer' : 'default';
+
+    // Panneau droit : probabilités, compteur, fréquences observées
+    c.set(prect, { opacity: s.phrase });
+    c.set(hdr, { opacity: s.phrase });
+    c.set(rowsG, { opacity: s.bar });
+    const cnt = [0, 0, 0, 0];
+    for (let i = 0; i < completed; i++) cnt[seq[i]]++;
+    for (let i = 0; i < 4; i++) ocnts[i].textContent = String(cnt[i]);
+    ctr.textContent = completed + '\u00A0tirage' + (completed > 1 ? 's' : '');
+    c.set(obsG, { opacity: c.clamp(s.n, 0, 1) });
+  }
+});
+</script>
+</body>
+</html>

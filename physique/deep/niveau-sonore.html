@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niveau sonore en dB · Pour aller plus loin · Physique-chimie · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Physique-chimie</a><i>·</i><b>Niveau sonore en dB</b></nav><span class="lt-acts"><a href="../pages/niveau-sonore.html">▶ Animation</a><span class="lvl">2nde</span></span></div></header>
+<article class="deep">
+<h1>Niveau sonore en dB</h1>
+<p class="lede">Pourquoi deux sources de 70 dB ne font-elles pas 140 dB ? Cette page creuse ce que montre l’animation : ce que mesurent l’intensité acoustique (en W·m<sup>−2</sup>) et le niveau sonore (en dB), et pourquoi on additionne l’une mais jamais l’autre.</p>
+
+<h2>La loi</h2>
+<p>Une source sonore (voix, haut-parleur, moteur) émet de la <b>puissance acoustique</b> P, en watts (W). À une certaine distance, cette puissance se répartit sur une surface de plus en plus grande. On appelle <b>intensité acoustique I</b> la puissance reçue par chaque mètre carré : elle s’exprime en watts par mètre carré (W·m<sup>−2</sup>). Plus I est grande, plus le son paraît fort.</p>
+<p>Pour chiffrer un son, on utilise surtout son <b>niveau sonore L</b>, exprimé en <b>décibels</b> (dB). Cette échelle commence à <b>0 dB</b> pour l’intensité I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup>, la plus faible que l'oreille humaine moyenne puisse percevoir (le <b>seuil d'audibilité</b>). Ensuite, chaque fois que l’intensité est multipliée par 10, le niveau n’augmente que de 10 dB.</p>
+<div class="formula">I × 10 ⇒ L + 10 dB &nbsp;&nbsp;·&nbsp;&nbsp; I × 2 ⇒ L + 3 dB<br>
+référence : I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup> correspond à L = 0 dB</div>
+<p>Ces règles valent pour n’importe quelle intensité. Avec plusieurs sources, on les applique à l’<b>intensité totale</b> I = I<sub>1</sub> + I<sub>2</sub> + …, à condition que les sources soient <b>identiques et indépendantes</b> (leurs vibrations ne se brouillent pas) et qu’on les mesure au <b>même endroit</b>. Les intensités s’ajoutent ; les niveaux en dB, jamais.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Reprenons l’animation : chaque source identique apporte, à la place de l’auditeur, I<sub>1</sub> = 1,0×10<sup>−5</sup> W·m<sup>−2</sup>, soit un niveau L<sub>1</sub> = 70 dB.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Quatre barres jaunes proportionnelles au niveau sonore L pour 1, 2, 10 et 100 sources identiques de 70 dB chacune ; le seuil de danger de 85 dB est en pointillés violets ; à 100 sources, L = 90 dB le dépasse">
+  <rect x="364" y="44" width="240" height="196" fill="#9b8cff" opacity="0.06"/>
+  <line x1="364" y1="44" x2="364" y2="238" stroke="#9b8cff" stroke-width="2.5" stroke-dasharray="8 6"/>
+  <text x="364" y="30" text-anchor="middle" font-size="13" fill="#9b8cff">seuil de danger : 85 dB</text>
+  <text x="60" y="66" font-size="14" fill="#7cc4ff">100 sources (I × 100)</text>
+  <line x1="60" y1="78" x2="398" y2="78" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <text x="410" y="84" font-size="15" font-weight="700" fill="#ffd166">L = 90 dB (+20 dB)</text>
+  <text x="60" y="106" font-size="14" fill="#7cc4ff">10 sources (I × 10)</text>
+  <line x1="60" y1="118" x2="330" y2="118" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <text x="342" y="124" font-size="15" font-weight="700" fill="#ffd166">L = 80 dB (+10 dB)</text>
+  <text x="60" y="146" font-size="14" fill="#7cc4ff">2 sources (I × 2)</text>
+  <line x1="60" y1="158" x2="283" y2="158" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <text x="295" y="164" font-size="15" font-weight="700" fill="#ffd166">L = 73 dB (+3 dB)</text>
+  <text x="60" y="186" font-size="14" fill="#7cc4ff">1 source</text>
+  <line x1="60" y1="198" x2="263" y2="198" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <text x="275" y="204" font-size="15" font-weight="700" fill="#ffd166">L = 70 dB</text>
+  <line x1="60" y1="240" x2="610" y2="240" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="620,240 607,233 607,247" fill="#3a4566"/>
+  <g stroke="#3a4566" stroke-width="2">
+    <line x1="60" y1="240" x2="60" y2="248"/>
+    <line x1="263" y1="240" x2="263" y2="248"/>
+    <line x1="465" y1="240" x2="465" y2="248"/>
+    <line x1="600" y1="240" x2="600" y2="248"/>
+  </g>
+  <line x1="364" y1="240" x2="364" y2="248" stroke="#9b8cff" stroke-width="2"/>
+  <text x="60" y="266" text-anchor="middle" font-size="13" fill="#8a95b3">40</text>
+  <text x="263" y="266" text-anchor="middle" font-size="13" fill="#8a95b3">70</text>
+  <text x="364" y="266" text-anchor="middle" font-size="13" fill="#9b8cff">85</text>
+  <text x="465" y="266" text-anchor="middle" font-size="13" fill="#8a95b3">100</text>
+  <text x="600" y="266" text-anchor="middle" font-size="13" fill="#8a95b3">120</text>
+  <text x="620" y="288" text-anchor="end" font-size="13" fill="#8a95b3">niveau sonore L (dB)</text>
+</svg>
+<figcaption>Chaque barre jaune est proportionnelle au niveau L de N sources identiques (chacune I<sub>1</sub> = 1,0×10<sup>−5</sup> W·m<sup>−2</sup>, soit L<sub>1</sub> = 70 dB). Quand I est multipliée par 2, 10 ou 100, L ne gagne que 3, 10 ou 20 dB. Avec 100 sources, L = 90 dB franchit le seuil de danger de 85 dB (pointillés violets). Schéma, pas à l’échelle.</figcaption>
+</figure>
+<ol>
+  <li>Une source seule donne, à la place de l’auditeur, I<sub>1</sub> = 1,0×10<sup>−5</sup> W·m<sup>−2</sup>, soit L<sub>1</sub> = 70 dB.</li>
+  <li>Les intensités s’ajoutent : avec N sources identiques, I = N × I<sub>1</sub>. Deux sources : I = 2,0×10<sup>−5</sup> W·m<sup>−2</sup> ; dix sources : I = 1,0×10<sup>−4</sup> W·m<sup>−2</sup> ; cent sources : I = 1,0×10<sup>−3</sup> W·m<sup>−2</sup>.</li>
+  <li>On applique ensuite la règle des dB à cette intensité totale : I × 2 ⇒ L + 3 dB, donc 73 dB ; I × 10 ⇒ L + 10 dB, donc 80 dB ; I × 100 ⇒ L + 20 dB, donc 90 dB.</li>
+  <li>Pourquoi une montée si lente ? L’échelle des dB « compacte » les énormes variations de I, en partant de 0 dB au seuil d’audibilité I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup>.</li>
+  <li>Bilan : 100 sources identiques ne donnent pas 100 × 70 dB, mais 90 dB — ce qui dépasse pourtant le seuil de danger de 85 dB.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Un chanteur, à ta place, donne I<sub>1</sub> = 1,0×10<sup>−5</sup> W·m<sup>−2</sup> et L<sub>1</sub> = 70 dB. Avec 10 chanteurs : I = 10 × 1,0×10<sup>−5</sup> = 1,0×10<sup>−4</sup> W·m<sup>−2</sup>, donc L = 70 + 10 = 80 dB. Avec 100 chanteurs : I = 1,0×10<sup>−3</sup> W·m<sup>−2</sup> et L = 70 + 20 = 90 dB, au-delà du seuil de danger. Avec 2 chanteurs seulement : I = 2,0×10<sup>−5</sup> W·m<sup>−2</sup> et L = 73 dB, jamais 140 dB. Avec le curseur de l’animation, N = 10 000 donne I = 10 000 × 1,0×10<sup>−5</sup> = 0,10 W·m<sup>−2</sup> et L = 70 + 40 = 110 dB.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Deux sources de 70 dB font 140 dB. » Faux.</b> On n’additionne jamais des dB : on additionne les intensités, puis on applique la règle. Deux sources identiques de 70 dB donnent I × 2, soit L = 73 dB. De même, deux sources de 85 dB donnent 88 dB, pas 170 dB.</div>
+<div class="note pitfall"><b>« +10 dB, c’est dix fois plus fort. » Non.</b> +10 dB signifie que l’intensité I est multipliée par 10. Pour l’oreille, +10 dB donne plutôt l’impression d’un son « deux fois plus fort ».</div>
+<div class="note"><b>Le seuil de danger : 85 dB.</b> Au-delà, une exposition prolongée use l’oreille et peut provoquer des lésions irréversibles (acouphènes, perte d’audition). Vers 120 dB, on parle de <b>seuil de douleur</b> : le son devient immédiatement pénible. D’où les protections (casque, bouchons) près des sources très fortes.</div>
+<div class="note"><b>Sources différentes, grande distance.</b> Si les sources ne sont pas identiques, on ajoute leurs intensités une par une (I = I<sub>1</sub> + I<sub>2</sub> + …), jamais leurs niveaux. Et quand on s’éloigne d’une source ponctuelle, I diminue : à deux fois plus loin, I est divisée par 4, donc L baisse d’environ 6 dB.</div>
+
+<h2>Un peu d’histoire</h2>
+<p>L’unité doit son nom à l’inventeur écossais <b>Alexander Graham Bell</b>, qui dépose le brevet du <b>téléphone</b> en <b>1876</b>. Dans les <b>années 1920</b>, les laboratoires de sa compagnie cherchent à mesurer les pertes de signal sur les longues lignes téléphoniques : ils donnent son nom à une unité, le <b>bel</b>. Le <b>décibel</b> (dB) en est le dixième, grâce au préfixe « déci- ». Pour les sons, on rapporte l’intensité à la référence I<sub>0</sub> = 1,0×10<sup>−12</sup> W·m<sup>−2</sup>, proche du seuil d’audibilité de l’oreille humaine à 1 000 Hz, d’où L = 0 dB. En France, le code du travail fait du niveau de 85 dB sur 8 heures le seuil à partir duquel des mesures de protection contre le bruit s’imposent.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="propagation-du-son.html">Propagation du son (v ≈ 340 m/s dans l’air)</a></li>
+  <li><a href="puissance-energie.html">Puissance et énergie (le watt)</a></li>
+  <li><a href="modele-particulaire.html">Le modèle particulaire</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/niveau-sonore.html">▶ Revoir l’animation</a>
+</article>
+</body></html>

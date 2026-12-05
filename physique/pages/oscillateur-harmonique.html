@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Oscillateur harmonique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Oscillateur harmonique (Tle bonus) : masse m = 200 g sur ressort k = 20 N/m.
+   ω₀ = √(k/m) = 10 rad/s, T₀ = 2π/ω₀ = 0,63 s, vₘₐₓ = Xₘ·ω₀ = 0,80 m/s pour Xₘ = 8 cm.
+   Régimes : 'held' (masse tenue), 'pure' x = Xₘ·cos(ω₀·t), 'damp' x = Xₘ·e^(−t/τ)·cos(ω′·t),
+   'res' enveloppe croissante (résonance). Le tracé x(t) vient toujours de la formule,
+   jamais d'une intégration pas à pas. tRel = origine des temps du régime courant,
+   recalibrée à chaque changement de régime et au lâcher : tout reste fonction de (s, t).
+   Le temps physique (t - tRel) n'est jamais borné : la masse oscille indéfiniment ;
+   seule la fenêtre du graphe (TWIN = 2,5 s ≈ 4 T₀) est bornée, et elle est tracée en
+   entier dès la libération pour montrer au moins deux périodes complètes. */
+const M=0.200, K=20;                                   // masse (kg), raideur (N/m)
+const W0=Math.sqrt(K/M), T0=2*Math.PI/W0;              // pulsation propre (rad/s), période propre (s)
+const TAU=0.80, LAM=1/TAU, WP=Math.sqrt(W0*W0-LAM*LAM), TP=2*Math.PI/WP;  // amortissement, pseudo-pulsation, pseudo-période
+const XMAX=0.12, G=0.06;                               // amplitude maxi (m), croissance à la résonance (m/s)
+const EQ=350, SCALE=1200;                              // position d'équilibre (px), échelle (px/m)
+const GX=724, GY=198, PW=222, PH=236, PX=PW/2.5, PY=PH/26, TWIN=2.5;  // graphe x(t) : origine, zéro, px/s, px/cm, fenêtre (s)
+const yOf=x=>GY-x*100*PY;
+const Xof=(rg,tt,x0)=>{
+  if(rg==='pure') return x0*Math.cos(W0*tt);
+  if(rg==='damp'){ const e=Math.exp(-LAM*tt); return x0*e*Math.cos(WP*tt); }
+  if(rg==='res') return Math.min(XMAX,Math.abs(x0)+G*tt)*Math.cos(W0*tt);
+  return x0;
+};
+const Vof=(rg,tt,x0)=>{
+  if(rg==='pure') return -x0*W0*Math.sin(W0*tt);
+  if(rg==='damp'){ const e=Math.exp(-LAM*tt); return x0*e*(-LAM*Math.cos(WP*tt)-WP*Math.sin(WP*tt)); }
+  if(rg==='res'){ const g=Math.abs(x0)+G*tt, env=Math.min(XMAX,g), envp=g<XMAX?G:0; return envp*Math.cos(W0*tt)-env*W0*Math.sin(W0*tt); }
+  return 0;
+};
+const springPath=(x1,x2,y)=>{ const n=10, a=15; let d='M '+x1+' '+y;
+  for(let k=1;k<n;k++) d+=' L '+(x1+(x2-x1)*k/n).toFixed(1)+' '+(y+(k%2?a:-a));
+  return d+' L '+x2+' '+y; };
+let tRel=0, lastRegime='?', wasDrag=false, lastW='', lastBr='';
+
+VM.run({
+  title:'Oscillateur harmonique', level:'Tle bonus',
+  base:{lab:0, x0:0, xm:0, osc:0, trace:0, vals:0, w:0, per:0, vmax:0, damp:0, res:0, formula:0, handles:0},
+  hint:'✋ glisse la masse entre −12 et +12 cm, puis lâche',
+  formula:'<span><span style="color:var(--c1);font-weight:700">x(t)</span> <span class="eq">=</span> <span><span style="color:var(--c4);font-weight:700">X<sub>m</sub></span><span id="fmEnv" style="color:var(--c4);display:none">·e<sup>−t/τ</sup></span><span style="color:var(--ink)">·cos(<span id="fmW" style="font-weight:700">ω<sub>0</sub></span>·t)</span></span></span><span id="fmLive" style="color:var(--c1);font-weight:700"></span>',
+  steps:[
+    {caption:'Position d’équilibre : x = 0.', state:{lab:1}, dur:4000},
+    {caption:'On l’écarte de Xₘ = 8 cm.', state:{x0:0.08, xm:1}, tween:2200, dur:4200},
+    {caption:'Lâchée, elle oscille librement.', state:{osc:1, trace:1, vals:1, formula:1}, tween:1400, dur:5600},
+    {caption:'T₀ = 2π·√(m/k) = 0,63 s.', state:{per:1, w:1}, dur:5200},
+    {caption:'vₘₐₓ = Xₘ·ω₀ = 0,80 m/s.', state:{vmax:1}, dur:4800},
+    {caption:'Avec frottements, elle s’amortit.', state:{damp:1}, tween:1800, dur:6000},
+    {caption:'À la résonance, Xₘ croît.', state:{damp:0, res:1}, tween:1800, dur:5200},
+    {caption:'À toi : glisse la masse.', state:{res:0, x0:0.05, handles:1}, tween:2200, hold:true},
+  ],
+  reset(){ tRel=0; lastRegime='?'; wasDrag=false; lastW=''; lastBr=''; },
+  setup(c){
+    const txt=(p,x,y,s,f,size,anchor,w)=>{ const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':size,'text-anchor':anchor||'start'});
+      if(w) e.setAttribute('font-weight',w); e.textContent=s; return e; };
+
+    /* ---------- masse-ressort (gauche, x 40–640) ---------- */
+    const L=c.layer('meca');
+    txt(L,40,62,'schéma, pas à l’échelle',c.col.muted,16);
+    this.note=txt(L,620,62,'l’amortissement change T′, pas T₀',c.col.muted,16,'end');
+    c.el(L,'rect',{x:58,y:120,width:16,height:300,fill:c.col.line});
+    for(let i=0;i<6;i++) c.el(L,'line',{x1:58,y1:152+i*48,x2:74,y2:140+i*48,stroke:c.col.bg,'stroke-width':3});
+    this.spring=c.el(L,'path',{fill:'none',stroke:c.col.ink,'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.gLab=c.el(L,'g',{opacity:0});
+    txt(this.gLab,84,275,'k = 20\u00A0N/m',c.col.muted,16);
+    this.labM=txt(this.gLab,EQ,358,'m = 200\u00A0g',c.col.ink,17,'middle',700);
+    this.mass=c.el(L,'rect',{width:46,height:46,rx:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(L,'circle',{r:42,fill:'transparent'});
+    c.el(L,'line',{x1:110,y1:332,x2:620,y2:332,stroke:c.col.line,'stroke-width':3,'stroke-linecap':'round'});
+    this.xmA=c.arrow(L,c.col.c4,3.5); this.labXm=txt(L,0,115,'Xₘ',c.col.c4,17,'middle',700);
+    this.vA=c.arrow(L,c.col.c2,4);      this.labV=txt(L,0,170,'v',c.col.c2,17,'middle',700);
+    this.xA=c.arrow(L,c.col.c1,3.5);    this.labX=txt(L,0,397,'x',c.col.c1,17,'middle',700);
+    /* règle graduée en cm */
+    c.el(L,'line',{x1:190,y1:432,x2:510,y2:432,stroke:c.col.muted,'stroke-width':2});
+    for(let k=-3;k<=3;k++){ const x=EQ+k*48, z=k===0;
+      c.el(L,'line',{x1:x,y1:432,x2:x,y2:z?420:424,stroke:z?c.col.ink:c.col.muted,'stroke-width':z?3:2});
+      txt(L,x,456,(k<0?'\u2212'+(-4*k):''+(4*k)),z?c.col.ink:c.col.muted,16,'middle'); }
+    txt(L,522,456,'cm',c.col.muted,16);
+    txt(L,EQ,484,'position x (cm)',c.col.muted,16,'middle');
+
+    /* ---------- graphe x(t) (panneau droit, x 680–960) ---------- */
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    txt(P,GX,72,'x (cm)',c.col.muted,16);
+    c.el(P,'rect',{x:GX,y:80,width:PW,height:PH,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'line',{x1:GX,y1:GY,x2:GX+PW,y2:GY,stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'2 6'});
+    for(let k=1;k<5;k++) c.el(P,'line',{x1:GX+k*PW/5,y1:80,x2:GX+k*PW/5,y2:80+PH,stroke:c.col.line,'stroke-width':1,'stroke-dasharray':'2 7',opacity:.55});
+    [12,8,4,-4,-8,-12].forEach(v=>{ const y=GY-v*PY;
+      c.el(P,'line',{x1:GX,y1:y,x2:GX+6,y2:y,stroke:c.col.line,'stroke-width':2});
+      txt(P,GX-6,y+5,(v<0?'\u2212'+(-v):''+v),c.col.muted,16,'end'); });
+    ['0','0,5','1','1,5','2'].forEach((s,i)=>txt(P,GX+i*0.5*PX,334,s,c.col.muted,16,'middle'));
+    txt(P,GX+PW,334,'t (s)',c.col.muted,16,'end');
+    /* courbes : enveloppes d'abord, puis x(t), puis le point courant */
+    const C=c.layer('courbe');
+    const envAttrs={fill:'none',stroke:c.col.c4,'stroke-width':2.5,'stroke-dasharray':'7 7',opacity:0};
+    this.envDp=c.el(C,'path',envAttrs); this.envDm=c.el(C,'path',envAttrs);
+    this.envRp=c.el(C,'path',envAttrs); this.envRm=c.el(C,'path',envAttrs);
+    this.xmLine=c.el(C,'line',{stroke:c.col.c4,'stroke-width':2,'stroke-dasharray':'8 7',opacity:0});
+    this.curve=c.el(C,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.pen=c.el(C,'circle',{r:6,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2,opacity:0});
+    /* accolade de période sous le graphe */
+    const B=c.layer('bracket');
+    this.brG=c.el(B,'g',{opacity:0});
+    this.brL=c.el(this.brG,'line',{stroke:c.col.c3,'stroke-width':3});
+    this.brE1=c.el(this.brG,'line',{stroke:c.col.c3,'stroke-width':3});
+    this.brE2=c.el(this.brG,'line',{stroke:c.col.c3,'stroke-width':3});
+    this.brLab=txt(this.brG,0,356,'T₀',c.col.c3,16,'start',700);
+    /* valeurs : lignes espacées de 24 px */
+    c.el(P,'line',{x1:700,y1:368,x2:940,y2:368,stroke:c.col.line,'stroke-width':1.5});
+    const row=(y,lab,col)=>{ const g=c.el(P,'g',{opacity:0});
+      txt(g,700,y,lab,col,17,'start',700); const v=txt(g,940,y+1,'',col,18,'end',700); return {g,v}; };
+    this.rXm=row(384,'Xₘ',c.col.c4); this.rV=row(408,'v',c.col.c2); this.rVm=row(432,'vₘₐₓ',c.col.c2);
+    this.rT=row(456,'T₀',c.col.c3); this.rW=row(480,'ω₀',c.col.ink);
+
+    /* poignée : on glisse la masse horizontalement, bornée à ±12 cm */
+    c.drag(this.hit,p=>{ c.stop('x0');
+      c.state.x0=c.clamp(Math.round((p.x-EQ)/SCALE*1000)/1000,-XMAX,XMAX); });
+  },
+  render(c,s,t){
+    const regime = s.osc<0.5 ? 'held' : (s.res>0.5 ? 'res' : (s.damp>0.5 ? 'damp' : 'pure'));
+    if(regime!==lastRegime){ tRel=t; lastRegime=regime; }
+    const holding = s.handles>0.5 && c.isDragging();
+    if(wasDrag && !holding && s.handles>0.5) tRel=t;   // lâcher : on repart de la position tenue, à vitesse nulle
+    wasDrag = holding;
+    const tRaw = Math.max(0, t-tRel);            // temps physique du régime, jamais borné : la masse oscille toujours
+    const tg = c.clamp(tRaw,0,TWIN);              // position du stylo dans la fenêtre du graphe
+    const tgPen = holding ? 0 : tg;
+    const uDraw = holding ? TWIN : Math.max(tg, s.trace*TWIN);  // tracé : fenêtre pleine (≈ 4 périodes) dès la libération
+    const x0=s.x0;
+    let x, v;
+    if(holding || regime==='held'){ x=x0; v=0; }
+    else { x=Xof(regime,tRaw,x0); v=Vof(regime,tRaw,x0); }
+    const mx=EQ+x*SCALE;
+
+    /* ---------- masse-ressort ---------- */
+    c.set(this.spring,{d:springPath(74,mx-26,300)});
+    c.set(this.mass,{x:mx-23,y:277});
+    c.set(this.hit,{cx:mx,cy:300});
+    this.hit.style.pointerEvents = s.handles>0.5 ? 'auto':'none';
+    c.set(this.gLab,{opacity:s.lab});
+    c.set(this.labM,{x:mx});
+    const tip=EQ+x0*SCALE, showXm=s.xm*(Math.abs(x0)>0.004?1:0);
+    this.xmA.set({x:EQ,y:110},{x:tip,y:110},showXm);
+    c.set(this.labXm,{x:tip+(x0>=0?14:-14),y:115,opacity:showXm,'text-anchor':x0>=0?'start':'end'});
+    const vl=Math.abs(v)*110, dir=v>=0?1:-1;
+    if(vl>2){ const ax=mx+dir*27, bx=ax+dir*Math.min(88,vl);
+      this.vA.set({x:ax,y:165},{x:bx,y:165},1);
+      c.set(this.labV,{x:bx+(dir>0?12:-12),y:170,opacity:1,'text-anchor':dir>0?'start':'end'});
+    } else { this.vA.set({x:mx,y:165},{x:mx+1,y:165},0); c.set(this.labV,{opacity:0}); }
+    const showX=Math.abs(x)>0.004?1:0;
+    this.xA.set({x:EQ,y:392},{x:mx,y:392},showX);
+    c.set(this.labX,{x:mx+(mx>=EQ?15:-15),y:397,opacity:showX,'text-anchor':mx>=EQ?'start':'end'});
+
+    /* ---------- graphe x(t) ---------- */
+    const end = uDraw;   // pendant la saisie, on montre en preview toute la courbe à venir
+    let d='';
+    if(end>0.004){
+      d='M'+GX+' '+yOf(Xof(regime,0,x0)).toFixed(1);
+      for(let tt=0.02; tt<=end+1e-9; tt+=0.02)
+        d+='L'+(GX+Math.min(tt,end)*PX).toFixed(1)+' '+yOf(Xof(regime,Math.min(tt,end),x0)).toFixed(1);
+    }
+    c.set(this.curve,{d:d,opacity:s.trace});
+    c.set(this.pen,{cx:(GX+tgPen*PX).toFixed(1),cy:yOf(Xof(regime,tgPen,x0)).toFixed(1),opacity:s.trace});
+    let dP='',dM='';
+    for(let tt=0; tt<=TWIN+1e-9; tt+=0.05){ const e=x0*Math.exp(-LAM*tt), px=(GX+tt*PX).toFixed(1);
+      dP+=(dP?'L':'M')+px+' '+yOf(e).toFixed(1); dM+=(dM?'L':'M')+px+' '+yOf(-e).toFixed(1); }
+    c.set(this.envDp,{d:dP,opacity:s.damp}); c.set(this.envDm,{d:dM,opacity:s.damp});
+    let rP='',rM='';
+    for(let tt=0; tt<=TWIN+1e-9; tt+=0.05){ const e=Math.min(XMAX,Math.abs(x0)+G*tt), px=(GX+tt*PX).toFixed(1);
+      rP+=(rP?'L':'M')+px+' '+yOf(e).toFixed(1); rM+=(rM?'L':'M')+px+' '+yOf(-e).toFixed(1); }
+    c.set(this.envRp,{d:rP,opacity:s.res}); c.set(this.envRm,{d:rM,opacity:s.res});
+    const yl=yOf(Math.abs(x0));
+    c.set(this.xmLine,{x1:GX,y1:yl,x2:GX+PW,y2:yl,opacity:s.xm*0.85});
+    /* accolade de période (pseudo-période T′ si amorti, jamais T₀ qui lui ne change pas) */
+    const Tb = regime==='damp' ? TP : T0, bx2=GX+Tb*PX;
+    c.set(this.brL,{x1:GX,y1:352,x2:bx2.toFixed(1),y2:352});
+    c.set(this.brE1,{x1:GX,y1:346,x2:GX,y2:358});
+    c.set(this.brE2,{x1:bx2.toFixed(1),y1:346,x2:bx2.toFixed(1),y2:358});
+    c.set(this.brG,{opacity:s.per});
+    const bl = regime==='damp' ? 'T′' : 'T₀';
+    if(lastBr!==bl){ this.brLab.textContent=bl; lastBr=bl; }
+    c.set(this.brLab,{x:(bx2+8).toFixed(1),y:356});
+
+    /* ---------- valeurs en direct ---------- */
+    c.set(this.rXm.g,{opacity:s.vals}); this.rXm.v.textContent=VM.fmt(Math.abs(x0)*100,1)+'\u00A0cm';
+    c.set(this.rV.g,{opacity:s.vals});   this.rV.v.textContent=VM.fmt(v,2)+'\u00A0m·s⁻¹';
+    c.set(this.rVm.g,{opacity:s.vmax*(1-Math.max(s.damp,s.res))});  this.rVm.v.textContent=VM.fmt(Math.abs(x0)*W0,2)+'\u00A0m·s⁻¹';
+    c.set(this.rT.g,{opacity:s.per});    this.rT.v.textContent=VM.fmt(T0,2)+'\u00A0s';
+    c.set(this.rW.g,{opacity:s.w});      this.rW.v.textContent=VM.fmt(W0,0)+'\u00A0rad/s';
+    c.set(this.note,{opacity:s.damp});
+
+    /* ---------- formule en direct ---------- */
+    const fl=document.getElementById('fmLive');
+    if(fl) fl.textContent='\u00B7 x(t) = '+VM.fmt(x*100,1)+'\u00A0cm';
+    const fe=document.getElementById('fmEnv'); if(fe) fe.style.display = s.damp>0.5 ? 'inline' : 'none';
+    const fw=document.getElementById('fmW'), wH=regime==='damp'?'ω′':'ω<sub>0</sub>';
+    if(fw && lastW!==wH){ fw.innerHTML=wH; lastW=wH; }
+  },
+});
+</script></body></html>

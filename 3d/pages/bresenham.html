@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Line drawing (Bresenham)</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Line drawing (Bresenham), Level 4. Pixel grid 24x14, origin bottom-left, 24px cells.
+   Octant 0 only (0 <= slope <= 1, x0 <= x1, enforced while dragging).
+   Standard integer midpoint algorithm:
+     start:  D = 2*dy - dx
+     for each column x = x0..x1: plot (x, y);
+       if D > 0 { y++; D -= 2*dx }     (line above the midpoint -> step up)
+       D += 2*dy
+   D tested at column i equals 2*dx*( y_line(x_i+1) - (y_i + 0.5) ): the midpoint
+   test between the two candidate pixels of the next column, scaled by 2*dx.
+   D > 0  <=>  the ideal line passes above the midpoint  ->  choose y+1. */
+const GW=24, GH=14, CELL=24, GX0=40, GY0=70, GX1=GX0+GW*CELL, GY1=GY0+GH*CELL;
+const SX0=84, SX1=592, SY=436;                 // step slider track (under the grid)
+const PX0=706, PX1=934, PY0=112, PY1=252;      // D-curve plot inside the right panel
+let P0={x:1,y:2}, P1={x:21,y:10};              // endpoints in grid cells, octant 0
+const E={};
+const cx=i=>GX0+i*CELL+CELL/2;                 // pixel-centre helpers (SVG coords)
+const cyy=j=>GY1-(j+0.5)*CELL;
+const cellTL=(i,j)=>({x:GX0+i*CELL, y:GY1-(j+1)*CELL});
+
+VM.run({
+  title:'Line drawing (Bresenham)', level:'Level 4',
+  hint:'✋ drag P0, P1 or the step slider',
+  formula:`<span><b style="color:var(--accent)">D</b><sub>0</sub></span><span class="eq">=</span><span>2<span style="color:var(--c3)">Δy</span> − <span style="color:var(--c2)">Δx</span></span>
+    <span class="eq">·</span><span>if <b style="color:var(--accent)">D</b> &gt; 0: <b style="color:var(--good)">y++</b>, <b style="color:var(--accent)">D</b> −= 2<span style="color:var(--c2)">Δx</span></span>
+    <span class="eq">·</span><span><b style="color:var(--accent)">D</b> += 2<span style="color:var(--c3)">Δy</span></span>
+    <span class="mono" style="font-size:.62em;color:var(--muted);margin-left:10px">D = <span id="fD" style="color:var(--accent)">−4</span> · step <span id="fst">0/21</span></span>`,
+  base:{grid:0, ideal:0, ends:0, delta:0, run:0, panel:0, progress:0, mid:0, naive:0, ints:0, formula:0, handles:0},
+  steps:[
+    {caption:'A grid of pixels.',                       state:{grid:1}},
+    {caption:'An ideal line from P0 to P1.',             state:{ideal:1, ends:1, delta:1, panel:1, run:1}, dur:4600},
+    {caption:'One pixel per column, exactly.',           state:{progress:1, formula:1}, tween:9500, dur:11200},
+    {caption:'The midpoint test decides y++.',           state:{mid:1, progress:.58}, dur:6500},
+    {caption:'Naive rounding agrees, integers only.',    state:{progress:1, naive:1, ints:1}, dur:5600},
+    {caption:'Drag the endpoints or the slider.',        state:{handles:1}, hold:true},
+  ],
+  reset(){ P0={x:1,y:2}; P1={x:21,y:10}; },
+  setup(c){
+    const {el,col,layer}=c;
+    const Lbg=layer('bg'), Lpx=layer('pix'), Lcl=layer('col'), Lmd=layer('mid'),
+          Ldl=layer('delta'), Lln=layer('line'), Len=layer('ends'), Lpn=layer('panel'), Lct=layer('ctl');
+
+    // ---- pixel grid (24 x 14 cells, 40..616 x 70..406) ----
+    E.gridG=el(Lbg,'g',{opacity:0});
+    let d='';
+    for(let i=0;i<=GW;i++) d+='M'+(GX0+i*CELL)+' '+GY0+'V'+GY1;
+    for(let j=0;j<=GH;j++) d+='M'+GX0+' '+(GY0+j*CELL)+'H'+GX1;
+    el(E.gridG,'path',{d:d,stroke:col.line,'stroke-width':1,opacity:.55,fill:'none',class:'nss'});
+    el(E.gridG,'path',{d:'M'+GX0+' '+GY0+'V'+GY1+'M'+GX0+' '+GY1+'H'+GX1,stroke:col.muted,'stroke-width':1.6,opacity:.9,fill:'none',class:'nss'});
+    const gt=el(E.gridG,'text',{x:GX0,y:GY0-12,fill:col.muted,'font-size':15});
+    gt.textContent=GW+' × '+GH+' pixels';
+    const ax=el(E.gridG,'text',{x:GX1+14,y:GY1-2,fill:col.muted,'font-size':16,'font-style':'italic'}); ax.textContent='x';
+    const ay=el(E.gridG,'text',{x:GX0-12,y:GY0+16,fill:col.muted,'font-size':16,'font-style':'italic','text-anchor':'end'}); ay.textContent='y';
+
+    // ---- pixel cells + naive-rounding rings ----
+    E.pix=[];
+    for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){
+      const tl=cellTL(i,j);
+      E.pix.push(el(Lpx,'rect',{x:tl.x+1.5,y:tl.y+1.5,width:CELL-3,height:CELL-3,rx:3,fill:col.c1,opacity:0}));
+    }
+    E.naive=[];
+    for(let i=0;i<GW;i++)
+      E.naive.push(el(Lpx,'rect',{width:CELL+3,height:CELL+3,rx:4,fill:'none',stroke:col.c2,'stroke-width':2,opacity:0}));
+
+    // ---- current column, candidate cells, midpoint dot, verdict ----
+    E.colR=el(Lcl,'rect',{x:0,y:GY0,width:CELL,height:GY1-GY0,fill:col.c3,'fill-opacity':.07,stroke:col.c3,'stroke-width':2.5,opacity:0});
+    E.cand=[0,1].map(()=>el(Lcl,'rect',{width:CELL,height:CELL,fill:'none',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'4 4',opacity:0}));
+    E.dot=el(Lmd,'circle',{r:4,fill:col.acc,opacity:0});
+    E.mt=el(Lmd,'text',{fill:col.acc,'font-size':16,'font-style':'italic',opacity:0}); E.mt.textContent='M';
+    E.ypp=el(Lmd,'text',{'text-anchor':'middle',fill:col.good,'font-size':17,'font-weight':700,opacity:0}); E.ypp.textContent='y++';
+    E.vtx=el(Lmd,'text',{'text-anchor':'middle','font-size':16,opacity:0});
+
+    // ---- Δx / Δy arrows ----
+    E.dxG=el(Ldl,'g',{opacity:0});
+    E.dxA=el(E.dxG,'line',{class:'nss',stroke:col.c2,'stroke-width':2.5});
+    E.dxH=el(E.dxG,'path',{fill:col.c2});
+    E.dxT=el(E.dxG,'text',{fill:col.c2,'font-size':17,'font-style':'italic','text-anchor':'middle'}); E.dxT.textContent='Δx';
+    E.dyG=el(Ldl,'g',{opacity:0});
+    E.dyA=el(E.dyG,'line',{class:'nss',stroke:col.c3,'stroke-width':2.5});
+    E.dyH=el(E.dyG,'path',{fill:col.c3});
+    E.dyT=el(E.dyG,'text',{fill:col.c3,'font-size':17,'font-style':'italic'}); E.dyT.textContent='Δy';
+
+    // ---- ideal line (kept on top of the pixels) ----
+    E.il=el(Lln,'line',{class:'nss',stroke:col.c4,'stroke-width':2,'stroke-linecap':'round',opacity:0});
+
+    // ---- right panel: decision variable D ----
+    E.pnG=el(Lpn,'g',{opacity:0});
+    el(E.pnG,'rect',{x:680,y:64,width:280,height:340,rx:14,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const tt=el(E.pnG,'text',{x:820,y:94,'text-anchor':'middle','font-size':15,fill:col.muted});
+    el(tt,'tspan').textContent='decision variable ';
+    el(tt,'tspan',{fill:col.acc,'font-weight':700,'font-size':18}).textContent='D';
+    el(E.pnG,'text',{x:PX0,y:PY0-8,'font-size':15,fill:col.acc,'font-style':'italic'}).textContent='D';
+    el(E.pnG,'text',{x:PX1,y:PY1+18,'text-anchor':'end','font-size':15,fill:col.muted,'font-style':'italic'}).textContent='step';
+    E.zl=el(E.pnG,'line',{stroke:col.muted,'stroke-width':1.2,'stroke-dasharray':'3 5',opacity:.6});
+    E.zT=el(E.pnG,'text',{x:PX1+6,y:0,'font-size':15,fill:col.muted}); E.zT.textContent='0';
+    E.pl=el(E.pnG,'polyline',{fill:'none',stroke:col.acc,'stroke-width':2.5,'stroke-linejoin':'round',
+      pathLength:1,'stroke-dasharray':'1','stroke-dashoffset':'1',opacity:0});
+    E.cp=el(E.pnG,'circle',{r:4.5,fill:col.acc,opacity:0});
+    E.cpr=el(E.pnG,'circle',{r:9,fill:'none',stroke:col.acc,'stroke-width':1.5,opacity:0});
+    E.dT=el(E.pnG,'text',{x:706,y:296,'font-size':24,'font-weight':700,fill:col.acc,'class':'mono'});
+    E.rT=el(E.pnG,'text',{x:934,y:296,'text-anchor':'end','font-size':18,'font-weight':700,'class':'mono'});
+    E.xyT=el(E.pnG,'text',{x:706,y:324,'font-size':16,fill:col.ink,'class':'mono'});
+    E.dxT2=el(E.pnG,'text',{x:706,y:350,'font-size':16,fill:col.c2,'class':'mono'});
+    E.dyT2=el(E.pnG,'text',{x:812,y:350,'font-size':16,fill:col.c3,'class':'mono'});
+    E.intT=el(Lpn,'text',{x:820,y:386,'text-anchor':'middle','font-size':15,fill:col.muted,'font-style':'italic',opacity:0});
+    E.intT.textContent='integers only — no floating point';
+
+    // ---- endpoints P0 / P1 (draggable, snapped to pixel centres) ----
+    E.end=[];
+    ['P0','P1'].forEach(n=>{
+      const g=el(Len,'g',{opacity:0});
+      const halo=el(g,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+      const dot=el(g,'circle',{r:6,fill:col.bg,stroke:col.ink,'stroke-width':2.5});
+      const lab=el(g,'text',{fill:col.ink,'font-size':18,'font-style':'italic','font-weight':600});
+      lab.textContent=n;
+      E.end.push({g:g,halo:halo,dot:dot,lab:lab});
+    });
+    const toGrid=p=>({x:Math.round((p.x-GX0)/CELL-0.5), y:Math.round((GY1-p.y)/CELL-0.5)});
+    function place(k,p){           // keep octant 0: x0<=x1 and 0<=dy<=dx
+      let g=toGrid(p);
+      g.x=c.clamp(g.x,0,GW-1); g.y=c.clamp(g.y,0,GH-1);
+      if(k===0){ g.x=Math.min(g.x,P1.x);
+        g.y=c.clamp(g.y,Math.max(0,P1.y-(P1.x-g.x)),Math.min(GH-1,P1.y));
+        P0=g;
+      } else { g.x=Math.max(g.x,P0.x);
+        g.y=c.clamp(g.y,P0.y,Math.min(GH-1,P0.y+(g.x-P0.x)));
+        P1=g;
+      }
+    }
+    c.drag(E.end[0].halo,p=>place(0,p),()=>c.stop('progress'));
+    c.drag(E.end[1].halo,p=>place(1,p),()=>c.stop('progress'));
+
+    // ---- step slider under the grid ----
+    E.ctG=el(Lct,'g',{opacity:0});
+    const sl=el(E.ctG,'text',{x:SX0,y:SY-14,fill:col.muted,'font-size':16,'font-style':'italic'}); sl.textContent='step';
+    el(E.ctG,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:col.line,'stroke-width':6,'stroke-linecap':'round',class:'nss'});
+    [SX0,SX1].forEach(x=>el(E.ctG,'line',{x1:x,y1:SY-8,x2:x,y2:SY+8,stroke:col.muted,'stroke-width':2,class:'nss'}));
+    const s0=el(E.ctG,'text',{x:SX0,y:SY+24,'text-anchor':'middle',fill:col.muted,'font-size':15}); s0.textContent='0';
+    E.sN=el(E.ctG,'text',{x:SX1,y:SY+24,'text-anchor':'middle',fill:col.muted,'font-size':15});
+    E.sv=el(E.ctG,'text',{x:SX1,y:SY-14,'text-anchor':'end','font-size':17,fill:col.c3,'class':'mono'});
+    E.hit=el(E.ctG,'line',{x1:SX0,y1:SY,x2:SX1,y2:SY,stroke:'#000','stroke-opacity':0,'stroke-width':30,'pointer-events':'stroke'});
+    E.sh=el(E.ctG,'circle',{r:16,fill:col.c3,'fill-opacity':0});
+    E.sk=el(E.ctG,'circle',{r:10,fill:col.c3,stroke:col.panel,'stroke-width':2.5});
+    const onS=p=>{ c.state.progress=c.clamp((p.x-SX0)/(SX1-SX0),0,1); c.stop('progress'); };
+    c.drag(E.sk,onS,()=>c.stop('progress'));
+    c.drag(E.sh,onS,()=>c.stop('progress'));
+    c.drag(E.hit,onS,()=>c.stop('progress'));
+  },
+  render(c,s,t){
+    const {set,col,clamp}=c;
+    const dx=Math.max(0,P1.x-P0.x), dy=Math.max(0,P1.y-P0.y), N=dx+1;
+    // integer trace: start D = 2*dy - dx; per column plot, test D, then D += 2*dy
+    let y=P0.y, D=2*dy-dx; const tr=[];
+    for(let i=0;i<=dx;i++){
+      tr.push({x:P0.x+i, y:y, D:D});
+      if(D>0){ y++; D-=2*dx; }
+      D+=2*dy;
+    }
+    const plotted=clamp(Math.floor(s.progress*N+1e-6),0,N);
+    const ci=plotted-1;                       // current column, -1 before the run
+
+    set(E.gridG,{opacity:s.grid});
+
+    // ideal line, always on top of the pixels
+    const A={x:cx(P0.x),y:cyy(P0.y)}, B={x:cx(P1.x),y:cyy(P1.y)};
+    c.line(E.il,A,B); set(E.il,{opacity:.9*s.ideal});
+
+    // Δx / Δy arrows
+    set(E.dxG,{opacity:s.delta*(dx>0?1:0)});
+    if(dx>0){
+      c.line(E.dxA,A,{x:B.x,y:A.y});
+      set(E.dxH,{d:'M'+B.x+' '+A.y+'L'+(B.x-9)+' '+(A.y-5)+'L'+(B.x-9)+' '+(A.y+5)+'Z'});
+      set(E.dxT,{x:(A.x+B.x)/2,y:A.y+22});
+    }
+    set(E.dyG,{opacity:s.delta*(dy>0?1:0)});
+    if(dy>0){
+      c.line(E.dyA,{x:B.x,y:A.y},B);
+      set(E.dyH,{d:'M'+B.x+' '+B.y+'L'+(B.x-5)+' '+(B.y+9)+'L'+(B.x+5)+' '+(B.y+9)+'Z'});
+      set(E.dyT,{x:B.x+20,y:(A.y+B.y)/2+6});
+    }
+
+    // chosen pixels (one per column, up to the current one)
+    for(let j=0;j<GH;j++)for(let i=0;i<GW;i++){
+      const k=i-P0.x;
+      set(E.pix[j*GW+i],{opacity:(s.run>0&&k>=0&&k<=ci&&j===tr[k].y)?s.run:0});
+    }
+    if(ci>=0&&s.run>0) set(E.colR,{x:GX0+(P0.x+Math.min(ci+1,dx))*CELL,opacity:s.run});
+    else set(E.colR,{opacity:0});
+
+    // panel: D gauge (curve revealed by progress)
+    let dmin=0,dmax=0;
+    for(const o of tr){ if(o.D<dmin)dmin=o.D; if(o.D>dmax)dmax=o.D; }
+    const rng=(dmax-dmin)||1;
+    const pX=i=>PX0+(dx>0?i/dx:0)*(PX1-PX0);
+    const pY=v=>PY0+(dmax-v)/rng*(PY1-PY0);
+    set(E.pnG,{opacity:s.panel});
+    set(E.zl,{x1:PX0,x2:PX1,y1:pY(0),y2:pY(0)});
+    set(E.zT,{x:PX1+6,y:pY(0)+5});
+    set(E.pl,{points:tr.map((o,i)=>pX(i).toFixed(1)+','+pY(o.D).toFixed(1)).join(' '),
+              opacity:s.run,'stroke-dashoffset':(1-clamp(s.progress,0,1)).toFixed(3)});
+
+    // current decision: candidate cells of the next column, midpoint dot, test result
+    const hasNext=ci>=0&&ci<dx&&s.run>0;
+    if(hasNext){
+      const dc=ci+1, yb=tr[ci].y, up=tr[ci].D>0;
+      const cop=s.run*(.35+.65*s.mid);
+      const c0=cellTL(P0.x+dc,yb), c1=cellTL(P0.x+dc,Math.min(yb+1,GH-1));
+      set(E.cand[0],{x:c0.x,y:c0.y,opacity:cop});
+      set(E.cand[1],{x:c1.x,y:c1.y,opacity:yb+1<GH?cop:0});
+      const ddx=cx(P0.x+dc), dotY=GY1-(yb+1)*CELL;
+      const flash=s.run*(.55+.45*Math.sin(t*6));
+      set(E.dot,{cx:ddx,cy:dotY,r:3.5+3.5*s.mid,opacity:s.run*(.45+.55*s.mid)});
+      set(E.mt,{x:ddx-11,y:dotY+5,'text-anchor':'end',opacity:s.mid});
+      set(E.ypp,{x:ddx,y:Math.max(c1.y-7,GY0+14),opacity:up?flash:0});
+      E.vtx.textContent=up?'line above midpoint → y++':'line below midpoint → keep y';
+      set(E.vtx,{x:clamp(ddx,150,520),y:GY1+30,
+                 fill:up?col.good:col.muted,opacity:s.mid});
+      E.rT.textContent=up?'y++':'keep y';
+      set(E.rT,{fill:up?col.good:col.muted,opacity:s.run*(up?flash:.75)});
+    } else {
+      [E.dot,E.mt,E.ypp,E.vtx,E.cand[0],E.cand[1],E.rT].forEach(e=>set(e,{opacity:0}));
+    }
+    if(ci>=0&&s.run>0){
+      set(E.cp,{cx:pX(ci),cy:pY(tr[ci].D),opacity:s.run});
+      set(E.cpr,{cx:pX(ci),cy:pY(tr[ci].D),opacity:s.run*s.mid});
+    } else {
+      set(E.cp,{opacity:0}); set(E.cpr,{opacity:0});
+    }
+    E.dT.textContent='D = '+(ci>=0?tr[ci].D:(2*dy-dx));
+    const cur=tr[Math.max(0,Math.min(ci,dx))];
+    E.xyT.textContent='x = '+cur.x+' · y = '+cur.y;
+    E.dxT2.textContent='Δx = '+dx;
+    E.dyT2.textContent='Δy = '+dy;
+    set(E.intT,{opacity:s.ints});
+
+    // naive rounding rings (identical pixels here)
+    for(let i=0;i<GW;i++){
+      const k=i-P0.x;
+      if(s.naive>0&&k>=0&&k<=dx){
+        const ny=clamp(Math.round(P0.y+dy*k/Math.max(dx,1)),0,GH-1);
+        const tl=cellTL(i,ny);
+        set(E.naive[i],{x:tl.x-1.5,y:tl.y-1.5,width:CELL+3,height:CELL+3,opacity:s.naive});
+      } else set(E.naive[i],{opacity:0});
+    }
+
+    // endpoints
+    E.end.forEach((e,k)=>{
+      const P=k?P1:P0, p={x:cx(P.x),y:cyy(P.y)};
+      set(e.g,{opacity:s.ends});
+      set(e.dot,{cx:p.x,cy:p.y});
+      set(e.halo,{cx:p.x,cy:p.y,'fill-opacity':s.handles*(.18+.1*Math.sin(t*3))});
+      set(e.lab,{x:clamp(p.x+14,30,640),y:clamp(p.y-12,24,530)});
+      e.halo.style.pointerEvents=s.handles>.5?'auto':'none';
+    });
+
+    // step slider
+    set(E.ctG,{opacity:s.handles});
+    const kx=SX0+clamp(s.progress,0,1)*(SX1-SX0);
+    set(E.sk,{cx:kx,cy:SY});
+    set(E.sh,{cx:kx,cy:SY,r:15+2*Math.sin(t*3),'fill-opacity':s.handles*.18});
+    E.sN.textContent=String(N);
+    E.sv.textContent=plotted+' / '+N;
+    const pe=s.handles>.5?'auto':'none';
+    E.sk.style.pointerEvents=pe; E.sh.style.pointerEvents=pe;
+    E.hit.style.pointerEvents=s.handles>.5?'stroke':'none';
+
+    // live values in the formula
+    const q=id=>document.getElementById(id);
+    const fD=q('fD'); if(fD) fD.textContent=String(ci>=0?tr[ci].D:2*dy-dx);
+    const fx=q('fdx'); if(fx) fx.textContent=String(dx);
+    const fy=q('fdy'); if(fy) fy.textContent=String(dy);
+    const fs=q('fst'); if(fs) fs.textContent=plotted+'/'+N;
+  }
+});
+</script>
+</body>
+</html>

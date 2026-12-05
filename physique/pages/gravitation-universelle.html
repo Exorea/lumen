@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Gravitation universelle</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Gravitation universelle (3e) : deux masses m1 et m2 s'attirent avec des forces
+   égales et opposées, F = G·m1·m2/d². La distance d est la poignée interactive :
+   d/2 ⇒ F×4 (loi en 1/d²). */
+const G=6.67e-11, M1=50, M2=70;                  // constante de gravitation (N·m²/kg²), masses en kg
+const X1=235, CY=270, R1=46, R2=54, DY=130;      // centre de m1, rayons des sphères, ligne de d
+const DMIN=0.5, DMAX=3, PXMIN=130, PXMAX=290;     // d en m → écart en px entre les centres
+const PX=d=>PXMIN+(d-DMIN)/(DMAX-DMIN)*(PXMAX-PXMIN);
+const Fof=d=>{ d=Math.max(d,0.05); return G*M1*M2/(d*d); };   // force en N (division protégée)
+const Fmax=Fof(DMIN);
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const sci=(x,n)=>{ if(!isFinite(x)||x<=0) return '0'; n=n||1; let e=Math.floor(Math.log10(x)), m=x/Math.pow(10,e);
+  if(m>=9.95){ e++; m/=10; } return VM.fmt(m,n)+'×10'+String(e).replace(/[-0-9]/g,ch=>SUP[ch]); };
+
+VM.run({
+  title:'Gravitation universelle', level:'3e',
+  base:{f:0, vals:0, fres:0, x4:0, g:0, d:2, formula:0, handles:0},
+  hint:'✋ glisse la poignée d ou la sphère m₂',
+  formula:'<span style="color:var(--c1);font-weight:700">F</span><span class="eq"> = </span>'
+    +VM.frac('<span style="color:var(--accent)">G</span><span class="eq"> · </span><span style="color:var(--c4)">m<sub>1</sub></span><span class="eq"> · </span><span style="color:var(--c3)">m<sub>2</sub></span>','<span style="color:var(--c2)">d<sup>2</sup></span>')
+    +'<span class="eq"> = </span><span id="fF" style="color:var(--c1);font-weight:700">…</span>',
+  steps:[
+    {caption:'Deux masses s’attirent.', state:{f:1}, dur:4200},
+    {caption:'Valeurs fixées : m₁, m₂, d.', state:{vals:1}, dur:4400},
+    {caption:'La force vaut 5,8×10⁻⁸\u00A0N.', state:{fres:1}, dur:4800},
+    {caption:'d/2 → F × 4.', state:{d:1, x4:1}, tween:1800, dur:5600},
+    {caption:'La loi de Newton.', state:{g:1, formula:1}, dur:5200},
+    {caption:'À toi : fais varier d.', state:{d:1.5, x4:0, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const txt=(p,x,y,str,fill,size,anchor,w)=>{const e=c.el(p,'text',{x,y,fill,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=str;return e;};
+    const F=c.layer('fig'), P=c.layer('panel'), H=c.layer('hnd');
+    // ----- axe + sphères (grandes, centrées dans x 80–620) -----
+    this.axis=c.el(F,'line',{stroke:c.col.c2,'stroke-width':2,'stroke-dasharray':'5 8',opacity:.5});
+    this.b1=c.el(F,'circle',{cx:X1,cy:CY,r:R1,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.b2=c.el(F,'circle',{cx:X1+PX(2),cy:CY,r:R2,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    this.l1=txt(F,X1,CY-4,'m₁',c.col.bg,28,'middle',700);
+    this.l2=txt(F,X1+PX(2),CY-4,'m₂',c.col.bg,30,'middle',700);
+    this.v1=txt(F,X1,CY+30,'50\u00A0kg',c.col.bg,17,'middle');
+    this.v2=txt(F,X1+PX(2),CY+32,'70\u00A0kg',c.col.bg,17,'middle');
+    // ----- flèches F (c1), à l’extérieur, dirigées vers l’autre sphère -----
+    this.aL=c.arrow(F,c.col.c1,7); this.aR=c.arrow(F,c.col.c1,7);
+    this.fL=txt(F,0,CY-26,'F',c.col.c1,26,'middle',700);
+    this.fR=txt(F,0,CY-26,'F',c.col.c1,26,'middle',700);
+    this.x4=txt(F,0,CY-60,'× 4',c.col.c1,24,'middle',700);
+    // ----- double flèche d (c2) en haut, entre les centres -----
+    this.dLine=c.el(F,'line',{stroke:c.col.c2,'stroke-width':3,'stroke-linecap':'round'});
+    this.dH1=c.el(F,'path',{fill:c.col.c2});
+    this.dH2=c.el(F,'path',{fill:c.col.c2});
+    this.dLab=txt(F,(X1+X1+PX(2))/2,108,'d = 2,0\u00A0m',c.col.c2,19,'middle',700);
+    this.tk1=c.el(F,'line',{stroke:c.col.c2,'stroke-width':2,opacity:.45});
+    this.tk2=c.el(F,'line',{stroke:c.col.c2,'stroke-width':2,opacity:.45});
+    // ----- poignée : on tire sur d (le point sur la flèche d ou la sphère m₂) -----
+    this.hnd=c.el(H,'circle',{r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    let grab=0;
+    const onStart=p=>{ grab=p.x-(X1+PX(c.state.d)); };
+    const onMove=p=>{ const x2=c.clamp(p.x-grab,X1+PXMIN,X1+PXMAX); c.stop('d'); c.state.d=DMIN+(x2-X1-PXMIN)/(PXMAX-PXMIN)*(DMAX-DMIN); };
+    c.drag(this.hnd,onMove,onStart);
+    c.drag(this.b2,onMove,onStart);
+    // ----- panneau de valeurs -----
+    c.el(P,'rect',{x:680,y:60,width:280,height:410,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(P,820,100,'Valeurs',c.col.muted,17);
+    this.pM1=txt(P,700,148,'m₁ = 50\u00A0kg',c.col.c4,21,'start',700);
+    this.pM2=txt(P,700,188,'m₂ = 70\u00A0kg',c.col.c3,21,'start',700);
+    this.pD=txt(P,700,228,'d = 2,0\u00A0m',c.col.c2,21,'start',700);
+    this.pF=txt(P,700,278,'F = …',c.col.c1,26,'start',700);
+    this.pG=txt(P,700,322,'G = '+sci(G,2)+'\u00A0N·m²/kg²',c.col.acc,16,'start');
+    c.el(P,'line',{x1:700,y1:350,x2:940,y2:350,stroke:c.col.line,'stroke-width':1.5});
+    this.pX4=txt(P,700,384,'d/2 → F × 4',c.col.c1,19,'start',700);
+    this.pLaw=txt(P,700,418,'F varie en 1/d²',c.col.muted,16,'start');
+    this.pNoW=txt(P,700,450,'ce n’est pas le poids',c.col.muted,16,'start');
+    this.pEq=txt(F,350,400,'deux forces égales et opposées',c.col.muted,18);
+    txt(F,84,452,'schéma, pas à l’échelle',c.col.muted,16,'start');
+    this.fF=c.formula.querySelector('#fF');
+  },
+  render(c,s,t){
+    const d=Math.max(s.d,0.05), x2=X1+PX(d), F=Fof(d);
+    const len=s.f*(20+75*Math.sqrt(F/Fmax));            // longueur des flèches (pas à l’échelle)
+    // axe et sphère m2
+    c.line(this.axis,{x:X1,y:CY},{x:x2,y:CY});
+    c.set(this.b2,{cx:x2}); c.set(this.l2,{x:x2}); c.set(this.v2,{x:x2,opacity:s.vals});
+    c.set(this.v1,{opacity:s.vals});
+    // flèches F égales et opposées (toujours de même longueur), dirigées vers l’autre sphère
+    this.aL.set({x:X1-R1-6-len,y:CY},{x:X1-R1-4,y:CY},s.f);
+    this.aR.set({x:x2+R2+6+len,y:CY},{x:x2+R2+4,y:CY},s.f);
+    const mLx=X1-R1-5-len/2, mRx=x2+R2+5+len/2;
+    c.set(this.fL,{x:mLx,y:CY-26,opacity:s.f});
+    c.set(this.fR,{x:mRx,y:CY-26,opacity:s.f});
+    c.set(this.x4,{x:mLx,y:CY-60,opacity:s.x4});
+    // double flèche d
+    c.line(this.dLine,{x:X1,y:DY},{x:x2,y:DY});
+    c.set(this.dH1,{d:'M'+X1+' '+DY+' L'+(X1+15)+' '+(DY-7.5)+' L'+(X1+15)+' '+(DY+7.5)+' Z'});
+    c.set(this.dH2,{d:'M'+x2+' '+DY+' L'+(x2-15)+' '+(DY-7.5)+' L'+(x2-15)+' '+(DY+7.5)+' Z'});
+    c.set(this.dLab,{x:(X1+x2)/2});
+    this.dLab.textContent='d = '+VM.fmt(d,1)+'\u00A0m';
+    c.line(this.tk1,{x:X1,y:CY-R1-6},{x:X1,y:DY+8});
+    c.line(this.tk2,{x:x2,y:CY-R2-6},{x:x2,y:DY+8});
+    // poignée
+    c.set(this.hnd,{cx:x2,cy:DY,opacity:s.handles});
+    const pe=s.handles>.5?'auto':'none';
+    this.hnd.style.pointerEvents=pe; this.b2.style.pointerEvents=pe;
+    // panneau + formule en direct
+    this.pD.textContent='d = '+VM.fmt(d,1)+'\u00A0m';
+    this.pF.textContent='F = '+sci(F)+'\u00A0N';
+    c.set(this.pM1,{opacity:s.vals}); c.set(this.pM2,{opacity:s.vals});
+    c.set(this.pD,{opacity:s.vals});   c.set(this.pF,{opacity:s.fres});
+    c.set(this.pG,{opacity:s.g});     c.set(this.pX4,{opacity:s.x4});
+    c.set(this.pLaw,{opacity:s.g});   c.set(this.pNoW,{opacity:s.g});
+    c.set(this.pEq,{opacity:s.f});
+    if(this.fF) this.fF.textContent=sci(F)+'\u00A0N';
+  },
+});
+</script></body></html>

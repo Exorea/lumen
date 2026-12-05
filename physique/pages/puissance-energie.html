@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Puissance et énergie</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Puissance et énergie (3e) — secteur 230 V, trois récepteurs en dérivation :
+   lampe 60 W, bouilloire 1000 W, appareil réglable (curseur P₃, 0 à 2000 W).
+   Piège : en dérivation, U est identique aux bornes de chaque récepteur, c'est I qui s'additionne.
+   P = U·I (en W) ; énergie reçue pendant t = 1,0 h : E = P·t, avec 1 kWh = 3,6 MJ.
+   Couleurs : U orange (c1), I turquoise (c2), P jaune (c3), E bleu (c4). */
+VM.run({
+  title:'Puissance et énergie', level:'3e',
+  base:{lamp:0, ket:0, ap:0, p3:0, e:0, formula:0, slider:0, handles:0},
+  hint:'✋ glisse le curseur P₃',
+  formula:'<span><span style="color:var(--c3)">P</span> = <span style="color:var(--c1)">U</span>·<span style="color:var(--c2)">I</span> = <span id="fP" style="color:var(--c3)">…</span></span>'
+        +'<span><span style="color:var(--c4)">E</span> = <span style="color:var(--c3)">P</span>·t = <span id="fE" style="color:var(--c4)">…</span></span>',
+  steps:[
+    {caption:'Lampe seule sur le secteur.', state:{lamp:1}, dur:4200},
+    {caption:'En dérivation, U pareil : I s’ajoute.', state:{ket:1}, tween:1800, dur:5200},
+    {caption:'Appareil seul : P = 2000\u00A0W.', state:{lamp:0, ket:0, ap:1, p3:2000}, tween:2400, dur:5400},
+    {caption:'Après t = 1,0\u00A0h : E = P·t.', state:{e:1}, tween:1600, dur:5000},
+    {caption:'Deux lois : P = U·I, E = P·t.', state:{formula:1}, dur:5200},
+    {caption:'À toi : règle la puissance P₃.', state:{lamp:1, ket:1, ap:1, p3:1000, slider:1, handles:1}, tween:2600, hold:true},
+  ],
+  setup(c){
+    const ink=c.col.ink, mut=c.col.muted, ln=c.col.line;
+    const BG=c.layer('bg'), HL=c.layer('halo'), DT=c.layer('dots'), BR=c.layer('br'),
+          AR=c.layer('arr'), LB=c.layer('lab'), CK=c.layer('clock'), SL=c.layer('sld'), PN=c.layer('panel');
+    const txt=(p,x,y,s,f,size,anchor,w)=>{const e=c.el(p,'text',{x:x,y:y,fill:f,'font-size':size,'text-anchor':anchor||'middle'});if(w)e.setAttribute('font-weight',700);e.textContent=s;return e;};
+    const SUB=['\u2081','\u2082','\u2083'], B=[300,380,540], names=['lampe','bouilloire','appareil'];
+    // ---- générateur secteur (x=175) ; bus haut y=120 et bas y=430, arrêtés à la dernière branche (x=540) ----
+    c.el(BG,'path',{d:'M175 120 H540 M175 430 H540 M175 120 V255 M175 295 V430',fill:'none',stroke:ink,'stroke-width':4.5,'stroke-linecap':'round'});
+    c.el(BG,'circle',{cx:175,cy:275,r:20,fill:c.col.panel,stroke:ink,'stroke-width':3.5});
+    txt(BG,175,284,'~',ink,26,null,700);
+    txt(BG,175,100,'secteur',mut,16);
+    B.forEach(x=>{ c.el(BG,'circle',{cx:x,cy:120,r:5,fill:ink}); c.el(BG,'circle',{cx:x,cy:430,r:5,fill:ink}); });
+    // ---- tension U à gauche du générateur, courant total I sur le bus ----
+    this.aU=c.arrow(AR,c.col.c1,4);
+    txt(LB,132,280,'U = 230\u00A0V',c.col.c1,18,'end',700);
+    this.aI=c.arrow(AR,c.col.c2,4);
+    this.labItot=txt(LB,360,100,'',c.col.c2,18,'middle',700);
+    // ---- trois branches en dérivation, chacune avec un interrupteur ----
+    this.blade=[]; this.halo=[]; this.labN=[]; this.labP=[]; this.labI=[]; this.aBr=[]; this.dotsBr=[];
+    const tops=[251,261,261], bots=[299,289,289];
+    for(let i=0;i<3;i++){
+      const x=B[i];
+      const wT=c.el(BR,'line',{stroke:ink,'stroke-width':4.5,'stroke-linecap':'round'}); c.line(wT,{x:x,y:120},{x:x,y:148});
+      const wM=c.el(BR,'line',{stroke:ink,'stroke-width':4.5,'stroke-linecap':'round'}); c.line(wM,{x:x,y:172},{x:x,y:tops[i]});
+      const wB=c.el(BR,'line',{stroke:ink,'stroke-width':4.5,'stroke-linecap':'round'}); c.line(wB,{x:x,y:bots[i]},{x:x,y:430});
+      c.el(BR,'circle',{cx:x,cy:148,r:3.5,fill:ink});
+      c.el(BR,'circle',{cx:x,cy:172,r:3.5,fill:ink});
+      this.blade.push(c.el(BR,'line',{stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'}));
+      this.halo.push(c.el(HL,'circle',{cx:x,cy:275,r:16,fill:c.col.c3,opacity:0}));
+      const g=c.el(BR,'g',{});
+      if(i===0){ // lampe : cercle et croix
+        c.el(g,'circle',{cx:x,cy:275,r:24,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+        c.el(g,'line',{x1:x-13,y1:262,x2:x+13,y2:288,stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+        c.el(g,'line',{x1:x+13,y1:262,x2:x-13,y2:288,stroke:ink,'stroke-width':3.5,'stroke-linecap':'round'});
+      }else{ // bouilloire / appareil réglable : rectangle (+ flèche de réglage)
+        c.el(g,'rect',{x:x-28,y:261,width:56,height:28,rx:4,fill:c.col.bg,stroke:ink,'stroke-width':3.5});
+        if(i===2){
+          const tx=x+17, ty=262, dx=35, dy=-28, L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L;
+          const bx=tx-ux*11, by=ty-uy*11, px=-uy, py=ux;
+          c.el(g,'line',{x1:x-18,y1:290,x2:tx,y2:ty,stroke:ink,'stroke-width':3,'stroke-linecap':'round'});
+          c.el(g,'path',{d:'M'+tx+' '+ty+' L'+(bx+px*4.5).toFixed(1)+' '+(by+py*4.5).toFixed(1)+' L'+(bx-px*4.5).toFixed(1)+' '+(by-py*4.5).toFixed(1)+' Z',fill:ink});
+        }
+      }
+      // étiquettes à droite des branches 2 et 3, à gauche de la lampe (x=300) pour ne pas croiser le fil suivant
+      const lx=i===0?x-16:x+14, la=i===0?'end':'start';
+      this.labN.push(txt(LB,lx,218,names[i],mut,16,la));
+      this.labP.push(txt(LB,lx,242,'',c.col.c3,17,la,700));
+      this.labI.push(txt(LB,lx,330,'',c.col.c2,17,la,700));
+      this.aBr.push(c.arrow(AR,c.col.c2,4));
+      const dd=[]; for(let k=0;k<4;k++) dd.push(c.el(DT,'circle',{r:5,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+      this.dotsBr.push(dd);
+    }
+    // ---- points du courant total sur les bus ----
+    this.dT=[]; this.dB=[];
+    for(let k=0;k<12;k++){
+      this.dT.push(c.el(DT,'circle',{r:5,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+      this.dB.push(c.el(DT,'circle',{r:5,fill:c.col.c2,stroke:c.col.bg,'stroke-width':1.5,opacity:0}));
+    }
+    // ---- horloge et durée (visibles à partir de l’étape énergie seulement) ----
+    this.clock=c.el(CK,'g',{opacity:0});
+    c.el(this.clock,'circle',{cx:600,cy:68,r:18,fill:c.col.panel,stroke:ln,'stroke-width':2.5});
+    this.hand=c.el(this.clock,'line',{stroke:ink,'stroke-width':3,'stroke-linecap':'round'});
+    c.el(this.clock,'circle',{cx:600,cy:68,r:2.5,fill:ink});
+    txt(this.clock,600,106,'t = 1,0\u00A0h',ink,16);
+    txt(BG,50,522,'schéma, pas à l’échelle',mut,16,'start');
+    // ---- panneau de mesures (x 680–960) ----
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:16,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(PN,820,68,'Mesures',mut,16);
+    txt(PN,700,106,'tension U',mut,16,'start'); this.vU=txt(PN,940,106,'',c.col.c1,22,'end',700);
+    txt(PN,700,144,'courant I',mut,16,'start'); this.vI=txt(PN,940,144,'',c.col.c2,22,'end',700);
+    txt(PN,700,182,'puissance P',mut,16,'start'); this.vP=txt(PN,940,182,'',c.col.c3,22,'end',700);
+    c.el(PN,'line',{x1:700,y1:210,x2:940,y2:210,stroke:ln,'stroke-width':1.5});
+    txt(PN,700,236,'par récepteur',mut,15,'start');
+    this.vPr=[]; this.bar=[]; this.barY=[];
+    [['P\u2081 lampe',260,272],['P\u2082 bouilloire',296,308],['P\u2083 appareil',332,344]].forEach(r=>{
+      txt(PN,700,r[1],r[0],mut,15,'start');
+      this.vPr.push(txt(PN,940,r[1],'',c.col.c3,17,'end',700));
+      c.el(PN,'line',{x1:700,y1:r[2],x2:940,y2:r[2],stroke:ln,'stroke-width':6,'stroke-linecap':'round'});
+      this.bar.push(c.el(PN,'line',{stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'}));
+      this.barY.push(r[2]);
+    });
+    c.el(PN,'line',{x1:700,y1:362,x2:940,y2:362,stroke:ln,'stroke-width':1.5});
+    this.gTE=c.el(PN,'g',{opacity:0});
+    txt(this.gTE,700,390,'durée t',mut,16,'start');
+    txt(this.gTE,940,390,'1,0\u00A0h',ink,20,'end',700);
+    txt(this.gTE,700,424,'énergie E',mut,16,'start'); this.vE=txt(this.gTE,940,424,'',c.col.c4,22,'end',700);
+    this.vMJ=txt(this.gTE,700,452,'',c.col.c4,15,'start');
+    txt(PN,700,478,'1 kWh = 3,6\u00A0MJ',mut,15,'start');
+    // ---- curseur P₃ sous le circuit (étape interactive) ----
+    this.gSld=c.el(SL,'g',{opacity:0});
+    txt(this.gSld,100,470,'puissance P\u2083',mut,16,'start');
+    this.vP3s=txt(this.gSld,100,496,'',c.col.c3,20,'start',700);
+    c.el(this.gSld,'line',{x1:230,y1:468,x2:500,y2:468,stroke:ln,'stroke-width':10,'stroke-linecap':'round'});
+    this.trk=c.el(this.gSld,'line',{stroke:c.col.c3,'stroke-width':10,'stroke-linecap':'round'});
+    this.grip=c.el(this.gSld,'circle',{cx:230,cy:468,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    txt(this.gSld,230,500,'0\u00A0W',mut,15,'start');
+    txt(this.gSld,500,500,'2000\u00A0W',mut,15,'end');
+    this.zone=c.el(this.gSld,'rect',{x:222,y:442,width:296,height:62,fill:'transparent'});
+    c.drag(this.zone,p=>{ c.stop('p3'); c.state.p3=Math.round(c.clamp((p.x-230)/270,0,1)*200)*10; });
+    this.fP=c.formula.querySelector('#fP');
+    this.fE=c.formula.querySelector('#fE');
+  },
+  render(c,s,t){
+    const U=230, SUB=['\u2081','\u2082','\u2083'], B=[300,380,540], plugs=[s.lamp,s.ket,s.ap];
+    const p3=c.clamp(s.p3,0,2000);
+    const P=[60*s.lamp, 1000*s.ket, p3*s.ap];       // puissance de chaque branche (W)
+    const I=[P[0]/U, P[1]/U, P[2]/U];                 // I = P/U dans chaque branche (A)
+    const Pt=P[0]+P[1]+P[2], It=Pt/U, E=Pt/1000;      // totaux ; t = 1,0 h → E en kWh
+    for(let i=0;i<3;i++){
+      const x=B[i], p=plugs[i], pr=Math.sqrt(c.clamp(P[i]/3060,0,1));
+      // interrupteur : lame de (x,148) vers le contact (x,172) quand la branche est branchée
+      c.line(this.blade[i],{x:x,y:148},{x:c.lerp(x-18,x,p),y:c.lerp(157,172,p)});
+      c.set(this.halo[i],{r:(16+28*pr).toFixed(1),opacity:(p*(0.08+0.24*pr)).toFixed(3)});
+      this.aBr[i].set({x:x,y:306},{x:x,y:344},p);
+      c.set(this.labP[i],{opacity:p}); c.set(this.labI[i],{opacity:p});
+      this.labP[i].textContent='P'+SUB[i]+' = '+VM.fmt(P[i],0)+'\u00A0W';
+      this.labI[i].textContent='I'+SUB[i]+' = '+VM.fmt(I[i],2)+'\u00A0A';
+      const spB=0.05+0.45*c.clamp(I[i]/12,0,1), dd=this.dotsBr[i], dop=p*(0.3+0.7*c.clamp(I[i]/9,0,1));
+      for(let k=0;k<dd.length;k++){
+        const v=(t*spB+k/dd.length)%1;               // position pure de (s,t)
+        c.set(dd[k],{cx:x,cy:(132+v*286).toFixed(1),opacity:dop.toFixed(3)});
+      }
+      c.line(this.bar[i],{x:700,y:this.barY[i]},{x:700+c.clamp(P[i]/3060,0,1)*240,y:this.barY[i]});
+      this.vPr[i].textContent=VM.fmt(P[i],0)+'\u00A0W';
+    }
+    // bus : courant total (les points vont de 182 à 533, jamais au-delà de la dernière branche)
+    const sp=0.02+0.30*c.clamp(It/14,0,1), dop=0.25+0.75*c.clamp(It/14,0,1);
+    for(let k=0;k<this.dT.length;k++){
+      const u=(t*sp+k/this.dT.length)%1;
+      c.set(this.dT[k],{cx:(182+u*351).toFixed(1),cy:120,opacity:dop.toFixed(3)});
+      c.set(this.dB[k],{cx:(533-u*351).toFixed(1),cy:430,opacity:dop.toFixed(3)});
+    }
+    this.aI.set({x:181,y:120},{x:205,y:120},dop);
+    this.aU.set({x:140,y:312},{x:140,y:238},1);
+    const parts=[]; for(let i=0;i<3;i++) if(plugs[i]>0.5) parts.push('I'+SUB[i]);
+    this.labItot.textContent=parts.length?'I = '+parts.join(' + ')+' = '+VM.fmt(It,2)+'\u00A0A':'';
+    // horloge (étape énergie)
+    c.set(this.clock,{opacity:s.e});
+    const a=-Math.PI/2+t*0.9;
+    c.line(this.hand,{x:600,y:68},{x:600+12*Math.cos(a),y:68+12*Math.sin(a)});
+    // panneau de mesures
+    this.vU.textContent=VM.fmt(U,0)+'\u00A0V';
+    this.vI.textContent=VM.fmt(It,2)+'\u00A0A';
+    this.vP.textContent=VM.fmt(Pt,0)+'\u00A0W';
+    c.set(this.gTE,{opacity:s.e});
+    this.vE.textContent=VM.fmt(E,2)+'\u00A0kWh';
+    this.vMJ.textContent='soit '+VM.fmt(E*3.6,2)+'\u00A0MJ';
+    // curseur P₃
+    c.set(this.gSld,{opacity:s.slider});
+    this.vP3s.textContent=VM.fmt(p3,0)+'\u00A0W';
+    const gx=230+c.clamp(p3/2000,0,1)*270;
+    c.line(this.trk,{x:230,y:468},{x:gx,y:468});
+    c.set(this.grip,{cx:gx.toFixed(1)});
+    this.zone.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // formule : valeurs en direct
+    if(this.fP){
+      this.fP.textContent=VM.fmt(Pt,0)+'\u00A0W';
+      this.fE.textContent=VM.fmt(E,2)+'\u00A0kWh';
+    }
+  },
+});
+</script></body></html>

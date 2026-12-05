@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · Barycentric coordinates</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 4" data-level-fr="Niveau 4">
+<article class="deep">
+
+<h1 lang="en">Barycentric coordinates</h1>
+<h1 lang="fr">Coordonnées barycentriques</h1>
+<p class="lede" lang="en">Every point in the plane of a triangle has a unique address made of three numbers that sum to 1 — the weights of the three corners: its barycentric coordinates.</p>
+<p class="lede" lang="fr">Tout point du plan d’un triangle a une adresse unique : trois nombres dont la somme vaut 1, les poids des trois sommets — ses coordonnées barycentriques.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L’idée</h2>
+<div lang="en">
+<p>Take a triangle ABC and any point P, and join P to the three corners: ABC splits into three smaller triangles, PBC, PCA and PAB. The idea of <b>barycentric coordinates</b> is to use the relative areas of these three pieces as the address of P — the larger the piece opposite A, the more P is pulled towards A. With the three weights, P can be rebuilt from the corners alone, and any quantity carried by them (colour, depth, texture) blends the same way. That is why graphics cards compute these weights for every pixel of every triangle.</p>
+<p>The weight opposite A is α, opposite B is β, opposite C is γ. The three pieces tile ABC exactly, so the weights always sum to 1 — wherever P is, even outside the triangle.</p>
+</div>
+<div lang="fr">
+<p>Prenons un triangle ABC et un point P quelconque, et relions P aux trois sommets : ABC se partage en trois petits triangles, PBC, PCA et PAB. L’idée des <b>coordonnées barycentriques</b> est d’utiliser les aires relatives de ces trois morceaux comme adresse de P — plus le morceau opposé à A est grand, plus P est attiré vers A. Avec les trois poids, on reconstruit P à partir des seuls sommets, et toute grandeur portée par eux (couleur, profondeur, texture) se mélange de la même façon. C’est pourquoi les cartes graphiques calculent ces poids pour chaque pixel de chaque triangle.</p>
+<p>Le poids opposé à A s’appelle α, celui opposé à B β, celui opposé à C γ. Les trois morceaux pavent exactement ABC : les poids somment toujours à 1 — où que soit P, même à l’extérieur du triangle.</p>
+</div>
+<div class="formula"><span class="acc">P</span> = <span class="c1">α</span>A + <span class="c2">β</span>B + <span class="c4">γ</span>C &nbsp;·&nbsp; <span class="c1">α</span> + <span class="c2">β</span> + <span class="c4">γ</span> <span class="good">= 1</span> &nbsp;·&nbsp; <span class="c1">α = <span class="frac"><span><span lang="en">area(PBC)</span><span lang="fr">aire(PBC)</span></span><span><span lang="en">area(ABC)</span><span lang="fr">aire(ABC)</span></span></span></span></div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="point P inside triangle ABC split into three sub-triangles · point P dans le triangle ABC partagé en trois sous-triangles">
+  <text lang="en" x="24" y="24" font-size="14" fill="#8a95b3">triangle ABC and point P</text>
+  <text lang="fr" x="24" y="24" font-size="14" fill="#8a95b3">triangle ABC et point P</text>
+  <polygon points="360,150 112,218 558,218" fill="#ff7a59" fill-opacity=".16" stroke="#ff7a59" stroke-opacity=".5" stroke-width="1.5"/>
+  <polygon points="360,150 558,218 430,42" fill="#4fd1c5" fill-opacity=".16" stroke="#4fd1c5" stroke-opacity=".5" stroke-width="1.5"/>
+  <polygon points="360,150 430,42 112,218" fill="#7cc4ff" fill-opacity=".16" stroke="#7cc4ff" stroke-opacity=".5" stroke-width="1.5"/>
+  <line x1="360" y1="150" x2="430" y2="42" stroke="#9b8cff" stroke-width="2" opacity=".85"/>
+  <line x1="360" y1="150" x2="112" y2="218" stroke="#9b8cff" stroke-width="2" opacity=".85"/>
+  <line x1="360" y1="150" x2="558" y2="218" stroke="#9b8cff" stroke-width="2" opacity=".85"/>
+  <polygon points="430,42 112,218 558,218" fill="none" stroke="#e8ecf6" stroke-width="2.5" stroke-linejoin="round"/>
+  <text x="343" y="203" font-size="20" font-style="italic" font-weight="600" text-anchor="middle" fill="#ff7a59">α</text>
+  <text x="449" y="143" font-size="20" font-style="italic" font-weight="600" text-anchor="middle" fill="#4fd1c5">β</text>
+  <text x="301" y="143" font-size="20" font-style="italic" font-weight="600" text-anchor="middle" fill="#7cc4ff">γ</text>
+  <circle cx="430" cy="42" r="7" fill="#ff7a59" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="112" cy="218" r="7" fill="#4fd1c5" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="558" cy="218" r="7" fill="#7cc4ff" stroke="#0d1220" stroke-width="2"/>
+  <circle cx="360" cy="150" r="7" fill="#9b8cff" stroke="#0d1220" stroke-width="2"/>
+  <text x="446" y="36" font-size="20" font-weight="600" fill="#ff7a59">A</text>
+  <text x="92" y="240" font-size="20" font-weight="600" fill="#4fd1c5">B</text>
+  <text x="574" y="240" font-size="20" font-weight="600" fill="#7cc4ff">C</text>
+  <text x="378" y="158" font-size="20" font-weight="700" fill="#9b8cff">P</text>
+  <text lang="en" x="320" y="252" font-size="14" text-anchor="middle" fill="#8a95b3">α, β, γ = relative areas of the three small triangles</text>
+  <text lang="fr" x="320" y="252" font-size="14" text-anchor="middle" fill="#8a95b3">α, β, γ = aires relatives des trois petits triangles</text>
+</svg>
+<figcaption lang="en">Joining P to the corners splits ABC into three sub-triangles; each weight is one sub-area over the total: α = area(PBC) / area(ABC), and so on.</figcaption>
+<figcaption lang="fr">En reliant P aux sommets, ABC se partage en trois sous-triangles ; chaque poids est une sous-aire sur l’aire totale : α = aire(PBC) / aire(ABC), etc.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Join P to A, B and C: the triangle splits into the three sub-triangles PBC, PCA and PAB.</li>
+<li>Divide each sub-area by the area of ABC: α = area(PBC) / area(ABC), and likewise for β, γ. Inside, every weight lies between 0 and 1.</li>
+<li>Add the three weights: they sum to 1, because the three sub-areas add up to the whole area.</li>
+<li>Rebuild P as the weighted average of the corners, coordinate by coordinate: x<sub>P</sub> = α·x<sub>A</sub> + β·x<sub>B</sub> + γ·x<sub>C</sub>, and the same for y — in short, P = αA + βB + γC.</li>
+<li>Outside the triangle, use signed areas: the piece on the wrong side counts negative, so one weight becomes negative while the sum stays 1 — a free inside/outside test.</li>
+</ol>
+<p><b>Worked example.</b> Let A = (0, 0), B = (4, 0), C = (0, 3), so area(ABC) = ½ · 4 · 3 = 6, and take P = (1, 1). The sub-areas are area(PBC) = 2.5, area(PCA) = 1.5 and area(PAB) = 2, hence α = 2.5 / 6 = 5/12 ≈ 0.417, β = 1.5 / 6 = 1/4 = 0.25 and γ = 2 / 6 = 1/3 ≈ 0.333. Check: 5/12 + 1/4 + 1/3 = 1, and αA + βB + γC = (5/12)·(0, 0) + (1/4)·(4, 0) + (1/3)·(0, 3) = (1, 1) = P.</p>
+<p>The same blend works for any value f at the corners: f(P) = α·f(A) + β·f(B) + γ·f(C) — this is how a renderer fills a triangle, mixing colour, depth or texture with each pixel’s weights.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On relie P à A, B et C : le triangle se partage en trois sous-triangles PBC, PCA et PAB.</li>
+<li>On divise chaque sous-aire par l’aire de ABC : α = aire(PBC) / aire(ABC), et de même pour β, γ. À l’intérieur, chaque poids est entre 0 et 1.</li>
+<li>On additionne les trois poids : leur somme vaut 1, car les trois sous-aires s’ajoutent en l’aire totale.</li>
+<li>On reconstruit P comme la moyenne pondérée des sommets, coordonnée par coordonnée : x<sub>P</sub> = α·x<sub>A</sub> + β·x<sub>B</sub> + γ·x<sub>C</sub>, et de même pour y — soit P = αA + βB + γC.</li>
+<li>À l’extérieur, on utilise des aires signées : le morceau du mauvais côté compte négativement, un poids devient négatif mais la somme reste à 1 — un test d’appartenance gratuit.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Prenons A = (0, 0), B = (4, 0), C = (0, 3), donc aire(ABC) = ½ · 4 · 3 = 6, et P = (1, 1). Les sous-aires valent aire(PBC) = 2,5, aire(PCA) = 1,5 et aire(PAB) = 2, d’où α = 2,5 / 6 = 5/12 ≈ 0,417, β = 1,5 / 6 = 1/4 = 0,25 et γ = 2 / 6 = 1/3 ≈ 0,333. Vérification : 5/12 + 1/4 + 1/3 = 1, et αA + βB + γC = (5/12)·(0, 0) + (1/4)·(4, 0) + (1/3)·(0, 3) = (1, 1) = P.</p>
+<p>Le même mélange vaut pour toute valeur f aux sommets : f(P) = α·f(A) + β·f(B) + γ·f(C) — c’est ainsi que le moteur remplit un triangle, en mélangeant couleur, profondeur ou texture avec les poids de chaque pixel.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note good"><b>Centre of gravity.</b> When α = β = γ = 1/3, P is the centroid: the average of the corners, where the three medians meet.</p>
+<p class="note pitfall"><b>Edges, vertices, outside.</b> On edge BC, α is exactly 0; at vertex A, exactly 1. Just outside, one weight turns negative — the animation draws that bar in red — and far away weights can be large in absolute value (α = −0.5, β = γ = 0.75 still sums to 1): no longer “shares” of the triangle.</p>
+<p class="note pitfall"><b>Flat triangle.</b> If A, B and C are aligned, area(ABC) = 0: the weights are undefined (division by zero), so renderers discard such triangles.</p>
+<p class="note pitfall"><b>The perspective trap.</b> On screen, the weights of the projected triangle are not the true 3D weights: equal steps in space do not stay equal in the image. GPUs interpolate 1/z and value/z, then divide — perspective-correct interpolation.</p>
+<p class="note good"><b>Fast weights.</b> In coordinates, each weight is a ratio of 2D cross products (signed areas): α = ((B−P) × (C−P)) / ((B−A) × (C−A)) — the same edge functions a rasterizer evaluates per pixel.</p>
+</div>
+<div lang="fr">
+<p class="note good"><b>Centre de gravité.</b> Quand α = β = γ = 1/3, P est le centre de gravité : moyenne des sommets, point de concours des trois médianes.</p>
+<p class="note pitfall"><b>Arêtes, sommets, extérieur.</b> Sur l’arête BC, α vaut exactement 0 ; au sommet A, exactement 1. Juste à l’extérieur, un poids devient négatif — l’animation dessine cette barre en rouge — et loin du triangle les poids peuvent être grands en valeur absolue (α = −0,5, β = γ = 0,75 somment encore à 1) : ce ne sont plus des «&nbsp;parts&nbsp;» du triangle.</p>
+<p class="note pitfall"><b>Triangle plat.</b> Si A, B et C sont alignés, aire(ABC) = 0 : les poids ne sont pas définis (division par zéro), et les moteurs rejettent ces triangles.</p>
+<p class="note pitfall"><b>Le piège de la perspective.</b> À l’écran, les poids du triangle projeté ne sont pas les vrais poids du triangle 3D : des pas égaux dans l’espace ne restent pas égaux dans l’image. Les GPU interpolent 1/z et valeur/z, puis divisent — l’interpolation corrigée en perspective.</p>
+<p class="note good"><b>Poids rapides.</b> Avec les coordonnées, chaque poids est un rapport de produits vectoriels 2D (aires signées) : α = ((B−P) × (C−P)) / ((B−A) × (C−A)) — les mêmes fonctions d’arête que le rasteriseur évalue par pixel.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d’histoire</h2>
+<div lang="en">
+<p>The name comes from the Greek <i>barus</i>, “heavy”: the barycenter is the centre of mass of a triangle, a point Archimedes already located around 250 BC — in <i>On the Equilibrium of Planes</i> he showed the medians meet at the centre of gravity. The general “barycentric calculus” was introduced by August Ferdinand Möbius in 1827. From the 1950s engineers used these coordinates in the finite element method, and computer graphics adopted them in the 1970s — Gouraud’s 1971 shading and mid-1970s texture mapping both blend values across triangles with these weights. Today every GPU evaluates them per pixel of each triangle, in hardware, billions of times a second.</p>
+</div>
+<div lang="fr">
+<p>Le nom vient du grec <i>barus</i>, «&nbsp;lourd&nbsp;» : le barycentre est le centre de masse du triangle, un point qu’Archimède avait déjà localisé vers 250 av. J.-C. — dans <i>De l’équilibre des plans</i>, il montre que les médianes se coupent au centre de gravité. Le «&nbsp;calcul barycentrique&nbsp;» général est dû à August Ferdinand Möbius (1827). À partir des années 1950, les ingénieurs l’ont adopté dans la méthode des éléments finis, et l’informatique graphique dans les années 1970 — l’ombrage de Gouraud (1971) et le mappage de texture du milieu des années 1970 mélangent les valeurs avec ces poids. Aujourd’hui, chaque GPU les évalue pour chaque pixel de chaque triangle, en matériel, des milliards de fois par seconde.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="triangle-raster.html"><span lang="en">Triangle rasterization</span><span lang="fr">Rasterisation de triangles</span></a></li>
+  <li><a href="perspective-correct.html"><span lang="en">Perspective-correct interpolation</span><span lang="fr">Interpolation corrigée en perspective</span></a></li>
+  <li><a href="uv-mapping.html"><span lang="en">UV mapping</span><span lang="fr">Mappage UV</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Back-face culling</span><span lang="fr">Élimination des faces arrière</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales’ theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/barycentric.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l’animation</span></a>
+</article>
+</body>
+</html>

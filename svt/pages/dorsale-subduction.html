@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen SVT · Dorsales et subduction</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Un seul paramètre maître p (0→1) : âge de la croûte = 50p Ma, écartement = 1000p km.
+   Toute la figure est fonction pure de p et du temps t (rien n’accumule) :
+   dorsale en x 250 (rift en V, magma qui monte), deux plaques qui s'écartent symétriquement,
+   fosse en x 480 où la plaque océanique plonge à 45° sous la plaque continentale (volcan en x 570). */
+VM.run({
+  title:'Dorsales et subduction', level:'3e',
+  base:{p:0.05, formula:0, handles:0},
+  hint:'✋ glisse le curseur d’âge',
+  formula:'<span><span style="color:var(--c4)">2&nbsp;cm/an</span> × <b id="fA" style="color:var(--c3)">50&nbsp;Ma</b> = <b id="fD" style="color:var(--c3)">1000&nbsp;km</b>.</span>',
+  steps:[
+    {caption:'Deux plaques s’écartent.', state:{p:0.05}, dur:4000},
+    {caption:'Le magma monte à la dorsale.', state:{p:0.25}, tween:2600, dur:4200},
+    {caption:'La croûte neuve s’éloigne.', state:{p:0.45}, tween:2600, dur:4400},
+    {caption:'L’âge croît avec la distance.', state:{p:0.65, formula:1}, tween:2600, dur:4800},
+    {caption:'À la fosse, la plaque plonge.', state:{p:0.85}, tween:2600, dur:4800},
+    {caption:'Elle plonge dans le manteau.', state:{p:1}, tween:2800, dur:5400},
+    {caption:'À toi de jouer.', state:{p:0.5, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const txt=(parent,x,y,s,f,k={})=>{const e=c.el(parent,'text',{x,y,fill:f,'font-size':16,...k});e.textContent=s;return e;};
+    // ---------- figure (x 40–640) ----------
+    const F=c.layer('fig');
+    c.el(F,'rect',{x:40,y:40,width:600,height:448,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(F,60,68,'schéma, pas à l’échelle',c.col.muted);
+    [['océan',c.col.c2,60],['croûte',c.col.c3,140],['magma',c.col.c1,232],['mouvement',c.col.c4,330]]
+      .forEach(([n,col,x])=>{c.el(F,'rect',{x:x,y:90,width:20,height:14,rx:4,fill:col});txt(F,x+26,102,n,c.col.ink);});
+    c.el(F,'rect',{x:40,y:230,width:600,height:258,fill:c.col.line,'fill-opacity':0.22});
+    txt(F,140,300,'manteau',c.col.muted,{'text-anchor':'middle'});
+    // océan (surface y 136, plancher y 200, fosse à droite)
+    let dw='M40 136'; for(let x=64;x<=448;x+=24) dw+=' Q'+(x-12)+' 130 '+x+' 136';
+    dw+=' L476 136 L480 226 L446 200 L40 200 Z';
+    c.el(F,'path',{d:dw,fill:c.col.c2,'fill-opacity':0.92,stroke:c.col.c2,'stroke-width':3,'stroke-linejoin':'round'});
+    // plaque océanique (trait épais) : le slab plongeant est mis à jour dans render
+    this.plate=c.el(F,'path',{fill:'none',stroke:c.col.c3,'stroke-width':30,'stroke-linejoin':'round'});
+    // bandes d’âges symétriques autour de la dorsale (30 px = 10 Ma = 200 km)
+    this.bands=[];
+    for(let k=1;k<=5;k++)
+      [250-30*k,250+30*(k-1)].forEach(x=>this.bands.push({k,e:c.el(F,'rect',{x:x,y:200,width:30,height:30,fill:c.col.bg,opacity:0})}));
+    c.el(F,'path',{d:'M237 199 L263 199 L250 223 Z',fill:c.col.panel}); // rift (rempli de magma ensuite)
+    // plaque continentale (chevauchante) : croûte c3 + manteau rigide estompé, épaisseur limitée
+    c.el(F,'path',{d:'M478 136 L486 124 L640 124 L640 230 L480 230 Z',fill:c.col.c3,'fill-opacity':0.45,stroke:c.col.line,'stroke-width':2,'stroke-linejoin':'round'});
+    c.el(F,'path',{d:'M478 136 L486 124 L640 124 L640 154 L480 154 Z',fill:c.col.c3,stroke:c.col.line,'stroke-width':2,'stroke-linejoin':'round'});
+    txt(F,150,220,'plaque océanique',c.col.bg,{'text-anchor':'middle','font-weight':700});
+    txt(F,634,112,'plaque continentale',c.col.ink,{'text-anchor':'end','font-weight':700});
+    c.el(F,'line',{x1:600,y1:118,x2:600,y2:124,stroke:c.col.ink,'stroke-width':2});
+    // ---------- magma de la dorsale : il naît à faible profondeur, juste sous le rift ----------
+    const MG=c.layer('magma');
+    this.magmaG=c.el(MG,'g',{opacity:0});
+    c.el(this.magmaG,'path',{d:'M240 246 L260 246 L250 270 Z',fill:c.col.c1}); // petite zone source en triangle
+    this.magmaCol=c.el(this.magmaG,'path',{fill:c.col.c1});
+    this.magmaNotch=c.el(this.magmaG,'path',{d:'M237 199 L263 199 L250 223 Z',fill:c.col.c1,opacity:0});
+    this.bubbles=[];
+    for(let i=0;i<3;i++) this.bubbles.push(c.el(this.magmaG,'circle',{r:4,fill:c.col.bg,opacity:0}));
+    // ---------- flèches d’écartement + étiquettes d’âge ----------
+    const FL=c.layer('flux');
+    this.aL=c.arrow(FL,c.col.c4,5);
+    this.aR=c.arrow(FL,c.col.c4,5);
+    this.chips=[];
+    for(let i=0;i<2;i++){
+      const g=c.el(FL,'g',{opacity:0});
+      c.el(g,'rect',{x:-36,y:177,width:72,height:20,rx:10,fill:c.col.c3});
+      const t=c.el(g,'text',{x:0,y:193,fill:c.col.bg,'font-size':16,'font-weight':700,'text-anchor':'middle'});
+      t.textContent='0\u00A0Ma';
+      this.chips.push({g,t});
+    }
+    txt(FL,250,158,'dorsale · 0 Ma',c.col.bg,{'text-anchor':'middle','font-weight':700});
+    txt(FL,470,168,'fosse',c.col.bg,{'text-anchor':'end'});
+    // ---------- subduction ----------
+    const SB=c.layer('subduction');
+    this.aSub=c.arrow(SB,c.col.c1,5);
+    this.blob=c.el(SB,'ellipse',{cx:560,cy:280,rx:14,ry:10,fill:c.col.c1,opacity:0}); // magma né au-dessus du slab
+    this.conduit=c.el(SB,'line',{x1:570,y1:272,x2:570,y2:128,stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.conduitLen=144;
+    this.volcG=c.el(SB,'g',{opacity:0});
+    c.el(this.volcG,'path',{d:'M550 124 L566 94 L574 94 L590 124 Z',fill:c.col.c1});
+    this.glow=c.el(this.volcG,'circle',{cx:570,cy:92,r:5,fill:c.col.c3});
+    txt(this.volcG,570,82,'volcan',c.col.ink,{'text-anchor':'middle'});
+    this.lab45=txt(SB,440,258,'45°',c.col.muted,{'text-anchor':'end',opacity:0});
+    this.labP1=txt(SB,560,428,'la plaque plonge',c.col.c1,{'text-anchor':'middle',opacity:0});
+    this.labP2=txt(SB,560,450,'dans le manteau',c.col.c1,{'text-anchor':'middle',opacity:0});
+    // ---------- curseur d’âge (bandeau bas, pleine largeur) ----------
+    const SL=c.layer('slider');
+    c.el(SL,'line',{x1:60,y1:522,x2:940,y2:522,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(SL,'line',{x1:60,y1:522,x2:60,y2:522,stroke:c.col.c3,'stroke-width':6,'stroke-linecap':'round'});
+    [0,.25,.5,.75,1].forEach(q=>{const x=60+880*q;c.el(SL,'line',{x1:x,y1:515,x2:x,y2:529,stroke:c.col.line,'stroke-width':2});});
+    txt(SL,60,508,'0\u00A0Ma',c.col.muted);
+    txt(SL,500,508,'âge',c.col.muted,{'text-anchor':'middle'});
+    txt(SL,940,508,'50\u00A0Ma',c.col.muted,{'text-anchor':'end'});
+    this.handle=c.el(SL,'circle',{cx:60,cy:522,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-60)/880,0,1); });
+    // ---------- panneau de droite (x 680–960) ----------
+    const PA=c.layer('panel');
+    c.el(PA,'rect',{x:680,y:40,width:280,height:448,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    txt(PA,820,70,'Les mesures',c.col.ink,{'text-anchor':'middle','font-size':18,'font-weight':700});
+    txt(PA,820,108,'vitesse d’une plaque',c.col.muted,{'text-anchor':'middle'});
+    txt(PA,820,144,'2\u00A0cm/an',c.col.c4,{'text-anchor':'middle','font-size':30,'font-weight':700});
+    txt(PA,820,190,'âge de la croûte',c.col.muted,{'text-anchor':'middle'});
+    this.ageV=txt(PA,820,226,'0\u00A0Ma',c.col.c3,{'text-anchor':'middle','font-size':30,'font-weight':700});
+    txt(PA,820,272,'distance depuis la dorsale',c.col.muted,{'text-anchor':'middle'});
+    this.distV=txt(PA,820,308,'0\u00A0km',c.col.c3,{'text-anchor':'middle','font-size':30,'font-weight':700});
+    c.el(PA,'line',{x1:706,y1:336,x2:934,y2:336,stroke:c.col.line,'stroke-width':2});
+    txt(PA,820,366,'2\u00A0cm/an = 20\u00A0km par Ma',c.col.muted,{'text-anchor':'middle'});
+    c.el(PA,'line',{x1:706,y1:404,x2:934,y2:404,stroke:c.col.line,'stroke-width':8,'stroke-linecap':'round'});
+    this.barProg=c.el(PA,'line',{x1:706,y1:404,x2:706,y2:404,stroke:c.col.c3,'stroke-width':8,'stroke-linecap':'round'});
+    c.el(PA,'line',{x1:706,y1:397,x2:706,y2:411,stroke:c.col.line,'stroke-width':2});
+    c.el(PA,'line',{x1:934,y1:397,x2:934,y2:411,stroke:c.col.line,'stroke-width':2});
+    txt(PA,706,430,'0\u00A0km',c.col.muted);
+    txt(PA,820,430,'écartement',c.col.muted,{'text-anchor':'middle'});
+    txt(PA,934,430,'1000\u00A0km',c.col.muted,{'text-anchor':'end'});
+    txt(PA,820,462,'à la fosse, la plaque plonge',c.col.muted,{'text-anchor':'middle'});
+    this.fA=document.getElementById('fA'); this.fD=document.getElementById('fD');
+  },
+  render(c,s,t){
+    const p=s.p, L=150*p, slab=45+150*p; // le slab est déjà enfoncé à p petit et plonge avec le temps
+    const ageF=50*p, distF=20*ageF;
+    let aS=VM.fmt(ageF,1); if(aS.slice(-2)==',0') aS=aS.slice(0,-2);
+    const ageTxt=aS+'\u00A0Ma', distTxt=VM.fmt(distF,0)+'\u00A0km';
+    // plaque océanique + slab plongeant à 45° vers la droite, sous la plaque continentale
+    const tx=480+0.7071*slab, ty=241+0.7071*slab;
+    c.set(this.plate,{d:'M40 215 H238 L250 236 L262 215 H446 L480 241 L'+tx.toFixed(1)+' '+ty.toFixed(1)});
+    // bandes d’âges (révélées au fur et à mesure de l’écartement)
+    this.bands.forEach(b=>{
+      const o=c.smooth((30*(b.k-1)+10)/150,(30*b.k+6)/150,p);
+      c.set(b.e,{opacity:(b.k%2===0?0.32:0.14)*o});
+    });
+    // magma de la dorsale : remonte de 60 px depuis sa source (y 246) jusqu’au rift
+    const rise=c.smooth(0.10,0.30,p), magR=c.smooth(0.08,0.24,p);
+    const top=246-60*rise;
+    c.set(this.magmaCol,{d:'M243 '+top.toFixed(1)+' L257 '+top.toFixed(1)+' L260 248 L240 248 Z'});
+    c.set(this.magmaNotch,{opacity:rise});
+    c.set(this.magmaG,{opacity:magR});
+    this.bubbles.forEach((b,i)=>{
+      const u=(t*(0.18+0.05*i)+i*0.37)%1;
+      c.set(b,{cx:(250+5*Math.sin(t*1.3+i*2.1)).toFixed(1),cy:(244-u*(244-top-8)).toFixed(1),opacity:0.55*magR});
+    });
+    // écartement symétrique des deux plaques
+    this.aL.set({x:247,y:172},{x:247-L,y:172},1);
+    this.aR.set({x:253,y:172},{x:253+L,y:172},1);
+    // étiquettes d’âge aux fronts (symétriques)
+    const tagO=c.smooth(0.10,0.20,p);
+    this.chips.forEach((ch,i)=>{
+      const fx=i===0?250-L:250+L;
+      c.set(ch.g,{opacity:tagO,transform:'translate('+fx.toFixed(1)+' 0)'});
+      ch.t.textContent=ageTxt;
+    });
+    // subduction : flèche le long du slab, étiquettes, magma du manteau, volcan
+    const plungeO=c.smooth(0.72,0.90,p), magO=c.smooth(0.82,0.97,p);
+    const aLen=c.clamp(slab*0.5,10,90);
+    this.aSub.set({x:487,y:246},{x:487+0.7071*aLen,y:246+0.7071*aLen},plungeO);
+    c.set(this.lab45,{opacity:plungeO});
+    c.set(this.labP1,{opacity:plungeO}); c.set(this.labP2,{opacity:plungeO});
+    c.set(this.blob,{opacity:magO});
+    c.set(this.conduit,{'stroke-dasharray':(this.conduitLen*magO).toFixed(1)+' '+this.conduitLen.toFixed(1)});
+    c.set(this.volcG,{opacity:magO});
+    c.set(this.glow,{opacity:magO*(0.35+0.65*Math.abs(Math.sin(t*2.6)))});
+    // curseur d’âge
+    const hx=60+880*p;
+    c.set(this.prog,{x2:hx}); c.set(this.handle,{cx:hx});
+    this.handle.style.pointerEvents=s.handles>0.5?'auto':'none';
+    // panneau et formule en direct
+    this.ageV.textContent=ageTxt; this.distV.textContent=distTxt;
+    c.set(this.barProg,{x2:706+228*p});
+    this.fA.textContent=ageTxt; this.fD.textContent=distTxt;
+  },
+});
+</script></body></html>

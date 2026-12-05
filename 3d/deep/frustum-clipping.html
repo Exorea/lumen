@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen 3D · View frustum and clipping</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<script src="../lib/deep.js"></script>
+<link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body data-level-en="Level 3" data-level-fr="Niveau 3">
+<article class="deep">
+
+<h1 lang="en">View frustum and clipping</h1>
+<h1 lang="fr">Frustum de vue et découpage</h1>
+<p class="lede" lang="en">All a camera can see fits inside a truncated pyramid, the frustum; whatever crosses its walls is cut off vertex by vertex.</p>
+<p class="lede" lang="fr">Tout ce qu’une caméra peut voir tient dans une pyramide tronquée, le frustum ; ce qui traverse ses parois est découpé sommet par sommet.</p>
+
+<!-- ============ THE IDEA ============ -->
+<h2 lang="en">The idea</h2>
+<h2 lang="fr">L'idée</h2>
+<div lang="en">
+<p>A camera does not see the whole 3D world, only the inside of a <b>truncated pyramid</b>, the <b>view frustum</b>. In 3D the frustum has <b>six faces</b>: a near plane, a far plane and four side planes (left, right, top, bottom), all passing through the eye.</p>
+<p>The frustum matters twice over. It really is all the camera can see: the lens has a limited angle of view, the sensor a finite size. And it is a contract for the renderer: vertices that are inside the frustum at the projection step make the perspective divide safe.</p>
+<p>Each plane has a <b>normal</b> <code>n</code> (a unit vector perpendicular to it, pointing inward) and a number <code>d</code>. The signed distance of a point <code>p</code> to the plane is <code>n·p + d</code>: positive inside, negative outside, zero on the plane. Side planes pass through the eye, so <code>d = 0</code>.</p>
+</div>
+<div lang="fr">
+<p>Une caméra ne voit pas tout le monde 3D, seulement l’intérieur d’une <b>pyramide tronquée</b>, le <b>frustum de vue</b>. En 3D, le frustum a <b>six faces</b> : un plan proche, un plan lointain et quatre plans latéraux (gauche, droite, haut, bas), tous passant par l’œil.</p>
+<p>À quoi sert ce frustum ? C’est réellement tout ce que la caméra peut voir : l’objectif a un angle de vue limité, le capteur une taille finie. C’est aussi un contrat pour le moteur de rendu : si chaque sommet projeté est dans le frustum, la division perspective est sans danger.</p>
+<p>Chaque plan a une <b>normale</b> <code>n</code> (vecteur unitaire perpendiculaire, dirigé vers l’intérieur) et un nombre <code>d</code>. La distance signée d’un point <code>p</code> au plan est <code>n·p + d</code> : positive dedans, négative dehors, nulle sur le plan. Les plans latéraux passent par l’œil : <code>d = 0</code>.</p>
+</div>
+<div class="formula">
+<span lang="en">keep a point</span><span lang="fr">on garde un point</span> <i>p</i> <span lang="en">if and only if</span><span lang="fr">si et seulement si</span> <span class="c2">n<sub>i</sub>·p + d<sub>i</sub> ≥ 0</span> <span lang="en">for every plane</span><span lang="fr">pour chaque plan</span><br>
+<span lang="en">crossing of an edge [a, b] with one plane:</span><span lang="fr">traversée d’une arête [a, b] par un plan :</span><br>
+<span class="good">q = a + t·(b − a)</span>,&nbsp; <span class="acc">t</span> = <span class="frac"><span class="c2">n·a + d</span><span>(n·a + d) − (n·b + d)</span></span>
+</div>
+
+<!-- ============ HOW IT WORKS ============ -->
+<h2 lang="en">How it works, step by step</h2>
+<h2 lang="fr">Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 260" role="img" aria-label="top view of a camera frustum and a clipped triangle">
+  <!-- frustum (top view): camera at (44,130), near edge x=99.8, far edge x=317, side planes at +/-25 deg (fov 50) -->
+  <polygon points="99.8,104 317,2.7 317,257.3 99.8,156" fill="#4fd1c5" fill-opacity=".08" stroke="#4fd1c5" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="44" y1="130" x2="320" y2="1.3" stroke="#4fd1c5" stroke-width="2" stroke-dasharray="8 7"/>
+  <line x1="44" y1="130" x2="320" y2="258.7" stroke="#4fd1c5" stroke-width="2" stroke-dasharray="8 7"/>
+  <line x1="99.8" y1="104" x2="99.8" y2="156" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="317" y1="2.7" x2="317" y2="257.3" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="44" y1="130" x2="335" y2="130" stroke="#7f8aa8" stroke-width="1.6" stroke-dasharray="3 7"/>
+  <path d="M 114 130 A 70 70 0 0 0 107.4 100.4" fill="none" stroke="#4fd1c5" stroke-width="2.2"/>
+  <polygon points="44,130 60,123 60,137" fill="#151c2f" stroke="#e8ecf6" stroke-width="2" stroke-linejoin="round"/>
+  <!-- triangle ABC crossing the upper side plane: orange tip dropped, green part kept, white dots on the plane -->
+  <polygon points="242.4,37.5 255,8 270.4,24.4" fill="#ff7a59" fill-opacity=".22"/>
+  <polygon points="205,125 242.4,37.5 270.4,24.4 285,40" fill="#7ee787" fill-opacity=".25" stroke="#7ee787" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="205,125 255,8 285,40" fill="none" stroke="#7ee787" stroke-width="2" stroke-dasharray="7 6"/>
+  <circle cx="242.4" cy="37.5" r="4.5" fill="#ffffff" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="270.4" cy="24.4" r="4.5" fill="#ffffff" stroke="#0d1220" stroke-width="1.5"/>
+  <line x1="220" y1="27" x2="238" y2="36" stroke="#7f8aa8" stroke-width="1.2"/>
+  <!-- worded labels exist twice (lang en / fr); only the active language shows -->
+  <text lang="en" x="24" y="168" font-size="13" fill="#7f8aa8">camera</text><text lang="fr" x="24" y="168" font-size="13" fill="#7f8aa8">caméra</text>
+  <text lang="en" x="85" y="96" font-size="13" text-anchor="middle" fill="#4fd1c5">near plane</text><text lang="fr" x="85" y="96" font-size="13" text-anchor="middle" fill="#4fd1c5">plan proche</text>
+  <text lang="en" x="325" y="24" font-size="13" fill="#4fd1c5">far plane</text><text lang="fr" x="325" y="24" font-size="13" fill="#4fd1c5">plan lointain</text>
+  <text lang="en" x="145" y="225" font-size="13" text-anchor="middle" fill="#4fd1c5">side plane</text><text lang="fr" x="145" y="225" font-size="13" text-anchor="middle" fill="#4fd1c5">plan latéral</text>
+  <text lang="en" x="270" y="122" font-size="12.5" text-anchor="middle" fill="#7f8aa8">view axis</text><text lang="fr" x="270" y="122" font-size="12.5" text-anchor="middle" fill="#7f8aa8">axe de vue</text>
+  <text x="122" y="126" font-size="14" font-style="italic" fill="#4fd1c5">fov = 50°</text>
+  <text lang="en" x="165" y="30" font-size="13" text-anchor="middle" fill="#e8ecf6">new vertices</text><text lang="fr" x="165" y="30" font-size="13" text-anchor="middle" fill="#e8ecf6">nouveaux sommets</text>
+  <text x="196" y="154" font-size="15" font-style="italic" fill="#7f8aa8">A</text>
+  <text x="238" y="12" font-size="15" font-style="italic" fill="#7f8aa8">B</text>
+  <text x="295" y="70" font-size="15" font-style="italic" fill="#7f8aa8">C</text>
+</svg>
+<figcaption lang="en">Top view: the camera sees only the inside of the trapezoid (near, far, two side planes at fov/2 = 25°). Triangle ABC crosses the upper side plane: the orange part is dropped and two new vertices (white dots) are created on the plane.</figcaption>
+<figcaption lang="fr">Vue de dessus : la caméra ne voit que l’intérieur du trapèze (proche, lointain, deux plans latéraux à fov/2 = 25°). Le triangle ABC traverse le plan latéral supérieur : la partie orange est jetée et deux nouveaux sommets (points blancs) sont créés sur le plan.</figcaption>
+</figure>
+<div lang="en">
+<ol>
+<li>Build the planes from the camera settings (near, far, fov, aspect ratio). At depth <code>z</code> the half-height of the frustum is <code>z·tan(fov/2)</code>: that is where the side planes come from (fov = 50°, tan 25° ≈ 0.466).</li>
+<li><b>Cull</b> whole objects: if one plane gives <code>n·p + d &lt; 0</code> for every vertex, the object cannot be seen; drop it early (the grey objects of the animation).</li>
+<li>For each surviving triangle, walk its edges against each plane in turn (Sutherland–Hodgman clipping), keeping the inside vertices.</li>
+<li>When an edge crosses a plane, compute the crossing exactly: with signed distances <code>d_a = n·a + d</code> and <code>d_b = n·b + d</code>, it lies at <code>t = d_a/(d_a − d_b)</code> along the edge — the signs differ, so <code>0 &lt; t &lt; 1</code> — and the new vertex <code>q = a + t·(b − a)</code> is exactly on the plane.</li>
+<li>After the six planes, the remaining polygon is entirely inside the frustum. Only it is projected and drawn — the strip on the right of the animation.</li>
+</ol>
+<p><b>Worked example.</b> Camera at the origin looking along +z, near plane at z = 1 (test: <code>z − 1 ≥ 0</code>). A triangle has vertices P1 = (0.2, 0.1, 0.5), P2 = (0.6, 0.2, 2), P3 = (0.4, 0.5, 3). Distances to the near plane: −0.5, +1, +2; P1 is out, P2 and P3 in. Edge P1→P2 crosses at t = −0.5/(−0.5 − 1) = 1/3, giving Q1 = P1 + (1/3)(P2 − P1) = (0.33, 0.13, 1). Edge P3→P1 crosses at t = 2/(2 + 0.5) = 0.8, giving Q2 = P3 + 0.8(P1 − P3) = (0.24, 0.18, 1). Both new vertices have z = 1 exactly: they sit on the near plane. The clipped polygon Q1, P2, P3, Q2 has only z ≥ 1, so every depth w = z is safely positive.</p>
+</div>
+<div lang="fr">
+<ol>
+<li>On construit les plans d’après les réglages de la caméra (proche, lointain, fov, proportions). À la profondeur <code>z</code>, la demi-hauteur du frustum vaut <code>z·tan(fov/2)</code> : c’est de là que viennent les plans latéraux (fov = 50°, tan 25° ≈ 0,466).</li>
+<li><b>Culling</b> des objets entiers : si un plan donne <code>n·p + d &lt; 0</code> pour tous les sommets, l’objet est invisible ; on le jette tôt (les objets gris de l’animation).</li>
+<li>Pour chaque triangle restant, on teste ses arêtes contre chaque plan à son tour (découpage de Sutherland–Hodgman), en gardant les sommets dedans.</li>
+<li>Quand une arête traverse un plan, on calcule la traversée exactement : avec les distances signées <code>d_a = n·a + d</code> et <code>d_b = n·b + d</code>, elle a lieu à <code>t = d_a/(d_a − d_b)</code> le long de l’arête — les signes diffèrent, donc <code>0 &lt; t &lt; 1</code> — et le nouveau sommet <code>q = a + t·(b − a)</code> est exactement sur le plan.</li>
+<li>Après les six plans, le polygone restant est entièrement dans le frustum. Seul il est projeté et dessiné — la bande à droite de l’animation.</li>
+</ol>
+<p><b>Exemple chiffré.</b> Caméra à l’origine, regardant vers +z, plan proche en z = 1 (test : <code>z − 1 ≥ 0</code>). Un triangle a pour sommets P1 = (0,2 ; 0,1 ; 0,5), P2 = (0,6 ; 0,2 ; 2), P3 = (0,4 ; 0,5 ; 3). Distances au plan proche : −0,5 ; +1 ; +2 ; P1 est dehors, P2 et P3 dedans. L’arête P1→P2 traverse en t = −0,5/(−0,5 − 1) = 1/3, d’où Q1 = P1 + (1/3)(P2 − P1) = (0,33 ; 0,13 ; 1). L’arête P3→P1 traverse en t = 2/(2 + 0,5) = 0,8, d’où Q2 = P3 + 0,8(P1 − P3) = (0,24 ; 0,18 ; 1). Les deux nouveaux sommets ont z = 1 exactement : ils sont sur le plan proche. Le polygone découpé Q1, P2, P3, Q2 n’a que des z ≥ 1 : chaque profondeur w = z est strictement positive.</p>
+</div>
+
+<!-- ============ SPECIAL CASES AND PITFALLS ============ -->
+<h2 lang="en">Special cases and pitfalls</h2>
+<h2 lang="fr">Cas particuliers et pièges</h2>
+<div lang="en">
+<p class="note pitfall"><b>All vertices outside does not mean invisible.</b> A large triangle can have all three vertices outside the frustum and still cut through it (a huge triangle around the camera’s view). So culling checks whether one plane rejects every vertex; if none does, the triangle is clipped, not dropped.</p>
+<p class="note pitfall"><b>The near plane protects the divide.</b> Perspective divides screen positions by the depth w: w = 0 blows up, and w &lt; 0 (a point behind the eye) projects mirrored. Clipping against the near plane guarantees w ≥ near &gt; 0 for every drawn vertex.</p>
+<p class="note pitfall"><b>Choose near and far with care.</b> The z-buffer does not store depth linearly (precision is best near the near plane), so a near/far ratio of 1000 or more causes z-fighting between nearby surfaces. Keep the ratio as small as the scene allows.</p>
+<p class="note good"><b>Clip before the divide, never after.</b> Clipping happens in 3D, before the perspective divide; afterwards straight edges would bend, because the divide is not linear.</p>
+</div>
+<div lang="fr">
+<p class="note pitfall"><b>Tous les sommets dehors ne veut pas dire invisible.</b> Un grand triangle peut avoir ses trois sommets hors du frustum et le traverser quand même (un immense triangle autour de la vue de la caméra). Le culling vérifie donc si un plan rejette tous les sommets ; sinon, le triangle est découpé, pas jeté.</p>
+<p class="note pitfall"><b>Le plan proche protège la division.</b> La perspective divise les positions à l’écran par la profondeur w : w = 0 explose, et w &lt; 0 (point derrière l’œil) est projeté à l’envers. Découper contre le plan proche garantit w ≥ proche &gt; 0 pour chaque sommet dessiné.</p>
+<p class="note pitfall"><b>Choisissez proche et lointain avec soin.</b> Le z-buffer ne stocke pas la profondeur linéairement (précision meilleure près du plan proche) : un rapport proche/lointain de 1 000 ou plus provoque du z-fighting entre surfaces voisines. Gardez ce rapport aussi petit que possible.</p>
+<p class="note good"><b>On découpe avant la division, jamais après.</b> Le clipping se fait en 3D, avant la division perspective ; après, les arêtes droites se courberaient, la division n’étant pas linéaire.</p>
+</div>
+
+<!-- ============ HISTORY ============ -->
+<h2 lang="en">A bit of history</h2>
+<h2 lang="fr">Un peu d'histoire</h2>
+<div lang="en">
+<p>The word frustum is Latin for “a piece broken off”: since antiquity, mathematicians have called the lower part of a pyramid or cone a frustum. Line clipping came first, with the Cohen–Sutherland algorithm (1967). In 1974 Ivan Sutherland — pioneer of interactive graphics with Sketchpad (1963) — and Gary Hodgman published the polygon clipping algorithm the animation reproduces; since OpenGL (1992), this clip-before-divide is a hardware step of every GPU.</p>
+</div>
+<div lang="fr">
+<p>Le mot frustum vient du latin frustum, « morceau arraché » : depuis l’Antiquité, les mathématiciens appellent frustum la partie basse d’une pyramide ou d’un cône. Le découpage de lignes est venu le premier, avec l’algorithme de Cohen et Sutherland (1967). En 1974, Ivan Sutherland — pionnier de l’informatique graphique interactive avec Sketchpad (1963) — et Gary Hodgman publient l’algorithme de découpage de polygones que reproduit l’animation ; depuis OpenGL (1992), ce découpage avant division est une étape matérielle de chaque GPU.</p>
+</div>
+
+<!-- ============ RELATED ============ -->
+<h2 lang="en">Related notions</h2>
+<h2 lang="fr">Notions liées</h2>
+<ul class="related">
+  <li><a href="perspective-divide.html"><span lang="en">Perspective divide</span><span lang="fr">Division perspective</span></a></li>
+  <li><a href="coordinate-spaces.html"><span lang="en">Coordinate spaces</span><span lang="fr">Espaces de coordonnées</span></a></li>
+  <li><a href="backface-culling.html"><span lang="en">Backface culling</span><span lang="fr">Culling des faces arrière</span></a></li>
+  <li><a href="z-buffer.html"><span lang="en">Z-buffer</span><span lang="fr">Z-buffer</span></a></li>
+  <li><a href="../../maths/pages/thales.html"><span lang="en">Thales' theorem (maths)</span><span lang="fr">Théorème de Thalès (maths)</span></a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/frustum-clipping.html"><span lang="en">▶ Back to the animation</span><span lang="fr">▶ Revenir à l'animation</span></a>
+</article>
+</body>
+</html>
