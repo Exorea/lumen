@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La machine à vapeur · Mécanique · Lumen</title>
+<link rel="stylesheet" href="../lib/vm.css">
+</head>
+<body>
+<script src="../lib/vm.js"></script>
+<script>
+/* Machine à vapeur à double effet. Le tiroir (c3), décalé de 90° sur la manivelle,
+   admet la vapeur (c4) alternativement sur chaque face du piston (c2), l'autre face
+   échappant en gris. Tige, crosse (bloc coulissant sur une glissière horizontale),
+   bielle (acc) et maneton transforment le va-et-vient en rotation continue du volant :
+   r = 45 px, l = 3,5 r, x_crosse = xc − (r cos φ + √(l² − r² sin² φ)), le piston suit
+   la crosse (tige rigide). Dernière étape : vanne d'admission réglable (0–100 %),
+   vitesse du volant proportionnelle. Machine idéalisée, sans frottement. */
+const XC=565, YC=335, R=45, L=157.5, LPR=125, A=16;
+const xcr=ph=>XC-(R*Math.cos(ph)+Math.sqrt(L*L-R*R*Math.sin(ph)*Math.sin(ph)));
+let ang=0, tours=0, lastT=0, gRot, gV, gVC, pmg, ren, tiroir, piston, rod, crosse,
+    crossPin, manPin, bielle, tintLs, tintLe, tintRs, tintRe, chLg, chLc, chRg, chRc,
+    steamT, pipeSteam, aExL, aExR, aPL, aPR, barV, vVanne, vPL, vPR, vVit, vTours, vPress;
+const bub=[], flm=[];
+
+VM.run({
+  title:'La machine à vapeur',
+  level:'Niveau 6',
+  base:{feu:0, vap:0, moteur:0, vanne:1, pm:0, formula:0, handles:0},
+  hint:'✋ règle la vanne d’admission',
+  formula:'<span>η =</span>'+VM.frac('travail utile','chaleur fournie')+'<span>≈ 10 %</span>',
+  reset(){ ang=0; tours=0; },
+  steps:[
+    {caption:'Le feu chauffe la chaudière.', state:{feu:1}},
+    {caption:'La vapeur circule vers le tiroir.', state:{vap:1}, dur:4600},
+    {caption:'Le tiroir bascule : double effet.', tag:'règle', state:{moteur:1}, dur:6200},
+    {caption:'Bielle et manivelle : le volant tourne.', state:{}, dur:5200},
+    {caption:'Le volant franchit les points morts.', state:{pm:1}, dur:6000},
+    {caption:'Beaucoup de chaleur part à l’échappement.', tag:'limite', state:{formula:1, pm:0}, dur:6500},
+    {caption:'À toi : règle la vanne.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const M=c.layer('mach'), P=c.layer('panneau'), col=c.col;
+    // tuyau de vapeur : chaudière → boîte à tiroir
+    c.el(M,'path',{d:'M117 190 L117 150 L275 150 L275 233',fill:'none',stroke:col.line,'stroke-width':10,'stroke-linejoin':'round'});
+    pipeSteam=c.el(M,'path',{d:'M117 190 L117 150 L275 150 L275 233',fill:'none',stroke:col.c4,'stroke-width':4,'stroke-dasharray':'12 16',opacity:0});
+    // chaudière : vapeur en haut, eau, foyer et flammes
+    c.el(M,'rect',{x:50,y:190,width:135,height:150,rx:12,fill:col.panel,stroke:col.line,'stroke-width':3});
+    steamT=c.el(M,'rect',{x:56,y:196,width:123,height:57,fill:col.c4,opacity:0});
+    c.el(M,'rect',{x:56,y:255,width:123,height:78,fill:col.c4,opacity:.45});
+    for(let i=0;i<4;i++) bub.push(c.el(M,'circle',{cx:75+i*28,cy:328,r:3,fill:col.c4,opacity:0}));
+    c.el(M,'rect',{x:62,y:352,width:110,height:93,fill:col.panel,stroke:col.line,'stroke-width':3});
+    for(let i=0;i<3;i++) flm.push(c.el(M,'path',{d:'M0 0 C-9 -8 -8 -24 0 -36 C8 -24 9 -8 0 0',fill:col.c1,opacity:0,transform:'translate(85 445)'}));
+    // sol hachuré et bâti
+    c.el(M,'rect',{x:60,y:445,width:580,height:18,fill:col.panel,stroke:col.line,'stroke-width':3});
+    for(let hx=74;hx<630;hx+=22) c.el(M,'line',{x1:hx,y1:463,x2:hx-12,y2:476,stroke:col.line,'stroke-width':2});
+    c.el(M,'rect',{x:216,y:375,width:12,height:70,fill:col.muted});
+    c.el(M,'rect',{x:330,y:375,width:12,height:70,fill:col.muted});
+    c.el(M,'rect',{x:558,y:335,width:14,height:110,fill:col.muted});
+    // glissière horizontale de la crosse
+    c.el(M,'line',{x1:352,y1:316,x2:472,y2:316,stroke:col.muted,'stroke-width':4});
+    c.el(M,'line',{x1:352,y1:354,x2:472,y2:354,stroke:col.muted,'stroke-width':4});
+    // volant tournant : jante, rayons, manivelle, maneton
+    gRot=c.el(M,'g',{});
+    c.el(gRot,'circle',{cx:XC,cy:YC,r:62,fill:col.bg,stroke:col.acc,'stroke-width':10});
+    c.el(gRot,'line',{x1:510,y1:335,x2:620,y2:335,stroke:col.acc,'stroke-width':6});
+    c.el(gRot,'line',{x1:565,y1:280,x2:565,y2:390,stroke:col.acc,'stroke-width':6});
+    c.el(gRot,'line',{x1:XC,y1:YC,x2:520,y2:335,stroke:col.acc,'stroke-width':8});
+    c.el(gRot,'circle',{cx:520,cy:335,r:8,fill:col.c1,stroke:col.bg,'stroke-width':2});
+    c.el(gRot,'circle',{cx:XC,cy:YC,r:11,fill:col.acc});
+    c.el(gRot,'circle',{cx:XC,cy:YC,r:3,fill:col.bg});
+    // cylindre et remplissages des chambres : admission c4, échappement gris
+    c.el(M,'rect',{x:207,y:295,width:142,height:80,rx:6,fill:col.panel,stroke:col.line,'stroke-width':3});
+    tintLe=c.el(M,'rect',{y:303,height:64,fill:col.muted,opacity:0});
+    tintLs=c.el(M,'rect',{y:303,height:64,fill:col.c4,opacity:0});
+    tintRe=c.el(M,'rect',{y:303,height:64,fill:col.muted,opacity:0});
+    tintRs=c.el(M,'rect',{y:303,height:64,fill:col.c4,opacity:0});
+    // repères des points morts (positions d'arrêt du piston)
+    pmg=c.el(M,'g',{opacity:0});
+    c.el(pmg,'line',{x1:237.5,y1:303,x2:237.5,y2:367,stroke:col.muted,'stroke-width':3,'stroke-dasharray':'5 4'});
+    c.el(pmg,'line',{x1:322.5,y1:303,x2:322.5,y2:367,stroke:col.muted,'stroke-width':3,'stroke-dasharray':'5 4'});
+    c.el(pmg,'text',{x:440,y:300,'font-size':18,'text-anchor':'middle',fill:col.muted}).textContent='points morts';
+    // lumières gauche et droite (admission / échappement)
+    chLg=c.el(M,'rect',{x:212,y:285,width:20,height:20,fill:col.muted,opacity:0});
+    chLc=c.el(M,'rect',{x:212,y:285,width:20,height:20,fill:col.c4,opacity:0});
+    chRg=c.el(M,'rect',{x:318,y:285,width:20,height:20,fill:col.muted,opacity:0});
+    chRc=c.el(M,'rect',{x:318,y:285,width:20,height:20,fill:col.c4,opacity:0});
+    // piston, tige, crosse, bielle
+    piston=c.el(M,'rect',{x:222.5,y:305,width:30,height:60,rx:3,fill:col.c2,stroke:col.bg,'stroke-width':2});
+    rod=c.el(M,'line',{stroke:col.c2,'stroke-width':6});
+    crosse=c.el(M,'rect',{x:349.5,y:320,width:26,height:30,rx:3,fill:col.c2,stroke:col.bg,'stroke-width':2});
+    crossPin=c.el(M,'circle',{cx:362.5,cy:335,r:4.5,fill:col.bg});
+    bielle=c.el(M,'line',{stroke:col.acc,'stroke-width':7});
+    manPin=c.el(M,'circle',{r:4,fill:col.bg});
+    // boîte à tiroir et tiroir coulissant (décalé de 90° sur la manivelle)
+    c.el(M,'rect',{x:210,y:233,width:130,height:55,rx:6,fill:col.panel,stroke:col.line,'stroke-width':3});
+    tiroir=c.el(M,'rect',{x:245,y:252,width:60,height:24,rx:4,fill:col.c3,stroke:col.bg,'stroke-width':2});
+    // flèches d'échappement (vapeur usée, gris)
+    aExL=c.arrow(M,col.muted,4);
+    aExR=c.arrow(M,col.muted,4);
+    // poignée : vanne d'admission sur le tuyau
+    gV=c.el(M,'g',{opacity:0});
+    c.el(gV,'circle',{cx:275,cy:190,r:20,fill:col.bg,stroke:col.c1,'stroke-width':4});
+    gVC=c.el(gV,'g',{});
+    c.el(gVC,'line',{x1:259,y1:190,x2:291,y2:190,stroke:col.c1,'stroke-width':3});
+    c.el(gVC,'line',{x1:275,y1:174,x2:275,y2:206,stroke:col.c1,'stroke-width':3});
+    c.el(gV,'circle',{cx:275,cy:190,r:5,fill:col.c1});
+    c.drag(gV,p=>{ c.stop('vanne'); c.state.vanne=c.clamp((250-p.y)/160,0,1); });
+    // étiquettes
+    c.el(M,'text',{x:40,y:70,fill:col.muted,'font-size':18}).textContent='schéma sans frottement';
+    c.el(M,'text',{x:124,y:182,fill:col.muted,'font-size':18}).textContent='chaudière';
+    c.el(M,'text',{x:352,y:218,fill:col.muted,'font-size':18}).textContent='échappement';
+    c.el(M,'text',{x:352,y:256,fill:col.muted,'font-size':18}).textContent='tiroir';
+    c.el(M,'text',{x:400,y:390,fill:col.muted,'font-size':18}).textContent='crosse';
+    c.el(M,'text',{x:565,y:252,fill:col.muted,'font-size':18,'text-anchor':'middle'}).textContent='volant';
+    // panneau de valeurs
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    c.el(P,'text',{x:700,y:80,fill:col.muted,'font-size':18}).textContent='vanne d’admission';
+    vVanne=c.el(P,'text',{x:940,y:80,'text-anchor':'end',fill:col.c1,'font-size':20,'font-weight':700});
+    vVanne.textContent='100\u00A0%';
+    c.el(P,'rect',{x:700,y:92,width:240,height:14,rx:4,fill:col.line,opacity:.25});
+    barV=c.el(P,'rect',{x:700,y:92,width:240,height:14,rx:4,fill:col.c1});
+    c.el(P,'text',{x:700,y:140,fill:col.muted,'font-size':18}).textContent='poussée de la vapeur';
+    c.el(P,'text',{x:700,y:172,fill:col.muted,'font-size':18}).textContent='face gauche';
+    c.el(P,'text',{x:700,y:204,fill:col.muted,'font-size':18}).textContent='face droite';
+    vPL=c.el(P,'text',{x:940,y:172,'text-anchor':'end','font-size':20,'font-weight':700});
+    vPR=c.el(P,'text',{x:940,y:204,'text-anchor':'end','font-size':20,'font-weight':700});
+    aPL=c.arrow(P,col.c4,4);
+    aPR=c.arrow(P,col.c4,4);
+    c.el(P,'line',{x1:700,y1:228,x2:940,y2:228,stroke:col.line,'stroke-width':2});
+    c.el(P,'text',{x:700,y:258,fill:col.muted,'font-size':18}).textContent='vitesse du volant';
+    vVit=c.el(P,'text',{x:940,y:258,'text-anchor':'end',fill:col.ink,'font-size':20,'font-weight':700});
+    c.el(P,'text',{x:700,y:296,fill:col.muted,'font-size':18}).textContent='tours du volant';
+    vTours=c.el(P,'text',{x:940,y:296,'text-anchor':'end',fill:col.ink,'font-size':20,'font-weight':700});
+    c.el(P,'text',{x:700,y:334,fill:col.muted,'font-size':18}).textContent='pression chaudière';
+    vPress=c.el(P,'text',{x:940,y:334,'text-anchor':'end',fill:col.c4,'font-size':20,'font-weight':700});
+    vPress.textContent='5,0\u00A0bar';
+    // rendement (étape limite) : 10 % utile, 90 % perdue à l'échappement
+    ren=c.el(P,'g',{opacity:0});
+    c.el(ren,'line',{x1:700,y1:364,x2:940,y2:364,stroke:col.line,'stroke-width':2});
+    c.el(ren,'text',{x:700,y:396,fill:col.muted,'font-size':18}).textContent='chaleur fournie';
+    c.el(ren,'rect',{x:700,y:408,width:24,height:26,fill:col.c1});
+    c.el(ren,'rect',{x:724,y:408,width:216,height:26,fill:col.muted,opacity:.6});
+    c.el(ren,'text',{x:700,y:458,fill:col.c1,'font-size':18}).textContent='utile 10\u00A0%';
+    c.el(ren,'text',{x:940,y:458,'text-anchor':'end',fill:col.muted,'font-size':18}).textContent='perdue 90\u00A0%';
+  },
+  render(c,s,t){
+    const om=4*s.vanne*s.moteur;
+    const dt=Math.max(0,Math.min(.05,t-lastT)); lastT=t;
+    ang+=om*dt; tours+=om*dt/(2*Math.PI);
+    const cs=Math.cos(ang), sn=Math.sin(ang);
+    const pin={x:XC-R*cs, y:YC+R*sn};
+    const xc=xcr(ang), pc=xc-LPR;
+    const opL=c.smooth(-.15,.15,sn), aL=s.moteur*opL, aR=s.moteur*(1-opL);
+    // volant, tiroir (décalé de 90°), crosse, piston, tige, bielle
+    c.set(gRot,{transform:`rotate(${(-ang*180/Math.PI).toFixed(2)} ${XC} ${YC})`});
+    c.set(tiroir,{transform:`translate(${(A*cs).toFixed(2)} 0)`});
+    c.set(piston,{x:(pc-15).toFixed(2)});
+    c.line(rod,{x:pc+15,y:335},{x:xc,y:335});
+    c.set(crosse,{x:(xc-13).toFixed(2)});
+    c.set(crossPin,{cx:xc.toFixed(2)});
+    c.line(bielle,{x:xc,y:335},{x:pin.x,y:pin.y});
+    c.set(manPin,{cx:pin.x.toFixed(2),cy:pin.y.toFixed(2)});
+    // vapeur : admission c4 d'un côté, échappement gris de l'autre
+    c.set(tintLs,{x:211,width:Math.max(0,pc-15-211),opacity:aL*.38});
+    c.set(tintLe,{x:211,width:Math.max(0,pc-15-211),opacity:aR*.16});
+    c.set(tintRs,{x:pc+15,width:Math.max(0,345-pc-15),opacity:aR*.38});
+    c.set(tintRe,{x:pc+15,width:Math.max(0,345-pc-15),opacity:aL*.16});
+    c.set(chLg,{opacity:s.vap*.3}); c.set(chLc,{opacity:aL*.6});
+    c.set(chRg,{opacity:s.vap*.3}); c.set(chRc,{opacity:aR*.6});
+    aExL.set({x:222,y:229},{x:222,y:207},aR);
+    aExR.set({x:328,y:229},{x:328,y:207},aL);
+    // feu, vapeur, bulles : fonctions pures du temps
+    c.set(steamT,{opacity:.3*s.feu});
+    c.set(pipeSteam,{opacity:s.vap*(.25+.75*s.vanne),'stroke-dashoffset':-40*t});
+    for(let i=0;i<4;i++){ const u=(t*.28+i*.37)%1;
+      c.set(bub[i],{cy:328-66*u,opacity:s.feu*.7*(1-u)}); }
+    for(let i=0;i<3;i++){ const fx=85+32*i;
+      c.set(flm[i],{transform:`translate(${fx} 445) scale(1 ${(0.9+0.18*Math.sin(t*7+i*2)).toFixed(3)})`,opacity:s.feu}); }
+    // points morts et poignée de vanne
+    c.set(pmg,{opacity:s.pm});
+    c.set(gV,{opacity:s.handles,'pointer-events':s.handles>.5?'auto':'none'});
+    c.set(gVC,{transform:`rotate(${(s.vanne*270).toFixed(1)} 275 190)`});
+    // panneau de valeurs
+    c.set(barV,{width:240*s.vanne});
+    vVanne.textContent=VM.fmt(s.vanne*100,0)+'\u00A0%';
+    const P0=5*s.vanne, pL=P0*aL, pR=P0*aR;
+    aPL.set({x:800,y:166},{x:800+14*pL,y:166},1);
+    aPR.set({x:870,y:198},{x:870-14*pR,y:198},1);
+    vPL.textContent=VM.fmt(pL,1)+'\u00A0bar';
+    vPR.textContent=VM.fmt(pR,1)+'\u00A0bar';
+    c.set(vPL,{fill:pL>pR?c.col.c4:c.col.muted});
+    c.set(vPR,{fill:pR>pL?c.col.c4:c.col.muted});
+    vVit.textContent=VM.fmt(om*9.5493,0)+'\u00A0tr/min';
+    vTours.textContent=VM.fmt(tours,1)+'\u00A0tours';
+    vPress.textContent=VM.fmt(5*s.feu,1)+'\u00A0bar';
+    c.set(ren,{opacity:s.formula});
+  },
+});
+</script>
+</body>
+</html>

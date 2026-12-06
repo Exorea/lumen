@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La fusée à étages</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La fusée à étages (Tsiolkovski). Table de valeurs unique :
+   départ 400 t (poids 3 924 kN, poussée 5 000 kN) ; fin de l'étage 1 : 100 t (rapport 4) ;
+   largage de la structure vide : 60 t -> 40 t ; fin de l'étage 2 : 10 t (rapport 4) ;
+   v_e = 3 000 m/s ; orbite ≈ 7,8 km/s ; g = 9,81 N/kg. Flèches à l'échelle : ECH px par kN. */
+const VE=3000, G=9.81, ECH=0.034;
+const M={m0:400, fin1:100, coque:60, apres:40, fin2:10, poussee:5000};
+const fmtKN=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' kN';
+const fuelOf=mm=>mm<=M.apres?mm-M.fin2:(mm>M.fin1?mm-M.fin1:0);
+
+VM.run({
+  title:'La fusée à étages',
+  level:'Niveau 7',
+  hint:'✋ glisse la poignée : part de carburant d’un étage unique',
+  base:{alt:0, e1:0, e2:0, f1:1, f2:1, sep:0, formula:0, handles:0, p:0.9},
+  formula:`<span>Δv = v<sub>e</sub> × ln</span>`
+    + VM.frac('m₀','m<sub>f</sub>')
+    + `<span>= <b id="dv"></b></span>`,
+  steps:[
+    {caption:'Les gaz éjectés la repoussent : pas d’air !', tag:'règle', state:{e1:1}, dur:5000},
+    {caption:'Au décollage, la poussée dépasse le poids.', state:{alt:0.25}, dur:4500},
+    {caption:'Vide, la fusée s’allège et accélère.', state:{f1:0, alt:0.55}, dur:6000},
+    {caption:'L’étage vide se détache : masse morte larguée.', tag:'règle', state:{e1:0, sep:1}, dur:5000},
+    {caption:'Allégé, le 2e étage double le gain.', tag:'exemple', state:{e2:1, f2:0, alt:1, formula:1}, dur:6500},
+    {caption:'À toi : remplis le réservoir unique !', state:{handles:1, p:0.9, sep:0, alt:0, e2:0, f2:1}, hold:true}
+  ],
+  setup(c){
+    const F=c.layer('fond');
+    c.el(F,'line',{x1:40,y1:480,x2:640,y2:480,stroke:c.col.line,'stroke-width':3});
+    for(let x=52;x<640;x+=24) c.el(F,'line',{x1:x,y1:482,x2:x-12,y2:494,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'rect',{x:296,y:436,width:14,height:44,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    c.el(F,'rect',{x:370,y:436,width:14,height:44,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    const note=c.el(F,'text',{x:40,y:514,'font-size':16,fill:c.col.muted}); note.textContent='schéma : pas à l’échelle';
+    // fusée : étage 1 (bas, violet, réservoir bleu) et étage 2 (haut)
+    const R=c.layer('fusee');
+    this.low=c.el(R,'g',{});
+    this.up=c.el(R,'g',{});
+    c.el(this.low,'rect',{x:312,y:280,width:56,height:150,rx:4,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.low,'rect',{x:322,y:296,width:36,height:120,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.w1=c.el(this.low,'rect',{x:322,y:296,width:36,height:120,fill:c.col.c4});
+    c.el(this.low,'path',{d:'M324 430 L356 430 L364 440 L316 440 Z',fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    this.flame1=c.el(this.low,'path',{d:'M330 440 L340 440 L350 440 Z',fill:c.col.c1,opacity:0});
+    const rng=VM.rng(7); this.gaz1=[];
+    for(let i=0;i<7;i++) this.gaz1.push(c.el(this.low,'circle',{cx:340+(rng()*2-1)*12,cy:446,r:4,fill:c.col.c1,opacity:0}));
+    c.el(this.up,'rect',{x:318,y:190,width:44,height:90,rx:4,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.up,'path',{d:'M318 190 L340 146 L362 190 Z',fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.el(this.up,'rect',{x:326,y:204,width:28,height:68,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    this.w2=c.el(this.up,'rect',{x:326,y:204,width:28,height:68,fill:c.col.c4});
+    this.seam=c.el(this.up,'line',{x1:318,y1:280,x2:362,y2:280,stroke:c.col.bg,'stroke-width':3});
+    this.noz2=c.el(this.up,'path',{d:'M328 280 L352 280 L358 292 L322 292 Z',fill:c.col.muted,stroke:c.col.line,'stroke-width':3,opacity:0});
+    this.flame2=c.el(this.up,'path',{d:'M332 292 L340 292 L348 292 Z',fill:c.col.c1,opacity:0});
+    this.gaz2=[];
+    for(let i=0;i<7;i++) this.gaz2.push(c.el(this.up,'circle',{cx:340+(rng()*2-1)*10,cy:298,r:4,fill:c.col.c1,opacity:0}));
+    // flèches de force (à l'échelle) et étiquettes
+    const A=c.layer('fleches');
+    this.aT=c.arrow(A,c.col.c1,5);
+    this.aW=c.arrow(A,c.col.c2,5);
+    this.tT=c.el(A,'text',{x:282,y:250,'font-size':18,'font-weight':700,fill:c.col.c1,'text-anchor':'end'}); this.tT.textContent='poussée';
+    this.tW=c.el(A,'text',{x:440,y:322,'font-size':18,'font-weight':700,fill:c.col.c2}); this.tW.textContent='poids';
+    this.t2e=c.el(A,'text',{x:640,y:66,'font-size':18,fill:c.col.muted,'text-anchor':'end',opacity:0}); this.t2e.textContent='2 étages : 8,3 km/s';
+    // panneau de valeurs
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.gA=c.el(P,'g',{});
+    this.gB=c.el(P,'g',{});
+    const lab=(G,y,t)=>{ const e=c.el(G,'text',{x:700,y,'font-size':18,fill:c.col.ink}); e.textContent=t; return e; };
+    const val=(G,y,col)=>c.el(G,'text',{x:940,y,'font-size':18,'font-weight':700,'text-anchor':'end',fill:col});
+    lab(this.gA,78,'masse'); this.vM=val(this.gA,78,c.col.ink);
+    lab(this.gA,112,'poids'); this.vP=val(this.gA,112,c.col.c2);
+    lab(this.gA,146,'poussée'); this.vPou=val(this.gA,146,c.col.c1);
+    lab(this.gA,180,'gain de vitesse'); this.vD=val(this.gA,180,c.col.c3);
+    lab(this.gB,78,'part de carburant'); this.vPart=val(this.gB,78,c.col.c4);
+    this.track=c.el(this.gB,'line',{x1:700,y1:104,x2:940,y2:104,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.handle=c.el(this.gB,'circle',{cx:929,cy:104,r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.handle,p=>{ c.stop('p'); c.state.p=c.clamp(0.5+(p.x-700)/240*0.42,0.5,0.92); });
+    lab(this.gB,140,'masse finale'); this.vMf=val(this.gB,140,c.col.ink);
+    lab(this.gB,174,'rapport de masse'); this.vR=val(this.gB,174,c.col.ink);
+    // jauge de vitesse 0 à 10 km/s
+    c.el(P,'line',{x1:700,y1:260,x2:940,y2:260,stroke:c.col.line,'stroke-width':3});
+    for(let k=0;k<=10;k+=2) c.el(P,'line',{x1:700+k*24,y1:252,x2:700+k*24,y2:268,stroke:c.col.line,'stroke-width':2});
+    for(let k=0;k<=10;k+=2){ const e=c.el(P,'text',{x:700+k*24,y:292,'font-size':16,fill:c.col.muted,'text-anchor':'middle'}); e.textContent=String(k); }
+    const uk=c.el(P,'text',{x:700,y:316,'font-size':16,fill:c.col.muted}); uk.textContent='km/s';
+    this.bar=c.el(P,'rect',{x:700,y:264,width:0,height:8,fill:c.col.c3});
+    c.el(P,'line',{x1:887.2,y1:244,x2:887.2,y2:280,stroke:c.col.c2,'stroke-width':3,'stroke-dasharray':'4 3'});
+    const ob=c.el(P,'text',{x:884,y:316,'font-size':16,fill:c.col.c2,'text-anchor':'middle'}); ob.textContent='orbite : 7,8 km/s';
+    this.tV=c.el(P,'text',{x:700,y:352,'font-size':20,'font-weight':700,fill:c.col.good,opacity:0});
+    const ve=c.el(P,'text',{x:700,y:384,'font-size':16,fill:c.col.muted}); ve.textContent='vitesse d’éjection : 3 000 m/s';
+    // barre de masse (carburant / fusée vide)
+    this.lMB=c.el(P,'text',{x:700,y:418,'font-size':18,fill:c.col.ink}); this.lMB.textContent='masse';
+    this.vMB=val(P,418,c.col.ink);
+    this.bF=c.el(P,'rect',{x:700,y:428,width:0,height:26,fill:c.col.c4});
+    this.bD=c.el(P,'rect',{x:700,y:428,width:0,height:26,fill:c.col.muted});
+    c.el(P,'rect',{x:700,y:428,width:240,height:26,fill:'none',stroke:c.col.line,'stroke-width':1.5});
+    c.el(P,'rect',{x:700,y:466,width:13,height:13,fill:c.col.c4});
+    const lg1=c.el(P,'text',{x:719,y:478,'font-size':16,fill:c.col.muted}); lg1.textContent='carburant';
+    c.el(P,'rect',{x:820,y:466,width:13,height:13,fill:c.col.muted});
+    const lg2=c.el(P,'text',{x:839,y:478,'font-size':16,fill:c.col.muted}); lg2.textContent='fusée vide';
+  },
+  render(c,s,t){
+    const h=s.handles, e=Math.min(1,s.e1+s.e2);
+    const m=M.fin1+(M.m0-M.fin1)*s.f1-M.coque*s.sep-(M.apres-M.fin2)*(1-s.f2);
+    const dv=VE*Math.log(M.m0/(M.fin1+(M.m0-M.fin1)*s.f1))+VE*Math.log(M.apres/(M.fin2+(M.apres-M.fin2)*s.f2));
+    const r=1/Math.max(.08,1-s.p);
+    const dvS=VE*Math.log(r);
+    const dvShow=dv*(1-h)+dvS*h;
+    const rise=100*s.alt, off=70*s.sep;
+    // fusée : l'étage 1 largué descend et s'estompe, la fusée ne garde que l'étage 2
+    c.set(this.low,{transform:`translate(0 ${-rise+off})`,opacity:1-s.sep});
+    c.set(this.up,{transform:`translate(0 ${-rise})`});
+    const fill1=s.f1*(1-h)+s.p*h;
+    c.set(this.w1,{y:296+120*(1-fill1),height:120*fill1});
+    c.set(this.w2,{y:204+68*(1-s.f2),height:68*s.f2,opacity:1-h});
+    c.set(this.seam,{opacity:1-h});
+    c.set(this.noz2,{opacity:s.sep});
+    const L1=(20+6*Math.sin(t*21))*s.e1;
+    this.flame1.setAttribute('d',`M330 440 L340 ${440+L1} L350 440 Z`);
+    this.flame1.setAttribute('opacity',s.e1);
+    const L2=(18+6*Math.sin(t*23))*s.e2;
+    this.flame2.setAttribute('d',`M332 292 L340 ${292+L2} L348 292 Z`);
+    this.flame2.setAttribute('opacity',s.e2);
+    for(let i=0;i<7;i++){
+      const p1=(t*110+i*15)%32, p2=(t*110+i*15+11)%32;
+      this.gaz1[i].setAttribute('cy',446+p1); this.gaz1[i].setAttribute('opacity',s.e1*(1-p1/32)*.9);
+      this.gaz2[i].setAttribute('cy',296+p2); this.gaz2[i].setAttribute('opacity',s.e2*(1-p2/32)*.9);
+    }
+    // flèches de force à l'échelle : poussée 5 000 kN, poids m·g
+    const mW=m*(1-h)+M.m0*h, base=436-rise;
+    this.aT.set({x:290,y:base},{x:290,y:base-170*e},Math.min(1,2*e));
+    c.set(this.tT,{y:base-170*e-14,opacity:e>.05?1:0});
+    const wl=mW*G*ECH;
+    this.aW.set({x:430,y:330-rise},{x:430,y:330-rise+wl},1-h);
+    c.set(this.tW,{y:322-rise,opacity:(1-h)*(wl>18?1:0)});
+    // panneau : lignes des étapes 1 à 5
+    this.vM.textContent=VM.fmt(m,0)+' t';
+    this.vP.textContent=fmtKN(m*G);
+    this.vPou.textContent=fmtKN(M.poussee*e);
+    this.vD.textContent=VM.fmt(dv/1000,1)+' km/s';
+    c.set(this.gA,{opacity:1-h});
+    // lignes de la dernière étape (étage unique)
+    this.vPart.textContent=VM.fmt(s.p*100,0)+' %';
+    this.vMf.textContent=VM.fmt(M.m0*(1-s.p),0)+' t';
+    this.vR.textContent=VM.fmt(r,1);
+    c.set(this.handle,{cx:700+(s.p-0.5)/0.42*240});
+    c.set(this.gB,{opacity:h});
+    this.handle.style.pointerEvents=h>.5?'auto':'none';
+    c.set(this.t2e,{opacity:h});
+    // jauge, formule, verdict
+    c.set(this.bar,{width:Math.max(0,Math.min(1,dvShow/10000))*240});
+    document.getElementById('dv').textContent=VM.fmt(dvShow/1000,1)+' km/s';
+    const ok=dvShow>=7790;
+    this.tV.textContent=ok?'orbite atteinte':'orbite manquée';
+    this.tV.setAttribute('fill',ok?c.col.good:c.col.c2);
+    c.set(this.tV,{opacity:Math.max(h,c.smooth(7790,8050,dvShow))});
+    // barre de masse : carburant + fusée vide
+    const mBar=m*(1-h)+M.m0*h;
+    const fuel=fuelOf(m)*(1-h)+M.m0*s.p*h;
+    const fw=Math.max(0,fuel/M.m0*240);
+    c.set(this.bF,{width:fw});
+    c.set(this.bD,{x:700+fw,width:Math.max(0,(mBar-fuel)/M.m0*240)});
+    this.lMB.textContent=h>.5?'masse de départ m₀':'masse';
+    this.vMB.textContent=VM.fmt(mBar,0)+' t';
+  }
+});
+</script></body></html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Er ou é</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Er ou é — l'astuce de la substitution. Pour choisir entre -er et -é, on remplace
+   le verbe par « vendre » ou « vendu » et on écoute la phrase :
+   « vendu » convient → participe passé → -é ; « vendre » convient → infinitif → -er.
+   La fin glisse ensuite dans le trou de la phrase. Limite : ce doute n'existe que
+   pour les verbes en -er ; « prendre → pris » ne sonne pas pareil, pas de choix. */
+VM.run({
+  title:'Er ou é', level:'Orthographe',
+  base:{ph1:1,ph2:0,ph3:0,ph4:0,subst:0,rule:0,barre:0,formula:0,handles:0,pick:0,ex:250,ey:320,rx:440,ry:320},
+  hint:'✋ glisse « é » ou « er » dans le trou',
+  steps:[
+    {caption:'La fin du verbe : -er ou -é ?', dur:4600},
+    {caption:'« Vendu » convient : mangé.', tag:'exemple', state:{subst:1}, dur:6200},
+    {caption:'Vendu → -é ; vendre → -er.', tag:'règle', state:{rule:1,formula:1}, dur:6400},
+    {caption:'« Il va vendre » : infinitif, manger.', tag:'exemple', state:{ph1:0,ph2:1}, dur:6200},
+    {caption:'« À vendre » convient : à manger.', tag:'exemple', state:{ph2:0,ph3:1}, dur:6200},
+    {caption:'« Pris » : pas de -er ni -é.', tag:'limite', state:{ph3:0,ph4:1,barre:1}, dur:5600},
+    {caption:'À toi : glisse la bonne fin.', state:{ph4:0,ph1:1,barre:0,handles:1}, hold:true},
+  ],
+  setup(c){
+    const K=c.col; this.K=K;
+    const PA=c.layer('panneau'), PH=c.layer('phrase'), SU=c.layer('subst'), FL=c.layer('fly'), CH=c.layer('chips');
+    this.tE=0; this.lastT=0; this.tP=0; this.subKey='~'; this.vKey='~'; this.flKey='~';
+    this.red=matchMedia('(prefers-reduced-motion: reduce)');
+    addEventListener('vm-step',()=>{ this.tE=this.lastT; });
+    const T=(p,x,y,fs,fill,anchor,w)=>c.el(p,'text',{x:x,y:y,'font-size':fs,fill:fill,
+      'text-anchor':anchor||'start','font-weight':w||400});
+    const GAP={y:96,width:66,height:48,rx:10,fill:'none',stroke:K.c1,'stroke-width':3.5,'stroke-dasharray':'7 5'};
+    // ----- quatre phrases (trois à trou, une limite) -----
+    this.gA=c.el(PH,'g',{});
+    T(this.gA,60,130,36,K.c3).textContent='Il a ';
+    this.mA=T(this.gA,175,130,36,K.c3,'start',700); this.mA.textContent='mang';
+    this.gapA=c.el(this.gA,'rect',Object.assign({x:272},GAP));
+    this.qA=T(this.gA,305,131,26,K.muted,'middle'); this.qA.textContent='?';
+    this.restA=T(this.gA,352,130,36,K.c3); this.restA.textContent=' une pomme';
+    this.slotA=T(this.gA,256,130,34,K.acc,'middle',700); this.slotA.textContent='vendu';
+    this.gB=c.el(PH,'g',{});
+    T(this.gB,60,130,36,K.c3).textContent='il va ';
+    this.mB=T(this.gB,175,130,36,K.c3,'start',700); this.mB.textContent='mang';
+    this.gapB=c.el(this.gB,'rect',Object.assign({},GAP,{x:286,y:92,width:72,height:56}));
+    this.qB=T(this.gB,322,131,26,K.muted,'middle'); this.qB.textContent='?';
+    this.slotB=T(this.gB,256,130,34,K.acc,'middle',700); this.slotB.textContent='vendre';
+    this.gC=c.el(PH,'g',{});
+    T(this.gC,48,130,36,K.c3).textContent='des gâteaux à ';
+    this.mC=T(this.gC,340,130,36,K.c3,'start',700); this.mC.textContent='mang';
+    this.gapC=c.el(this.gC,'rect',Object.assign({},GAP,{x:448,y:92,width:72,height:56}));
+    this.qC=T(this.gC,484,131,26,K.muted,'middle'); this.qC.textContent='?';
+    this.slotC=T(this.gC,410,130,34,K.acc,'middle',700); this.slotC.textContent='vendre';
+    this.gD=c.el(PH,'g',{});
+    T(this.gD,60,130,36,K.c3).textContent='il a ';
+    this.wD=T(this.gD,175,130,36,K.c2,'start',700); this.wD.textContent='pris';
+    // ----- deux jetons : « é » et « er » -----
+    this.gE=c.el(CH,'g',{});
+    this.rE=c.el(this.gE,'rect',{x:-32,y:-28,width:64,height:56,rx:12,fill:K.panel,stroke:K.c1,'stroke-width':3.5});
+    this.wE=T(this.gE,0,12,34,K.c1,'middle',700); this.wE.textContent='é';
+    this.sE=c.el(this.gE,'line',{x1:-26,y1:-22,x2:26,y2:22,stroke:K.c2,'stroke-width':4.5,'stroke-linecap':'round',opacity:0});
+    this.gR=c.el(CH,'g',{});
+    this.rR=c.el(this.gR,'rect',{x:-36,y:-28,width:72,height:56,rx:12,fill:K.panel,stroke:K.c1,'stroke-width':3.5});
+    this.wR=T(this.gR,0,12,34,K.c1,'middle',700); this.wR.textContent='er';
+    this.sR=c.el(this.gR,'line',{x1:-30,y1:-22,x2:30,y2:22,stroke:K.c2,'stroke-width':4.5,'stroke-linecap':'round',opacity:0});
+    // ----- ligne d'essai -----
+    this.sub=c.el(SU,'text',{x:56,y:448,'font-size':24,fill:K.ink});
+    this.su1=c.el(this.sub,'tspan',{});
+    this.su2=c.el(this.sub,'tspan',{});
+    this.su3=c.el(this.sub,'tspan',{});
+    this.su4=c.el(this.sub,'tspan',{});
+    // ----- verbes qui volent du panneau vers la phrase -----
+    this.fV=c.el(FL,'text',{'font-size':34,'font-weight':700,fill:K.acc,'text-anchor':'middle'});
+    this.fV.textContent='vendu';
+    this.fR=c.el(FL,'text',{'font-size':34,'font-weight':700,fill:K.acc,'text-anchor':'middle'});
+    this.fR.textContent='vendre';
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:K.panel,stroke:K.line});
+    T(PA,820,84,18,K.muted,'middle').textContent='le verbe de test';
+    T(PA,820,132,34,K.acc,'middle',700).textContent='vendre';
+    T(PA,820,162,18,K.muted,'middle').textContent='infinitif';
+    T(PA,820,216,34,K.acc,'middle',700).textContent='vendu';
+    T(PA,820,246,18,K.muted,'middle').textContent='participe passé';
+    c.el(PA,'line',{x1:706,y1:270,x2:934,y2:270,stroke:K.line,'stroke-width':2.5});
+    this.rl1=c.el(PA,'text',{x:820,y:308,'font-size':19,'text-anchor':'middle'});
+    let q=c.el(this.rl1,'tspan',{fill:K.acc,'font-weight':700}); q.textContent='« vendu » ';
+    q=c.el(this.rl1,'tspan',{fill:K.good}); q.textContent='convient ';
+    q=c.el(this.rl1,'tspan',{fill:K.ink}); q.textContent='→ ';
+    q=c.el(this.rl1,'tspan',{fill:K.c1,'font-weight':700}); q.textContent='-é';
+    this.rl2=c.el(PA,'text',{x:820,y:346,'font-size':19,'text-anchor':'middle'});
+    q=c.el(this.rl2,'tspan',{fill:K.acc,'font-weight':700}); q.textContent='« vendre » ';
+    q=c.el(this.rl2,'tspan',{fill:K.good}); q.textContent='convient ';
+    q=c.el(this.rl2,'tspan',{fill:K.ink}); q.textContent='→ ';
+    q=c.el(this.rl2,'tspan',{fill:K.c1,'font-weight':700}); q.textContent='-er';
+    c.el(PA,'line',{x1:706,y1:374,x2:934,y2:374,stroke:K.line,'stroke-width':2.5});
+    T(PA,820,404,18,K.muted,'middle').textContent='verdict';
+    this.vd=c.el(PA,'text',{x:820,y:452,'font-size':30,'font-weight':700,'text-anchor':'middle'});
+    this.vW=c.el(this.vd,'tspan',{});
+    this.vM=c.el(this.vd,'tspan',{});
+    // formule (morceau en direct à la dernière étape)
+    c.formula.innerHTML='<span style="color:'+K.acc+'">vendu</span><span>→</span>'
+      +'<span style="color:'+K.c1+'">-é</span><span>;</span>'
+      +'<span style="color:'+K.acc+'">vendre</span><span>→</span>'
+      +'<span style="color:'+K.c1+'">-er</span>'
+      +'<span id="flive" style="color:'+K.good+'"></span>';
+    // ----- glisser les jetons (dernière étape) -----
+    this.pe={x:0,y:0}; this.pr={x:0,y:0};
+    const zone=p=>(p.x>215&&p.x<395&&p.y>80&&p.y<240);
+    c.drag(this.gE,
+      p=>{ this.pe=p; c.stop('ex','ey'); c.state.ex=c.clamp(p.x,90,590); c.state.ey=c.clamp(p.y,90,460); },
+      p=>{ this.pe=p; },
+      ()=>{ const s=c.state;
+        if(zone(this.pe)){ c.stop('ex','ey'); s.ex=277; s.ey=118; c.stop('pick'); s.pick=1;
+                           c.stop('rx','ry'); s.rx=440; s.ry=320; this.tP=this.lastT; }
+        else{ c.stop('ex','ey'); s.ex=250; s.ey=320;
+              if(s.pick===1){ c.stop('pick'); s.pick=0; } } });
+    c.drag(this.gR,
+      p=>{ this.pr=p; c.stop('rx','ry'); c.state.rx=c.clamp(p.x,90,590); c.state.ry=c.clamp(p.y,90,460); },
+      p=>{ this.pr=p; },
+      ()=>{ const s=c.state;
+        if(zone(this.pr)){ c.stop('rx','ry'); s.rx=292; s.ry=118; c.stop('pick'); s.pick=2;
+                           c.stop('ex','ey'); s.ex=250; s.ey=320; this.tP=this.lastT; }
+        else{ c.stop('rx','ry'); s.rx=440; s.ry=320;
+              if(s.pick===2){ c.stop('pick'); s.pick=0; } } });
+  },
+  substData(st,pick){
+    if(st===1) return [['« il a ','ink',0],['vendu','acc',1],[' une pomme »','ink',0],['  ✓ convient','good',1]];
+    if(st===2) return [['participe → ','ink',0],['-é','c1',1],['  ;  ','ink',0],['infinitif → -er','c1',1]];
+    if(st===3) return [['« il va ','ink',0],['vendre','acc',1],[' »','ink',0],['  ✓ convient','good',1]];
+    if(st===4) return [['« des gâteaux à ','ink',0],['vendre','acc',1],[' »','ink',0],['  ✓ convient','good',1]];
+    if(st===5) return [['« prendre » → ','ink',0],['pris','c2',1],['','ink',0],[' : sons différents','c2',0]];
+    if(st===6){
+      if(pick===1) return [['« il a ','ink',0],['vendu','acc',1],[' une pomme »','ink',0],['  ✓ convient','good',1]];
+      if(pick===2) return [['« il a ','ink',0],['vendre','acc',1],[' une pomme »','ink',0],['  ✗ ne convient pas','c2',1]];
+    }
+    return null;
+  },
+  verdictData(st,pick){
+    const K=this.K;
+    if(st===0) return ['?','',K.muted,null,40];
+    if(st===1) return ['mangé',' ✓',K.c1,K.good,30];
+    if(st===2) return ['-er / -é','',K.c1,null,30];
+    if(st===3) return ['manger',' ✓',K.c1,K.good,30];
+    if(st===4) return ['à manger',' ✓',K.c1,K.good,30];
+    if(st===5) return ['pas de choix','',K.c2,null,30];
+    if(pick===1) return ['mangé',' ✓',K.c1,K.good,30];
+    if(pick===2) return ['manger',' ✗',K.c1,K.c2,30];
+    return ['?','',K.muted,null,40];
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const st=c.step(), K=c.col, sm=c.smooth, lp=c.lerp;
+    const RM=this.red&&this.red.matches;
+    const tau=RM?1e6:Math.max(0,t-this.tE);
+    const pulse=RM?0.7:(0.55+0.35*Math.sin(2.5*t));
+    // ----- mot de substitution dans le créneau du verbe -----
+    const cross=sm(0.9,1.2,tau)*(1-sm(2.4,2.7,tau));
+    const slotA=(st===1)?cross:0, slotB=(st===3)?cross:0, slotC=(st===4)?cross:0;
+    const bA=1-slotA, bB=1-slotB, bC=1-slotC;
+    // ----- occupation des trous par les jetons -----
+    let ocE=0, ocR=0, occB=0, occC=0;
+    if(st===1) ocE=sm(2.9,3.5,tau);
+    else if(st===2) ocE=1;
+    else if(st===3) occB=sm(2.9,3.5,tau);
+    else if(st===4) occC=sm(2.9,3.5,tau);
+    else if(st===6){
+      const ge=1-sm(20,45,Math.hypot(s.ex-277,s.ey-118));
+      const gr=1-sm(20,45,Math.hypot(s.rx-292,s.ry-118));
+      ocE=ge*(1-gr); ocR=gr*(1-ge);
+    }
+    const occA=Math.max(ocE,(st===6?ocR:0));
+    // ----- phrases -----
+    c.set(this.gA,{opacity:s.ph1}); c.set(this.gB,{opacity:s.ph2});
+    c.set(this.gC,{opacity:s.ph3}); c.set(this.gD,{opacity:s.ph4});
+    const hov=(s.handles>0.5)&&c.isDragging();
+    c.set(this.mA,{opacity:bA});
+    c.set(this.gapA,{opacity:bA*(1-occA),stroke:hov?K.acc:K.c1,'stroke-width':hov?4.5:3.5});
+    c.set(this.qA,{opacity:bA*(1-occA)*pulse});
+    c.set(this.slotA,{opacity:slotA});
+    this.restA.setAttribute('x',String(352-56*ocE-26*((st===6)?ocR:0)));
+    c.set(this.mB,{opacity:bB});
+    c.set(this.gapB,{opacity:bB*(1-occB)});
+    c.set(this.qB,{opacity:bB*(1-occB)*pulse});
+    c.set(this.slotB,{opacity:slotB});
+    c.set(this.mC,{opacity:bC});
+    c.set(this.gapC,{opacity:bC*(1-occC)});
+    c.set(this.qC,{opacity:bC*(1-occC)*pulse});
+    c.set(this.slotC,{opacity:slotC});
+    // ----- jetons « é » et « er » -----
+    const HE={x:250,y:320}, HR={x:440,y:320}, LE={x:277,y:118}, LB={x:322,y:120}, LC={x:484,y:120};
+    let PE={x:HE.x,y:HE.y}, PR={x:HR.x,y:HR.y};
+    if(st===1) PE=lp(HE,LE,sm(2.9,3.5,tau));
+    else if(st===2) PE={x:LE.x,y:LE.y};
+    else if(st===3){ PE=(tau<0.3)?{x:LE.x,y:LE.y}:{x:HE.x,y:HE.y}; PR=lp(HR,LB,sm(2.9,3.5,tau)); }
+    else if(st===4) PR=(tau<0.3)?{x:LB.x,y:LB.y}:lp(HR,LC,sm(2.9,3.5,tau));
+    else if(st===5) PR=(tau<0.3)?{x:LC.x,y:LC.y}:{x:HR.x,y:HR.y};
+    else if(st===6){ PE={x:s.ex,y:s.ey}; PR={x:s.rx,y:s.ry}; }
+    this.gE.setAttribute('transform','translate('+PE.x+' '+PE.y+')');
+    this.gR.setAttribute('transform','translate('+PR.x+' '+PR.y+')');
+    const act=s.handles>0.5;
+    const poof=1-sm(0,0.25,tau)+sm(0.35,0.6,tau), pin=sm(0.35,0.6,tau);
+    c.set(this.rE,{opacity:(st===3)?pin:(1-ocE),stroke:act?K.acc:K.c1,'stroke-width':act?4:3.5});
+    c.set(this.rR,{opacity:(st===4||st===5)?((tau<0.3)?1:pin):(1-ocR),stroke:act?K.acc:K.c1,'stroke-width':act?4:3.5});
+    c.set(this.sE,{opacity:s.barre}); c.set(this.sR,{opacity:s.barre});
+    let goE=1-0.6*s.barre, goR=1-0.6*s.barre;
+    if(st===3) goE*=poof;
+    if(st===4||st===5) goR*=poof;
+    c.set(this.gE,{opacity:goE}); c.set(this.gR,{opacity:goR});
+    for(const g of [this.gE,this.gR]){
+      g.style.pointerEvents=act?'all':'none'; g.style.cursor=act?'grab':'default';
+    }
+    // ----- vol du verbe de test, du panneau vers la phrase -----
+    const flight=(P0,P1)=>{ const u=sm(0.2,1.1,tau), p=lp(P0,P1,u);
+      return {x:p.x, y:p.y-55*Math.sin(Math.PI*u), o:sm(0.2,0.45,tau)*(1-sm(0.85,1.1,tau))}; };
+    let fv={x:0,y:0,o:0}, fr={x:0,y:0,o:0};
+    if(st===1) fv=flight({x:820,y:216},{x:256,y:130});
+    if(st===3) fr=flight({x:820,y:132},{x:256,y:130});
+    if(st===4) fr=flight({x:820,y:132},{x:410,y:130});
+    this.fV.setAttribute('x',fv.x); this.fV.setAttribute('y',fv.y); c.set(this.fV,{opacity:fv.o});
+    this.fR.setAttribute('x',fr.x); this.fR.setAttribute('y',fr.y); c.set(this.fR,{opacity:fr.o});
+    // ----- ligne d'essai -----
+    let subOp=0;
+    if(st===1||st===3||st===4) subOp=sm(1.4,1.8,tau);
+    else if(st===2) subOp=sm(0.3,0.7,tau);
+    else if(st===5) subOp=sm(0.6,1.0,tau);
+    else if(st===6) subOp=(s.pick>0)?sm(this.tP,this.tP+0.35,t):0;
+    c.set(this.sub,{opacity:s.subst*subOp});
+    const SD=this.substData(st,s.pick), sKey=st+'|'+s.pick;
+    if(SD&&sKey!==this.subKey){
+      this.subKey=sKey;
+      const M={ink:K.ink,acc:K.acc,good:K.good,c1:K.c1,c2:K.c2}, TS=[this.su1,this.su2,this.su3,this.su4];
+      for(let i=0;i<4;i++){
+        TS[i].textContent=SD[i][0]; TS[i].setAttribute('fill',M[SD[i][1]]);
+        TS[i].setAttribute('font-weight',SD[i][2]?'700':'400');
+      }
+    }
+    // ----- panneau : règle et verdict -----
+    c.set(this.rl1,{opacity:s.rule}); c.set(this.rl2,{opacity:s.rule});
+    const V=this.verdictData(st,s.pick);
+    let vOp=0;
+    if(st===0) vOp=sm(0.3,0.7,tau);
+    else if(st===1||st===3||st===4) vOp=sm(3.4,3.8,tau);
+    else if(st===2) vOp=sm(0.5,0.9,tau);
+    else if(st===5) vOp=sm(0.8,1.2,tau);
+    else vOp=(s.pick>0)?sm(this.tP,this.tP+0.35,t):sm(0.3,0.7,tau);
+    c.set(this.vd,{opacity:vOp});
+    const vKey=st+'|'+s.pick;
+    if(vKey!==this.vKey){
+      this.vKey=vKey;
+      this.vW.textContent=V[0]; this.vW.setAttribute('fill',V[2]);
+      this.vM.textContent=V[1]; this.vM.setAttribute('fill',V[3]||K.ink);
+      this.vd.setAttribute('font-size',V[4]);
+    }
+    // ----- formule en direct -----
+    const fl=document.getElementById('flive');
+    if(fl){
+      let txt='', col=K.good;
+      if(st===3) txt=' ; « il va vendre » ✓';
+      else if(st===4) txt=' ; « des gâteaux à vendre » ✓';
+      else if(st===5){ txt=' ; « pris » : pas de choix'; col=K.c2; }
+      else if(st===6){
+        if(s.pick===1) txt=' ; « vendu » ✓';
+        else if(s.pick===2){ txt=' ; « vendre » ✗'; col=K.c2; }
+      }
+      if(txt!==this.flKey){ this.flKey=txt; fl.textContent=txt; fl.style.color=col; }
+    }
+  },
+});
+</script></body></html>

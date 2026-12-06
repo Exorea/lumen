@@ -1,0 +1,292 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Les années bissextiles</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les années bissextiles : le calendrier compte 365 j, la Terre met 365,2422 j à boucler
+   son tour ; le reste (0,2422 j/an) s'accumule dans un réservoir : tous les 4 ans on
+   rattrape un jour entier, le 29 février (alors qu'il ne manquait que 0,97 j).
+   Le trop-plein (0,0312 j / 4 ans, soit 3,12 j / 400 ans) fait sauter 3 siècles sur 4 :
+   divisible par 100 → sautée, sauf divisible par 400. D'où 97 bissextiles en 400 ans,
+   une année moyenne de 365,2425 j, presque l'année tropique (365,2422 j). */
+const XAN=a=>708+(a-1896)*228/208;   // année → abscisse de la poignée sur la règle
+
+VM.run({
+  title:'Les années bissextiles', level:'Géométrie et nombres',
+  base:{wl:0,an:1900,bloc:0,gap:0,zb1:0,zb2:0,zb3:0,zb4:0,card2:0,card3:0,
+        pb1:1,pb1b:0,pb1c:0,pb2:0,pb3:0,pb3r:0,pb4:0,pb4a:0,formula:0,handles:0},
+  hint:'✋ glisse l’année le long de la règle',
+  steps:[
+    {caption:'365 jours comptés, 365,2422 réels.',tag:'règle',state:{wl:0.2422,zb1:1},dur:6500},
+    {caption:'Le trop-plein : un 29 février.',tag:'règle',state:{zb1:0,zb2:1,wl:0.9688,bloc:1,pb1b:1},tween:2800,dur:7500},
+    {caption:'On ajoute 1, il manquait 0,97.',tag:'limite',state:{zb2:0,zb3:1,gap:1,pb1c:1},dur:6500},
+    {caption:'1900 : divisible par 4, sautée.',tag:'contre-exemple',state:{zb3:0,zb4:1,pb1:0,pb2:1,pb3:1},dur:7000},
+    {caption:'Par 400 : 2000 oui, 2100 non.',tag:'exemple',state:{an:2000,card2:1,card3:1,pb3r:1,formula:1},dur:7000},
+    {caption:'97 bissextiles, moyenne 365,2425 j.',tag:'règle',state:{pb3:0,pb4:1,pb4a:1},dur:7000},
+    {caption:'Glisse l’année : bissextile ou pas ?',state:{an:2024,handles:1,pb4a:0},hold:true},
+  ],
+  setup(c){
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{});e.textContent=txt;return e;};
+    const ORB=c.layer('orbe'),TK=c.layer('tank'),Z1=c.layer('z1'),Z2=c.layer('z2'),
+          Z3=c.layer('z3'),CA=c.layer('cards'),PA=c.layer('pan'),LE=c.layer('ledger'),
+          TE=c.layer('test'),ST=c.layer('strip'),BI=c.layer('bilan'),SL=c.layer('slide');
+    this.Z1=Z1; this.Z2=Z2; this.Z3=Z3; this.CA=CA; this.LE=LE; this.TE=TE;
+    this.ST=ST; this.BI=BI; this.SL=SL;
+    // ---------- la Terre sur son orbite ----------
+    c.el(ORB,'ellipse',{cx:185,cy:152,rx:102,ry:74,fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(ORB,'circle',{cx:185,cy:152,r:15,fill:c.col.c3});
+    this.ter=c.el(ORB,'circle',{r:10,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2});
+    const lt=c.el(ORB,'text',{x:185,y:66,'font-size':20,'text-anchor':'middle',fill:c.col.ink});
+    tsp(lt,'1 tour : ');
+    tsp(lt,'365,2422\u00A0j',{fill:c.col.c3,'font-weight':700,'font-size':22});
+    // ---------- le réservoir du reste ----------
+    c.el(TK,'path',{d:'M70 288 L70 462 L300 462 L300 288',fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.wat=c.el(TK,'rect',{x:73,width:225,fill:c.col.c3,opacity:.85});
+    c.el(TK,'line',{x1:70,y1:288,x2:300,y2:288,stroke:c.col.c1,'stroke-width':3,'stroke-dasharray':'10 8'});
+    const lj=c.el(TK,'text',{x:64,y:293,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    lj.textContent='1\u00A0j';
+    this.drops=[];
+    for(let k=0;k<4;k++) this.drops.push(c.el(TK,'circle',{cx:110+55*k,cy:245,r:8,fill:c.col.c3,opacity:0}));
+    this.cpt=c.el(TK,'text',{x:306,y:344,'font-size':20,'font-weight':700,fill:c.col.ink,opacity:0});
+    this.gapB=c.el(TK,'rect',{x:72,y:288.5,width:226,height:5,fill:c.col.c2,opacity:0});
+    this.gapL=c.el(TK,'line',{x1:299,y1:291,x2:305,y2:296,stroke:c.col.c2,'stroke-width':3,opacity:0});
+    this.gapT=c.el(TK,'text',{x:308,y:301,'font-size':18,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.gapT.textContent='0,03\u00A0j';
+    this.blk=c.el(TK,'g',{opacity:0});
+    c.el(this.blk,'rect',{x:105,y:252,width:160,height:36,rx:9,fill:c.col.c1});
+    const bt=c.el(this.blk,'text',{x:185,y:278,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    bt.textContent='29 février';
+    // ---------- zone droite, étape 1 : la fin de l'année en zoom ----------
+    const z1t=c.el(Z1,'text',{x:405,y:190,'font-size':19,fill:c.col.muted});
+    z1t.textContent='fin de la 1ʳᵉ année (zoom)';
+    c.el(Z1,'rect',{x:395,y:282,width:116.2,height:12,fill:c.col.c3,opacity:.25});
+    c.el(Z1,'line',{x1:395,y1:288,x2:635,y2:288,stroke:c.col.muted,'stroke-width':3});
+    c.el(Z1,'line',{x1:395,y1:278,x2:395,y2:298,stroke:c.col.ink,'stroke-width':4});
+    c.el(Z1,'line',{x1:511.2,y1:278,x2:511.2,y2:298,stroke:c.col.c3,'stroke-width':4});
+    let tx=c.el(Z1,'text',{x:410,y:262,'font-size':18,'text-anchor':'middle',fill:c.col.ink});
+    tx.textContent='calendrier';
+    tx=c.el(Z1,'text',{x:511,y:262,'font-size':18,'text-anchor':'middle',fill:c.col.c3});
+    tx.textContent='Terre';
+    tx=c.el(Z1,'text',{x:395,y:328,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    tx.textContent='365\u00A0j';
+    tx=c.el(Z1,'text',{x:511,y:328,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    tx.textContent='365,2422\u00A0j';
+    tx=c.el(Z1,'text',{x:453,y:390,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    tx.textContent='+0,2422\u00A0j';
+    this.ar1=c.arrow(Z1,c.col.c3,3);
+    // ---------- zone droite, étape 2 : le rythme des 29 ----------
+    tx=c.el(Z2,'text',{x:405,y:200,'font-size':26,'font-weight':700,fill:c.col.c1});
+    tx.textContent='un 29 février';
+    tx=c.el(Z2,'text',{x:405,y:236,'font-size':26,'font-weight':700,fill:c.col.c1});
+    tx.textContent='tous les 4 ans';
+    c.el(Z2,'line',{x1:396,y1:264,x2:629.6,y2:264,stroke:c.col.c1,'stroke-width':3,'stroke-dasharray':'8 8',opacity:.7});
+    [396,454.4,512.8,571.2,629.6].forEach(x=>
+      c.el(Z2,'line',{x1:x,y1:264,x2:x,y2:310,stroke:c.col.c1,'stroke-width':3,'stroke-dasharray':'6 7',opacity:.7}));
+    c.el(Z2,'line',{x1:396,y1:320,x2:629.6,y2:320,stroke:c.col.muted,'stroke-width':3});
+    for(let y=1996;y<=2028;y++){
+      const leap=((y%4===0)&&(y%100!==0))||(y%400===0), x=396+(y-1996)*7.3;
+      if(leap) c.el(Z2,'circle',{cx:x,cy:320,r:10,fill:c.col.c1});
+      else c.el(Z2,'circle',{cx:x,cy:320,r:3,fill:c.col.muted});
+    }
+    [[1996,'start'],[2012,'middle'],[2028,'end']].forEach(a=>{
+      const t=c.el(Z2,'text',{x:396+(a[0]-1996)*7.3,y:356,'font-size':19,'text-anchor':a[1],fill:c.col.ink});
+      t.textContent=a[0];
+    });
+    // ---------- zone droite, étape 3 : 0,97 rattrapé sur 1 ----------
+    tx=c.el(Z3,'text',{x:405,y:200,'font-size':24,'font-weight':700,fill:c.col.ink});
+    tx.textContent='en 4 ans';
+    let r=c.el(Z3,'text',{x:420,y:258,'font-size':19,fill:c.col.muted});
+    tsp(r,'manque : ');
+    tsp(r,'0,97\u00A0j',{fill:c.col.c3,'font-weight':700,'font-size':24});
+    c.el(Z3,'rect',{x:420,y:268,width:193.8,height:26,fill:c.col.c3});
+    r=c.el(Z3,'text',{x:420,y:322,'font-size':19,fill:c.col.muted});
+    tsp(r,'ajouté : ');
+    tsp(r,'1\u00A0j',{fill:c.col.c1,'font-weight':700,'font-size':24});
+    c.el(Z3,'rect',{x:420,y:332,width:200,height:26,fill:c.col.c1});
+    c.el(Z3,'rect',{x:613.8,y:332,width:6.2,height:26,fill:c.col.c2});
+    c.el(Z3,'line',{x1:597,y1:373,x2:617,y2:358,stroke:c.col.c2,'stroke-width':3});
+    tx=c.el(Z3,'text',{x:420,y:384,'font-size':22,'font-weight':700,fill:c.col.c2});
+    tx.textContent='0,0312\u00A0j de trop';
+    tx=c.el(Z3,'text',{x:420,y:428,'font-size':18,fill:c.col.muted});
+    tx.textContent='4 × 0,2422 = 0,9688';
+    // ---------- zone droite, étapes 4+ : les trois siècles ----------
+    const card=(y,h)=>c.el(CA,'rect',{x:380,y:y,width:260,height:h,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    card(46,160);
+    tx=c.el(CA,'text',{x:402,y:84,'font-size':26,'font-weight':700,fill:c.col.ink}); tx.textContent='février 1900';
+    tx=c.el(CA,'text',{x:402,y:120,'font-size':20,fill:c.col.muted}); tx.textContent='4 × 475 = 1900';
+    tx=c.el(CA,'text',{x:402,y:152,'font-size':21,'font-weight':700,fill:c.col.c2}); tx.textContent='100 × 19 = 1900';
+    tx=c.el(CA,'text',{x:402,y:184,'font-size':22,'font-weight':700,fill:c.col.c2}); tx.textContent='sautée';
+    tx=c.el(CA,'text',{x:585,y:192,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.c2}); tx.textContent='29';
+    c.el(CA,'line',{x1:557,y1:176,x2:613,y2:176,stroke:c.col.c2,'stroke-width':5});
+    card(222,144);
+    tx=c.el(CA,'text',{x:402,y:260,'font-size':26,'font-weight':700,fill:c.col.ink}); tx.textContent='février 2000';
+    this.g2=c.el(CA,'g',{opacity:0});
+    tx=c.el(this.g2,'text',{x:402,y:298,'font-size':21,'font-weight':700,fill:c.col.good}); tx.textContent='400 × 5 = 2000';
+    tx=c.el(this.g2,'text',{x:402,y:336,'font-size':22,'font-weight':700,fill:c.col.good}); tx.textContent='bissextile';
+    tx=c.el(this.g2,'text',{x:585,y:340,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.good}); tx.textContent='29';
+    this.q2=c.el(CA,'text',{x:585,y:340,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.q2.textContent='?';
+    card(376,124);
+    tx=c.el(CA,'text',{x:402,y:412,'font-size':26,'font-weight':700,fill:c.col.ink}); tx.textContent='février 2100';
+    this.g3=c.el(CA,'g',{opacity:0});
+    tx=c.el(this.g3,'text',{x:402,y:446,'font-size':20,'font-weight':700,fill:c.col.c2}); tx.textContent='100 × 21 = 2100';
+    tx=c.el(this.g3,'text',{x:402,y:478,'font-size':22,'font-weight':700,fill:c.col.c2}); tx.textContent='sautée';
+    tx=c.el(this.g3,'text',{x:585,y:476,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.c2}); tx.textContent='29';
+    c.el(this.g3,'line',{x1:557,y1:460,x2:613,y2:460,stroke:c.col.c2,'stroke-width':5});
+    this.q3=c.el(CA,'text',{x:585,y:476,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.q3.textContent='?';
+    // ---------- panneau droit ----------
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    // étapes 1–3 : le compte
+    const row=(y,lab,val,col)=>{
+      const t=c.el(LE,'text',{x:700,y:y});
+      tsp(t,lab,{'font-size':19,fill:c.col.muted});
+      tsp(t,val,{'font-size':27,'font-weight':700,fill:col});
+      return t;
+    };
+    row(100,'comptée : ','365\u00A0j',c.col.ink);
+    row(154,'réelle : ','365,2422\u00A0j',c.col.c3);
+    row(208,'reste : ','0,2422\u00A0j/an',c.col.c3);
+    this.l4=row(268,'en 4 ans : ','0,97\u00A0j',c.col.c3);
+    this.l5=row(322,'ajouté : ','1 jour',c.col.c1);
+    this.l6=row(382,'de trop : ','0,0312\u00A0j',c.col.c2);
+    this.l7=row(442,'sur 400 ans : ','3,12\u00A0j',c.col.c2);
+    // étapes 4–7 : l'année testée
+    tx=c.el(TE,'text',{x:700,y:84,'font-size':19,fill:c.col.muted}); tx.textContent='année testée';
+    this.tan=c.el(TE,'text',{x:820,y:148,'font-size':58,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    this.tver=c.el(TE,'text',{x:820,y:206,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    this.tf1=c.el(TE,'text',{x:820,y:244,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    this.tf2=c.el(TE,'text',{x:820,y:274,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    c.el(TE,'line',{x1:700,y1:292,x2:940,y2:292,stroke:c.col.line,'stroke-width':3,opacity:.7});
+    // étapes 4–5 : les siècles
+    this.pill=c.el(ST,'rect',{x:696,y:365,width:248,height:32,rx:9,fill:c.col.acc,opacity:0});
+    [1700,1800,1900,2000,2100].forEach((yy,i)=>{
+      const ry=312+38*i;
+      let t=c.el(ST,'text',{x:706,y:ry,'font-size':22,'font-weight':700,fill:c.col.ink});
+      t.textContent=yy;
+      if(yy===2000){
+        this.sv0=c.el(ST,'text',{x:788,y:ry,'font-size':20,'font-weight':700,fill:c.col.good,opacity:0});
+        this.sv0.textContent='bissextile';
+        this.sq0=c.el(ST,'text',{x:788,y:ry,'font-size':20,'font-weight':700,fill:c.col.muted});
+        this.sq0.textContent='?';
+      } else if(yy===2100){
+        this.sv1=c.el(ST,'text',{x:788,y:ry,'font-size':20,'font-weight':700,fill:c.col.c2,opacity:0});
+        this.sv1.textContent='sautée';
+        this.sq1=c.el(ST,'text',{x:788,y:ry,'font-size':20,'font-weight':700,fill:c.col.muted});
+        this.sq1.textContent='?';
+      } else {
+        t=c.el(ST,'text',{x:788,y:ry,'font-size':20,'font-weight':700,fill:c.col.c2});
+        t.textContent='sautée';
+      }
+    });
+    // étapes 6–7 : le bilan
+    this.b1=c.el(BI,'text',{x:700,y:312,'font-size':19,fill:c.col.muted,opacity:0});
+    this.b1.textContent='en 400 ans (100 − 3) :';
+    this.b2=c.el(BI,'text',{x:700,y:350,'font-size':30,'font-weight':700,fill:c.col.good,opacity:0});
+    this.b2.textContent='97 bissextiles';
+    this.b3=c.el(BI,'text',{x:700,y:414,opacity:0});
+    tsp(this.b3,'moyenne : ',{'font-size':19,fill:c.col.muted});
+    tsp(this.b3,'365,2425\u00A0j',{'font-size':26,'font-weight':700,fill:c.col.good});
+    this.b4=c.el(BI,'text',{x:700,y:462,opacity:0});
+    tsp(this.b4,'tropique : ',{'font-size':19,fill:c.col.muted});
+    tsp(this.b4,'365,2422\u00A0j',{'font-size':26,'font-weight':700,fill:c.col.c3});
+    // étape 7 : la règle des années
+    c.el(SL,'line',{x1:708,y1:316,x2:936,y2:316,stroke:c.col.line,'stroke-width':4});
+    c.el(SL,'circle',{cx:XAN(1900),cy:316,r:6,fill:c.col.c2});
+    c.el(SL,'circle',{cx:XAN(2000),cy:316,r:6,fill:c.col.good});
+    c.el(SL,'circle',{cx:XAN(2100),cy:316,r:6,fill:c.col.c2});
+    [[1900,700,'start'],[2000,XAN(2000),'middle'],[2100,940,'end']].forEach(a=>{
+      const t=c.el(SL,'text',{x:a[1],y:352,'font-size':18,'text-anchor':a[2],fill:c.col.muted});
+      t.textContent=a[0];
+    });
+    this.knob=c.el(SL,'circle',{cy:316,r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(SL,'circle',{cy:316,r:28,fill:'transparent'});
+    const pose=p=>{c.stop('an'); c.state.an=c.clamp(Math.round(1896+(p.x-708)*208/228),1896,2104);};
+    c.drag(this.hit,pose,pose);
+    // formule
+    c.formula.innerHTML='<span>bissextile : <span style="color:'+c.col.c1+'">par 4</span>'
+      +', <span style="color:'+c.col.c2+'">sauf par 100</span>'
+      +', <span style="color:'+c.col.good+'">sauf par 400</span></span>';
+  },
+  render(c,s,t){
+    // la Terre tourne (mouvement pur, fonction du temps)
+    const th=t*0.7;
+    c.set(this.ter,{cx:185+102*Math.cos(th),cy:152-74*Math.sin(th)});
+    // réservoir : niveau d'eau (en jours), gouttes, trop-plein
+    const L=c.clamp(s.wl,0,0.9688), phi=L/0.9688;
+    c.set(this.wat,{y:462-174*L,height:174*L});
+    for(let k=0;k<4;k++){
+      const fr=(0.25*(k+1)-phi)/0.12;
+      let o=0;
+      if(fr>0&&fr<1){
+        o=c.smooth(0,.15,fr)*(1-c.smooth(.82,1,fr));
+        const yb=462-174*Math.min(0.9688,0.2422*(k+1));
+        c.set(this.drops[k],{cy:245+(yb-245)*c.ease(fr)});
+      }
+      c.set(this.drops[k],{opacity:o});
+    }
+    const n=Math.round(L/0.2422);
+    this.cpt.textContent=(n===1)?'1 an':(n+' ans');
+    c.set(this.cpt,{opacity:(n>=1)?1:0});
+    const q=s.bloc*c.smooth(.9,1,phi);
+    c.set(this.blk,{opacity:q,transform:'translate(0 '+(34*(1-q)).toFixed(1)+')'});
+    c.set(this.gapB,{opacity:.45*s.gap});
+    c.set(this.gapL,{opacity:s.gap});
+    c.set(this.gapT,{opacity:s.gap});
+    // zones de droite
+    c.set(this.Z1,{opacity:s.zb1});
+    c.set(this.Z2,{opacity:s.zb2});
+    c.set(this.Z3,{opacity:s.zb3});
+    this.ar1.set({x:453,y:402},{x:282,y:266},.9*s.zb1);
+    c.set(this.CA,{opacity:s.zb4});
+    c.set(this.g2,{opacity:s.card2}); c.set(this.q2,{opacity:1-s.card2});
+    c.set(this.g3,{opacity:s.card3}); c.set(this.q3,{opacity:1-s.card3});
+    // panneau : le compte (étapes 1–3)
+    c.set(this.LE,{opacity:s.pb1});
+    c.set(this.l4,{opacity:s.pb1b}); c.set(this.l5,{opacity:s.pb1b});
+    c.set(this.l6,{opacity:s.pb1c}); c.set(this.l7,{opacity:s.pb1c});
+    // panneau : l'année testée (étapes 4–7)
+    c.set(this.TE,{opacity:s.pb2});
+    const an=Math.round(c.clamp(s.an,1896,2104));
+    const m4=(an%4===0), m100=(an%100===0), m400=(an%400===0);
+    const bis=(m4&&!m100)||m400;
+    this.tan.textContent=an;
+    this.tver.textContent=bis?'bissextile':'pas bissextile';
+    c.set(this.tver,{fill:bis?c.col.good:c.col.c2});
+    if(m400){
+      this.tf1.textContent=an+' = 400 × '+(an/400);
+      c.set(this.tf1,{fill:c.col.good});
+      this.tf2.textContent=an+' = 100 × '+(an/100);
+      c.set(this.tf2,{fill:c.col.muted,opacity:1});
+    } else if(m100){
+      this.tf1.textContent=an+' = 4 × '+(an/4);
+      c.set(this.tf1,{fill:c.col.muted});
+      this.tf2.textContent=an+' = 100 × '+(an/100);
+      c.set(this.tf2,{fill:c.col.c2,opacity:1});
+    } else if(m4){
+      this.tf1.textContent=an+' = 4 × '+(an/4);
+      c.set(this.tf1,{fill:c.col.good});
+      c.set(this.tf2,{opacity:0});
+    } else {
+      this.tf1.textContent=an+' = 4 × '+Math.floor(an/4)+' + '+(an%4);
+      c.set(this.tf1,{fill:c.col.muted});
+      c.set(this.tf2,{opacity:0});
+    }
+    // panneau : les siècles (étapes 4–5)
+    c.set(this.ST,{opacity:s.pb3});
+    c.set(this.sv0,{opacity:s.pb3r}); c.set(this.sv1,{opacity:s.pb3r});
+    c.set(this.sq0,{opacity:1-s.pb3r}); c.set(this.sq1,{opacity:1-s.pb3r});
+    const cc=Math.round(an/100)*100;
+    if(cc>=1700&&cc<=2100) c.set(this.pill,{y:312+38*(cc/100-17)-23,opacity:.18*s.pb3});
+    else c.set(this.pill,{opacity:0});
+    // panneau : le bilan (étapes 6–7)
+    c.set(this.b1,{opacity:s.pb4a}); c.set(this.b2,{opacity:s.pb4a});
+    c.set(this.b3,{opacity:s.pb4}); c.set(this.b4,{opacity:s.pb4});
+    // panneau : la règle des années (étape 7)
+    c.set(this.SL,{opacity:s.handles});
+    const x=XAN(an);
+    c.set(this.knob,{cx:x}); c.set(this.hit,{cx:x});
+    this.hit.style.pointerEvents=(s.handles>.5)?'all':'none';
+    this.hit.style.cursor=(s.handles>.5)?'grab':'default';
+  },
+});
+</script></body></html>

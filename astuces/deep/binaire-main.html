@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compter jusqu'à 31 sur une main · Pour aller plus loin · Astuces · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top">
+<div class="lt-in">
+<nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Astuces</a><i>·</i><b>Compter jusqu'à 31 sur une main</b></nav>
+<span class="lt-acts"><a href="../pages/binaire-main.html">▶ Animation</a><span class="lvl">Calcul mental</span></span>
+</div>
+</header>
+<article class="deep">
+<h1>Compter jusqu'à 31 sur une main</h1>
+<p class="lede">D'habitude, cinq doigts comptent jusqu'à cinq. En donnant à chaque doigt une valeur qui double, la même main affiche tous les nombres de 0 à 31 — et elle les écrit en binaire sans que tu y penses.</p>
+
+<h2>L'astuce</h2>
+<p>Donne une valeur à chaque doigt, de l'auriculaire au pouce : <b>1, 2, 4, 8, 16</b>. Chaque doigt vaut le <b>double</b> du précédent. Un doigt <b>levé</b> ajoute sa valeur, un doigt <b>baissé</b> ne compte pas :</p>
+<div class="formula">total = somme des valeurs des doigts levés</div>
+<p>Les valeurs vont de 1 à 16, donc le plus grand total possible est 1 + 2 + 4 + 8 + 16 = 31 : c'est la main entière levée.</p>
+
+<h2>Mode d'emploi, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Une main dont le pouce, l'annulaire et l'auriculaire sont levés ; l'addition 16 + 2 + 1 = 19 et l'écriture binaire 10011 s'affichent à côté">
+  <rect x="110" y="212" width="390" height="58" rx="16" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="140" y1="212" x2="140" y2="70" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <line x1="220" y1="212" x2="220" y2="70" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <line x1="300" y1="212" x2="300" y2="168" stroke="#3a4566" stroke-width="12" stroke-linecap="round"/>
+  <line x1="380" y1="212" x2="380" y2="168" stroke="#3a4566" stroke-width="12" stroke-linecap="round"/>
+  <line x1="460" y1="212" x2="460" y2="70" stroke="#ffd166" stroke-width="12" stroke-linecap="round"/>
+  <text x="140" y="50" text-anchor="middle" font-size="19" fill="#ff7a59">1</text>
+  <text x="220" y="50" text-anchor="middle" font-size="19" fill="#ff7a59">2</text>
+  <text x="300" y="50" text-anchor="middle" font-size="19" fill="#8a95b3">4</text>
+  <text x="380" y="50" text-anchor="middle" font-size="19" fill="#8a95b3">8</text>
+  <text x="460" y="50" text-anchor="middle" font-size="19" fill="#ff7a59">16</text>
+  <text x="300" y="294" text-anchor="middle" font-size="20" fill="#6ee7a0">16 + 2 + 1 = 19</text>
+  <text x="560" y="120" text-anchor="middle" font-size="13" fill="#8a95b3">en binaire</text>
+  <text x="560" y="152" text-anchor="middle" font-size="14" fill="#8a95b3">16 8 4 2 1</text>
+  <text x="560" y="184" text-anchor="middle" font-size="22" fill="#ffd166">1 0 0 1 1</text>
+  <text x="560" y="226" text-anchor="middle" font-size="26" fill="#6ee7a0">= 19</text>
+</svg>
+<figcaption>La main montre 19 : pouce (16), annulaire (2) et auriculaire (1) levés ; majeur (4) et index (8) baissés. L'écriture binaire 10011 dit la même chose : 1 veut dire « levé », 0 veut dire « baissé ».</figcaption>
+</figure>
+<ol>
+  <li>Attribue une valeur à chaque doigt, de l'auriculaire au pouce : 1, 2, 4, 8, 16. Chaque doigt vaut le double du précédent.</li>
+  <li>Lève un doigt pour ajouter sa valeur, baisse-le pour la retirer. La main devient un compteur : à chaque instant, elle affiche un nombre entre 0 et 31.</li>
+  <li>Pour montrer un nombre, lève les doigts dont la somme fait exactement ce nombre ; les autres restent baissés.</li>
+  <li>Lis l'écriture binaire dans la foulée : doigt levé = 1, doigt baissé = 0, dans l'ordre 16, 8, 4, 2, 1.</li>
+  <li>Entraîne-toi : choisis des nombres au hasard entre 0 et 31, montre-les, puis vérifie la somme et l'écriture binaire.</li>
+</ol>
+<div class="note good"><b>Exemple 1.</b> On veut montrer 19. On lève le pouce (16), l'annulaire (2) et l'auriculaire (1) : 16 + 2 + 1 = 19. Le majeur et l'index restent baissés. Lue de 16 à 1, la main donne 1, 0, 0, 1, 1, c'est-à-dire 10011 en binaire.</div>
+<div class="note good"><b>Exemple 2.</b> Tous les doigts levés : 1 + 2 + 4 + 8 + 16 = 31, soit 11111 en binaire. Impossible de faire plus avec une main : baisser un seul doigt enlève au moins 1 au total, donc 31 est bien le maximum.</div>
+
+<h2>Pourquoi ça marche</h2>
+<p>Ce n'est pas un moyen de mémoire : c'est la <b>numération binaire</b>, le système à deux chiffres utilisé par les ordinateurs. Un doigt a deux états, levé ou baissé, exactement comme un chiffre binaire vaut 0 ou 1. Dans l'écriture habituelle, chaque rang vaut dix fois le précédent : unités, dizaines, centaines. En binaire, chaque rang vaut le <b>double</b> du précédent : 1, 2, 4, 8, 16, c'est-à-dire 2<sup>0</sup>, 2<sup>1</sup>, 2<sup>2</sup>, 2<sup>3</sup>, 2<sup>4</sup>. Cinq doigts à deux états donnent 2 × 2 × 2 × 2 × 2 = 32 combinaisons possibles, numérotées de 0 à 31. D'où le maximum : 31 = 2<sup>5</sup> − 1. Et comme les valeurs doublent, chaque nombre de 0 à 31 s'obtient d'une seule façon : aucun doublon, aucune ambiguïté.</p>
+
+<h2>Limites et pièges</h2>
+<div class="note pitfall"><b>« Je numérote mes doigts 1, 2, 3, 4, 5. » Non.</b> Avec ces valeurs, le total maximum tombe à 15, et le même nombre s'écrit de plusieurs façons : 3, c'est le doigt « 3 » seul, mais aussi 1 + 2. On perd l'écriture unique, et la moitié des nombres de 0 à 31. C'est le doublement des valeurs qui garantit un seul codage par nombre.</div>
+<div class="note pitfall"><b>« 10011 se lit dix mille onze. » Non.</b> En binaire, on lit les chiffres un par un : « un, zéro, zéro, un, un ». Ici, 10011 vaut 16 + 2 + 1 = 19. Écrire ces chiffres dans un calcul ordinaire donnerait un tout autre nombre : binaire et décimal ne se mélangent pas.</div>
+<div class="note"><b>L'ordre des doigts est une convention.</b> Tu peux mettre 1 sur le pouce et 16 sur l'auriculaire : ça marche pareil, tant que chaque doigt vaut le double de son voisin. L'animation fixe un ordre pour que tout le monde montre la même chose de la même main.</div>
+<div class="note"><b>Jusqu'où ça va.</b> 31 sur une main. Avec les deux mains et des valeurs doublées de 1 à 512, on atteint 2<sup>10</sup> − 1 = 1&nbsp;023. Au-delà, il faut écrire ou changer de support : dix doigts à deux états, c'est dix rangées binaires, pas une de plus.</div>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="neuf-doigts.html">La table de 9 sur les doigts</a></li>
+  <li><a href="tables-6-10.html">Tables de 6 à 10 sur les doigts</a></li>
+  <li><a href="fois-11.html">Multiplier par 11</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/binaire-main.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

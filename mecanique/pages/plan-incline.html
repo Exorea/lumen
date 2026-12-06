@@ -1,0 +1,160 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le plan incliné</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Plan incliné : quai haut de 1 m (cote jaune), rampe de longueur L qui part du sol et
+   arrive au sommet du quai, caisse de 50 kg pesant P = 500 N (g ≈ 10 N/kg), poussée
+   parallèlement à la pente. Sans frottement : F = P × h / L et W = F × L = P × h = 500 J,
+   quelle que soit la rampe (ce qu'on gagne en force, on le paie en distance).
+   Avec du frottement (μ = 0,2) : F = P × (h/L + μ·cos θ), le travail dépasse 500 J.
+   Échelles : 85 px par mètre ; forces : 0,16 px par newton. Toute la géométrie est
+   recalculée dans render à partir de s.L : revenir en arrière ou sauter reste juste. */
+const SC=85, GY=480, QX=565, QTY=GY-SC;   // px par mètre, sol, arête et plateau du quai
+const P=500, KS=.16, MU=.2;               // poids (N), px par newton, coefficient de frottement
+const LXMIN=62, LXMAX=509;                // abscisse du pied de rampe pour L = 6 m et L = 1,2 m
+
+VM.run({
+  title:'Le plan incliné', level:'Niveau 1',
+  base:{L:2, ramp:0, dec:0, fric:0, formula:0, handles:0},
+  hint:'✋ glisse le pied de la rampe',
+  formula:'<span id="fF"></span><span>·</span><span id="fW"></span>',
+  steps:[
+    {caption:'Verticalement : 500 N sur 1 m.', state:{L:1}, dur:4600},
+    {caption:'Rampe de 2 m (30°) : 250 N.', tag:'règle', state:{L:2, ramp:1, formula:1}, tween:1600, dur:5600},
+    {caption:'Rampe de 5 m : 100 N.', state:{L:5}, tween:1600, dur:4800},
+    {caption:'On paie en distance : 500 J.', tag:'règle', dur:5600},
+    {caption:'Le poids se décompose sur la pente.', tag:'exemple', state:{dec:1}, dur:6200},
+    {caption:'Avec du frottement, il faut pousser plus.', tag:'limite', state:{dec:0, fric:1}, dur:6200},
+    {caption:'Glisse le pied de la rampe.', state:{fric:0, L:2.5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const D=c.layer('decor'), R=c.layer('rampe'), CA=c.layer('caisse'), FO=c.layer('forces'),
+          LG=c.layer('legende'), PN=c.layer('panneau'), PO=c.layer('poignee');
+    // sol hachuré + quai fixe de 1 m, cote jaune
+    c.el(D,'line',{x1:40,y1:GY,x2:640,y2:GY,stroke:c.col.line,'stroke-width':3});
+    for(let x=48;x<640;x+=24) c.el(D,'line',{x1:x,y1:GY+3,x2:x-13,y2:GY+15,stroke:c.col.line,'stroke-width':2,opacity:.75});
+    c.el(D,'rect',{x:QX,y:QTY,width:75,height:SC,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(D,'line',{x1:590,y1:QTY,x2:590,y2:GY,stroke:c.col.c3,'stroke-width':3});
+    c.el(D,'line',{x1:583,y1:QTY,x2:597,y2:QTY,stroke:c.col.c3,'stroke-width':3});
+    c.el(D,'line',{x1:583,y1:GY,x2:597,y2:GY,stroke:c.col.c3,'stroke-width':3});
+    const tq=c.el(D,'text',{x:602,y:444,'font-size':18,fill:c.col.c3}); tq.textContent='1\u00A0m';
+    // scène de levage vertical (étape 1 seulement) : trajet de 1 m en pointillé jaune
+    this.lift=c.el(D,'g',{});
+    c.el(this.lift,'line',{x1:280,y1:478,x2:280,y2:393,stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'3 8','stroke-linecap':'round'});
+    c.el(this.lift,'line',{x1:272,y1:478,x2:288,y2:478,stroke:c.col.c3,'stroke-width':3});
+    c.el(this.lift,'line',{x1:272,y1:393,x2:288,y2:393,stroke:c.col.c3,'stroke-width':3});
+    const t1=c.el(this.lift,'text',{x:268,y:440,'font-size':18,fill:c.col.c3,'text-anchor':'end'}); t1.textContent='1\u00A0m';
+    // rampe : triangle plein, arête mobile violette
+    this.tri=c.el(R,'path',{fill:c.col.line,'fill-opacity':.3,opacity:0});
+    this.rampe=c.el(R,'line',{x1:-20,y1:-20,x2:-20,y2:-20,stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.tL=c.el(R,'text',{x:-100,y:-20,'font-size':18,'font-weight':700,fill:c.col.c3,opacity:0});
+    // caisse (50 kg), posée sur la rampe, texte bien droit
+    this.caisse=c.el(CA,'g',{});
+    c.el(this.caisse,'rect',{x:-26,y:-26,width:52,height:52,rx:5,fill:c.col.c2,stroke:c.col.ink,'stroke-width':3});
+    this.crot=c.el(this.caisse,'g',{});
+    const tk=c.el(this.crot,'text',{x:0,y:7,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.ink,stroke:c.col.c2,'stroke-width':4,'paint-order':'stroke'});
+    tk.textContent='50 kg';
+    // légende de la décomposition (étape 5), coin libre en haut à gauche
+    c.el(LG,'line',{x1:50,y1:78,x2:90,y2:78,stroke:c.col.c1,'stroke-width':4,'stroke-dasharray':'7 6'});
+    const la=c.el(LG,'text',{x:100,y:84,'font-size':18,fill:c.col.c1}); la.textContent='P // pente';
+    c.el(LG,'line',{x1:50,y1:110,x2:90,y2:110,stroke:c.col.c2,'stroke-width':4,'stroke-dasharray':'7 6'});
+    const lb=c.el(LG,'text',{x:100,y:116,'font-size':18,fill:c.col.c2}); lb.textContent='P ⊥ rampe';
+    this.leg=LG;
+    // flèches de force (au-dessus de la caisse, texte masqué par un liseré de sa couleur)
+    this.aF=c.arrow(FO,c.col.c1,5); this.aP=c.arrow(FO,c.col.c2,5); this.aFr=c.arrow(FO,c.col.ink,5);
+    const fleche=(parent,color,w)=>{ const g=c.el(parent,'g',{});
+      const l=c.el(g,'line',{stroke:color,'stroke-width':w,'stroke-linecap':'round','stroke-dasharray':'7 6'});
+      const t=c.el(g,'path',{fill:color});
+      return { set(a,b,o=1){ const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
+        c.set(g,{opacity:d<8?0:o}); if(d<8) return;
+        const vx=dx/d, vy=dy/d, s=Math.min(14,d*.5), bx=b.x-vx*s, by=b.y-vy*s;
+        c.set(l,{x1:a.x,y1:a.y,x2:bx,y2:by});
+        c.set(t,{d:'M'+b.x+' '+b.y+'L'+(bx-vy*s*.5)+' '+(by+vx*s*.5)+'L'+(bx+vy*s*.5)+' '+(by-vx*s*.5)+'Z'}); } }; };
+    this.aD1=fleche(FO,c.col.c1,4); this.aD2=fleche(FO,c.col.c2,4);
+    this.tF=c.el(FO,'text',{x:-100,y:-20,'font-size':20,'font-weight':700,fill:c.col.c1,'text-anchor':'middle'}); this.tF.textContent='F';
+    this.tP=c.el(FO,'text',{x:-100,y:-20,'font-size':20,'font-weight':700,fill:c.col.c2,'text-anchor':'end'}); this.tP.textContent='P';
+    this.tFr=c.el(FO,'text',{x:-100,y:-20,'font-size':20,'font-weight':700,fill:c.col.ink,'text-anchor':'middle',opacity:0}); this.tFr.textContent='f';
+    // panneau de valeurs
+    c.el(PN,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,txt)=>{const e=c.el(PN,'text',{x:704,y,'font-size':18,fill:c.col.muted}); e.textContent=txt; return e;};
+    lab(98,'force F'); lab(156,'longueur L'); lab(214,'angle θ'); lab(258,'poids P'); lab(302,'travail W = F × L');
+    const val=(y,col)=>c.el(PN,'text',{x:936,y,'font-size':21,'font-weight':700,'text-anchor':'end',fill:col});
+    this.vF=val(98,c.col.c1); this.vL=val(156,c.col.c3); this.vA=val(214,c.col.ink);
+    this.vP=val(258,c.col.c2); this.vW=val(302,c.col.good);
+    this.vP.textContent='500\u00A0N';
+    this.barF=c.el(PN,'rect',{x:704,y:108,width:2,height:12,rx:3,fill:c.col.c1});
+    this.barL=c.el(PN,'rect',{x:704,y:166,width:2,height:12,rx:3,fill:c.col.c3});
+    c.el(PN,'line',{x1:704,y1:336,x2:936,y2:336,stroke:c.col.line});
+    lab(370,'g ≈ 10\u00A0N/kg');
+    this.tMu=c.el(PN,'text',{x:704,y:404,'font-size':18,fill:c.col.muted}); this.tMu.textContent='sans frottement';
+    const e1=c.el(PN,'text',{x:704,y:452,'font-size':18,fill:c.col.muted}); e1.textContent='Ex. : rampe d’accès,';
+    const e2=c.el(PN,'text',{x:704,y:478,'font-size':18,fill:c.col.muted}); e2.textContent='route en lacets.';
+    // poignée : pied de la rampe
+    this.poignee=c.el(PO,'circle',{cx:-30,cy:GY,r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.poignee,p=>{ c.stop('L'); const px=c.clamp(p.x,LXMIN,LXMAX);
+      c.state.L=Math.round(Math.sqrt(((QX-px)/SC)**2+1)*10)/10; });
+    this.fF=c.formula.querySelector('#fF'); this.fW=c.formula.querySelector('#fW');
+  },
+  render(c,s,t){
+    const L=Math.max(1,s.L);
+    const run=Math.sqrt(Math.max(0,L*L-1))*SC;          // projection horizontale (px)
+    const footX=QX-run;
+    const ux=run/(L*SC), uy=-SC/(L*SC);                 // vecteur unitaire rampe (vers le haut)
+    const cost=Math.sqrt(Math.max(0,1-1/(L*L)));        // cos θ
+    const ramp=s.ramp;
+    // caisse : allers-retours sur la rampe (fonction pure de t), ou levage vertical à l'étape 1
+    const w=VM.tri(t*.11,.40,.72);
+    const sx=footX+(QX-footX)*w, sy=GY+(QTY-GY)*w;
+    const liftY=408+9*Math.sin(t*1.3);
+    let vx=c.lerp(0,ux,ramp), vy=c.lerp(-1,uy,ramp);
+    const vn=Math.hypot(vx,vy)||1; vx/=vn; vy/=vn;      // direction « vers le haut de la pente »
+    const nx=vy, ny=-vx;                                // normale, côté libre
+    const cx=c.lerp(320,sx+nx*28,ramp), cy=c.lerp(liftY,sy+ny*28,ramp);
+    const ang=Math.atan2(uy,ux)*180/Math.PI*ramp;
+    c.set(this.caisse,{transform:`translate(${cx} ${cy}) rotate(${ang})`});
+    this.crot.setAttribute('transform',`rotate(${-ang})`);
+    // forces, à l'échelle, depuis le centre de la caisse
+    const Fv=P*(1/L+s.fric*MU*cost);                    // effort le long de la pente
+    const fv=s.fric*MU*P*cost;                          // frottement
+    const Wv=Fv*L;
+    this.aF.set({x:cx,y:cy},{x:cx+vx*Fv*KS,y:cy+vy*Fv*KS});
+    this.aP.set({x:cx,y:cy},{x:cx,y:cy+P*KS});
+    this.aFr.set({x:cx,y:cy},{x:cx-vx*fv*KS,y:cy-vy*fv*KS},s.fric);
+    // décomposition du poids : le long de la pente (opposée à F, même longueur) et pression sur la rampe
+    this.aD1.set({x:cx,y:cy},{x:cx-vx*P/L*KS,y:cy-vy*P/L*KS},s.dec);
+    this.aD2.set({x:cx,y:cy},{x:cx-nx*P*cost*KS,y:cy-ny*P*cost*KS},s.dec);
+    // étiquettes
+    c.set(this.tF,{x:cx+vx*(Fv*KS+26)+nx*20, y:cy+vy*(Fv*KS+26)+ny*20});
+    c.set(this.tP,{x:cx-44, y:cy+2});
+    c.set(this.tFr,{x:cx-vx*(fv*KS+18)+nx*15, y:cy-vy*(fv*KS+18)+ny*15, opacity:s.fric});
+    // décor d'étape
+    c.set(this.lift,{opacity:1-ramp});
+    c.set(this.leg,{opacity:s.dec});
+    c.set(this.tri,{d:`M${footX} ${GY}L${QX} ${GY}L${QX} ${QTY}Z`, opacity:ramp});
+    c.set(this.rampe,{x1:footX,y1:GY,x2:QX,y2:QTY,opacity:ramp});
+    this.tL.textContent='L = '+VM.fmt(L)+'\u00A0m';
+    if(footX>=170) c.set(this.tL,{x:footX-30,y:GY-18,'text-anchor':'end'});
+    else c.set(this.tL,{x:footX+16,y:GY-34,'text-anchor':'start'});
+    c.set(this.tL,{opacity:ramp});
+    // poignée
+    c.set(this.poignee,{cx:footX, cy:GY, opacity:s.handles});
+    this.poignee.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.poignee.style.cursor='ew-resize';
+    // panneau
+    this.vL.textContent=VM.fmt(L)+'\u00A0m';
+    this.vA.textContent=Math.round(Math.asin(Math.min(1,1/L))*180/Math.PI)+'°';
+    this.vF.textContent=Math.round(Fv)+'\u00A0N';
+    this.vW.textContent=Math.round(Wv)+'\u00A0J';
+    c.set(this.vW,{fill:s.fric>.5?c.col.acc:c.col.good});
+    c.set(this.barF,{width:Math.max(2,Fv/P*232)});
+    c.set(this.barL,{width:Math.max(2,L/6*232)});
+    this.tMu.textContent=s.fric>.5?'frottement : μ = 0,2':'sans frottement';
+    c.set(this.tMu,{fill:s.fric>.5?c.col.acc:c.col.muted});
+    // formule
+    this.fF.textContent=s.fric>.5 ? `F = P × (h/L + μ·cos θ) = ${Math.round(Fv)}\u00A0N`
+                                  : `F = P × h / L = ${Math.round(Fv)}\u00A0N`;
+    this.fW.textContent=s.fric>.5 ? `W = F × L = ${Math.round(Wv)}\u00A0J > 500\u00A0J`
+                                  : `W = F × L = ${Math.round(Wv)}\u00A0J`;
+  },
+});
+</script></body></html>

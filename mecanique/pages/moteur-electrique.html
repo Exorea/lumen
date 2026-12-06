@@ -1,0 +1,279 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Moteur électrique et alternateur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Moteur électrique et alternateur — vue de dessus : aimant N (c1) à gauche, S (c4) à droite,
+   champ B horizontal ; la spire (acc) tourne autour d'un axe pointant vers le spectateur, ses deux
+   côtés actifs (capsules) décrivent le cercle pointillé. Courant I (c3) : il sort de l'écran en P1
+   quand I·cosθ > 0 ; forces de Laplace F = I·L·B (c1) verticales et opposées : couple
+   τ = 2R·F·|cosθ|, de sens constant grâce au collecteur à deux lames (inversion à θ = 90° et 270°).
+   Alternateur : le collecteur laisse place à deux bagues, la spire est tournée à la manivelle (c1),
+   flux Φ = B·A·sinθ d'où u = Umax·cosθ avec Umax = N·A·B·ω (80 spires : 6,0 V à 18 tr/min).
+   Valeurs : L = 0,20 m, B = 0,50 T, largeur 2R = 0,40 m, I de −4 A à +4 A.
+   Tout est fonction pure de (s, t) : θ = 360·f·t mod 360. */
+const CX=340, CY=250, RG=90, RC=21, D=Math.PI/180;
+const LD=.20, BF=.50, WD=.40, NSP=80;
+const NB='\u00A0';
+const pol=(a,r)=>({x:CX+r*Math.cos(a*D), y:CY-r*Math.sin(a*D)});
+const arcD=(a1,a2,r)=>{const p=pol(a1,r),q=pol(a2,r);
+  return `M${p.x.toFixed(1)} ${p.y.toFixed(1)}A${r} ${r} 0 0 0 ${q.x.toFixed(1)} ${q.y.toFixed(1)}`;};
+const S3=a=>Math.abs(Math.cos(a*D))+Math.abs(Math.cos((a-120)*D))+Math.abs(Math.cos((a-240)*D));
+const symSet=(c,S,P,out,o)=>{
+  c.set(S.ring,{cx:P.x,cy:P.y,opacity:o});
+  c.set(S.dot,{cx:P.x,cy:P.y,opacity:out?o:0});
+  c.set(S.cr1,{x1:P.x-4.6,y1:P.y-4.6,x2:P.x+4.6,y2:P.y+4.6,opacity:out?0:o});
+  c.set(S.cr2,{x1:P.x+4.6,y1:P.y-4.6,x2:P.x-4.6,y2:P.y+4.6,opacity:out?0:o});};
+
+VM.run({
+  title:'Moteur électrique et alternateur', level:'Niveau 6',
+  base:{courant:0, force:0, spin:0, collect:0, multi:0, alt:0, formula:0, handles:0, slide:.75, mode:0},
+  hint:'✋ glisse le curseur, bascule le mode',
+  formula:'<span><b style="color:var(--c1)">F</b> = <b style="color:var(--c3)">I</b> × <b style="color:var(--muted)">L</b> × <b style="color:var(--c4)">B</b></span><span>·</span><span id="fval"></span>',
+  steps:[
+    {caption:'Le courant crée deux forces opposées.', tag:'règle', state:{courant:1, force:1, formula:1}, dur:5200},
+    {caption:'Un couple : la spire tourne.', state:{spin:1}, dur:6200},
+    {caption:'Demi-tour : le collecteur inverse le courant.', tag:'règle', state:{collect:1}, dur:7600},
+    {caption:'Trois spires décalées : couple plus régulier.', state:{multi:1}, dur:6800},
+    {caption:'Tournée à la main : une tension alternative.', tag:'exemple', state:{multi:0, collect:0, alt:1}, dur:8200},
+    {caption:'À toi : intensité, moteur ou alternateur.', state:{alt:0, handles:1}, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const T=(p,x,y,str,sz,coul,an,fw)=>{const e=c.el(p,'text',{x,y,'font-size':sz,'text-anchor':an||'start',fill:coul,'font-weight':fw||400});e.textContent=str;return e;};
+    // ---- bâti : aimants, champ, trajectoires
+    const G=c.layer('bati');
+    c.el(G,'rect',{x:55,y:120,width:70,height:260,rx:8,fill:col.c1});
+    T(G,90,262,'N',34,col.bg,'middle',700);
+    c.el(G,'rect',{x:515,y:120,width:70,height:260,rx:8,fill:col.c4});
+    T(G,550,262,'S',34,col.bg,'middle',700);
+    c.el(G,'circle',{cx:CX,cy:CY,r:RG,fill:'none',stroke:col.line,'stroke-width':2,'stroke-dasharray':'3 8'});
+    c.el(G,'circle',{cx:CX,cy:CY,r:130,fill:'none',stroke:col.c1,'stroke-width':1.5,'stroke-dasharray':'2 10',opacity:.55});
+    [[150,145,235],[445,145,490],[150,250,235],[445,250,490],[150,350,235],[445,350,490]].forEach(seg=>{
+      c.arrow(G,col.c4,3.5).set({x:seg[0],y:seg[1]},{x:seg[2],y:seg[1]},1); });
+    T(G,500,257,'B',19,col.c4,'middle',700);
+    T(G,44,62,'schéma, pas à l’échelle',16,col.muted);
+    // ---- circuit : fils, pile, lampe
+    const W=c.layer('fils');
+    c.el(W,'path',{d:'M340 222L340 85L88 85L88 448L152 449',fill:'none',stroke:col.muted,'stroke-width':3.5,'stroke-linejoin':'round','stroke-linecap':'round'});
+    c.el(W,'path',{d:'M340 296L358 314L358 470L180 470L180 462',fill:'none',stroke:col.muted,'stroke-width':3.5,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.gPile=c.el(W,'g',{});
+    c.el(this.gPile,'line',{x1:150,y1:448,x2:190,y2:448,stroke:col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.gPile,'line',{x1:161,y1:462,x2:179,y2:462,stroke:col.ink,'stroke-width':9,'stroke-linecap':'round'});
+    T(this.gPile,204,453,'+',20,col.ink,'middle',700);
+    T(this.gPile,136,468,'−',20,col.ink,'middle',700);
+    T(this.gPile,170,492,'pile',17,col.muted,'middle');
+    this.gLamp=c.el(W,'g',{opacity:0});
+    this.glow=c.el(this.gLamp,'circle',{cx:168,cy:455,r:24,fill:col.c3,opacity:0});
+    c.el(this.gLamp,'circle',{cx:168,cy:455,r:15,fill:col.bg,stroke:col.c3,'stroke-width':3.5});
+    this.bulbIn=c.el(this.gLamp,'circle',{cx:168,cy:455,r:11,fill:col.c3,opacity:.18});
+    c.el(this.gLamp,'line',{x1:158,y1:445,x2:178,y2:465,stroke:col.bg,'stroke-width':3});
+    c.el(this.gLamp,'line',{x1:178,y1:445,x2:158,y2:465,stroke:col.bg,'stroke-width':3});
+    this.gRays=c.el(this.gLamp,'g',{});
+    for(let k=0;k<6;k++){const a=k*60*D;
+      c.el(this.gRays,'line',{x1:168+19*Math.cos(a),y1:455-19*Math.sin(a),x2:168+27*Math.cos(a),y2:455-27*Math.sin(a),
+        stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'}); }
+    T(this.gLamp,168,492,'lampe',17,col.muted,'middle');
+    this.noteD=T(W,250,497,'dynamo de vélo · centrale électrique',17,col.muted);
+    this.tri=[c.el(W,'path',{fill:col.c3,opacity:0}),c.el(W,'path',{fill:col.c3,opacity:0}),c.el(W,'path',{fill:col.c3,opacity:0})];
+    // ---- rotor : spire, capsules, manivelle
+    const R=c.layer('rotor');
+    this.gh=[];
+    for(let k=0;k<2;k++){ const g=c.el(R,'g',{opacity:0});
+      const fill=c.el(g,'path',{fill:col.acc,opacity:.07});
+      const l1=c.el(g,'line',{stroke:col.acc,'stroke-width':3,opacity:.55,'stroke-linecap':'round'});
+      const l2=c.el(g,'line',{stroke:col.acc,'stroke-width':3,opacity:.55,'stroke-linecap':'round'});
+      const c1=c.el(g,'rect',{width:13,height:26,rx:6,fill:col.acc,opacity:.5});
+      const c2=c.el(g,'rect',{width:13,height:26,rx:6,fill:col.acc,opacity:.5});
+      this.gh.push({g,fill,l1,l2,c1,c2}); }
+    this.coilF=c.el(R,'path',{fill:col.acc,opacity:.13});
+    this.cb=c.el(R,'line',{stroke:col.acc,'stroke-width':4.5,'stroke-linecap':'round'});
+    this.cf=c.el(R,'line',{stroke:col.acc,'stroke-width':4.5,'stroke-linecap':'round'});
+    const mkCap=()=>c.el(R,'rect',{width:15,height:30,rx:7,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    this.cap1=mkCap(); this.cap2=mkCap();
+    const mkSym=()=>{ const g=c.el(R,'g',{});
+      const ring=c.el(g,'circle',{r:8.5,fill:col.bg,stroke:col.c3,'stroke-width':2.5});
+      const dot=c.el(g,'circle',{r:2.8,fill:col.c3});
+      const cr1=c.el(g,'line',{stroke:col.c3,'stroke-width':2.4});
+      const cr2=c.el(g,'line',{stroke:col.c3,'stroke-width':2.4});
+      return {ring,dot,cr1,cr2}; };
+    this.s1=mkSym(); this.s2=mkSym();
+    this.gCrank=c.el(R,'g',{opacity:0});
+    this.cArm=c.el(this.gCrank,'line',{stroke:col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.cKnob=c.el(this.gCrank,'circle',{r:11,fill:col.c1,stroke:col.bg,'stroke-width':2});
+    // ---- forces de Laplace (sous le collecteur : la flèche passe derrière l'axe)
+    const Fo=c.layer('forces');
+    this.aF1=c.arrow(Fo,col.c1,4.5); this.aF2=c.arrow(Fo,col.c1,4.5);
+    // ---- collecteur / bagues, balais, étincelles, étiquettes
+    const A=c.layer('axes');
+    c.el(A,'circle',{cx:CX,cy:CY,r:27,fill:col.bg,stroke:col.line,'stroke-width':2});
+    this.gLames=c.el(A,'g',{});
+    this.lame1=c.el(this.gLames,'path',{stroke:col.acc,'stroke-width':12,fill:'none'});
+    this.lame2=c.el(this.gLames,'path',{stroke:col.c2,'stroke-width':12,fill:'none'});
+    c.el(this.gLames,'circle',{cx:CX,cy:CY,r:3.5,fill:col.line});
+    this.gBag=c.el(A,'g',{opacity:0});
+    c.el(this.gBag,'circle',{cx:CX,cy:CY,r:21,fill:'none',stroke:col.acc,'stroke-width':10});
+    c.el(this.gBag,'circle',{cx:CX,cy:CY,r:9.5,fill:'none',stroke:col.c2,'stroke-width':7});
+    c.el(this.gBag,'line',{x1:CX,y1:262,x2:CX,y2:278,stroke:col.muted,'stroke-width':3});
+    c.el(A,'rect',{x:330,y:205,width:20,height:18,rx:2,fill:col.c3,stroke:col.bg,'stroke-width':1.5});
+    c.el(A,'rect',{x:330,y:277,width:20,height:18,rx:2,fill:col.c3,stroke:col.bg,'stroke-width':1.5});
+    this.gSpark=c.el(A,'g',{opacity:0});
+    [[332,199,327,191],[340,197,340,187],[348,199,353,191],[332,301,327,309],[340,303,340,313],[348,301,353,309]]
+      .forEach(q=>c.el(this.gSpark,'line',{x1:q[0],y1:q[1],x2:q[2],y2:q[3],stroke:col.c3,'stroke-width':2.5,'stroke-linecap':'round'}));
+    this.gLbl=c.el(A,'g',{opacity:0});
+    T(this.gLbl,245,108,'collecteur',17,col.ink);
+    T(this.gLbl,368,108,'balais',17,col.ink);
+    c.el(this.gLbl,'line',{x1:277,y1:113,x2:317,y2:234,stroke:col.line,'stroke-width':2});
+    c.el(this.gLbl,'line',{x1:383,y1:113,x2:351,y2:204,stroke:col.line,'stroke-width':2});
+    // ---- panneau
+    const Pn=c.layer('panneau');
+    c.el(Pn,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    this.tCur=T(Pn,700,72,'couple selon l’angle',19,col.ink,'start',700);
+    this.tAlt=T(Pn,700,72,'tension selon l’angle',19,col.ink,'start',700);
+    c.el(Pn,'line',{x1:750,y1:258,x2:930,y2:258,stroke:col.line,'stroke-width':2});
+    [750,795,840,885].forEach(x=>c.el(Pn,'line',{x1:x,y1:258,x2:x,y2:264,stroke:col.line,'stroke-width':2}));
+    T(Pn,750,280,'0',16,col.muted,'middle'); T(Pn,795,280,'90',16,col.muted,'middle');
+    T(Pn,840,280,'180',16,col.muted,'middle'); T(Pn,885,280,'270',16,col.muted,'middle');
+    T(Pn,930,280,'360',16,col.muted,'end');
+    this.zM=T(Pn,742,263,'0',16,col.muted,'end');
+    this.zA=T(Pn,742,185,'0',16,col.muted,'end');
+    const mkCurve=(fn,coul)=>{ const g=c.el(Pn,'g',{});
+      let d=''; for(let a=0;a<=360;a+=4){const x=750+a/2,y=fn(a);d+=(a?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}
+      c.el(g,'path',{d:d+'L930 258L750 258Z',fill:coul,opacity:.16});
+      c.el(g,'path',{d,fill:'none',stroke:coul,'stroke-width':3.5,'stroke-linejoin':'round'});
+      return g; };
+    this.gCvM=mkCurve(a=>258-132*Math.abs(Math.cos(a*D)),col.c1);
+    this.gCvX=mkCurve(a=>258-132*S3(a)/2,col.c1);
+    this.gCvS=c.el(Pn,'g',{});
+    c.el(this.gCvS,'line',{x1:750,y1:180,x2:930,y2:180,stroke:col.muted,'stroke-width':2,'stroke-dasharray':'2 6'});
+    let su='',sd='',sf='';
+    for(let a=0;a<=360;a+=4){const x=750+a/2,y=180-74*Math.cos(a*D),pt='L'+x.toFixed(1)+' '+y.toFixed(1);
+      sf+=pt; if(a<=180)su+=pt; else sd+=pt; }
+    c.el(this.gCvS,'path',{d:'M750 180'+su+'L840 180Z',fill:col.c3,opacity:.16});
+    c.el(this.gCvS,'path',{d:'M840 180'+sd+'L930 180Z',fill:col.c3,opacity:.16});
+    c.el(this.gCvS,'path',{d:'M750 106'+sf,fill:'none',stroke:col.c3,'stroke-width':3.5});
+    const mkDot=coul=>c.el(Pn,'circle',{r:5.5,fill:coul,stroke:col.bg,'stroke-width':2});
+    this.dM=mkDot(col.c1); this.dX=mkDot(col.c1); this.dA=mkDot(col.c3);
+    const row=(y,lab,coul,g)=>{T(g,700,y,lab,18,coul);return T(g,940,y,'',20,coul,'end',700);};
+    this.gRM=c.el(Pn,'g',{});
+    this.vI=row(310,'intensité I',col.c3,this.gRM);
+    this.vF=row(340,'force par côté',col.c1,this.gRM);
+    this.vC=row(370,'couple',col.c1,this.gRM);
+    this.gRA=c.el(Pn,'g',{opacity:0});
+    this.vN=row(310,'vitesse',col.c1,this.gRA);
+    this.vU=row(340,'tension u',col.c3,this.gRA);
+    this.vUM=row(370,'tension max',col.c3,this.gRA);
+    T(this.gRA,700,392,'80 spires en série',16,col.muted);
+    this.gBtn=c.el(Pn,'g',{opacity:0});
+    this.btnBgM=c.el(this.gBtn,'rect',{x:702,y:400,width:116,height:26,rx:6,fill:col.acc,opacity:.18});
+    this.btnBgA=c.el(this.gBtn,'rect',{x:822,y:400,width:116,height:26,rx:6,fill:col.acc,opacity:0});
+    c.el(this.gBtn,'rect',{x:700,y:398,width:240,height:30,rx:8,fill:'none',stroke:col.line,'stroke-width':2});
+    c.el(this.gBtn,'line',{x1:820,y1:400,x2:820,y2:426,stroke:col.line,'stroke-width':2});
+    T(this.gBtn,760,419,'moteur',17,col.ink,'middle',600);
+    T(this.gBtn,880,419,'alternateur',17,col.ink,'middle',600);
+    this.gBtn.style.cursor='pointer';
+    this.gBtn.addEventListener('click',()=>{ c.stop('mode'); c.state.mode=c.state.mode>.5?0:1; });
+    this.gSld=c.el(Pn,'g',{opacity:0});
+    this.sLabM=T(this.gSld,700,446,'intensité I',17,col.c3);
+    this.sLabA=T(this.gSld,700,446,'vitesse de rotation',17,col.c3);
+    c.el(this.gSld,'line',{x1:700,y1:462,x2:920,y2:462,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.tkM=c.el(this.gSld,'g',{});
+    T(this.tkM,700,484,'−4 A',16,col.muted);
+    T(this.tkM,810,484,'0',16,col.muted,'middle');
+    T(this.tkM,920,484,'+4 A',16,col.muted,'end');
+    this.tkA=c.el(this.gSld,'g',{opacity:0});
+    T(this.tkA,700,484,'0',16,col.muted);
+    T(this.tkA,920,484,'24 tr/min',16,col.muted,'end');
+    this.knob=c.el(this.gSld,'circle',{r:14,fill:col.ink,stroke:col.bg,'stroke-width':3});
+    c.drag(this.knob,p=>{ c.stop('slide'); c.state.slide=c.clamp((p.x-700)/220,0,1); });
+  },
+  render(c,s,t){
+    const altE=Math.max(s.alt,s.mode), altB=c.smooth(.35,.65,altE), altM=altE>.5;
+    const h=c.smooth(.5,.9,s.handles);
+    const I=(1-h)*2+h*(s.slide-.5)*8;
+    const f=(1-h)*.3*s.spin+h*(altM?.4*s.slide:.15*I);
+    const th=((360*f*t)%360+360)%360, cs=Math.cos(th*D);
+    const P1=pol(th,RG), P2=pol(th+180,RG);
+    const b1={x:P1.x,y:P1.y-12}, f1={x:P1.x,y:P1.y+12}, b2={x:P2.x,y:P2.y-12}, f2={x:P2.x,y:P2.y+12};
+    c.set(this.coilF,{d:`M${b1.x.toFixed(1)} ${b1.y.toFixed(1)}L${b2.x.toFixed(1)} ${b2.y.toFixed(1)}L${f2.x.toFixed(1)} ${f2.y.toFixed(1)}L${f1.x.toFixed(1)} ${f1.y.toFixed(1)}Z`});
+    c.line(this.cb,b1,b2); c.line(this.cf,f1,f2);
+    c.set(this.cap1,{x:P1.x-7.5,y:P1.y-15}); c.set(this.cap2,{x:P2.x-7.5,y:P2.y-15});
+    // courant (sens : il sort de l'écran en P1 quand I·cosθ > 0) et forces de Laplace
+    const out1=altM?cs>=0:(I>=0)===(cs>=0);
+    const mag=altM?Math.abs(cs):Math.min(1,Math.abs(I)/2);
+    const op=s.courant*c.smooth(.03,.15,mag);
+    symSet(c,this.s1,P1,out1,op); symSet(c,this.s2,P2,!out1,op);
+    const F=Math.abs(I)*LD*BF, len=Math.min(84,200*F), oF=s.force*(1-altB)*c.smooth(.02,.08,F);
+    const d1=out1?-1:1;
+    this.aF1.set({x:P1.x,y:P1.y+d1*20},{x:P1.x,y:P1.y+d1*(20+len)},oF);
+    this.aF2.set({x:P2.x,y:P2.y-d1*20},{x:P2.x,y:P2.y-d1*(20+len)},oF);
+    // manivelle (alternateur)
+    c.line(this.cArm,pol(th+90,28),pol(th+90,118));
+    const K=pol(th+90,130); c.set(this.cKnob,{cx:K.x,cy:K.y});
+    c.set(this.gCrank,{opacity:altB});
+    // spires décalées
+    for(let k=0;k<2;k++){ const gh=this.gh[k], a=th+120*(k+1);
+      const Q1=pol(a,RG), Q2=pol(a+180,RG);
+      const q1={x:Q1.x,y:Q1.y-10}, q2={x:Q1.x,y:Q1.y+10}, q3={x:Q2.x,y:Q2.y-10}, q4={x:Q2.x,y:Q2.y+10};
+      c.set(gh.fill,{d:`M${q1.x.toFixed(1)} ${q1.y.toFixed(1)}L${q3.x.toFixed(1)} ${q3.y.toFixed(1)}L${q4.x.toFixed(1)} ${q4.y.toFixed(1)}L${q2.x.toFixed(1)} ${q2.y.toFixed(1)}Z`});
+      c.line(gh.l1,q1,q3); c.line(gh.l2,q2,q4);
+      c.set(gh.c1,{x:Q1.x-6.5,y:Q1.y-13}); c.set(gh.c2,{x:Q2.x-6.5,y:Q2.y-13});
+      c.set(gh.g,{opacity:s.multi*(1-altB)}); }
+    // collecteur (moteur) ou bagues (alternateur), étincelle d'inversion, étiquettes
+    c.set(this.lame1,{d:arcD(th+8,th+172,RC)});
+    c.set(this.lame2,{d:arcD(th+188,th+352,RC)});
+    c.set(this.gLames,{opacity:1-altB}); c.set(this.gBag,{opacity:altB});
+    const sp=Math.exp(-(cs/.1)*(cs/.1))*c.smooth(.01,.05,Math.abs(f));
+    c.set(this.gSpark,{opacity:.9*sp*s.collect*s.courant*(1-altB)});
+    c.set(this.gLbl,{opacity:s.collect*(1-altB)});
+    // circuit : pile ou lampe, sens du courant
+    c.set(this.gPile,{opacity:1-altB}); c.set(this.gLamp,{opacity:altB});
+    const b=Math.max(0,s.slide)*cs*cs*altB;
+    c.set(this.glow,{r:24+14*b,opacity:.45*b});
+    c.set(this.bulbIn,{opacity:.18+.6*b});
+    c.set(this.gRays,{opacity:.85*b});
+    c.set(this.noteD,{opacity:altB});
+    const dir=altM?(cs>=0?1:-1):(I>=0?1:-1), opC=s.courant*Math.min(1,mag/.6);
+    const pts=[[214,85,0],[88,260,1],[270,470,2]];
+    for(let k=0;k<3;k++){ const x=pts[k][0], y=pts[k][1], w=pts[k][2];
+      let d;
+      if(w===1) d=dir>0?`M${x-6} ${y+7}L${x} ${y-8}L${x+6} ${y+7}Z`:`M${x-6} ${y-7}L${x} ${y+8}L${x+6} ${y-7}Z`;
+      else if(w===0) d=dir>0?`M${x-7} ${y-6}L${x+8} ${y}L${x-7} ${y+6}Z`:`M${x+7} ${y-6}L${x-8} ${y}L${x+7} ${y+6}Z`;
+      else d=dir>0?`M${x+7} ${y-6}L${x-8} ${y}L${x+7} ${y+6}Z`:`M${x-7} ${y-6}L${x+8} ${y}L${x-7} ${y+6}Z`;
+      c.set(this.tri[k],{d,opacity:opC*(altM?altB:1-altB)}); }
+    // panneau : courbes (amplitude à l'échelle de l'intensité ou de la vitesse)
+    c.set(this.tCur,{opacity:1-altB}); c.set(this.tAlt,{opacity:altB});
+    c.set(this.zM,{opacity:1-altB}); c.set(this.zA,{opacity:altB});
+    const ky=Math.min(1,Math.abs(I)/2), kyA=Math.min(1,Math.abs(f)/.4);
+    const trM=`translate(0 ${(258*(1-ky)).toFixed(1)}) scale(1 ${ky.toFixed(3)})`;
+    const trA=`translate(0 ${(180*(1-kyA)).toFixed(1)}) scale(1 ${kyA.toFixed(3)})`;
+    c.set(this.gCvM,{transform:trM,opacity:(1-altB)*(1-s.multi)});
+    c.set(this.gCvX,{transform:trM,opacity:(1-altB)*s.multi});
+    c.set(this.gCvS,{transform:trA,opacity:altB});
+    const x=750+th/2, kS3=S3(th)/2, mix=(1-s.multi)*Math.abs(cs)+s.multi*kS3;
+    c.set(this.dM,{cx:x,cy:258-132*ky*Math.abs(cs),opacity:(1-altB)*(1-s.multi)});
+    c.set(this.dX,{cx:x,cy:258-132*ky*kS3,opacity:(1-altB)*s.multi});
+    c.set(this.dA,{cx:x,cy:180-74*kyA*cs,opacity:altB});
+    // valeurs
+    const tau=WD*F*mix, Umax=NSP*LD*WD*BF*2*Math.PI*Math.abs(f), u=Umax*cs;
+    this.vI.textContent=VM.fmt(I,1)+NB+'A';
+    this.vF.textContent=VM.fmt(F,2)+NB+'N';
+    this.vC.textContent=VM.fmt(tau,3)+NB+'N·m';
+    this.vN.textContent=VM.fmt(60*Math.abs(f),0)+NB+'tr/min';
+    this.vU.textContent=VM.fmt(u,1)+NB+'V';
+    this.vUM.textContent=VM.fmt(Umax,1)+NB+'V';
+    c.set(this.gRM,{opacity:1-altB}); c.set(this.gRA,{opacity:altB});
+    // bouton moteur / alternateur et curseur
+    c.set(this.btnBgM,{opacity:.18*(1-s.mode)}); c.set(this.btnBgA,{opacity:.18*s.mode});
+    c.set(this.gBtn,{opacity:s.handles});
+    this.gBtn.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.gSld,{opacity:s.handles});
+    this.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.set(this.knob,{cx:700+220*s.slide,cy:462,opacity:s.handles});
+    c.set(this.sLabM,{opacity:1-altB}); c.set(this.sLabA,{opacity:altB});
+    c.set(this.tkM,{opacity:1-altB}); c.set(this.tkA,{opacity:altB});
+    document.getElementById('fval').textContent = altM
+      ? `80 spires · ${VM.fmt(60*Math.abs(f),0)}${NB}tr/min · U = ${VM.fmt(Umax,1)}${NB}V`
+      : `${VM.fmt(I,1)}${NB}A × 0,20 m × 0,50 T = ${VM.fmt(F,2)}${NB}N`;
+  },
+});
+</script></body></html>

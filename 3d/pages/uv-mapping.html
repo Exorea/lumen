@@ -55,7 +55,7 @@ const chkCol=(u,v)=>{const cu=Math.max(0,Math.min(TEX-1,Math.floor(u*TEX))), cv=
   return (cu+cv)%2?CHK.dark:CHK.light;};
 
 VM.run({
-  title:'UV mapping', level:'Level 6', hint:'✋ drag to orbit · drag the UV corner',
+  split:648, /* téléphone */ title:'UV mapping', level:'Level 6', hint:'✋ drag to orbit · drag the UV corner',
   formula:`<span class="mono" style="color:var(--muted)">vertex</span><span class="eq"> = </span><span style="color:var(--c4)">(x, y, z)</span><span class="eq"> + </span><span style="color:var(--c1)">(u</span><span style="color:var(--c2)">, v)</span><span class="mono" style="font-size:.68em;color:var(--muted);margin-left:18px">(u, v) = (<span id="fu" style="color:var(--c1)">0.50</span>, <span id="fv" style="color:var(--c2)">0.50</span>)</span>`,
   base:{uv:0,cube:0,unfold:0,land:0,net:0,faces:0,labels:0,tex:0,spin:0,formula:0,handles:0,gu:.5,gv:.5},
   steps:[

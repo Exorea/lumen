@@ -1,0 +1,195 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · SOH CAH TOA</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* SOH CAH TOA : les trois rapports du triangle rectangle. L'astuce donne le bon
+   ordre (opposé / hypoténuse, etc.), l'erreur classique (tangente inversée) est
+   barrée, et la limite : opposé et adjacent dépendent de l'angle choisi.
+   Dernière étape : le sommet glisse sur un arc de rayon 5 (hypoténuse fixe). */
+const TH0=Math.atan2(3,4)*180/Math.PI;   // le triangle 3-4-5 : θ ≈ 36,9°
+const fmtL=x=>{const r=Math.round(x);return Math.abs(x-r)<0.005?String(r):VM.fmt(x,2);};
+
+VM.run({
+  title:'SOH CAH TOA',
+  level:'Géométrie et nombres',
+  split:660,
+  hint:'✋ glisse le sommet pour changer θ',
+  base:{th:TH0,rev:0,soh:0,cah:0,toa:0,err:0,thp:0,formula:0,handles:0},
+  steps:[
+    {caption:'Un triangle rectangle : 3, 4, 5.', tag:'exemple', state:{rev:1}, dur:4600},
+    {caption:'SOH : opposé sur hypoténuse.', tag:'règle', state:{soh:1,formula:1}, dur:5200},
+    {caption:'CAH : adjacent sur hypoténuse.', tag:'règle', state:{cah:1}, dur:5200},
+    {caption:'TOA : opposé sur adjacent.', tag:'règle', state:{toa:1}, dur:5200},
+    {caption:'L’erreur classique : tangente inversée !', tag:'contre-exemple', state:{err:1}, dur:6400},
+    {caption:'Autre angle : opposé et adjacent s’échangent.', tag:'limite', state:{thp:1}, dur:6400},
+    {caption:'À toi : glisse le sommet pour changer θ.', state:{handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const PAN=c.layer('pan'), TRI=c.layer('tri'), ANG=c.layer('ang'),
+          LAB=c.layer('lab'), THP=c.layer('thp'), HND=c.layer('hnd');
+    this.ANG=ANG; this.LAB=LAB; this.THP=THP;
+    this.tE=0; this.lastT=0;
+    addEventListener('vm-step',()=>{this.tE=this.lastT;});
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at);e.textContent=txt;return e;};
+    // ----- triangle : hypoténuse c1, opposé c3, adjacent c4 -----
+    this.fill=c.el(TRI,'path',{fill:c.col.panel,stroke:'none'});
+    this.sHyp=c.el(TRI,'line',{stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.sOpp=c.el(TRI,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    this.sAdj=c.el(TRI,'line',{stroke:c.col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    // ----- angle droit, arc de θ, symbole θ -----
+    this.mark=c.el(ANG,'path',{fill:'none',stroke:c.col.muted,'stroke-width':3});
+    this.arcT=c.el(ANG,'path',{fill:'none',stroke:c.col.acc,'stroke-width':4});
+    this.labT=c.el(ANG,'text',{'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    this.labT.textContent='θ';
+    // ----- étiquettes des trois côtés + valeur de θ -----
+    this.oppW=c.el(LAB,'text',{'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.oppW.textContent='opposé';
+    this.oppV=c.el(LAB,'text',{'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.adjT=c.el(LAB,'text',{'text-anchor':'middle'});
+    tsp(this.adjT,'adjacent = ',{fill:c.col.c4,'font-size':22});
+    this.adjV=tsp(this.adjT,'4',{fill:c.col.c4,'font-size':28,'font-weight':700});
+    this.hypT=c.el(LAB,'text',{'text-anchor':'middle'});
+    tsp(this.hypT,'hypoténuse = ',{fill:c.col.c1,'font-size':22});
+    tsp(this.hypT,'5',{fill:c.col.c1,'font-size':28,'font-weight':700});
+    this.thR=c.el(LAB,'text',{x:52,y:84});
+    tsp(this.thR,'θ = ',{fill:c.col.acc,'font-size':28,'font-weight':700});
+    this.thRV=tsp(this.thR,'36,9°',{fill:c.col.acc,'font-size':28,'font-weight':700});
+    // ----- θ′ : l'autre angle aigu (la limite) -----
+    this.arcP=c.el(THP,'path',{fill:'none',stroke:c.col.c2,'stroke-width':4});
+    this.labP=c.el(THP,'text',{'font-size':30,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.labP.textContent='θ′';
+    this.lineP=c.el(THP,'text',{x:620,y:84,'text-anchor':'end'});
+    tsp(this.lineP,'sin θ′ = ',{fill:c.col.c2,'font-size':26,'font-weight':700});
+    this.tpA=tsp(this.lineP,'4',{fill:c.col.c4,'font-size':26,'font-weight':700});
+    tsp(this.lineP,' / 5 = ',{fill:c.col.c2,'font-size':26,'font-weight':700});
+    this.tpV=tsp(this.lineP,'0,80',{fill:c.col.c2,'font-size':26,'font-weight':700});
+    this.tagP=c.el(THP,'text',{'font-size':19,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.tagP.textContent='opposé de θ′';
+    // ----- panneau : les trois rapports -----
+    c.el(PAN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const row=(T,mn,nm,nw,dw,nc,dc)=>{
+      const g=c.el(PAN,'g',{});
+      const m=c.el(g,'text',{x:706,y:T,'font-size':27,'font-weight':700,fill:c.col.c1});
+      m.textContent=mn;
+      const n=c.el(g,'text',{x:782,y:T,'font-size':27,'font-weight':700,fill:c.col.ink});
+      n.textContent=nm;
+      const a=c.el(g,'text',{x:760,y:T+38,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:nc});
+      a.textContent=nw;
+      c.el(g,'line',{x1:696,y1:T+46,x2:824,y2:T+46,stroke:c.col.ink,'stroke-width':3});
+      const b=c.el(g,'text',{x:760,y:T+80,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:dc});
+      b.textContent=dw;
+      const v=c.el(g,'text',{x:852,y:T+60,'font-size':32,'font-weight':700,fill:c.col.ink});
+      return {g,v};
+    };
+    this.rSin=row(84,'SOH','sin θ','opposé','hypoténuse',c.col.c3,c.col.c1);
+    this.rCos=row(194,'CAH','cos θ','adjacent','hypoténuse',c.col.c4,c.col.c1);
+    this.rTan=row(304,'TOA','tan θ','opposé','adjacent',c.col.c3,c.col.c4);
+    this.vTanG=c.el(this.rTan.g,'text',{x:852,y:364,'font-size':32,'font-weight':700,fill:c.col.good});
+    // ----- l'erreur classique : adjacent / opposé, barré -----
+    this.gErr=c.el(PAN,'g',{});
+    this.errT=c.el(this.gErr,'text',{x:815,y:422,'font-size':26,'font-weight':700,'text-anchor':'middle'});
+    this.errA=tsp(this.errT,'4',{fill:c.col.c2});
+    tsp(this.errT,' / ',{fill:c.col.c2});
+    this.errB=tsp(this.errT,'3',{fill:c.col.c2});
+    tsp(this.errT,' = ',{fill:c.col.c2});
+    this.errV=tsp(this.errT,'1,33',{fill:c.col.c2});
+    this.strike=c.el(this.gErr,'line',{y1:413,y2:413,stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    const errL=c.el(this.gErr,'text',{x:815,y:454,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    errL.textContent='tangente inversée !';
+    // ----- poignée : le sommet glisse sur l'arc de rayon 5 -----
+    this.gHnd=c.el(HND,'g',{});
+    this.gHnd.style.pointerEvents='none';
+    const a70=70*Math.PI/180, a20=20*Math.PI/180;
+    const p70={x:130+400*Math.cos(a70),y:480-400*Math.sin(a70)};
+    const p20={x:130+400*Math.cos(a20),y:480-400*Math.sin(a20)};
+    c.el(this.gHnd,'path',{fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'10 10',
+      d:'M '+p70.x+' '+p70.y+' A 400 400 0 0 1 '+p20.x+' '+p20.y});
+    c.el(this.gHnd,'circle',{cx:p70.x,cy:p70.y,r:5,fill:c.col.muted});
+    c.el(this.gHnd,'circle',{cx:p20.x,cy:p20.y,r:5,fill:c.col.muted});
+    const l70=c.el(this.gHnd,'text',{x:p70.x-12,y:p70.y-16,'font-size':19,'text-anchor':'end',fill:c.col.muted});
+    l70.textContent='70°';
+    const l20=c.el(this.gHnd,'text',{x:576,y:349,'font-size':19,fill:c.col.muted});
+    l20.textContent='20°';
+    this.halo=c.el(this.gHnd,'circle',{r:24,fill:'none',stroke:c.col.acc,'stroke-width':3});
+    this.hnd=c.el(this.gHnd,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(this.gHnd,'circle',{r:34,fill:'transparent'});
+    this.hit.style.pointerEvents='none';
+    c.drag(this.hit,p=>{c.stop('th');
+      const d=Math.atan2(480-p.y,p.x-130)*180/Math.PI;
+      c.state.th=c.clamp(d,20,70);});
+    // ----- formule -----
+    c.formula.innerHTML=
+      '<span>sin θ = <b style="color:'+c.col.c3+'">opp</b> / <b style="color:'+c.col.c1+'">hyp</b></span>'
+      +'<span>;</span>'
+      +'<span>cos θ = <b style="color:'+c.col.c4+'">adj</b> / <b style="color:'+c.col.c1+'">hyp</b></span>'
+      +'<span>;</span>'
+      +'<span>tan θ = <b style="color:'+c.col.c3+'">opp</b> / <b style="color:'+c.col.c4+'">adj</b></span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const th=s.th*Math.PI/180;
+    const C={x:130+400*Math.cos(th),y:480-400*Math.sin(th)};
+    const V={x:C.x,y:480};
+    const opp=5*Math.sin(th), adj=5*Math.cos(th);
+    // flash d'apparition des côtés (pur : ancré au changement d'étape)
+    const st=c.step(), osc=0.55+0.45*Math.cos((t-this.tE)*6);
+    const k=i=>st===i?Math.max(0,1-(t-this.tE)/1.4):0;
+    const pulse=(...ks)=>5+7*Math.max(0,...ks)*osc;
+    c.set(this.fill,{d:'M 130 480 L '+V.x+' 480 L '+C.x+' '+C.y+' Z'});
+    c.line(this.sHyp,{x:130,y:480},C);
+    c.line(this.sOpp,V,C);
+    c.line(this.sAdj,{x:130,y:480},V);
+    c.set(this.sHyp,{'stroke-width':pulse(k(0),k(1)*s.soh,k(2)*s.cah)});
+    c.set(this.sOpp,{'stroke-width':pulse(k(0),k(1)*s.soh,k(3)*s.toa)});
+    c.set(this.sAdj,{'stroke-width':pulse(k(0),k(2)*s.cah,k(3)*s.toa)});
+    c.set(this.ANG,{opacity:s.rev});
+    c.set(this.LAB,{opacity:s.rev});
+    c.set(this.THP,{opacity:s.thp});
+    c.set(this.mark,{d:'M '+(V.x-26)+' 480 L '+(V.x-26)+' 454 L '+V.x+' 454'});
+    c.set(this.arcT,{d:'M 176 480 A 46 46 0 0 0 '+(130+46*Math.cos(th))+' '+(480-46*Math.sin(th))});
+    c.set(this.labT,{x:130+138*Math.cos(th/2),y:480-138*Math.sin(th/2)+10});
+    this.thRV.textContent=VM.fmt(s.th,1)+'°';
+    // étiquettes des côtés (valeurs recalculées en direct)
+    const midY=(C.y+480)/2, lx=V.x+62, mx=(130+V.x)/2;
+    c.set(this.oppW,{x:lx,y:midY-10});
+    c.set(this.oppV,{x:lx,y:midY+28});
+    this.oppV.textContent=fmtL(opp);
+    c.set(this.adjT,{x:mx,y:512});
+    this.adjV.textContent=fmtL(adj);
+    c.set(this.hypT,{transform:'translate('+(130+200*Math.cos(th)-32*Math.sin(th))+' '
+      +(480-200*Math.sin(th)-32*Math.cos(th))+') rotate('+(-s.th)+')'});
+    // θ′ : l'autre angle aigu
+    c.set(this.arcP,{d:'M '+C.x+' '+(C.y+40)+' A 40 40 0 0 1 '+(C.x-40*Math.cos(th))+' '+(C.y+40*Math.sin(th))});
+    const am=(135-s.th/2)*Math.PI/180;
+    c.set(this.labP,{x:C.x+112*Math.cos(am),y:C.y+112*Math.sin(am)+10});
+    this.tpA.textContent=fmtL(adj);
+    this.tpV.textContent=VM.fmt(adj/5,2);
+    c.set(this.tagP,{x:V.x-36,y:470});
+    // panneau : valeurs des trois rapports
+    const rise=(g,o)=>{g.setAttribute('transform','translate(0 '+(14*(1-o))+')');g.setAttribute('opacity',o);};
+    rise(this.rSin.g,s.soh); rise(this.rCos.g,s.cah); rise(this.rTan.g,s.toa);
+    this.rSin.v.textContent=VM.fmt(opp/5,2);
+    this.rCos.v.textContent=VM.fmt(adj/5,2);
+    const tan=opp/Math.max(adj,0.001);
+    this.rTan.v.textContent=VM.fmt(tan,2);
+    this.vTanG.textContent=VM.fmt(tan,2);
+    c.set(this.rTan.v,{opacity:1-s.err});
+    c.set(this.vTanG,{opacity:s.err});
+    // l'erreur barrée : adjacent / opposé
+    c.set(this.gErr,{opacity:s.err});
+    this.errA.textContent=fmtL(adj);
+    this.errB.textContent=fmtL(opp);
+    const ev=adj/Math.max(opp,0.001);
+    this.errV.textContent=VM.fmt(ev,2);
+    const wErr=(fmtL(adj)+' / '+fmtL(opp)+' = '+VM.fmt(ev,2)).length*6.5;
+    c.set(this.strike,{x1:Math.max(700,815-wErr-14),x2:Math.min(940,815+wErr+14)});
+    // poignée
+    c.set(this.gHnd,{opacity:s.handles});
+    c.set(this.halo,{cx:C.x,cy:C.y,opacity:(0.35+0.25*Math.sin(t*2.6))*s.handles});
+    c.set(this.hnd,{cx:C.x,cy:C.y});
+    c.set(this.hit,{cx:C.x,cy:C.y});
+    this.hit.style.pointerEvents=s.handles>0.5?'all':'none';
+    this.hit.style.cursor=s.handles>0.5?'grab':'default';
+  },
+});
+</script></body></html>

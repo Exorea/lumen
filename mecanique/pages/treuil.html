@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le treuil</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Treuil de puits, échelle 1,6 px par cm. Axe en O = (345, 180) porté par deux supports ;
+   manivelle de rayon R (c1) et tambour de rayon r (acc), solidaires du même axe :
+   même angle à chaque instant. Tambour : cylindre plein vu de côté ; la corde
+   part de son flanc et reste verticale ;
+   seau de 20 kg, soit 200 N (c2). Remontée d'un tour = 2·pi·r, bornée par la butée
+   haute du seau. Forces dessinées à 0,38 px par newton. Machine idéale, sans frottement. */
+const PXCM=1.6, OX=345, OY=180, PHI0=-Math.PI/4;
+const CHG=200, FS=.38;                              // charge (N), px par newton
+const MAXRISE=2*Math.PI*PXCM*10, YB0=400, BX=OX-31.5;   // remontée d'un tour (r = 10 cm), seau en bas, corde au flanc du tambour
+const fmtM=v=>VM.fmt(v,2)+'\u00A0m';
+
+VM.run({
+  title:'Le treuil', level:'Niveau 1',
+  base:{phi:0, Rcm:40, rcm:10, eff:0, dist:0, rows:0, work:0, formula:0, num:0, ex:0, inv:0, handles:0},
+  hint:'✋ tourne la poignée, glisse le curseur R',
+  formula:'<span>F × R = P × r</span><span id="sep" style="opacity:0">·</span><span id="fnum" style="opacity:0"></span>',
+  steps:[
+    {caption:'Même axe, même angle.', state:{phi:2*Math.PI}, tween:3200, dur:5200},
+    {caption:'La main : quatre fois plus de chemin.', state:{dist:1, rows:1}, dur:5200},
+    {caption:'Les moments s’équilibrent.', tag:'règle', state:{eff:1, formula:1}, dur:5400},
+    {caption:'Ici, 50\u00A0N suffisent.', tag:'exemple', state:{num:1, ex:1}, dur:5200},
+    {caption:'Même travail des deux côtés.', state:{work:1}, dur:5200},
+    {caption:'L’inverse : pédalier de vélo.', tag:'contre-exemple', state:{Rcm:12, rcm:30, phi:2*Math.PI/3, dist:0, rows:0, work:0, inv:1}, tween:2800, dur:6400},
+    {caption:'À toi : tourne la poignée.', state:{Rcm:40, rcm:10, phi:3, dist:1, rows:1, work:1, inv:0, handles:1}, tween:2400, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('fond'), M=c.layer('machine'), A=c.layer('forces'), Q=c.layer('cotes'), P=c.layer('panneau');
+    // sol et margelle
+    c.el(F,'line',{x1:60,y1:390,x2:610,y2:390,stroke:c.col.line,'stroke-width':3});
+    for(let x=72;x<604;x+=24){ if(x>230&&x<462) continue;
+      c.el(F,'line',{x1:x,y1:393,x2:x-13,y2:407,stroke:c.col.line,'stroke-width':2}); }
+    c.el(F,'line',{x1:240,y1:330,x2:240,y2:500,stroke:c.col.line,'stroke-width':5});
+    c.el(F,'line',{x1:450,y1:330,x2:450,y2:500,stroke:c.col.line,'stroke-width':5});
+    this.eau=c.el(F,'path',{fill:c.col.c4,opacity:.85});
+    c.el(F,'rect',{x:150,y:330,width:90,height:60,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    c.el(F,'rect',{x:450,y:330,width:90,height:60,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    // supports de l'axe
+    c.el(F,'rect',{x:198,y:188,width:14,height:142,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'rect',{x:478,y:188,width:14,height:142,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    // axe et paliers
+    c.el(M,'line',{x1:170,y1:OY,x2:520,y2:OY,stroke:c.col.muted,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(M,'rect',{x:193,y:168,width:24,height:24,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    c.el(M,'rect',{x:473,y:168,width:24,height:24,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    // cercle guide de la main + chemin parcouru (c3)
+    this.guide=c.el(M,'circle',{cx:OX,cy:OY,fill:'none',stroke:c.col.line,'stroke-width':2,'stroke-dasharray':'3 7'});
+    this.chem=c.el(M,'circle',{cx:OX,cy:OY,fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'10 8',opacity:0});
+    // tambour : cylindre plein (acc) centré sur l'axe, flasques débordants,
+    // deux repères peints qui montent et descendent quand il tourne
+    this.tamb=c.el(M,'rect',{x:OX-28,width:56,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+    this.flanL=c.el(M,'rect',{x:OX-35,width:7,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+    this.flanR=c.el(M,'rect',{x:OX+28,width:7,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5});
+    this.mk1=c.el(M,'line',{x1:OX-22,x2:OX+22,stroke:c.col.bg,'stroke-width':3});
+    this.mk2=c.el(M,'line',{x1:OX-22,x2:OX+22,stroke:c.col.bg,'stroke-width':3});
+    this.moye=c.el(M,'circle',{cx:OX,cy:OY,r:6,fill:c.col.bg,stroke:c.col.acc,'stroke-width':3});
+    // manivelle : bras coudé par-dessus le tambour, poignée dessinée en dernier
+    this.bras=c.el(M,'path',{fill:'none',stroke:c.col.c1,'stroke-width':8,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // corde et seau
+    this.corde=c.el(M,'line',{stroke:c.col.muted,'stroke-width':4});
+    this.seau=c.el(M,'g',{});
+    c.el(this.seau,'rect',{x:-28,y:0,width:56,height:46,rx:5,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    const tb=c.el(this.seau,'text',{x:0,y:30,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    tb.textContent='20 kg';
+    // poignée de manivelle, au-dessus de toutes les pièces
+    this.poign=c.el(M,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    // forces
+    this.aP=c.arrow(A,c.col.c2,5); this.aF=c.arrow(A,c.col.c1,5);
+    this.tP=c.el(A,'text',{'font-size':20,'font-weight':700,fill:c.col.c2}); this.tP.textContent='P';
+    // cotes
+    this.cMain=c.el(Q,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.jauge=c.el(Q,'g',{opacity:0});
+    c.el(this.jauge,'line',{x1:585,y1:300,x2:585,y2:400,stroke:c.col.c3,'stroke-width':3});
+    c.el(this.jauge,'line',{x1:578,y1:300,x2:592,y2:300,stroke:c.col.c3,'stroke-width':3});
+    c.el(this.jauge,'line',{x1:578,y1:400,x2:592,y2:400,stroke:c.col.c3,'stroke-width':3});
+    this.jT=c.el(this.jauge,'text',{x:585,y:286,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.inv1=c.el(Q,'text',{x:60,y:56,'font-size':18,'font-weight':700,fill:c.col.c3,opacity:0});
+    this.inv1.textContent='Gain en vitesse :';
+    this.inv2=c.el(Q,'text',{x:60,y:82,'font-size':18,fill:c.col.ink,opacity:0});
+    this.inv2.textContent='le seau monte 2,5 fois plus';
+    this.ex1=c.el(Q,'text',{x:60,y:110,'font-size':18,fill:c.col.muted,opacity:0});
+    this.ex1.textContent='Puits · cabestan';
+    this.ex2=c.el(Q,'text',{x:60,y:136,'font-size':18,fill:c.col.muted,opacity:0});
+    this.ex2.textContent='volant · clé';
+    c.el(Q,'text',{x:60,y:452,'font-size':16,fill:c.col.muted}).textContent='g ≈ 10\u00A0N/kg';
+    c.el(Q,'text',{x:60,y:476,'font-size':16,fill:c.col.muted}).textContent='sans frottement';
+    // panneau : une ligne par grandeur, libellé à gauche, valeur en gras à droite
+    c.el(P,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const T=(x,y,txt,size,fill,bold)=>{const e=c.el(P,'text',{x:x,y:y,'font-size':size,fill:fill});
+      if(bold)e.setAttribute('font-weight',700); e.textContent=txt; return e;};
+    T(704,94,'Un tour de manivelle',18,c.col.ink,1);
+    const row=(y,lab,colv)=>{
+      const l=T(704,y,lab,18,colv);
+      const v=T(936,y,'',20,colv,1); v.setAttribute('text-anchor','end');
+      return {l,v};
+    };
+    this.rowR=row(130,'manivelle R',c.col.acc);
+    this.rowr=row(160,'tambour r',c.col.acc);
+    c.el(P,'line',{x1:704,y1:176,x2:936,y2:176,stroke:c.col.line,'stroke-width':2});
+    this.rowF=row(208,'effort F',c.col.c1);
+    this.rowP=row(238,'poids P',c.col.c2);
+    c.el(P,'line',{x1:704,y1:254,x2:936,y2:254,stroke:c.col.line,'stroke-width':2});
+    this.rowCh=row(286,'chemin de la main',c.col.c3);
+    this.rowMo=row(316,'montée du seau',c.col.c3);
+    c.el(P,'line',{x1:704,y1:332,x2:936,y2:332,stroke:c.col.line,'stroke-width':2});
+    this.rowW=row(364,'travail',c.col.ink);
+    c.el(P,'line',{x1:704,y1:382,x2:936,y2:382,stroke:c.col.line,'stroke-width':2});
+    // curseur R : libellé à gauche, valeur à droite, piste bornée dans le panneau
+    this.slid=c.el(P,'g',{opacity:.35});
+    this.slab=T(704,414,'R',18,c.col.acc,1);
+    this.sval=T(936,414,'',20,c.col.acc,1); this.sval.setAttribute('text-anchor','end');
+    c.el(this.slid,'line',{x1:724,y1:446,x2:916,y2:446,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    this.kR=c.el(this.slid,'circle',{r:14,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    // poignées
+    c.drag(this.poign,p=>{
+      const dx=p.x-OX, dy=p.y-OY;
+      if(Math.hypot(dx,dy)<10) return;
+      const phiMax=MAXRISE/(PXCM*Math.max(1,c.state.rcm));
+      let a=Math.atan2(dy,dx)-PHI0;                 // angle absolu du pointeur
+      a+=2*Math.PI*Math.round((c.state.phi-a)/(2*Math.PI)); // tour le plus proche : aucun saut à la saisie
+      c.stop('phi');
+      c.state.phi=c.clamp(a,0,phiMax);
+    });
+    c.drag(this.kR,p=>{
+      c.stop('Rcm');
+      c.state.Rcm=Math.round(c.clamp((p.x-724)/192,0,1)*40)+20;
+    });
+  },
+  render(c,s,t){
+    const R=PXCM*s.Rcm, r=PXCM*s.rcm, th=PHI0+s.phi;
+    const rise=Math.min(r*s.phi,MAXRISE), yB=YB0-rise, bx=BX;
+    const RR=Math.round(s.Rcm), rr=Math.round(s.rcm);
+    // eau
+    let d='M248 474';
+    for(let x=260;x<=432;x+=12) d+='L'+x+' '+(474+2.5*Math.sin(x/20+t*1.8)).toFixed(1);
+    d+='L432 498L248 498Z';
+    this.eau.setAttribute('d',d);
+    // tambour : cylindre plein, flasques, repères qui montent et descendent
+    c.set(this.tamb,{y:OY-r,height:2*r});
+    c.set(this.flanL,{y:OY-r-7,height:2*r+14});
+    c.set(this.flanR,{y:OY-r-7,height:2*r+14});
+    c.set(this.mk1,{y1:OY-(r-7)*Math.cos(th),y2:OY-(r-7)*Math.cos(th)});
+    c.set(this.mk2,{y1:OY+(r-7)*Math.cos(th),y2:OY+(r-7)*Math.cos(th)});
+    // corde et seau
+    c.line(this.corde,{x:bx,y:OY+r+7},{x:bx,y:yB+2});
+    c.set(this.seau,{transform:'translate('+bx+' '+yB+')'});
+    // manivelle : bras coudé axe → coude → poignée
+    const H={x:OX+R*Math.cos(th), y:OY+R*Math.sin(th)};
+    const ur={x:Math.cos(th),y:Math.sin(th)}, vt={x:-Math.sin(th),y:Math.cos(th)};
+    const E={x:OX+.45*R*ur.x+.34*R*vt.x, y:OY+.45*R*ur.y+.34*R*vt.y};
+    this.bras.setAttribute('d','M'+OX+' '+OY+'L'+E.x.toFixed(1)+' '+E.y.toFixed(1)+'L'+H.x.toFixed(1)+' '+H.y.toFixed(1));
+    c.set(this.poign,{cx:H.x,cy:H.y});
+    this.poign.style.cursor=s.handles>.5?'grab':'default';
+    this.poign.style.pointerEvents=s.handles>.5?'auto':'none';
+    // forces
+    this.aP.set({x:bx+37,y:yB+23},{x:bx+37,y:yB+23+FS*CHG},s.eff);
+    c.set(this.tP,{x:bx+49,y:yB+58,opacity:s.eff});
+    const Fo=CHG*rr/Math.max(1,RR), L=FS*Fo;
+    const u=vt;
+    const s0={x:H.x+16*u.x, y:H.y+16*u.y};
+    const e1={x:H.x+(16+L)*u.x, y:H.y+(16+L)*u.y};
+    const ok=e1.x>=45&&e1.x<=635&&e1.y>=45&&e1.y<=495;
+    this.aF.set(s0, ok?e1:{x:H.x-(16+L)*u.x, y:H.y-(16+L)*u.y}, s.eff);
+    // cotes
+    c.set(this.guide,{r:R}); c.set(this.chem,{r:R});
+    const lm=(R+34)*Math.SQRT1_2;
+    c.set(this.cMain,{x:OX-lm,y:OY-lm,opacity:s.dist});
+    this.cMain.textContent=fmtM(2*Math.PI*RR/100);
+    c.set(this.jauge,{opacity:s.dist});
+    this.jT.textContent=fmtM(2*Math.PI*rr/100);
+    c.set(this.ex1,{opacity:s.ex}); c.set(this.ex2,{opacity:s.ex});
+    c.set(this.inv1,{opacity:s.inv}); c.set(this.inv2,{opacity:s.inv});
+    // panneau
+    this.rowR.v.textContent=VM.fmt(RR,0)+'\u00A0cm';
+    this.rowr.v.textContent=VM.fmt(rr,0)+'\u00A0cm';
+    const dec=Math.abs(Fo-Math.round(Fo))<.05?0:1;
+    this.rowF.v.textContent=VM.fmt(Fo,dec)+'\u00A0N';
+    this.rowP.v.textContent=VM.fmt(CHG,0)+'\u00A0N';
+    c.set(this.rowF.l,{opacity:s.eff}); c.set(this.rowF.v,{opacity:s.eff});
+    c.set(this.rowP.l,{opacity:s.eff}); c.set(this.rowP.v,{opacity:s.eff});
+    this.rowCh.v.textContent=fmtM(2*Math.PI*RR/100);
+    this.rowMo.v.textContent=fmtM(2*Math.PI*rr/100);
+    c.set(this.rowCh.l,{opacity:s.rows}); c.set(this.rowCh.v,{opacity:s.rows});
+    c.set(this.rowMo.l,{opacity:s.rows}); c.set(this.rowMo.v,{opacity:s.rows});
+    this.rowW.v.textContent=VM.fmt(CHG*2*Math.PI*rr/100,0)+'\u00A0J';
+    c.set(this.rowW.l,{opacity:s.work}); c.set(this.rowW.v,{opacity:s.work});
+    this.sval.textContent=VM.fmt(RR,0)+'\u00A0cm';
+    c.set(this.kR,{cx:724+c.clamp((RR-20)/40,0,1)*192,cy:446});
+    this.kR.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.kR.style.cursor=s.handles>.5?'ew-resize':'default';
+    c.set(this.slid,{opacity:.35+.65*s.handles});
+    // formule
+    const sep=document.getElementById('sep'), fn=document.getElementById('fnum');
+    sep.style.opacity=s.num; fn.style.opacity=s.num;
+    fn.innerHTML='F = 200\u00A0N × '+VM.fmt(rr,0)+'\u00A0cm / '+VM.fmt(RR,0)+'\u00A0cm = '+VM.fmt(Fo,dec)+'\u00A0N';
+  },
+});
+</script></body></html>

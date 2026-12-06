@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · L’arche et la voûte</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L’arche et la voûte — arc en plein cintre de 9 claveaux (clé centrale en acc).
+   Modèle statique à trois articulations (deux pieds + clé) : la ligne des pressions
+   passe par les pieds et par la clé ; poussée horizontale aux pieds
+   H = P × (0,5 − 1/π) + Q × (1 − cos γ)/2, avec γ l’angle de la charge
+   depuis le pied le plus proche. P = 44 kN (voûte), Q = 12 kN (1,2 t, g ≈ 10 N/kg).
+   Flèches de force à l’échelle : 2,6 px par kN. */
+const CX=350, CY=380, Rm=230, Rin=180, Rout=280, DA=20*Math.PI/180;
+const P=44, Q=12, FS=2.6;
+const MC=816, MY=300, K=100/230, MRout=121.7, MRin=78.3;
+
+const vpath=(a0,a1)=>{ const p=(th,r)=>`${CX-r*Math.cos(th)} ${CY-r*Math.sin(th)}`;
+  return `M${p(a0,Rout)} A${Rout} ${Rout} 0 0 1 ${p(a1,Rout)} L${p(a1,Rin)} A${Rin} ${Rin} 0 0 0 ${p(a0,Rin)} Z`; };
+
+function funicular(al,qOn){
+  const L=2*Rm, loads=[];
+  for(let i=0;i<9;i++) loads.push({x:Rm*(1-Math.cos((i+.5)*DA)),q:P/9});
+  if(qOn>0.001) loads.push({x:Rm*(1-Math.cos(al)),q:Q*qOn});
+  const W=loads.reduce((a,l)=>a+l.q,0), VB=loads.reduce((a,l)=>a+l.q*l.x,0)/L, VA=W-VB;
+  const M=x=>{ let m=VA*x; for(const l of loads) if(l.x<x-1e-6) m-=l.q*(x-l.x); return m; };
+  const MR=M(Rm);
+  return { z:x=>MR>1e-6 ? M(x)*Rm/MR : 0 };
+}
+
+VM.run({
+  title:'L’arche et la voûte', level:'Niveau 4',
+  base:{build:0, cle:0, cintre:1, panel:0, arrows:0, hfoot:0, fall:0, ex:0, load:0, formula:0, handles:0, alpha:70},
+  hint:'✋ glisse la charge sur la voûte',
+  formula:'<span><b style="color:var(--c1)">H</b> = <b style="color:var(--c3)">P</b> × (0,5 − '+VM.frac('1','π')+') + <b style="color:var(--c2)">Q</b> × '+VM.frac('1 − cos γ','2')+'</span><span>·</span><span id="hv" style="color:var(--c1)"></span>',
+  steps:[
+    {caption:'On pose les claveaux sur le cintre.', state:{build:1}, tween:3000, dur:5600},
+    {caption:'La clé ferme la voûte.', state:{cle:1, panel:1}, tween:1200, dur:4200},
+    {caption:'Cintre ôté : les pierres se pressent.', tag:'règle', state:{cintre:0, arrows:1}, tween:1400, dur:5600},
+    {caption:'La poussée écarte les pieds : des culées.', tag:'règle', state:{hfoot:1, formula:1}, tween:1400, dur:6400},
+    {caption:'Sans la clé, tout s’effondre.', tag:'contre-exemple', state:{fall:1, formula:0}, tween:2600, dur:7000},
+    {caption:'Pont du Gard, cathédrales : la même idée.', tag:'exemple', state:{ex:1}, tween:900, dur:6200},
+    {caption:'À toi : glisse la charge.', state:{ex:0, fall:0, load:1, formula:1, handles:1}, tween:1000, hold:true},
+  ],
+  setup(c){
+    const col=c.col, S=c.layer('scene');
+    this.scene=S;
+    // sol hachuré + culées (bâti fixe)
+    c.el(S,'line',{x1:40,y1:490,x2:640,y2:490,stroke:col.line,'stroke-width':3});
+    for(let x=54;x<640;x+=22) c.el(S,'line',{x1:x,y1:492,x2:x-14,y2:506,stroke:col.line,'stroke-width':2});
+    c.el(S,'rect',{x:66,y:380,width:104,height:110,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(S,'rect',{x:530,y:380,width:104,height:110,fill:col.panel,stroke:col.line,'stroke-width':3});
+    // cintre en bois (bande + étais)
+    this.cin=c.el(S,'g',{});
+    c.el(this.cin,'path',{d:'M172 380 A178 178 0 0 1 528 380 L508 380 A158 158 0 0 0 192 380 Z',fill:col.muted,'fill-opacity':.5,stroke:col.line,'stroke-width':2});
+    [210,350,490].forEach(x=>{ const y=380-Math.sqrt(178*178-(x-350)*(x-350));
+      c.el(this.cin,'line',{x1:x,y1:488,x2:x,y2:y+2,stroke:col.muted,'stroke-width':5}); });
+    // 9 claveaux trapézoïdaux
+    this.cen=[]; this.st=[]; this.jit=[];
+    this.rest={0:[96.5,98,80],1:[79.4,73,60],2:[98,234,40],3:[28.7,174,20],5:[-28.7,174,-20],6:[-98,234,-40],7:[-79.4,73,-60],8:[-96.5,98,-80]};
+    for(let i=0;i<9;i++){
+      this.st.push(c.el(S,'path',{d:vpath(i*DA,(i+1)*DA),fill:i===4?col.acc:col.c3,'fill-opacity':i===4?.55:.3,stroke:i===4?col.acc:col.c3,'stroke-width':3}));
+      this.cen.push({x:CX-Rm*Math.cos((i+.5)*DA),y:CY-Rm*Math.sin((i+.5)*DA)});
+      this.jit.push(((i*37)%11-5)*1.4);
+    }
+    // poussée : ligne des pressions + flèches pierre à pierre + flèches aux pieds
+    this.pg=c.el(S,'g',{});
+    this.pline=c.el(this.pg,'polyline',{fill:'none',stroke:col.c1,'stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round',opacity:.75});
+    this.aV=[]; for(let i=0;i<9;i++) this.aV.push(i===4?null:c.arrow(this.pg,col.c1,4));
+    this.aK=[c.arrow(this.pg,col.c1,4),c.arrow(this.pg,col.c1,4)];
+    this.aFL=c.arrow(this.pg,col.c1,6); this.aFR=c.arrow(this.pg,col.c1,6);
+    this.hT1=c.el(this.pg,'text',{x:76,y:418,'font-size':18,'font-weight':700,fill:col.c1});
+    this.hT2=c.el(this.pg,'text',{x:624,y:418,'font-size':18,'font-weight':700,'text-anchor':'end',fill:col.c1});
+    this.cul=c.el(this.pg,'text',{x:76,y:446,'font-size':18,fill:col.muted}); this.cul.textContent='culée';
+    // charge posée sur l’extrados (poignée de la dernière étape)
+    this.ld=c.el(S,'g',{});
+    this.blockG=c.el(this.ld,'g',{});
+    c.el(this.blockG,'rect',{x:-28,y:-22,width:56,height:44,rx:6,fill:col.c2});
+    const bt=c.el(this.blockG,'text',{y:6,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.bg}); bt.textContent='1,2\u00A0t';
+    this.aQ=c.arrow(this.ld,col.c2,5);
+    c.drag(this.ld,p=>{ c.stop('alpha');
+      const phi=Math.atan2(CY-p.y,p.x-CX)*180/Math.PI;
+      c.state.alpha=c.clamp(180-phi,26,154); });
+    // exemples (étape 6) : pont du Gard en trois rangées d’arches, cathédrale gothique
+    const E=c.layer('ex'); this.exl=E;
+    const arc=(x,y,r)=>`M${x-r} ${y} A${r} ${r} 0 0 1 ${x+r} ${y}`;
+    c.el(E,'line',{x1:40,y1:492,x2:640,y2:492,stroke:col.line,'stroke-width':3});
+    for(let x=54;x<640;x+=22) c.el(E,'line',{x1:x,y1:494,x2:x-14,y2:508,stroke:col.line,'stroke-width':2});
+    [125,295,465].forEach(x=>c.el(E,'path',{d:arc(x,270,85),fill:'none',stroke:col.muted,'stroke-width':5}));
+    [40,210,380,550].forEach(x=>c.el(E,'line',{x1:x,y1:270,x2:x,y2:291,stroke:col.muted,'stroke-width':5}));
+    c.el(E,'line',{x1:36,y1:292,x2:556,y2:292,stroke:col.c4,'stroke-width':3});
+    c.el(E,'line',{x1:60,y1:182,x2:530,y2:182,stroke:col.muted,'stroke-width':4});
+    [124,212,300,388,476].forEach(x=>c.el(E,'path',{d:arc(x,180,44),fill:'none',stroke:col.muted,'stroke-width':4}));
+    c.el(E,'line',{x1:90,y1:134,x2:510,y2:134,stroke:col.muted,'stroke-width':4});
+    [132,184,236,288,340,392,444].forEach(x=>c.el(E,'path',{d:arc(x,132,26),fill:'none',stroke:col.muted,'stroke-width':4}));
+    c.el(E,'line',{x1:96,y1:102,x2:478,y2:102,stroke:col.muted,'stroke-width':7});
+    c.el(E,'line',{x1:96,y1:88,x2:478,y2:88,stroke:col.muted,'stroke-width':3});
+    const pl=c.el(E,'text',{x:170,y:318,'font-size':18,fill:col.muted,'text-anchor':'middle'}); pl.textContent='pont du Gard';
+    c.el(E,'path',{d:'M240 470 A160 160 0 0 1 320 332 A160 160 0 0 1 400 470',fill:'none',stroke:col.muted,'stroke-width':6});
+    c.el(E,'path',{d:'M160 480 A80 80 0 0 1 200 411 A80 80 0 0 1 240 480',fill:'none',stroke:col.muted,'stroke-width':5});
+    c.el(E,'path',{d:'M400 480 A80 80 0 0 1 440 411 A80 80 0 0 1 480 480',fill:'none',stroke:col.muted,'stroke-width':5});
+    c.el(E,'rect',{x:136,y:396,width:24,height:96,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(E,'rect',{x:480,y:396,width:24,height:96,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(E,'rect',{x:130,y:378,width:36,height:18,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(E,'rect',{x:474,y:378,width:36,height:18,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(E,'path',{d:'M148 388 Q 240 330 285 362',fill:'none',stroke:col.muted,'stroke-width':4});
+    c.el(E,'path',{d:'M492 388 Q 400 330 355 362',fill:'none',stroke:col.muted,'stroke-width':4});
+    c.el(E,'circle',{cx:320,cy:372,r:14,fill:'none',stroke:col.muted,'stroke-width':4});
+    const cl=c.el(E,'text',{x:540,y:470,'font-size':18,fill:col.muted}); cl.textContent='cathédrale';
+    // panneau droit : la ligne des pressions reste dans l’épaisseur
+    const PN=c.layer('pn'); this.pn=PN;
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const txt=(x,y,str,sz,fill,w)=>{ const e=c.el(PN,'text',{x,y,'font-size':sz,'text-anchor':'start',fill,'font-weight':w||400}); e.textContent=str; return e; };
+    txt(698,96,'la ligne des pressions',18,col.muted,600);
+    this.sub=txt(698,130,'rien ne tire, tout se presse',16,col.muted);
+    c.el(PN,'path',{d:`M${MC-MRout} ${MY} A${MRout} ${MRout} 0 0 1 ${MC+MRout} ${MY} L${MC+MRin} ${MY} A${MRin} ${MRin} 0 0 0 ${MC-MRin} ${MY} Z`,fill:col.c3,'fill-opacity':.18,stroke:col.line,'stroke-width':3});
+    c.el(PN,'line',{x1:MC-128,y1:302,x2:MC+128,y2:302,stroke:col.line,'stroke-width':3});
+    this.mline=c.el(PN,'polyline',{fill:'none',stroke:col.c1,'stroke-width':4,'stroke-linejoin':'round','stroke-linecap':'round'});
+    this.mld=c.el(PN,'g',{});
+    this.mblock=c.el(this.mld,'rect',{x:-8,y:-6.5,width:16,height:13,rx:2,fill:col.c2});
+    const row=(y,label,vc)=>{ const g=c.el(PN,'g',{});
+      const l=c.el(g,'text',{x:698,y,'font-size':18,fill:col.muted}); l.textContent=label;
+      const v=c.el(g,'text',{x:942,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:vc});
+      return {g,v}; };
+    const rP=row(348,'poids de la voûte P',col.c3); rP.v.textContent='44\u00A0kN';
+    const rQ=row(380,'charge Q',col.c2); rQ.v.textContent='12\u00A0kN'; this.rowQ=rQ.g;
+    const rH=row(412,'poussée aux pieds H',col.c1); this.rowH=rH.g; this.vH=rH.v;
+    const rG=row(444,'angle γ de la charge',col.c3); this.rowG=rG.g; this.vG=rG.v;
+    txt(698,472,'schéma statique · g ≈ 10 N/kg',16,col.muted);
+    const N=c.layer('notes');
+    const n1=c.el(N,'text',{x:40,y:524,'font-size':16,fill:col.muted}); n1.textContent='Schéma, pas à l’échelle';
+    this.thetas=[]; for(let j=0;j<=9;j++){ this.thetas.push(j*DA); if(j===4) this.thetas.push(4.5*DA); }
+    this.hv=document.getElementById('hv');
+  },
+  render(c,s,t){
+    const q=s.load, al=s.alpha*Math.PI/180;
+    const g=Math.min(s.alpha,180-s.alpha)*Math.PI/180;
+    const H=P*(0.5-1/Math.PI)+q*Q*0.5*(1-Math.cos(g));
+    const F=funicular(al,q);
+    const pt=th=>({x:CX-Rm*Math.cos(th),y:CY-F.z(Rm*(1-Math.cos(th)))});
+    const mpt=th=>({x:MC-100*Math.cos(th),y:MY-F.z(Rm*(1-Math.cos(th)))*K});
+    c.set(this.scene,{opacity:1-s.ex});
+    c.set(this.exl,{opacity:s.ex});
+    c.set(this.pn,{opacity:s.panel});
+    c.set(this.cin,{opacity:s.cintre,transform:`translate(0 ${(1-s.cintre)*46})`});
+    // claveaux : pose décalée depuis les pieds, puis effondrement en tas (fonction pure de l’état)
+    for(let i=0;i<9;i++){
+      const ct=this.cen[i]; let op,ty,tx=0,rot=0;
+      if(i!==4){
+        const rk=i<4?i:8-i, u=c.clamp((s.build-rk*0.18)/0.28,0,1);
+        ty=-80*(1-u*u); op=c.clamp(u*2.5,0,1);
+        const k=Math.abs(i-4), uf=c.clamp((s.fall-(k-1)*0.11)/0.6,0,1), e=uf*uf, R=this.rest[i];
+        tx=R[0]*e; ty+=R[1]*e; rot=(R[2]+this.jit[i])*e;
+      } else {
+        const u=c.clamp(s.cle*1.6,0,1);
+        ty=-100*(1-u*u); op=c.clamp(u*2.5,0,1);
+        ty-=90*s.fall; op*=Math.max(0,1-s.fall);
+      }
+      c.set(this.st[i],{opacity:op,transform:`translate(${tx} ${ty}) rotate(${rot} ${ct.x} ${ct.y})`});
+    }
+    // poussée : ligne des pressions + flèches, qui disparaissent quand tout s’effondre
+    const ao=s.arrows*(1-s.fall), hf=s.hfoot*(1-s.fall);
+    c.set(this.pg,{opacity:ao});
+    c.set(this.sub,{opacity:ao});
+    const poly=f=>this.thetas.map(f).map(p=>p.x+','+p.y).join(' ');
+    c.set(this.pline,{points:poly(pt)});
+    c.set(this.mline,{points:poly(mpt),opacity:ao});
+    for(let i=0;i<9;i++){
+      if(i===4){ const L=H*FS;
+        this.aK[0].set({x:350,y:150},{x:350-L,y:150});
+        this.aK[1].set({x:350,y:150},{x:350+L,y:150});
+      } else {
+        const am=(i+.5)*DA, p=pt(am), p1=pt(am-0.035), p2=pt(am+0.035);
+        let dx=p2.x-p1.x, dy=p2.y-p1.y; const n=Math.hypot(dx,dy)||1; dx/=n; dy/=n;
+        if((i<4&&dx>0)||(i>4&&dx<0)){ dx=-dx; dy=-dy; }
+        const L=H/Math.max(0.2,Math.abs(dx))*FS;
+        this.aV[i].set({x:p.x-dx*L/2,y:p.y-dy*L/2},{x:p.x+dx*L/2,y:p.y+dy*L/2});
+      }
+    }
+    const Lf=H*FS;
+    this.aFL.set({x:120,y:384},{x:120-Lf,y:384},hf);
+    this.aFR.set({x:580,y:384},{x:580+Lf,y:384},hf);
+    const hs='H = '+VM.fmt(H,1)+'\u00A0kN';
+    this.hT1.textContent=hs; this.hT2.textContent=hs;
+    c.set(this.hT1,{opacity:hf}); c.set(this.hT2,{opacity:hf}); c.set(this.cul,{opacity:hf});
+    // charge sur l’extrados, flèche verticale Q, poussée et panneau mis à jour en direct
+    const bc={x:CX-(Rout+22)*Math.cos(al),y:CY-(Rout+22)*Math.sin(al)};
+    c.set(this.ld,{opacity:q});
+    c.set(this.blockG,{transform:`translate(${bc.x} ${bc.y}) rotate(${s.alpha-90})`});
+    const ctQ={x:CX-Rout*Math.cos(al),y:CY-Rout*Math.sin(al)};
+    this.aQ.set(ctQ,{x:ctQ.x,y:ctQ.y+Q*FS},1);
+    this.ld.style.pointerEvents=s.handles>0.5?'auto':'none';
+    this.ld.style.cursor=s.handles>0.5?'grab':'default';
+    c.set(this.mld,{opacity:q});
+    const mb={x:MC-(MRout+6.5)*Math.cos(al),y:MY-(MRout+6.5)*Math.sin(al)};
+    c.set(this.mblock,{transform:`translate(${mb.x} ${mb.y}) rotate(${s.alpha-90})`});
+    c.set(this.rowQ,{opacity:q}); c.set(this.rowG,{opacity:q}); c.set(this.rowH,{opacity:hf});
+    this.vH.textContent=VM.fmt(H,1)+'\u00A0kN';
+    this.vG.textContent=VM.fmt(Math.min(s.alpha,180-s.alpha),0)+'°';
+    this.hv.textContent=hs;
+  },
+});
+</script></body></html>

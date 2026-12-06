@@ -1,0 +1,231 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le siphon</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le siphon. Échelle K = 260 px par mètre, g = 9,8 N/kg.
+   Géométrie (px) : surface du bac haut sy = 170 + (1−lvl)×195 (lvl : 1 plein → 0 vidé jusqu'à l'entrée) ;
+   sommet du tuyau sumY = 102 − lift×46 ; sortie du tuyau oy (poignée, glisse verticale).
+   h = (oy − sy)/K ; v = √(2 g h) (Torricelli, idéal) ; débit Q = S·v avec S = 6 cm² (Q en L/s = 0,6·v).
+   Eau dans le tuyau = portion du fil central, de l'entrée (longueur 0) vers la sortie :
+   amorçage fill (0→1 le long du tuyau) ; désamorçage brk (la partie descendante se vide vers le bas) ;
+   lift : sommet relevé vers ≈ 10 m (schéma, pas à l'échelle), la colonne ne peut pas monter. */
+const K=260;
+
+function tube(oy,sumY){
+  const W=[{x:120,y:360},{x:285,y:360},{x:285,y:sumY},{x:395,y:sumY},{x:395,y:oy},{x:448,y:oy}];
+  const pts=[W[0]]; let lcIdx=0;
+  for(let i=1;i<W.length-1;i++){
+    const p=W[i],a=W[i-1],b=W[i+1];
+    const d1=Math.hypot(p.x-a.x,p.y-a.y), d2=Math.hypot(b.x-p.x,b.y-p.y);
+    const r=Math.min(28,d1/2,d2/2);
+    const u1={x:(p.x-a.x)/d1,y:(p.y-a.y)/d1}, u2={x:(b.x-p.x)/d2,y:(b.y-p.y)/d2};
+    const q1={x:p.x-u1.x*r,y:p.y-u1.y*r}, q2={x:p.x+u2.x*r,y:p.y+u2.y*r};
+    for(let k=1;k<=10;k++){const u=k/11,v=1-u;
+      pts.push({x:v*v*q1.x+2*v*u*p.x+u*u*q2.x, y:v*v*q1.y+2*v*u*p.y+u*u*q2.y});}
+    if(i===2) lcIdx=pts.length-1;
+  }
+  pts.push(W[W.length-1]);
+  const cum=[0];
+  for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+  return {pts,cum,total:cum[cum.length-1],Lc:cum[lcIdx]};
+}
+function ptAt(cl,l){
+  const{pts,cum}=cl; if(l<=0) return pts[0];
+  for(let i=1;i<pts.length;i++) if(cum[i]>=l){
+    const u=(l-cum[i-1])/((cum[i]-cum[i-1])||1);
+    return {x:pts[i-1].x+(pts[i].x-pts[i-1].x)*u, y:pts[i-1].y+(pts[i].y-pts[i-1].y)*u};
+  }
+  return pts[pts.length-1];
+}
+function subD(cl,l0,l1){
+  if(l1-l0<1) return '';
+  const{pts,cum}=cl, a=ptAt(cl,l0);
+  let d='M'+a.x.toFixed(1)+' '+a.y.toFixed(1);
+  for(let i=0;i<pts.length;i++) if(cum[i]>l0&&cum[i]<l1) d+='L'+pts[i].x.toFixed(1)+' '+pts[i].y.toFixed(1);
+  const b=ptAt(cl,l1);
+  return d+'L'+b.x.toFixed(1)+' '+b.y.toFixed(1);
+}
+
+VM.run({
+  title:'Le siphon', level:'Niveau 5',
+  base:{fill:0, lvl:1, brk:0, lift:0, cote:0, formula:0, handles:0, oy:378},
+  hint:'✋ glisse la sortie du tuyau, vers le haut ou le bas',
+  formula:'<span id="f-lit">v = √(2·g·h)</span><span id="f-sep">·</span><span id="vnum"></span>',
+  steps:[
+    {caption:'Tuyau vide : rien ne coule.', state:{}, dur:3600},
+    {caption:'La colonne descendante, plus longue, entraîne l’autre.', tag:'règle', state:{fill:1}, tween:2400, dur:5600},
+    {caption:'h = 0,8 m : v ≈ 4,0 m/s.', tag:'exemple', state:{cote:1, formula:1}, dur:5200},
+    {caption:'Le bac se vide jusqu’à l’entrée.', state:{lvl:0}, tween:2600, dur:6000},
+    {caption:'Une bulle d’air coupe la colonne.', tag:'contre-exemple', state:{brk:1}, tween:1800, dur:5200},
+    {caption:'Sommet à plus de 10 m : impossible.', tag:'limite', state:{lift:1}, tween:1800, dur:5600},
+    {caption:'À toi : déplace la sortie.', state:{brk:0, lift:0, lvl:1, fill:1, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const C=c.col;
+    // sols hachurés sous les deux bacs
+    const SOL=c.layer('sol');
+    for(let x=56;x<=318;x+=20) c.el(SOL,'line',{x1:x,y1:407,x2:x-12,y2:421,stroke:C.line,'stroke-width':2});
+    for(let x=416;x<=646;x+=20) c.el(SOL,'line',{x1:x,y1:517,x2:x-12,y2:531,stroke:C.line,'stroke-width':2});
+    // bacs (bâti fixe)
+    const B=c.layer('bacs');
+    c.el(B,'path',{d:'M60 131 L60 400 L310 400 L310 131',fill:'none',stroke:C.line,'stroke-width':10,'stroke-linejoin':'round'});
+    c.el(B,'path',{d:'M420 446 L420 510 L640 510 L640 446',fill:'none',stroke:C.line,'stroke-width':10,'stroke-linejoin':'round'});
+    // eau des bacs + repère du niveau haut
+    const E=c.layer('eau');
+    this.eauH=c.el(E,'rect',{x:72,width:226,y:170,height:224,fill:C.c4,opacity:.5});
+    this.eauB=c.el(E,'rect',{x:425,width:210,y:472,height:32,fill:C.c4,opacity:.5});
+    this.niv=c.el(E,'line',{x1:316,y1:170,x2:640,y2:170,stroke:C.c3,'stroke-width':2,'stroke-dasharray':'6 8',opacity:.45});
+    // tuyau en U renversé : contour puis intérieur vide
+    const T=c.layer('tuyau');
+    this.tubeOut=c.el(T,'path',{fill:'none',stroke:C.line,'stroke-width':26,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.tubeIn=c.el(T,'path',{fill:'none',stroke:C.bg,'stroke-width':18,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // eau dans le tuyau (deux tronçons : amont, aval)
+    const ET=c.layer('eauT');
+    this.w1=c.el(ET,'path',{fill:'none',stroke:C.c4,'stroke-width':18,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.w2=c.el(ET,'path',{fill:'none',stroke:C.c4,'stroke-width':18,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // annotations
+    const A=c.layer('ann');
+    this.aP1=c.arrow(A,C.c2,5);                       // poids de la colonne montante (résiste)
+    this.aP2=c.arrow(A,C.c1,5);                       // poids de la colonne descendante (moteur)
+    this.tP1=c.el(A,'text',{'font-size':16,fill:C.c2,'text-anchor':'end'}); this.tP1.textContent='poids';
+    this.tP2=c.el(A,'text',{'font-size':16,fill:C.c1,'text-anchor':'end'}); this.tP2.textContent='poids';
+    this.jet=c.el(A,'path',{fill:'none',stroke:C.c4,'stroke-linecap':'round'});
+    this.r1=c.el(A,'ellipse',{fill:'none',stroke:C.c4,'stroke-width':2});
+    this.r2=c.el(A,'ellipse',{fill:'none',stroke:C.c4,'stroke-width':2});
+    this.aV=c.arrow(A,C.ink,4);
+    this.tV=c.el(A,'text',{'font-size':18,'font-style':'italic',fill:C.ink,'text-anchor':'middle'}); this.tV.textContent='v';
+    // cote h (niveau haut → sortie)
+    this.cote=c.el(A,'g',{});
+    this.coteL=c.el(this.cote,'line',{stroke:C.c3,'stroke-width':3});
+    this.coteK1=c.el(this.cote,'line',{stroke:C.c3,'stroke-width':3});
+    this.coteK2=c.el(this.cote,'line',{stroke:C.c3,'stroke-width':3});
+    this.coteT=c.el(this.cote,'text',{'font-size':18,'font-weight':700,fill:C.c3,'text-anchor':'start'});
+    // étiquette air / vide au sommet
+    this.tAir=c.el(A,'text',{'font-size':16,fill:C.muted,'text-anchor':'start',opacity:0});
+    // cote ≈ 10 m (étape limite)
+    this.c10=c.el(A,'g',{opacity:0});
+    this.l10=c.el(this.c10,'line',{stroke:C.acc,'stroke-width':3,'stroke-dasharray':'7 7'});
+    this.k10a=c.el(this.c10,'line',{stroke:C.acc,'stroke-width':3});
+    this.k10b=c.el(this.c10,'line',{stroke:C.acc,'stroke-width':3});
+    this.t10a=c.el(this.c10,'text',{'font-size':18,'font-weight':700,fill:C.acc,'text-anchor':'end'}); this.t10a.textContent='≈ 10 m';
+    this.t10b=c.el(this.c10,'text',{'font-size':16,fill:C.muted,'text-anchor':'end'}); this.t10b.textContent='pas à l’échelle';
+    // poignée sur la sortie
+    this.hOut=c.el(A,'circle',{r:16,fill:C.ink,stroke:C.bg,'stroke-width':3,opacity:0});
+    c.drag(this.hOut,p=>{
+      c.stop('oy');
+      const sy=170+(1-c.state.lvl)*195;
+      c.state.oy=c.clamp(p.y, sy-31, 430);
+    });
+    // panneau droit
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:C.panel,stroke:C.line});
+    const lab=(y,txt,colr)=>{const e=c.el(P,'text',{x:700,y,'font-size':18,fill:colr}); e.textContent=txt; return e;};
+    const note=(y,txt)=>{const e=c.el(P,'text',{x:700,y,'font-size':16,fill:C.muted}); e.textContent=txt; return e;};
+    const val=y=>c.el(P,'text',{x:940,y,'font-size':22,'font-weight':700,'text-anchor':'end'});
+    lab(66,'à la sortie du tuyau',C.muted);
+    lab(104,'dénivelé h',C.c3); this.vH=val(104); c.set(this.vH,{fill:C.c3});
+    c.el(P,'rect',{x:700,y:116,width:240,height:10,rx:5,fill:C.line,opacity:.35});
+    this.barH=c.el(P,'rect',{x:700,y:116,width:192,height:10,rx:5,fill:C.c3});
+    lab(172,'vitesse v',C.c4); this.vV=val(172); c.set(this.vV,{fill:C.c4});
+    lab(240,'débit',C.c4); this.vQ=val(240); c.set(this.vQ,{fill:C.c4});
+    c.el(P,'line',{x1:700,y1:286,x2:940,y2:286,stroke:C.line});
+    this.dot=c.el(P,'circle',{cx:706,cy:318,r:7,fill:C.muted});
+    this.stT=c.el(P,'text',{x:724,y:325,'font-size':18,fill:C.ink});
+    note(372,'g = 9,8 N/kg');
+    note(404,'tube : S = 6 cm²');
+    note(436,'écoulement idéal, sans frottement');
+    note(468,'schéma, pas à l’échelle');
+    // formule : couleurs des grandeurs
+    const lit=document.getElementById('f-lit');
+    if(lit) lit.innerHTML='<span style="color:'+C.c4+'">v</span> = √(2·g·<span style="color:'+C.c3+'">h</span>)';
+  },
+  render(c,s,t){
+    const C=c.col;
+    const sy=170+(1-s.lvl)*195, sumY=102-s.lift*46, oy=s.oy;
+    const h=(oy-sy)/K, v=h>0.004?Math.sqrt(2*9.8*h):0;
+    const cl=tube(oy,sumY);
+    const dAll=subD(cl,0,cl.total);
+    c.set(this.tubeOut,{d:dAll}); c.set(this.tubeIn,{d:dAll});
+    // eau dans le tuyau
+    const broken=s.brk>0.002||s.lift>0.002;
+    let d1='',d2='';
+    if(!broken){ if(s.fill>0.004) d1=subD(cl,0,s.fill*cl.total); }
+    else{
+      d1=subD(cl,0,Math.max(0,cl.Lc-130*s.lift));
+      if(s.brk<0.998){ const f=cl.Lc+s.brk*(cl.total-cl.Lc); d2=subD(cl,f,cl.total); }
+    }
+    c.set(this.w1,{d:d1||'M-9 -9'}); c.set(this.w2,{d:d2||'M-9 -9'});
+    // niveaux des bacs
+    c.set(this.eauH,{y:sy,height:Math.max(0,394-sy)});
+    c.set(this.niv,{y1:sy,y2:sy});
+    // poids des deux colonnes (longueurs proportionnelles, à l'échelle)
+    const opA=c.smooth(.5,.95,s.fill)*(1-c.smooth(.4,.9,s.brk))*(1-c.smooth(.4,.9,s.lift));
+    const lL=(360-sumY)*.45, lR=(oy-sumY)*.45;
+    this.aP1.set({x:262,y:155},{x:262,y:155+lL},opA);
+    this.aP2.set({x:372,y:155},{x:372,y:155+lR},opA);
+    c.set(this.tP1,{x:250,y:155+lL/2+5,opacity:opA});
+    c.set(this.tP2,{x:362,y:155+lR/2+5,opacity:opA});
+    // jet : parabole de Torricelli, fonction pure de h et de t
+    const sub=1-c.smooth(344,362,sy);
+    const run=s.fill*(1-c.smooth(.4,.9,s.brk))*(1-c.smooth(.4,.9,s.lift))*c.smooth(.004,.03,h)*sub;
+    const fall=472-oy;
+    if(run>.01&&fall>4&&v>.01){
+      const vp=v*45, gp=2548, xe=Math.min(636,448+vp*Math.sqrt(2*fall/gp));
+      let d='M448 '+oy.toFixed(1);
+      for(let i=1;i<=12;i++){
+        const x=448+(xe-448)*i/12;
+        const y=oy+gp*(x-448)*(x-448)/(2*vp*vp)+Math.sin(x*.09+t*7)*1.2*(i/12);
+        d+='L'+x.toFixed(1)+' '+y.toFixed(1);
+      }
+      c.set(this.jet,{d,opacity:run,'stroke-width':5+5*Math.min(1,v/4)});
+      const u=(t*.8)%1, u2=(t*.8+.5)%1;
+      c.set(this.r1,{cx:xe,cy:472,rx:6+16*u,ry:2+5*u,opacity:run*(1-u)*.8});
+      c.set(this.r2,{cx:xe,cy:472,rx:6+16*u2,ry:2+5*u2,opacity:run*(1-u2)*.8});
+      this.aV.set({x:452,y:oy-20},{x:452+v*20,y:oy-20},run);
+      c.set(this.tV,{x:452+v*10,y:oy-30,opacity:run});
+    }else{
+      c.set(this.jet,{opacity:0}); c.set(this.r1,{opacity:0}); c.set(this.r2,{opacity:0});
+      this.aV.set({x:452,y:oy-20},{x:453,y:oy-20},0);
+      c.set(this.tV,{opacity:0});
+    }
+    // cote h
+    const coteOp=s.cote*(Math.abs(oy-sy)>16?1:0);
+    c.set(this.cote,{opacity:coteOp});
+    c.set(this.coteL,{x1:560,y1:sy,x2:560,y2:oy});
+    c.set(this.coteK1,{x1:552,y1:sy,x2:568,y2:sy});
+    c.set(this.coteK2,{x1:552,y1:oy,x2:568,y2:oy});
+    c.set(this.coteT,{x:568,y:Math.max((sy+oy)/2+6,sy+20)});
+    this.coteT.textContent='h = '+VM.fmt(h,2)+'\u00A0m';
+    // air ou vide au sommet
+    c.set(this.tAir,{opacity:c.smooth(.6,1,s.brk)});
+    if(s.brk>.3){ this.tAir.textContent=s.lift>.5?'vide':'air'; c.set(this.tAir,{x:416,y:sumY+12}); }
+    // cote ≈ 10 m
+    c.set(this.c10,{opacity:s.lift});
+    c.set(this.l10,{x1:350,y1:sumY,x2:350,y2:sy});
+    c.set(this.k10a,{x1:342,y1:sumY,x2:358,y2:sumY});
+    c.set(this.k10b,{x1:342,y1:sy,x2:358,y2:sy});
+    c.set(this.t10a,{x:340,y:sumY+40});
+    c.set(this.t10b,{x:340,y:sumY+60});
+    // poignée
+    c.set(this.hOut,{cx:448,cy:oy,opacity:s.handles});
+    this.hOut.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hOut.style.cursor='ns-resize';
+    // panneau
+    this.vH.textContent=VM.fmt(h,2)+'\u00A0m';
+    c.set(this.barH,{width:Math.max(0,Math.min(1,h))*240});
+    const on=run>.5;
+    this.vV.textContent=VM.fmt(on?v:0,1)+'\u00A0m/s';
+    this.vQ.textContent=VM.fmt(on?0.6*v:0,1)+'\u00A0L/s';
+    this.dot.setAttribute('fill',on?C.good:C.muted);
+    this.stT.textContent=on?'le siphon coule':'le siphon est arrêté';
+    // valeur numérique en direct : masque le littéral quand le siphon est arrêté
+    const lit=document.getElementById('f-lit'), sep=document.getElementById('f-sep');
+    const nv=document.getElementById('vnum');
+    if(nv) nv.textContent=on
+      ? '√(2\u00A0×\u00A09,8\u00A0×\u00A0'+VM.fmt(h,2)+')\u00A0≈\u00A0'+VM.fmt(v,1)+'\u00A0m/s'
+      : 'siphon arrêté\u00A0:\u00A0v\u00A0=\u00A00';
+    if(lit) lit.style.display=on?'':'none';
+    if(sep) sep.style.display=on?'':'none';
+  },
+});
+</script></body></html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'écluse · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>L'écluse</b></nav><span class="lt-acts"><a href="../pages/ecluse.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>L'écluse</h1>
+<p class="lede">Un canal qui monte une côte ? Impossible : un bateau ne gravit pas une marche d'eau. L'écluse résout le problème sans pompe ni moteur, avec une seule ressource : l'eau elle-même, qui descend toujours du plus haut vers le plus bas.</p>
+
+<h2>L'idée</h2>
+<p>Un canal se compose de <b>biefs</b> : des tronçons d'eau plate, séparés par des dénivelées qui peuvent atteindre plusieurs mètres. Entre deux biefs, on creuse une chambre étanche, le <b>sas</b>, fermée par deux portes. Le bateau y entre, puis on <b>égalise les niveaux</b> en laissant l'eau passer par une petite ouverture, la <b>vanne</b>, placée en bas d'une porte. Quand le sas est au niveau du bief voisin, la porte s'ouvre : plus aucune pression ne la plaque.</p>
+<div class="formula">Pression de l'eau à la profondeur h :<br>
+p = ρ × g × h<br>
+avec ρ = 1 000 kg/m<sup>3</sup> (masse volumique de l'eau) et g = 9,8 N/kg ; h en mètres, p en pascals (Pa)</div>
+<p>C'est cette pression qui décide de tout : une porte ne s'ouvre que si l'eau a la même profondeur de part et d'autre. Et le bateau, lui, ne fait qu'obéir : il flotte, donc il <b>suit exactement la surface de l'eau</b> sous lui, qu'elle monte ou qu'elle descende.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Coupe d'une écluse : le sas est plein, au niveau du bief amont ; la porte aval retient une hauteur h d'eau">
+  <rect x="40" y="90" width="156" height="190" fill="#7cc4ff" opacity="0.8"/>
+  <line x1="40" y1="90" x2="196" y2="90" stroke="#7cc4ff" stroke-width="2"/>
+  <rect x="212" y="90" width="208" height="172" fill="#7cc4ff" opacity="0.8"/>
+  <line x1="212" y1="90" x2="420" y2="90" stroke="#7cc4ff" stroke-width="2"/>
+  <rect x="428" y="220" width="172" height="60" fill="#7cc4ff" opacity="0.8"/>
+  <line x1="428" y1="220" x2="600" y2="220" stroke="#7cc4ff" stroke-width="2"/>
+  <rect x="204" y="262" width="224" height="10" fill="#3a4566"/>
+  <line x1="36" y1="280" x2="200" y2="280" stroke="#3a4566" stroke-width="4"/>
+  <line x1="428" y1="280" x2="604" y2="280" stroke="#3a4566" stroke-width="4"/>
+  <rect x="204" y="60" width="8" height="20" fill="#3a4566"/>
+  <rect x="204" y="80" width="8" height="166" fill="#ff7a59"/>
+  <polygon points="204,246 224,253 204,260" fill="#4fd1c5"/>
+  <rect x="420" y="60" width="8" height="154" fill="#3a4566"/>
+  <rect x="420" y="214" width="8" height="48" fill="#ff7a59"/>
+  <polygon points="268,74 352,74 338,101 282,101" fill="#ffd166"/>
+  <line x1="310" y1="74" x2="310" y2="38" stroke="#ffd166" stroke-width="3"/>
+  <line x1="428" y1="90" x2="546" y2="90" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <line x1="560" y1="92" x2="560" y2="218" stroke="#ffd166" stroke-width="2"/>
+  <polygon points="560,84 555,96 565,96" fill="#ffd166"/>
+  <polygon points="560,226 555,214 565,214" fill="#ffd166"/>
+  <text x="48" y="70" font-size="13" fill="#8a95b3">bief amont</text>
+  <text x="240" y="64" font-size="13" fill="#8a95b3">sas</text>
+  <text x="196" y="120" text-anchor="end" font-size="12" fill="#8a95b3">porte amont</text>
+  <text x="196" y="276" text-anchor="end" font-size="12" fill="#4fd1c5">vanne ouverte</text>
+  <text x="436" y="196" font-size="13" fill="#8a95b3">bief aval</text>
+  <text x="444" y="246" font-size="12" fill="#8a95b3">porte aval</text>
+  <text x="572" y="162" font-size="17" fill="#ffd166">h</text>
+</svg>
+<figcaption>Le sas est plein, au niveau du bief amont : la porte amont peut s'ouvrir, plus rien ne la plaque. La porte aval, elle, retient une hauteur h d'eau : c'est elle qui se vide par la vanne lors d'une descente.</figcaption>
+</figure>
+<ol>
+  <li><b>L'entrée par le bas.</b> La porte aval est ouverte : le sas est au niveau du bief aval, et le bateau entre simplement en flottant. Il ne prend appui que sur l'eau.</li>
+  <li><b>Le remplissage.</b> On ferme la porte aval, puis on ouvre la vanne amont, en bas de la porte. L'eau du bief amont, plus haute, coule dans le sas : elle descend d'une hauteur h, et c'est cette descente qui fournit toute l'énergie. Aucune pompe n'intervient.</li>
+  <li><b>L'égalité des niveaux.</b> Quand l'eau du sas atteint le niveau du bief amont, l'écoulement s'arrête tout seul : les pressions de part et d'autre de la porte s'équilibrent exactement. La porte devient « libre ».</li>
+  <li><b>La sortie en haut.</b> On ouvre la porte amont, le bateau sort en flottant sur le bief haut, puis on referme derrière lui.</li>
+  <li><b>La descente.</b> C'est la même chose à l'envers : bateau dans le sas, portes fermées, on ouvre la vanne aval. L'eau s'échappe vers le bief bas, le niveau baisse, et le bateau descend avec elle.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Soit une dénivelée h = 4 m et un sas de 25 m de long sur 6 m de large. Chaque remplissage apporte un volume de 25 × 6 × 4 = 600 m<sup>3</sup>, soit 600 000 litres : environ 3 000 baignoires. Tant que les niveaux diffèrent de 4 m, la pression au pied de la porte vaut p = 1 000 × 9,8 × 4 = 39 200 Pa, environ 0,4 bar. Sur une porte de 6 m de large et 4 m de haut, la pression moyenne vaut la moitié du pied, soit 19 600 Pa : la force totale vaut 19 600 × 24 = 470 400 N, l'équivalent du poids d'environ 48 tonnes.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'écluse dépense de l'énergie pour hisser le bateau. » Non.</b> Le bateau flotte : il monte parce que l'eau monte sous lui. L'effort est fourni par la gravité, qui fait descendre l'eau du bief amont dans le sas. En contrepartie, l'écluse consomme de l'eau : c'est le seul « carburant », et il ne se remonte pas tout seul.</div>
+<div class="note pitfall"><b>« On peut forcer la porte. » Non.</b> Avec 4 m de différence, l'eau plaque la porte avec l'équivalent de dizaines de tonnes (voir le calcul ci-dessus). Et les portes sont <b>busquées</b> : deux vantaux en V, la pointe tournée vers l'eau la plus haute. Plus la pression est forte, plus elle appuie chaque vantail contre l'autre et contre le cadre. L'eau ferme la porte mieux qu'un verrou : il faut égaliser les niveaux avant d'ouvrir.</div>
+<div class="note"><b>Combien d'eau par passage ?</b> Chaque transit transfère du côté aval un volume d'environ longueur × largeur × dénivelée, ici 600 m<sup>3</sup>, que le bateau monte ou descende. Sur certains ouvrages modernes, des <b>bassins latéraux</b> récupèrent une partie de cette eau à la descente pour la restituer à la montée suivante.</div>
+<div class="note"><b>L'amarrage demande du mou.</b> Dans le sas, le bateau suit le niveau de l'eau. Si la corde est trop tendue, il se retrouve suspendu à la paroi au lieu de flotter. Les éclusiers font donc larguer les cordes au fur et à mesure, surtout à la descente, quand le niveau baisse rapidement.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'écluse à sas, fermée par deux portes, est documentée en Chine dès le <b>X<sup>e</sup> siècle</b> sur le Grand Canal. En Europe, elle se généralise à partir du <b>XIV<sup>e</sup> siècle</b>. L'ouvrage français le plus célèbre reste le <b>canal du Midi</b>, ouvert en <b>1681</b>, construit sous la direction de <b>Pierre-Paul Riquet</b>, mort en 1680 avant l'achèvement. Son escalier d'eau de <b>Fonserannes</b>, près de Béziers, fait franchir environ 21 mètres par une suite d'écluses communicantes. La forme en V des portes, encore utilisée aujourd'hui, est décrite à la Renaissance ; on l'attribue souvent à Léonard de Vinci (1452–1519), sans preuve certaine.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="siphon.html">Le siphon</a></li>
+  <li><a href="pompe.html">Pompe à piston et clapets</a></li>
+  <li><a href="presse-hydraulique.html">La presse hydraulique</a></li>
+  <li><a href="sous-marin.html">Les ballasts du sous-marin</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/ecluse.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

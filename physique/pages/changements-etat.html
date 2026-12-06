@@ -4,8 +4,8 @@
 <body><script src="../lib/vm.js"></script><script>
 /* Tout dépend d'un seul paramètre q (0→1) : l'énergie reçue. q fixe la température, la part fondue et la part vaporisée. */
 const Q=[0,.15,.33,.58,.88,1], TT=[-20,0,0,100,100,120];          // points de la courbe de chauffage
-const BX={l:50,r:440,t:40,b:470}, R=15;                            // récipient, rayon des particules
-const GX={l:560,r:950,t:60,b:390,lo:-30,hi:130};                   // graphique
+const BX={l:40,r:620,t:40,b:470}, R=15;                            // récipient, rayon des particules
+const GX={l:690,r:975,t:60,b:390,lo:-30,hi:130};                   // graphique
 const temp=q=>{let i=0; while(i<4&&q>Q[i+1]) i++; return TT[i]+(TT[i+1]-TT[i])*(q-Q[i])/(Q[i+1]-Q[i]);};
 const part=(q,a,b)=>Math.max(0,Math.min(1,(q-a)/(b-a)));
 const gx=q=>GX.l+q*(GX.r-GX.l), gy=T=>GX.b-(T-GX.lo)/(GX.hi-GX.lo)*(GX.b-GX.t);
@@ -59,17 +59,18 @@ VM.run({
     const L=c.layer('box');
     c.el(L,'path',{d:`M${BX.l} ${BX.t}V${BX.b}H${BX.r}V${BX.t}Z`,fill:c.col.panel,stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
     P.forEach(p=>p.e=c.el(L,'circle',{r:R,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2}));
-    this.fl=[0,1,2].map(i=>({h:c.arrow(L,c.col.c1,6),f:c.arrow(L,c.col.acc,6),x:150+i*95}));
+    this.fl=[0,1,2].map(i=>({h:c.arrow(L,c.col.c1,6),f:c.arrow(L,c.col.acc,6),x:170+i*160}));
     c.el(L,'text',{x:BX.l,y:30,fill:c.col.muted,'font-size':16}).textContent='modèle : 1 bille = 1 particule d’eau';
 
     // ---------- graphique ----------
     const G=c.layer('graph');
     const ax={stroke:c.col.line,'stroke-width':2.5};
-    c.el(G,'line',{...ax,x1:GX.l,y1:GX.t-20,x2:GX.l,y2:GX.b}); c.el(G,'line',{...ax,x1:GX.l,y1:GX.b,x2:GX.r+10,y2:GX.b});
-    c.el(G,'text',{x:GX.l-4,y:GX.t-30,fill:c.col.muted,'font-size':17,'text-anchor':'middle'}).textContent='température';
-    c.el(G,'text',{x:GX.r+10,y:GX.b+28,fill:c.col.muted,'font-size':17,'text-anchor':'end'}).textContent='énergie reçue → (pas à l’échelle)';
+    c.el(G,'line',{...ax,x1:GX.l,y1:GX.t-20,x2:GX.l,y2:GX.b}); c.el(G,'line',{...ax,x1:GX.l,y1:GX.b,x2:GX.r+2,y2:GX.b});
+    c.el(G,'text',{x:GX.l+2,y:GX.t-30,fill:c.col.muted,'font-size':17,'text-anchor':'start'}).textContent='température';
+    c.el(G,'text',{x:GX.r+5,y:GX.b+28,fill:c.col.muted,'font-size':17,'text-anchor':'end'}).textContent='énergie reçue → (pas à l’échelle)';
     [0,100].forEach(T=>{ c.el(G,'line',{x1:GX.l,y1:gy(T),x2:GX.r,y2:gy(T),stroke:c.col.line,'stroke-width':1.5,'stroke-dasharray':'4 7'});
-      c.el(G,'text',{x:GX.l-12,y:gy(T)+6,fill:c.col.ink,'font-size':19,'text-anchor':'end'}).textContent=T+' °C'; });
+      const top=T>50;
+      c.el(G,'text',{x:top?GX.l+8:GX.r-6,y:gy(T)+(top?-14:20),fill:c.col.ink,'font-size':19,'text-anchor':top?'start':'end'}).textContent=T+' °C'; });
     const d='M'+Q.map((q,i)=>`${gx(q)} ${gy(TT[i])}`).join('L');
     c.el(G,'path',{d,fill:'none',stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
     this.curve=c.el(G,'path',{d,fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-linejoin':'round','stroke-linecap':'round'});
@@ -77,13 +78,13 @@ VM.run({
     // position sur le tracé (longueur) pour chaque q
     const seg=Q.map((q,i)=>({x:gx(q),y:gy(TT[i])})); let acc=0; this.cum=[0]; for(let i=1;i<6;i++){acc+=c.dist(seg[i-1],seg[i]);this.cum.push(acc);}
     const txt=(x,y,s,f,k)=>{const e=c.el(G,'text',{x,y,fill:f,'font-size':18,'text-anchor':'middle',...k});e.textContent=s;return e;};
-    const xf=gx((Q[1]+Q[2])/2), xv=gx((Q[3]+Q[4])/2);
-    this.fu=txt(xf,gy(0)-18,'fusion →',c.col.c1); this.so=txt(gx(Q[1])+12,gy(0)+30,'← solidification',c.col.acc,{'text-anchor':'start'});
-    this.va=txt(xv,gy(100)-18,'vaporisation →',c.col.c1); this.li=txt(xv,gy(100)+30,'← liquéfaction',c.col.acc);
+    const xv=gx(Q[4])-100;
+    this.fu=txt(GX.l+8,gy(0)-18,'fusion →',c.col.c1,{'text-anchor':'start'}); this.so=txt(gx(Q[1])+12,gy(0)+30,'← solidification',c.col.acc,{'text-anchor':'start'});
+    this.va=txt(xv,gy(100)-18,'vaporisation →',c.col.c1); this.li=txt(gx(Q[3])-20,gy(100)+30,'← liquéfaction',c.col.acc,{'text-anchor':'end'});
     this.dot=c.el(G,'circle',{r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     // ---------- lecture ----------
-    this.etat=txt(755,458,'',c.col.ink,{'font-size':26,'font-weight':700});
-    this.tT=txt(755,502,'',c.col.c3,{'font-size':28,'font-weight':700});
+    this.etat=txt(830,458,'',c.col.ink,{'font-size':26,'font-weight':700});
+    this.tT=txt(830,502,'',c.col.c3,{'font-size':28,'font-weight':700});
     // ---------- poignée : on suit la courbe horizontalement ----------
     c.drag(this.dot,p=>{ const q=c.clamp((p.x-GX.l)/(GX.r-GX.l),0,1); c.stop('q','heat','rev'); if(Math.abs(q-c.state.q)>.002) c.state.heat=q>c.state.q?1:-1; c.state.q=q; });
   },

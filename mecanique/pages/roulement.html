@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Du traîneau au roulement à billes</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Du traîneau au roulement à billes — le frottement qu'on déplace puis qu'on fait rouler.
+   Bloc de 500 kg, g ≈ 10 N/kg : F ≈ μ × m × g, avec μ ≈ 0,5 (glisser), 0,05 (rondins),
+   0,02 (roue à essieu graissé), 0,002 (billes). Flèches de force : K = 0,05 px par newton.
+   Roulement sans glissement : le centre d'un rondin avance deux fois moins vite que la charge.
+   Chariot à deux roues (rayon 40 px) sous le bloc ; la loupe en haut à droite agrandit
+   l'essieu ou le roulement, reliée au bord de la roue droite.
+   États cumulés (tous dans base) : slide, logs, cart, wheel, ball, cam, roll, cmp, bx. */
+const GY=420, K=0.05, NB='\u00a0';
+const mod=(x,m)=>((x%m)+m)%m;
+const fmtN=v=>{const n=Math.round(v); return (n>=1000? Math.floor(n/1000)+NB+String(n%1000).padStart(3,'0') : String(n))+NB+'N';};
+const annul=(c,parent,cx,cy,ri,ro,fill)=>c.el(parent,'path',{'d':`M${cx} ${cy-ro}a${ro} ${ro} 0 1 0 0.01 0ZM${cx} ${cy-ri}a${ri} ${ri} 0 1 0 0.01 0Z`,'fill-rule':'evenodd',fill});
+
+VM.run({
+  title:'Du traîneau au roulement à billes', level:'Niveau 1',
+  base:{slide:0, logs:0, cart:0, wheel:0, ball:0, cam:0, roll:0, cmp:0, bx:180, formula:0, handles:0},
+  hint:'✋ tire le bloc, change de mécanisme',
+  formula:'<span>F ≈ μ × m × g</span><span>·</span><span id="fnum"></span>',
+  steps:[
+    {caption:'Glisser : le frottement s\u2019oppose.', tag:'règle', state:{slide:1, formula:1}, dur:5200},
+    {caption:'On ramène celui de derrière devant.', state:{slide:0, logs:1, cam:1}, dur:7200},
+    {caption:'La roue : frottement dans l\u2019essieu.', state:{cam:0, logs:0, cart:1, roll:1, wheel:1}, dur:7200},
+    {caption:'Les billes roulent au lieu de frotter.', tag:'exemple', state:{roll:0, wheel:0, ball:1}, dur:7200},
+    {caption:'Le bloc va deux fois plus vite.', tag:'contre-exemple', state:{ball:0, cart:0, logs:1, cmp:1}, dur:8000},
+    {caption:'À toi : tire le bloc.', state:{cmp:0, logs:0, cart:1, wheel:1, roll:0, bx:230, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const S=c.layer('sol'), R=c.layer('ref'), M=c.layer('machine'), Z=c.layer('zoom'),
+          F=c.layer('forces'), P=c.layer('panneau'), B=c.layer('boutons');
+    // sol (trait hachuré, défile en mode caméra)
+    this.sol=c.el(S,'line',{x1:40,y1:GY,x2:640,y2:GY,stroke:c.col.line,'stroke-width':3,'stroke-dasharray':'14 8'});
+    this.hach=[]; for(let x=62;x<640;x+=22) this.hach.push(c.el(S,'line',{x1:x,y1:424,x2:x+10,y2:436,stroke:c.col.line,'stroke-width':2}));
+    c.el(S,'text',{x:40,y:66,'font-size':16,fill:c.col.muted}).textContent='g ≈ 10 N/kg · schéma, distances pas à l\u2019échelle';
+    // référence et mesures de l'étape 5
+    this.ref=c.el(R,'line',{x1:160,y1:250,x2:160,y2:478,stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'4 6',opacity:0});
+    this.mB=c.arrow(R,c.col.c3,4); this.mL=c.arrow(R,c.col.c3,4);
+    this.tB=c.el(R,'text',{'font-size':18,'font-weight':700,fill:c.col.c3,opacity:0}); this.tB.textContent='bloc ×2';
+    this.tL=c.el(R,'text',{'font-size':18,'font-weight':700,fill:c.col.c3,opacity:0}); this.tL.textContent='rondin ×1';
+    // bloc de pierre
+    this.bloc=c.el(M,'g',{});
+    c.el(this.bloc,'rect',{x:-65,y:-90,width:130,height:90,rx:8,fill:c.col.c2});
+    c.el(this.bloc,'text',{x:0,y:-38,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}).textContent='500'+NB+'kg';
+    // rondins
+    this.logs=[];
+    for(let i=0;i<3;i++){ const g=c.el(M,'g',{opacity:0});
+      c.el(g,'circle',{r:18,fill:c.col.acc,stroke:c.col.line,'stroke-width':3});
+      c.el(g,'line',{x1:0,y1:0,x2:18,y2:0,stroke:c.col.bg,'stroke-width':4,'stroke-linecap':'round'});
+      this.logs.push(g); }
+    // rondin porté de derrière devant (mode caméra)
+    this.arc=c.el(M,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'6 7',opacity:0});
+    this.arcH=c.el(M,'path',{fill:c.col.c3,opacity:0});
+    this.porte=c.el(M,'g',{opacity:0});
+    c.el(this.porte,'circle',{r:10,fill:c.col.acc,stroke:c.col.line,'stroke-width':2});
+    c.el(this.porte,'line',{x1:0,y1:0,x2:10,y2:0,stroke:c.col.bg,'stroke-width':3,'stroke-linecap':'round'});
+    // chariot : plateforme + deux roues (elles touchent la plateforme et le sol)
+    this.chariot=c.el(M,'g',{opacity:0});
+    c.el(this.chariot,'rect',{x:-85,y:-12,width:170,height:12,rx:4,fill:c.col.acc});
+    this.roues=[];
+    for(const dx of [-55,55]){ const g=c.el(this.chariot,'g',{});
+      c.el(g,'circle',{r:40,fill:c.col.acc,stroke:c.col.line,'stroke-width':3});
+      for(let a=0;a<4;a++) c.el(g,'line',{x1:0,y1:0,x2:40,y2:0,stroke:c.col.bg,'stroke-width':5,'stroke-linecap':'round',transform:`rotate(${a*45})`});
+      c.el(g,'circle',{r:7,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+      this.roues.push({g,dx}); }
+    // cote R de la roue gauche
+    this.Rl=c.el(M,'line',{stroke:c.col.c3,'stroke-width':3,opacity:0});
+    this.Rt=c.el(M,'text',{'font-size':18,'font-weight':700,fill:c.col.c3,opacity:0,'text-anchor':'end'}); this.Rt.textContent='R';
+    // trait de rappel vers la loupe : du bord de la roue droite au bord de la loupe
+    this.tie=c.el(Z,'line',{stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'4 6',opacity:0});
+    this.tieDot=c.el(Z,'circle',{r:5,fill:c.col.bg,stroke:c.col.muted,'stroke-width':2,opacity:0});
+    // loupe : essieu ou roulement à billes
+    this.zoom=c.el(Z,'g',{opacity:0});
+    c.el(this.zoom,'circle',{cx:535,cy:150,r:98,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    for(let a=0;a<16;a++){ const an=a*Math.PI/8;
+      c.el(this.zoom,'line',{x1:535+94*Math.cos(an),y1:150+94*Math.sin(an),x2:535+103*Math.cos(an),y2:150+103*Math.sin(an),stroke:c.col.line,'stroke-width':2}); }
+    // variante essieu : axe (acc) dans un palier fixe (muted)
+    this.axG=c.el(this.zoom,'g',{opacity:0});
+    annul(c,this.axG,535,150,32,94,c.col.muted);
+    this.axAxe=c.el(this.axG,'g',{});
+    c.el(this.axAxe,'circle',{r:26,fill:c.col.acc,stroke:c.col.line,'stroke-width':2});
+    c.el(this.axAxe,'line',{x1:-26,y1:0,x2:26,y2:0,stroke:c.col.bg,'stroke-width':3});
+    this.axF1=c.arrow(this.axG,c.col.c2,4); this.axF2=c.arrow(this.axG,c.col.c2,4);
+    c.el(this.axG,'line',{x1:535,y1:150,x2:553,y2:132,stroke:c.col.c3,'stroke-width':3});
+    c.el(this.axG,'text',{x:559,y:127,'font-size':18,fill:c.col.c3}).textContent='r';
+    // variante billes : bague extérieure fixe, billes, bague intérieure tournante
+    this.baG=c.el(this.zoom,'g',{opacity:0});
+    annul(c,this.baG,535,150,80,94,c.col.muted);
+    this.baInt=c.el(this.baG,'g',{});
+    annul(c,this.baInt,535,150,41,58,c.col.acc);
+    c.el(this.baInt,'line',{x1:578,y1:150,x2:591,y2:150,stroke:c.col.bg,'stroke-width':4});
+    this.billes=[];
+    for(let j=0;j<8;j++){ const g=c.el(this.baG,'g',{});
+      c.el(g,'circle',{r:11,fill:c.col.bg,stroke:c.col.acc,'stroke-width':3});
+      const dot=c.el(g,'circle',{r:2.5,fill:c.col.ink,cx:5.5});
+      this.billes.push({g,dot}); }
+    this.zTop=c.el(this.zoom,'text',{x:535,y:42,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    this.zBot=c.el(this.zoom,'text',{x:535,y:280,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    this.zLeft=c.el(this.zoom,'text',{x:430,y:156,'font-size':18,'text-anchor':'end',fill:c.col.muted});
+    this.zLead=c.el(this.zoom,'line',{x1:436,y1:150,x2:452,y2:150,stroke:c.col.muted,'stroke-width':2});
+    // forces
+    this.aT=c.arrow(F,c.col.c1,5); this.aFr=c.arrow(F,c.col.c2,5);
+    this.vT=c.el(F,'text',{'font-size':18,'font-weight':700,fill:c.col.c1});
+    // poignée de traction
+    this.hand=c.el(F,'circle',{r:14,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3,opacity:0});
+    c.drag(this.hand, p=>{ c.stop('bx'); c.state.bx=c.clamp(p.x-69,160,270); });
+    this.hand.style.cursor='grab';
+    // panneau des forces
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    c.el(P,'text',{x:700,y:74,'font-size':19,'font-weight':700,fill:c.col.ink}).textContent='Force pour avancer';
+    c.el(P,'text',{x:700,y:97,'font-size':16,fill:c.col.muted}).textContent='ordres de grandeur';
+    const data=[['glisser au sol','0,5',2500],['rondins','0,05',250],['roue graissée','0,02',100],['billes','0,002',10]];
+    this.rows=[];
+    data.forEach((d,i)=>{ const y=128+i*94;
+      c.el(P,'text',{x:700,y:y+16,'font-size':18,fill:c.col.ink}).textContent=d[0];
+      c.el(P,'text',{x:940,y:y+16,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c1}).textContent=fmtN(d[2]);
+      this.rows.push(c.el(P,'rect',{x:700,y:y+26,width:Math.round(240*Math.log10(d[2])/Math.log10(2500)),height:20,rx:4,fill:c.col.c1}));
+      c.el(P,'text',{x:700,y:y+68,'font-size':16,fill:c.col.muted}).textContent='μ ≈ '+d[1]; });
+    // boutons de mécanisme (dernière étape)
+    this.btns=[];
+    ['glisser','rondins','roue','billes'].forEach((lb,i)=>{ const x=60+i*145;
+      const g=c.el(B,'g',{opacity:0});
+      const bg=c.el(g,'rect',{x:x,y:452,width:135,height:44,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      const tx=c.el(g,'text',{x:x+67,y:480,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      tx.textContent=lb;
+      const pick=()=>{ const s=c.state; if(s.handles<.5) return; c.stop('slide','logs','cart','wheel','ball');
+        s.slide=i===0?1:0; s.logs=i===1?1:0; s.cart=i>=2?1:0; s.wheel=i===2?1:0; s.ball=i===3?1:0; };
+      [bg,tx].forEach(e=>{ e.style.cursor='pointer'; e.addEventListener('click',pick); });
+      this.btns.push({g,bg,tx}); });
+  },
+  render(c,s,t){
+    const u=(1-Math.cos(2*Math.PI*t/14))/2;          // aller-retour de 14 s, fonction pure de t
+    const drive=Math.max(s.roll,s.cmp,s.ball*(1-s.handles));   // le chariot roule aussi à l'étape des billes
+    const bx=c.lerp(s.bx, 160+150*u, drive);          // position du bloc sur le sol
+    const mu=0.5*s.slide+0.05*s.logs+0.02*s.wheel+0.002*s.ball;
+    const F=mu*5000;                                  // 500 kg × 10 N/kg
+    const lift=36*s.logs+92*s.cart;
+    const by=GY-lift, midY=by-45;
+    // bloc
+    c.set(this.bloc,{transform:`translate(${bx} ${by})`});
+    // sol défilant : la caméra suit le bloc (mode cam)
+    const scroll=s.cam*mod(t*60,22);
+    c.set(this.sol,{'stroke-dashoffset':scroll});
+    this.hach.forEach((h,i)=>c.set(h,{x1:62+i*22-scroll}));
+    // rondins : ils roulent sans glisser, recyclés de derrière devant
+    const dxl=(bx-180)/2, phiC=30*t/18;
+    for(let i=0;i<3;i++){ const L=[-60,0,60][i];
+      const rel=c.lerp(mod(L-dxl+90,180)-90, mod(L-30*t+90,180)-90, s.cam);
+      const phi=c.lerp((bx+rel)/18, phiC, s.cam);
+      c.set(this.logs[i],{opacity:s.logs, transform:`translate(${bx+rel} ${GY-18}) rotate(${phi*180/Math.PI})`}); }
+    // rondin porté de derrière devant (au-dessus du bloc)
+    const u7=mod(t,6)/6, an=Math.PI*(1-u7);
+    c.set(this.arc,{d:`M${s.bx-100} 296A100 70 0 0 1 ${s.bx+100} 296`, opacity:s.cam*0.9});
+    c.set(this.arcH,{d:`M${s.bx+100} 306L${s.bx+92} 290L${s.bx+108} 290Z`, opacity:s.cam});
+    c.set(this.porte,{opacity:s.cam, transform:`translate(${s.bx+100*Math.cos(an)} ${296-70*Math.sin(an)}) rotate(${phiC*180/Math.PI})`});
+    // chariot et ses deux roues (rotation liée au déplacement, sans glissement)
+    c.set(this.chariot,{opacity:s.cart, transform:`translate(${bx} ${GY-80})`});
+    this.roues.forEach(r=>c.set(r.g,{transform:`translate(${r.dx} 60) rotate(${(bx+r.dx)/40*180/Math.PI})`}));
+    c.set(this.Rl,{x1:bx-55,y1:GY-40,x2:bx-83,y2:GY-68,opacity:s.cart});
+    c.set(this.Rt,{x:bx-89,y:GY-72,opacity:s.cart});
+    // forces : traction c1 (longueur = F), frottement c2 (égale, au sol)
+    const tx0=bx+69, L=F*K;
+    this.aT.set({x:tx0,y:midY},{x:tx0+L,y:midY},1);
+    c.set(this.vT,{x:tx0+6,y:midY-12, opacity:F>4?1:0}); this.vT.textContent=fmtN(F);
+    this.aFr.set({x:bx+50,y:444},{x:bx+50-L,y:444},s.slide);
+    // poignée
+    c.set(this.hand,{cx:tx0,cy:midY,opacity:s.handles});
+    this.hand.style.pointerEvents=s.handles>.5?'auto':'none';
+    // loupe : essieu ou roulement à billes, reliée au bord de la roue droite
+    const z=Math.max(s.wheel,s.ball), th=(bx+55)/40, wi=th;
+    c.set(this.zoom,{opacity:z});
+    const wx=bx+55, wy=GY-40, dd=Math.max(1,Math.hypot(535-wx,150-wy)), ux=(535-wx)/dd, uy=(150-wy)/dd;
+    c.set(this.tie,{x1:wx+40*ux,y1:wy+40*uy,x2:535-98*ux,y2:150-98*uy,opacity:z});
+    c.set(this.tieDot,{cx:wx+40*ux,cy:wy+40*uy,opacity:z});
+    c.set(this.axG,{opacity:s.wheel}); c.set(this.baG,{opacity:s.ball});
+    c.set(this.axAxe,{transform:`rotate(${th*180/Math.PI} 535 150)`});
+    this.axF1.set({x:548,y:124},{x:522,y:124},s.wheel);
+    this.axF2.set({x:522,y:176},{x:548,y:176},s.wheel);
+    c.set(this.baInt,{transform:`rotate(${wi*180/Math.PI} 535 150)`});
+    this.billes.forEach((b,j)=>{ const a=wi*58/138+j*Math.PI/4;   // cage : θ = 58/(2×69) × θi
+      c.set(b.g,{transform:`translate(${535+69*Math.cos(a)} ${150+69*Math.sin(a)}) rotate(${-wi*58*80/(138*11)*180/Math.PI})`}); });   // spin absolu : contact extérieur immobile
+    this.zTop.textContent=s.ball>.5?'bague extérieure':'vue agrandie de l\u2019essieu';
+    this.zBot.textContent=s.ball>.5?'bague intérieure':'';
+    this.zLeft.textContent=s.ball>.5?'billes':'';
+    c.set(this.zLead,{opacity:s.ball});
+    // mesures de l'étape 5 : bloc ×2, rondin ×1
+    c.set(this.ref,{opacity:s.cmp});
+    this.mB.set({x:160,y:270},{x:160+150*u,y:270},s.cmp);
+    this.mL.set({x:170,y:452},{x:170+75*u,y:452},s.cmp);
+    c.set(this.tB,{x:166,y:258,opacity:s.cmp});
+    c.set(this.tL,{x:166,y:476,opacity:s.cmp});
+    // panneau : la barre du mécanisme courant s'allume
+    const props=[s.slide,s.logs,s.wheel,s.ball];
+    this.rows.forEach((bar,i)=>c.set(bar,{opacity:0.3+0.7*props[i]}));
+    // boutons
+    const act=s.ball>.5?3:s.wheel>.5?2:s.logs>.5?1:0;
+    this.btns.forEach((b,i)=>{ c.set(b.g,{opacity:s.handles});
+      b.bg.setAttribute('fill', i===act?c.col.acc:c.col.panel);
+      b.bg.setAttribute('stroke', i===act?c.col.acc:c.col.line);
+      b.tx.setAttribute('fill', i===act?c.col.bg:c.col.ink); });
+    c.layer('boutons').style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule numérique
+    document.getElementById('fnum').textContent=
+      `${mu>=0.1?VM.fmt(mu,2):VM.fmt(mu,3)} × 500${NB}kg × 10${NB}N/kg = ${fmtN(F)}`;
+  },
+});
+</script></body></html>

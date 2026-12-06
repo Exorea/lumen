@@ -92,11 +92,12 @@ VM.run({
     E.jag.textContent='jaggies: staircase edge';
     // zoomed cell highlight + connector
     E.zhl=el(Lhl,'rect',{width:CELL+2,height:CELL+2,rx:3,fill:'none',stroke:col.acc,'stroke-width':2.5,opacity:0});
-    E.zcn=el(Lhl,'line',{stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
+    E.zcnA=el(Lhl,'line',{stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
+    E.zcnB=el(Lhl,'line',{stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'5 5',opacity:0});
 
     // ---- right panel: one pixel enlarged ----
     E.pnG=el(Lpn,'g',{opacity:0});
-    el(E.pnG,'line',{x1:664,y1:60,x2:664,y2:500,stroke:col.line,'stroke-width':1.5});
+    el(E.pnG,'line',{x1:680,y1:60,x2:680,y2:500,stroke:col.line,'stroke-width':1.5});
     const pt=el(E.pnG,'text',{x:690,y:90,fill:col.ink,'font-size':17,'font-weight':600});
     pt.textContent='one pixel, enlarged';
     E.legG=el(E.pnG,'g',{opacity:0});
@@ -224,11 +225,15 @@ VM.run({
     const covF=zc/NS;
 
     // panel
-    set(E.pnG,{opacity:s.panel,transform:'translate('+((1-s.panel)*36).toFixed(1)+',0)'});
+    set(E.pnG,{opacity:s.panel,transform:'translate(0,'+((1-s.panel)*20).toFixed(1)+')'});
     set(E.legG,{opacity:s.panel});
     set(E.zhl,{x:zx0-1,y:zy0-1,opacity:s.panel});
-    c.line(E.zcn,{x:zx0+CELL,y:zy0+CELL/2},{x:ZX,y:ZY+ZS/2});
-    set(E.zcn,{opacity:(s.panel*0.8).toFixed(2)});
+    const zc1={x:zx0+CELL,y:zy0+CELL/2}, zc2={x:ZX,y:ZY+ZS/2};
+    const zyAt=x=>zc1.y+(x-zc1.x)*(zc2.y-zc1.y)/(zc2.x-zc1.x);
+    c.line(E.zcnA,zc1,{x:640,y:zyAt(640)});           // figure side: stops at x=640
+    c.line(E.zcnB,{x:680,y:zyAt(680)},zc2);           // panel side: resumes at x=680
+    set(E.zcnA,{opacity:(s.panel*0.8).toFixed(2)});
+    set(E.zcnB,{opacity:(s.panel*0.8).toFixed(2)});
     set(E.zsq,{fill:pal[Math.round(covF*16)]});
     // same geometry scaled into the zoom square: pixel (zx0,zy0)..(zx0+CELL,zy0+CELL) -> (ZX,ZY)..(ZX+ZS,ZY+ZS)
     const ZP=p=>({x:ZX+(p.x-zx0)*ZS/CELL, y:ZY+(p.y-zy0)*ZS/CELL});
@@ -266,7 +271,7 @@ VM.run({
     set(E.rhalo,{cx:hx,cy:hy,'fill-opacity':(s.handles*(0.18+0.1*Math.sin(t*3))).toFixed(3)});
     set(E.rdot,{cx:hx,cy:hy});
     E.rotT.textContent='θ = '+(a*180/Math.PI).toFixed(1)+'°';
-    set(E.rotT,{x:clamp(hx+16,70,560),y:clamp(hy-14,120,410)});
+    set(E.rotT,{x:clamp(hx+16,70,545),y:clamp(hy-14,120,410)});
     E.rhalo.style.pointerEvents=pe;
 
     // live values in the formula

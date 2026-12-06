@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boîte de vitesses et embrayage · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Boîte de vitesses et embrayage</b></nav><span class="lt-acts"><a href="../pages/boite-vitesses.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>Boîte de vitesses et embrayage</h1>
+<p class="lede">Pourquoi une voiture qui démarre en côte a-t-elle besoin d'une première courte ? Et pourquoi le moteur monte-t-il dans les tours quand on rétrograde ? Cette page creuse ce que montre l'animation : l'échange de vitesse contre couple dans les engrenages, et le rôle de l'embrayage.</p>
+
+<h2>L'idée</h2>
+<p>La boîte de vitesses ne fabrique ni force ni mouvement : elle <b>redistribue</b>. Ce que le moteur fournit, c'est une <b>puissance</b> limitée. La puissance qui traverse un arbre qui tourne vaut le produit du <b>couple</b> (l'effort de rotation, mesuré en N·m) par la <b>vitesse de rotation</b> ω, exprimée en radians par seconde : si l'arbre fait n tours par minute, alors ω = 2π × n / 60. Sans pertes, la puissance qui sort de la boîte est égale à celle qui y entre :</p>
+<div class="formula">C<sub>sortie</sub> × ω<sub>sortie</sub> = C<sub>moteur</sub> × ω<sub>moteur</sub></div>
+<p>Donc si les engrenages <b>divisent la vitesse par k</b>, ils <b>multiplient le couple par k</b>, et rien d'autre ne change. C'est tout le secret de la boîte de vitesses. L'<b>embrayage</b>, lui, ne change aucun rapport : ce sont deux disques pressés l'un contre l'autre, qui transmettent le couple par frottement tant qu'ils sont collés. On appuie sur la pédale pour les écarter et couper la liaison.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Voici une coupe simplifiée de la boîte : trois pignons d'un côté, trois roues de l'autre, un baladeur qui choisit, et l'embrayage à l'entrée.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Coupe simplifiée d'une boîte de vitesses : embrayage à l'entrée, arbre intermédiaire avec trois pignons, arbre de sortie avec trois roues et un baladeur engagé sur la première">
+  <path d="M 28 76 A 30 30 0 0 1 74 74" fill="none" stroke="#ff7a59" stroke-width="2.5"/>
+  <polygon points="80,74 68,68 68,80" fill="#ff7a59"/>
+  <line x1="10" y1="100" x2="95" y2="100" stroke="#ff7a59" stroke-width="7"/>
+  <rect x="95" y="85" width="18" height="30" rx="2" fill="#ff7a59"/>
+  <rect x="127" y="85" width="18" height="30" rx="2" fill="#ffd166"/>
+  <line x1="145" y1="100" x2="215" y2="100" stroke="#ffd166" stroke-width="7"/>
+  <circle cx="200" cy="100" r="30" fill="#ffd166"/>
+  <line x1="115" y1="200" x2="620" y2="200" stroke="#4fd1c5" stroke-width="7"/>
+  <circle cx="200" cy="200" r="70" fill="#4fd1c5"/>
+  <circle cx="350" cy="200" r="48" fill="#4fd1c5"/>
+  <circle cx="460" cy="200" r="48" fill="#4fd1c5"/>
+  <circle cx="570" cy="200" r="48" fill="#4fd1c5"/>
+  <line x1="295" y1="100" x2="630" y2="100" stroke="#7cc4ff" stroke-width="7"/>
+  <circle cx="350" cy="100" r="52" fill="#7cc4ff"/>
+  <circle cx="460" cy="100" r="52" fill="#7cc4ff"/>
+  <circle cx="570" cy="100" r="52" fill="#7cc4ff"/>
+  <rect x="326" y="86" width="48" height="28" rx="4" fill="#9b8cff"/>
+  <line x1="320" y1="34" x2="380" y2="34" stroke="#9b8cff" stroke-width="2.5"/>
+  <polygon points="314,34 326,28 326,40" fill="#9b8cff"/>
+  <polygon points="386,34 374,28 374,40" fill="#9b8cff"/>
+  <text x="350" y="22" text-anchor="middle" font-size="14" fill="#9b8cff">baladeur</text>
+  <text x="50" y="128" text-anchor="middle" font-size="13" fill="#ff7a59">arbre moteur</text>
+  <text x="140" y="128" text-anchor="middle" font-size="13" fill="#ffd166">embrayage</text>
+  <text x="350" y="105" text-anchor="middle" font-size="14" fill="#1a2340">1re</text>
+  <text x="460" y="105" text-anchor="middle" font-size="14" fill="#1a2340">2e</text>
+  <text x="570" y="105" text-anchor="middle" font-size="14" fill="#1a2340">3e</text>
+  <text x="560" y="40" text-anchor="middle" font-size="13" fill="#7cc4ff">arbre de sortie</text>
+  <text x="350" y="287" text-anchor="middle" font-size="13" fill="#4fd1c5">arbre intermédiaire</text>
+</svg>
+<figcaption>Coupe simplifiée : les disques de l'embrayage (orange et jaune) relient ou séparent le moteur ; les pignons turquoises entraînent les trois roues bleues ; le baladeur violet coulisse sur l'arbre de sortie et solidarise la roue choisie (ici la 1re).</figcaption>
+</figure>
+<ol>
+  <li><b>L'embrayage transmet.</b> Les deux disques sont collés : le frottement entre eux entraîne l'arbre primaire, puis tous les pignons de la boîte, en permanence, même à l'arrêt.</li>
+  <li><b>On débraye pour couper.</b> La pédale écarte les disques : l'arbre d'entrée ne reçoit plus rien. Le moteur peut alors tourner seul, sans entraîner les roues.</li>
+  <li><b>Le baladeur choisit le rapport.</b> Il coulisse sur l'arbre de sortie et vient craboter la roue choisie, qui devient solidaire de l'arbre. En 1re, les engrenages divisent la vitesse par 3 : 3 000 tr/min deviennent 1 000 tr/min, et le couple passe de 150 N·m à 450 N·m.</li>
+  <li><b>Les rapports montent.</b> En 2e, on divise par 1,5 : 2 000 tr/min et 225 N·m. En 3e, la prise directe solidarise l'arbre de sortie au moteur : 3 000 tr/min et 150 N·m, rien ne change.</li>
+  <li><b>On réembraye.</b> À l'accélérateur, on remonte le régime du moteur pour que les disques rattrapent la même vitesse avant de se recoller, sans à-coups.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Moteur à 3 000 tr/min : ω = 2π × 3 000 / 60 ≈ 314 rad/s. La puissance vaut P = C × ω = 150 × 314 ≈ 47 000 W, soit environ 47 kW. Engageons la 1re : la sortie tourne à 1 000 tr/min, soit ω ≈ 105 rad/s, avec un couple de 450 N·m. On retrouve 450 × 105 ≈ 47 000 W. Même calcul en 2e : 225 × 209 ≈ 47 000 W. La puissance est la même dans les trois rapports : seule la répartition couple / vitesse change.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« En première, la voiture reçoit plus d'énergie. » Non.</b> Elle reçoit plus de <b>couple</b>, trois fois plus, mais elle tourne trois fois moins vite. Le produit des deux, la puissance, ne change pas. On ne gagne jamais quelque chose sans payer en échange : ici, on paie en vitesse de rotation.</div>
+<div class="note pitfall"><b>Changer de rapport sans débrayer fait craquer.</b> La roue visée tourne encore à l'ancienne vitesse alors que le baladeur arrive à une autre. Au contact, les dents se cognent à deux vitesses différentes : c'est le craquement. L'embrayage sert justement à libérer la boîte pendant le changement.</div>
+<div class="note"><b>La marche arrière ajoute une roue.</b> Pour inverser le sens de rotation, on intercale une roue intermédiaire entre les deux autres : le sens se retourne, comme dans les engrenages, sans changer le rapport.</div>
+<div class="note"><b>Le point mort (N).</b> Aucun baladeur n'est engagé : l'arbre de sortie n'est relié à aucune roue. Le moteur tourne pour lui-même, et l'on peut pousser la voiture moteur coupé, les roues tournant librement.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La boîte de vitesses est née avec l'automobile, à la fin du XIX<sup>e</sup> siècle : dès 1891, le constructeur français Panhard et Levassor équipe ses voitures d'un embrayage et d'une boîte à pignons. Vers 1899, Louis Renault dépose un brevet de boîte à <b>prise directe</b>, où un rapport fait tourner l'arbre de sortie exactement comme le moteur : c'est le principe de la 3e de notre animation, encore répandu aujourd'hui.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="engrenages.html">Les engrenages</a></li>
+  <li><a href="velo.html">Chaîne de vélo et dérailleur</a></li>
+  <li><a href="courroie.html">La courroie</a></li>
+  <li><a href="differentiel.html">Le différentiel</a></li>
+  <li><a href="cliquet.html">Cliquet et roue libre</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/boite-vitesses.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

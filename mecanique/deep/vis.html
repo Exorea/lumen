@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La vis, plan incliné enroulé · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>La vis, plan incliné enroulé</b></nav><span class="lt-acts"><a href="../pages/vis.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>La vis, plan incliné enroulé</h1>
+<p class="lede">Prends un long triangle de papier, enroule-le autour d'un crayon : son hypoténuse dessine une spirale. Une vis, c'est exactement cela : un plan incliné que l'on a enroulé autour d'un cylindre. Ce rapprochement explique tout : pourquoi elle démultiplie la force, et pourquoi elle ne se dévisse jamais toute seule.</p>
+
+<h2>L'idée</h2>
+<p>Quand tu tournes la tête de la vis d'un tour complet, ton doigt parcourt le bord de la tête : une grande distance. Pendant ce temps, la vis n'avance dans l'écrou que d'une longueur fixe et petite : le <b>pas</b> p. Ce qui compte, c'est l'échange entre ces deux distances :</p>
+<div class="formula">gain de force ≈ 2πr / p &nbsp;&nbsp;(r : rayon de la tête, p : le pas)</div>
+<p>La force se multiplie comme la distance parcourue par ton doigt dépasse la distance dont la vis avance. Pour une tête de rayon 15 mm et un pas de 2 mm, le gain vaut environ 94 / 2, soit 47 : ton effort de 2 N devient presque 100 N sur la charge. Rien ne se crée : tu payes ce gain en tournant longtemps sur une grande trajectoire, là où la charge ne monte que d'un pas à chaque tour.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un plan incliné déroulé à gauche, et le même filet enroulé en hélice sur un cylindre à droite">
+  <polygon points="60,250 320,250 320,80" fill="none" stroke="#ffd166" stroke-width="3"/>
+  <text x="170" y="150" text-anchor="middle" font-size="14" fill="#ff7a59">le filet déroulé</text>
+  <text x="190" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">un tour du cylindre : 2πr</text>
+  <text x="332" y="170" font-size="13" fill="#8a95b3">le pas p</text>
+  <line x1="335" y1="165" x2="402" y2="165" stroke="#8a95b3" stroke-width="2"/>
+  <polygon points="402,159 414,165 402,171" fill="#8a95b3"/>
+  <rect x="435" y="70" width="90" height="190" rx="0" fill="none" stroke="#4fd1c5" stroke-width="3"/>
+  <path d="M435,110 Q 480,60 525,110 Q 480,160 435,190" fill="none" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <text x="480" y="292" text-anchor="middle" font-size="13" fill="#8a95b3">enroulé : le filet devient une hélice</text>
+</svg>
+<figcaption>À gauche, le filet déroulé : un plan incliné de base 2πr et de hauteur p. Enroulé sur le cylindre, il devient une hélice : le filet de la vis.</figcaption>
+</figure>
+<ol>
+  <li>Le cylindre est parcouru par une saillie régulière, le <b>filet</b>, qui monte doucement tout en tournant : c'est une <b>hélice</b>, la courbe d'un escalier en colimaçon.</li>
+  <li>La distance entre deux crêtes voisines du filet, mesurée le long de l'axe, est le <b>pas</b> p. C'est la hauteur dont la vis s'avance à chaque tour complet.</li>
+  <li>En tournant, ton doigt suit l'hélice : à chaque tour, il parcourt 2πr ≈ 94 mm au bord d'une tête de 15 mm de rayon, tandis que la vis ne s'avance que de p = 2 mm.</li>
+  <li>L'écrou, lui, ne peut pas tourner : il est guidé en translation. Comme le travail F × d se conserve, la force sur l'écrou peut être environ 47 fois plus grande que ton effort, mais elle ne se déplace que 47 fois moins.</li>
+  <li>Plus le pas est petit devant le tour, plus la pente de l'hélice est douce, et plus le gain de force est grand — mais plus il faut de tours pour avancer.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Tête de rayon r = 15 mm, pas p = 2 mm. Ton doigt parcourt 2πr ≈ 94 mm par tour ; la vis n'avance que de 2 mm. Gain ≈ 94 / 2 ≈ 47. Avec un effort de 2 N appliqué au bord de la tête, la vis pousse donc sur l'écrou environ 2 × 47 = 94 N : de quoi serrer fermement un assemblage, ou soulever un cric de voiture.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le pas, c'est le diamètre de la vis. » Non.</b> Le pas est la distance entre deux crêtes du filet, mesurée le long de l'axe ; le diamètre, lui, mesure la largeur de la vis. Une vis de 6 mm de diamètre a souvent un pas de 1 mm seulement. Une vis à pas fin avance moins par tour, mais elle multiplie davantage la force et résiste mieux au dévissage.</div>
+<div class="note pitfall"><b>« Elle devrait se dévisser sous la charge. »</b> Sur un plan incliné très doux, une charge glisse-t-elle seule ? Pour l'hélice d'une vis ordinaire, la pente est si douce que le frottement l'emporte : poussée par la charge, le filet reste bloqué. C'est l'<b>autofreinage</b> : une vis chargée ne revient pas en arrière toute seule, et c'est voulu — un cric doit tenir même quand on lâche la manivelle.</div>
+<div class="note"><b>Pourquoi la vis tient-elle les pièces ?</b> En serrant, tu étires légèrement la vis comme un ressort : elle appuie alors les pièces l'une contre l'autre avec une force très supérieure à ton effort de départ, grâce au gain de force du plan incliné. Le frottement dans les filets empêche ce ressort de se détendre au moindre choc.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Les Grecs anciens connaissent l'hélice appliquée aux machines : Archimède, au III<sup>e</sup> siècle av. J.-C., utilise le même principe de filet enroulé pour sa vis à élever l'eau. Mais la vis de fixation reste rare pendant des siècles : il faut un tour capable de tailler un filet régulier dans le métal. Ces <b>tours à fileter</b> se perfectionnent surtout à partir de la Renaissance, et ce n'est qu'au XIX<sup>e</sup> siècle que les pas deviennent normalisés : Joseph Whitworth propose en 1841 une série de pas standard, pour qu'un écrou fabriqué dans un atelier accepte la vis sortie d'un autre.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="plan-incline.html">Le plan incliné</a></li>
+  <li><a href="levier.html">Le levier</a></li>
+  <li><a href="coin.html">Le coin</a></li>
+  <li><a href="engrenages.html">Les engrenages</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/vis.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

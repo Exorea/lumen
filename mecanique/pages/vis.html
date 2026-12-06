@@ -1,0 +1,291 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La vis, plan incliné enroulé</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La vis : un plan incliné (la nappe) enroulé trois fois autour d'un cylindre.
+   Un tour fait avancer la vis d'un pas p ; la main parcourt 2πr pour un pas.
+   Gain (sans frottement) : 2πr / p. L'avance dessinée est exagérée (note à l'écran). */
+const TAU=Math.PI*2;
+const CXH=535, CYH=145, RH=68;            // tête, vue de dessus
+const CYL=337, RC=31;                     // cylindre-crayon (étapes 1-2)
+const X0=44, WC=TAU*RC, YF=430;           // nappe : base = 3 circonférences (3 tours)
+const YB=440, HT=90;                      // base enroulée, pas d'un tour (px)
+const PX=30, ADVMAX=116;                  // px d'avance par mm de pas, course maxi de la vis
+const mm=(v,d=1)=>VM.fmt(v,d)+'\u00A0mm';
+
+const screwD=pitch=>{                     // profil de la vis (tête + fût cranté + pointe), locale
+  const yT=164, yF=320;
+  let d='M312 130L448 130L428 164L404 164';
+  for(let y=yT;y<yF-2;y+=pitch){
+    const y1=Math.min(y+pitch*.5,yF), y2=Math.min(y+pitch,yF);
+    d+=`L394 ${y1.toFixed(1)}L404 ${y2.toFixed(1)}`;
+  }
+  d+='L404 320L394 320L380 354L366 320';
+  for(let y=yF-2;y>yT+2;y-=pitch){
+    const y1=Math.max(y-pitch*.5,yT), y2=Math.max(y-pitch,yT);
+    d+=`L356 ${y1.toFixed(1)}L366 ${y2.toFixed(1)}`;
+  }
+  d+='L366 164L332 164Z';
+  return d;
+};
+
+VM.run({
+  title:'La vis, plan incliné enroulé', level:'Niveau 1',
+  base:{wrap:0, tour:0, chemin:0, apps:0, fric:0, ang:0, p:2, formula:0, handles:0},
+  hint:'✋ glisse la poignée, règle le pas à droite',
+  formula:`<span>avance = p × tours</span><span>·</span><span>gain = ${VM.frac('2πr','p')} = </span><span id="fg">47</span>`,
+  steps:[
+    {caption:'Un plan incliné en papier.', state:{}, dur:3800},
+    {caption:'La vis est un plan incliné enroulé.', tag:'règle', state:{wrap:1}, tween:2600, dur:6200},
+    {caption:'Un tour fait avancer d’un pas.', state:{tour:1}, tween:3200, dur:6800},
+    {caption:'La main fait le grand tour.', tag:'exemple', state:{chemin:1, formula:1}, dur:6200},
+    {caption:'Presse, cric, vis d’étau.', state:{apps:1}, dur:5000},
+    {caption:'Le frottement la bloque volontairement.', tag:'limite', state:{fric:1}, dur:6200},
+    {caption:'À toi : tourne la poignée.', state:{ang:2, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const tx=(g,x,y,txt,size,fill,anchor,weight)=>{const e=c.el(g,'text',{x,y,'font-size':size,fill,'text-anchor':anchor||'start'});if(weight)e.setAttribute('font-weight',weight);e.textContent=txt;return e;};
+
+    // ---------- scène 1 : la nappe de papier (3 tours) ----------
+    this.gPap=c.layer('papier');
+    this.gBack=c.el(this.gPap,'g',{});
+    this.filetB=c.el(this.gPap,'path',{fill:'none',stroke:col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    this.gCyl=c.el(this.gPap,'g',{});
+    this.gFront=c.el(this.gPap,'g',{});
+    this.M=14; this.quads=[];
+    for(let i=0;i<3*this.M;i++){
+      const a0=i/this.M, a1=(i+1)/this.M, back=Math.cos((a0+a1)/2*TAU)<0;
+      const q=c.el(back?this.gBack:this.gFront,'path',{fill:col.c3,stroke:col.line,'stroke-width':1,'stroke-opacity':.3});
+      this.quads.push({q,a0,a1});
+    }
+    // cylindre-crayon (bâti fixe)
+    c.el(this.gCyl,'path',{d:`M${CYL-RC} 164L${CYL-RC} ${YB}A${RC} 11 0 0 0 ${CYL+RC} ${YB}L${CYL+RC} 164Z`,fill:col.panel,stroke:col.line,'stroke-width':2});
+    c.el(this.gCyl,'ellipse',{cx:CYL,cy:YB,rx:RC,ry:11,fill:col.panel,stroke:col.line,'stroke-width':2});
+    c.el(this.gCyl,'ellipse',{cx:CYL,cy:164,rx:RC,ry:11,fill:col.panel,stroke:col.line,'stroke-width':2});
+    c.el(this.gCyl,'path',{d:`M${CYL-22} 165L${CYL+22} 165L${CYL} 128Z`,fill:col.panel,stroke:col.line,'stroke-width':2});
+    // l'hypoténuse devient le filet : trois tours (devant / derrière)
+    this.filetF=c.el(this.gPap,'path',{fill:'none',stroke:col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    // étiquettes du triangle à plat
+    this.tHyp=tx(this.gPap,300,368,'hypoténuse',18,col.ink,'middle');
+    this.tBase=tx(this.gPap,141,452,'2πr',18,col.c3,'middle',700);
+    this.tPp=tx(this.gPap,618,300,'p',18,col.acc,'end',700);
+    this.ticks=c.el(this.gPap,'path',{d:'M238.8 424L238.8 438M433.6 424L433.6 438M622 340L636 340M622 250L636 250',stroke:col.muted,'stroke-width':2,fill:'none'});
+    // étiquettes du crayon enroulé
+    this.tFil=tx(this.gPap,243,334,'le filet',18,col.acc,'end',700);
+    this.lFil=c.el(this.gPap,'line',{x1:250,y1:340,x2:315,y2:367,stroke:col.muted,'stroke-width':2});
+    this.bP2=c.el(this.gPap,'path',{d:'M370 327.5L378 327.5M374 327.5L374 417.5M370 417.5L378 417.5',fill:'none',stroke:col.acc,'stroke-width':2.5});
+    this.tP2=tx(this.gPap,386,377,'p',18,col.acc,'start',700);
+
+    // ---------- scène 2 : la vis dans la planche ----------
+    this.gVis=c.layer('vis');
+    c.el(this.gVis,'rect',{x:250,y:300,width:260,height:170,fill:col.panel,stroke:col.line,'stroke-width':2.5});
+    c.el(this.gVis,'rect',{x:356,y:300,width:48,height:170,fill:col.bg,stroke:col.line,'stroke-width':1.5});
+    // vis (groupe mobile : avance de adv vers le bas)
+    this.scr=c.el(this.gVis,'g',{});
+    this.scrPath=c.el(this.scr,'path',{fill:col.acc,stroke:col.line,'stroke-width':1.5,'stroke-linejoin':'round'});
+    c.el(this.scr,'rect',{x:368,y:124,width:24,height:8,fill:col.bg});
+    // frottement : hachures sur les parois du trou
+    this.gFr=c.el(this.gVis,'g',{});
+    for(let y=308;y<458;y+=13){
+      c.el(this.gFr,'line',{x1:356,y1:y,x2:348,y2:y+9,stroke:col.acc,'stroke-width':2});
+      c.el(this.gFr,'line',{x1:404,y1:y,x2:412,y2:y+9,stroke:col.acc,'stroke-width':2});
+    }
+    this.tFr=tx(this.gVis,520,345,'frottement',18,col.acc,'start',700);
+    // flèche « charge » (ce qui pousserait la vis à se dévisser)
+    this.aCh=c.arrow(this.gVis,col.c2,5);
+    this.tCh=tx(this.gVis,344,114,'charge',18,col.c2,'end',700);
+    // vue de dessus : la tête et sa poignée
+    const TV=this.tv=c.el(this.gVis,'g',{});
+    c.el(TV,'circle',{cx:CXH,cy:CYH,r:RH,fill:col.acc,'fill-opacity':.12,stroke:col.acc,'stroke-width':2.5});
+    c.el(TV,'circle',{cx:CXH,cy:CYH,r:3.5,fill:col.muted});
+    this.circ=c.el(TV,'circle',{cx:CXH,cy:CYH,r:RH,fill:'none',stroke:col.c3,'stroke-width':3,'stroke-dasharray':'3 8'});
+    this.ray=c.el(TV,'line',{stroke:col.c3,'stroke-width':2.5});
+    this.tRay=tx(TV,481,92,'15\u00A0mm',18,col.c3,'end');
+    this.t94=tx(TV,CXH,250,'2π × 15\u00A0mm ≈ 94\u00A0mm',18,col.c3,'middle',700);
+    const arc=(a1,a2,r)=>{let d='';for(let i=0;i<=14;i++){const a=a1+(a2-a1)*i/14;d+=(i?'L':'M')+(CXH+r*Math.cos(a)).toFixed(1)+' '+(CYH+r*Math.sin(a)).toFixed(1);}return d;};
+    const head=(ae,r,sens)=>{const ex=CXH+r*Math.cos(ae),ey=CYH+r*Math.sin(ae),tx=sens*Math.sin(ae),ty=-sens*Math.cos(ae);
+      return `M${(ex+tx*11).toFixed(1)} ${(ey+ty*11).toFixed(1)}L${(ex-ty*6).toFixed(1)} ${(ey+tx*6).toFixed(1)}L${(ex+ty*6).toFixed(1)} ${(ey-tx*6).toFixed(1)}Z`;};
+    this.arc1=c.el(TV,'path',{d:arc(-2.4,-0.6,94),fill:'none',stroke:col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.arc1h=c.el(TV,'path',{d:head(-0.6,94,1),fill:col.c3});
+    this.t1t=tx(TV,458,78,'1 tour',18,col.c3,'end',700);
+    this.arc2=c.el(TV,'path',{d:arc(0.9,-0.5,90),fill:'none',stroke:col.c2,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.arc2h=c.el(TV,'path',{d:head(-0.5,90,-1),fill:col.c2});
+    this.gInt=c.el(TV,'g',{});
+    c.el(this.gInt,'circle',{cx:623,cy:163,r:13,fill:col.bg,stroke:col.acc,'stroke-width':3.5});
+    c.el(this.gInt,'line',{x1:615,y1:155,x2:631,y2:171,stroke:col.acc,'stroke-width':3.5});
+    this.hLine=c.el(TV,'line',{stroke:col.ink,'stroke-width':6,'stroke-linecap':'round'});
+    this.knob=c.el(TV,'circle',{r:16,fill:col.c1,stroke:col.bg,'stroke-width':2.5});
+    this.aMain=c.arrow(TV,col.c1,4);
+    // applications (étape 5) : trois vignettes nettes, vis en violet, étiquette dessous
+    const AP=this.gApps=c.el(this.gVis,'g',{});
+    const vin=(top,txt)=>{
+      c.el(AP,'rect',{x:42,y:top,width:198,height:144,rx:10,fill:col.panel,stroke:col.line,'stroke-width':2.5});
+      tx(AP,141,top+124,txt,18,col.muted,'middle');
+    };
+    vin(56,'presse');
+    c.el(AP,'line',{x1:141,y1:72,x2:141,y2:128,stroke:col.acc,'stroke-width':8});
+    c.el(AP,'line',{x1:134,y1:92,x2:148,y2:92,stroke:col.bg,'stroke-width':2});
+    c.el(AP,'line',{x1:134,y1:104,x2:148,y2:104,stroke:col.bg,'stroke-width':2});
+    c.el(AP,'line',{x1:101,y1:72,x2:181,y2:72,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(AP,'rect',{x:61,y:80,width:160,height:12,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(AP,'rect',{x:116,y:128,width:50,height:8,fill:col.acc});
+    c.el(AP,'rect',{x:111,y:140,width:60,height:10,fill:col.c2});
+    c.el(AP,'rect',{x:81,y:152,width:120,height:10,fill:col.panel,stroke:col.line,'stroke-width':3});
+    vin(208,'cric');
+    c.el(AP,'rect',{x:111,y:222,width:60,height:12,fill:col.c2});
+    c.el(AP,'rect',{x:118,y:236,width:46,height:6,fill:col.acc});
+    c.el(AP,'line',{x1:141,y1:242,x2:141,y2:296,stroke:col.acc,'stroke-width':8});
+    c.el(AP,'line',{x1:101,y1:248,x2:181,y2:248,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(AP,'line',{x1:134,y1:260,x2:148,y2:260,stroke:col.bg,'stroke-width':2});
+    c.el(AP,'line',{x1:134,y1:272,x2:148,y2:272,stroke:col.bg,'stroke-width':2});
+    c.el(AP,'rect',{x:116,y:278,width:50,height:26,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(AP,'rect',{x:71,y:304,width:140,height:10,fill:col.panel,stroke:col.line,'stroke-width':3});
+    vin(360,'vis d\u2019étau');
+    c.el(AP,'rect',{x:52,y:446,width:178,height:10,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(AP,'rect',{x:52,y:402,width:14,height:44,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(AP,'rect',{x:212,y:398,width:14,height:56,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(AP,'rect',{x:78,y:414,width:84,height:20,fill:col.c2});
+    c.el(AP,'rect',{x:170,y:402,width:14,height:44,fill:col.acc});
+    c.el(AP,'line',{x1:184,y1:424,x2:238,y2:424,stroke:col.acc,'stroke-width':8});
+    c.el(AP,'line',{x1:196,y1:420,x2:196,y2:428,stroke:col.bg,'stroke-width':2});
+    c.el(AP,'line',{x1:204,y1:420,x2:204,y2:428,stroke:col.bg,'stroke-width':2});
+    c.el(AP,'line',{x1:232,y1:404,x2:232,y2:444,stroke:col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    this.tNote=tx(this.gVis,44,516,'schéma, pas à l’échelle · avance exagérée ×20',16,col.muted);
+
+    // ---------- panneau de valeurs ----------
+    const PN=c.layer('pan');
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    tx(PN,700,80,'pas\u00A0p',18,col.muted);
+    this.vP=tx(PN,940,80,'',20,col.acc,'end',700);
+    c.el(PN,'line',{x1:700,y1:106,x2:940,y2:106,stroke:col.line,'stroke-width':4});
+    tx(PN,700,130,'1',16,col.muted,'middle');
+    tx(PN,940,130,'4',16,col.muted,'middle');
+    this.knobP=c.el(PN,'circle',{cx:820,cy:106,r:14,fill:col.bg,stroke:col.acc,'stroke-width':3});
+    tx(PN,700,172,'tour du manche',18,col.muted);
+    this.vT=tx(PN,940,172,'94\u00A0mm',20,col.c3,'end',700);
+    c.el(PN,'line',{x1:700,y1:196,x2:940,y2:196,stroke:col.line,'stroke-width':1.5});
+    this.gTour=c.el(PN,'g',{});
+    tx(this.gTour,700,236,'tours',18,col.muted);
+    this.vTours=tx(this.gTour,940,236,'',20,col.ink,'end',700);
+    tx(this.gTour,700,276,'chemin de la main',18,col.c3);
+    this.vCh=tx(this.gTour,940,276,'',20,col.c3,'end',700);
+    tx(this.gTour,700,316,'avance de la vis',18,col.acc);
+    this.vAv=tx(this.gTour,940,316,'',20,col.acc,'end',700);
+    this.gGain=c.el(PN,'g',{});
+    c.el(this.gGain,'line',{x1:700,y1:340,x2:940,y2:340,stroke:col.line,'stroke-width':1.5});
+    tx(this.gGain,700,376,'gain de force',18,col.muted);
+    this.vG=tx(this.gGain,940,378,'',22,col.good,'end',700);
+    tx(this.gGain,700,400,'sans frottement',16,col.muted);
+    tx(this.gGain,700,432,'effort main',18,col.c1);
+    this.vF1=tx(this.gGain,940,432,'10\u00A0N',18,col.c1,'end',700);
+    this.bF1=c.el(this.gGain,'rect',{x:700,y:440,width:2,height:8,rx:2,fill:col.c1});
+    tx(this.gGain,700,470,'force sur la charge',18,col.c2);
+    this.vF2=tx(this.gGain,940,470,'',18,col.c2,'end',700);
+    this.bF2=c.el(this.gGain,'rect',{x:700,y:478,width:240,height:8,rx:2,fill:col.c2});
+
+    // ---------- poignées ----------
+    let prevA=null;
+    c.drag(this.knob,p=>{
+      const a=Math.atan2(p.y-CYH,p.x-CXH);
+      if(prevA!==null){
+        let d=a-prevA;
+        if(d>Math.PI)d-=TAU; if(d<-Math.PI)d+=TAU;
+        const s=c.state; c.stop('ang');
+        const maxTot=ADVMAX/(PX*s.p)*TAU;
+        const tot=c.clamp(s.tour*TAU+s.ang+d,0,maxTot);
+        s.ang=tot-s.tour*TAU;
+      }
+    },p=>{prevA=Math.atan2(p.y-CYH,p.x-CXH);});
+    c.drag(this.knobP,p=>{
+      const s=c.state; c.stop('p','ang');
+      s.p=Math.round(c.clamp(1+(p.x-700)/240*3,1,4)*10)/10;
+      const maxTot=ADVMAX/(PX*s.p)*TAU;
+      const tot=c.clamp(s.tour*TAU+s.ang,0,maxTot);
+      s.ang=tot-s.tour*TAU;
+    });
+  },
+  render(c,s,t){
+    const col=c.col;
+    // ----- nappe de papier : chaque point suit sa trajectoire d'enroulement -----
+    const wE=c.smooth(.35,1,s.wrap);
+    const pt=(a,v)=>{
+      const k=Math.min(2,Math.floor(a)), w=a-k, th=a*TAU;
+      return {x:c.lerp(X0+a*WC, CYL+RC*Math.sin(th), s.wrap),
+              y:c.lerp(YF-a*v*HT, YB+11*Math.cos(th)-(k+w*v)*HT, s.wrap)};
+    };
+    for(const q of this.quads){
+      const A=pt(q.a0,0),B=pt(q.a1,0),C=pt(q.a1,1),D=pt(q.a0,1);
+      q.q.setAttribute('d',`M${A.x.toFixed(1)} ${A.y.toFixed(1)}L${B.x.toFixed(1)} ${B.y.toFixed(1)}L${C.x.toFixed(1)} ${C.y.toFixed(1)}L${D.x.toFixed(1)} ${D.y.toFixed(1)}Z`);
+      const shade=.35+.65*c.smooth(-.2,.3,Math.cos((q.a0+q.a1)/2*TAU));
+      q.q.setAttribute('opacity',(1-(1-shade)*wE).toFixed(3));
+    }
+    const helix=(u0,u1)=>{let d='';for(let i=0;i<=10;i++){const P=pt(u0+(u1-u0)*i/10,1);d+=(i?'L':'M')+P.x.toFixed(1)+' '+P.y.toFixed(1);}return d;};
+    this.filetF.setAttribute('d',helix(0,.25)+helix(.75,1.25)+helix(1.75,2.25)+helix(2.75,3));
+    this.filetB.setAttribute('d',helix(.25,.75)+helix(1.25,1.75)+helix(2.25,2.75));
+    this.filetB.setAttribute('opacity',(1-.6*c.smooth(.5,1,s.wrap)).toFixed(3));
+    this.gCyl.setAttribute('opacity',c.smooth(.15,.5,s.wrap).toFixed(3));
+    const oPap=1-s.wrap;
+    this.tHyp.setAttribute('opacity',oPap.toFixed(3));
+    this.tBase.setAttribute('opacity',oPap.toFixed(3));
+    this.tPp.setAttribute('opacity',oPap.toFixed(3));
+    this.ticks.setAttribute('opacity',oPap.toFixed(3));
+    const oFil=c.smooth(.75,1,s.wrap)*(1-c.smooth(0,.35,s.tour));
+    this.tFil.setAttribute('opacity',oFil.toFixed(3));
+    this.lFil.setAttribute('opacity',oFil.toFixed(3));
+    this.bP2.setAttribute('opacity',oFil.toFixed(3));
+    this.tP2.setAttribute('opacity',oFil.toFixed(3));
+    this.gPap.setAttribute('opacity',(1-c.smooth(.05,.65,s.tour)).toFixed(3));
+    // ----- la vis : un tour = un pas -----
+    this.gVis.setAttribute('opacity',c.smooth(.15,.75,s.tour).toFixed(3));
+    const pitch=PX*s.p;
+    const tot=s.tour*TAU+s.ang;
+    const adv=c.clamp(tot/TAU*pitch,0,ADVMAX);
+    const tours=adv/pitch;
+    this.scr.setAttribute('transform',`translate(0 ${adv.toFixed(2)})`);
+    this.scrPath.setAttribute('d',screwD(pitch));
+    const oF=c.smooth(.3,1,s.fric);
+    this.gFr.setAttribute('opacity',oF.toFixed(3));
+    this.tFr.setAttribute('opacity',oF.toFixed(3));
+    const hy=130+adv;
+    this.aCh.set({x:380,y:hy-52},{x:380,y:hy-12},oF);
+    c.set(this.tCh,{x:344,y:hy-28,opacity:oF});
+    // vue de dessus : la poignée suit l'angle de rotation
+    const kx=CXH+RH*Math.cos(tot), ky=CYH+RH*Math.sin(tot);
+    c.set(this.hLine,{x1:CXH,y1:CYH,x2:kx,y2:ky});
+    c.set(this.knob,{cx:kx.toFixed(1),cy:ky.toFixed(1)});
+    this.circ.setAttribute('opacity',s.chemin);
+    c.set(this.ray,{x1:CXH,y1:CYH,x2:CXH-48,y2:CYH-48,opacity:s.chemin});
+    c.set(this.tRay,{opacity:s.chemin});
+    c.set(this.t94,{opacity:s.chemin});
+    const o1=s.tour*(1-c.smooth(0,.3,s.chemin))*(1-s.handles);
+    this.arc1.setAttribute('opacity',o1.toFixed(3));
+    this.arc1h.setAttribute('opacity',o1.toFixed(3));
+    c.set(this.t1t,{opacity:o1});
+    this.arc2.setAttribute('opacity',oF.toFixed(3));
+    this.arc2h.setAttribute('opacity',oF.toFixed(3));
+    this.gInt.setAttribute('opacity',oF.toFixed(3));
+    const tgx=-Math.sin(tot), tgy=Math.cos(tot);
+    this.aMain.set({x:kx+tgx*20,y:ky+tgy*20},{x:kx+tgx*48,y:ky+tgy*48},s.chemin*(1-oF));
+    this.gApps.setAttribute('opacity',c.smooth(.3,1,s.apps).toFixed(3));
+    this.tNote.setAttribute('opacity',c.smooth(.4,1,s.tour).toFixed(3));
+    // ----- panneau -----
+    this.vP.textContent=mm(s.p);
+    this.knobP.setAttribute('cx',(700+(s.p-1)/3*240).toFixed(1));
+    this.gTour.setAttribute('opacity',s.tour.toFixed(3));
+    this.gGain.setAttribute('opacity',s.chemin.toFixed(3));
+    this.vTours.textContent=VM.fmt(tours,1);
+    this.vCh.textContent=mm(94.25*tours,0);
+    const pR=Math.round(s.p*10)/10, tR=Math.round(tours*10)/10;
+    this.vAv.textContent=mm(pR*tR);
+    const g=Math.max(1,Math.round(94.25/s.p));
+    this.vG.textContent='×\u00A0'+g;
+    const fg=document.getElementById('fg'); if(fg) fg.textContent=VM.fmt(g,0);
+    this.vF2.textContent=VM.fmt(10*g,0)+'\u00A0N';
+    this.bF1.setAttribute('width',Math.max(2,240/g).toFixed(1));
+    const hp=s.handles>.5;
+    this.knob.style.pointerEvents=hp?'auto':'none';
+    this.knobP.style.pointerEvents=hp?'auto':'none';
+  },
+});
+</script></body></html>

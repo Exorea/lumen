@@ -161,6 +161,7 @@
       else { cap.style.opacity=0; capT=setTimeout(showCaption,300); }
       document.querySelectorAll('#vm-dots button').forEach((d,j)=>{ if(j===i) d.setAttribute('aria-current','step'); else d.removeAttribute('aria-current'); });
       paintPlay(); schedule();
+      window.dispatchEvent(new CustomEvent('vm-step',{detail:SNAPMODE||reducedMotion.matches?0:(STEPS[i].tween||1100)}));
     }
     function schedule(){
       clearTimeout(timer);
@@ -215,10 +216,11 @@
     });
 
     // ---------- helpers SVG ----------
-    function el(parent,tag,attrs={}){const e=document.createElementNS(NS,tag);for(const a in attrs)e.setAttribute(a,attrs[a]);(parent||svg).appendChild(e);return e;}
+    let root=svg; // devient <g id="vm-scene"> après setup (vue double sur téléphone)
+    function el(parent,tag,attrs={}){const e=document.createElementNS(NS,tag);for(const a in attrs)e.setAttribute(a,attrs[a]);(typeof parent==='string'?layer(parent):(parent||root)).appendChild(e);return e;}
     function set(e,attrs){for(const a in attrs)e.setAttribute(a,attrs[a]);return e;}
     const layers={};
-    function layer(name){ if(!layers[name]) layers[name]=el(svg,'g',{id:'L-'+name}); return layers[name]; }
+    function layer(name){ if(!layers[name]) layers[name]=el(root,'g',{id:'L-'+name}); return layers[name]; }
     const lerp=(a,b,t)=>(typeof a==='number')?a+(b-a)*t:{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -234,6 +236,58 @@
     VM.ctx=ctx;
 
     cfg.setup&&cfg.setup(ctx);
+    // ---------- téléphone : la figure en pleine largeur, le panneau de droite dessous ----------
+    // cfg.split = abscisse (sur 1000) qui sépare figure et panneau ; false = la page gère seule son écran.
+    const SPLIT=cfg.split===undefined?660:cfg.split;
+    { const scene=document.createElementNS(NS,'g'); scene.id='vm-scene';
+      while(svg.firstChild) scene.appendChild(svg.firstChild); svg.appendChild(scene); root=scene; }
+    if(SPLIT){
+      const svg2=document.createElementNS(NS,'svg'); svg2.id='vm-svg2'; svg2.setAttribute('aria-hidden','true');
+      svg2.setAttribute('viewBox',`${SPLIT} 0 ${1000-SPLIT} 540`);
+      const u=document.createElementNS(NS,'use'); u.setAttribute('href','#vm-scene'); svg2.appendChild(u);
+      svg2.style.width=Math.min(100,(1000-SPLIT)/SPLIT*145).toFixed(2)+'%';   // panneau un peu agrandi : texte lisible
+      svg.after(svg2); P.ecouter(svg2);
+      const mq=matchMedia('(max-width: 700px)');
+      const apply=()=>{ const m=mq.matches&&!QS.has('thumb');
+        svg.setAttribute('viewBox',m?`0 0 ${SPLIT} 540`:'0 0 1000 540'); svg2.style.display=m?'block':'none';
+        document.documentElement.classList.toggle('vm-split',m); };
+      // hauteur du second SVG ajustée au contenu du panneau (pas de grand vide sous les valeurs)
+      // téléphone : cadre la copie du panneau sur ce qui est visible ; les grands cadres (rect hauts)
+      // sont raccourcis à leur contenu, et rendus intacts sur écran large
+      const frames=[];
+      const fit=()=>{
+        const on=svg2.style.display!=='none';
+        frames.forEach(f=>{ f.n.setAttribute('y',f.y); f.n.setAttribute('height',f.h); }); frames.length=0;
+        if(!on) return;
+        const inv=svg.getScreenCTM().inverse(), P=svg.createSVGPoint(); let y0=540, y1=0; const big=[];
+        root.querySelectorAll('path,line,rect,circle,ellipse,text,polygon,polyline,foreignObject').forEach(n=>{
+          if(n.closest('defs,clipPath,marker')) return;
+          let o=n, op=1; while(o&&o!==svg){ const cs=getComputedStyle(o); if(cs.display==='none'||cs.visibility==='hidden'){op=0;break;} op*=+cs.opacity; o=o.parentNode; }
+          if(op<.05) return; const r=n.getBoundingClientRect(); if(!r.width&&!r.height) return;
+          P.x=r.left; P.y=r.top; const a=P.matrixTransform(inv); P.x=r.right; P.y=r.bottom; const b=P.matrixTransform(inv);
+          if(a.x<SPLIT-10) return;
+          if(n.tagName==='rect'&&b.y-a.y>150&&!n.getAttribute('transform')) big.push({n,a,b});
+          else { y0=Math.min(y0,a.y); y1=Math.max(y1,b.y); } });
+        if(y1<=y0){ big.forEach(f=>{ y0=Math.min(y0,f.a.y); y1=Math.max(y1,f.b.y); }); }
+        else big.forEach(f=>{ const n=f.n, y=+n.getAttribute('y'), h=+n.getAttribute('height');
+          if(!(h>0)||f.a.y>y0) { y0=Math.min(y0,f.a.y); y1=Math.max(y1,f.b.y); return; }
+          const top=Math.max(y,y0-20), bot=Math.min(y+h,y1+20);
+          frames.push({n,y,h}); n.setAttribute('y',top); n.setAttribute('height',bot-top);
+          y0=Math.min(y0,top); y1=Math.max(y1,bot); });
+        if(y1>y0){ y0=Math.max(0,y0-12); y1=Math.min(540,y1+12); svg2.setAttribute('viewBox',`${SPLIT} ${y0} ${1000-SPLIT} ${y1-y0}`); } };
+      let fitT; addEventListener('vm-step',e=>{ clearTimeout(fitT); fitT=setTimeout(fit,e.detail+60); });
+      apply(); mq.addEventListener('change',()=>{ apply(); fit(); }); requestAnimationFrame(()=>requestAnimationFrame(fit));
+    }
+    if(QS.has('bbox')) setTimeout(()=>{ // vérification : où s'arrête la figure, où commence le panneau
+      let fig=0, pan=1000; const k=1000/svg.getBoundingClientRect().width, x0=svg.getBoundingClientRect().left;
+      root.querySelectorAll('path,line,rect,circle,ellipse,text,polygon,polyline').forEach(n=>{
+        if(n.closest('defs,clipPath,marker')) return;
+        let o=n, op=1; while(o&&o!==svg){ const cs=getComputedStyle(o); if(cs.display==='none'||cs.visibility==='hidden'){op=0;break;} op*=+cs.opacity; o=o.parentNode; }
+        if(op<.05) return; const r=n.getBoundingClientRect(); if(!r.width&&!r.height) return;
+        const L=(r.left-x0)*k, Rr=(r.right-x0)*k;
+        if(L<620) fig=Math.max(fig,Rr); else pan=Math.min(pan,L); });
+      document.body.insertAdjacentHTML('beforeend',`<pre id="vm-bbox">${Math.round(fig)} ${Math.round(pan)}</pre>`);
+    },300);
     function frame(now){
       if(lastFrame===null) lastFrame=now;
       if(!simFrozen) simT+=(now-lastFrame)/1000; // pause explicite : le temps t passé à render n'avance plus

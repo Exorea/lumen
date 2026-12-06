@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Les sinus sur la main</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les sinus sur la main : main droite, paume vers soi ; cinq doigts = 0°, 30°, 45°, 60°, 90°
+   de l'auriculaire au pouce. Le doigt plié sépare les doigts restants :
+   côté petit doigt → sin = √n/2 ; côté pouce → cos = √n/2. Limite : cinq angles seulement. */
+const ANG=[90,60,45,30,0];              // pouce → auriculaire, ordre à l'écran
+const AX=[200,272,344,416,488];         // axe de chaque doigt
+const FW=[40,40,42,40,36];              // largeur des doigts
+const FL=[160,218,238,218,180];         // longueur doigt tendu
+const FBD=[56,64,64,64,64];             // longueur doigt plié
+const ROT=[-22,-4,0,5,9];               // inclinaisons
+const PT=340;                           // haut de la paume
+const D2R=Math.PI/180;
+const val=n=> n===2?'≈ 0,707':n===3?'≈ 0,866':n===1?'= 0,5':n===4?'= 1':'= 0';
+
+VM.run({
+  title:'Les sinus sur la main', level:'Géométrie et nombres',
+  base:{f0:0,f30:0,f45:0,f60:0,f90:0,fig:1,cnt:0,pan:1,lim:0,intro:0,formula:0,handles:0},
+  hint:'✋ touche un doigt pour le plier',
+  steps:[
+    {caption:'Cinq doigts : cinq angles remarquables.', state:{intro:1}, dur:5200},
+    {caption:'On plie le doigt de l’angle choisi.', state:{f45:1}, tween:900, dur:4800},
+    {caption:'Sinus côté petit ; cosinus côté pouce.', tag:'règle', state:{cnt:1,formula:1}, dur:6800},
+    {caption:'30° : 1 côté petit, 3 côté pouce.', tag:'exemple', state:{f45:0,f30:1}, dur:6200},
+    {caption:'60° : 3 côté petit, 1 côté pouce.', tag:'exemple', state:{f30:0,f60:1}, dur:6200},
+    {caption:'45° : 2 et 2, sin = cos.', tag:'exemple', state:{f60:0,f45:1}, dur:6200},
+    {caption:'50° ? Pas sur la main : au cercle.', tag:'limite', state:{fig:0,cnt:0,lim:1}, tween:1300, dur:6800},
+    {caption:'À toi : plie un doigt.', state:{lim:0,fig:1,cnt:1,f45:0,f30:1,handles:1}, tween:1300, hold:true},
+  ],
+  setup(c){
+    const M=c.layer('main'), AN=c.layer('anneaux'), CO=c.layer('compte'),
+          CI=c.layer('cercle'), PA=c.layer('panneau'), HI=c.layer('touch');
+    this.M=M; this.AN=AN; this.CI=CI;
+    const T=(par,at,txt)=>{const e=c.el(par,'text',at); e.textContent=txt; return e;};
+    // ----- cinq doigts (pouce incliné à gauche, auriculaire à droite) -----
+    this.F=[]; this.R=[];
+    for(let i=0;i<5;i++){
+      const tr='translate('+AX[i]+' '+PT+') rotate('+ROT[i]+')';
+      const g=c.el(M,'g',{transform:tr});
+      const f={g, ink:c.el(g,'rect',{fill:c.col.ink}), p:c.el(g,'rect',{fill:c.col.c3}),
+                t:c.el(g,'rect',{fill:c.col.c1}), mut:c.el(g,'rect',{fill:c.col.muted})};
+      this.F.push(f);
+      const rg=c.el(AN,'g',{transform:tr});
+      this.R.push({e:c.el(rg,'ellipse',{cx:0,cy:i===0?-26:-30,rx:FW[i]/2+7,ry:i===0?32:34,
+        fill:'none',stroke:c.col.acc,'stroke-width':5})});
+      const rad=ROT[i]*D2R, tx=AX[i]+FL[i]*Math.sin(rad), ty=PT-FL[i]*Math.cos(rad);
+      f.labI=T(M,{x:tx,y:ty-26,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:c.col.ink},ANG[i]+'°');
+      f.labA=T(M,{x:tx,y:ty-26,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:c.col.acc},ANG[i]+'°');
+    }
+    // paume (recouvre la base des doigts)
+    this.palm=c.el(M,'rect',{x:168,y:336,width:352,height:150,rx:42,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    // ----- comptage : côté pouce (cos, gauche), côté petit doigt (sin, droite) -----
+    const gL=c.el(CO,'g',{});
+    T(gL,{x:120,y:352,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c1},'cos');
+    this.nT=T(gL,{x:120,y:404,'font-size':48,'font-weight':700,'text-anchor':'middle',fill:c.col.c1},'2');
+    T(gL,{x:120,y:436,'font-size':20,'text-anchor':'middle',fill:c.col.muted},'pouce');
+    const gR=c.el(CO,'g',{});
+    T(gR,{x:578,y:352,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c3},'sin');
+    this.nP=T(gR,{x:578,y:404,'font-size':48,'font-weight':700,'text-anchor':'middle',fill:c.col.c3},'2');
+    T(gR,{x:578,y:436,'font-size':20,'text-anchor':'middle',fill:c.col.muted},'petit doigt');
+    this.gL=gL; this.gR=gR;
+    // ----- zones cliquables (un doigt par colonne) -----
+    this.Hit=[];
+    const pick=p=>c.clamp(Math.round((p.x-200)/72),0,4);
+    const plier=k=>{for(const a of ANG){c.stop('f'+a); c.state['f'+a]=(ANG[k]===a)?1:0;}};
+    const ok=p=>p.y>55&&p.y<505&&p.x>140&&p.x<530;
+    for(let i=0;i<5;i++){
+      const r=c.el(HI,'rect',{x:AX[i]-36,y:60,width:72,height:440,fill:'transparent'});
+      r.style.pointerEvents='none';
+      this.Hit.push(r);
+      c.drag(r,
+        p=>{ if(ok(p)) plier(pick(p)); },
+        p=>{ if(!ok(p)) return; const k=pick(p);
+             if(c.state['f'+ANG[k]]>0.5){ for(const a of ANG){c.stop('f'+a); c.state['f'+a]=0; } }
+             else plier(k); });
+    }
+    // ----- panneau de droite -----
+    this.pf=c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.GC=c.el(PA,'g',{});   // mode calcul
+    this.GL=c.el(PA,'g',{});   // mode liste (limite)
+    T(this.GC,{x:820,y:78,'font-size':18,'text-anchor':'middle',fill:c.col.muted},'doigt plié');
+    this.pA=T(this.GC,{x:820,y:126,'font-size':48,'font-weight':700,'text-anchor':'middle',fill:c.col.acc},'—');
+    T(this.GC,{x:700,y:178,'font-size':30,'font-weight':700,fill:c.col.c3},'sin');
+    this.sN=T(this.GC,{x:790,y:170,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3},'√?');
+    c.el(this.GC,'line',{x1:766,y1:178,x2:814,y2:178,stroke:c.col.ink,'stroke-width':3});
+    T(this.GC,{x:790,y:206,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.ink},'2');
+    this.sV=T(this.GC,{x:938,y:190,'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.good},'?');
+    T(this.GC,{x:790,y:234,'font-size':18,'text-anchor':'middle',fill:c.col.muted},'côté petit doigt');
+    T(this.GC,{x:700,y:272,'font-size':30,'font-weight':700,fill:c.col.c1},'cos');
+    this.cN=T(this.GC,{x:790,y:262,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c1},'√?');
+    c.el(this.GC,'line',{x1:766,y1:270,x2:814,y2:270,stroke:c.col.ink,'stroke-width':3});
+    T(this.GC,{x:790,y:298,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.ink},'2');
+    this.cV=T(this.GC,{x:938,y:282,'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.good},'?');
+    T(this.GC,{x:790,y:326,'font-size':18,'text-anchor':'middle',fill:c.col.muted},'côté pouce');
+    // mini quart de cercle : sin en hauteur, cos en longueur
+    c.el(this.GC,'line',{x1:726,y1:470,x2:726,y2:355,stroke:c.col.muted,'stroke-width':2});
+    c.el(this.GC,'line',{x1:700,y1:460,x2:830,y2:460,stroke:c.col.muted,'stroke-width':2});
+    c.el(this.GC,'path',{d:'M821 460 A95 95 0 0 0 726 365',fill:'none',stroke:c.col.muted,'stroke-width':2});
+    this.mRay=c.el(this.GC,'line',{stroke:c.col.acc,'stroke-width':4,'stroke-linecap':'round'});
+    this.mSin=c.el(this.GC,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    this.mCos=c.el(this.GC,'line',{stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.mSt=T(this.GC,{x:821,y:446,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3},'sin');
+    this.mCt=T(this.GC,{x:773,y:478,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c1},'cos');
+    // ----- mode liste : les cinq angles de la main -----
+    T(this.GL,{x:700,y:92,'font-size':22,'font-weight':700,fill:c.col.ink},'Sur la main');
+    T(this.GL,{x:706,y:130,'font-size':18,fill:c.col.muted},'angle');
+    T(this.GL,{x:798,y:130,'font-size':18,fill:c.col.muted},'sin');
+    T(this.GL,{x:872,y:130,'font-size':18,fill:c.col.muted},'cos');
+    const TB=[['0°','0','1'],['30°','0,5','0,866'],['45°','0,707','0,707'],['60°','0,866','0,5'],['90°','1','0']];
+    TB.forEach((r,k)=>{ const y=170+k*42;
+      T(this.GL,{x:706,y:y,'font-size':24,'font-weight':700,fill:c.col.c1},r[0]);
+      T(this.GL,{x:798,y:y,'font-size':24,fill:c.col.good},r[1]);
+      T(this.GL,{x:872,y:y,'font-size':24,fill:c.col.good},r[2]); });
+    c.el(this.GL,'line',{x1:700,y1:356,x2:940,y2:356,stroke:c.col.line,'stroke-width':2});
+    T(this.GL,{x:706,y:398,'font-size':24,'font-weight':700,fill:c.col.c2},'50°');
+    T(this.GL,{x:798,y:398,'font-size':24,'font-weight':700,fill:c.col.c2},'sin ?');
+    T(this.GL,{x:872,y:398,'font-size':24,'font-weight':700,fill:c.col.c2},'cos ?');
+    T(this.GL,{x:706,y:442,'font-size':18,fill:c.col.c2},'→ cercle trigonométrique');
+    // ----- limite : le cercle trigonométrique, angle inconnu 50° -----
+    c.el(CI,'line',{x1:112,y1:460,x2:612,y2:460,stroke:c.col.muted,'stroke-width':3});
+    c.el(CI,'line',{x1:150,y1:496,x2:150,y2:204,stroke:c.col.muted,'stroke-width':3});
+    c.el(CI,'path',{d:'M400 460 A250 250 0 0 0 150 210',fill:'none',stroke:c.col.muted,'stroke-width':3});
+    for(const a of [0,30,45,60,90]){
+      const th=a*D2R;
+      c.el(CI,'circle',{cx:150+250*Math.cos(th),cy:460-250*Math.sin(th),r:7,fill:c.col.c1});
+    }
+    T(CI,{x:400,y:488,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c1},'0°');
+    T(CI,{x:150,y:188,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c1},'90°');
+    c.el(CI,'path',{d:'M400 460 A250 250 0 0 0 310.7 268.5',fill:'none',stroke:c.col.c2,'stroke-width':4});
+    c.el(CI,'line',{x1:150,y1:460,x2:310.7,y2:268.5,stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(CI,'line',{x1:310.7,y1:268.5,x2:310.7,y2:460,stroke:c.col.c2,'stroke-width':3,'stroke-dasharray':'7 7'});
+    c.el(CI,'line',{x1:310.7,y1:268.5,x2:150,y2:268.5,stroke:c.col.c2,'stroke-width':3,'stroke-dasharray':'7 7'});
+    T(CI,{x:330,y:250,'font-size':28,'font-weight':700,fill:c.col.c2},'50°');
+    T(CI,{x:322,y:376,'font-size':22,'font-weight':700,fill:c.col.c2},'sin ?');
+    T(CI,{x:230,y:252,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c2},'cos ?');
+    // formule
+    c.formula.innerHTML='<span style="color:'+c.col.c3+'">sin =</span>'
+      +VM.frac('√n','2',c.col.c3)+'<span> ; n = doigts côté petit</span>';
+  },
+  render(c,s,t){
+    const B=ANG.map(a=>s['f'+a]);
+    const bb=Math.max(B[0],B[1],B[2],B[3],B[4]);
+    const tot=B[0]+B[1]+B[2]+B[3]+B[4];
+    const hasSel=c.smooth(.35,.65,bb);
+    // poids de chaque côté du doigt plié (adoucis pendant les transitions)
+    const pA=[0,0,0,0,0], tA=[0,0,0,0,0];
+    let np=0, nt=0;
+    if(tot>0.02){
+      for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+        if(i>j)pA[i]+=B[j]/tot; if(i<j)tA[i]+=B[j]/tot;
+      }
+      for(let j=0;j<5;j++){ np+=B[j]*(4-j)/tot; nt+=B[j]*j/tot; }
+    }
+    const npD=Math.round(np), ntD=Math.round(nt);
+    let best=0; for(let i=1;i<5;i++) if(B[i]>B[best]) best=i;
+    const show=hasSel>.5;
+    // ----- doigts -----
+    for(let i=0;i<5;i++){
+      const f=B[i], ext=c.smooth(.12*i,.12*i+.45,s.intro);
+      const len=(FL[i]*ext)*(1-f)+FBD[i]*f;
+      const geo={x:-FW[i]/2,y:-len,width:FW[i],height:len+14,rx:FW[i]/2};
+      const tp=pA[i]*s.cnt*hasSel, tt=tA[i]*s.cnt*hasSel;
+      c.set(this.F[i].ink,Object.assign({},geo,{opacity:(1-f)*Math.max(0,1-tp-tt)}));
+      c.set(this.F[i].p,Object.assign({},geo,{opacity:(1-f)*tp}));
+      c.set(this.F[i].t,Object.assign({},geo,{opacity:(1-f)*tt}));
+      c.set(this.F[i].mut,Object.assign({},geo,{opacity:f}));
+      c.set(this.R[i].e,{opacity:f});
+      c.set(this.F[i].labI,{opacity:ext*(1-f)});
+      c.set(this.F[i].labA,{opacity:ext*f});
+    }
+    c.set(this.palm,{opacity:s.fig*c.smooth(0,.25,s.intro)});
+    const nOp=s.cnt*hasSel*s.fig;
+    c.set(this.gL,{opacity:nOp}); c.set(this.gR,{opacity:nOp});
+    this.nT.textContent=ntD; this.nP.textContent=npD;
+    // ----- panneau -----
+    c.set(this.pf,{opacity:s.pan});
+    c.set(this.GC,{opacity:s.pan*(1-s.lim)});
+    c.set(this.GL,{opacity:s.pan*s.lim});
+    if(show){
+      const th=ANG[best]*D2R, px=726+95*Math.cos(th), py=460-95*Math.sin(th);
+      this.pA.textContent=ANG[best]+'°';
+      this.sN.textContent='√'+npD; this.cN.textContent='√'+ntD;
+      this.sV.textContent=val(npD); this.cV.textContent=val(ntD);
+      c.line(this.mRay,{x:726,y:460},{x:px,y:py});
+      c.line(this.mSin,{x:px,y:py},{x:px,y:460});
+      c.line(this.mCos,{x:726,y:460},{x:px,y:460});
+      c.set(this.mSt,{x:px,y:py-14,opacity:1});
+      c.set(this.mCt,{x:(726+px)/2,y:478,opacity:1});
+      c.set(this.mRay,{opacity:1}); c.set(this.mSin,{opacity:1}); c.set(this.mCos,{opacity:1});
+    }else{
+      this.pA.textContent='—';
+      this.sN.textContent='√?'; this.cN.textContent='√?';
+      this.sV.textContent='?'; this.cV.textContent='?';
+      c.set(this.mRay,{opacity:0}); c.set(this.mSin,{opacity:0}); c.set(this.mCos,{opacity:0});
+      c.set(this.mSt,{opacity:0}); c.set(this.mCt,{opacity:0});
+    }
+    // ----- calques et zones tactiles -----
+    c.set(this.M,{opacity:s.fig}); c.set(this.AN,{opacity:s.fig});
+    c.set(this.CI,{opacity:s.lim});
+    const act=s.handles>.5&&s.fig>.5;
+    for(const r of this.Hit){ r.style.pointerEvents=act?'all':'none'; r.style.cursor=act?'pointer':'default'; }
+  },
+});
+</script></body></html>

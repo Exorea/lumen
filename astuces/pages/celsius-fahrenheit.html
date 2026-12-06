@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Celsius en Fahrenheit de tête</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Celsius en Fahrenheit de tête : l'astuce « doubler, ajouter 30 » (F ≈ 2C + 30) tombe juste
+   à 10 °C, où sa droite croise la droite exacte F = 1,8C + 32. L'écart vaut 0,2C − 2 :
+   nul à 10 °C, il grandit de part et d'autre (−2 °F à 0 °C, +14 °F à 80 °C). */
+const XC=c=>90+5.3*c, YF=f=>470-f*(400/220);
+
+VM.run({
+  title:'Celsius en Fahrenheit de tête', level:'Calcul mental',
+  base:{c:0,la:0,lex:0,croix:0,ec:0,wd:0,gest:0,p2:0,formula:0,handles:0},
+  hint:'✋ glisse le curseur le long de l’axe',
+  steps:[
+    {caption:'Doubler, puis ajouter 30.', tag:'exemple', state:{c:20,la:1,gest:1,p2:1}, dur:6200},
+    {caption:'À 10\u00A0°C : parfait, 50\u00A0°F.', tag:'règle', state:{c:10,gest:0,lex:1,croix:1,formula:1}, dur:5400},
+    {caption:'À 30\u00A0°C : 86 contre 90\u00A0°F.', tag:'exemple', state:{c:30,ec:1}, dur:5200},
+    {caption:'Écart : 0,2 × C − 2, nul à 10\u00A0°C.', tag:'règle', state:{wd:1}, dur:5600},
+    {caption:'À 80\u00A0°C : 14\u00A0°F de trop.', tag:'limite', state:{c:80}, dur:5200},
+    {caption:'À 0\u00A0°C : 2\u00A0°F manquants.', tag:'limite', state:{c:0}, dur:5000},
+    {caption:'Glisse le curseur et compare.', state:{c:45,handles:1}, hold:true},
+  ],
+  setup(c){
+    const WED=c.layer('ecart'), GR=c.layer('grille'), LIG=c.layer('droites'),
+          ANN=c.layer('notes'), DOT=c.layer('points'), GE=c.layer('geste'),
+          CUR=c.layer('curseur'), PAN=c.layer('panneau');
+    this.lastT=0; this.tE0=0;
+    addEventListener('vm-step',()=>{this.tE0=this.lastT;});
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{});e.textContent=txt;return e;};
+    // ----- zone entre les deux droites (l'écart), révélée à l'étape 4 -----
+    this.wedge=c.el(WED,'path',{d:'M90 415.45 L593.5 70 L620 84.55 L90 411.82 Z',fill:c.col.c2,opacity:0});
+    // ----- cadre, axes, graduations -----
+    c.el(GR,'rect',{x:90,y:70,width:530,height:400,fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(GR,'line',{x1:90,y1:470,x2:620,y2:470,stroke:c.col.ink,'stroke-width':3});
+    c.el(GR,'line',{x1:90,y1:70,x2:90,y2:470,stroke:c.col.ink,'stroke-width':3});
+    const gx=(v,l)=>{c.el(GR,'line',{x1:XC(v),y1:470,x2:XC(v),y2:477,stroke:c.col.muted,'stroke-width':3});
+      const t=c.el(GR,'text',{x:XC(v),y:492,'font-size':18,'text-anchor':'middle',fill:c.col.muted});t.textContent=l;};
+    [[0,'0'],[20,'20'],[40,'40'],[60,'60'],[80,'80'],[100,'100']].forEach(a=>gx(a[0],a[1]));
+    const tu=c.el(GR,'text',{x:355,y:516,'font-size':18,'text-anchor':'middle',fill:c.col.muted});tu.textContent='°C';
+    const gy=(f,l)=>{c.el(GR,'line',{x1:84,y1:YF(f),x2:90,y2:YF(f),stroke:c.col.muted,'stroke-width':3});
+      const t=c.el(GR,'text',{x:74,y:YF(f)+6,'font-size':18,'text-anchor':'end',fill:c.col.muted});t.textContent=l;};
+    [[0,'0'],[50,'50'],[100,'100'],[150,'150'],[200,'200'],[220,'220']].forEach(a=>gy(a[0],a[1]));
+    const tf=c.el(GR,'text',{x:74,y:56,'font-size':18,'text-anchor':'end',fill:c.col.muted});tf.textContent='°F';
+    // ----- les deux droites -----
+    this.lA=c.el(LIG,'line',{x1:90,y1:YF(30),x2:593.5,y2:70,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.lE=c.el(LIG,'line',{x1:90,y1:YF(32),x2:620,y2:YF(212),stroke:c.col.good,'stroke-width':5,'stroke-linecap':'round'});
+    this.tA=c.el(LIG,'text',{x:313.6,y:241.4,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,
+      transform:'rotate(-34.47 313.6 241.4)',opacity:0});
+    tsp(this.tA,'astuce : 2C + 30');
+    this.tEx=c.el(LIG,'text',{x:425.3,y:243.5,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.good,
+      transform:'rotate(-31.68 425.3 243.5)',opacity:0});
+    tsp(this.tEx,'exacte : 1,8C + 32');
+    this.tip=c.el(LIG,'path',{d:'M603.4 63.2 L597.5 75.8 L589.5 64.2 Z',fill:c.col.c1,opacity:0});
+    // ----- croisement à 10 °C, formule de l'écart -----
+    this.ring=c.el(ANN,'circle',{cx:XC(10),cy:YF(50),r:13,fill:'none',stroke:c.col.good,'stroke-width':4,opacity:0});
+    this.t10=c.el(ANN,'text',{x:XC(10),y:424,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.good,opacity:0});
+    this.t10.textContent='10\u00A0°C';
+    this.tec=c.el(ANN,'text',{x:480,y:424,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.tec.textContent='écart = 0,2 × C − 2';
+    // ----- points lus par le curseur + écart mesuré -----
+    this.dE=c.el(DOT,'circle',{r:9,fill:c.col.good,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.dA=c.el(DOT,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    this.gap=c.el(DOT,'line',{stroke:c.col.c2,'stroke-width':4,opacity:0});
+    this.cp1=c.el(DOT,'line',{stroke:c.col.c2,'stroke-width':4,opacity:0});
+    this.cp2=c.el(DOT,'line',{stroke:c.col.c2,'stroke-width':4,opacity:0});
+    // ----- geste de l'astuce (étape 1) -----
+    this.g1=c.el(GE,'text',{x:240,y:352,'font-size':26,'font-weight':700,opacity:0});
+    this.g1a=tsp(this.g1,'20\u00A0°C',{fill:c.col.c3});
+    this.g1b=tsp(this.g1,'×2 → ',{fill:c.col.ink,dx:22});
+    this.g1c=tsp(this.g1,'40',{fill:c.col.c1});
+    this.g2=c.el(GE,'text',{x:240,y:392,'font-size':26,'font-weight':700,opacity:0});
+    this.g2a=tsp(this.g2,'+30 → ',{fill:c.col.ink});
+    this.g2b=tsp(this.g2,'70\u00A0°F',{fill:c.col.c1});
+    // ----- curseur sur l'axe des Celsius -----
+    this.hit=c.el(CUR,'circle',{r:26,cy:452,fill:'transparent'});
+    this.knob=c.el(CUR,'circle',{r:18,cy:452,fill:c.col.acc,opacity:0});
+    this.kdot=c.el(CUR,'circle',{r:6.5,cy:452,fill:c.col.bg,opacity:0});
+    const pose=p=>{c.stop('c'); c.state.c=c.clamp(5*Math.round((p.x-90)/26.5),0,100);};
+    c.drag(this.hit,pose,pose);
+    // ----- panneau de droite -----
+    this.prect=c.el(PAN,'rect',{x:680,y:40,width:280,height:118,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    this.d1=c.el(PAN,'line',{x1:700,y1:158,x2:940,y2:158,stroke:c.col.line,'stroke-width':2.5,opacity:0});
+    this.d2=c.el(PAN,'line',{x1:700,y1:266,x2:940,y2:266,stroke:c.col.line,'stroke-width':2.5,opacity:0});
+    this.d3=c.el(PAN,'line',{x1:700,y1:374,x2:940,y2:374,stroke:c.col.line,'stroke-width':2.5,opacity:0});
+    this.l1=c.el(PAN,'text',{x:700,y:88,'font-size':18,fill:c.col.muted});this.l1.textContent='Celsius';
+    this.v1=c.el(PAN,'text',{x:700,y:130,'font-size':42,'font-weight':700,fill:c.col.c3});
+    this.l2=c.el(PAN,'text',{x:700,y:196,'font-size':18,fill:c.col.muted,opacity:0});
+    this.l2a=tsp(this.l2,'astuce : 2 × ');
+    this.l2b=tsp(this.l2,'20');
+    this.l2c=tsp(this.l2,' + 30');
+    this.v2=c.el(PAN,'text',{x:700,y:238,'font-size':42,'font-weight':700,fill:c.col.c1,opacity:0});
+    this.l3=c.el(PAN,'text',{x:700,y:304,'font-size':18,fill:c.col.muted,opacity:0});
+    this.l3a=tsp(this.l3,'exacte : 1,8 × ');
+    this.l3b=tsp(this.l3,'10');
+    this.l3c=tsp(this.l3,' + 32');
+    this.v3=c.el(PAN,'text',{x:700,y:346,'font-size':42,'font-weight':700,fill:c.col.good,opacity:0});
+    this.l4=c.el(PAN,'text',{x:700,y:412,'font-size':18,fill:c.col.muted,opacity:0});
+    this.l4.textContent='écart (astuce − exacte)';
+    this.v4=c.el(PAN,'text',{x:700,y:454,'font-size':42,'font-weight':700,fill:c.col.c2,opacity:0});
+    c.formula.innerHTML='<span style="color:'+c.col.c1+'">F ≈ 2C + 30</span>'
+      +'<span> (exact : <span style="color:'+c.col.good+'">F = 1,8C + 32</span>)</span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const C=c.clamp(s.c,0,100), C5=5*Math.round(C/5),
+          Fx=Math.round(1.8*C5+32), Fa=2*C5+30, Ec=Fa-Fx,
+          x=XC(C), yE=YF(1.8*C+32), yA=YF(2*C+30);
+    // droites (tracé progressif) et étiquettes
+    c.set(this.lA,{'stroke-dasharray':611,'stroke-dashoffset':611*(1-s.la)});
+    c.set(this.lE,{'stroke-dasharray':623,'stroke-dashoffset':623*(1-s.lex)});
+    c.set(this.tA,{opacity:c.smooth(.55,.9,s.la)});
+    c.set(this.tEx,{opacity:c.smooth(.55,.9,s.lex)});
+    c.set(this.tip,{opacity:c.smooth(.9,1,s.la)});
+    // croisement, zone d'écart, formule de l'écart
+    c.set(this.ring,{opacity:s.croix});
+    c.set(this.t10,{opacity:s.croix});
+    c.set(this.wedge,{opacity:.13*s.wd});
+    c.set(this.tec,{opacity:s.wd});
+    // points lus sur les deux droites
+    c.set(this.dE,{cx:x,cy:yE,opacity:c.smooth(.85,1,s.lex)});
+    c.set(this.dA,{cx:x,cy:yA,opacity:c.smooth(.85,1,s.la)});
+    // écart mesuré à côté des points
+    const yT=Math.min(yA,yE), yB=Math.max(yA,yE), xm=x+26;
+    c.set(this.gap,{x1:xm,y1:yT,x2:xm,y2:yB,opacity:s.ec});
+    c.set(this.cp1,{x1:xm-7,y1:yT,x2:xm+7,y2:yT,opacity:s.ec});
+    c.set(this.cp2,{x1:xm-7,y1:yB,x2:xm+7,y2:yB,opacity:s.ec});
+    // geste : 20 °C, on double, on ajoute 30
+    if(s.gest>0.01){
+      const tau=Math.max(0,t-this.tE0),
+            r1=c.smooth(.5,.9,tau), r2=c.smooth(1.3,1.7,tau), r3=c.smooth(2.2,2.6,tau);
+      c.set(this.g1,{opacity:s.gest});
+      c.set(this.g2,{opacity:s.gest});
+      c.set(this.g1a,{opacity:r1}); c.set(this.g1b,{opacity:r2}); c.set(this.g1c,{opacity:r2});
+      c.set(this.g2a,{opacity:r3}); c.set(this.g2b,{opacity:r3});
+    } else { c.set(this.g1,{opacity:0}); c.set(this.g2,{opacity:0}); }
+    // curseur
+    const ko=c.smooth(0,.25,s.la);
+    c.set(this.knob,{cx:x,opacity:ko});
+    c.set(this.kdot,{cx:x,opacity:ko});
+    c.set(this.hit,{cx:x});
+    this.hit.style.pointerEvents=(s.handles>.5)?'all':'none';
+    this.hit.style.cursor=(s.handles>.5)?'grab':'default';
+    // panneau : valeurs en direct (C multiple de 5 : tout reste exact)
+    this.v1.textContent=C5+'\u00A0°C';
+    this.l2b.textContent=C5;
+    this.v2.textContent=Fa+'\u00A0°F';
+    this.l3b.textContent=C5;
+    this.v3.textContent=Fx+'\u00A0°F';
+    this.v4.textContent=(Ec>0?'+':'')+VM.fmt(Ec,0)+'\u00A0°F';
+    const y2=88+108*s.p2, y3=y2+108*s.lex, y4=y3+108*s.ec,
+          o2=c.smooth(.6,.9,s.p2), o3=c.smooth(.6,.9,s.lex), o4=c.smooth(.6,.9,s.ec);
+    c.set(this.l2,{y:y2,opacity:o2}); c.set(this.v2,{y:y2+42,opacity:o2});
+    c.set(this.l3,{y:y3,opacity:o3}); c.set(this.v3,{y:y3+42,opacity:o3});
+    c.set(this.l4,{y:y4,opacity:o4}); c.set(this.v4,{y:y4+42,opacity:o4});
+    c.set(this.d1,{opacity:.7*s.p2});
+    c.set(this.d2,{opacity:.7*Math.max(s.lex,s.ec)});
+    c.set(this.d3,{opacity:.7*s.lex*s.ec});
+    c.set(this.prect,{height:118+108*(s.p2+s.lex+s.ec)});
+  },
+});
+</script></body></html>

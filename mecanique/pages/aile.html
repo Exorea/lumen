@@ -1,0 +1,163 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · L’aile d’avion et la portance</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L’aile d’avion et la portance.
+   Profil d’aile dessiné en coordonnées locales (corde 320 px, schéma), pivot au quart de corde,
+   incidence α (−5° à 20°) réglée à la dernière étape par la poignée du bord de fuite.
+   Portance : L = ½ ρ v² S C_L, avec ρ = 1,2 kg/m³, v = 50 m/s, S = 4 m²,
+   soit ½ρv²S = 6000 N ; C_L = 0,1 × α (α en degrés) jusqu’au décrochage (15°, C_L = 1,5),
+   puis chute de 0,2 par degré au-delà (C_L = 0,5 à 20°).
+   Filets d’air : y(x) analytique (contournement du profil + abaissement progressif
+   proportionnel à l’incidence derrière l’aile) ; particules à vitesse constante,
+   fonction pure de l’état s et du temps t (aucune accumulation). */
+const YW=280;                                // hauteur de l’aile au repos
+const XA=a=>700+(a+5)*9.84;                  // incidence (°) → x du panneau
+const YL=L=>300-.015*L;                      // portance (N) → y du panneau
+const sm=(A,B,x)=>{const u=Math.max(0,Math.min(1,(x-A)/(B-A)));return u*u*(3-2*u);};
+const streamY=(x,y0,a,st,t)=>{
+  const dy=y0-YW;
+  const bump=60*Math.exp(-(((x-365)/150)**2))*Math.exp(-((dy/55)**2))*(dy<0?-1:1);
+  let y=y0+bump+2.2*a*(1-.6*st)*sm(250,560,x);
+  if(dy<0) y+=st*9*Math.sin(x/26-5*t)*sm(470,640,x);
+  return y;
+};
+
+VM.run({
+  title:'L’aile d’avion et la portance', level:'Niveau 7',
+  base:{a:6, lift:0, press:0, curve:0, formula:0, stall:0, race:0, handles:0},
+  hint:'✋ glisse le bord de fuite pour régler l’incidence',
+  formula:'<span><span style="color:var(--c1)">L</span> = ½\u00a0ρ\u00a0v<sup>2</sup>\u00a0S\u00a0<span style="color:var(--accent)">C<sub>L</sub></span> = 6000 × <span style="color:var(--accent)">C<sub>L</sub></span></span><span>·</span><span id="fcl" style="color:var(--accent)"></span><span>·</span><span id="fl" style="color:var(--c1)"></span>',
+  steps:[
+    {caption:'L’aile dévie l’air vers le bas.', dur:4600},
+    {caption:'Action-réaction : l’air soulève l’aile.', tag:'règle', state:{lift:1}, dur:5200},
+    {caption:'Dépression dessus, surpression dessous.', state:{press:1}, dur:5200},
+    {caption:'Plus d’incidence, plus de portance.', state:{a:12, curve:1, formula:1}, dur:5600},
+    {caption:'Au-delà de 15°, la portance s’effondre.', tag:'limite', state:{a:18, stall:1}, dur:6000},
+    {caption:'L’air du dessus arrive même avant.', tag:'contre-exemple', state:{a:8, stall:0, race:1}, dur:6400},
+    {caption:'À toi : règle l’incidence.', state:{a:8, race:0, handles:1}, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('flux'), W=c.layer('aile'), RC=c.layer('course'), FO=c.layer('force'),
+          ST=c.layer('tourbillons'), PN=c.layer('panneau');
+    // note d’échelle
+    c.el(F,'text',{x:42,y:531,'font-size':16,fill:c.col.muted}).textContent='schéma, pas à l’échelle';
+    // vent
+    this.aV=c.arrow(F,c.col.c4,4); this.aV.set({x:50,y:70},{x:150,y:70},1);
+    const tv=c.el(F,'text',{x:162,y:76,'font-size':18,fill:c.col.c4});
+    tv.textContent='vent\u00a0: 50\u00a0m/s';
+    // filets d’air (lignes de courant)
+    this.y0=[105,175,245,315,385,455];
+    this.sl=this.y0.map(()=>c.el(F,'path',{fill:'none',stroke:c.col.c4,'stroke-width':2.5,opacity:.5}));
+    // particules
+    const rng=VM.rng(7); this.pt=[];
+    for(let i=0;i<15;i++) this.pt.push({e:c.el(F,'circle',{r:3.5,fill:c.col.c4}),ln:i%6,off:rng()*600,sp:95+45*rng()});
+    // course de deux particules parties ensemble (contre-exemple)
+    this.raceL=[60,560].map(x=>c.el(RC,'line',{x1:x,y1:90,x2:x,y2:470,stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'4 9',opacity:0}));
+    this.raceP=[0,1].map(()=>c.el(RC,'circle',{r:8,fill:c.col.c4,stroke:c.col.bg,'stroke-width':2.5,opacity:0}));
+    // aile : zones de pression puis profil (le profil dessiné par-dessus)
+    this.wg=c.el(W,'g',{});
+    this.zoneT=c.el(this.wg,'path',{d:'M10 -8 C60 -58 190 -58 310 -8 C190 -26 60 -26 10 -8 Z',fill:c.col.c4,opacity:0});
+    this.zoneB=c.el(this.wg,'path',{d:'M10 10 C60 34 190 30 310 8 C190 10 55 14 10 10 Z',fill:c.col.c1,opacity:0});
+    c.el(this.wg,'path',{d:'M0 0 C50 -42 180 -42 320 0 C185 14 55 20 0 0 Z',fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.sMoins=c.el(this.wg,'text',{x:160,y:-38,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c4,opacity:0});
+    this.sMoins.textContent='−';
+    this.sPlus=c.el(this.wg,'text',{x:160,y:40,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.sPlus.textContent='+';
+    // poignée du bord de fuite
+    this.hTE=c.el(W,'circle',{r:15,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.hTE,p=>{ c.stop('a');
+      c.state.a=Math.round(c.clamp(Math.atan2(p.y-YW,p.x-280)*180/Math.PI,-5,20)*2)/2; });
+    // portance
+    this.aL=c.arrow(FO,c.col.c1,6);
+    // tourbillons de décrochage
+    const spir=(cx,cy,r)=>{ let d=''; for(let i=0;i<=36;i++){ const u=i/36, an=u*13.8, rr=r*(.2+.8*u);
+      d+=(i?'L':'M')+(cx+rr*Math.cos(an)).toFixed(1)+' '+(cy+rr*Math.sin(an)).toFixed(1); } return d; };
+    this.sp=[[550,250,22],[602,296,18],[566,342,15]].map(([cx,cy,r])=>({cx,cy,
+      e:c.el(ST,'path',{d:spir(cx,cy,r),fill:'none',stroke:c.col.c4,'stroke-width':3,'stroke-linecap':'round',opacity:0})}));
+    // panneau droit
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const txt=(x,y,s,size,fill,w,anch)=>{ const e=c.el(PN,'text',Object.assign({x,y,'font-size':size,fill},
+      w?{'font-weight':w}:{}, anch?{'text-anchor':anch}:{})); e.textContent=s; return e; };
+    txt(694,74,'Portance et incidence',19,c.col.ink,'700');
+    txt(694,100,'ρ = 1,2\u00a0kg/m³ · v = 50\u00a0m/s',16,c.col.muted);
+    txt(694,122,'S = 4\u00a0m² → ½ρv²S = 6000\u00a0N',16,c.col.muted);
+    // axes
+    c.el(PN,'line',{x1:700,y1:300,x2:946,y2:300,stroke:c.col.line,'stroke-width':2});
+    c.el(PN,'line',{x1:749,y1:152,x2:749,y2:345,stroke:c.col.line,'stroke-width':1});
+    [3000,6000,9000].forEach(L=>{ c.el(PN,'line',{x1:749,y1:YL(L),x2:946,y2:YL(L),stroke:c.col.line,'stroke-width':1,opacity:.6});
+      txt(743,YL(L)+5,''+L,16,c.col.muted,'','end'); });
+    [[-5,'−5'],[0,'0'],[10,'10'],[15,'15'],[20,'20']].forEach(pair=>{
+      c.el(PN,'line',{x1:XA(pair[0]),y1:300,x2:XA(pair[0]),y2:306,stroke:c.col.line,'stroke-width':2});
+      txt(XA(pair[0]),326,pair[1],16,c.col.muted,'','middle'); });
+    txt(823,352,'incidence (°)',16,c.col.muted,'','middle');
+    txt(700,148,'L (N)',16,c.col.c1);
+    // courbe L(α) et décrochage
+    this.cg=c.el(PN,'g',{opacity:0});
+    let d=''; for(let k=-5;k<=20;k++){ const Lk=6000*(k<=15?.1*k:1.5-.2*(k-15));
+      d+=(k===-5?'M':'L')+XA(k).toFixed(1)+' '+YL(Lk).toFixed(1); }
+    c.el(this.cg,'path',{d,fill:'none',stroke:c.col.c1,'stroke-width':3.5,'stroke-linejoin':'round'});
+    this.dashV=c.el(this.cg,'line',{stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'3 6'});
+    c.el(this.cg,'circle',{cx:XA(15),cy:YL(9000),r:5,fill:c.col.bg,stroke:c.col.c1,'stroke-width':3});
+    const dec=c.el(this.cg,'text',{x:XA(15),y:150,'font-size':16,fill:c.col.c1,'text-anchor':'middle'});
+    dec.textContent='décrochage';
+    this.dot=c.el(this.cg,'circle',{r:7,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    // valeurs
+    txt(694,398,'incidence',16,c.col.muted);
+    this.vA=txt(946,398,'',20,c.col.ink,'700','end');
+    const cl=txt(694,430,'C',16,c.col.acc);
+    const sub=c.el(cl,'tspan',{dy:4,'font-size':12}); sub.textContent='L';
+    this.vC=txt(946,430,'',20,c.col.acc,'700','end');
+    txt(694,462,'portance',16,c.col.muted);
+    this.vL=txt(946,462,'',21,c.col.c1,'700','end');
+  },
+  render(c,s,t){
+    const a=s.a, rad=a*Math.PI/180;
+    const CL=a<=15 ? .1*a : 1.5-.2*(a-15);
+    const CLd=Math.round(CL*100)/100, L=6000*CLd;
+    // aile et zones de pression
+    c.set(this.wg,{transform:'translate(280 280) rotate('+a+') translate(-80 0)'});
+    c.set(this.zoneT,{opacity:.4*s.press}); c.set(this.zoneB,{opacity:.32*s.press});
+    c.set(this.sMoins,{opacity:s.press}); c.set(this.sPlus,{opacity:s.press});
+    // poignée du bord de fuite
+    const tx=280+240*Math.cos(rad), ty=280+240*Math.sin(rad);
+    c.set(this.hTE,{cx:tx.toFixed(1),cy:ty.toFixed(1),opacity:s.handles});
+    this.hTE.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hTE.style.cursor='grab';
+    // portance, perpendiculaire au vent (vent horizontal → flèche verticale), longueur ∝ L
+    const surf=v=>{ const u=(80-v*Math.sin(rad))/Math.max(.5,Math.cos(rad));
+      return 280+u*Math.sin(rad)+v*Math.cos(rad); };
+    const yA=L>=0 ? surf(-30)-8 : surf(12)+8;
+    this.aL.set({x:360,y:yA},{x:360,y:yA-.02*L},s.lift);
+    // filets d’air
+    this.sl.forEach((e,i)=>{ let d='';
+      for(let x=40;x<=640;x+=20) d+=(x===40?'M':'L')+x+' '+streamY(x,this.y0[i],a,s.stall,t).toFixed(1);
+      c.set(e,{d}); });
+    // particules
+    const dim=1-.75*s.race;
+    this.pt.forEach(p=>{ const x=40+((t*p.sp+p.off)%600);
+      const y=streamY(x,this.y0[p.ln],a,s.stall,t);
+      c.set(p.e,{cx:x.toFixed(1),cy:y.toFixed(1),
+        opacity:(dim*c.smooth(40,75,x)*(1-c.smooth(605,640,x))).toFixed(2)}); });
+    // course : deux particules parties ensemble, celle du dessus plus rapide
+    const u=t%4, xt=60+Math.min(500,162.5*u), xb=60+Math.min(500,125*u);
+    c.set(this.raceP[0],{cx:xt.toFixed(1),cy:streamY(xt,175,a,s.stall,t).toFixed(1),opacity:s.race});
+    c.set(this.raceP[1],{cx:xb.toFixed(1),cy:streamY(xb,385,a,s.stall,t).toFixed(1),opacity:s.race});
+    c.set(this.raceL[0],{opacity:.8*s.race}); c.set(this.raceL[1],{opacity:.8*s.race});
+    // tourbillons
+    this.sp.forEach(p=>c.set(p.e,{opacity:s.stall,
+      transform:'rotate('+((t*160)%360).toFixed(1)+' '+p.cx+' '+p.cy+')'}));
+    // courbe et point courant
+    c.set(this.cg,{opacity:s.curve});
+    const dx=XA(a).toFixed(1), dy2=YL(6000*CL).toFixed(1);
+    c.set(this.dot,{cx:dx,cy:dy2});
+    c.set(this.dashV,{x1:dx,y1:dy2,x2:dx,y2:300});
+    // valeurs
+    this.vA.textContent=VM.fmt(a,1)+'\u00a0°';
+    this.vC.textContent=VM.fmt(CLd,2);
+    this.vL.textContent=VM.fmt(L,0)+'\u00a0N';
+    document.getElementById('fcl').innerHTML='C<sub>L</sub> = '+VM.fmt(CLd,2);
+    document.getElementById('fl').innerHTML='L = '+VM.fmt(L,0)+'\u00a0N';
+  },
+});
+</script></body></html>

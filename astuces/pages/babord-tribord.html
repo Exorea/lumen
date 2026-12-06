@@ -1,0 +1,192 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Bâbord et tribord</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Bâbord et tribord : face à l'avant du bateau, bâbord est à gauche, tribord à droite.
+   Astuce : « BAtterie » se coupe en BA puis TRI, dans l'ordre : bâbord puis tribord,
+   gauche puis droite. De nuit, feu rouge à bâbord, vert à tribord. « Bâbord amures » :
+   le vent vient de la gauche du bateau. En tournant la coque, les bords tournent avec
+   elle et le vocabulaire suit le côté d'où vient le vent. */
+const CX=340, CY=302, BOWR=190, LOFF=150;
+const HP='M340 112 C302 140 286 200 283 262 C281 330 281 430 287 476 Q289 496 322 496 L358 496 Q391 496 393 476 C399 430 399 330 397 262 C394 200 378 140 340 112 Z';
+const PE='M340 112 C302 140 286 200 283 262 C281 330 281 430 287 476';
+const SE='M340 112 C378 140 394 200 397 262 C399 330 399 430 393 476';
+const MINI='M820 190 C807 198 802 212 801 232 C800 246 801 260 805 266 Q807 272 813 272 L827 272 Q833 272 835 266 C839 260 840 246 839 232 C838 212 833 198 820 190 Z';
+const rad=a=>a*Math.PI/180;
+const rotP=(px,py,A)=>{const r=rad(A),ca=Math.cos(r),sa=Math.sin(r);return{x:CX+px*ca-py*sa,y:CY+px*sa+py*ca};};
+
+VM.run({
+  title:'Bâbord et tribord', level:'Temps et orientation',
+  base:{lab:0,mot:0,nuit:0,vent:0,chips:0,cap:0.5,formula:0,handles:0},
+  hint:'✋ glisse la poignée : le bateau tourne',
+  steps:[
+    {caption:'Face à l’avant : bâbord à gauche.', tag:'règle', state:{lab:1}, dur:5600},
+    {caption:'Astuce : « BAtterie » — BA, puis TRI.', tag:'règle', state:{mot:1,chips:1}, tween:2200, dur:7000},
+    {caption:'Nuit : rouge à bâbord, vert à tribord.', tag:'règle', state:{nuit:1,formula:1}, tween:1400, dur:6200},
+    {caption:'« Bâbord amures » : vent de gauche.', tag:'exemple', state:{vent:1}, tween:1400, dur:6400},
+    {caption:'Tourne le bateau : les bords suivent.', state:{chips:0,handles:1,cap:0.6}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const PA=c.layer('panneau'), BT=c.layer('bateau'), ET=c.layer('etiquettes'),
+          WN=c.layer('vent'), TO=c.layer('touch');
+    const T=(par,x,y,txt,at)=>{const e=c.el(par,'text',Object.assign({x:x,y:y,'font-size':20,fill:c.col.ink},at||{}));e.textContent=txt;return e;};
+    // ----- bateau (coque, bords, feux, œil du barreur) -----
+    this.gB=c.el(BT,'g',{});
+    this.hDay=c.el(this.gB,'path',{d:HP,fill:c.col.c3});
+    this.hNight=c.el(this.gB,'path',{d:HP,fill:c.col.panel,stroke:c.col.line,'stroke-width':3,opacity:0});
+    this.pEdge=c.el(this.gB,'path',{d:PE,fill:'none',stroke:c.col.c2,'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    this.sEdge=c.el(this.gB,'path',{d:SE,fill:'none',stroke:c.col.good,'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    this.rGlow=c.el(this.gB,'circle',{cx:284,cy:250,r:22,fill:'#ff4d4d',opacity:0});
+    this.rLam=c.el(this.gB,'circle',{cx:284,cy:250,r:13,fill:'#ff4d4d',opacity:0});
+    this.vGlow=c.el(this.gB,'circle',{cx:396,cy:250,r:22,fill:'#6ee7a0',opacity:0});
+    this.vLam=c.el(this.gB,'circle',{cx:396,cy:250,r:13,fill:'#6ee7a0',opacity:0});
+    this.eye=c.el(this.gB,'g',{opacity:0});
+    c.el(this.eye,'ellipse',{cx:CX,cy:448,rx:22,ry:13,fill:'none',stroke:c.col.bg,'stroke-width':3.5});
+    c.el(this.eye,'circle',{cx:CX,cy:444,r:7,fill:c.col.bg});
+    this.gaze=c.arrow(this.gB,c.col.bg,5);
+    // ----- étiquettes, mot coupé, badges d'ordre -----
+    this.tBab=T(ET,190,302,'bâbord',{'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.tGau=T(ET,190,340,'gauche',{'font-size':22,fill:c.col.muted,'text-anchor':'middle',opacity:0});
+    this.tTri=T(ET,490,302,'tribord',{'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.good,opacity:0});
+    this.tDro=T(ET,490,340,'droite',{'font-size':22,fill:c.col.muted,'text-anchor':'middle',opacity:0});
+    this.tWord=T(ET,CX,74,'BAtterie',{'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.cut=c.el(ET,'line',{x1:CX,y1:40,x2:CX,y2:40,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'3 7',opacity:0});
+    this.chBA=T(ET,270,74,'BA',{'font-size':38,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.chTR=T(ET,410,74,'TRI',{'font-size':38,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.bdg1=c.el(ET,'g',{opacity:0});
+    c.el(this.bdg1,'circle',{cx:135,cy:254,r:15,fill:c.col.c1});
+    T(this.bdg1,135,260,'1',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    this.bdg2=c.el(ET,'g',{opacity:0});
+    c.el(this.bdg2,'circle',{cx:437,cy:254,r:15,fill:c.col.c1});
+    T(this.bdg2,437,260,'2',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    // ----- vent -----
+    this.wind=c.arrow(WN,c.col.c4,5);
+    this.tVent=T(WN,125,420,'vent',{'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.c4,opacity:0});
+    // ----- poignée de rotation (à la proue) -----
+    this.knob=c.el(TO,'circle',{r:15,fill:c.col.acc,stroke:c.col.panel,'stroke-width':3,opacity:0,'pointer-events':'none'});
+    this.hit=c.el(TO,'circle',{r:26,fill:'transparent',style:'pointer-events:none'});
+    c.drag(this.hit,
+      p=>{const ang=Math.atan2(p.y-CY,p.x-CX)*180/Math.PI+90;
+          let a2=((ang+540)%360)-180; a2=c.clamp(a2,-150,150);
+          c.stop('cap'); c.state.cap=(a2+150)/300;},
+      ()=>{c.stop('cap');},
+      ()=>{c.stop('cap');});
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.pBA=T(PA,760,108,'BA',{'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.pTR=T(PA,880,108,'TRI',{'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
+    this.pCut=c.el(PA,'line',{x1:820,y1:84,x2:820,y2:84,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'3 6',opacity:0});
+    this.pBdg1=c.el(PA,'g',{opacity:0});
+    c.el(this.pBdg1,'circle',{cx:710,cy:106,r:13,fill:c.col.c1});
+    T(this.pBdg1,710,112,'1',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    this.pBdg2=c.el(PA,'g',{opacity:0});
+    c.el(this.pBdg2,'circle',{cx:930,cy:106,r:13,fill:c.col.c1});
+    T(this.pBdg2,930,112,'2',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    this.pWord=T(PA,820,150,'BAtterie',{'font-size':18,fill:c.col.muted,'text-anchor':'middle',opacity:0});
+    this.pB2=c.el(PA,'g',{opacity:0});
+    c.el(this.pB2,'path',{d:MINI,fill:c.col.c3,stroke:c.col.line,'stroke-width':2});
+    T(this.pB2,740,224,'bâbord',{'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    T(this.pB2,740,256,'gauche',{'font-size':18,fill:c.col.muted,'text-anchor':'middle'});
+    T(this.pB2,898,224,'tribord',{'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    T(this.pB2,898,256,'droite',{'font-size':18,fill:c.col.muted,'text-anchor':'middle'});
+    this.pAx=c.el(PA,'g',{opacity:0});
+    T(this.pAx,820,310,'avant',{'font-size':18,fill:c.col.muted,'text-anchor':'middle'});
+    c.el(this.pAx,'line',{x1:820,y1:330,x2:820,y2:388,stroke:c.col.muted,'stroke-width':3});
+    c.el(this.pAx,'path',{d:'M820 316 L812 330 L828 330 Z',fill:c.col.muted});
+    T(this.pAx,820,404,'arrière',{'font-size':18,fill:c.col.muted,'text-anchor':'middle'});
+    this.pRgG=c.el(PA,'g',{opacity:0});
+    this.pRgGlow=c.el(this.pRgG,'circle',{cx:763,cy:350,r:20,fill:'#ff4d4d',opacity:0});
+    c.el(this.pRgG,'circle',{cx:763,cy:350,r:12,fill:'#ff4d4d'});
+    T(this.pRgG,763,384,'rouge',{'font-size':18,fill:'#ff4d4d','text-anchor':'middle'});
+    this.pVeG=c.el(PA,'g',{opacity:0});
+    this.pVeGlow=c.el(this.pVeG,'circle',{cx:877,cy:350,r:20,fill:'#6ee7a0',opacity:0});
+    c.el(this.pVeG,'circle',{cx:877,cy:350,r:12,fill:'#6ee7a0'});
+    T(this.pVeG,877,384,'vert',{'font-size':18,fill:'#6ee7a0','text-anchor':'middle'});
+    this.pV1=T(PA,820,436,'',{'font-size':20,fill:c.col.c4,'text-anchor':'middle',opacity:0});
+    this.pAm=T(PA,820,474,'',{'font-size':30,'font-weight':700,'text-anchor':'middle',opacity:0});
+    this.sep1=c.el(PA,'line',{x1:706,y1:164,x2:934,y2:164,stroke:c.col.line,'stroke-width':2,opacity:0});
+    this.sep2=c.el(PA,'line',{x1:706,y1:284,x2:934,y2:284,stroke:c.col.line,'stroke-width':2,opacity:0});
+    this.sep3=c.el(PA,'line',{x1:706,y1:410,x2:934,y2:410,stroke:c.col.line,'stroke-width':2,opacity:0});
+    // formule
+    c.formula.innerHTML='<span style="color:'+c.col.c2+'">bâbord = gauche,</span><span style="color:#ff4d4d">rouge</span><span>·</span>'
+      +'<span style="color:'+c.col.good+'">tribord = droite,</span><span style="color:#6ee7a0">vert</span>';
+  },
+  render(c,s,t){
+    const A=-150+300*c.clamp(s.cap,0,1);
+    const ca=Math.cos(rad(A));
+    const bab=ca>0;
+    // ----- coque pivotante, jour puis nuit -----
+    this.gB.setAttribute('transform','rotate('+A+' '+CX+' '+CY+')');
+    const nuit=c.smooth(0,.5,s.nuit);
+    c.set(this.hDay,{opacity:1-nuit});
+    c.set(this.hNight,{opacity:nuit});
+    // ----- œil du barreur, regard vers l'avant (étape 1) -----
+    const eyeOp=s.lab*(1-c.smooth(.15,.45,s.mot));
+    c.set(this.eye,{opacity:eyeOp});
+    this.gaze.set({x:CX,y:428},{x:CX,y:428-176*c.smooth(.3,.75,s.lab)},eyeOp);
+    // ----- feux de nuit (halo pulsé, fonction pure de t) -----
+    const lop=c.smooth(.25,.6,s.nuit);
+    const gp=Math.sin(2*Math.PI*t/1.6);
+    c.set(this.rGlow,{opacity:lop*(.2+.1*gp),r:22+2.5*gp});
+    c.set(this.rLam,{opacity:lop});
+    c.set(this.vGlow,{opacity:lop*(.2-.1*gp),r:22-2.5*gp});
+    c.set(this.vLam,{opacity:lop});
+    // ----- bord sous le vent : bordé et pulsé, suit le cap -----
+    const hl=s.vent*c.smooth(.5,.85,s.vent);
+    const pulse=.55+.35*Math.sin(2*Math.PI*t/1.4);
+    c.set(this.pEdge,{opacity:hl*Math.max(0,ca)*pulse});
+    c.set(this.sEdge,{opacity:hl*Math.max(0,-ca)*pulse});
+    // ----- étiquettes : positions tournantes, texte droit -----
+    const labOp=c.smooth(.55,.9,s.lab);
+    const pP=rotP(-LOFF,0,A), pS=rotP(LOFF,0,A);
+    c.set(this.tBab,{x:pP.x,y:pP.y,opacity:labOp});
+    c.set(this.tGau,{x:pP.x,y:pP.y+38,opacity:labOp});
+    c.set(this.tTri,{x:pS.x,y:pS.y,opacity:labOp});
+    c.set(this.tDro,{x:pS.x,y:pS.y+38,opacity:labOp});
+    // ----- le mot se coupe : BA vole d'abord, TRI ensuite -----
+    const m=s.mot;
+    c.set(this.tWord,{opacity:c.smooth(0,.18,m)*(1-.72*c.smooth(.5,.62,m))*s.chips});
+    const cutD=c.smooth(.22,.4,m);
+    c.set(this.cut,{y2:40+46*cutD,opacity:cutD*s.chips});
+    const gBA=c.ease(c.smooth(.58,.76,m)), gTR=c.ease(c.smooth(.84,1,m));
+    c.set(this.chBA,{x:270+(190-270)*gBA,y:74+(254-74)*gBA,opacity:c.smooth(.5,.58,m)*s.chips});
+    c.set(this.chTR,{x:410+(490-410)*gTR,y:74+(254-74)*gTR,opacity:c.smooth(.76,.84,m)*s.chips});
+    c.set(this.bdg1,{opacity:c.smooth(.74,.82,m)*s.chips});
+    c.set(this.bdg2,{opacity:c.smooth(.96,1,m)*s.chips});
+    // ----- flèche de vent (fixe, elle vient toujours de l'ouest) -----
+    const wD=c.smooth(0,.45,s.vent);
+    this.wind.set({x:55,y:445},{x:55+140*wD,y:445},c.smooth(0,.15,s.vent));
+    c.set(this.tVent,{opacity:s.vent*c.smooth(.3,.55,s.vent)});
+    // ----- poignée à la proue -----
+    const hp=rotP(0,-BOWR,A);
+    c.set(this.knob,{cx:hp.x,cy:hp.y,opacity:s.handles});
+    c.set(this.hit,{cx:hp.x,cy:hp.y});
+    this.hit.style.pointerEvents=s.handles>.5?'all':'none';
+    this.hit.style.cursor=s.handles>.5?'grab':'default';
+    // ----- panneau : mot coupé, bords, feux, vocabulaire en direct -----
+    c.set(this.pBA,{opacity:c.smooth(.4,.55,m)});
+    c.set(this.pTR,{opacity:c.smooth(.6,.75,m)});
+    c.set(this.pCut,{y2:84+48*c.smooth(.55,.7,m),opacity:c.smooth(.5,.65,m)});
+    c.set(this.pBdg1,{opacity:c.smooth(.55,.68,m)});
+    c.set(this.pBdg2,{opacity:c.smooth(.75,.88,m)});
+    c.set(this.pWord,{opacity:c.smooth(.5,.7,m)});
+    c.set(this.pB2,{opacity:s.lab});
+    const ax=c.smooth(.05,.3,s.nuit);
+    c.set(this.pAx,{opacity:ax});
+    const pl=c.smooth(.35,.65,s.nuit);
+    c.set(this.pRgG,{opacity:pl});
+    c.set(this.pVeG,{opacity:pl});
+    c.set(this.pRgGlow,{r:20+2.5*gp,opacity:pl*(.2+.1*gp)});
+    c.set(this.pVeGlow,{r:20-2.5*gp,opacity:pl*(.2-.1*gp)});
+    const b4=c.smooth(.4,.7,s.vent);
+    c.set(this.pV1,{opacity:b4});
+    this.pV1.textContent=bab?'le vent vient de gauche':'le vent vient de droite';
+    c.set(this.pAm,{opacity:b4});
+    this.pAm.textContent=bab?'bâbord amures':'tribord amures';
+    this.pAm.setAttribute('fill',bab?c.col.c2:c.col.good);
+    c.set(this.sep1,{opacity:c.smooth(.3,.5,m)});
+    c.set(this.sep2,{opacity:ax});
+    c.set(this.sep3,{opacity:b4});
+  },
+});
+</script></body></html>

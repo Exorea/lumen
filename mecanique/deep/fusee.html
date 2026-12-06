@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La fusée à étages · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>La fusée à étages</b></nav><span class="lt-acts"><a href="../pages/fusee.html">▶ Animation</a><span class="lvl">Niveau 7</span></span></div></header>
+<article class="deep">
+<h1>La fusée à étages</h1>
+<p class="lede">Une fusée de plusieurs centaines de tonnes décolle sans prendre appui ni sur le sol ni sur l'air. Son secret : jeter derrière elle, à très grande vitesse, la matière qu'elle porte. Cette page explique ce mécanisme, l'équation qui donne le gain de vitesse, et l'astuce des étages qui rend l'espace accessible.</p>
+
+<h2>L'idée</h2>
+<p>Une fusée n'appuie sur rien : elle avance parce qu'elle <b>éjecte vers le bas</b> les gaz brûlés de son carburant. C'est l'<b>action-réaction</b> : si la fusée pousse les gaz vers le bas, les gaz poussent la fusée vers le haut. C'est la conservation de la <b>quantité de mouvement</b>, la même règle qui fait reculer un patineur qui lance un ballon lourd. Le vide ne gêne en rien ce mécanisme : une fusée avance même mieux sans air, puisqu'il n'y a rien pour la freiner.</p>
+<p>Mais jeter de la matière ne suffit pas : ce qui compte, c'est la vitesse d'éjection des gaz et la part de la masse qui est du carburant. Ce bilan tient dans une formule, l'<b>équation de Tsiolkovski</b>, du nom de l'instituteur russe qui l'a écrite dès 1903 :</p>
+<div class="formula">Δv = v<sub>e</sub> × ln(m<sub>0</sub> / m<sub>f</sub>)<br>
+Δv : gain de vitesse (m/s) · v<sub>e</sub> : vitesse d'éjection des gaz (m/s) ·
+m<sub>0</sub> : masse au départ · m<sub>f</sub> : masse une fois les réservoirs vides</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Fusée verticale qui éjecte des gaz vers le bas, avec flèche de poussée vers le haut et flèche de poids vers le bas">
+  <rect x="270" y="80" width="80" height="150" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="270,88 310,40 350,88" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <rect x="272" y="205" width="76" height="23" fill="#4fd1c5" opacity="0.5"/>
+  <rect x="272" y="94" width="76" height="52" fill="#4fd1c5" opacity="0.5"/>
+  <line x1="270" y1="150" x2="350" y2="150" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <polygon points="285,230 335,230 325,252 295,252" fill="none" stroke="#3a4566" stroke-width="2.5"/>
+  <circle cx="300" cy="262" r="4" fill="#4fd1c5"/><circle cx="316" cy="272" r="4" fill="#4fd1c5"/>
+  <circle cx="308" cy="284" r="3.5" fill="#4fd1c5"/><circle cx="322" cy="258" r="3" fill="#4fd1c5"/>
+  <circle cx="296" cy="292" r="3" fill="#4fd1c5"/><circle cx="312" cy="294" r="3" fill="#4fd1c5"/>
+  <line x1="200" y1="280" x2="200" y2="185" stroke="#ff7a59" stroke-width="4"/>
+  <polygon points="200,172 193,188 207,188" fill="#ff7a59"/>
+  <text x="200" y="160" text-anchor="middle" font-size="15" fill="#ff7a59">poussée</text>
+  <line x1="420" y1="100" x2="420" y2="205" stroke="#7cc4ff" stroke-width="4"/>
+  <polygon points="420,218 413,204 427,204" fill="#7cc4ff"/>
+  <text x="420" y="90" text-anchor="middle" font-size="15" fill="#7cc4ff">poids</text>
+  <text x="245" y="120" text-anchor="end" font-size="14" fill="#8a95b3">étage 2</text>
+  <text x="245" y="205" text-anchor="end" font-size="14" fill="#8a95b3">étage 1</text>
+  <text x="310" y="298" text-anchor="middle" font-size="14" fill="#8a95b3">gaz éjectés vers le bas</text>
+</svg>
+<figcaption>Coupe simplifiée d'une fusée à deux étages : les réservoirs du haut (étage 2) sont pleins, ceux du bas (étage 1) sont presque vides. La poussée vient de l'éjection des gaz, pas d'un appui sur l'air.</figcaption>
+</figure>
+<ol>
+  <li>Dans la chambre de combustion, le carburant brûle : les gaz deviennent très chauds, très comprimés, et ne demandent qu'à se détendre.</li>
+  <li>Ils s'échappent par la tuyère vers le bas à environ 3 000 m/s, dix fois la vitesse d'une voiture sur autoroute.</li>
+  <li>En réaction, les gaz poussent la fusée vers le haut. La poussée ne dépend ni du sol ni de l'air : elle marche aussi bien dans le vide.</li>
+  <li>À chaque kilo de gaz éjecté, la fusée s'allège d'un kilo. Même poussée, masse plus faible : l'accélération augmente tout au long du vol.</li>
+  <li>Quand le premier étage est vide, ses réservoirs et son moteur ne servent plus à rien : on le largue, et l'étage 2, plus léger, prend le relais.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> La formule Δv = v<sub>e</sub> × ln(m<sub>0</sub> / m<sub>f</sub>) se vérifie sur les vraies fusées. Avec v<sub>e</sub> = 3 000 m/s et un rapport de masses m<sub>0</sub>/m<sub>f</sub> = 10, un étage unique donne Δv = 3 000 × ln 10 ≈ 6 900 m/s. C'est moins que la vitesse orbitale d'environ 7 800 m/s : il faut mieux faire. Deux étages ayant chacun m<sub>0</sub>/m<sub>f</sub> = 4 donnent Δv = 2 × 3 000 × ln 4 ≈ 8 300 m/s : suffisant, car on peut larguer la masse morte du premier étage au lieu de la traîner.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La fusée pousse sur l'air. » Faux.</b> Elle pousse sur ses propres gaz, et ce sont eux qui la poussent en retour. Dans le vide de l'espace, où il n'y a ni air ni sol, la fusée fonctionne même mieux : rien ne la freine. En revanche, décoller du sol demande que la poussée dépasse le poids : c'est le cas du décollage, poussée souvent supérieure à 1,5 fois le poids.</div>
+<div class="note pitfall"><b>« Ajouter du carburant rend toujours plus rapide. » Non.</b> Chaque tonne de carburant supplémentaire doit elle-même être emportée, puis accélérée : il en faut encore plus pour la soulever, et les réservoirs pleins pèsent lourd. Le gain suit un logarithme : il monte de moins en moins vite. L'ingénieur ne gagne pas en ajoutant du carburant, mais en allégeant ce qui n'est plus utile : d'où les étages.</div>
+<div class="note"><b>Pourquoi les étages changent tout.</b> Un réservoir vide ne sert plus qu'à alourdir la fusée. En le larguant avec ses tuyères et ses turbopompes, on ne garde que le moteur neuf et le carburant utile. Dans la formule, larguer la masse morte diminue m<sub>f</sub>, donc augmente le rapport m<sub>0</sub>/m<sub>f</sub>, donc le Δv total. C'est le meilleur moyen de gagner de la vitesse sans ajouter un gramme de carburant.</div>
+<div class="note"><b>La bonne vitesse à atteindre.</b> Pour rester en orbite basse, il faut environ 7 800 m/s, presque tout en vitesse horizontale. Pour quitter définitivement l'attraction de la Terre, direction une autre planète, il faut environ 11 200 m/s, la vitesse de libération. Les sondes partent donc presque toujours avec plusieurs étages.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dès <b>1903</b>, l'instituteur russe <b>Konstantin Tsiolkovski</b> écrit l'équation qui porte son nom et propose l'idée des fusées à étages. En <b>1926</b>, l'Américain <b>Robert Goddard</b> lance près de Boston la première fusée à carburant liquide : elle grimpe à environ 12 m d'altitude. En <b>1957</b>, la fusée soviétique R-7 met en orbite le premier satellite, Spoutnik 1. En 1979, Ariane 1 ouvre la voie aux lanceurs européens. Toutes ces machines suivent la même équation.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="turboreacteur.html">Le turboréacteur</a></li>
+  <li><a href="aile.html">L'aile d'avion et la portance</a></li>
+  <li><a href="turbine.html">La turbine</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/fusee.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

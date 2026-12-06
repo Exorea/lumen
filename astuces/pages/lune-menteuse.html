@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · La Lune menteuse</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La Lune menteuse : croissant éclairé à droite + barre = un D → Lune croissante ; éclairé à gauche = un C
+   → Lune décroissante (hémisphère nord — la Lune « ment » car le C semblerait dire croît).
+   Pourquoi : de la nouvelle à la pleine, la part éclairée grossit côté droit ; elle maigrit côté gauche ensuite.
+   Limite : dans l'hémisphère sud, tout est vu en miroir, le C et le D s'échangent. */
+const WC={x:330,y:385,r:72};      // roue du cycle des phases
+const litPath=(R,u)=>{            // partie éclairée (repère hémisphère nord, centre local)
+  const a=2*Math.PI*u,sn=Math.sin(a),cs=Math.cos(a),rx=Math.max(.01,Math.abs(cs)*R);
+  if(sn>=0){const tb=R*cs;
+    return 'M0 '+(-R)+' A'+R+' '+R+' 0 0 1 0 '+R+' A'+rx+' '+R+' 0 0 '+(tb>0?0:1)+' 0 '+(-R)+' Z';}
+  const tb=-R*cs;
+  return 'M0 '+(-R)+' A'+R+' '+R+' 0 0 0 0 '+R+' A'+rx+' '+R+' 0 0 '+(tb>0?0:1)+' 0 '+(-R)+' Z';};
+
+VM.run({
+  title:'La Lune menteuse', level:'Ciel et sciences',
+  base:{u:0.125,bar:0,lettre:0,verdict:0,cycle:0,tog:0,ment:0,arcs:0,whl:0.45,hemis:0,formula:0,handles:0},
+  hint:'✋ glisse la Lune, touche la bascule',
+  steps:[
+    {caption:'On ajoute la barre : un D.', state:{bar:1,lettre:1}, dur:4600},
+    {caption:'D : elle croît. C : elle décroît.', tag:'règle', state:{u:0.875,verdict:1,cycle:1,formula:1}, tween:2600, dur:6400},
+    {caption:'La Lune ment : le C, c’est décroît.', tag:'exemple', state:{ment:1}, dur:6000},
+    {caption:'D : ça grossit. C : ça maigrit.', tag:'règle', state:{ment:0,arcs:1,whl:1}, dur:8800},
+    {caption:'Au sud, le C devient un D.', tag:'limite', state:{hemis:1,tog:1}, tween:1500, dur:6200},
+    {caption:'Glisse la Lune, bascule l’hémisphère.', state:{u:0.15,hemis:0,handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const ST=c.layer('etoiles'), ML=c.layer('lune'), NT=c.layer('notes'),
+          RW=c.layer('roue'), PA=c.layer('panneau'), TU=c.layer('touch');
+    this.RW=RW;
+    this.tE=0; this.lastT=0;
+    addEventListener('vm-step',()=>{this.tE=this.lastT;});
+    // ----- étoiles (positions figées une fois pour toutes) -----
+    const rnd=VM.rng(20); this.stars=[];
+    for(let i=0;i<160&&this.stars.length<22;i++){
+      const x=44+rnd()*592,y=44+rnd()*212;
+      if(Math.hypot(x-240,y-160)<132)continue;   // autour de la Lune
+      if(Math.abs(x-126)<30)continue;            // colonne de la barre (D)
+      if(Math.abs(x-352)<30)continue;            // colonne de la barre (C)
+      if(x>375&&y>96&&y<232)continue;           // zone du texte « menteuse »
+      this.stars.push({x,y,r:1.2+rnd()*1.3,o:.25+rnd()*.35,w:.7+rnd()*1.6,p:rnd()*6.28});
+    }
+    for(const st of this.stars) st.e=c.el(ST,'circle',{cx:st.x,cy:st.y,r:st.r,fill:c.col.ink});
+    // ----- grande Lune (miroir suivant l'hémisphère) + barre -----
+    this.G=c.el(ML,'g',{});
+    c.el(this.G,'circle',{cx:0,cy:0,r:100,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.lit=c.el(this.G,'path',{fill:c.col.c1});
+    this.bar=c.el(ML,'line',{y1:60,y2:260,stroke:c.col.acc,'stroke-width':10,'stroke-linecap':'round',opacity:0});
+    // ----- la menteuse : le C dirait croît, c'est faux -----
+    this.n1=c.el(NT,'text',{x:394,y:106,'font-size':20,fill:c.col.muted,opacity:0});
+    this.n1.textContent='le C dirait :';
+    this.n2=c.el(NT,'text',{x:394,y:154,'font-size':36,'font-weight':700,fill:c.col.ink,opacity:0});
+    this.n2.textContent='croît ?';
+    this.n2s=c.el(NT,'line',{x1:386,y1:142,x2:520,y2:136,stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.n3=c.el(NT,'text',{x:394,y:216,'font-size':40,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.n3.textContent='décroît';
+    // ----- roue du cycle : montée à droite (D), descente à gauche (C) -----
+    c.el(RW,'circle',{cx:WC.x,cy:WC.y,r:WC.r,fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.arcR=c.el(RW,'path',{d:'M330 457 A72 72 0 0 0 330 313',fill:'none',stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    this.arcL=c.el(RW,'path',{d:'M330 313 A72 72 0 0 0 330 457',fill:'none',stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    const chev=u0=>{const a=2*Math.PI*u0,px=WC.x+WC.r*Math.sin(a),py=WC.y+WC.r*Math.cos(a),
+      dx=Math.cos(a),dy=-Math.sin(a),nx=-dy,ny=dx;
+      return 'M'+(px-8*dx+9*nx)+' '+(py-8*dy+9*ny)+' L'+(px+9*dx)+' '+(py+9*dy)
+            +' L'+(px-8*dx-9*nx)+' '+(py-8*dy-9*ny);};
+    this.chevR=c.el(RW,'path',{d:chev(.16),fill:'none',stroke:c.col.c1,'stroke-width':5,
+      'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.chevL=c.el(RW,'path',{d:chev(.84),fill:'none',stroke:c.col.c2,'stroke-width':5,
+      'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.tD=c.el(RW,'text',{x:357,y:418,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.tC=c.el(RW,'text',{x:303,y:418,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    // les quatre phases sur la roue
+    this.icons=[[0,330,457],[.25,402,385],[.5,330,313],[.75,258,385]].map(q=>{
+      const g=c.el(RW,'g',{});
+      c.el(g,'circle',{cx:0,cy:0,r:17,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+      const lit=c.el(g,'path',{fill:c.col.c1});
+      return {u:q[0],x:q[1],y:q[2],g,lit};
+    });
+    const ph=(x,y,txt,an)=>{const e=c.el(RW,'text',{x:x,y:y,'font-size':18,'text-anchor':an||'middle',fill:c.col.muted});
+      e.textContent=txt; return e;};
+    ph(330,498,'nouvelle'); ph(429,392,'1ᵉʳ quartier','start'); ph(330,286,'pleine'); ph(231,392,'dernier quartier','end');
+    // la Lune voyageuse (poignée) suit le cycle
+    this.knob=c.el(RW,'g',{});
+    c.el(this.knob,'circle',{cx:0,cy:0,r:17,fill:'none',stroke:c.col.acc,'stroke-width':4});
+    c.el(this.knob,'circle',{cx:0,cy:0,r:13,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.kg=c.el(this.knob,'g',{});
+    this.klit=c.el(this.kg,'path',{fill:c.col.c1});
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    const lab=(x,y,txt)=>{const e=c.el(PA,'text',{x:x,y:y,'font-size':18,fill:c.col.muted,opacity:0});
+      e.textContent=txt; return e;};
+    this.lL=lab(700,82,'lettre');
+    this.letter=c.el(PA,'text',{x:700,y:142,'font-size':62,'font-weight':700,fill:c.col.c1,opacity:0});
+    this.gib=c.el(PA,'text',{x:700,y:150,'font-size':18,fill:c.col.muted,opacity:0});
+    this.gib.textContent='gibbeuse : pas de lettre';
+    this.lV=lab(700,186,'verdict');
+    this.vWord=c.el(PA,'text',{x:700,y:232,'font-size':34,'font-weight':700,fill:c.col.good,opacity:0});
+    this.vDir=c.el(PA,'text',{x:700,y:266,'font-size':20,fill:c.col.ink,opacity:0});
+    this.lC=lab(700,308,'position dans le cycle');
+    this.cbar=c.el(PA,'rect',{x:704,y:324,width:232,height:7,rx:3.5,fill:c.col.line,opacity:0});
+    this.ticks=[]; [704,762,820,878,936].forEach(x=>{
+      this.ticks.push(c.el(PA,'line',{x1:x,y1:318,x2:x,y2:334,stroke:c.col.muted,'stroke-width':3,opacity:0}));});
+    this.dot=c.el(PA,'circle',{cy:327.5,r:7,fill:c.col.acc,opacity:0});
+    this.tkA=[]; this.tkB=[];
+    const tk=(x,y,txt,an,arr)=>{const e=c.el(PA,'text',{x:x,y:y,'font-size':18,'text-anchor':an,fill:c.col.muted,opacity:0});
+      e.textContent=txt; arr.push(e);};
+    tk(694,356,'nouv.','start',this.tkA); tk(820,356,'pleine','middle',this.tkA); tk(944,356,'nouv.','end',this.tkA);
+    tk(762,378,'1ᵉʳ Q','middle',this.tkB); tk(878,378,'dern. Q','middle',this.tkB);
+    this.note=c.el(PA,'text',{x:820,y:404,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.note.textContent='1 cycle ≈ 29,5\u00A0jours';
+    this.lH=lab(700,432,'hémisphère');
+    this.pillN=c.el(PA,'rect',{x:700,y:446,width:116,height:38,rx:19,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+    this.pillS=c.el(PA,'rect',{x:824,y:446,width:116,height:38,rx:19,fill:'none',stroke:c.col.line,'stroke-width':3,opacity:0});
+    this.tN=c.el(PA,'text',{x:758,y:472,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
+    this.tN.textContent='Nord';
+    this.tS=c.el(PA,'text',{x:882,y:472,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.tS.textContent='Sud';
+    // ----- zones tactiles : Lune voyageuse et bascule -----
+    this.kHit=c.el(TU,'circle',{r:30,fill:'transparent'});
+    const pose=p=>{const dx=p.x-WC.x,dy=p.y-WC.y; if(dx*dx+dy*dy<180)return;
+      c.stop('u'); c.state.u=((Math.atan2(dx,dy)/(2*Math.PI))+1)%1;};
+    c.drag(this.kHit,pose,pose);
+    this.tHit=c.el(TU,'rect',{x:696,y:440,width:248,height:50,fill:'transparent'});
+    const basc=p=>{c.stop('hemis'); c.state.hemis=(p.x<820)?0:1;};
+    c.drag(this.tHit,basc,basc);
+    // ----- formule -----
+    c.formula.innerHTML='<span style="color:'+c.col.c2+'">C = décroît</span><span> ; </span>'
+      +'<span style="color:'+c.col.c1+'">D = croît</span><span id="fh"> (hémisphère nord)</span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const tau=Math.max(0,t-this.tE);
+    const h=1-2*s.hemis, sud=s.hemis>0.5;
+    // tour de roue (une seule passe, fonction pure du temps de l'étape)
+    const lap=(c.step()===3)?c.clamp((tau-1)/6.4,0,1):0;
+    const u=((s.u+lap)%1+1)%1;
+    const a=2*Math.PI*u, sn=Math.sin(a), cs=Math.cos(a);
+    const lf=(1-cs)/2, wax=sn>0, litR=wax!==sud;
+    const gIn=c.smooth(.48,.52,lf);   // 0 : croissant, 1 : gibbeuse (≥ 50 % éclairée)
+    const letter=(lf>0.08&&lf<0.92)?(litR?'D':'C'):'·';
+    // ----- grande Lune -----
+    this.G.setAttribute('transform','translate(240 160) scale('+h+' 1)');
+    this.lit.setAttribute('d',litPath(100,u));
+    const k=c.clamp(sn*h*1.8,-1,1);
+    const bx=240-114*k-78*(1-s.bar);
+    const bo=s.bar*c.smooth(.06,.12,lf)*(1-gIn);
+    c.set(this.bar,{x1:bx,x2:bx,opacity:bo});
+    // ----- la menteuse -----
+    if(s.ment>0.02){
+      const m1=c.smooth(.3,.8,tau),m2=c.smooth(1.5,1.9,tau),m3=c.smooth(2.4,2.9,tau);
+      c.set(this.n1,{opacity:s.ment*m1}); c.set(this.n2,{opacity:s.ment*m1});
+      c.set(this.n2s,{opacity:s.ment*m2}); c.set(this.n3,{opacity:s.ment*m3});
+    } else { c.set(this.n1,{opacity:0}); c.set(this.n2,{opacity:0});
+             c.set(this.n2s,{opacity:0}); c.set(this.n3,{opacity:0}); }
+    // ----- roue -----
+    c.set(this.RW,{opacity:s.whl});
+    const cD=sud?c.col.c2:c.col.c1, cC=sud?c.col.c1:c.col.c2;
+    c.set(this.arcR,{stroke:cD,opacity:s.arcs}); c.set(this.arcL,{stroke:cC,opacity:s.arcs});
+    c.set(this.chevR,{stroke:cD,opacity:s.arcs}); c.set(this.chevL,{stroke:cC,opacity:s.arcs});
+    this.tD.textContent=sud?'C':'D'; c.set(this.tD,{fill:cD,opacity:s.arcs});
+    this.tC.textContent=sud?'D':'C'; c.set(this.tC,{fill:cC,opacity:s.arcs});
+    for(const ic of this.icons){
+      ic.g.setAttribute('transform','translate('+ic.x+' '+ic.y+') scale('+h+' 1)');
+      ic.lit.setAttribute('d',litPath(17,ic.u));
+    }
+    const kx=WC.x+WC.r*Math.sin(a), ky=WC.y+WC.r*Math.cos(a);
+    this.knob.setAttribute('transform','translate('+kx+' '+ky+')');
+    this.kg.setAttribute('transform','scale('+h+' 1)');
+    this.klit.setAttribute('d',litPath(13,u));
+    c.set(this.kHit,{cx:kx,cy:ky});
+    this.kHit.style.pointerEvents=(s.handles>0.5)?'all':'none';
+    this.kHit.style.cursor=(s.handles>0.5)?'grab':'default';
+    this.tHit.style.pointerEvents=(s.handles>0.5)?'all':'none';
+    this.tHit.style.cursor=(s.handles>0.5)?'pointer':'default';
+    // ----- panneau -----
+    this.letter.textContent=letter;
+    c.set(this.letter,{opacity:s.lettre*(1-gIn),
+      fill:(letter==='D')?c.col.c1:(letter==='C')?c.col.c2:c.col.muted});
+    c.set(this.gib,{opacity:s.lettre*gIn*(1-c.smooth(.9,.97,lf))});
+    c.set(this.lL,{opacity:s.lettre});
+    let vt,vc,dt='';
+    if(lf>0.985){vt='pleine Lune';vc=c.col.c1;}
+    else if(lf<0.015){vt='nouvelle Lune';vc=c.col.muted;}
+    else if(wax){vt='croissante';vc=c.col.good;dt='vers la pleine Lune';}
+    else{vt='décroissante';vc=c.col.c2;dt='vers la nouvelle Lune';}
+    this.vWord.textContent=vt; c.set(this.vWord,{opacity:s.verdict,fill:vc});
+    this.vDir.textContent=dt; c.set(this.vDir,{opacity:s.verdict*(dt?1:0)});
+    c.set(this.lV,{opacity:s.verdict});
+    const cop=s.cycle;
+    c.set(this.lC,{opacity:cop}); c.set(this.cbar,{opacity:cop});
+    c.set(this.dot,{opacity:cop,cx:704+232*u});
+    for(const e of this.ticks) c.set(e,{opacity:cop});
+    for(const e of this.tkA) c.set(e,{opacity:cop});
+    for(const e of this.tkB) c.set(e,{opacity:cop});
+    c.set(this.note,{opacity:cop});
+    c.set(this.lH,{opacity:s.tog}); c.set(this.pillN,{opacity:s.tog}); c.set(this.pillS,{opacity:s.tog});
+    c.set(this.tN,{opacity:s.tog}); c.set(this.tS,{opacity:s.tog});
+    c.set(this.pillN,{stroke:sud?c.col.line:c.col.acc,fill:sud?'none':c.col.acc});
+    c.set(this.pillS,{stroke:sud?c.col.acc:c.col.line,fill:sud?c.col.acc:'none'});
+    this.tN.setAttribute('fill',sud?c.col.muted:c.col.bg);
+    this.tS.setAttribute('fill',sud?c.col.bg:c.col.muted);
+    // ----- formule et scintillement -----
+    const fh=document.getElementById('fh');
+    if(fh) fh.textContent=sud?' (hémisphère sud : inversé)':' (hémisphère nord)';
+    for(const st of this.stars) st.e.setAttribute('opacity',(st.o*(0.7+0.3*Math.sin(t*st.w+st.p))).toFixed(3));
+  },
+});
+</script></body></html>

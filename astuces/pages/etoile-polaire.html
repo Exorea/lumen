@@ -1,0 +1,203 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Trouver l’étoile polaire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Trouver l’étoile polaire : dans la Grande Casserole, les deux étoiles du bord opposé
+   au manche (Merak et Dubhe) pointent vers la Polaire. On prolonge l’axe Merak → Dubhe
+   d’environ cinq fois leur écart. Le ciel entier semble tourner autour d’elle, presque
+   immobile : elle marque grosso modo le nord. Limite : « environ 5 fois » — trop loin,
+   on dépasse la Polaire et on tombe sur d’autres étoiles ; repère grossier, pas un visé
+   au millimètre. La figure garde les proportions réelles (un écart Merak–Dubhe = 5,4°). */
+const MX=300, MY=458;            // Merak
+const GX=-28, GY=-55.4;          // vecteur d’un écart (Merak → Dubhe), |G| ≈ 62 px
+const DD=GX*GX+GY*GY, GL=Math.sqrt(DD);
+const PX=MX+5*GX, PY=MY+5*GY;    // la Polaire, à 5 écarts de Merak
+const KX=k=>MX+k*GX, KY=k=>MY+k*GY;
+VM.run({
+  title:'Trouver l’étoile polaire', level:'Ciel et sciences',
+  base:{reveal:0,ax:0,ext:0,pan:0,trails:0,nord:0,over:0,formula:0,handles:0,kdrag:5},
+  hint:'✋ glisse le bout de la règle',
+  steps:[
+    {caption:'La Grande Casserole : sept étoiles.', state:{reveal:1}, tween:2600, dur:4800},
+    {caption:'Deux étoiles du bord opposé au manche.', tag:'règle', state:{ax:1}, dur:5600},
+    {caption:'Prolonge l’axe cinq fois l’écart.', tag:'règle', state:{ext:1,pan:1,formula:1}, tween:2600, dur:7800},
+    {caption:'Le ciel tourne, elle marque le nord.', tag:'exemple', state:{trails:1,nord:1}, dur:7200},
+    {caption:'Trop loin : on dépasse la Polaire.', tag:'limite', state:{over:1}, dur:6400},
+    {caption:'Glisse la règle et vise la Polaire.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const CI=c.layer('ciel'), DI=c.layer('dipper'), AX=c.layer('axe'),
+          NO=c.layer('noms'), PO=c.layer('pole'), KN=c.layer('poignee'), PA=c.layer('panneau');
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{});e.textContent=txt;return e;};
+    // ----- ciel : étoiles de fond fixes (hors du couloir de l’axe, hors étiquettes) -----
+    const rnd=VM.rng(45017);
+    const segs=[[300,458,272,402.6],[272,402.6,389.8,397.6],[389.8,397.6,389.7,441.9],
+                [389.7,441.9,300,458],[389.8,397.6,455.7,373.7],[455.7,373.7,507.8,357.3],[507.8,357.3,581,389.5]];
+    const pres=[[272,402.6],[300,458],[389.7,441.9],[389.8,397.6],[455.7,373.7],[507.8,357.3],[581,389.5],[PX,PY],[KX(6),KY(6)],[KX(7),KY(7)]];
+    const RECTS=[[166,368,254,410],[171,464,259,506],[449,414,541,456],[142,73,308,110],[192,146,308,188],[188,190,256,228]];
+    const dseg=(x,y,a)=>{const dx=a[2]-a[0],dy=a[3]-a[1],l=dx*dx+dy*dy;
+      let u=l?((x-a[0])*dx+(y-a[1])*dy)/l:0; u=Math.max(0,Math.min(1,u));
+      return Math.hypot(x-(a[0]+u*dx),y-(a[1]+u*dy));};
+    this.fixe=[]; let ess=0;
+    while(this.fixe.length<14 && ess<240){
+      ess++;
+      const x=60+rnd()*560, y=60+rnd()*420;
+      const vx=x-MX, vy=y-MY, proj=(vx*GX+vy*GY)/DD, cro=Math.abs(vx*GY-vy*GX)/GL;
+      if(proj>-0.4 && proj<7.6 && cro<34) continue;
+      if(pres.some(p=>Math.hypot(x-p[0],y-p[1])<46)) continue;
+      if(segs.some(a=>dseg(x,y,a)<24)) continue;
+      if(RECTS.some(r=>x>r[0]&&x<r[2]&&y>r[1]&&y<r[3])) continue;
+      this.fixe.push(c.el(CI,'circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:(1.8+rnd()*1.6).toFixed(1),fill:c.col.muted,opacity:0.22}));
+    }
+    // ----- satellites : points du ciel qui tournent autour de la Polaire -----
+    this.sat=[];
+    for(let i=0;i<10;i++){
+      const arc=c.el(CI,'path',{fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-linecap':'round',opacity:0});
+      const dot=c.el(CI,'circle',{r:(3.2+rnd()*2.4).toFixed(1),fill:c.col.muted,opacity:0});
+      this.sat.push({arc,dot,r:170+rnd()*250,a:rnd()*6.283});
+    }
+    // ----- la Grande Casserole : louche + manche à droite -----
+    this.outline=c.el(DI,'path',{d:'M300 458 L272 402.6 L389.8 397.6 L389.7 441.9 Z M389.8 397.6 L455.7 373.7 L507.8 357.3 L581 389.5',
+      fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'7 7','stroke-linejoin':'round',opacity:0});
+    this.S=[[272,402.6,11],[300,458,11],[389.7,441.9,9.5],[389.8,397.6,9.5],[455.7,373.7,9.5],[507.8,357.3,9],[581,389.5,9]];
+    this.streak=this.S.map(()=>c.el(DI,'path',{fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-linecap':'round',opacity:0}));
+    this.etoiles=this.S.map((p,i)=>c.el(DI,'circle',{cx:p[0],cy:p[1],r:p[2],fill:(i<2)?c.col.c1:c.col.ink,opacity:0}));
+    this.aut6=c.el(DI,'circle',{cx:KX(6),cy:KY(6),r:7,fill:c.col.c2,opacity:0});
+    this.aut7=c.el(DI,'circle',{cx:KX(7),cy:KY(7),r:7,fill:c.col.c2,opacity:0});
+    // ----- les deux pointeurs : halos et anneaux (étape 2) -----
+    this.haloD=c.el(DI,'circle',{cx:272,cy:402.6,r:20,fill:c.col.c1,opacity:0});
+    this.haloM=c.el(DI,'circle',{cx:300,cy:458,r:20,fill:c.col.c1,opacity:0});
+    this.ringD=c.el(DI,'circle',{cx:272,cy:402.6,r:16,fill:'none',stroke:c.col.c1,'stroke-width':4,opacity:0});
+    this.ringM=c.el(DI,'circle',{cx:300,cy:458,r:16,fill:'none',stroke:c.col.c1,'stroke-width':4,opacity:0});
+    // ----- la règle : tronçon Merak → Dubhe (c1), puis prolongement (acc) -----
+    this.seg=c.el(AX,'line',{x1:MX,y1:MY,x2:MX+GX,y2:MY+GY,stroke:c.col.c1,'stroke-width':6,
+      'stroke-linecap':'round','stroke-dasharray':GL,'stroke-dashoffset':GL,opacity:0});
+    this.bout=c.el(AX,'line',{stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    this.ticks=[2,3,4,6,7].map(()=>c.el(AX,'line',{stroke:c.col.acc,'stroke-width':4,'stroke-linecap':'round',opacity:0}));
+    this.tip=c.el(AX,'circle',{r:8,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2.5,opacity:0});
+    // ----- poignée (dernière étape) : le bout de la règle -----
+    this.hit=c.el(KN,'circle',{r:26,fill:'transparent'});
+    this.knob=c.el(KN,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.kdot=c.el(KN,'circle',{r:5,fill:c.col.bg,opacity:0});
+    const pose=p=>{ c.stop('kdrag');
+      const kv=((p.x-MX)*GX+(p.y-MY)*GY)/DD;
+      if(!isFinite(kv)) return;
+      c.state.kdrag=c.clamp(Math.round(kv*2)/2,1,7); };
+    c.drag(this.hit,pose,pose);
+    // ----- la Polaire -----
+    this.pGlow=c.el(PO,'circle',{cx:PX,cy:PY,r:24,fill:c.col.good,opacity:0});
+    this.pStar=c.el(PO,'circle',{cx:PX,cy:PY,r:10,fill:c.col.good,opacity:0});
+    this.pRing=c.el(PO,'circle',{cx:PX,cy:PY,r:17,fill:'none',stroke:c.col.good,'stroke-width':4,opacity:0});
+    // ----- étiquettes -----
+    const lab=(x,y,fs,fill,gras)=>{const e=c.el(NO,'text',{x:x,y:y,'font-size':fs,'text-anchor':'middle',fill:fill,opacity:0});
+      if(gras)e.setAttribute('font-weight','700'); return e;};
+    this.tDub=lab(210,396,26,c.col.c1,true);   this.tDub.textContent='Dubhe';
+    this.tMer=lab(215,492,26,c.col.c1,true);   this.tMer.textContent='Merak';
+    this.tMan=lab(495,442,22,c.col.muted,false); this.tMan.textContent='manche';
+    this.tAut=lab(225,97,20,c.col.c2,false);   this.tAut.textContent='d’autres étoiles';
+    this.tPol=c.el(PO,'text',{x:232,y:170,'font-size':26,'font-weight':700,fill:c.col.good,opacity:0}); this.tPol.textContent='la Polaire';
+    this.tNor=c.el(PO,'text',{x:196,y:214,'font-size':22,'font-weight':700,fill:c.col.ink,opacity:0}); this.tNor.textContent='nord';
+    // ----- panneau de droite -----
+    const PG=c.el(PA,'g',{opacity:0}); this.PG=PG;
+    c.el(PG,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    this.phead=c.el(PG,'text',{x:700,y:84,'font-size':20,fill:c.col.muted});
+    tsp(this.phead,'écart : ');
+    tsp(this.phead,'Merak → Dubhe',{fill:c.col.c1,'font-weight':'700'});
+    const petit=(y,txt)=>{const e=c.el(PG,'text',{x:700,y:y,'font-size':18,fill:c.col.muted});e.textContent=txt;return e;};
+    petit(146,'multiplicateur');
+    this.vMult=c.el(PG,'text',{x:700,y:194,'font-size':42,'font-weight':700,fill:c.col.acc});
+    [220,326,428].forEach(y=>c.el(PG,'line',{x1:700,y1:y,x2:940,y2:y,stroke:c.col.line,'stroke-width':2.5}));
+    petit(258,'étoile atteinte');
+    this.vStar=c.el(PG,'text',{x:700,y:298,'font-size':24,'font-weight':700});
+    petit(362,'verdict');
+    this.vVerd=c.el(PG,'text',{x:700,y:400,'font-size':24,'font-weight':700});
+    c.el(PG,'line',{x1:700,y1:448,x2:940,y2:448,stroke:c.col.muted,'stroke-width':3});
+    for(let k=1;k<=7;k++){
+      const x=700+(k-1)*40, cinq=(k===5);
+      c.el(PG,'line',{x1:x,y1:cinq?436:440,x2:x,y2:cinq?460:456,stroke:cinq?c.col.good:c.col.muted,'stroke-width':cinq?4:3});
+      const n=c.el(PG,'text',{x:x,y:482,'font-size':18,'text-anchor':'middle',fill:cinq?c.col.good:c.col.muted});
+      if(cinq)n.setAttribute('font-weight','700');
+      n.textContent=String(k);
+    }
+    this.gmark=c.el(PG,'circle',{cx:700,cy:448,r:8,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    // formule
+    c.formula.innerHTML='<span style="color:'+c.col.good+'">la Polaire</span><span> ≈ </span>'
+      +'<span style="color:'+c.col.c1+'">Merak → Dubhe</span><span> × </span>'
+      +'<span style="color:'+c.col.acc+'">5</span>';
+  },
+  render(c,s,t){
+    // ----- règle : allongement par à-coups (5 sauts, un par écart), pur fonction de l'état -----
+    const e=s.ext, hopE=a=>c.smooth(a,a+0.14,e);
+    const krAuto=c.smooth(0,0.10,e)+hopE(0.22)+hopE(0.40)+hopE(0.58)+hopE(0.76)+2*s.over;
+    const kr=krAuto*(1-s.handles)+s.kdrag*s.handles;
+    const tx=MX+kr*GX, ty=MY+kr*GY;
+    // ----- Casserole -----
+    for(let i=0;i<7;i++) c.set(this.etoiles[i],{opacity:c.smooth(0.09*i,0.09*i+0.26,s.reveal)});
+    c.set(this.outline,{opacity:0.5*c.smooth(0.62,0.85,s.reveal)});
+    // ----- pointeurs (étape 2) -----
+    const pu=0.7+0.3*Math.sin(t*2.2);
+    c.set(this.ringD,{opacity:s.ax*pu,r:16+1.6*Math.sin(t*2.2)});
+    c.set(this.ringM,{opacity:s.ax*pu,r:16+1.6*Math.sin(t*2.2)});
+    c.set(this.haloD,{opacity:0.16*s.ax});
+    c.set(this.haloM,{opacity:0.16*s.ax});
+    c.set(this.tDub,{opacity:s.ax}); c.set(this.tMer,{opacity:s.ax});
+    c.set(this.tMan,{opacity:0.9*s.ax});
+    // ----- règle -----
+    const b=Math.min(Math.max(kr,0),1);
+    c.set(this.seg,{opacity:s.ext,'stroke-dashoffset':GL*(1-b)});
+    c.set(this.bout,{x1:MX+GX,y1:MY+GY,x2:tx,y2:ty,opacity:s.ext*c.smooth(1,1.07,kr)});
+    [2,3,4,6,7].forEach((k,i)=>{
+      const o=s.ext*c.smooth(k-0.3,k-0.06,kr);
+      c.set(this.ticks[i],{x1:(KX(k)-9.8).toFixed(1),y1:(KY(k)+5).toFixed(1),x2:(KX(k)+9.8).toFixed(1),y2:(KY(k)-5).toFixed(1),opacity:o});
+    });
+    c.set(this.tip,{cx:tx.toFixed(1),cy:ty.toFixed(1),opacity:s.ext*c.smooth(0.05,0.2,kr)});
+    c.set(this.knob,{cx:tx.toFixed(1),cy:ty.toFixed(1),opacity:s.handles});
+    c.set(this.kdot,{cx:tx.toFixed(1),cy:ty.toFixed(1),opacity:s.handles});
+    c.set(this.hit,{cx:tx.toFixed(1),cy:ty.toFixed(1)});
+    const act=s.handles>0.5;
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.hit.style.cursor=act?'grab':'default';
+    // ----- la Polaire : présente dès l’arrivée de la règle, en visée autour de × 5 -----
+    const pres=c.smooth(4.8,4.95,kr);
+    const vise=c.smooth(4.4,4.7,kr)*(1-c.smooth(5.3,5.6,kr));
+    c.set(this.pGlow,{opacity:0.2*pres+0.12*vise});
+    c.set(this.pStar,{opacity:pres});
+    c.set(this.pRing,{opacity:vise*(0.6+0.3*Math.sin(t*3)),r:(17+2.5*Math.sin(t*3)).toFixed(1)});
+    c.set(this.tPol,{opacity:pres});
+    c.set(this.tNor,{opacity:s.nord});
+    // ----- limite : au-delà de la Polaire, d’autres étoiles -----
+    c.set(this.aut6,{opacity:0.9*s.over}); c.set(this.aut7,{opacity:0.9*s.over});
+    c.set(this.tAut,{opacity:s.over});
+    // ----- ciel : satellites et traînées, rotation antihoraire autour de la Polaire -----
+    const fon=(x,y)=>c.smooth(30,70,x)*c.smooth(30,70,y)*(1-c.smooth(555,620,x))*(1-c.smooth(425,485,y));
+    const RECTS=[[166,368,254,410],[171,464,259,506],[449,414,541,456],[142,73,308,110],[192,146,308,188],[188,190,256,228]];
+    const dans=(x,y)=>RECTS.some(r=>x>r[0]&&x<r[2]&&y>r[1]&&y<r[3]);
+    for(const q of this.sat){
+      const a=q.a-0.16*t;
+      const x=PX+q.r*Math.cos(a), y=PY+q.r*Math.sin(a);
+      const x1=PX+q.r*Math.cos(a+0.28), y1=PY+q.r*Math.sin(a+0.28);
+      let f=fon(x,y), fa=Math.min(f,fon(x1,y1));
+      if(dans(x,y)||dans(x1,y1)){f=0;fa=0;}
+      c.set(q.dot,{cx:x.toFixed(1),cy:y.toFixed(1),opacity:(0.35*f).toFixed(2)});
+      q.arc.setAttribute('d','M'+x1.toFixed(1)+' '+y1.toFixed(1)+' A'+q.r.toFixed(1)+' '+q.r.toFixed(1)+' 0 0 0 '+x.toFixed(1)+' '+y.toFixed(1));
+      c.set(q.arc,{opacity:(0.3*s.trails*fa).toFixed(2)});
+    }
+    this.S.forEach((p,i)=>{
+      const vx=p[0]-PX, vy=p[1]-PY, r=Math.hypot(vx,vy), a0=Math.atan2(vy,vx);
+      const x1=PX+r*Math.cos(a0+0.105), y1=PY+r*Math.sin(a0+0.105);
+      const x2=PX+r*Math.cos(a0-0.105), y2=PY+r*Math.sin(a0-0.105);
+      this.streak[i].setAttribute('d','M'+x1.toFixed(1)+' '+y1.toFixed(1)+' A'+r.toFixed(1)+' '+r.toFixed(1)+' 0 0 0 '+x2.toFixed(1)+' '+y2.toFixed(1));
+      c.set(this.streak[i],{opacity:(0.32*s.trails).toFixed(2)});
+    });
+    // ----- panneau : valeurs en direct -----
+    c.set(this.PG,{opacity:s.pan});
+    this.vMult.textContent='× '+VM.fmt(kr,1);
+    const lit=(kr>=4.5&&kr<=5.5);
+    this.vStar.textContent=lit?'Polaire':(kr>5.5?'une autre étoile':'aucune étoile nette');
+    this.vStar.setAttribute('fill',lit?c.col.good:(kr>5.5?c.col.c2:c.col.muted));
+    this.vVerd.textContent=lit?'tu vises la Polaire':(kr>5.5?'trop loin':'trop court');
+    this.vVerd.setAttribute('fill',lit?c.col.good:c.col.c2);
+    c.set(this.gmark,{cx:(700+(Math.max(1,kr)-1)*40).toFixed(1)});
+  },
+});
+</script></body></html>

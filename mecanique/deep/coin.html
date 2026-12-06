@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le coin · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Le coin</b></nav><span class="lt-acts"><a href="../pages/coin.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>Le coin</h1>
+<p class="lede">Un coup de marteau de 400 N, et la bûche s'ouvre comme si on la tirait avec plus de 1 000 N de chaque côté. Le coin est sans doute la plus ancienne machine de l'humanité, et sa force ne vient pas d'un moteur : elle vient de sa forme.</p>
+
+<h2>L'idée</h2>
+<p>Un coin, c'est deux plans inclinés collés dos à dos. Quand le marteau pousse le sommet vers le bas, les deux faces appuient sur le bois et l'écartent. Plus le coin est fin, plus ces poussées latérales sont fortes. Si α est l'angle au sommet (l'angle total du coin) et F la force verticale reçue, alors chaque face pousse le bois avec :</p>
+<div class="formula">N = F / (2 sin(α/2))<br><span style="font-size:0.85em">(sans frottement : α/2 est la moitié de l'angle au sommet)</span></div>
+<p>La raison est simple : le coin ne peut pas s'enfoncer tout seul, donc ce qu'il reçoit vers le bas doit être exactement compensé par ce que le bois lui renvoie. Chaque face renvoie une force N, perpendiculaire à la face (c'est le bois qui pousse). Seule la partie verticale de ces deux forces N s'oppose au marteau : cette partie vaut N × sin(α/2) pour chaque face, et leur somme vaut F. On échange donc de la force contre... de la finesse.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Coin enfoncé dans une bûche : la force verticale F du marteau se décompose en deux poussées N perpendiculaires aux faces">
+  <circle cx="320" cy="160" r="122" fill="none" stroke="#3a4566" stroke-width="3"/>
+  <circle cx="320" cy="160" r="92" fill="none" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <polygon points="320,50 295,235 345,235" fill="#4fd1c5" fill-opacity="0.12" stroke="#4fd1c5" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="320" y1="8" x2="320" y2="42" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <polygon points="320,52 313,40 327,40" fill="#ff7a59"/>
+  <text x="338" y="20" font-size="15" fill="#ff7a59">marteau : F = 400 N</text>
+  <line x1="307" y1="142" x2="239" y2="133" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <polygon points="231,132 246,127 245,141" fill="#4fd1c5"/>
+  <text x="222" y="122" text-anchor="end" font-size="16" fill="#4fd1c5">N</text>
+  <line x1="333" y1="142" x2="401" y2="151" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <polygon points="409,152 394,157 395,143" fill="#4fd1c5"/>
+  <text x="418" y="162" font-size="16" fill="#4fd1c5">N</text>
+  <text x="306" y="82" font-size="15" fill="#ffd166">α</text>
+  <line x1="295" y1="238" x2="295" y2="262" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <line x1="345" y1="238" x2="345" y2="262" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <line x1="295" y1="256" x2="345" y2="256" stroke="#8a95b3" stroke-width="1.5"/>
+  <polygon points="295,256 303,252 303,260" fill="#8a95b3"/>
+  <polygon points="345,256 337,252 337,260" fill="#8a95b3"/>
+  <text x="320" y="278" text-anchor="middle" font-size="13" fill="#8a95b3">la fente s'écarte</text>
+</svg>
+<figcaption>Le marteau pousse le sommet vers le bas. Chaque face du coin renvoie au bois une force N, perpendiculaire à la face : ce sont ces deux poussées qui écartent la bûche.</figcaption>
+</figure>
+<ol>
+  <li>Le marteau frappe le sommet du coin avec une force F, dirigée vers le bas.</li>
+  <li>Le bois résiste : chaque face du coin reçoit de lui une force perpendiculaire à la face. Par la règle d'action-réaction, le coin rend exactement la même force au bois.</li>
+  <li>Chaque force N est inclinée : une partie pousse vers le bas (elle s'oppose au marteau), une partie pousse sur le côté (elle écarte la fente). Les deux parties latérales s'ajoutent, les deux parties verticales s'équilibrent avec F.</li>
+  <li>Quand le coin descend, sa largeur augmente : il est obligé d'écarter le bois sur son passage, comme un plan incliné qui monte.</li>
+  <li>Tout se passe comme si la force du marteau avait été « déviée » vers les côtés : le coin transforme une poussée verticale en deux poussées latérales.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Même coup de marteau, F = 400 N. Coin épais, α = 60° : sin(30°) = 0,5, donc N = 400 ÷ (2 × 0,5) = 400 N de chaque côté. Coin fin, α = 20° : sin(10°) ≈ 0,174, donc N = 400 ÷ 0,347 ≈ 1 152 N, presque trois fois la force du marteau. L'échange se paie en distance : enfoncé de 4 cm, ce coin fin n'ouvre la fente que de 2 × 4 × tan(10°) ≈ 1,4 cm. Vérification par le travail : 400 N × 0,04 m = 16 J fournis, et 2 × 1 152 N × 0,04 m × sin(10°) ≈ 16 J rendus au bois. Rien n'est créé.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Un coin fin crée de la force. » Non.</b> Il en concentre une. L'énergie fournie, force × distance, se conserve : tu frappes fort sur une grande course d'enfoncement, le bois reçoit des poussées énormes mais sur un écart minuscule. Si le coin était gratuit, on pourrait en faire un moteur perpétuel : c'est justement impossible.</div>
+<div class="note"><b>Le frottement change tout, et c'est voulu.</b> La formule N = F / (2 sin(α/2)) suppose des faces lisses. En vrai, le bois colle aux faces du coin, surtout à l'humidité : il faut alors frapper bien plus fort, et le coin peut rester coincé. Les bûcherons graissent ou cirent leurs coins. À l'inverse, une cale de porte doit rester en place : on la choisit rugueuse, et son grand angle la rend peu « efficace », donc très stable.</div>
+<div class="note pitfall"><b>« Plus c'est fin, mieux c'est. » Faux.</b> Un coin très fin donne des forces latérales énormes, mais il faut l'enfoncer très profondément pour écarter la fente de quelques millimètres. Surtout, il devient fragile : une lame de hache fine mais trop longue trancherait mal et plierait. Les vrais outils sont un compromis : la hache fendre est épaisse et lourde, le ciseau à bois fin mais court, la cale de porte large et douce.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le coin est utilisé depuis la préhistoire : des silex taillés en biseau servaient d'outils tranchants dès le Paléolithique. Fendre les troncs et les blocs de pierre à coups de coins est attesté dans l'Antiquité, en Égypte et à Rome ; pour la pierre, on utilisait des coins de bois que l'on mouillait pour les faire gonfler. Les ingénieurs grecs l'ont rangé parmi les « machines simples » : Héron d'Alexandrie, au I<sup>er</sup> siècle, décrit dans sa <i>Mécanique</i> cinq mécanismes de base — levier, poulie, coin, vis et treuil — qui, selon lui, suffisent à expliquer toutes les machines.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="plan-incline.html">Le plan incliné</a></li>
+  <li><a href="vis.html">La vis, plan incliné enroulé</a></li>
+  <li><a href="levier.html">Le levier</a></li>
+  <li><a href="presse-hydraulique.html">La presse hydraulique</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/coin.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

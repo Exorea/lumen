@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le trébuchet</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Trébuchet : le contrepoids (1 000 kg) descend de 2,75 m → Ep ≈ 27 kJ ; le projectile
+   (15 kg) part à 44,3 m/s → Ec ≈ 14,7 kJ ; le bras et les pertes gardent ≈ 12,3 kJ
+   (rendement ≈ 55 %). Toute la cinématique est une fonction pure de la phase ph (0 → 1). */
+const DEG=Math.PI/180;
+const PIV={x:300,y:300}, LARM=200, SARM=50, SLEN=60;         // 200 px = 4 m, petit bras 1 m, fronde
+const A0=38*DEG, ALIFT=30*DEG, AREL=-55*DEG, ASTOP=-78*DEG;  // armé, décollage de l’auge, libération, butée
+const PH1=.12, PHR=.6;                                      // fin de glissière, instant de la libération
+const G0=9.81, MCW=1000, H0=2.75, MP=15, V0=44.3;            // 27 kJ = 1000 × 9,81 × 2,75
+const ETOT=MCW*G0*H0, EPR=.5*MP*V0*V0;                       // joules : 27 kJ disponibles, 14,7 kJ au projectile
+const P0={x:PIV.x+LARM*Math.cos(AREL)+SLEN*Math.cos(45*DEG), y:PIV.y+LARM*Math.sin(AREL)+SLEN*Math.sin(45*DEG)};
+const PX=.815, TGT={x:P0.x+PX*V0*V0/G0};                    // 0,815 px par mètre : 200 m → la cible
+VM.run({
+  title:'Le trébuchet', level:'Niveau 3',
+  base:{ph:0, alpha:45, formula:0, handles:0},
+  hint:'✋ glisse la poignée pour régler l’angle de tir',
+  steps:[
+    {caption:'Armé : le contrepoids est en haut.'},
+    {caption:'Le contrepoids tombe, le bras bascule.', state:{ph:.3}, tag:'règle'},
+    {caption:'La fronde fouette : le bras s’allonge.', state:{ph:.5}},
+    {caption:'Le projectile part à 45°.', state:{ph:PHR}},
+    {caption:'Environ 200 m, comme au Moyen Âge.', state:{ph:1,formula:1}, tag:'exemple'},
+    {caption:'Le bras garde le reste de l’énergie.', tag:'limite'},
+    {caption:'À toi : règle l’angle de tir !', state:{handles:1}, hold:true},
+  ],
+  formula:'<span>portée = v²·sin 2α / g</span><span>·</span><span id="vportee">…</span>',
+  setup(c){
+    const G=c.layer('sol'), M=c.layer('machine'), T=c.layer('traj'), PAN=c.layer('panneau'), I=c.layer('inter');
+    // sol, hachures, auge du projectile
+    c.el(G,'line',{x1:40,y1:470,x2:648,y2:470,stroke:c.col.line,'stroke-width':3});
+    for(let x=252;x<=348;x+=16) c.el(G,'line',{x1:x,y1:472,x2:x-13,y2:486,stroke:c.col.line,'stroke-width':2});
+    c.el(G,'path',{d:'M400 470 V458 M486 470 V458',fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(G,'text',{x:40,y:66,'font-size':16,fill:c.col.muted}).textContent='g = 9,81 N/kg · schéma, pas à l’échelle';
+    // bâti fixe et cible (mur crénelé à 200 m)
+    c.el(M,'path',{d:'M278 470 L300 302 L322 470',fill:'none',stroke:c.col.muted,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(T,'path',{d:'M'+(TGT.x+2)+' 470 V440 h5 v-8 h5 v8 h5 v-8 h5 v8 h4 V470',fill:'none',stroke:c.col.muted,'stroke-width':3});
+    c.el(T,'text',{x:TGT.x+14,y:492,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='cible';
+    this.arc=c.el(T,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'2 9','stroke-linecap':'round'});
+    // pièces mobiles : bras, contrepoids, fronde, projectile
+    this.br=c.el(M,'line',{stroke:c.col.acc,'stroke-width':10,'stroke-linecap':'round'});
+    this.axe=c.el(M,'circle',{cx:300,cy:300,r:9,fill:c.col.bg,stroke:c.col.muted,'stroke-width':4});
+    this.cw=c.el(M,'rect',{width:64,height:48,rx:6,fill:c.col.c2,opacity:.95});
+    this.cwl=c.el(M,'text',{'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.cwl.textContent='1\u00A0000\u00A0kg';
+    this.sling=c.el(M,'line',{stroke:c.col.c3,'stroke-width':3.5});
+    this.pr=c.el(M,'circle',{r:10,fill:c.col.c1});
+    this.prl=c.el(M,'text',{'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.prl.textContent='15\u00A0kg';
+    // poignée d’angle de tir
+    this.ray=c.el(I,'line',{stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'6 6'});
+    this.han=c.el(I,'circle',{r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.alab=c.el(I,'text',{'font-size':18,'font-weight':700,fill:c.col.c3});
+    // panneau : trois barres d’énergie, 27 kJ = 220 px
+    c.el(PAN,'rect',{x:660,y:40,width:300,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    c.el(PAN,'text',{x:680,y:70,'font-size':18,'font-weight':700,fill:c.col.muted}).textContent='ÉNERGIE (kJ)';
+    c.el(PAN,'text',{x:680,y:92,'font-size':16,fill:c.col.muted}).textContent='1\u00A0000\u00A0kg × 9,81\u00A0N/kg × 2,75\u00A0m';
+    const bar=(y,col,nom)=>{
+      c.el(PAN,'rect',{x:680,y:y+10,width:220,height:20,rx:3,fill:'none',stroke:c.col.line,'stroke-width':1.5});
+      c.el(PAN,'text',{x:680,y,'font-size':18,fill:col}).textContent=nom;
+      const val=c.el(PAN,'text',{x:940,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:col});
+      const r=c.el(PAN,'rect',{x:680,y:y+10,width:0,height:20,rx:3,fill:col});
+      return {val,r};
+    };
+    this.bC=bar(126,c.col.c2,'contrepoids');
+    this.bP=bar(198,c.col.c1,'projectile');
+    this.bB=bar(270,c.col.muted,'bras + pertes');
+    this.note=c.el(PAN,'text',{x:680,y:326,'font-size':16,fill:c.col.muted});
+    this.note.textContent='le bras garde le reste';
+    c.el(PAN,'line',{x1:680,y1:344,x2:940,y2:344,stroke:c.col.line});
+    const ligne=(y,nom,col)=>{
+      c.el(PAN,'text',{x:680,y,'font-size':18,fill:col}).textContent=nom;
+      return c.el(PAN,'text',{x:940,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:col});
+    };
+    this.vT=ligne(370,'total',c.col.ink); this.vT.textContent=VM.fmt(ETOT/1000,1)+'\u00A0kJ';
+    this.vA=ligne(400,'angle de tir',c.col.c3);
+    this.vV=ligne(428,'vitesse au lâcher',c.col.ink); this.vV.textContent=VM.fmt(V0,1)+'\u00A0m/s';
+    this.vD=ligne(456,'portée',c.col.c3);
+    this.vR=ligne(484,'rendement',c.col.ink);
+    c.drag(this.han, p=>{ c.stop('alpha'); c.state.alpha=c.clamp(Math.round(Math.atan2(P0.y-p.y,p.x-P0.x)/DEG),20,70); });
+  },
+  render(c,s,t){
+    const al=s.alpha*DEG;
+    const d=V0*V0*Math.sin(2*al)/G0;
+    const L={x:P0.x+PX*d, y:460};
+    const C={x:P0.x+240*Math.cos(al), y:P0.y-240*Math.sin(al)};
+    // angle du bras : armé 38° sous l’horizontale, libération à 55° au-dessus, butée à 78°
+    let A;
+    if(s.ph<PH1) A=A0+(ALIFT-A0)*(s.ph/PH1);
+    else if(s.ph<PHR){ const w=(s.ph-PH1)/(PHR-PH1); A=ALIFT+(AREL-ALIFT)*w*w; }
+    else { const w=c.clamp((s.ph-PHR)/.3,0,1); A=AREL+(ASTOP-AREL)*(1-(1-w)*(1-w)); }
+    const tip={x:PIV.x+LARM*Math.cos(A), y:PIV.y+LARM*Math.sin(A)};
+    const sh={x:PIV.x-SARM*Math.cos(A), y:PIV.y-SARM*Math.sin(A)};
+    // projectile : glisse dans l’auge, fouet de la fronde, puis vol balistique
+    let pos;
+    if(s.ph<PH1){ const dy=460-tip.y; pos={x:tip.x-Math.sqrt(Math.max(0,SLEN*SLEN-dy*dy)), y:460}; }
+    else if(s.ph<PHR){ const w=(s.ph-PH1)/(PHR-PH1), phi=(90-45*w*w)*DEG;
+      pos={x:tip.x+SLEN*Math.cos(phi), y:tip.y+SLEN*Math.sin(phi)}; }
+    else { const uf=c.clamp((s.ph-PHR)/.32,0,1), ul=t/3.2-Math.floor(t/3.2), u=uf+(ul-uf)*s.handles;
+      pos={x:(1-u)*(1-u)*P0.x+2*(1-u)*u*C.x+u*u*L.x, y:(1-u)*(1-u)*P0.y+2*(1-u)*u*C.y+u*u*L.y}; }
+    // machine
+    c.set(this.br,{x1:sh.x,y1:sh.y,x2:tip.x,y2:tip.y});
+    c.set(this.cw,{x:sh.x-32,y:sh.y-24});
+    c.set(this.cwl,{x:sh.x-40,y:sh.y+6});
+    c.set(this.pr,{cx:pos.x,cy:pos.y});
+    c.set(this.prl,{x:pos.x-22,y:pos.y+5,opacity:(1-c.smooth(.06,.12,s.ph))+c.smooth(.62,.72,s.ph)});
+    if(s.ph<PHR) c.set(this.sling,{x1:tip.x,y1:tip.y,x2:pos.x,y2:pos.y,opacity:.95});
+    else { const k=c.smooth(PHR,.68,s.ph), pd=(90+18*Math.sin(4.2*t+2))*DEG;
+      c.set(this.sling,{x1:tip.x,y1:tip.y,
+        x2:P0.x+(tip.x+SLEN*Math.cos(pd)-P0.x)*k, y2:P0.y+(tip.y+SLEN*Math.sin(pd)-P0.y)*k, opacity:.95-.35*k}); }
+    // trajectoire et poignée d’angle de tir
+    c.set(this.arc,{d:'M'+P0.x+' '+P0.y+' Q'+C.x+' '+C.y+' '+L.x+' '+L.y, opacity:.9*c.smooth(.52,PHR,s.ph)});
+    c.set(this.ray,{x1:P0.x,y1:P0.y,x2:P0.x+150*Math.cos(al),y2:P0.y-150*Math.sin(al),opacity:s.handles});
+    c.set(this.han,{cx:P0.x+110*Math.cos(al),cy:P0.y-110*Math.sin(al),opacity:s.handles});
+    this.han.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.alab.textContent='α = '+VM.fmt(s.alpha,0)+'°';
+    c.set(this.alab,{x:P0.x+134*Math.cos(al)+6,y:P0.y-134*Math.sin(al)+9,opacity:s.handles});
+    // énergie : les 27 kJ se répartissent, la somme affichée reste 27 kJ
+    const s1=c.smooth(0,PHR,s.ph), s2=c.smooth(.25,PHR,s.ph);
+    const eC=ETOT*(1-s1), eP=EPR*s2, eB=Math.max(0,ETOT-eC-eP);
+    c.set(this.bC.r,{width:c.clamp(eC/27000,0,1)*220});
+    c.set(this.bP.r,{width:c.clamp(eP/27000,0,1)*220});
+    c.set(this.bB.r,{width:c.clamp(eB/27000,0,1)*220});
+    this.bC.val.textContent=VM.fmt(eC/1000,1)+'\u00A0kJ';
+    this.bP.val.textContent=VM.fmt(eP/1000,1)+'\u00A0kJ';
+    this.bB.val.textContent=VM.fmt(eB/1000,1)+'\u00A0kJ';
+    c.set(this.note,{opacity:c.smooth(100,900,eB)});
+    this.vA.textContent=VM.fmt(s.alpha,0)+'°';
+    this.vD.textContent=VM.fmt(d,0)+'\u00A0m';
+    this.vR.textContent=VM.fmt(100*eP/ETOT,0)+'\u00A0%';
+    document.getElementById('vportee').textContent=VM.fmt(d,0)+'\u00A0m';
+  },
+});
+</script></body></html>

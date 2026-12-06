@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Multiplier par 11</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Multiplier par 11 : on écarte les deux chiffres du nombre et on insère leur somme
+   au milieu ; si la somme dépasse 9, on n'écrit que son chiffre des unités et la
+   retenue remonte sur le chiffre de gauche. Contrôle en colonnes : n × 11 = 10n + n. */
+VM.run({
+  title:'Multiplier par 11', level:'Calcul mental',
+  base:{da:3, db:4, ecart:0, somme:0, generique:0, colonnes:0, produit:0, pourq:0, verif:0, handles:0, formula:0},
+  hint:'✋ glisse les deux curseurs',
+  formula:'<span>n × 11 = 10 × n + n</span><span>·</span><span id="fcalc"></span>',
+  steps:[
+    {caption:'34 × 11 : on écarte le 3 et le 4.', state:{ecart:1}, dur:4200},
+    {caption:'3 + 4 = 7 s’insère au milieu : 374.', tag:'exemple', state:{somme:1, colonnes:1, produit:1}, dur:5200},
+    {caption:'Deux chiffres : écarter, insérer leur somme.', tag:'règle', state:{generique:1}, dur:5200},
+    {caption:'Pourquoi : 340 + 34 = 374, le 7 vient de 3 + 4.', tag:'règle', state:{generique:0, pourq:1, formula:1}, dur:6000},
+    {caption:'85 × 11 : 8 + 5 = 13, la retenue monte.', tag:'contre-exemple', state:{da:8, db:5}, tween:1, dur:6200},
+    {caption:'Vérifie : 850 + 85 = 935, l’astuce colle.', tag:'exemple', state:{verif:1}, dur:5200},
+    {caption:'À toi : règle les deux chiffres.', state:{da:4, db:7, handles:1}, tween:1, hold:true},
+  ],
+  setup(c){
+    this._snap=document.documentElement.classList.contains('snap');
+    this._rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const F=c.layer('fig'), S=c.layer('somme'), PA=c.layer('panneau'), CU=c.layer('curseurs');
+    const txt=(par,at)=>c.el(par,'text',at);
+    const tsp=(par,at)=>c.el(par,'tspan',at);
+    // ---- figure : le nombre, ses deux chiffres, la case du milieu ----
+    this.expr=txt(F,{x:60,y:70,'font-size':30});
+    this.tE1=tsp(this.expr,{fill:c.col.c3,'font-weight':700});
+    this.tE2=tsp(this.expr,{fill:c.col.ink}); this.tE2.textContent=' × 11';
+    this.boxe=c.el(F,'rect',{x:230,y:215,width:180,height:150,rx:12,fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'9 7',opacity:0});
+    this.dT=txt(F,{y:330,'font-size':150,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}); this.dT.textContent='3';
+    this.dU=txt(F,{y:330,'font-size':150,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}); this.dU.textContent='4';
+    this.dTg=txt(F,{y:322,'font-size':120,'font-weight':700,'font-style':'italic','text-anchor':'middle',fill:c.col.c3,opacity:0}); this.dTg.textContent='a';
+    this.dUg=txt(F,{y:322,'font-size':120,'font-weight':700,'font-style':'italic','text-anchor':'middle',fill:c.col.c3,opacity:0}); this.dUg.textContent='b';
+    this.outF=c.el(F,'rect',{y:210,height:160,rx:12,fill:'none',stroke:c.col.good,'stroke-width':3.5,opacity:0});
+    // ---- somme, chiffre inséré, retenue ----
+    this.sExpr=txt(S,{x:320,y:130,'font-size':48,'font-weight':700,'text-anchor':'middle',opacity:0});
+    this.s1=tsp(this.sExpr,{fill:c.col.c1}); this.s2=tsp(this.sExpr,{fill:c.col.c2}); this.s3=tsp(this.sExpr,{fill:c.col.c1});
+    this.sExprG=txt(S,{x:320,y:130,'font-size':48,'font-weight':700,'font-style':'italic','text-anchor':'middle',fill:c.col.c1,opacity:0}); this.sExprG.textContent='a + b';
+    this.chip=txt(S,{x:320,'font-size':150,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.chipG=txt(S,{x:320,y:283,'font-size':56,'font-weight':700,'font-style':'italic','text-anchor':'middle',fill:c.col.c1,opacity:0}); this.chipG.textContent='a + b';
+    this.carry=txt(S,{x:385,y:122,'font-size':54,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0}); this.carry.textContent='1';
+    // ---- panneau : contrôle en colonnes ----
+    this.pan=c.el(PA,'g',{opacity:0});
+    c.el(this.pan,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.midUnd=c.el(this.pan,'line',{x1:896,y1:308,x2:924,y2:308,stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round',opacity:0});
+    this.pT=txt(this.pan,{x:930,y:84,'font-size':28,'text-anchor':'end'});
+    this.pT1=tsp(this.pT,{fill:c.col.c3,'font-weight':700});
+    this.pT2=tsp(this.pT,{fill:c.col.ink}); this.pT2.textContent=' × 11';
+    this.pCarry=txt(this.pan,{x:890,y:118,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0}); this.pCarry.textContent='1';
+    this.r1=txt(this.pan,{y:160,'font-size':34,'font-weight':700,'text-anchor':'middle'});
+    this.r1a=tsp(this.r1,{x:890}); this.r1b=tsp(this.r1,{x:910}); this.r1z=tsp(this.r1,{x:930,fill:c.col.muted}); this.r1z.textContent='0';
+    this.ann1=txt(this.pan,{x:700,y:160,'font-size':18,fill:c.col.muted});
+    this.r2=txt(this.pan,{y:220,'font-size':34,'font-weight':700,'text-anchor':'middle'});
+    this.r2p=tsp(this.r2,{x:890,fill:c.col.muted}); this.r2p.textContent='+';
+    this.r2a=tsp(this.r2,{x:910}); this.r2b=tsp(this.r2,{x:930});
+    this.ann2=txt(this.pan,{x:700,y:220,'font-size':18,fill:c.col.muted});
+    this.sep=c.el(this.pan,'line',{x1:856,y1:240,x2:940,y2:240,stroke:c.col.ink,'stroke-width':3,opacity:0});
+    this.prod=txt(this.pan,{y:300,'font-size':44,'font-weight':700,'text-anchor':'middle',opacity:0});
+    this.p4=tsp(this.prod,{x:870,fill:c.col.good}); this.p3=tsp(this.prod,{x:890,fill:c.col.good});
+    this.p2=tsp(this.prod,{x:910,fill:c.col.c1}); this.p1=tsp(this.prod,{x:930,fill:c.col.good});
+    this.pOut=c.el(this.pan,'rect',{y:262,height:54,rx:8,fill:'none',stroke:c.col.good,'stroke-width':3.5,opacity:0});
+    this.note=txt(this.pan,{x:910,y:356,'font-size':24,'font-weight':700,'text-anchor':'middle',opacity:0});
+    this.nA=tsp(this.note,{fill:c.col.c1}); this.nB=tsp(this.note,{fill:c.col.c2}); this.nC=tsp(this.note,{fill:c.col.c1});
+    this.foot=txt(this.pan,{x:820,y:468,'font-size':20,'text-anchor':'middle',fill:c.col.muted,opacity:0}); this.foot.textContent='11 = 10 + 1';
+    // ---- curseurs (dernière étape) : rails dizaines 1 à 9, unités 0 à 9 ----
+    this.rails=c.el(CU,'g',{opacity:0});
+    const rail=(x0,label,n0)=>{
+      const w=20*(9-n0);
+      c.el(this.rails,'line',{x1:x0,y1:460,x2:x0+w,y2:460,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+      for(let i=n0;i<=9;i++){
+        const x=x0+20*(i-n0);
+        c.el(this.rails,'line',{x1:x,y1:452,x2:x,y2:468,stroke:c.col.muted,'stroke-width':3});
+        const lb=txt(this.rails,{x:x,y:492,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); lb.textContent=i;
+      }
+      const ti=txt(this.rails,{x:x0+w/2,y:432,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); ti.textContent=label;
+    };
+    rail(60,'dizaines',1); rail(400,'unités',0);
+    this.curT=c.el(CU,'circle',{r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.curU=c.el(CU,'circle',{r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.curT,p=>{c.stop('da'); c.state.da=1+Math.round(c.clamp((p.x-60)/20,0,8));});
+    c.drag(this.curU,p=>{c.stop('db'); c.state.db=Math.round(c.clamp((p.x-400)/20,0,9));});
+  },
+  render(c,s,t){
+    const A=Math.round(s.da), B=Math.round(s.db), SUM=A+B, HAS=SUM>=10, MID=SUM%10;
+    const N=10*A+B, P=11*N;
+    const si=c.step(); if(si!==this._si){this._si=si; this._t0=t;}
+    // la retenue monte à l'arrivée sur le piège (étape 5), sinon elle est posée d'emblée
+    const rVis=HAS?((si===4&&!this._snap&&!this._rm)?c.smooth(.6,1.9,t-this._t0):1):0;
+    const g=s.generique, so=s.somme, xT=c.lerp(273,130,s.ecart), xU=c.lerp(367,510,s.ecart);
+    const tensV=A+Math.round(rVis);
+    // figure
+    this.tE1.textContent=N;
+    c.set(this.boxe,{opacity:s.ecart});
+    c.set(this.dT,{x:xT,opacity:1-g}); this.dT.textContent=tensV;
+    c.set(this.dU,{x:xU,opacity:1-g}); this.dU.textContent=B;
+    c.set(this.dTg,{x:xT,opacity:g}); c.set(this.dUg,{x:xU,opacity:g});
+    this.s1.textContent=`${A} + ${B} = `; this.s2.textContent=HAS?'1':''; this.s3.textContent=HAS?String(MID):String(SUM);
+    c.set(this.sExpr,{opacity:(1-g)*so}); c.set(this.sExprG,{opacity:g*so});
+    const chipO=c.smooth(.1,.35,so);
+    c.set(this.chip,{y:c.lerp(245,330,so),opacity:chipO*(1-g)}); this.chip.textContent=MID;
+    c.set(this.chipG,{opacity:g*chipO});
+    c.set(this.carry,{x:c.lerp(385,xT,rVis),y:c.lerp(122,210,rVis),opacity:c.smooth(0,.3,rVis)});
+    c.set(this.outF,{x:tensV>9?50:82,width:tensV>9?528:496,opacity:s.verif});
+    // panneau de contrôle
+    c.set(this.pan,{opacity:s.colonnes});
+    this.pT1.textContent=N;
+    this.ann1.textContent=`${N} × 10`; this.ann2.textContent=`${N} × 1`;
+    this.r1a.textContent=A; c.set(this.r1a,{fill:c.col.c3});
+    this.r1b.textContent=B; c.set(this.r1b,{fill:c.col.c3});
+    this.r2a.textContent=A; c.set(this.r2a,{fill:c.col.c3});
+    this.r2b.textContent=B; c.set(this.r2b,{fill:c.col.c3});
+    c.set(this.pCarry,{opacity:rVis});
+    c.set(this.sep,{opacity:s.produit});
+    const ps=String(P);
+    [this.p1,this.p2,this.p3,this.p4].forEach((tp,i)=>{ tp.textContent=i<ps.length?ps[ps.length-1-i]:''; });
+    c.set(this.prod,{opacity:s.produit});
+    c.set(this.pOut,{x:930-20*(ps.length-1)-18,width:20*(ps.length-1)+36,opacity:s.verif});
+    c.set(this.midUnd,{opacity:s.pourq});
+    this.nA.textContent=`${A} + ${B} = `; this.nB.textContent=HAS?'1':''; this.nC.textContent=HAS?String(MID):String(SUM);
+    c.set(this.note,{opacity:s.pourq});
+    c.set(this.foot,{opacity:s.pourq});
+    // curseurs
+    c.set(this.rails,{opacity:s.handles});
+    c.set(this.curT,{cx:60+20*(A-1),cy:460,opacity:s.handles});
+    c.set(this.curU,{cx:400+20*B,cy:460,opacity:s.handles});
+    const on=s.handles>.5?'auto':'none';
+    this.curT.style.pointerEvents=on; this.curU.style.pointerEvents=on;
+    this.curT.style.cursor=this.curU.style.cursor=s.handles>.5?'ew-resize':'default';
+    // valeur vivante dans la formule
+    document.getElementById('fcalc').textContent=`${N} × 11 = ${10*N} + ${N} = ${P}`;
+  },
+});
+</script></body></html>

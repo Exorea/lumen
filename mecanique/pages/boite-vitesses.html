@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Boîte de vitesses et embrayage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Boîte de vitesses et embrayage — coupe simplifiée, vue de côté (chaque engrenage = sa silhouette).
+   Arbre moteur + arbre intermédiaire (y = 130, c1) et arbre de sortie (y = 290, c2) : entraxe D = 160 px.
+   Module m = 8 px : pignons 10, 16, 20 dents (r = 40, 64, 80) ; roues 30, 24, 20 dents (r = 120, 96, 80).
+   Rapports exacts : 30/10 = 3,0 ; 24/16 = 1,5 ; 20/20 = 1,0. Même entraxe pour les trois paires,
+   donc roue + pignon = 160 px : les dents se touchent sans se traverser.
+   Dents animées au contact : même vitesse linéaire des deux côtés (roulement sans glissement),
+   décalage du motif = theta × r. Rotations ralenties : 3 000 tr/min → 2,4 rad/s (constante WE),
+   juste pour voir tourner. Panneau, formule et couples dessinés : pures fonctions de l'état,
+   jamais du ralenti visuel (ω = 2πn/60 ; P = C·ω ≈ 47,1 kW, identique sur les trois rapports).
+   Moteur : 3 000 tr/min, 150 N·m ; sans pertes : C = 150 × rapport, n = 3 000 / rapport, P ≈ 47 kW.
+   Phases de rotation intégrées par frame (dt borné), comme sur la page vélo : les positions
+   des pièces (disques, crabot, pédale) restent de pures fonctions de l'état. */
+const NB='\u00A0';
+const YI=130, YO=290;
+const PR=[{x:395,rp:40,rr:120},{x:465,rp:64,rr:96},{x:530,rp:80,rr:80}];   // 1re, 2e, 3e
+const RAP=[3,1.5,1];
+const WE=2.4;                                   // rad/s visuels à 3 000 tr/min (ralenti)
+const RTXT=['point mort','3,0 (réduction)','1,5 (réduction)','1,0 (prise directe)'];
+const XB=[356,418,488,553];                     // positions du crabot : N, 1re, 2e, 3e
+const xBal=b=>{const i=Math.min(2,Math.max(0,Math.floor(b)));const f=b-i;return XB[i]+(XB[i+1]-XB[i])*f;};
+const mill=v=>VM.fmt(Math.round(v),0).replace(/(\d)(?=(\d{3})+$)/g,'$1'+NB);
+const off=(v,m)=>((v%m)+m)%m;
+
+let discB,balG,knob,padG,padRing,pArm,spokes,stripes=[],teethP=[],teethR=[],
+    aCm,aCs,tCm,tCs,stars,t3k,t2k,vRap,vTr,vC,gTr,gC,vP,vPw,fval,labL=[],
+    wI=0,wO=0,thE=0,thI=0,thO=0,lt=null,dragX=300,dragging=false;
+
+VM.run({
+  title:'Boîte de vitesses et embrayage', level:'Niveau 2',
+  base:{ped:0, bal:0, crash:0, formula:0, handles:0},
+  hint:'✋ appuie sur la pédale, puis glisse le levier',
+  formula:'<span><span style="color:var(--c2)">C</span> × <span style="color:var(--c3)">ω</span> = constante</span>'
+         +'<span>·</span><span id="fval"></span>',
+  steps:[
+    {caption:'Moteur : 3 000 tr/min, point mort.', dur:4400},
+    {caption:'On débraye : plus rien ne passe.', tag:'règle', state:{ped:1}, tween:1500, dur:5200},
+    {caption:'1re : 450 N·m, 1 000 tr/min.', tag:'exemple', state:{ped:0, bal:1}, tween:1800, dur:5400},
+    {caption:'2e : 225 N·m, 2 000 tr/min.', state:{bal:2}, tween:1500, dur:5000},
+    {caption:'3e : 3 000 tr/min, même puissance.', tag:'règle', state:{bal:3, formula:1}, tween:1500, dur:6600},
+    {caption:'Sans débrayer : ça craque.', tag:'contre-exemple', state:{crash:1, bal:2.15}, tween:900, dur:6000},
+    {caption:'À toi : passe les vitesses.', state:{crash:0, bal:2, handles:1}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const N=c.layer('notes'), B=c.layer('bati'), A=c.layer('arbres'), BE=c.layer('paliers'),
+          G=c.layer('eng'), CL=c.layer('embr'), CR=c.layer('crabot'), SO=c.layer('sortie'),
+          F=c.layer('fleches'), CT=c.layer('controles'), P=c.layer('panneau');
+    // note
+    const note=c.el(N,'text',{x:44,y:64,'font-size':16,fill:c.col.muted});
+    note.textContent='rotations ralenties pour voir';
+    // bâti : carter, sol
+    c.el(B,'rect',{x:330,y:40,width:315,height:400,rx:10,fill:'none',stroke:c.col.muted,'stroke-width':3,opacity:.75});
+    c.el(B,'line',{x1:50,y1:500,x2:615,y2:500,stroke:c.col.line,'stroke-width':3});
+    for(let x=62;x<612;x+=24) c.el(B,'line',{x1:x,y1:502,x2:x-13,y2:514,stroke:c.col.line,'stroke-width':2});
+    // moteur
+    c.el(A,'rect',{x:42,y:94,width:82,height:72,rx:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    const mt=c.el(A,'text',{x:83,y:136,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    mt.textContent='MOTEUR';
+    // arbres : moteur (124→302), intermédiaire (318→645), sortie (330→645)
+    c.el(A,'rect',{x:124,y:124,width:178,height:12,rx:5,fill:c.col.c1});
+    c.el(A,'rect',{x:318,y:124,width:327,height:12,rx:5,fill:c.col.c1});
+    c.el(A,'rect',{x:330,y:284,width:315,height:12,rx:5,fill:c.col.c2});
+    // bandes de rotation (traits sur les arbres, défilent à la vitesse de surface)
+    const stripe=(x1,x2,y)=>c.el(A,'line',{x1:x1,y1:y,x2:x2,y2:y,stroke:c.col.bg,'stroke-width':3,'stroke-dasharray':'8 6'});
+    stripes[0]=stripe(132,294,YI); stripes[1]=stripe(340,600,YI); stripes[2]=stripe(345,585,YO);
+    // paliers sur le carter
+    [[330,YI],[645,YI],[330,YO],[645,YO]].forEach(p=>c.el(BE,'rect',
+      {x:p[0]-7,y:p[1]-15,width:14,height:30,rx:3,fill:c.col.muted,opacity:.9}));
+    // engrenages : pignons (c1) et roues (c2), dents animées au contact
+    PR.forEach((p,i)=>{
+      c.el(G,'rect',{x:p.x-11,y:YI-p.rp,width:22,height:2*p.rp,rx:4,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+      c.el(G,'rect',{x:p.x-11,y:YO-p.rr,width:22,height:2*p.rr,rx:4,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+      teethP[i]=c.el(G,'line',{x1:p.x-11,y1:YI+p.rp+3,x2:p.x+11,y2:YI+p.rp+3,stroke:c.col.c1,'stroke-width':6,'stroke-dasharray':'7 6'});
+      teethR[i]=c.el(G,'line',{x1:p.x-11,y1:YO-p.rr-3,x2:p.x+11,y2:YO-p.rr-3,stroke:c.col.c2,'stroke-width':6,'stroke-dasharray':'7 6'});
+      const lb=c.el(G,'text',{x:p.x,y:250,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+      lb.textContent=['1re','2e','3e'][i];
+    });
+    // embrayage : disque moteur (fixe) + disque boîte (coulisse)
+    c.el(CL,'rect',{x:296,y:94,width:12,height:72,rx:3,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    discB=c.el(CL,'rect',{x:312,y:94,width:12,height:72,rx:3,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    // crabot (baladeur) sur l'arbre de sortie
+    balG=c.el(CR,'g',{});
+    c.el(balG,'rect',{x:-15,y:277,width:30,height:26,rx:5,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.el(balG,'line',{x1:-8,y1:285,x2:8,y2:285,stroke:c.col.bg,'stroke-width':3});
+    c.el(balG,'line',{x1:-8,y1:295,x2:8,y2:295,stroke:c.col.bg,'stroke-width':3});
+    // roue de sortie
+    c.el(SO,'circle',{cx:612,cy:YO,r:22,fill:'none',stroke:c.col.c2,'stroke-width':5});
+    spokes=c.el(SO,'g',{transform:'translate(612 '+YO+')'});
+    for(let k=0;k<4;k++){const a=k*Math.PI/2;
+      c.el(spokes,'line',{x1:0,y1:0,x2:16*Math.cos(a),y2:16*Math.sin(a),stroke:c.col.c2,'stroke-width':4});}
+    const sLab=c.el(SO,'text',{x:612,y:330,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    sLab.textContent='sortie';
+    // couples à l'échelle (0,45 px par N·m) + craquement
+    aCm=c.arrow(F,c.col.c1,5); aCs=c.arrow(F,c.col.c2,5);
+    tCm=c.el(F,'text',{'font-size':18,fill:c.col.c1}); tCm.textContent='150'+NB+'N·m';
+    tCs=c.el(F,'text',{'font-size':18,fill:c.col.c2}); tCs.textContent='450'+NB+'N·m';
+    let sd=''; for(let k=0;k<5;k++){const a=k*2*Math.PI/5+.5;   // étincelle au contact crabot–roue 3e
+      sd+='M'+(516+7*Math.cos(a)).toFixed(1)+' '+(290+7*Math.sin(a)).toFixed(1)
+         +'L'+(516+17*Math.cos(a)).toFixed(1)+' '+(290+17*Math.sin(a)).toFixed(1);}
+    stars=c.el(F,'path',{d:sd,fill:'none',stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round',opacity:0});
+    t2k=c.el(F,'text',{x:500,y:414,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    t2k.textContent='crabot : 2 000'+NB+'tr/min';
+    t3k=c.el(F,'text',{x:555,y:436,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    t3k.textContent='3e : 3 000'+NB+'tr/min';
+    // contrôles : pédale d'embrayage + levier
+    c.el(CT,'line',{x1:100,y1:468,x2:100,y2:500,stroke:c.col.muted,'stroke-width':4});
+    pArm=c.el(CT,'line',{x1:100,y1:468,x2:122,y2:421,stroke:c.col.ink,'stroke-width':6,'stroke-linecap':'round'});
+    padG=c.el(CT,'g',{});
+    c.el(padG,'circle',{cx:0,cy:0,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    padRing=c.el(CT,'circle',{cx:122,cy:421,r:16,fill:'none',stroke:c.col.ink,'stroke-width':3,opacity:0});
+    const emb=c.el(CT,'text',{x:168,y:476,'font-size':16,fill:c.col.muted});
+    emb.textContent='embrayage';
+    c.el(CT,'rect',{x:268,y:452,width:304,height:18,rx:9,fill:'none',stroke:c.col.line,'stroke-width':3});
+    [300,380,460,540].forEach(x=>c.el(CT,'line',{x1:x,y1:456,x2:x,y2:466,stroke:c.col.line,'stroke-width':3}));
+    labL=[300,380,460,540].map((x,i)=>{
+      const e=c.el(CT,'text',{x:x,y:494,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+      e.textContent=['N','1','2','3'][i]; return e;});
+    knob=c.el(CT,'circle',{cx:300,cy:461,r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    // panneau
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const pl=(y,txt,fs)=>{const e=c.el(P,'text',{x:700,y:y,'font-size':fs||18,fill:c.col.muted});e.textContent=txt;return e;};
+    const pr=(y,fs,fw,col)=>c.el(P,'text',{x:940,y:y,'font-size':fs,'font-weight':fw,'text-anchor':'end',fill:col});
+    pl(84,'moteur');
+    pr(86,21,700,c.col.c3).textContent=mill(3000)+NB+'tr/min';
+    pr(118,21,700,c.col.c1).textContent='150'+NB+'N·m';
+    c.el(P,'line',{x1:700,y1:140,x2:940,y2:140,stroke:c.col.line,'stroke-width':2});
+    pl(168,'sortie');
+    pl(200,'rapport');
+    vRap=pr(202,18,700,c.col.ink);
+    pl(238,'vitesse');
+    vTr=pr(240,22,700,c.col.c3);
+    gTr=c.el(P,'rect',{x:700,y:252,width:0,height:12,rx:3,fill:c.col.c3});
+    pl(290,'couple');
+    vC=pr(292,22,700,c.col.c2);
+    gC=c.el(P,'rect',{x:700,y:304,width:0,height:12,rx:3,fill:c.col.c2});
+    c.el(P,'line',{x1:700,y1:326,x2:940,y2:326,stroke:c.col.line,'stroke-width':2});
+    vPw=pl(362,'puissance');
+    vP=pr(398,26,700,c.col.ink);
+    pl(470,'idéal : sans frottement',16);
+    // poignées : pédale (glisser) et levier (glisser) ; on ne passe qu'embrayage enfoncé
+    c.drag(padRing,p=>{ c.stop('ped');
+      const a=Math.atan2(468-p.y,p.x-100)*180/Math.PI;
+      c.state.ped=c.clamp((65-a)/45,0,1); });
+    c.drag(knob,p=>{ dragX=c.clamp(p.x,300,540); dragging=true;
+      if(c.state.ped>.5){ c.stop('bal'); c.state.bal=(dragX-300)/80; } },
+      ()=>{ dragging=true; },
+      ()=>{ dragging=false;
+        if(c.state.ped>.5){ const b=Math.round(c.state.bal); c.stop('bal'); c.state.bal=b; } });
+    fval=document.getElementById('fval');
+  },
+  render(c,s,t){
+    const dt=lt===null?0:Math.min(.05,Math.max(0,t-lt)); lt=t;
+    const eng=1-s.ped;
+    // vitesses : intermédiaire = moteur si embrayé, sortie via le rapport (intégration par frame)
+    const bal=Math.min(3,Math.max(0,s.bal));
+    wI+=(WE*eng-wI)*Math.min(1,dt*3);
+    const rb=Math.round(bal), near=Math.abs(bal-rb)<=.12;
+    const k=(s.crash>.5)?2:((near&&rb>=1)?rb:0);  // ça craque : la 2e engrène encore
+    if(k) wO+=(wI/RAP[k-1]-wO)*Math.min(1,dt*4);
+    else if(s.ped>.5) wO+=(0-wO)*Math.min(1,dt*2);
+    thE+=WE*dt; thI+=wI*dt; thO+=wO*dt;
+    // valeurs réelles, pures fonctions de l'état (indépendantes du ralenti visuel)
+    const nOut=k?3000*eng/RAP[k-1]:0;              // tr/min en sortie
+    const cOut=k?150*RAP[k-1]*eng:0;               // N·m en sortie
+    // disque côté boîte : coulisse quand on débraye
+    c.set(discB,{x:312+28*s.ped});
+    // bandes de rotation : dessus des arbres (moteur et intermédiaire vers +x, sortie vers −x)
+    c.set(stripes[0],{'stroke-dashoffset':off(-thE*6,14).toFixed(2)});
+    c.set(stripes[1],{'stroke-dashoffset':off(-thI*6,14).toFixed(2)});
+    c.set(stripes[2],{'stroke-dashoffset':off(thO*6,14).toFixed(2)});
+    // dents au contact : même vitesse linéaire des deux côtés (décalage = theta × r)
+    for(let i=0;i<3;i++){
+      c.set(teethP[i],{'stroke-dashoffset':off(thI*PR[i].rp,13).toFixed(2)});
+      c.set(teethR[i],{'stroke-dashoffset':off(thI*PR[i].rp+6.5,13).toFixed(2)});
+    }
+    // crabot (tremble au craquement)
+    const bx=xBal(bal)+(s.crash>.5?4*Math.sin(t*38):0);
+    c.set(balG,{transform:'translate('+bx.toFixed(1)+' 0)'});
+    // roue de sortie (sens inverse : −theta)
+    c.set(spokes,{transform:'translate(612 '+YO+') rotate('+(-thO*180/Math.PI).toFixed(2)+')'});
+    // couples à l'échelle
+    const op=Math.min(1,cOut/50);
+    aCm.set({x:120,y:207},{x:187,y:207},op);
+    aCs.set({x:120,y:257},{x:(120+cOut*.45).toFixed(1),y:257},op);
+    c.set(tCm,{x:120,y:198,opacity:op});
+    c.set(tCs,{x:120,y:248,opacity:op});
+    tCs.textContent=mill(cOut)+NB+'N·m';
+    // craquement
+    c.set(stars,{opacity:s.crash*(0.55+0.45*Math.sin(t*17))});
+    c.set(t2k,{opacity:s.crash});
+    c.set(t3k,{opacity:s.crash});
+    // contrôles
+    const blocked=dragging&&s.ped<=.5;
+    const kx=blocked?300+80*bal+2.5*Math.sin(t*30):300+80*bal;
+    c.set(knob,{cx:kx.toFixed(1)});
+    const ang=(65-45*s.ped)*Math.PI/180, px=100+52*Math.cos(ang), py=468-52*Math.sin(ang);
+    c.set(pArm,{x2:px.toFixed(1),y2:py.toFixed(1)});
+    c.set(padG,{transform:'translate('+px.toFixed(1)+' '+py.toFixed(1)+')'});
+    c.set(padRing,{cx:px.toFixed(1),cy:py.toFixed(1),
+      opacity:s.handles*(blocked?0.55+0.45*Math.sin(t*10):1)});
+    const grab=s.handles>.5;
+    knob.style.pointerEvents=grab?'auto':'none'; knob.style.cursor=grab?'grab':'default';
+    padRing.style.pointerEvents=grab?'auto':'none'; padRing.style.cursor=grab?'ns-resize':'default';
+    const idx=Math.round(bal);
+    labL.forEach((e,i)=>e.setAttribute('fill',i===idx?c.col.ink:c.col.muted));
+    // panneau : valeurs réelles (moteur 3 000 tr/min, 150 N·m, sans pertes)
+    vRap.textContent=RTXT[k];
+    vTr.textContent=mill(nOut)+NB+'tr/min';
+    vC.textContent=Math.round(cOut)+NB+'N·m';
+    gTr.setAttribute('width',Math.max(0,240*nOut/3000).toFixed(1));
+    gC.setAttribute('width',Math.max(0,240*cOut/450).toFixed(1));
+    c.set(vPw,{opacity:s.formula}); c.set(vP,{opacity:s.formula});
+    const om=nOut*Math.PI/30, pw=cOut*om/1000;    // ω = 2πn/60 ; P = C·ω ≈ 47 kW
+    vP.textContent='≈ '+VM.fmt(pw,0)+NB+'kW';
+    fval.textContent=mill(cOut)+NB+'N·m × '+VM.fmt(om,1)+NB+'rad/s ≈ '+VM.fmt(pw,0)+NB+'kW';
+  },
+});
+</script></body></html>

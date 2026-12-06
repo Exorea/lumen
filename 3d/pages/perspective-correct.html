@@ -14,8 +14,8 @@
    Each screen cell finds its triangle and barycentric weights λ (in SCREEN space), then
    affine:  uv = Σ λi uvi
    correct: uv = (Σ λi uvi / wi) / (Σ λi / wi), with w = depth.  */
-const CELL=6, F=200, FY=270, HZ=105;                    // cell size, focal scale, horizon y
-const PAN=[{cx:255,label:'affine',col:'c1'},{cx:745,label:'perspective-correct',col:'c2'}];
+const CELL=6, F=125, FY=270, HZ=105;                    // cell size, focal scale, horizon y
+const PAN=[{cx:160,label:'affine',col:'c1'},{cx:500,label:'perspective-correct',col:'c2'}];
 const X0=40, X1=470;                             // half-panel width bounds handled per panel
 let E={}, lastT=-1, grids=[];
 
@@ -46,23 +46,39 @@ VM.run({
     const L=layer('panels'), T=layer('top');
     PAN.forEach((P,k)=>{
       const g=el(L,'g',{transform:`translate(${P.cx},${HZ})`});
-      el(g,'rect',{x:-225,y:-45,width:450,height:340,rx:12,fill:col.panel,stroke:col.line});
+      el(g,'rect',{x:-140,y:-45,width:280,height:340,rx:12,fill:col.panel,stroke:col.line});
       const lt=el(g,'text',{x:0,y:-19,'text-anchor':'middle','font-size':19,'font-weight':600,fill:col[P.col]}); lt.textContent=P.label;
       const tex=el(g,'g'); const cells=[];
       // pre-create the cell grid covering the region below the horizon
-      for(let y=10;y<278;y+=CELL) for(let x=-215;x<215;x+=CELL)
+      for(let y=10;y<278;y+=CELL) for(let x=-130;x<130;x+=CELL)
         cells.push({x:x+CELL/2,y:y+CELL/2,e:el(tex,'rect',{x,y,width:CELL+.4,height:CELL+.4,opacity:0})});
       const out=el(g,'polygon',{fill:'none',stroke:col.ink,'stroke-width':2,'stroke-linejoin':'round'});
       const dia=el(g,'line',{stroke:col.ink,'stroke-width':1.5,'stroke-dasharray':'5 5'});
       const seam=el(g,'line',{stroke:col[P.col],'stroke-width':4,'stroke-linecap':'round'});
       grids.push({g,tex,cells,out,dia,seam});
     });
+    // right readout panel (phone: below the figure)
+    const R=el(L,'g');
+    el(R,'rect',{x:690,y:60,width:280,height:340,rx:12,fill:col.panel,stroke:col.line});
+    const rtt=el(R,'text',{x:830,y:92,'text-anchor':'middle','font-size':19,'font-weight':600,fill:col.ink}); rtt.textContent='Readout';
+    el(R,'line',{x1:715,x2:945,y1:108,y2:108,stroke:col.line});
+    const row=(y,label)=>{ const l=el(R,'text',{x:715,y,'font-size':14,fill:col.muted}); l.textContent=label;
+      return el(R,'text',{x:945,y,'text-anchor':'end','font-size':17,'font-weight':600,fill:col.ink,'font-family':'monospace'}); };
+    E.tiltV=row(142,'tilt t');    E.tiltV.textContent='0.55';
+    E.wV=row(174,'depth w');      E.wV.textContent='4.70';
+    E.rV=row(206,'far / near');   E.rV.textContent='0.21';
+    el(R,'line',{x1:715,x2:945,y1:228,y2:228,stroke:col.line});
+    const note=(y,txt,ck)=>{ el(R,'circle',{cx:721,cy:y-4,r:4,fill:col[ck]});
+      const n=el(R,'text',{x:733,y,'font-size':12.5,fill:col.muted}); n.textContent=txt; };
+    note(258,'affine: straight lines on screen','c1');
+    note(284,'correct: interpolate u/w, 1/w','c2');
+    note(310,'the seam kinks when w > 1','ink');
     // tilt slider
     E.sl=el(T,'g');
-    el(E.sl,'line',{x1:330,x2:670,y1:500,y2:500,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
-    const st=el(E.sl,'text',{x:320,y:506,'text-anchor':'end','font-size':16,fill:col.muted}); st.textContent='tilt';
+    el(E.sl,'line',{x1:90,x2:570,y1:500,y2:500,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
+    const st=el(E.sl,'text',{x:80,y:506,'text-anchor':'end','font-size':16,fill:col.muted}); st.textContent='tilt';
     E.knob=el(E.sl,'circle',{cy:500,r:12,fill:col.acc});
-    c.drag(E.knob,p=>{ c.state.tilt=c.clamp((p.x-330)/340,0,1); c.stop('tilt'); });
+    c.drag(E.knob,p=>{ c.state.tilt=c.clamp((p.x-90)/480,0,1); c.stop('tilt'); });
   },
   render(c,s){
     const {set,col}=c;
@@ -93,7 +109,10 @@ VM.run({
         });
       });
     }
-    set(E.sl,{opacity:s.handles}); set(E.knob,{cx:330+340*s.tilt}); E.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    set(E.sl,{opacity:s.handles}); set(E.knob,{cx:90+480*s.tilt}); E.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    E.tiltV.textContent=s.tilt.toFixed(2);
+    E.wV.textContent=(1.4+6*s.tilt).toFixed(2);
+    E.rV.textContent=(1/(1.4+6*s.tilt)).toFixed(2);
     const r=document.getElementById('rv'); if(r) r.textContent=(1.4+6*s.tilt).toFixed(2);
   }
 });

@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · L'ordre des opérations</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L'ordre des opérations : dans 2 + 3 × 4, la multiplication passe avant l'addition.
+   Les parenthèses passent avant tout ; sans cette convention d'écriture, il faudrait
+   des parenthèses partout. Dernière étape : on glisse les parenthèses le long de
+   l'expression et les deux chemins de calcul se mettent à jour. */
+const TX=[110,192,274,356,438], TBASE=170;   // centres des jetons « 2 + 3 × 4 »
+const GAP=[72,151,233,314,398,476];           // interlignes : positions d'accroche des parenthèses
+const LGAP=[GAP[0],GAP[2],GAP[4]];            // accroches de la parenthèse ouvrante (indices 0, 2, 4)
+const RGAP=[GAP[1],GAP[3],GAP[5]];            // accroches de la parenthèse fermante (indices 1, 3, 5)
+const near=(a,x)=>{let b=0,d=1e9;for(let i=0;i<a.length;i++){const q=Math.abs(a[i]-x);if(q<d){d=q;b=i}}return b;};
+const pOpen=x=>'M '+(x+13)+' 100 C '+(x-9)+' 128, '+(x-9)+' 170, '+(x+13)+' 198';
+const pClose=x=>'M '+(x-13)+' 100 C '+(x+9)+' 128, '+(x+9)+' 170, '+(x-13)+' 198';
+const expr=(l,r)=>{const tk=['2',' + ','3',' × ','4'];let o='';
+  for(let k=0;k<5;k++){ if(l===k)o+='('; if(r===k)o+=')'; o+=tk[k]; }
+  if(r===5)o+=')'; return o;};
+const cas=(l,r)=>{                // lignes de calcul et résultat selon les parenthèses
+  if(l===0&&r===3) return {l1:'(2 + 3) = 5',l2:'5 × 4 = 20',v:'20'};
+  if(l===2&&r===5) return {l1:'(3 × 4) = 12',l2:'2 + 12 = 14',v:'14'};
+  return {l1:'3 × 4 = 12',l2:'2 + 12 = 14',v:'14'}; };
+
+VM.run({
+  title:'L’ordre des opérations', level:'Calcul mental',
+  base:{ex:0,eq:0,p2:0,p3:0,par:0,pri:0,ech:0,lim:0,r20:0,r14:0,live:0,formula:0,handles:0,Lx:233,Rx:314},
+  hint:'✋ glisse les parenthèses',
+  steps:[
+    {caption:'Une expression, deux opérations.', state:{ex:1,eq:1}, dur:4200},
+    {caption:'Lu de gauche à droite : 20 ?', state:{p2:1,r20:1}, dur:5600},
+    {caption:'La multiplication passe avant l’addition.', tag:'règle', state:{eq:0,p2:0,p3:1,r14:1,formula:1}, dur:6000},
+    {caption:'Pour additionner d’abord : des parenthèses.', tag:'exemple', state:{p3:0,par:1}, dur:5600},
+    {caption:'Parenthèses, puis × ÷, puis + −.', tag:'règle', state:{par:0,p3:1,pri:1,ech:1}, dur:6400},
+    {caption:'Une convention d’écriture, pas une loi.', tag:'limite', state:{p3:0,pri:0,lim:1}, dur:6200},
+    {caption:'À toi : glisse les parenthèses.', state:{lim:0,live:1,handles:1}, hold:true},
+  ],
+  setup(c){
+    const EX=c.layer('ex'), AR=c.layer('arcs'), LI=c.layer('lignes'), BA=c.layer('badges'),
+          PA=c.layer('parens'), LM=c.layer('limite'), LV=c.layer('live'), PN=c.layer('panneau');
+    const txt=(ly,x,y,size,fill,anchor)=>c.el(ly,'text',{x:x,y:y,'font-size':size,'font-weight':700,
+      'text-anchor':anchor||'start',fill:fill,opacity:0});
+    // ----- expression 2 + 3 × 4 -----
+    this.tok=['2','+','3','×','4'].map((ch,i)=>{
+      const e=txt(EX,TX[i],TBASE,80,c.col.c3,'middle'); e.textContent=ch; return e; });
+    this.eqEq=txt(EX,540,TBASE,56,c.col.ink,'middle'); this.eqEq.textContent='=';
+    this.eqVal=txt(EX,606,TBASE,56,c.col.c1,'middle');
+    // ----- arcs de lecture sous les jetons -----
+    this.arcA=c.el(AR,'path',{d:'M 92 212 Q 192 244 292 212',fill:'none',stroke:c.col.c2,
+      'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.arcB=c.el(AR,'path',{d:'M 254 212 Q 357 244 460 212',fill:'none',stroke:c.col.good,
+      'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    const gl=p=>{try{return p.getTotalLength()||300}catch(e){return 300}};
+    this.lenA=gl(this.arcA); this.arcA.setAttribute('stroke-dasharray',this.lenA);
+    this.lenB=gl(this.arcB); this.arcB.setAttribute('stroke-dasharray',this.lenB);
+    // ----- chemin « de gauche à droite » (c2, barré) -----
+    this.la1=txt(LI,84,306,44,c.col.c2); this.la1.textContent='2 + 3 = 5';
+    this.la2a=txt(LI,84,368,44,c.col.c2); this.la2a.textContent='5 × 4 =';
+    this.la2b=txt(LI,84,368,44,c.col.c2); this.la2b.textContent='20';
+    this.strike=c.el(LI,'line',{stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    // ----- chemin « × d'abord » (good) -----
+    this.lb1=txt(LI,84,306,44,c.col.good); this.lb1.textContent='3 × 4 = 12';
+    this.lb2a=txt(LI,84,368,44,c.col.good); this.lb2a.textContent='2 + 12 =';
+    this.lb2b=txt(LI,84,368,44,c.col.good); this.lb2b.textContent='14';
+    this.ell=c.el(LI,'ellipse',{fill:'none',stroke:c.col.good,'stroke-width':4,opacity:0});
+    // ----- badges de rang (× : rang 2, + : rang 3) -----
+    const badge=(x,y,col,num)=>{
+      const g=c.el(BA,'g',{opacity:0});
+      c.el(g,'circle',{cx:x,cy:y,r:20,fill:'none',stroke:col,'stroke-width':4});
+      const t=c.el(g,'text',{x:x,y:y+9,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:col});
+      t.textContent=num; return g; };
+    this.bmul=badge(60,290,c.col.good,'2');   // ② devant « 3 × 4 = 12 »
+    this.badd=badge(60,352,c.col.ink,'3');    // ③ devant « 2 + 12 = 14 »
+    // ----- parenthèses (élément manipulé, acc) -----
+    this.pL=c.el(PA,'path',{fill:'none',stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    this.pR=c.el(PA,'path',{fill:'none',stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    // ----- limite : avec ou sans la convention -----
+    this.ll1=txt(LM,84,300,20,c.col.c2); this.ll1.textContent='sans la règle';
+    this.lv1=txt(LM,84,354,44,c.col.c2); this.lv1.textContent='(2 + (3 × 4)) = 14';
+    this.ll2=txt(LM,84,418,20,c.col.good); this.ll2.textContent='avec la règle';
+    this.lv2=txt(LM,84,474,44,c.col.good); this.lv2.textContent='2 + 3 × 4 = 14';
+    // ----- dernière étape : rail, poignées, deux chemins côte à côte -----
+    this.rail=c.el(LV,'line',{x1:60,y1:252,x2:488,y2:252,stroke:c.col.muted,'stroke-width':3,opacity:0});
+    this.ticks=GAP.map(x=>c.el(LV,'line',{x1:x,y1:244,x2:x,y2:260,stroke:c.col.muted,'stroke-width':3,opacity:0}));
+    this.hL=c.el(LV,'circle',{r:23,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+    this.hR=c.el(LV,'circle',{r:23,fill:'none',stroke:c.col.acc,'stroke-width':3,opacity:0});
+    this.kL=c.el(LV,'circle',{r:16,fill:c.col.acc,opacity:0});
+    this.kR=c.el(LV,'circle',{r:16,fill:c.col.acc,opacity:0});
+    this.panA=c.el(LV,'g',{opacity:0});
+    this.rA=c.el(this.panA,'rect',{x:68,y:306,width:348,height:160,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const tA=txt(this.panA,86,346,20,c.col.muted); tA.textContent='pas à pas';
+    this.pas1=txt(this.panA,86,404,34,c.col.ink);
+    this.pas2=txt(this.panA,86,458,34,c.col.ink);
+    this.panB=c.el(LV,'g',{opacity:0});
+    this.rB=c.el(this.panB,'rect',{x:432,y:306,width:182,height:160,rx:12,fill:c.col.panel,stroke:c.col.good,'stroke-width':5});
+    const tB=txt(this.panB,523,346,20,c.col.muted,'middle'); tB.textContent='résultat';
+    this.resB=c.el(this.panB,'text',{x:523,y:436,'font-size':72,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    // zone de préhension : le parenthèse la plus proche du doigt bouge
+    this.zone=c.el(LV,'rect',{x:55,y:70,width:460,height:225,fill:'transparent'});
+    this.zone.style.pointerEvents='none';
+    let grab=0;
+    const q=()=>{ const l=near(LGAP,c.state.Lx)*2, r=Math.max(near(RGAP,c.state.Rx)*2+1,l+1);
+      return [GAP[l],GAP[r]]; };
+    c.drag(this.zone,
+      p=>{ if(!grab) return; const G=q();
+        if(grab===1) c.state.Lx=c.clamp(p.x,58,Math.min(412,G[1]-28));
+        else c.state.Rx=c.clamp(p.x,Math.max(137,G[0]+28),490); },
+      p=>{ const G=q(); grab=(Math.abs(p.x-G[0])<=Math.abs(p.x-G[1]))?1:2; },
+      ()=>{ grab=0; });
+    // ----- panneau de droite : deux résultats + échelle des priorités -----
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.gA=c.el(PN,'g',{opacity:0});
+    const eA=c.el(this.gA,'text',{x:756,y:68,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    eA.textContent='sans priorité';
+    c.el(this.gA,'rect',{x:698,y:80,width:116,height:124,rx:10,fill:'none',stroke:c.col.c2,'stroke-width':3});
+    const vA=c.el(this.gA,'text',{x:756,y:172,'font-size':64,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    vA.textContent='20';
+    c.el(this.gA,'line',{x1:713,y1:161,x2:799,y2:131,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
+    this.gB=c.el(PN,'g',{opacity:0});
+    const eB=c.el(this.gB,'text',{x:884,y:68,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    eB.textContent='× d’abord';
+    c.el(this.gB,'rect',{x:826,y:80,width:116,height:124,rx:10,fill:'none',stroke:c.col.good,'stroke-width':3});
+    const vB=c.el(this.gB,'text',{x:884,y:172,'font-size':64,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    vB.textContent='14';
+    const rung=(y0,col,num,sym,size,word)=>{
+      const g=c.el(PN,'g',{opacity:0.12});
+      c.el(g,'rect',{x:698,y:y0,width:244,height:56,rx:10,fill:'none',stroke:col,'stroke-width':3});
+      c.el(g,'circle',{cx:724,cy:y0+28,r:15,fill:'none',stroke:col,'stroke-width':3.5});
+      const n=c.el(g,'text',{x:724,y:y0+36,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:col});
+      n.textContent=num;
+      const s=c.el(g,'text',{x:792,y:y0+37,'font-size':size,'font-weight':700,'text-anchor':'middle',fill:col});
+      s.textContent=sym;
+      if(word){ const w=c.el(g,'text',{x:934,y:y0+35,'font-size':18,'text-anchor':'end',fill:c.col.muted});
+        w.textContent=word; }
+      return g; };
+    this.r1=rung(246,c.col.acc,'1','( )',30,'parenthèses');
+    this.r2=rung(312,c.col.good,'2','× et ÷',26);
+    this.r3=rung(378,c.col.ink,'3','+ et −',26);
+    this.n1=c.el(PN,'text',{x:820,y:458,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.n1.textContent='à priorité égale,';
+    this.n2=c.el(PN,'text',{x:820,y:482,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.n2.textContent='de gauche à droite';
+    // formule, mise à jour en direct à la dernière étape
+    c.formula.innerHTML='<span id="pfx" style="color:'+c.col.c3+'">2 + 3 × 4</span><span>=</span>'
+      +'<span id="pfv" style="color:'+c.col.good+'">14</span>';
+    this.FX=document.getElementById('pfx'); this.FV=document.getElementById('pfv');
+  },
+  render(c,s,t){
+    // parenthèses : accroches quantifiées, la fermante reste après l'ouvrante
+    const eL=near(LGAP,s.Lx)*2;
+    const eR=Math.max(near(RGAP,s.Rx)*2+1,eL+1);
+    const isA=(eL===0&&eR===3);           // (2 + 3) × 4 : le seul chemin qui donne 20
+    // expression
+    for(let i=0;i<5;i++){ const o=c.smooth(0.06+i*0.13,0.4+i*0.13,s.ex);
+      c.set(this.tok[i],{opacity:o,y:TBASE+24*(1-o)}); }
+    // valeur affichée à droite de l'expression
+    let ev='',ec=c.col.c1;
+    if(s.live>0.5){ ev=isA?'20':'14'; ec=isA?c.col.c2:c.col.good; }
+    else if(s.par>0.45){ ev='20'; ec=c.col.c2; }
+    else if(s.p3>0.45){ ev='14'; ec=c.col.good; }
+    else if(s.eq>0.5){ ev='?'; }
+    const eo=ev?c.smooth(0.5,0.8,s.ex):0;
+    c.set(this.eqEq,{opacity:eo}); c.set(this.eqVal,{opacity:eo,fill:ec}); this.eqVal.textContent=ev;
+    // arcs de lecture
+    const uA=c.smooth(0,0.55,s.p2), uB=c.smooth(0,0.55,s.p3);
+    c.set(this.arcA,{opacity:s.p2*(1-s.par),'stroke-dashoffset':this.lenA*(1-uA)});
+    c.set(this.arcB,{opacity:s.p3*(1-s.pri),'stroke-dashoffset':this.lenB*(1-uB)});
+    // lignes du chemin « de gauche à droite »
+    const dA=Math.max(s.p2,s.par);
+    c.set(this.la1,{opacity:dA*c.smooth(0.05,0.4,dA)});
+    c.set(this.la2a,{opacity:dA*c.smooth(0.45,0.75,dA)});
+    c.set(this.la2b,{opacity:dA*c.smooth(0.45,0.75,dA)});
+    c.set(this.strike,{opacity:s.p2*c.smooth(0.8,1,s.p2)*(1-s.par)});
+    // lignes du chemin « × d'abord »
+    c.set(this.lb1,{opacity:s.p3*c.smooth(0.05,0.4,s.p3)});
+    c.set(this.lb2a,{opacity:s.p3*c.smooth(0.45,0.75,s.p3)});
+    c.set(this.lb2b,{opacity:s.p3*c.smooth(0.45,0.75,s.p3)});
+    c.set(this.ell,{opacity:s.p3*c.smooth(0.8,1,s.p3)});
+    // mesures paresseuses : trait qui barre le 20, ellipse autour du 14
+    if(!this.mA&&dA>0.05){ this.mA=1; this.la2b.setAttribute('x',84+this.la2a.getComputedTextLength()+12);
+      const b=this.la2b.getBBox();
+      c.line(this.strike,{x:b.x-5,y:b.y+b.height-4},{x:b.x+b.width+5,y:b.y+4}); }
+    if(!this.mB&&s.p3>0.05){ this.mB=1; this.lb2b.setAttribute('x',84+this.lb2a.getComputedTextLength()+12);
+      const b=this.lb2b.getBBox();
+      c.set(this.ell,{cx:b.x+b.width/2,cy:b.y+b.height/2,rx:b.width/2+12,ry:b.height/2+9}); }
+    // badges de rang
+    c.set(this.bmul,{opacity:s.pri*c.smooth(0.1,0.5,s.pri)});
+    c.set(this.badd,{opacity:s.pri*c.smooth(0.5,0.9,s.pri)});
+    // parenthèses : fixes à l'étape 4, portées par les poignées à la dernière
+    let px=GAP[0], qx=GAP[3], pa=s.par;
+    if(s.live>0.02){ px=GAP[eL]; qx=GAP[eR]; pa=s.live; }
+    this.pL.setAttribute('d',pOpen(px)); this.pR.setAttribute('d',pClose(qx));
+    c.set(this.pL,{opacity:pa}); c.set(this.pR,{opacity:pa});
+    // limite : avec ou sans la convention
+    const l1=c.smooth(0,0.45,s.lim), l2=c.smooth(0.5,0.95,s.lim);
+    c.set(this.ll1,{opacity:l1,y:300+16*(1-l1)});
+    c.set(this.lv1,{opacity:l1,y:354+16*(1-l1)});
+    c.set(this.ll2,{opacity:l2,y:418+16*(1-l2)});
+    c.set(this.lv2,{opacity:l2,y:474+16*(1-l2)});
+    // dernière étape interactive
+    const act=s.handles>0.5;
+    this.zone.style.pointerEvents=act?'all':'none';
+    this.zone.style.cursor=act?'grab':'default';
+    const lv=s.live;
+    c.set(this.rail,{opacity:lv*0.5});
+    this.ticks.forEach(k=>c.set(k,{opacity:lv*0.6}));
+    c.set(this.hL,{opacity:lv*0.35,cx:GAP[eL],cy:252,r:23+1.5*Math.sin(t*2.4)});
+    c.set(this.hR,{opacity:lv*0.35,cx:GAP[eR],cy:252,r:23+1.5*Math.sin(t*2.4+1.5)});
+    c.set(this.kL,{opacity:lv,cx:GAP[eL],cy:252});
+    c.set(this.kR,{opacity:lv,cx:GAP[eR],cy:252});
+    const K=cas(eL,eR), rc=isA?c.col.c2:c.col.good;
+    c.set(this.panA,{opacity:lv});
+    c.set(this.panB,{opacity:lv});
+    this.pas1.textContent=K.l1; this.pas2.textContent=K.l2;
+    this.resB.textContent=K.v;
+    this.resB.setAttribute('fill',rc);
+    this.rB.setAttribute('stroke',rc);
+    // panneau de droite
+    c.set(this.gA,{opacity:s.r20}); c.set(this.gB,{opacity:s.r14});
+    c.set(this.r1,{opacity:0.12+0.88*Math.max(s.par,s.ech)});
+    c.set(this.r2,{opacity:0.12+0.88*Math.max(s.r14,s.ech)});
+    c.set(this.r3,{opacity:0.12+0.88*s.ech});
+    c.set(this.n1,{opacity:s.ech}); c.set(this.n2,{opacity:s.ech});
+    // formule (littéral = numérique)
+    let fx='2 + 3 × 4', fv='14', fc=c.col.good;
+    if(s.live>0.02){ fx=expr(eL,eR); fv=isA?'20':'14'; fc=isA?c.col.c2:c.col.good; }
+    else if(s.par>0.45){ fx='(2 + 3) × 4'; fv='20'; fc=c.col.c2; }
+    this.FX.textContent=fx; this.FV.textContent=fv; this.FV.style.color=fc;
+  },
+});
+</script></body></html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Les ballasts du sous-marin</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Coupe d'un sous-marin. Masses en tonnes (t), volumes en m³, forces en MN (1 MN = un million de newtons).
+   Poids P = m·g ; poussée d'Archimède Π = ρ·V·g, avec ρ = 1 025 kg/m³ (eau de mer) et V = volume immergé.
+   Coque 2 000 m³ → Π(max) = 20,09 MN ; masse sans eau de ballast 1 980 t → P = 19,40 MN ;
+   ballasts 100 m³ (102,5 t d'eau quand ils sont pleins) : équilibre immergé à 68 % de remplissage.
+   Flèches de force à l'échelle : 5,5 px par MN. g = 9,8 N/kg. Schéma pas à l'échelle. */
+const RHO=1025, VCOQ=2000, MS=1980, VBALL=100, G=9.8;
+const MEAU=RHO*VBALL/1000;                 // 102,5 t d'eau par ballast plein
+const MEQ=RHO*VCOQ/1000;                   // 2 050 t : masse d'équilibre immergé
+const FEQ=(MEQ-MS)/MEAU;                   // ≈ 0,683 : remplissage d'équilibre
+const fr=(x,n,u)=>VM.fmt(x,n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0')+(u?'\u00A0'+u:'');
+
+VM.run({
+  title:'Les ballasts du sous-marin', level:'Niveau 5',
+  base:{f:0, plong:0, purge:0, flux:0, air:0, formula:0, handles:0},
+  hint:'✋ curseur : remplis ou vide les ballasts',
+  formula:'<span>Π = ρ<sub>eau</sub>·V·g</span><span>=</span><span>'+VM.frac('1\u00A0025\u00A0kg','m\u00B3')+
+          ' × <span id="vArch">2\u00A0000</span>\u00A0m³ × 9,8\u00A0N/kg</span><span>≈</span><span id="pArch">20,1\u00A0MN</span>',
+  explain:'<p>La poussée d\u2019Archimède est le poids de l\u2019eau déplacée : ρ·V·g. Elle ne dépend que du volume immergé : en plongée, elle est fixe.</p><p>Le sous-marin, lui, change de masse. L\u2019eau qui entre dans les ballasts l\u2019alourdit (il plonge), l\u2019air comprimé la chasse (il remonte). À 2\u00A0050\u00A0t, poids et poussée s\u2019égalent : il reste à profondeur.</p>',
+  steps:[
+    {caption:'En surface : poussée = poids, il flotte.', tag:'règle', state:{}, dur:5200},
+    {caption:'Les purges s\u2019ouvrent : l\u2019eau entre, il plonge.', tag:'règle',
+      state:{purge:1, flux:1, f:1, plong:.3}, tween:1700, dur:6500},
+    {caption:'Il se règle : poids = poussée, il reste.', state:{flux:0, purge:0, f:FEQ, plong:1}, tween:1900, dur:6500},
+    {caption:'L\u2019air comprimé chasse l\u2019eau : il remonte.', tag:'exemple',
+      state:{air:1, purge:1, f:.1, plong:0}, tween:2300, dur:6500},
+    {caption:'Archimède : poussée = poids d\u2019eau déplacée.', tag:'règle', state:{air:0, f:FEQ, formula:1}, dur:7000},
+    {caption:'À toi : remplis ou vide les ballasts.', state:{f:.8, plong:1, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const M=c.layer('mer'), S=c.layer('sub'), T=c.layer('tint'),
+          F=c.layer('forces'), U=c.layer('ui'), PN=c.layer('panneau');
+    // mer et fond marin
+    c.el(M,'rect',{x:40,y:120,width:600,height:310,fill:c.col.c4,opacity:.13});
+    c.el(M,'line',{x1:40,y1:430,x2:640,y2:430,stroke:c.col.line,'stroke-width':3});
+    for(let x=52;x<640;x+=22) c.el(M,'line',{x1:x,y1:432,x2:x-14,y2:446,stroke:c.col.line,'stroke-width':2});
+    // sous-marin (coords locales, centre de coque en y = 0)
+    this.sub=c.el(S,'g',{});
+    c.el(this.sub,'rect',{x:-170,y:-60,width:340,height:120,rx:60,fill:c.col.acc,stroke:c.col.line,'stroke-width':3});
+    c.el(this.sub,'path',{d:'M-45 -58L-36 -102L36 -102L45 -58Z',fill:c.col.acc,stroke:c.col.line,'stroke-width':3});
+    c.el(this.sub,'path',{d:'M14 -102L14 -124L26 -124',stroke:c.col.line,'stroke-width':4,fill:'none','stroke-linecap':'round'});
+    // ballasts : intérieur blanc (air), eau qui monte, contour
+    const defs=c.el(c.svg,'defs',{});
+    const clip=(id,x)=>{ const cp=c.el(defs,'clipPath',{id}); c.el(cp,'rect',{x:x,y:-10,width:100,height:60,rx:7}); };
+    clip('clipAv',-150); clip('clipAr',50);
+    const tank=(x,cp,name)=>{
+      c.el(this.sub,'rect',{x:x,y:-10,width:100,height:60,rx:7,fill:c.col.ink,opacity:.92});
+      this[name]=c.el(this.sub,'rect',{x:x-4,y:50,width:108,height:0,fill:c.col.c4,opacity:.95,'clip-path':'url(#'+cp+')'});
+      c.el(this.sub,'rect',{x:x,y:-10,width:100,height:60,rx:7,fill:'none',stroke:c.col.line,'stroke-width':3});
+    };
+    tank(-150,'clipAv','eau1'); tank(50,'clipAr','eau2');
+    // bouteilles d'air comprimé et conduites
+    for(const bx of [-36,-10,16]) c.el(this.sub,'rect',{x:bx,y:0,width:14,height:32,rx:5,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    this.condA=c.el(this.sub,'path',{d:'M-29 0L-29 -18L-100 -18L-100 -12',stroke:c.col.ink,'stroke-width':3,fill:'none','stroke-dasharray':'5 4',opacity:0});
+    this.condD=c.el(this.sub,'path',{d:'M23 0L23 -18L100 -18L100 -12',stroke:c.col.ink,'stroke-width':3,fill:'none','stroke-dasharray':'5 4',opacity:0});
+    c.el(this.sub,'text',{x:0,y:47,'font-size':18,'text-anchor':'middle',fill:c.col.bg}).textContent='air';
+    // purges : ouvertures de vidange sous les ballasts
+    this.portG=c.el(this.sub,'rect',{x:-112,y:56,width:24,height:8,stroke:c.col.line,'stroke-width':3});
+    this.portD=c.el(this.sub,'rect',{x:88,y:56,width:24,height:8,stroke:c.col.line,'stroke-width':3});
+    // bulles d'air (positions reproductibles)
+    const r1=VM.rng(7); this.bulles=[];
+    for(const x0 of [-145,55]) for(let i=0;i<7;i++)
+      this.bulles.push({e:c.el(this.sub,'circle',{r:0,fill:c.col.ink,opacity:0}),
+        dx:x0+r1()*80, ph:r1(), sp:.3+r1()*.35, r:2+r1()*2.5});
+    // jets d'eau aux purges
+    this.jG=c.arrow(this.sub,c.col.c4,4); this.jD=c.arrow(this.sub,c.col.c4,4);
+    // teinte d'eau par-dessus le sous-marin + vagues
+    c.el(T,'rect',{x:40,y:120,width:600,height:310,fill:c.col.c4,opacity:.15});
+    this.vagues=c.el(T,'path',{fill:'none',stroke:c.col.c4,'stroke-width':3});
+    // forces
+    this.aPi=c.arrow(F,c.col.c1,5); this.aP=c.arrow(F,c.col.c2,5); this.aM=c.arrow(F,c.col.c3,5);
+    this.aM.g.firstChild.setAttribute('stroke-dasharray','2 7');
+    this.tPi=c.el(F,'text',{'font-size':22,'font-weight':700,fill:c.col.c1,'text-anchor':'end'}); this.tPi.textContent='Π';
+    this.tP=c.el(F,'text',{'font-size':22,'font-weight':700,fill:c.col.c2}); this.tP.textContent='P';
+    // repères de profondeur
+    c.el(U,'line',{x1:40,y1:120,x2:54,y2:120,stroke:c.col.c3,'stroke-width':3});
+    c.el(U,'text',{x:58,y:142,'font-size':18,fill:c.col.muted}).textContent='0 m';
+    c.el(U,'line',{x1:40,y1:320,x2:54,y2:320,stroke:c.col.c3,'stroke-width':3});
+    c.el(U,'text',{x:58,y:342,'font-size':18,fill:c.col.muted}).textContent='60 m';
+    // curseur de remplissage (dernière étape)
+    this.ui=c.el(U,'g',{opacity:0});
+    c.el(this.ui,'text',{x:40,y:460,'font-size':16,fill:c.col.muted}).textContent='équilibre : '+fr(FEQ*100,0)+'\u00A0% de remplissage';
+    c.el(this.ui,'text',{x:40,y:489,'font-size':18,fill:c.col.muted}).textContent='ballasts';
+    c.el(this.ui,'line',{x1:150,y1:482,x2:560,y2:482,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=c.el(this.ui,'line',{x1:150,y1:482,x2:150,y2:482,stroke:c.col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    this.pct=c.el(this.ui,'text',{x:575,y:489,'font-size':20,'font-weight':700,fill:c.col.c4});
+    this.poig=c.el(this.ui,'circle',{r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,'class':'handle'});
+    c.drag(this.poig,p=>{ c.stop('f'); c.state.f=Math.round(c.clamp((p.x-150)/410,0,1)*100)/100; });
+    // panneau de valeurs
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,txt,col,size)=>{ const e=c.el(PN,'text',{x:694,y:y,'font-size':size||18,fill:col}); e.textContent=txt; return e; };
+    lab(80,'Π · poussée',c.col.c1); this.vPi=c.el(PN,'text',{x:946,y:80,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.barPi=c.el(PN,'rect',{x:694,y:90,width:0,height:10,rx:3,fill:c.col.c1});
+    lab(134,'P · poids',c.col.c2); this.vP=c.el(PN,'text',{x:946,y:134,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.barP=c.el(PN,'rect',{x:694,y:144,width:0,height:10,rx:3,fill:c.col.c2});
+    c.el(PN,'line',{x1:694,y1:172,x2:946,y2:172,stroke:c.col.line,'stroke-width':2});
+    lab(206,'masse totale',c.col.muted); this.vM=c.el(PN,'text',{x:946,y:206,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    lab(244,'eau des ballasts',c.col.muted); this.vE=c.el(PN,'text',{x:946,y:244,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c4});
+    this.barE=c.el(PN,'rect',{x:694,y:254,width:0,height:8,rx:3,fill:c.col.c4,opacity:.85});
+    lab(296,'volume immergé',c.col.muted); this.vV=c.el(PN,'text',{x:946,y:296,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    lab(334,'profondeur',c.col.muted); this.vZ=c.el(PN,'text',{x:946,y:334,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    lab(388,'mouvement',c.col.muted); this.vD=c.el(PN,'text',{x:946,y:390,'font-size':24,'font-weight':700,'text-anchor':'end',fill:c.col.good});
+    lab(442,'g = 9,8 N/kg',c.col.muted,16);
+    lab(468,'schéma, pas à l\u2019échelle',c.col.muted,16);
+  },
+  render(c,s,t){
+    const f=s.f, plong=s.plong;
+    const m=MS+MEAU*f;                                    // tonnes
+    const submerge=plong>0.29||f>FEQ;
+    const V=submerge?VCOQ:m*1000/RHO;                     // m³ immergés
+    const Pi=RHO*V*G/1e6, P=m*G/1000;                     // MN
+    const net=Pi-P;
+    const yc=206+114*plong+12*Math.min(1,f/FEQ)*(1-plong)+2.5*(1-plong)*Math.sin(t*1.2);
+    c.set(this.sub,{transform:'translate(360 '+yc+')'});
+    // eau des ballasts
+    const h=60*f;
+    c.set(this.eau1,{y:50-h,height:h}); c.set(this.eau2,{y:50-h,height:h});
+    // purges ouvertes ou fermées
+    const pf=s.purge?c.col.c4:c.col.line;
+    c.set(this.portG,{fill:pf}); c.set(this.portD,{fill:pf});
+    // jets : remplissage (l'eau monte) ou chasse à l'air (l'eau sort)
+    const opF=s.flux*Math.min(1,(1-f)*3), opV=s.air*Math.min(1,f*3);
+    if(opV>opF){ this.jG.set({x:-100,y:70},{x:-100,y:96},opV); this.jD.set({x:100,y:70},{x:100,y:96},opV); }
+    else { this.jG.set({x:-100,y:96},{x:-100,y:70},opF); this.jD.set({x:100,y:96},{x:100,y:70},opF); }
+    // bulles dans l'eau des ballasts
+    const span=60*f-8;
+    for(const b of this.bulles){
+      if(s.air>0.05&&span>8){ const u=(t*b.sp+b.ph)%1;
+        c.set(b.e,{cx:b.dx+2.5*Math.sin(t*2.2+b.ph*40),cy:46-u*span,r:b.r,
+          opacity:s.air*.8*Math.min(1,u*5,(1-u)*4)*Math.min(1,f*4)});
+      } else c.set(b.e,{opacity:0});
+    }
+    c.set(this.condA,{opacity:s.air}); c.set(this.condD,{opacity:s.air});
+    // vagues
+    let d='M40 '+(120+2.2*Math.sin(2+t*1.5));
+    for(let x=48;x<=640;x+=8) d+='L'+x+' '+(120+2.2*Math.sin(x*.05+t*1.5)).toFixed(1);
+    this.vagues.setAttribute('d',d);
+    // flèches de force (5,5 px par MN) et étiquettes
+    this.aPi.set({x:150,y:yc+40},{x:150,y:yc+40-Pi*5.5});
+    this.aP.set({x:570,y:yc-40},{x:570,y:yc-40+P*5.5});
+    c.set(this.tPi,{x:134,y:yc+46-Pi*2.75}); c.set(this.tP,{x:584,y:yc-34+P*2.75});
+    // sens du mouvement
+    const dir=Math.abs(net)<=0.005?0:Math.sign(net);
+    const len=Math.min(70,Math.abs(net)*140);
+    if(dir>0) this.aM.set({x:615,y:yc+55},{x:615,y:yc+55-len});
+    else if(dir<0) this.aM.set({x:615,y:yc-55},{x:615,y:yc-55+len});
+    else this.aM.set({x:615,y:yc},{x:615,y:yc});
+    // panneau
+    this.vPi.textContent=fr(Pi,1,'MN'); this.vP.textContent=fr(P,1,'MN');
+    c.set(this.barPi,{width:Pi*12}); c.set(this.barP,{width:P*12});
+    this.vM.textContent=fr(m,0,'t');
+    this.vE.textContent=fr(MEAU*f,1,'t'); c.set(this.barE,{width:252*f});
+    this.vV.textContent=fr(V,0,'m³');
+    this.vZ.textContent=fr(60*plong,0,'m');
+    if(dir===0){ this.vD.textContent='stable'; c.set(this.vD,{fill:c.col.good}); }
+    else if(dir>0){ this.vD.textContent='monte'; c.set(this.vD,{fill:c.col.c3}); }
+    else { this.vD.textContent='descend'; c.set(this.vD,{fill:c.col.c3}); }
+    // curseur
+    c.set(this.ui,{opacity:s.handles});
+    const px=150+410*f;
+    c.set(this.poig,{cx:px,cy:482}); c.set(this.prog,{x2:px});
+    this.pct.textContent=fr(f*100,0)+'\u00A0%';
+    this.poig.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule
+    const vA=document.getElementById('vArch'), pA=document.getElementById('pArch');
+    if(vA) vA.textContent=fr(V,0);
+    if(pA) pA.textContent=fr(Pi,1,'MN');
+  },
+});
+</script></body></html>

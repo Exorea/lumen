@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le coin</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+VM.run({
+  title:'Le coin',
+  level:'Niveau 1',
+  hint:'✋ glisse la poignée pour changer l’angle du coin',
+  formula:'<span>N = F / (2·sin(α/2))</span><span>·</span><span id="nf"></span>',
+  base:{al:60, pen:0, dec:0, hammer:0, park:0, formula:0, handles:0, cotes:0},
+  steps:[
+    {caption:'Le marteau frappe le coin.', state:{hammer:1, pen:4}, dur:5200},
+    {caption:'Deux poussées perpendiculaires écartent la bûche.', tag:'règle', state:{dec:1, formula:1}, dur:6200},
+    {caption:'Coin épais : N = 400 N.', state:{al:60}, dur:5600},
+    {caption:'Coin fin : N ≈ 1 152 N.', tag:'exemple', state:{al:20}, dur:5600},
+    {caption:'4 cm enfoncés, 1,4 cm d’écart.', tag:'règle', state:{cotes:1}, dur:6200},
+    {caption:'Trop fin : deux fois enfoncé, même écart.', tag:'limite', state:{al:10, pen:8}, dur:6200},
+    {caption:'À toi : glisse la poignée.', state:{al:30, park:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const g=c.layer('fig');
+    // bûche (deux moitiés écartées par le coin)
+    this.logL=c.el(g,'path',{fill:c.col.c2,'fill-opacity':.3,stroke:c.col.c2,'stroke-width':3});
+    this.logR=c.el(g,'path',{fill:c.col.c2,'fill-opacity':.3,stroke:c.col.c2,'stroke-width':3});
+    // coin
+    this.wedge=c.el(g,'polygon',{fill:c.col.acc,'fill-opacity':.92,stroke:c.col.ink,'stroke-width':2});
+    // marteau
+    this.hH=c.el(g,'line',{stroke:c.col.muted,'stroke-width':11,'stroke-linecap':'round'});
+    this.head=c.el(g,'rect',{width:96,height:30,rx:5,fill:c.col.c1,stroke:c.col.ink,'stroke-width':2});
+    // flèches de force : F (marteau, verticale) et N (poussées sur les faces)
+    this.aF=c.arrow(g,c.col.c1,5);
+    this.aNL=c.arrow(g,c.col.c2,5);
+    this.aNR=c.arrow(g,c.col.c2,5);
+    // étiquettes (halo pour rester lisibles sur le bois)
+    const halo={'paint-order':'stroke',stroke:c.col.bg,'stroke-width':4,'stroke-linejoin':'round'};
+    this.tF=c.el(g,'text',{...halo,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.tF.textContent='F = 400 N';
+    this.tNL=c.el(g,'text',{...halo,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.tNL.textContent='400 N';
+    this.tNR=c.el(g,'text',{...halo,'font-size':18,'font-weight':700,fill:c.col.c2});
+    this.tNR.textContent='400 N';
+    // cotes d’enfoncement et d’écart (étape « force contre distance »)
+    const C=c.layer('cotes');
+    const cot={stroke:c.col.c3,'stroke-width':3};
+    this.eL=c.el(C,'line',{...cot,'stroke-dasharray':'4 5'});
+    this.eT1=c.el(C,'line',{...cot});
+    this.eT2=c.el(C,'line',{...cot});
+    this.eTx=c.el(C,'text',{...halo,'font-size':18,'font-weight':700,fill:c.col.c3});
+    this.gL=c.el(C,'line',{...cot,'stroke-dasharray':'4 5'});
+    this.gT1=c.el(C,'line',{...cot});
+    this.gT2=c.el(C,'line',{...cot});
+    this.gTx=c.el(C,'text',{...halo,'font-size':18,'font-weight':700,fill:c.col.c3});
+    // panneau de valeurs
+    const P=c.layer('pan');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,t,col)=>{const e=c.el(P,'text',{x:700,y,'font-size':18,fill:col});e.textContent=t;return e;};
+    const val=(y,col)=>c.el(P,'text',{x:940,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:col});
+    lab(90,'angle α',c.col.ink);               this.vAl=val(90,c.col.ink);
+    lab(158,'N par face',c.col.muted);         this.vN=val(158,c.col.c2);
+    lab(226,'rapport N / F',c.col.muted);      this.vR=val(226,c.col.ink);
+    lab(294,'enfoncement',c.col.muted);        this.vEn=val(294,c.col.c3);
+    lab(362,'écart de la fente',c.col.muted);  this.vEc=val(362,c.col.c3);
+    lab(430,'force du marteau',c.col.muted);  this.vF=val(430,c.col.c1);
+    this.vF.textContent='400 N';
+    c.el(P,'text',{x:700,y:458,'font-size':16,fill:c.col.muted}).textContent='sans frottement';
+    c.el(P,'text',{x:700,y:480,'font-size':16,fill:c.col.muted}).textContent='schéma, pas à l’échelle';
+    // poignée d’angle (dernière étape)
+    this.poig=c.el(g,'circle',{r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.poig,p=>{
+      c.stop('al');
+      c.state.al=Math.round(c.clamp(2*Math.atan((p.x-340)/110)*180/Math.PI,10,80));
+    });
+  },
+  render(c,s,t){
+    const CX=340, beta=s.al*Math.PI/360, pen=s.pen*10;   // 10 px par cm (schéma)
+    const tipY=220+pen, wtop=tipY-110, ht=110*Math.tan(beta);
+    // bûche : deux moitiés écartées de l’écart de la fente
+    const g2=pen*Math.tan(beta), y0=Math.sqrt(140*140-g2*g2), logTop=360-y0;
+    c.set(this.logL,{d:`M ${CX-g2} ${360-y0} A 140 140 0 0 0 ${CX-g2} ${360+y0} Z`});
+    c.set(this.logR,{d:`M ${CX+g2} ${360-y0} A 140 140 0 0 1 ${CX+g2} ${360+y0} Z`});
+    // coin
+    c.set(this.wedge,{points:`${CX},${tipY} ${CX-ht},${wtop} ${CX+ht},${wtop}`});
+    // marteau (rebond tant qu’il frappe, rangé à la dernière étape)
+    const dy=-40*Math.abs(Math.sin(t*2.2))*s.hammer*(1-s.park);
+    c.set(this.head,{x:CX-48,y:wtop-32+dy,opacity:1-s.park});
+    c.set(this.hH,{x1:CX,y1:wtop-86+dy,x2:CX,y2:wtop-10+dy,opacity:1-s.park});
+    // force du marteau F, verticale, à gauche du marteau
+    this.aF.set({x:CX-95,y:wtop-32+dy},{x:CX-95,y:wtop+dy},s.hammer);
+    c.set(this.tF,{x:CX-107,y:wtop-14+dy,opacity:s.hammer});
+    // poussées N = F/(2·sin(α/2)), perpendiculaires aux faces, à la même échelle
+    const K=.08, N=400/(2*Math.sin(beta)), L=N*K;
+    const fx=Math.max(0,tipY-228)*Math.tan(beta), by=228+L*Math.sin(beta);
+    const bl={x:CX-fx-L*Math.cos(beta),y:by}, br={x:CX+fx+L*Math.cos(beta),y:by};
+    this.aNL.set({x:CX-fx,y:228},bl,s.dec);
+    this.aNR.set({x:CX+fx,y:228},br,s.dec);
+    c.set(this.tNL,{x:bl.x-10,y:by-14,opacity:s.dec});
+    c.set(this.tNR,{x:br.x+10,y:by-14,opacity:s.dec});
+    const mill=v=>VM.fmt(v,0).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
+    this.tNL.textContent=mill(N)+' N';
+    this.tNR.textContent=mill(N)+' N';
+    // cotes : enfoncement (à droite du coin) et écart de la fente (sous la pointe)
+    const ex=CX+ht+34;
+    c.set(this.eL,{x1:ex,y1:logTop,x2:ex,y2:tipY,opacity:s.cotes});
+    c.set(this.eT1,{x1:ex-7,y1:logTop,x2:ex+7,y2:logTop,opacity:s.cotes});
+    c.set(this.eT2,{x1:ex-7,y1:tipY,x2:ex+7,y2:tipY,opacity:s.cotes});
+    c.set(this.eTx,{x:ex+12,y:(logTop+tipY)/2+16,opacity:s.cotes});
+    this.eTx.textContent=VM.fmt(s.pen,1)+' cm';
+    const gy=tipY+26;
+    c.set(this.gL,{x1:CX-g2,y1:gy,x2:CX+g2,y2:gy,opacity:s.cotes});
+    c.set(this.gT1,{x1:CX-g2,y1:gy-7,x2:CX-g2,y2:gy+7,opacity:s.cotes});
+    c.set(this.gT2,{x1:CX+g2,y1:gy-7,x2:CX+g2,y2:gy+7,opacity:s.cotes});
+    c.set(this.gTx,{x:CX+g2+14,y:gy+6,opacity:s.cotes});
+    this.gTx.textContent=VM.fmt(2*s.pen*Math.tan(beta),2)+' cm';
+    // poignée sur le sommet du coin (dernière étape)
+    c.set(this.poig,{cx:CX+ht,cy:wtop,opacity:s.handles});
+    this.poig.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.poig.style.cursor=s.handles>.5?'grab':'default';
+    // panneau de valeurs
+    this.vAl.textContent=mill(s.al)+'°';
+    this.vN.textContent=mill(N)+' N';
+    this.vR.textContent=VM.fmt(N/400,1);
+    this.vEn.textContent=VM.fmt(s.pen,1)+' cm';
+    this.vEc.textContent=VM.fmt(2*s.pen*Math.tan(beta),2)+' cm';
+    const nf=document.getElementById('nf');
+    if(nf) nf.textContent=mill(N)+' N = 400 N / (2·sin '+VM.fmt(s.al/2,1).replace(',0','')+'°)';
+  },
+});
+</script></body></html>

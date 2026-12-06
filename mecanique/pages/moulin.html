@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Moulin à eau et à vent</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Moulin à eau et à vent — roue à aubes (acc) entraînée par le courant (c4, force c1),
+   rouet à 48 alluchons sur le même arbre horizontal, engrenant une lanterne à 8 fuseaux
+   posée sur l'arbre vertical (c2) qui entraîne la meule volante au-dessus de la meule
+   dormante. Rapport 48 ÷ 8 = 6 : la meule tourne 6 fois plus vite que la roue, en sens
+   inverse (engrènement extérieur). Cinématique (angles en rad, sens horaire SVG) :
+   thW = −ω·t (le courant va vers la droite, donc le bas de la roue va vers la droite) ;
+   thM = −6·thW. Rayons d'engrènement RALL = 6 × RFUS pour un maillage cohérent.
+   Tout est fonction pure de (s, t) ; particules et rebonds : VM.tri, hasard : VM.rng. */
+const CX=200, CY=340;            // centre de la roue et de l'axe horizontal
+const LX=284, LY=340;            // lanterne, sur l'arbre vertical
+const MX=284, MY=138;            // meules (vue légèrement de dessus)
+const NB=48, NF=8;               // alluchons du rouet, fuseaux de la lanterne
+const RALL=72, RFUS=12;          // rayons d'engrènement : RALL = 6 × RFUS
+const KGR=0.2857;                // 30/105 : aplatissement des meules (ellipses)
+
+VM.run({
+  title:'Moulin à eau et à vent', level:'Niveau 3',
+  base:{eau:0, arbre:0, renvoi:0, meule:0, ratio:0, grain:0, vent:0, formula:0, handles:0, debit:120},
+  hint:'✋ glisse le curseur du débit',
+  formula:'<span style="color:var(--c2)">n<sub>meule</sub> = 6 × </span><span style="color:var(--accent)">n<sub>roue</sub></span><span>·</span><span id="fval"></span>',
+  steps:[
+    {caption:'L’eau fait tourner la roue.', state:{eau:1}, dur:4200},
+    {caption:'L’arbre transmet la rotation.', state:{arbre:1}, dur:4200},
+    {caption:'Renvoi d’angle : axe horizontal, axe vertical.', tag:'règle', state:{renvoi:1}, dur:5200},
+    {caption:'La meule tourne 6 fois plus vite.', tag:'exemple', state:{meule:1, ratio:1, formula:1}, dur:6200},
+    {caption:'Le grain est écrasé entre les meules.', state:{grain:1}, dur:5200},
+    {caption:'Moulin à vent : le vent remplace l’eau.', state:{vent:1}, dur:5600},
+    {caption:'À toi : règle le débit.', state:{vent:0, handles:1}, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    // ---- fond : note et rafales de vent
+    const F=c.layer('fond');
+    const note=c.el(F,'text',{x:46,y:64,'font-size':16,fill:col.muted});
+    note.textContent='schéma, pas à l’échelle';
+    this.vent=[];
+    [218,252,415,437].forEach((y,i)=>{ this.vent.push({a:c.arrow(F,col.c4,3), y, ph:i*173, f:.8+.3*((i*.37)%1)}); });
+    // ---- eau : rivière et particules
+    const E=c.layer('eau'); this.gEau=c.el(E,'g',{});
+    c.el(this.gEau,'rect',{x:40,y:452,width:300,height:48,fill:col.c4,opacity:.16});
+    c.el(this.gEau,'line',{x1:40,y1:452,x2:340,y2:452,stroke:col.c4,'stroke-width':3});
+    c.el(this.gEau,'line',{x1:340,y1:452,x2:340,y2:500,stroke:col.line,'stroke-width':3});
+    const r=VM.rng(7); this.part=[];
+    for(let i=0;i<14;i++){ const e=c.el(this.gEau,'circle',{r:3,fill:col.c4,cy:462+32*r()});
+      this.part.push({e, ph:400*r(), f:.75+.5*r()}); }
+    // ---- roue : jante, rayons, aubes (ou ailes)
+    const R=c.layer('roue'); this.gRoue=c.el(R,'g',{});
+    c.el(this.gRoue,'circle',{cx:CX,cy:CY,r:142,fill:'none',stroke:col.acc,'stroke-width':4});
+    for(let k=0;k<4;k++){ const a=k*Math.PI/4, ca=Math.cos(a)*105, sa=Math.sin(a)*105;
+      c.el(this.gRoue,'line',{x1:CX-ca,y1:CY-sa,x2:CX+ca,y2:CY+sa,stroke:col.acc,'stroke-width':3.5}); }
+    this.gP=c.el(this.gRoue,'g',{});
+    for(let k=0;k<8;k++) c.el(this.gP,'rect',{x:CX-8,y:CY-145,width:16,height:37,rx:3,fill:col.acc,transform:`rotate(${k*45} ${CX} ${CY})`});
+    this.gS=c.el(this.gRoue,'g',{opacity:0});
+    for(let k=0;k<8;k++) c.el(this.gS,'path',{d:`M${CX-7} ${CY-70}L${CX-21} ${CY-145}L${CX+21} ${CY-145}L${CX+7} ${CY-70}Z`,fill:col.c4,'fill-opacity':.25,stroke:col.c4,'stroke-width':3,transform:`rotate(${k*45+22.5} ${CX} ${CY})`});
+    // ---- flèches de force du courant (une par aube)
+    const Fo=c.layer('forces'); this.aub=[];
+    for(let k=0;k<8;k++) this.aub.push(c.arrow(Fo,col.c1,4));
+    // ---- transmission : rouet à alluchons sur l'arbre de la roue
+    const T=c.layer('trans');
+    this.gRouet=c.el(T,'g',{});
+    c.el(this.gRouet,'circle',{cx:CX,cy:CY,r:66,fill:col.panel,stroke:col.acc,'stroke-width':3});
+    this.gPegs=c.el(this.gRouet,'g',{});
+    for(let k=0;k<NB;k++){ const a=k*2*Math.PI/NB;
+      c.el(this.gPegs,'circle',{cx:CX+RALL*Math.cos(a),cy:CY+RALL*Math.sin(a),r:3.2,fill:col.acc}); }
+    this.gAxe=c.el(T,'g',{});
+    c.el(this.gAxe,'circle',{cx:CX,cy:CY,r:8,fill:'none',stroke:col.ink,'stroke-width':3});
+    c.el(this.gAxe,'circle',{cx:CX,cy:CY,r:2.5,fill:col.ink});
+    const tH1=c.el(this.gAxe,'text',{x:CX,y:364,'font-size':18,'text-anchor':'middle',fill:col.muted});
+    tH1.textContent='axe';
+    const tH2=c.el(this.gAxe,'text',{x:CX,y:386,'font-size':18,'text-anchor':'middle',fill:col.muted});
+    tH2.textContent='horizontal';
+    // ---- renvoi d'angle : lanterne sur l'arbre vertical
+    this.gVert=c.el(T,'g',{});
+    c.el(this.gVert,'line',{x1:LX,y1:150,x2:LX,y2:LY,stroke:col.c2,'stroke-width':8});
+    this.gLant=c.el(this.gVert,'g',{});
+    c.el(this.gLant,'circle',{cx:LX,cy:LY,r:5,fill:col.c2});
+    for(let j=0;j<NF;j++){ const a=(202.5+j*45)*Math.PI/180;
+      c.el(this.gLant,'circle',{cx:LX+RFUS*Math.cos(a),cy:LY+RFUS*Math.sin(a),r:3.8,fill:col.c2}); }
+    const tV=c.el(this.gVert,'text',{x:LX+13,y:300,'font-size':18,fill:col.muted});
+    tV.textContent='axe vertical';
+    // ---- meules : dormante (fixe) puis volante (entraînée)
+    const M=c.layer('meules'); this.gMeules=c.el(M,'g',{});
+    c.el(this.gMeules,'path',{d:`M${MX-105} 168L${MX-105} 182A105 30 0 0 0 ${MX+105} 182L${MX+105} 168Z`,fill:col.muted,stroke:col.line,'stroke-width':3});
+    c.el(this.gMeules,'ellipse',{cx:MX,cy:168,rx:105,ry:30,fill:col.muted,stroke:col.line,'stroke-width':3});
+    c.el(this.gMeules,'path',{d:`M${MX-105} 138L${MX-105} 146A105 30 0 0 0 ${MX+105} 146L${MX+105} 138Z`,fill:col.c2,'fill-opacity':.85,stroke:col.c2,'stroke-width':3});
+    c.el(this.gMeules,'ellipse',{cx:MX,cy:138,rx:105,ry:30,fill:col.c2,'fill-opacity':.85,stroke:col.c2,'stroke-width':3});
+    c.el(this.gMeules,'ellipse',{cx:MX,cy:138,rx:9,ry:3.5,fill:col.bg});
+    this.marks=[];
+    for(let j=0;j<2;j++) this.marks.push({
+      l:c.el(this.gMeules,'line',{stroke:col.bg,'stroke-width':3}),
+      d:c.el(this.gMeules,'circle',{r:4,fill:col.bg})});
+    c.el(this.gMeules,'path',{d:'M244 52L324 52L304 92L264 92Z',fill:col.panel,stroke:col.line,'stroke-width':3});
+    // ---- grain (au-dessus des meules) puis farine (goulotte et sac)
+    this.gGrain=c.el(M,'g',{});
+    [[276,86],[284,89],[292,85]].forEach(p=>c.el(this.gGrain,'circle',{cx:p[0],cy:p[1],r:3,fill:col.c3}));
+    this.grain=[];
+    for(let i=0;i<6;i++) this.grain.push({e:c.el(this.gGrain,'circle',{r:3,fill:col.c3,cx:MX+(r()-.5)*10}), ph:90*r(), f:.8+.4*r()});
+    this.gFar=c.el(M,'g',{});
+    c.el(this.gFar,'line',{x1:392,y1:194,x2:502,y2:420,stroke:col.muted,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(this.gFar,'path',{d:'M472 500L480 436L530 436L538 500Z',fill:col.panel,stroke:col.line,'stroke-width':3});
+    const tF=c.el(this.gFar,'text',{x:505,y:478,'font-size':18,'text-anchor':'middle',fill:col.c3});
+    tF.textContent='farine';
+    this.flour=[];
+    for(let i=0;i<8;i++) this.flour.push({e:c.el(this.gFar,'circle',{r:2.5,fill:col.c3,'fill-opacity':.9}), ph:i*45+r()*30, f:.8+.4*r()});
+    // ---- flèches de rotation (rapport 6)
+    const O=c.layer('rot'); this.gRot=c.el(O,'g',{});
+    c.el(this.gRot,'path',{d:'M51.5 286A158 158 0 0 0 51.5 394',fill:'none',stroke:col.c3,'stroke-width':4});
+    c.el(this.gRot,'path',{d:'M56.3 407.2L58.1 391.6L44.9 396.4Z',fill:col.c3});
+    c.el(this.gRot,'path',{d:'M370.3 61.7A122 122 0 0 1 370.3 234.3',fill:'none',stroke:col.c3,'stroke-width':4});
+    c.el(this.gRot,'path',{d:'M360.4 244.2L365.4 229.4L375.2 239.3Z',fill:col.c3});
+    const t6=c.el(this.gRot,'text',{x:420,y:156,'font-size':24,'font-weight':700,fill:col.c3});
+    t6.textContent='× 6';
+    // ---- panneau droit
+    const P=c.layer('panneau');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    const txt=(g,x,y,s,tz,coul,an,fw)=>{ const e=c.el(g,'text',{x,y,'font-size':tz,'font-weight':fw||400,'text-anchor':an||'start',fill:coul}); e.textContent=s; return e; };
+    txt(P,700,72,'L’engrenage',16,col.muted);
+    c.el(P,'line',{x1:700,y1:158,x2:940,y2:158,stroke:col.line});
+    c.el(P,'line',{x1:700,y1:226,x2:940,y2:226,stroke:col.line});
+    c.el(P,'line',{x1:700,y1:356,x2:940,y2:356,stroke:col.line});
+    this.rowR=c.el(P,'g',{});
+    txt(this.rowR,700,104,'rouet',18,col.acc);
+    txt(this.rowR,940,104,'48\u00A0alluchons',20,col.acc,'end',700);
+    this.rowL=c.el(P,'g',{});
+    txt(this.rowL,700,138,'lanterne',18,col.c2);
+    txt(this.rowL,940,138,'8\u00A0fuseaux',20,col.c2,'end',700);
+    this.gDiv=c.el(P,'g',{});
+    const dv=c.el(this.gDiv,'text',{x:700,y:200,'font-size':26,'font-weight':700,fill:col.ink});
+    [['48',col.acc],[' ÷ ',0],['8',col.c2],[' = 6',0]].forEach(q=>{
+      const sp=c.el(dv,'tspan',q[1]?{fill:q[1]}:{}); sp.textContent=q[0]; });
+    this.gGauges=c.el(P,'g',{});
+    txt(this.gGauges,700,262,'roue',18,col.acc);
+    this.vR=txt(this.gGauges,940,262,'',20,col.acc,'end',700);
+    this.bR=c.el(this.gGauges,'rect',{x:700,y:272,width:24,height:16,rx:3,fill:col.acc});
+    txt(this.gGauges,700,320,'meule',18,col.c2);
+    this.vM=txt(this.gGauges,940,320,'',20,col.c2,'end',700);
+    this.bM=c.el(this.gGauges,'rect',{x:700,y:330,width:144,height:16,rx:3,fill:col.c2});
+    this.gCur=c.el(P,'g',{});
+    txt(this.gCur,700,400,'débit de l’eau',18,col.c4);
+    this.vD=txt(this.gCur,940,400,'',20,col.c4,'end',700);
+    c.el(this.gCur,'line',{x1:710,y1:440,x2:930,y2:440,stroke:col.c4,'stroke-width':6,'stroke-linecap':'round'});
+    txt(this.gCur,700,470,'40',14,col.muted);
+    txt(this.gCur,940,470,'200',14,col.muted,'end');
+    this.poignee=c.el(this.gCur,'circle',{cx:820,cy:440,r:14,fill:col.ink,stroke:col.bg,'stroke-width':3});
+    c.drag(this.poignee, p=>{ c.stop('debit');
+      c.state.debit=40+10*c.clamp(Math.round((p.x-710)/13.75),0,16); });
+  },
+  render(c,s,t){
+    const nR=c.clamp(Math.round(s.debit/10),4,20), nM=6*nR;
+    const thW=-(2*Math.PI*nR/60)*t, thM=-6*thW;      // rad, sens horaire SVG
+    const dW=thW*180/Math.PI, dM=thM*180/Math.PI;
+    const eau=s.eau*(1-s.vent);
+    c.set(this.gEau,{opacity:eau});
+    c.set(this.gRoue,{transform:`rotate(${dW} ${CX} ${CY})`});
+    c.set(this.gP,{opacity:1-s.vent});
+    c.set(this.gS,{opacity:s.vent});
+    c.set(this.gPegs,{transform:`rotate(${dW} ${CX} ${CY})`});
+    c.set(this.gRouet,{opacity:s.arbre});
+    c.set(this.gAxe,{opacity:s.renvoi});
+    c.set(this.gVert,{opacity:s.renvoi});
+    c.set(this.gLant,{transform:`rotate(${dM} ${LX} ${LY})`});
+    c.set(this.gMeules,{opacity:s.meule});
+    c.set(this.gGrain,{opacity:s.grain});
+    c.set(this.gFar,{opacity:s.grain});
+    c.set(this.gRot,{opacity:s.ratio});
+    c.set(this.gDiv,{opacity:s.ratio});
+    c.set(this.gGauges,{opacity:s.meule});
+    c.set(this.gCur,{opacity:s.handles});
+    c.set(this.rowR,{opacity:s.arbre});
+    c.set(this.rowL,{opacity:s.renvoi});
+    // courant
+    const vW=30+270*(s.debit-40)/160;
+    for(const q of this.part) c.set(q.e,{cx:VM.tri(q.ph+t*vW*q.f,42,338)});
+    // forces du courant sur les aubes
+    const L=24+70*(s.debit-40)/160;
+    for(let k=0;k<8;k++){ const a=thW+k*Math.PI/4;
+      const px=CX+126*Math.cos(a), py=CY+126*Math.sin(a);
+      this.aub[k].set({x:px-8-L,y:py},{x:px-8,y:py}, eau*c.smooth(446,462,py)); }
+    // rafales de vent
+    for(const q of this.vent){ const x=VM.tri(q.ph+t*90*q.f,42,84);
+      q.a.set({x,y:q.y},{x:x+26,y:q.y},s.vent); }
+    // grain qui tombe vers l'oeil de la meule
+    for(const q of this.grain) c.set(q.e,{cy:VM.tri(q.ph+t*70*q.f,94,130)});
+    // farine le long de la goulotte
+    for(const q of this.flour){ const u=VM.tri(q.ph+t*.35*q.f,0,1);
+      c.set(q.e,{cx:392+110*u, cy:194+226*u}); }
+    // repères de rotation de la meule volante
+    for(let j=0;j<2;j++){ const a=thM+j*Math.PI, ca=Math.cos(a), sa=Math.sin(a), m=this.marks[j];
+      c.set(m.l,{x1:MX+16*ca, y1:MY+16*KGR*sa, x2:MX+88*ca, y2:MY+88*KGR*sa});
+      c.set(m.d,{cx:MX+88*ca, cy:MY+88*KGR*sa}); }
+    // panneau
+    c.set(this.bR,{width:nR*2}); c.set(this.bM,{width:nM*2});
+    this.vR.textContent=VM.fmt(nR,0)+'\u00A0tr/min';
+    this.vM.textContent=VM.fmt(nM,0)+'\u00A0tr/min';
+    this.vD.textContent=VM.fmt(s.debit,0)+'\u00A0L/s';
+    c.set(this.poignee,{cx:710+220*(s.debit-40)/160});
+    this.poignee.style.pointerEvents=s.handles>.5?'auto':'none';
+    document.getElementById('fval').textContent=VM.fmt(nM,0)+'\u00A0tr/min = 6 × '+VM.fmt(nR,0)+'\u00A0tr/min';
+  },
+});
+</script></body></html>

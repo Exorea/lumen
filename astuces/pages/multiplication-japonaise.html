@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · La multiplication japonaise</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La multiplication japonaise : 23 en traits verticaux (2 puis 3), 12 en traits horizontaux
+   (1 puis 2). Les croisements se lisent en bandes séparées par les couloirs entre groupes :
+   gauche = centaines (2×1), milieu = dizaines (2×2 + 3×1), droite = unités (3×2) → 276.
+   C'est la multiplication posée : (20 + 3) × (10 + 2) = 200 + 40 + 30 + 6.
+   Limite : 123 × 45 donne quatre zones qui se chevauchent. */
+VM.run({
+  title:'La multiplication japonaise', level:'Calcul mental',
+  base:{a1:2,a2:3,b1:1,b2:2,trace:0,zL:0,zM:0,zR:0,prod:0,rule:0,limit:0,handles:0,formula:0},
+  hint:'✋ glisse les quatre poignées',
+  formula:'<span id="fMain" style="display:inline-flex;gap:12px;align-items:baseline">'
+    +'<span id="fexp">(20 + 3) × (10 + 2)</span><span>=</span>'
+    +'<span id="fT1" style="color:var(--c4)">200</span>'
+    +'<span id="fT2" style="color:var(--accent)">+ 40 + 30</span>'
+    +'<span id="fT4" style="color:var(--good)">+ 6</span><span>=</span>'
+    +'<span id="fP" style="color:var(--good);font-weight:700">276</span></span>'
+    +'<span id="fLim" style="display:none">123 × 45 = 4·1000 + 13·100 + 22·10 + 15 = <b style="color:var(--good)">5535</b></span>',
+  steps:[
+    {caption:'23 × 12 : des traits qui se croisent.', state:{trace:1}, tween:1800, dur:5200},
+    {caption:'Zone gauche : 2 × 1 = 2 centaines.', state:{zL:1}, dur:4400},
+    {caption:'Zone du milieu : 2×2 + 3×1 = 7 dizaines.', state:{zM:1}, dur:4800},
+    {caption:'Zone droite : 3 × 2 = 6 unités. Total : 276.', tag:'exemple', state:{zR:1,prod:1}, dur:5800},
+    {caption:'C’est la multiplication posée, en zones.', tag:'règle', state:{rule:1,formula:1}, dur:7000},
+    {caption:'Au-delà de deux chiffres, tout se brouille.', tag:'limite', state:{limit:1,rule:0,prod:0}, dur:7200},
+    {caption:'À toi : règle les quatre poignées.', state:{limit:0,prod:1,a1:3,a2:2,b1:2,b2:1,handles:1}, tween:1, hold:true}
+  ],
+  setup(c){
+    const FIG=c.layer('fig'), SEP=c.layer('sep'), PTS=c.layer('pts'),
+          LAB=c.layer('lab'), CTL=c.layer('ctl'), LIM=c.layer('limite'), PA=c.layer('panneau');
+    this.LY=[FIG,SEP,PTS,LAB,LIM];
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{}); e.textContent=txt; return e;};
+    // 36 lignes : 9 par groupe (A, B verticales jaunes ; C, D horizontales orange)
+    const mk=stroke=>{const a=[]; for(let i=0;i<9;i++) a.push(c.el(FIG,'line',{stroke:stroke,'stroke-width':5,'stroke-linecap':'round',opacity:0})); return a;};
+    this.lA=mk(c.col.c3); this.lB=mk(c.col.c3); this.lC=mk(c.col.c1); this.lD=mk(c.col.c1);
+    // couloirs entre groupes = séparateurs des zones
+    const sepAt={fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'9 9','stroke-linejoin':'round',opacity:0};
+    this.sep1=c.el(SEP,'path',sepAt); this.sep2=c.el(SEP,'path',sepAt);
+    // 324 croisements (quatre blocs de 9×9, réduits au besoin)
+    this.pts=[];
+    for(const b of ['AC','AD','BC','BD']) for(let i=0;i<9;i++) for(let j=0;j<9;j++)
+      this.pts.push({e:c.el(PTS,'circle',{r:7,fill:c.col.muted,opacity:0}),b:b,i:i,j:j});
+    // étiquettes de chiffres (au-dessus des groupes verticaux, à gauche des horizontaux)
+    const dl=(x,y,fill)=>c.el(LAB,'text',{x:x,y:y,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:fill});
+    this.dA=dl(190,68,c.col.c3); this.dB=dl(490,68,c.col.c3); this.dC=dl(72,169,c.col.c1); this.dD=dl(72,357,c.col.c1);
+    // quatre curseurs 1 à 9 (dizaines et unités de chaque nombre)
+    this.X0=[68,215,362,509];
+    this.rails=c.el(CTL,'g',{opacity:0});
+    this.hnd=[];
+    const RN=['dizaines','unités','dizaines','unités'], RC=[c.col.c3,c.col.c3,c.col.c1,c.col.c1], KEYS=['a1','a2','b1','b2'];
+    for(let k=0;k<4;k++){
+      const x0=this.X0[k];
+      c.el(this.rails,'line',{x1:x0,y1:474,x2:x0+120,y2:474,stroke:RC[k],'stroke-width':4,'stroke-linecap':'round'});
+      for(let m=0;m<9;m++) c.el(this.rails,'line',{x1:x0+15*m,y1:466,x2:x0+15*m,y2:482,stroke:c.col.muted,'stroke-width':3});
+      const lb=c.el(this.rails,'text',{x:x0+60,y:452,'font-size':18,'text-anchor':'middle',fill:RC[k]});
+      lb.textContent=RN[k];
+      this.hnd.push(c.el(this.rails,'circle',{r:14,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0}));
+    }
+    this.hnd.forEach((h,k)=>c.drag(h,p=>{c.stop(KEYS[k]); c.state[KEYS[k]]=1+Math.round(c.clamp((p.x-this.X0[k])/15,0,8));}));
+    // figure limite : 123 × 45 (traits serrés, zones enchevêtrées)
+    const LX=[150,230,270,350,390,430], LY=[120,160,200,240,260,300,340,380,420];
+    this.lvl=[]; this.lhl=[]; this.lpts=[];
+    for(const x of LX) this.lvl.push(c.el(LIM,'line',{x1:x,y1:76,x2:x,y2:425,stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'}));
+    for(const y of LY) this.lhl.push(c.el(LIM,'line',{x1:95,y1:y,x2:590,y2:y,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'}));
+    for(const x of LX) for(const y of LY) this.lpts.push(c.el(LIM,'circle',{cx:x,cy:y,r:6,fill:c.col.c2,opacity:0}));
+    this.ldash=[c.el(LIM,'line',{x1:190,y1:76,x2:190,y2:425,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'9 9'}),
+                c.el(LIM,'line',{x1:310,y1:76,x2:310,y2:425,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'9 9'}),
+                c.el(LIM,'line',{x1:95,y1:250,x2:590,y2:250,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'9 9'})];
+    const ll=(x,y,fill,txt)=>{const t=c.el(LIM,'text',{x:x,y:y,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:fill}); t.textContent=txt; return t;};
+    this.llab=[ll(150,68,c.col.c3,'1'),ll(250,68,c.col.c3,'2'),ll(390,68,c.col.c3,'3'),ll(72,189,c.col.c1,'4'),ll(72,349,c.col.c1,'5')];
+    this.lq=c.el(LIM,'text',{x:500,y:72,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.lq.textContent='?';
+    // panneau de droite : trois compteurs de zone, puis le produit assemblé
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.hMain=c.el(PA,'text',{x:820,y:108,'font-size':42,'font-weight':700,'text-anchor':'middle'});
+    this.hA=tsp(this.hMain,'23',{fill:c.col.c3}); tsp(this.hMain,' × ',{fill:c.col.ink}); this.hB=tsp(this.hMain,'12',{fill:c.col.c1});
+    this.hLim=c.el(PA,'text',{x:820,y:108,'font-size':42,'font-weight':700,'text-anchor':'middle',opacity:0});
+    tsp(this.hLim,'123',{fill:c.col.c3}); tsp(this.hLim,' × ',{fill:c.col.ink}); tsp(this.hLim,'45',{fill:c.col.c1});
+    c.el(PA,'line',{x1:704,y1:132,x2:936,y2:132,stroke:c.col.line,'stroke-width':3});
+    const row=(y0,col,name)=>{
+      const g=c.el(PA,'g',{});
+      c.el(g,'circle',{cx:712,cy:y0+13,r:7,fill:col});
+      const nm=c.el(g,'text',{x:730,y:y0+20,'font-size':18,fill:c.col.muted}); nm.textContent=name;
+      const eq=c.el(g,'text',{x:704,y:y0+58,'font-size':21});
+      const E=[];
+      if(name==='dizaines'){
+        E.push(tsp(eq,'',{fill:c.col.c3}),tsp(eq,'×',{fill:c.col.ink}),tsp(eq,'',{fill:c.col.c1}),
+               tsp(eq,' + ',{fill:c.col.ink}),tsp(eq,'',{fill:c.col.c3}),tsp(eq,'×',{fill:c.col.ink}),tsp(eq,'',{fill:c.col.c1}));
+      }else{
+        E.push(tsp(eq,'',{fill:c.col.c3}),tsp(eq,' × ',{fill:c.col.ink}),tsp(eq,'',{fill:c.col.c1}));
+      }
+      const ct=c.el(g,'text',{x:936,y:y0+60,'font-size':46,'font-weight':700,'text-anchor':'end',fill:col});
+      return {g:g,E:E,ct:ct};
+    };
+    this.rowL=row(148,c.col.c4,'centaines');
+    this.rowM=row(236,c.col.acc,'dizaines');
+    this.rowR=row(324,c.col.good,'unités');
+    this.pq=c.el(PA,'text',{x:820,y:312,'font-size':110,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.pq.textContent='?';
+    this.aEq=c.el(PA,'text',{x:704,y:462,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.ink,opacity:0});
+    this.aEq.textContent='=';
+    const fl=()=>c.el(PA,'text',{'font-size':56,'font-weight':700,'text-anchor':'middle',opacity:0});
+    this.flyK=fl(); this.flyL=fl(); this.flyM=fl(); this.flyR=fl();
+    this.note=c.el(PA,'text',{x:820,y:486,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.note.textContent='zone ≥ 10 → retenue à gauche';
+    this.plim=c.el(PA,'text',{x:820,y:462,'font-size':48,'font-weight':700,'text-anchor':'middle',fill:c.col.good,opacity:0});
+    this.plim.textContent='= 5535';
+    this._lim=false;
+  },
+  render(c,s,t){
+    const nA=Math.round(s.a1), nB=Math.round(s.a2), nC=Math.round(s.b1), nD=Math.round(s.b2);
+    const A=10*nA+nB, B=10*nC+nD, P=A*B;
+    const zL=nA*nC, zM=nA*nD+nB*nC, zR=nB*nD;
+    const lim=s.limit, figO=1-c.smooth(0.2,0.45,lim), limO=c.smooth(0.45,0.6,lim);
+    const pos=(n,ctr,spMax,ext)=>{const sp=n>1?Math.min(spMax,ext/(n-1)):spMax; const a=[]; for(let i=0;i<n;i++) a.push(ctr+(i-(n-1)/2)*sp); a.sp=sp; return a;};
+    const pA=pos(nA,190,24,168), pB=pos(nB,490,24,168), pC=pos(nC,160,22,150), pD=pos(nD,348,22,150);
+    const xCorr=(pA[pA.length-1]+pB[0])/2, yCorr=(pC[pC.length-1]+pD[0])/2;
+    // tracé progressif : 2 puis 3 traits jaunes, 1 puis 2 orange
+    const tA=[],tB=[],tC=[],tD=[];
+    for(let i=0;i<9;i++){
+      tA[i]=c.smooth(0.02+i*0.022,0.15+i*0.022,s.trace);
+      tB[i]=c.smooth(0.24+i*0.022,0.37+i*0.022,s.trace);
+      tC[i]=c.smooth(0.48+i*0.024,0.61+i*0.024,s.trace);
+      tD[i]=c.smooth(0.72+i*0.024,0.85+i*0.024,s.trace);
+    }
+    for(let i=0;i<9;i++){
+      c.set(this.lA[i], i<nA?{x1:pA[i],x2:pA[i],y1:76,y2:425,'stroke-dasharray':349,'stroke-dashoffset':349*(1-tA[i]),opacity:1}:{opacity:0});
+      c.set(this.lB[i], i<nB?{x1:pB[i],x2:pB[i],y1:76,y2:425,'stroke-dasharray':349,'stroke-dashoffset':349*(1-tB[i]),opacity:1}:{opacity:0});
+      c.set(this.lC[i], i<nC?{x1:95,x2:590,y1:pC[i],y2:pC[i],'stroke-dasharray':495,'stroke-dashoffset':495*(1-tC[i]),opacity:1}:{opacity:0});
+      c.set(this.lD[i], i<nD?{x1:95,x2:590,y1:pD[i],y2:pD[i],'stroke-dasharray':495,'stroke-dashoffset':495*(1-tD[i]),opacity:1}:{opacity:0});
+    }
+    // couloirs : ils découpent les bandes gauche / milieu / droite
+    c.set(this.sep1,{d:'M'+xCorr+' 76 L'+xCorr+' '+yCorr+' L95 '+yCorr,opacity:0.85*c.smooth(0.15,0.55,s.zL)});
+    c.set(this.sep2,{d:'M'+xCorr+' 425 L'+xCorr+' '+yCorr+' L590 '+yCorr,opacity:0.85*c.smooth(0.15,0.55,s.zL)});
+    // croisements : muets tant que non comptés, colorés par zone
+    const gr={AC:c.smooth(0.05,0.3,s.rule),AD:c.smooth(0.35,0.6,s.rule),BC:c.smooth(0.35,0.6,s.rule),BD:c.smooth(0.65,0.9,s.rule)};
+    for(const p of this.pts){
+      const vA=p.b[0]==='A', hC=p.b[1]==='C';
+      const nx=vA?nA:nB, ny=hC?nC:nD;
+      if(p.i>=nx||p.j>=ny){c.set(p.e,{opacity:0}); continue;}
+      const x=(vA?pA:pB)[p.i], y=(hC?pC:pD)[p.j];
+      const base=0.35*Math.min((vA?tA:tB)[p.i],(hC?tC:tD)[p.j]);
+      const zst=p.b==='AC'?s.zL:(p.b==='BD'?s.zR:s.zM);
+      const d=(p.i+p.j)/16;
+      const g=c.smooth(d*0.55,d*0.55+0.35,zst);
+      const col=p.b==='AC'?c.col.c4:(p.b==='BD'?c.col.good:c.col.acc);
+      const rB=Math.max(5.5,Math.min(9,Math.min((vA?pA:pB).sp,(hC?pC:pD).sp)*0.42));
+      c.set(p.e,{cx:x,cy:y,r:rB*(1+0.2*g)*(1+0.14*gr[p.b]),opacity:Math.max(base,g),fill:g>0.02?col:c.col.muted});
+    }
+    // étiquettes de chiffres
+    this.dA.textContent=nA; this.dB.textContent=nB; this.dC.textContent=nC; this.dD.textContent=nD;
+    c.set(this.dA,{opacity:c.smooth(0.06,0.28,s.trace)});
+    c.set(this.dB,{opacity:c.smooth(0.26,0.48,s.trace)});
+    c.set(this.dC,{opacity:c.smooth(0.5,0.7,s.trace)});
+    c.set(this.dD,{opacity:c.smooth(0.72,0.92,s.trace)});
+    // curseurs de la dernière étape
+    c.set(this.rails,{opacity:s.handles});
+    const HV=[nA,nB,nC,nD];
+    this.hnd.forEach((h,k)=>{
+      c.set(h,{cx:this.X0[k]+15*(HV[k]-1),cy:474,opacity:s.handles});
+      h.style.pointerEvents=s.handles>0.5?'all':'none';
+      h.style.cursor=s.handles>0.5?'ew-resize':'default';
+    });
+    // figure limite
+    this.lvl.forEach((l,k)=>c.set(l,{'stroke-dasharray':349,'stroke-dashoffset':349*(1-c.smooth(0.55+k*0.015,0.67+k*0.015,lim))}));
+    this.lhl.forEach((l,k)=>c.set(l,{'stroke-dasharray':495,'stroke-dashoffset':495*(1-c.smooth(0.62+k*0.012,0.74+k*0.012,lim))}));
+    this.lpts.forEach((p,k)=>c.set(p,{opacity:0.85*c.smooth(0.6+(k/53)*0.22,0.75+(k/53)*0.22,lim)}));
+    this.ldash.forEach(l=>c.set(l,{opacity:0.75*c.smooth(0.78,0.92,lim)}));
+    this.llab.forEach((l,k)=>c.set(l,{opacity:c.smooth(0.5+k*0.03,0.62+k*0.03,lim)}));
+    c.set(this.lq,{opacity:c.smooth(0.85,1,lim)});
+    // calques figure principale / limite
+    for(let i=0;i<4;i++) c.set(this.LY[i],{opacity:figO});
+    c.set(this.LY[4],{opacity:limO});
+    // panneau
+    this.hA.textContent=A; this.hB.textContent=B;
+    c.set(this.hMain,{opacity:1-c.smooth(0.35,0.5,lim)});
+    c.set(this.hLim,{opacity:c.smooth(0.5,0.7,lim)});
+    c.set(this.rowL.g,{opacity:s.zL*(1-c.smooth(0.25,0.5,lim))});
+    c.set(this.rowM.g,{opacity:s.zM*(1-c.smooth(0.25,0.5,lim))});
+    c.set(this.rowR.g,{opacity:s.zR*(1-c.smooth(0.25,0.5,lim))});
+    this.rowL.E[0].textContent=nA; this.rowL.E[2].textContent=nC; this.rowL.ct.textContent='= '+zL;
+    this.rowM.E[0].textContent=nA; this.rowM.E[2].textContent=nD; this.rowM.E[4].textContent=nB; this.rowM.E[6].textContent=nC; this.rowM.ct.textContent='= '+zM;
+    this.rowR.E[0].textContent=nB; this.rowR.E[2].textContent=nD; this.rowR.ct.textContent='= '+zR;
+    c.set(this.pq,{opacity:c.smooth(0.5,0.85,lim)});
+    // assemblage du produit : les comptes volent vers leur colonne
+    const ps=String(P), n=ps.length;
+    const slotX=function(i){return 742+36*i;};
+    const colFor=function(i){const pl=n-1-i; return pl===0?c.col.good:(pl===1?c.col.acc:(pl===2?c.col.c4:c.col.ink));};
+    const fly=function(el,sy,idx,st){const e=c.smooth(st,st+0.55,s.prod);
+      c.set(el,{x:c.lerp(918,slotX(idx),e),y:c.lerp(sy,462,e),'font-size':c.lerp(46,56,e),opacity:c.smooth(0.02,0.1,s.prod)});
+      el.textContent=ps[idx]; el.setAttribute('fill',colFor(idx));};
+    fly(this.flyL,208,n-3,0.05); fly(this.flyM,296,n-2,0.25); fly(this.flyR,384,n-1,0.45);
+    c.set(this.flyK,{x:slotX(0),y:462,opacity:n===4?c.smooth(0.72,0.95,s.prod):0});
+    if(n===4){this.flyK.textContent=ps[0]; this.flyK.setAttribute('fill',c.col.ink);}
+    c.set(this.aEq,{opacity:c.smooth(0.55,0.85,s.prod)});
+    c.set(this.note,{opacity:((zL>9||zM>9||zR>9)?1:0)*c.smooth(0.7,1,s.prod)});
+    c.set(this.plim,{opacity:c.smooth(0.6,0.9,lim)});
+    // formule (valeurs en direct)
+    const gid=function(id){return document.getElementById(id);};
+    const fe=gid('fexp'); if(fe) fe.textContent='('+(10*nA)+' + '+nB+') × ('+(10*nC)+' + '+nD+')';
+    const f1=gid('fT1'); if(f1) f1.textContent=String(nA*nC*100);
+    const f2=gid('fT2'); if(f2) f2.textContent='+ '+(nA*nD*10)+' + '+(nB*nC*10);
+    const f4=gid('fT4'); if(f4) f4.textContent='+ '+zR;
+    const fp=gid('fP'); if(fp) fp.textContent=String(P);
+    const limBin=lim>0.5;
+    if(limBin!==this._lim){this._lim=limBin; const fm=gid('fMain'), fl2=gid('fLim');
+      if(fm) fm.style.display=limBin?'none':'inline-flex';
+      if(fl2) fl2.style.display=limBin?'inline':'none';}
+  }
+});
+</script></body></html>

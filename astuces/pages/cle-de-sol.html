@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · La clé de sol et les dièses</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La clé de sol et les dièses : la clé s'enroule autour de la 2ᵉ ligne (le sol), toutes les
+   notes s'en déduisent. Les dièses s'installent toujours dans le même ordre, fa do sol ré la
+   mi si ; les bémols suivent exactement l'ordre inverse, si mi la ré sol do fa. */
+const ORD_D=['fa','do','sol','ré','la','mi','si'], ORD_B=['si','mi','la','ré','sol','do','fa'];
+const LINES=['mi','sol','si','ré','fa'];                 // lignes de la portée, de bas en haut
+const LY=[300,260,220,180,140];                          // y des 5 lignes (bas → haut)
+const YD=[140,200,120,180,240,300,220];                  // dièses, portée principale
+const YB=[220,160,240,180,260,200,140];                  // bémols, portée principale
+const YDm=[192,228,168,216,252,288,240];                // dièses, mini-portée du panneau
+const YBm=[240,204,252,216,264,228,192];                // bémols, mini-portée
+const SX=205, SDX=55, MX=748, MDX=27;
+const TRK=706, TRKW=228, STEP=228/7, TRKY=140;          // glissière du compteur (0 à 7)
+const DSH='M -8 -15 L -11 17 M 7 -19 L 4 13 M -13 -2 L 12 -7 M -13 10 L 12 5';
+const DFL='M -6 -22 L -6 18 M -6 -12 C 2 -12, 11 -5, 11 2 C 11 9, 2 12, -6 6';
+const CLEF='M 90 334 C 92 346, 104 350, 114 342 C 122 336, 126 326, 126 312 C 126 272, 127 242, 126 210 C 125 174, 117 140, 101 126 C 85 112, 67 118, 65 140 C 63 164, 79 182, 97 196 C 117 210, 131 226, 132 244 C 134 262, 127 284, 109 288 C 91 292, 79 276, 81 258 C 83 240, 101 232, 113 238 C 125 244, 129 262, 118 270 C 109 277, 99 270, 99 261 C 99 253, 107 250, 111 254';
+const BW=[86,122,154], BX=[142,246,386];                 // boîtes d'exemples (1, 2, 3 altérations)
+
+VM.run({
+  title:'La clé de sol et les dièses', level:'Musique et quotidien',
+  base:{cle:0,notes:0,die:0,bem:0,ex:0,rowD:0,rowB:0,mir:0,formula:0,handles:0},
+  hint:'✋ glisse le compteur, touche la bascule',
+  steps:[
+    {caption:'La clé s’enroule autour du sol.', tag:'règle', state:{cle:1,notes:1}, tween:2600, dur:6200},
+    {caption:'L’ordre des dièses, toujours le même.', tag:'règle', state:{die:7,rowD:1,formula:1}, tween:4600, dur:7200},
+    {caption:'Deux : fa, do. Trois : fa, do, sol.', tag:'exemple', state:{die:3,ex:1}, tween:1600, dur:6400},
+    {caption:'Les bémols suivent l’ordre exactement inverse.', tag:'règle', state:{bem:1,die:7,ex:0,rowB:1,mir:1}, tween:4800, dur:7200},
+    {caption:'Deux bémols : si et mi, le miroir.', tag:'exemple', state:{die:2,ex:1}, tween:1600, dur:6400},
+    {caption:'À toi : glisse le compteur, bascule.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const P=c.layer('portee'), ST=c.layer('strip'), PA=c.layer('panneau');
+    this.tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{}); e.textContent=txt; return e;};
+    // ----- portée principale, clé, étiquettes des lignes -----
+    for(let i=0;i<5;i++) c.el(P,'line',{x1:70,y1:LY[i],x2:580,y2:LY[i],stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.clef=c.el(P,'path',{d:CLEF,fill:'none',stroke:c.col.c1,'stroke-width':7,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.CL=this.clef.getTotalLength();
+    c.set(this.clef,{'stroke-dasharray':this.CL,'stroke-dashoffset':this.CL});
+    this.Lab=[];
+    for(let i=0;i<5;i++){
+      const sol=(i===1);
+      const t=c.el(P,'text',{x:592,y:LY[i]+8,'font-size':24,'font-weight':sol?700:600,'text-anchor':'start',fill:sol?c.col.c1:c.col.c3,opacity:0});
+      t.textContent=LINES[i];
+      this.Lab.push(t);
+    }
+    // ----- armure : 7 symboles (dièse et bémol en alternance) + étiquettes -----
+    this.Sym=[]; this.LblD=[]; this.LblB=[];
+    for(let i=0;i<7;i++){
+      const g=c.el(P,'g',{});
+      const sh=c.el(g,'path',{d:DSH,fill:'none',stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+      const fl=c.el(g,'path',{d:DFL,fill:'none',stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+      this.Sym.push({g,sh,fl});
+      const ld=c.el(P,'text',{x:SX+i*SDX,y:372,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+      ld.textContent=ORD_D[i]; this.LblD.push(ld);
+      const lb=c.el(P,'text',{x:SX+i*SDX,y:372,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+      lb.textContent=ORD_B[i]; this.LblB.push(lb);
+    }
+    // ----- panneau droit -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.cwD=c.el(PA,'text',{x:820,y:70,'font-size':20,'text-anchor':'middle',fill:c.col.muted});
+    this.cwD.textContent='dièses';
+    this.cwB=c.el(PA,'text',{x:820,y:70,'font-size':20,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.cwB.textContent='bémols';
+    this.cnt=c.el(PA,'text',{x:820,y:115,'font-size':56,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    this.cnt.textContent='0';
+    // glissière du compteur (poignée interactive à la dernière étape)
+    c.el(PA,'line',{x1:TRK,y1:TRKY,x2:TRK+TRKW,y2:TRKY,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
+    for(let i=0;i<8;i++) c.el(PA,'circle',{cx:TRK+i*STEP,cy:TRKY,r:4,fill:c.col.muted});
+    this.hand=c.el(PA,'circle',{cx:TRK,cy:TRKY,r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3.5});
+    this.grabH=c.el(PA,'circle',{cx:TRK,cy:TRKY,r:26,fill:'transparent'});
+    const setDie=p=>{c.stop('die'); c.state.die=c.clamp((p.x-TRK)/STEP,0,7);};
+    c.drag(this.grabH,setDie,setDie,()=>{c.stop('die'); c.state.die=Math.round(c.clamp(c.state.die,0,7));});
+    // mini-portée : l'armure dessinée, avec sa clé
+    for(const y of [192,216,240,264,288]) c.el(PA,'line',{x1:700,y1:y,x2:940,y2:y,stroke:c.col.c3,'stroke-width':3});
+    c.el(PA,'path',{d:CLEF,fill:'none',stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round',transform:'translate(654 108) scale(0.6)'});
+    this.MSym=[];
+    for(let i=0;i<7;i++){
+      const g=c.el(PA,'g',{});
+      const sh=c.el(g,'path',{d:DSH,fill:'none',stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+      const fl=c.el(g,'path',{d:DFL,fill:'none',stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round','stroke-linejoin':'round'});
+      this.MSym.push({g,sh,fl});
+    }
+    // liste des notes altérées
+    const nl=c.el(PA,'text',{x:820,y:338,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    nl.textContent='notes altérées';
+    this.LDt=[]; this.LBt=[]; this.tLD=[]; this.tLB=[];
+    const mkList=(arr,store,txts)=>{
+      for(let l=0;l<2;l++){
+        const t=c.el(PA,'text',{x:820,y:370+l*36,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+        txts.push(t);
+        const i0=l===0?0:4, cnt=l===0?4:3;
+        for(let k=0;k<cnt;k++) store.push(this.tsp(t,arr[i0+k],k>0?{dx:14}:{}));
+      }
+    };
+    mkList(ORD_D,this.LDt,this.tLD); mkList(ORD_B,this.LBt,this.tLB);
+    // bascule dièses / bémols
+    this.btnD=c.el(PA,'rect',{x:700,y:430,width:116,height:46,rx:10,fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.btnB=c.el(PA,'rect',{x:824,y:430,width:116,height:46,rx:10,fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.btD=c.el(PA,'text',{x:758,y:460,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.btD.textContent='dièses';
+    this.btB=c.el(PA,'text',{x:882,y:460,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.btB.textContent='bémols';
+    c.drag(this.btnD,p=>{},()=>{c.stop('bem'); c.state.bem=0;});
+    c.drag(this.btnB,p=>{},()=>{c.stop('bem'); c.state.bem=1;});
+    // ----- bande d'exemples : chaque armure reprend la liste depuis le début -----
+    this.mir=c.el(ST,'line',{x1:130,y1:447,x2:552,y2:447,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'10 8',opacity:0});
+    this.gRD=c.el(ST,'g',{}); this.gRB=c.el(ST,'g',{});
+    this.bxD=[]; this.bxB=[];
+    const mkRow=(g,y0,notes,dP,store)=>{
+      for(let j=0;j<3;j++){
+        const x=BX[j];
+        const r=c.el(g,'rect',{x:x,y:y0,width:BW[j],height:42,rx:9,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+        const tn=c.el(g,'text',{x:x+13,y:y0+29,'font-size':21,'font-weight':700,fill:c.col.acc});
+        tn.textContent=String(j+1);
+        c.el(g,'path',{d:dP,fill:'none',stroke:c.col.acc,'stroke-width':9,'stroke-linecap':'round',transform:'translate('+(x+33)+' '+(y0+21)+') scale(0.42)'});
+        const tt=c.el(g,'text',{x:x+45,y:y0+29,'font-size':21,'font-weight':700,fill:c.col.c1});
+        tt.textContent=notes[j];
+        store.push(r);
+      }
+    };
+    mkRow(this.gRD,400,['fa','fa do','fa do sol'],DSH,this.bxD);
+    mkRow(this.gRB,452,['si','si mi','si mi la'],DFL,this.bxB);
+    // formule
+    c.formula.innerHTML='<span>dièses : <span style="color:'+c.col.c1+'">fa do sol ré la mi si</span></span>'
+      +'<span style="color:'+c.col.muted+'">·</span>'
+      +'<span>bémols : <span style="color:'+c.col.c1+'">l’inverse</span></span>';
+  },
+  render(c,s,t){
+    const die=c.clamp(s.die,0,7), bem=c.clamp(s.bem,0,1), n=Math.round(die);
+    // clé de sol qui s'enroule en partant du bas
+    const cl=c.clamp(s.cle,0,1);
+    c.set(this.clef,{'stroke-dashoffset':this.CL*(1-cl),opacity:cl<0.01?0:1});
+    // étiquettes des lignes, du bas vers le haut
+    for(let i=0;i<5;i++) c.set(this.Lab[i],{opacity:c.smooth(0.09*i,0.09*i+0.55,s.notes)});
+    // armure : dièses, puis bémols (miroir), sur les deux portées
+    for(let i=0;i<7;i++){
+      const u=c.clamp(die-i,0,1), sc=0.72+0.28*u;
+      const y=YD[i]+(YB[i]-YD[i])*bem, ym=YDm[i]+(YBm[i]-YDm[i])*bem;
+      this.Sym[i].g.setAttribute('transform','translate('+(SX+i*SDX)+' '+y+') scale('+sc+')');
+      c.set(this.Sym[i].sh,{opacity:u*(1-bem)});
+      c.set(this.Sym[i].fl,{opacity:u*bem});
+      this.MSym[i].g.setAttribute('transform','translate('+(MX+i*MDX)+' '+ym+') scale('+(0.6*sc)+')');
+      c.set(this.MSym[i].sh,{opacity:u*(1-bem)});
+      c.set(this.MSym[i].fl,{opacity:u*bem});
+      c.set(this.LblD[i],{opacity:u*(1-bem)});
+      c.set(this.LblB[i],{opacity:u*bem});
+    }
+    // compteur et poignée
+    this.cnt.textContent=n;
+    c.set(this.cwD,{opacity:1-bem}); c.set(this.cwB,{opacity:bem});
+    c.set(this.hand,{cx:TRK+die*STEP}); c.set(this.grabH,{cx:TRK+die*STEP});
+    // liste des notes altérées
+    for(let i=0;i<7;i++){
+      const f=(die>i+0.5)?c.col.c1:c.col.muted;
+      this.LDt[i].setAttribute('fill',f); this.LBt[i].setAttribute('fill',f);
+    }
+    c.set(this.tLD[0],{opacity:1-bem}); c.set(this.tLD[1],{opacity:1-bem});
+    c.set(this.tLB[0],{opacity:bem}); c.set(this.tLB[1],{opacity:bem});
+    // bascule
+    const dAct=bem<0.5;
+    c.set(this.btnD,{fill:dAct?c.col.acc:'none',stroke:dAct?c.col.acc:c.col.line});
+    c.set(this.btD,{fill:dAct?c.col.bg:c.col.muted});
+    c.set(this.btnB,{fill:dAct?'none':c.col.acc,stroke:dAct?c.col.line:c.col.acc});
+    c.set(this.btB,{fill:dAct?c.col.muted:c.col.bg});
+    // bandes d'exemples et miroir
+    c.set(this.gRD,{opacity:s.rowD*(1-0.6*bem)});
+    c.set(this.gRB,{opacity:s.rowB*(0.4+0.6*bem)});
+    c.set(this.mir,{opacity:s.mir});
+    for(let j=0;j<3;j++){
+      const hd=s.ex>0.5&&((bem<0.5&&j>=1)||(bem>0.5&&j===1));
+      c.set(this.bxD[j],{stroke:hd?c.col.good:c.col.line,'stroke-width':hd?4:3});
+      const hb=s.ex>0.5&&bem>0.5&&j===1;
+      c.set(this.bxB[j],{stroke:hb?c.col.good:c.col.line,'stroke-width':hb?4:3});
+    }
+    // poignées interactives
+    const on=s.handles>0.5;
+    this.grabH.style.pointerEvents=on?'all':'none'; this.grabH.style.cursor=on?'grab':'default';
+    this.btnD.style.pointerEvents=on?'all':'none'; this.btnD.style.cursor=on?'pointer':'default';
+    this.btnB.style.pointerEvents=on?'all':'none'; this.btnB.style.cursor=on?'pointer':'default';
+  },
+});
+</script></body></html>

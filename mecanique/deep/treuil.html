@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le treuil · Pour aller plus loin · Mécanique · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Le treuil</b></nav><span class="lt-acts"><a href="../pages/treuil.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+
+<h1>Le treuil</h1>
+<p class="lede">Une manivelle, un tambour, une corde et un seau : le treuil est l'une des plus vieilles machines de levage. Il n'invente aucune force — il en échange une autre contre du chemin.</p>
+
+<h2>L'idée</h2>
+<p>La manivelle et le tambour sont fixés sur le <b>même axe</b> : ils tournent donc ensemble, du même angle. Mais la main parcourt le grand cercle de rayon R, tandis que la corde s'enroule sur le petit tambour de rayon r. C'est ce déséquilibre des deux chemins qui fait tout le travail du treuil.</p>
+<div class="formula">F × R = P × r</div>
+<p>Cette égalité se lit : la force multipliée par son rayon égale le poids multiplié par le sien. Sans frottement, le travail se conserve : ce que tu gagnes en force, tu le perds en distance, et l'inverse.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Manivelle de rayon R sur le même axe qu'un tambour de rayon r d'où pend un seau">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a95b3"/></marker>
+  </defs>
+  <circle cx="320" cy="160" r="140" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="6 7"/>
+  <circle cx="320" cy="160" r="50" fill="#3a4566" fill-opacity="0.35" stroke="#7cc4ff" stroke-width="4"/>
+  <line x1="320" y1="160" x2="320" y2="20" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="320" cy="20" r="9" fill="#ff7a59"/>
+  <line x1="334" y1="20" x2="432" y2="20" stroke="#ff7a59" stroke-width="4"/>
+  <text x="458" y="26" font-size="15" fill="#ff7a59">F (la main)</text>
+  <text x="285" y="48" text-anchor="end" font-size="15" fill="#ff7a59">la manivelle</text>
+  <text x="332" y="95" font-size="14" fill="#ffd166">R = 40 cm</text>
+  <text x="380" y="128" font-size="14" fill="#7cc4ff">r = 10 cm</text>
+  <text x="200" y="115" text-anchor="end" font-size="14" fill="#7cc4ff">le tambour</text>
+  <line x1="270" y1="160" x2="270" y2="255" stroke="#4fd1c5" stroke-width="3"/>
+  <rect x="240" y="255" width="60" height="32" fill="none" stroke="#4fd1c5" stroke-width="3"/>
+  <text x="310" y="276" font-size="14" fill="#4fd1c5">P = 200 N</text>
+  <text x="120" y="65" text-anchor="middle" font-size="13" fill="#8a95b3">un tour de manivelle</text>
+  <path d="M 205 80 A 140 140 0 0 1 261 33" fill="none" stroke="#8a95b3" stroke-width="2" marker-end="url(#ah)"/>
+</svg>
+<figcaption>Vue de côté : la main parcourt le grand cercle de rayon R, le seau ne monte que du périmètre du petit tambour.</figcaption>
+</figure>
+<ol>
+  <li>Un tour de manivelle est aussi un tour de tambour : même axe, même angle. Mais la main balaie 2 × π × R ≈ 2,51 m, alors que la corde ne s'enroule que de 2 × π × r ≈ 0,63 m.</li>
+  <li>À l'équilibre, les moments s'égalisent : F × R = P × r. Avec P = 200 N, R = 40 cm et r = 10 cm : F = 200 × 10 / 40 = 50 N.</li>
+  <li>Pendant ce temps, le bilan des distances se referme : la main a parcouru 2,51 m, le seau n'a monté que 0,63 m, soit quatre fois moins.</li>
+  <li>Le travail confirme l'échange : 50 N × 2,51 m ≈ 200 N × 0,63 m ≈ 126 J de chaque côté. Le treuil n'a rien créé — il a seulement changé la forme de l'effort.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Seau de 20 kg, donc P = 200 N ; R = 40 cm, r = 10 cm. F = P × r / R = 200 × 10 / 40 = <b>50 N</b>. Tu pousses quatre fois moins fort que le poids, mais ta main fait quatre fois plus de chemin. Le travail reste le même : environ 126 J.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le treuil multiplie la force. »</b> Pas tout à fait : il l'<b>échange</b> contre du chemin. Le travail F × d reste le même des deux côtés ; tu payes chaque newton gagné par des mètres supplémentaires de rotation.</div>
+<div class="note"><b>Le sens compte.</b> Force appliquée à la grande roue, charge au petit tambour : gain de force. Dans l'autre sens — un grand pédalier entraînant un petit pignon, comme sur un vélo — c'est un gain de vitesse, et donc une perte de force.</div>
+<div class="note"><b>Et si tu lâches tout ?</b> Sans frottement, le seau retomberait et ferait tourner la manivelle à toute vitesse. Les vrais treuils ajoutent un cliquet anti-retour, ou un frottement volontaire sur l'axe, pour bloquer la descente.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le moulinet figure parmi les cinq « puissances » (machines simples) classées par les Grecs : Héron d'Alexandrie le décrit au I<sup>er</sup> siècle parmi les machines de levage. Les chantiers de cathédrales médiévales utilisaient de grandes roues où les ouvriers marchaient à l'intérieur pour enrouler la corde des pierres. La légende d'Archimède tirant seul un navire avec un moulinet est probablement exagérée — mais elle a au moins le bon mécanisme : une grande roue tournant un petit tambour.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="levier.html">Le levier</a></li>
+  <li><a href="poulie-fixe.html">La poulie fixe</a></li>
+  <li><a href="plan-incline.html">Le plan incliné</a></li>
+  <li><a href="engrenages.html">Les engrenages</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/treuil.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

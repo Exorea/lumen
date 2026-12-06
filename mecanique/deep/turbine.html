@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La turbine · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>La turbine</b></nav><span class="lt-acts"><a href="../pages/turbine.html">▶ Animation</a><span class="lvl">Niveau 6</span></span></div></header>
+<article class="deep">
+<h1>La turbine</h1>
+<p class="lede">Dans une centrale, ce n'est jamais l'eau ou la vapeur qui produit directement l'électricité : c'est toujours un arbre qui tourne. La turbine transforme un jet fluide en rotation — à condition de bien renvoyer le fluide.</p>
+
+<h2>L'idée</h2>
+<p>Prenons la roue Pelton, qu'on installe en montagne quand l'eau tombe de très haut. Un injecteur lance un jet à la vitesse <i>v</i> sur des augets en double cuillère. Chaque auget coupe le jet en deux et le renvoie en arrière. Ce retournement change deux fois la <b>quantité de mouvement</b> de l'eau (masse × vitesse) : une fois en entrant, une fois en repartant. L'auget reçoit deux fois plus de poussée qu'avec une pale plate.</p>
+<p>Reste à choisir la vitesse <i>u</i> de la roue. Trop lente, elle reçoit de gros coups mais ne bouge presque pas : le travail force × distance reste minuscule. Aussi rapide que le jet, elle n'est plus rattrapée par l'eau : la force tombe à zéro. Entre les deux, la puissance passe par un maximum :</p>
+<div class="formula">P = 2 × q<sub>m</sub> × u × (v − u)&nbsp;&nbsp;&nbsp;maximale pour&nbsp;u = v/2</div>
+<p>où q<sub>m</sub> est la masse d'eau reçue chaque seconde (en kg/s), <i>v</i> la vitesse du jet et <i>u</i> celle des augets. Au réglage idéal, l'eau ressort à la vitesse 2u − v = 0 : immobile, elle a tout rendu.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Roue Pelton frappée par un jet d'eau qui repart en arrière, et courbe de puissance en fonction de la vitesse des augets, maximale à la moitié de la vitesse du jet">
+  <polygon points="40,232 95,240 95,252 40,260" fill="#3a4566" opacity="0.35" stroke="#3a4566" stroke-width="2"/>
+  <text x="63" y="220" text-anchor="middle" font-size="13" fill="#8a95b3">injecteur</text>
+  <line x1="95" y1="246" x2="298" y2="246" stroke="#7cc4ff" stroke-width="5"/>
+  <polygon points="314,246 297,239.5 297,252.5" fill="#7cc4ff"/>
+  <text x="190" y="231" text-anchor="middle" font-size="14" fill="#7cc4ff">jet d'eau : 60 m/s</text>
+  <circle cx="330" cy="150" r="95" fill="none" stroke="#ff7a59" stroke-width="4"/>
+  <circle cx="330" cy="150" r="12" fill="none" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="330" y1="150" x2="397.2" y2="217.2" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="330" y1="150" x2="262.8" y2="217.2" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="330" y1="150" x2="262.8" y2="82.8" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="330" y1="150" x2="397.2" y2="82.8" stroke="#ff7a59" stroke-width="3"/>
+  <path d="M 414.3 194.0 A 8 8 0 0 1 428.1 202.0 M 428.1 202.0 A 8 8 0 0 1 442.0 210.0" fill="none" stroke="#ff7a59" stroke-width="3.5"/>
+  <path d="M 410.3 99.0 A 8 8 0 0 1 424.1 91.0 M 424.1 91.0 A 8 8 0 0 1 438.0 83.0" fill="none" stroke="#ff7a59" stroke-width="3.5"/>
+  <path d="M 326.0 55.0 A 8 8 0 0 1 326.0 39.0 M 326.0 39.0 A 8 8 0 0 1 326.0 23.0" fill="none" stroke="#ff7a59" stroke-width="3.5"/>
+  <path d="M 245.7 106.0 A 8 8 0 0 1 231.9 98.0 M 231.9 98.0 A 8 8 0 0 1 218.0 90.0" fill="none" stroke="#ff7a59" stroke-width="3.5"/>
+  <path d="M 249.7 201.0 A 8 8 0 0 1 235.9 209.0 M 235.9 209.0 A 8 8 0 0 1 222.0 217.0" fill="none" stroke="#ff7a59" stroke-width="3.5"/>
+  <path d="M 334.0 245.0 A 8 8 0 0 1 334.0 261.0 M 334.0 261.0 A 8 8 0 0 1 334.0 277.0" fill="none" stroke="#ffd166" stroke-width="4.5"/>
+  <text x="150" y="95" text-anchor="middle" font-size="14" fill="#8a95b3">roue Pelton</text>
+  <line x1="352" y1="258" x2="412" y2="258" stroke="#ff7a59" stroke-width="3"/>
+  <polygon points="424,258 409,252 409,264" fill="#ff7a59"/>
+  <text x="388" y="280" text-anchor="middle" font-size="13" fill="#ff7a59">augets : 30 m/s</text>
+  <line x1="326" y1="254" x2="280" y2="264" stroke="#7cc4ff" stroke-width="3"/>
+  <polygon points="268,266.5 278.7,259.6 280.7,268.4" fill="#7cc4ff"/>
+  <text x="240" y="289" text-anchor="middle" font-size="12.5" fill="#7cc4ff">eau sortie : presque immobile</text>
+  <line x1="482" y1="118" x2="482" y2="258" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="482,110 477,122 487,122" fill="#3a4566"/>
+  <line x1="482" y1="258" x2="618" y2="258" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="626,258 614,253 614,263" fill="#3a4566"/>
+  <path d="M 487 250 Q 550 20 613 250" fill="none" stroke="#9b8cff" stroke-width="3.5"/>
+  <line x1="550" y1="135" x2="550" y2="258" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <circle cx="550" cy="135" r="4" fill="#ffd166"/>
+  <text x="492" y="108" font-size="12.5" fill="#8a95b3">puissance P</text>
+  <text x="550" y="126" text-anchor="middle" font-size="13" fill="#ffd166">u = v/2</text>
+  <text x="550" y="282" text-anchor="middle" font-size="12.5" fill="#8a95b3">vitesse des augets u</text>
+</svg>
+<figcaption>À gauche, le jet frappe les augets en double cuillère (l'auget actif en jaune) et repart presque arrêté. À droite, la puissance selon la vitesse u des augets : nulle aux extrémités, maximale à u = v/2.</figcaption>
+</figure>
+<ol>
+  <li>L'eau de la chute arrive à l'injecteur par une conduite forcée. La hauteur de chute fixe la vitesse du jet : v = √(2gh), où h est la hauteur de chute et g ≈ 10 N/kg.</li>
+  <li>Le jet rattrape un auget au point bas de la roue. L'arête centrale de la cuillère le coupe en deux demi-jets identiques : la poussée reste équilibrée.</li>
+  <li>Chaque demi-jet longe la cuillère et ressort en arrière. Vu de l'auget, qui avance à u, l'eau entre à v − u et repart à −(v − u) : sa vitesse relative s'est inversée.</li>
+  <li>Au retour au sol, l'eau sort à la vitesse 2u − v. La roue reçoit F = 2 × q<sub>m</sub> × (v − u), d'où une puissance P = force × vitesse.</li>
+  <li>À u = v/2, l'eau sort à 2u − v = 0 : elle tombe presque immobile dans le canal de fuite. Toute son énergie cinétique est passée dans la roue.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une conduite amène l'eau d'une chute de 180 m : le jet sort à v = √(2 × 10 × 180) = 60 m/s. La roue tourne à u = 30 m/s et reçoit 100 kg d'eau par seconde. La force vaut F = 2 × 100 × (60 − 30) = 6 000 N, donc P = 6 000 × 30 = 180 000 W = 180 kW. Vérification par l'énergie : chaque seconde, l'eau apporte ½ × 100 × 60<sup>2</sup> = 180 000 J. Même résultat : à u = v/2, la roue capte tout. Avec un rendement d'environ 90 %, il reste 160 kW en électricité.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Plus la roue tourne vite, plus elle est puissante. »</b> Faux. À u = 0, la roue est bloquée : force maximale, distance parcourue nulle, donc puissance nulle. À u = v, l'eau ne rattrape plus les augets : plus de force. La courbe P(u) est une colline, avec son sommet à u = v/2.</div>
+<div class="note pitfall"><b>« L'eau pousse les augets comme le vent pousse une voile. »</b> Pas exactement. L'essentiel de la force vient du changement de direction de la quantité de mouvement : dévier le jet de 180° vaut deux fois mieux que l'arrêter net. D'où la double cuillère : une pale plate renverrait l'eau de côté et gâcherait la moitié de l'effet.</div>
+<div class="note">Toutes les turbines ne sont pas des roues à jet. En plaine, chutes basses mais débits énormes : on utilise des turbines Francis ou Kaplan, où l'eau traverse une grande roue à pales. Le principe reste le même : le fluide cède son énergie en faisant tourner un organe, avec un rendement de l'ordre de 90 %.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La turbine moderne se précise au XIX<sup>e</sup> siècle. En 1832, l'ingénieur français Benoît Fourneyron met en service la première turbine hydraulique efficace : l'eau traverse une roue à pales au lieu de pousser des aubes en surface. Dans les mines d'or de Californie, Lester Pelton perfectionne la roue à jet libre dans les années 1870 et dépose son brevet en 1880. En 1884, l'Anglais Charles Parsons applique le principe à la vapeur et couple sa turbine à un alternateur : c'est ce couplage qui produit aujourd'hui l'essentiel de l'électricité mondiale.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="moulin.html">Le moulin à eau et à vent</a></li>
+  <li><a href="eolienne.html">L'éolienne</a></li>
+  <li><a href="machine-vapeur.html">La machine à vapeur</a></li>
+  <li><a href="moteur-4-temps.html">Le moteur 4 temps</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/turbine.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

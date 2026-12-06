@@ -1,0 +1,163 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Divisible par 11</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Divisible par 11 : les chiffres se rangent en deux équipes alternées, rangs
+   impairs depuis la droite (unités, centaines) contre rangs pairs (dizaines,
+   milliers). Si la différence des deux sommes est un multiple de 11 (0, 11,
+   22…), le nombre est divisible par 11. Pourquoi : 10 = 11 − 1, 100 = 99 + 1,
+   1000 = 1001 − 1 : chaque puissance de 10 vaut ± 1 près d’un multiple de 11,
+   les deux rangées se compensent deux à deux. */
+const XC=[150,255,360,465], YT=140, YB=270, TW=76, TH=88;
+const PY=v=>485-31.11*v;                    // curseur : 0 en bas, 9 en haut
+VM.run({
+  title:'Divisible par 11', level:'Calcul mental',
+  base:{d0:2,d1:7,d2:2,d3:8, equipe:0, jugement:0, mult:0, pourq:0, ligne:0, handles:0, formula:0},
+  hint:'✋ glisse les quatre curseurs',
+  steps:[
+    {caption:'2728 : divisible par 11 ?', state:{}, dur:4200},
+    {caption:'Deux équipes alternées : 8 + 7 contre 2 + 2.', state:{equipe:1}, dur:5600},
+    {caption:'15 − 4 = 11 : un multiple de 11.', tag:'exemple', state:{jugement:1}, dur:5600},
+    {caption:'Différence 0, 11, 22… : divisible par 11.', tag:'règle', state:{mult:1}, dur:5600},
+    {caption:'2729 : 16 − 4 = 12 : pas divisible.', tag:'contre-exemple', state:{d3:9}, dur:6400},
+    {caption:'10, 100, 1000 : ± 1 près d’un multiple de 11.', tag:'règle', state:{d3:8, mult:0, pourq:1, formula:1}, dur:7000},
+    {caption:'À toi : règle les quatre chiffres.', state:{d0:1,d1:7,d2:1,d3:6, pourq:0, ligne:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const T=c.layer('tuiles'), E=c.layer('equipes'), MU=c.layer('multiples'),
+          PO=c.layer('pourquoi'), RA=c.layer('rails'), PA=c.layer('panneau');
+    this.E=E; this.MU=MU; this.PO=PO; this.RA=RA;
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{}); e.textContent=txt; return e;};
+    // ----- les quatre chiffres -----
+    this.tile=[];
+    for(let i=0;i<4;i++){
+      const g=c.el(T,'g',{});
+      const r3=c.el(g,'rect',{rx:12,fill:c.col.c3});
+      const r2=c.el(g,'rect',{rx:12,fill:c.col.c2});
+      const tx=c.el(g,'text',{'font-size':58,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+      this.tile.push({r3,r2,tx,odd:(i===1||i===3)});
+    }
+    // ----- équipes : étiquettes, signes +, sommes -----
+    const li=c.el(E,'text',{x:54,y:147,'font-size':19,'font-weight':700,fill:c.col.c3}); li.textContent='impairs';
+    const lp=c.el(E,'text',{x:54,y:277,'font-size':19,'font-weight':700,fill:c.col.c2}); lp.textContent='pairs';
+    const pi=c.el(E,'text',{x:360,y:154,'font-size':40,'text-anchor':'middle',fill:c.col.ink}); pi.textContent='+';
+    const pp=c.el(E,'text',{x:255,y:284,'font-size':40,'text-anchor':'middle',fill:c.col.ink}); pp.textContent='+';
+    this.soI=c.el(E,'text',{x:525,y:156,'font-size':44,'font-weight':700,fill:c.col.c3});
+    this.soP=c.el(E,'text',{x:525,y:286,'font-size':44,'font-weight':700,fill:c.col.c2});
+    // ----- la différence doit être l’un de ces nombres -----
+    this.chip=[];
+    for(let k=0;k<6;k++){
+      const x=60+k*90;
+      const r=c.el(MU,'rect',{x:x,y:372,width:80,height:60,rx:12,fill:'none',stroke:c.col.c1,'stroke-width':3});
+      const t=c.el(MU,'text',{x:x+40,y:412,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+      t.textContent=k<5?String(11*k):'…';
+      this.chip.push({r,t,v:k<5?11*k:-1});
+    }
+    // ----- pourquoi : chaque puissance de 10 vaut ± 1 -----
+    const eqt=(y,parts)=>{const t=c.el(PO,'text',{x:80,y:y,'font-size':30,'font-weight':700});
+      parts.forEach(p=>tsp(t,p[0],{fill:p[1]}));};
+    eqt(388,[['1000',c.col.ink],[' = 1001',c.col.muted],[' − 1',c.col.c2]]);
+    eqt(435,[['100',c.col.ink],[' = 99',c.col.muted],[' + 1',c.col.c3]]);
+    eqt(482,[['10',c.col.ink],[' = 11',c.col.muted],[' − 1',c.col.c2]]);
+    this.cp1=c.el(PO,'text',{x:490,y:408,'font-size':32,'font-weight':700,'text-anchor':'middle'});
+    this.c1a=tsp(this.cp1,'',{fill:c.col.c3}); tsp(this.cp1,' − ',{fill:c.col.ink}); this.c1c=tsp(this.cp1,'',{fill:c.col.c2});
+    this.cp2=c.el(PO,'text',{x:490,y:460,'font-size':32,'font-weight':700,'text-anchor':'middle'});
+    this.c2a=tsp(this.cp2,'',{fill:c.col.c3}); tsp(this.cp2,' − ',{fill:c.col.ink});
+    this.c2c=tsp(this.cp2,'',{fill:c.col.c2}); tsp(this.cp2,' = ',{fill:c.col.ink}); this.c2e=tsp(this.cp2,'',{fill:c.col.c1});
+    // ----- curseurs chiffre par chiffre (dernière étape) -----
+    this.hnd=[]; this.hTx=[];
+    for(let i=0;i<4;i++){
+      c.el(RA,'line',{x1:XC[i],y1:200,x2:XC[i],y2:492,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
+      for(let k=0;k<10;k++) c.el(RA,'line',{x1:XC[i]-7,y1:PY(k),x2:XC[i]+7,y2:PY(k),stroke:c.col.muted,'stroke-width':3});
+      const h=c.el(RA,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+      const ht=c.el(RA,'text',{x:XC[i],'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
+      this.hnd.push(h); this.hTx.push(ht);
+      c.drag(h,p=>{const v=c.clamp(Math.round((485-p.y)/31.11),0,9); c.stop('d'+i); c.state['d'+i]=v;});
+    }
+    // ----- panneau de droite : sommes, différence, verdict -----
+    this.pan=c.el(PA,'g',{});
+    c.el(this.pan,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.num=c.el(this.pan,'text',{x:820,y:112,'font-size':50,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    this.qm=c.el(this.pan,'text',{x:820,y:425,'font-size':110,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.qm.textContent='?';
+    this.gBox=c.el(this.pan,'g',{opacity:0});
+    c.el(this.gBox,'rect',{x:700,y:132,width:112,height:92,rx:10,fill:'none',stroke:c.col.c3,'stroke-width':3});
+    c.el(this.gBox,'rect',{x:828,y:132,width:112,height:92,rx:10,fill:'none',stroke:c.col.c2,'stroke-width':3});
+    const e1=c.el(this.gBox,'text',{x:756,y:158,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); e1.textContent='rangs impairs';
+    const e2=c.el(this.gBox,'text',{x:884,y:158,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); e2.textContent='rangs pairs';
+    this.xI=c.el(this.gBox,'text',{x:756,y:192,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.sI=c.el(this.gBox,'text',{x:756,y:218,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.xP=c.el(this.gBox,'text',{x:884,y:192,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    this.sP=c.el(this.gBox,'text',{x:884,y:218,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    this.gJug=c.el(this.pan,'g',{opacity:0});
+    const dl=c.el(this.gJug,'text',{x:820,y:254,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); dl.textContent='différence';
+    this.dif=c.el(this.gJug,'text',{x:820,y:298,'font-size':36,'font-weight':700,'text-anchor':'middle'});
+    this.dO=tsp(this.dif,'',{fill:c.col.c3}); tsp(this.dif,' − ',{fill:c.col.ink});
+    this.dE=tsp(this.dif,'',{fill:c.col.c2}); tsp(this.dif,' = ',{fill:c.col.ink}); this.dD=tsp(this.dif,'',{fill:c.col.c1});
+    this.vBox=c.el(this.gJug,'rect',{x:700,y:318,width:240,height:62,rx:10,fill:'none','stroke-width':3.5});
+    this.ver=c.el(this.gJug,'text',{x:820,y:358,'font-size':25,'font-weight':700,'text-anchor':'middle'});
+    this.bL=c.el(this.gJug,'text',{x:820,y:432,'font-size':24,'font-weight':700,'text-anchor':'middle'});
+    this.bR=c.el(this.gJug,'text',{x:820,y:470,'font-size':24,'font-weight':700,'text-anchor':'middle'});
+    // formule
+    c.formula.innerHTML='<span>10 = 11 <span style="color:'+c.col.c2+'">− 1</span> ; '
+      +'100 = 99 <span style="color:'+c.col.c3+'">+ 1</span> ; '
+      +'1000 = 1001 <span style="color:'+c.col.c2+'">− 1</span></span>';
+  },
+  render(c,s,t){
+    const D=[Math.round(s.d0),Math.round(s.d1),Math.round(s.d2),Math.round(s.d3)];
+    const odd=D[3]+D[1], even=D[2]+D[0], diff=odd-even, div=Math.abs(diff)%11===0;
+    const N=1000*D[0]+100*D[1]+10*D[2]+D[3], NStr=String(N), q=Math.floor(N/11);
+    // ----- les quatre chiffres -----
+    for(let i=0;i<4;i++){
+      const tl=this.tile[i];
+      const px=c.lerp(200+80*i, XC[i], s.equipe);
+      const py=c.lerp(205, c.lerp((i%2===0)?YB:YT, YT, s.ligne), s.equipe);
+      c.set(tl.r3,{x:px-TW/2,y:py-TH/2,width:TW,height:TH,opacity:tl.odd?1:1-s.equipe});
+      c.set(tl.r2,{x:px-TW/2,y:py-TH/2,width:TW,height:TH,opacity:tl.odd?0:s.equipe});
+      c.set(tl.tx,{x:px,y:py+20}); tl.tx.textContent=D[i];
+    }
+    // ----- équipes, multiples, pourquoi -----
+    const eq=s.equipe*(1-s.ligne);
+    c.set(this.E,{opacity:eq});
+    this.soI.textContent='= '+odd; this.soP.textContent='= '+even;
+    c.set(this.MU,{opacity:s.mult});
+    for(const ch of this.chip){
+      const on=(Math.abs(diff)===ch.v);
+      c.set(ch.r,{fill:on?c.col.c1:'none'});
+      c.set(ch.t,{fill:on?c.col.bg:c.col.c1});
+    }
+    c.set(this.PO,{opacity:s.pourq});
+    this.c1a.textContent='('+D[3]+' + '+D[1]+')'; this.c1c.textContent='('+D[2]+' + '+D[0]+')';
+    this.c2a.textContent='= '+odd; this.c2c.textContent=String(even); this.c2e.textContent=VM.fmt(diff,0);
+    // ----- panneau -----
+    this.num.textContent=NStr;
+    c.set(this.qm,{opacity:1-s.jugement});
+    c.set(this.gBox,{opacity:s.equipe});
+    this.xI.textContent=D[3]+' + '+D[1]; this.sI.textContent='= '+odd;
+    this.xP.textContent=D[2]+' + '+D[0]; this.sP.textContent='= '+even;
+    c.set(this.gJug,{opacity:s.jugement});
+    this.dO.textContent=odd; this.dE.textContent=even; this.dD.textContent=VM.fmt(diff,0);
+    c.set(this.dD,{fill:div?c.col.c1:c.col.c2});
+    c.set(this.vBox,{stroke:div?c.col.good:c.col.c2});
+    this.ver.textContent=div?'divisible par 11':'pas divisible';
+    c.set(this.ver,{fill:div?c.col.good:c.col.c2});
+    if(div){
+      this.bL.textContent=NStr+' = 11 × '+q; c.set(this.bL,{fill:c.col.good});
+      this.bR.textContent='';
+    }else{
+      this.bL.textContent='11 × '+q+' = '+(11*q); c.set(this.bL,{fill:c.col.muted});
+      this.bR.textContent='11 × '+(q+1)+' = '+(11*q+11); c.set(this.bR,{fill:c.col.muted});
+    }
+    // ----- curseurs -----
+    c.set(this.RA,{opacity:s.handles});
+    for(let i=0;i<4;i++){
+      const y=PY(D[i]);
+      c.set(this.hnd[i],{cx:XC[i],cy:y,opacity:s.handles});
+      c.set(this.hTx[i],{x:XC[i],y:y+6,opacity:s.handles}); this.hTx[i].textContent=D[i];
+      const on=s.handles>0.5;
+      this.hnd[i].style.pointerEvents=on?'auto':'none';
+      this.hnd[i].style.cursor=on?'ns-resize':'default';
+    }
+  },
+});
+</script></body></html>

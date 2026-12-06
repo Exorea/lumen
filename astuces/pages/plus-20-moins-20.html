@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Plus 20 % puis moins 20 %</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Plus 20 % puis moins 20 % : après une hausse puis une baisse de même taux, on ne revient
+   pas au point de départ, car la baisse s'applique au nouveau prix.
+   Barre de prix graduée de 0 à 150 € : 2,4 px par €, 0 € en y = 470, axe en x = 150.
+   p : taux (0 à 0,5) ; peak = 100·(1+p) prix après hausse ; fin = 100·(1−p²) prix final.
+   Dernière étape : barre, étiquette, panneau et formule sont recalculés depuis p ;
+   la barre s'arrête au prix final fin, sous la marque des 100 €. */
+const yP=v=>470-2.4*v;
+const fmtE=x=>{const r=Math.round(x*100)/100;const dec=v=>Math.abs(r*v-Math.round(r*v))<1e-9;return VM.fmt(r,dec(1)?0:dec(10)?1:2)+' €';};
+const fmtM=x=>{const r=Math.round(x*10000)/10000;const dec=v=>Math.abs(r*v-Math.round(r*v))<1e-9;return VM.fmt(r,dec(1)?0:dec(10)?1:dec(100)?2:4);};
+
+VM.run({
+  title:'Plus 20 % puis moins 20 %', level:'Calcul mental',
+  base:{p:0.2, pr:100, up:0, down:0, mark:0, bite:0, mult:0, back:0, hnd:0, formula:0, handles:0},
+  hint:'✋ glisse le taux',
+  formula:'<span>(1 + p) × (1 − p) = 1 − p<sup>2</sup></span><span>·</span><span id="fx"></span>',
+  steps:[
+    {caption:'Prix de départ : 100 €.', state:{}, dur:4200},
+    {caption:'Hausse de 20 % : la barre monte à 120 €.', state:{up:1, pr:120}, dur:5000},
+    {caption:'Baisse de 20 % : 20 % de 120 = 24 €.', tag:'exemple', state:{down:1, mark:1, pr:96}, dur:7000},
+    {caption:'Le −20 % agit sur le nouveau prix : 120 €.', tag:'règle', state:{bite:1}, dur:6000},
+    {caption:'×1,2 puis ×0,8 : ×0,96, soit −4 %.', tag:'règle', state:{mult:1, formula:1}, dur:7000},
+    {caption:'Pour revenir à 100 € : −16,7 % suffisent.', tag:'exemple', state:{back:1}, dur:6500},
+    {caption:'À toi : glisse le taux.', state:{hnd:1, handles:1}, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('figure'), R=c.layer('panneau');
+    // axe gradué de 0 à 150 €
+    c.el(F,'line',{x1:150,y1:110,x2:150,y2:470,stroke:c.col.line,'stroke-width':3});
+    c.el(F,'line',{x1:150,y1:470,x2:390,y2:470,stroke:c.col.line,'stroke-width':3});
+    [[150,'150 €'],[100,'100 €'],[50,'50 €'],[0,'0 €']].forEach(a=>{
+      c.el(F,'line',{x1:142,y1:yP(a[0]),x2:150,y2:yP(a[0]),stroke:c.col.line,'stroke-width':3});
+      c.el(F,'text',{x:136,y:yP(a[0])+6,'font-size':18,'text-anchor':'end',fill:c.col.muted}).textContent=a[1];
+    });
+    // marque du point de départ : 100 €
+    this.dash=c.el(F,'line',{x1:150,y1:230,x2:580,y2:230,stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'8 7',opacity:0});
+    // barre de prix (jaune) et prix affiché dedans
+    this.bar=c.el(F,'rect',{x:210,y:230,width:130,height:240,rx:3,fill:c.col.c3});
+    this.pris=c.el(F,'text',{x:275,y:270,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    // part retirée par la baisse : 20 % du nouveau prix
+    this.band=c.el(F,'rect',{x:210,y:182,width:130,height:58,fill:c.col.c2,opacity:0});
+    this.tBand=c.el(F,'text',{x:275,y:219,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    // flèches : hausse (orange), baisse (turquoise), retour exact (vert), écart (violet)
+    this.aUp=c.arrow(F,c.col.c1,5); this.aDn=c.arrow(F,c.col.c2,5);
+    this.aGr=c.arrow(F,c.col.good,5); this.aEc=c.arrow(F,c.col.acc,4);
+    // étiquettes de la figure
+    const T=(sz,fill,anchor)=>c.el(F,'text',{'font-size':sz,'font-weight':700,fill,'text-anchor':anchor||'start',opacity:0});
+    this.tUp=T(26,c.col.c1); this.mUp=T(24,c.col.c1);
+    this.tDn=T(26,c.col.c2); this.mDn=T(24,c.col.c2);
+    this.tGr=T(22,c.col.good); this.fGr=T(20,c.col.good);
+    this.tEc=T(24,c.col.acc,'middle');
+    // curseur du taux, de 0 % à 50 % (dernière étape)
+    this.trk=c.el(F,'line',{x1:180,y1:62,x2:560,y2:62,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.tk0=c.el(F,'text',{x:180,y:96,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0}); this.tk0.textContent='0 %';
+    this.tk5=c.el(F,'text',{x:560,y:96,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0}); this.tk5.textContent='50 %';
+    this.hnd=c.el(F,'circle',{r:15,cx:332,cy:62,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.hnd,pt=>{c.stop('p');c.state.p=Math.round(c.clamp((pt.x-180)/760,0,0.5)*100)/100;});
+    // panneau de valeurs
+    c.el(R,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    c.el(R,'text',{x:700,y:88,'font-size':18,fill:c.col.muted}).textContent='prix d’arrivée';
+    this.vBig=c.el(R,'text',{x:700,y:128,'font-size':34,'font-weight':700,fill:c.col.ink});
+    c.el(R,'line',{x1:700,y1:150,x2:940,y2:150,stroke:c.col.line,'stroke-width':3});
+    const row=(y,lab,colr)=>{const g=c.el(R,'g',{opacity:0});
+      c.el(g,'text',{x:700,y,'font-size':18,fill:colr}).textContent=lab;
+      const v=c.el(g,'text',{x:940,y,'font-size':22,'font-weight':700,'text-anchor':'end',fill:colr});
+      return {g,v};};
+    this.rTx=row(196,'taux',c.col.acc);
+    this.rH=row(248,'hausse',c.col.c1);
+    this.rB=row(300,'baisse',c.col.c2);
+    this.rE=row(352,'écart au départ',c.col.acc);
+    this.rM=row(404,'multiplicateur',c.col.c1);
+    this.sub=c.el(R,'text',{x:700,y:448,'font-size':18,fill:c.col.acc,opacity:0});
+    this.sub.textContent='24/25 du départ, soit −4 %';
+    this.fx=document.getElementById('fx');
+  },
+  render(c,s,t){
+    // hors de l'étape interactive, le taux revient aux 20 % du récit : les étiquettes
+    // des étapes 2 à 6 restent justes après un glissement de la poignée
+    if(s.handles<=0.001&&Math.abs(s.p-0.2)>1e-9){c.stop('p');c.state.p=0.2;}
+    const p=s.p, pk=100*(1+p), fin=100*(1-p*p);
+    const py=yP(pk), fy=yP(fin), dy=yP(100);
+    // barre : prix de départ aux étapes 1-6, prix final 100·(1−p²) à la dernière étape
+    const bp=s.pr+(fin-s.pr)*s.hnd;
+    c.set(this.bar,{y:yP(bp),height:470-yP(bp)});
+    c.set(this.pris,{y:yP(bp)+40}); this.pris.textContent=fmtE(bp);
+    c.set(this.dash,{opacity:s.mark});
+    // part retirée par la baisse (bande turquoise au-dessus de la barre)
+    const bh=fy-py;
+    c.set(this.band,{y:py,height:bh,opacity:.3*s.bite*(1-s.hnd)});
+    c.set(this.tBand,{y:py+bh/2+8,opacity:s.bite*(1-s.hnd)*(bh>34?1:0)});
+    this.tBand.textContent='−'+fmtE(100*p*(1+p));
+    // flèches : la pointe suit la barre pendant les transitions
+    this.aUp.set({x:380,y:dy},{x:380,y:Math.min(py,yP(bp))},s.up);
+    this.aDn.set({x:380,y:py},{x:380,y:Math.max(fy,yP(bp))},s.down);
+    this.aGr.set({x:520,y:py},{x:520,y:dy},s.back);
+    this.aEc.set({x:470,y:fy},{x:470,y:dy},s.mark);
+    const upLen=100*p, ecLen=100-fin;
+    const upOp=upLen>10?1:0, dnOp=upOp, grOp=upLen>2.5?1:0, ecOp=ecLen>2.5?1:0;
+    this.tUp.textContent='+'+VM.fmt(p*100,0)+' %';
+    c.set(this.tUp,{x:394,y:py-14,opacity:s.up*upOp});
+    this.mUp.textContent='×'+fmtM(1+p);
+    c.set(this.mUp,{x:398,y:(dy+py)/2+7,opacity:s.mult*upOp});
+    this.tDn.textContent='−'+VM.fmt(p*100,0)+' %';
+    c.set(this.tDn,{x:394,y:fy+28,opacity:s.down*dnOp});
+    this.mDn.textContent='×'+fmtM(1-p);
+    c.set(this.mDn,{x:394,y:fy+56,opacity:s.mult*dnOp});
+    const rq=100*p/(1+p);
+    this.tGr.textContent='−'+VM.fmt(rq,1)+' %';
+    c.set(this.tGr,{x:536,y:172,opacity:s.back*grOp});
+    this.fGr.textContent='×5/6';
+    c.set(this.fGr,{x:536,y:200,opacity:s.back*(1-s.hnd)*grOp});
+    this.tEc.textContent=fmtE(-100*p*p);
+    c.set(this.tEc,{x:484,y:fy+26,'text-anchor':'start',opacity:s.mark*ecOp});
+    // curseur du taux
+    c.set(this.trk,{opacity:s.hnd}); c.set(this.tk0,{opacity:s.hnd}); c.set(this.tk5,{opacity:s.hnd});
+    c.set(this.hnd,{cx:180+760*p,opacity:s.hnd});
+    this.hnd.style.pointerEvents=s.hnd>.5?'auto':'none';
+    this.hnd.style.cursor=s.hnd>.5?'ew-resize':'default';
+    // panneau : tout se recalcule depuis p
+    this.vBig.textContent=fmtE(bp);
+    this.rTx.v.textContent=VM.fmt(p*100,0)+' %';
+    this.rH.v.textContent='+'+fmtE(100*p);
+    this.rB.v.textContent=(100*p*(1+p)<0.05?'':'−')+fmtE(100*p*(1+p));
+    this.rE.v.textContent=fmtE(-100*p*p);
+    this.rM.v.textContent='×'+fmtM(1-p*p);
+    c.set(this.rTx.g,{opacity:s.up}); c.set(this.rH.g,{opacity:s.up});
+    c.set(this.rB.g,{opacity:s.down}); c.set(this.rE.g,{opacity:s.mark});
+    c.set(this.rM.g,{opacity:s.mult}); c.set(this.sub,{opacity:s.mult*(1-s.hnd)});
+    // formule : les fractions à 20 %, puis le multiplicateur en direct
+    if(s.formula>0){
+      this.fx.innerHTML=s.hnd>.5?'<span>×'+fmtM(1-p*p)+'</span>'
+        :'<span>'+VM.frac('6','5',c.col.c1)+' × '+VM.frac('4','5',c.col.c2)+' = '+VM.frac('24','25',c.col.c1)+'</span>';
+    }
+  },
+});
+</script></body></html>

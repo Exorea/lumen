@@ -1,0 +1,218 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le moteur rotatif Wankel</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Moteur rotatif Wankel. Carter épitrochoïde à deux lobes : x = e cos 3s + R cos s, y = e sin 3s + R sin s (écran : y inversé).
+   R/e = 7 (e = 24 px, R = 168 px). Sommets du rotor exactement sur le carter : sommet i sur le carter au paramètre
+   u = Θ/3 + i·120°, donc le rotor tourne d'1/3 de tour par tour d'arbre Θ, son centre décrit le cercle de rayon e.
+   Flancs du rotor : arcs quadratiques bombés (K = 0,78) qui restent à ~3 px du carter ; chambre i = arc de carter
+   [u, u+120°] refermé par le flanc i. Une chambre : min de volume à u = 30° (bougie) puis 210°, max à 120°.
+   Cycle (angle chambre u−30°) : combustion [0°,90°), échappement [90°,180°), admission [180°,270°), compression [270°,360°).
+   Arbre : l'angle d'arbre en tours est l'état « ang », déclaré croissant à chaque étape avec tween = dur, donc l'arbre
+   tourne pendant toute l'étape (y compris en pause : les tweens suivent l'horloge murale) ; rotor = arbre / 3 (cf. apt).
+   Poignée de la dernière étape : ang reçoit dθ/2π à chaque déplacement. Compteurs et formule mis à jour chaque image. */
+const E=24, RR=168, K=0.78, CX=320, CY=272, TAU=Math.PI*2, H120=TAU/3, PI2=Math.PI/2;
+const mod=(x,n)=>((x%n)+n)%n;
+const hpt=s=>({x:CX+E*Math.cos(3*s)+RR*Math.cos(s), y:CY-(E*Math.sin(3*s)+RR*Math.sin(s))});
+const apt=(th,i)=>{const u=th/3+i*H120; return {x:CX+E*Math.cos(th)+RR*Math.cos(u), y:CY-(E*Math.sin(th)+RR*Math.sin(u)), u};};
+const cen=th=>({x:CX+E*Math.cos(th), y:CY-E*Math.sin(th)});
+const fctrl=(th,i)=>{const a=apt(th,i), b=apt(th,i+1), C=cen(th), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+  return {x:mx+K*(mx-C.x), y:my+K*(my-C.y)};};
+function chamber(th,i){
+  const u=th/3+i*H120, pts=[];
+  for(let j=0;j<=40;j++) pts.push(hpt(u+j/40*H120));
+  const a=apt(th,i), b=apt(th,i+1), q=fctrl(th,i);
+  for(let j=15;j>=1;j--){const tt=j/16, w=1-tt;
+    pts.push({x:w*w*a.x+2*w*tt*q.x+tt*tt*b.x, y:w*w*a.y+2*w*tt*q.y+tt*tt*b.y});}
+  let ar=0; for(let j=0;j<pts.length;j++){const p=pts[j], r=pts[(j+1)%pts.length]; ar+=p.x*r.y-r.x*p.y;}
+  return {pts, area:Math.abs(ar)/2, d:'M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L')+'Z'};
+}
+const press=uc=>uc<PI2 ? 1-uc/PI2 : uc>=3*PI2 ? (uc-3*PI2)/PI2 : 0; // pression approx. (combustion puis compression)
+
+VM.run({
+  title:'Le moteur rotatif Wankel', level:'Niveau 6',
+  base:{ang:0, chambers:0, bars:0, phases:0, legend:0, flow:0, counts:0, formula:0, simple:0, seal:0, leak:0, note:0, handles:0},
+  hint:"✋ glisse le maneton pour tourner l'arbre",
+  formula:'<span>n<sub>arbre</sub> = 3 × n<sub>rotor</sub></span><span>·</span><span id="wkf">0,0 = 3 × 0,0 tours</span>',
+  steps:[
+    {caption:'Le rotor tourne dans sa chambre.', state:{bars:1, ang:0.6}, tween:4200, dur:4200},
+    {caption:'Trois chambres changent de volume.', tag:'règle', state:{chambers:1, ang:1.5}, tween:5000, dur:5000},
+    {caption:'Chaque chambre vit les quatre temps.', state:{phases:1, legend:1, flow:1, ang:2.1}, tween:8000, dur:8000},
+    {caption:'Trois combustions par tour de rotor.', tag:'règle', state:{counts:1, formula:1, ang:3}, tween:6000, dur:6000},
+    {caption:'Peu de pièces, pas de soupapes.', state:{simple:1, ang:3.9}, tween:5000, dur:5000},
+    {caption:"Limite : l'étanchéité des sommets.", tag:'limite', state:{seal:1, leak:1, note:1, simple:0, ang:4.5}, tween:6500, dur:6500},
+    {caption:"À toi : fais tourner l'arbre.", state:{seal:0, leak:0, note:0, handles:1}, hold:true},
+  ],
+  setup(c){
+    const G=c.layer('sol'), LC=c.layer('carter'), LH=c.layer('chambres'), LR=c.layer('rotor'),
+          LA=c.layer('arbre'), LF=c.layer('fx'), LP=c.layer('panneau'), LHd=c.layer('poignees');
+    // sol hachuré + pied fixe
+    c.el(G,'line',{x1:100,y1:452,x2:560,y2:452,stroke:c.col.line,'stroke-width':3});
+    for(let x=112;x<560;x+=24) c.el(G,'line',{x1:x,y1:454,x2:x-14,y2:466,stroke:c.col.line,'stroke-width':2});
+    c.el(G,'path',{d:'M296 412 L344 412 L356 452 L284 452 Z',fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    // calage exact du cycle : repérer le minimum de volume (bougie) et l'échelle des volumes
+    let uMin=0, Amin=1e9, Amax=0;
+    for(let j=0;j<720;j++){const u=j/720*TAU, A=chamber(3*u,0).area;
+      if(u<Math.PI&&A<Amin){Amin=A; uMin=u;} if(A>Amax)Amax=A;}
+    this.m=uMin; this.Amax=Amax; this.ratio=Amax/Math.max(1,Amin); this.spark0=3*uMin;
+    this.PH=[c.col.c1, c.col.muted, c.col.c4, c.col.c3];        // combustion, échappement, admission, compression
+    // carter (échantillonné fin)
+    let d='M'; for(let j=0;j<=240;j++){const p=hpt(j/240*TAU); d+=(j?'L':'')+p.x.toFixed(1)+' '+p.y.toFixed(1);}
+    c.el(LC,'path',{d:d+'Z',fill:c.col.panel,stroke:c.col.line,'stroke-width':5,'stroke-linejoin':'round'});
+    // sens de rotation (flèche d'arc, horaire à l'écran)
+    const A0={x:CX+210*Math.cos(-0.55), y:CY+210*Math.sin(-0.55)}, A1={x:CX+210*Math.cos(0.55), y:CY+210*Math.sin(0.55)};
+    c.el(LF,'path',{d:`M${A0.x.toFixed(1)} ${A0.y.toFixed(1)} A210 210 0 0 1 ${A1.x.toFixed(1)} ${A1.y.toFixed(1)}`,
+      fill:'none',stroke:c.col.muted,'stroke-width':4,'stroke-linecap':'round'});
+    const atx=-Math.sin(0.55), aty=Math.cos(0.55), bx=A1.x-atx*14, by=A1.y-aty*14;
+    c.el(LF,'path',{d:`M${A1.x.toFixed(1)} ${A1.y.toFixed(1)} L${(bx-aty*6).toFixed(1)} ${(by+atx*6).toFixed(1)} L${(bx+aty*6).toFixed(1)} ${(by-atx*6).toFixed(1)} Z`, fill:c.col.muted});
+    // bougie (fixe, sur le carter au minimum de volume)
+    const sp=this.m+Math.PI/3, P=hpt(sp), dl=Math.hypot(CX-P.x,CY-P.y), dn={x:(CX-P.x)/dl, y:(CY-P.y)/dl};
+    this.plug=c.el(LF,'g',{});
+    c.el(this.plug,'rect',{x:P.x-10, y:P.y-26, width:20, height:20, rx:3, fill:c.col.muted, stroke:c.col.line,'stroke-width':3});
+    c.el(this.plug,'line',{x1:P.x,y1:P.y-6,x2:P.x+dn.x*8,y2:P.y+dn.y*8,stroke:c.col.ink,'stroke-width':3});
+    const tb=c.el(LF,'text',{x:P.x+16,y:P.y-16,'font-size':18,fill:c.col.muted}); tb.textContent='bougie';
+    this.spark=c.el(LF,'g',{});
+    const tip={x:P.x+dn.x*7, y:P.y+dn.y*7};
+    for(let k=0;k<5;k++){const an=(62+k*14)*Math.PI/180, L=13+(k%2)*5;
+      c.el(this.spark,'line',{x1:tip.x+Math.cos(an)*5, y1:tip.y+Math.sin(an)*5, x2:tip.x+Math.cos(an)*L, y2:tip.y+Math.sin(an)*L,
+        stroke:c.col.c1,'stroke-width':3,'stroke-linecap':'round'});}
+    c.el(this.spark,'circle',{cx:tip.x,cy:tip.y,r:4,fill:c.col.c1});
+    // ports (fixes) : échappement puis admission dans le sens de rotation
+    this.pEx=hpt(this.m+13*Math.PI/12); this.pIn=hpt(this.m+19*Math.PI/12);
+    this.aEx=[0,1,2].map(()=>c.arrow(LF,c.col.muted,4.5));
+    this.aIn=[0,1,2].map(()=>c.arrow(LF,c.col.c4,4.5));
+    // chambres (gaz neutre + couleur du temps), rotor, poussées, fuites, lettres
+    this.gas=[]; this.col=[]; this.lab=[]; this.aPush=[]; this.hl=[]; this.lk=[];
+    for(let i=0;i<3;i++){
+      this.gas.push(c.el(LH,'path',{fill:c.col.c4,opacity:0}));
+      this.col.push(c.el(LH,'path',{opacity:0}));
+      this.aPush.push(c.arrow(LF,c.col.c1,4));
+      this.hl.push(c.el(LF,'circle',{r:13,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:0}));
+      this.lk.push([c.el(LF,'line',{stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round',opacity:0}),
+                    c.el(LF,'line',{stroke:c.col.c1,'stroke-width':3.5,'stroke-linecap':'round',opacity:0})]);
+      const t=c.el(LF,'text',{'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
+      t.textContent='ABC'[i]; this.lab.push(t);
+    }
+    this.rot=c.el(LR,'path',{fill:c.col.acc,stroke:c.col.ink,'stroke-width':3,'fill-rule':'evenodd'});
+    this.seal=[0,1,2].map(()=>c.el(LF,'line',{stroke:c.col.ink,'stroke-width':7,'stroke-linecap':'round'}));
+    // arbre : orbite de l'excentrique, bras, maneton, tourillon
+    c.el(LA,'circle',{cx:CX,cy:CY,r:E,fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'3 6',opacity:.8});
+    this.web=c.el(LA,'line',{stroke:c.col.muted,'stroke-width':9,'stroke-linecap':'round'});
+    this.journal=c.el(LA,'circle',{r:20,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3});
+    this.shaft=c.el(LA,'circle',{cx:CX,cy:CY,r:12,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    this.key=c.el(LA,'line',{stroke:c.col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    // textes de la figure
+    c.el(LF,'text',{x:44,y:62,'font-size':16,fill:c.col.muted}).textContent='vue de bout, schéma';
+    this.tAdv=c.el(LF,'text',{x:44,y:96,'font-size':18,fill:c.col.acc,opacity:0});
+    this.tAdv.textContent='pièces mobiles : rotor + arbre';
+    this.tLim=c.el(LF,'text',{x:44,y:486,'font-size':18,fill:c.col.c1,opacity:0});
+    this.tLim.textContent='fuites aux sommets : surconsommation';
+    // panneau
+    c.el(LP,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.gB=c.el(LP,'g',{opacity:0});
+    const hb=c.el(this.gB,'text',{x:700,y:72,'font-size':18,fill:c.col.muted}); hb.textContent='volume des chambres, en %';
+    this.bar=[]; this.bval=[];
+    for(let i=0;i<3;i++){const y=112+i*42;
+      const l=c.el(this.gB,'text',{x:706,y,'font-size':22,'font-weight':700,fill:c.col.ink}); l.textContent='ABC'[i];
+      c.el(this.gB,'rect',{x:726,y:y-16,width:140,height:20,rx:4,fill:c.col.line,opacity:.3});
+      this.bar.push(c.el(this.gB,'rect',{x:726,y:y-16,width:2,height:20,rx:4,fill:c.col.c4}));
+      this.bval.push(c.el(this.gB,'text',{x:944,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink}));
+    }
+    this.gL=c.el(LP,'g',{opacity:0});
+    [['admission',c.col.c4],['compression',c.col.c3],['combustion',c.col.c1],['échappement',c.col.muted]]
+      .forEach((it,i)=>{const y=246+i*34;
+        c.el(this.gL,'circle',{cx:708,cy:y-6,r:9,fill:it[1]});
+        c.el(this.gL,'text',{x:728,y,'font-size':20,fill:c.col.ink}).textContent=it[0];});
+    const rt=c.el(this.gL,'text',{x:700,y:384,'font-size':18,fill:c.col.muted});
+    rt.textContent='compression : × '+VM.fmt(this.ratio,1);
+    this.gC=c.el(LP,'g',{opacity:0});
+    [["tours d'arbre",0],['tours de rotor',1],['combustions',2]].forEach((it,i)=>{const y=414+i*32;
+      c.el(this.gC,'text',{x:700,y,'font-size':18,fill:c.col.ink}).textContent=it[0];
+      const v=c.el(this.gC,'text',{x:944,y,'font-size':22,'font-weight':700,'text-anchor':'end',
+        fill:i===1?c.col.acc:i===2?c.col.c1:c.col.ink});
+      if(i===0)this.vA=v; else if(i===1)this.vR=v; else this.vX=v;});
+    // poignée : maneton de l'arbre
+    this.hH=c.el(LHd,'circle',{r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.hH.style.cursor='grab';
+    c.drag(this.hH, p=>{
+      const a=Math.atan2(p.y-CY,p.x-CX); if(this._la===undefined) this._la=a;
+      let dd=a-this._la; dd=Math.atan2(Math.sin(dd),Math.cos(dd));
+      c.stop('ang'); c.state.ang+=dd/TAU; this._la=a;
+    }, p=>{
+      this._la=Math.atan2(p.y-CY,p.x-CX);
+      c.stop('ang');
+    });
+  },
+  render(c,s,t){
+    const Th=s.ang*TAU;
+    const dim=1-0.85*s.simple, C=cen(Th);
+    const ch=[0,1,2].map(i=>chamber(Th,i));
+    const uc=[0,1,2].map(i=>mod(Th/3+i*H120-this.m,TAU));
+    const idx=uc.map(u=>Math.floor(u/PI2)%4);
+    // chambres
+    for(let i=0;i<3;i++){
+      c.set(this.gas[i],{d:ch[i].d, opacity:s.chambers*(1-s.phases)*0.3*dim});
+      c.set(this.col[i],{d:ch[i].d, fill:this.PH[idx[i]],
+        opacity:s.chambers*s.phases*(0.5+(idx[i]===0?s.flow*(1-uc[i]/PI2)*0.25:0))*dim});
+      const a=apt(Th,i), b=apt(Th,i+1), q=fctrl(Th,i);
+      const F={x:.25*a.x+.5*q.x+.25*b.x, y:.25*a.y+.5*q.y+.25*b.y};
+      const anchor={x:(ch[i].pts[20].x+F.x)/2, y:(ch[i].pts[20].y+F.y)/2};
+      const fade=c.clamp((ch[i].area/this.Amax-0.16)/0.14,0,1);
+      c.set(this.lab[i],{x:anchor.x,y:anchor.y+7, opacity:s.bars*fade*dim});
+    }
+    // rotor + sommets (touches exactement le carter)
+    const ap=[0,1,2].map(i=>apt(Th,i)), qc=[0,1,2].map(i=>fctrl(Th,i));
+    let d=`M${ap[0].x.toFixed(1)} ${ap[0].y.toFixed(1)}`;
+    for(let i=0;i<3;i++) d+=` Q ${qc[i].x.toFixed(1)} ${qc[i].y.toFixed(1)} ${ap[(i+1)%3].x.toFixed(1)} ${ap[(i+1)%3].y.toFixed(1)}`;
+    d+=` Z M${(C.x+58).toFixed(1)} ${C.y.toFixed(1)} A58 58 0 1 0 ${(C.x-58).toFixed(1)} ${C.y.toFixed(1)} A58 58 0 1 0 ${(C.x+58).toFixed(1)} ${C.y.toFixed(1)} Z`;
+    c.set(this.rot,{d:d});
+    for(let i=0;i<3;i++){const P=ap[i], rx=(C.x-P.x)/RR, ry=(C.y-P.y)/RR;
+      const tx=-3*E*Math.sin(3*P.u)-RR*Math.sin(P.u), ty=-(3*E*Math.cos(3*P.u)+RR*Math.cos(P.u));
+      const tl=Math.hypot(tx,ty), ux=tx/tl, uy=ty/tl, px=P.x+rx*3, py=P.y+ry*3;
+      c.set(this.seal[i],{x1:px-ux*10,y1:py-uy*10,x2:px+ux*10,y2:py+uy*10});
+      c.set(this.hl[i],{cx:P.x+rx*4,cy:P.y+ry*4,opacity:s.seal*0.9});
+      // fuite : le gaz glisse le long du carter, du côté basse pression
+      const pl=press(uc[mod(i-1,3)]), pr=press(uc[i]), sg=pl>pr?1:-1, qq=Math.max(pl,pr);
+      const op=s.leak*qq*(0.45+0.45*Math.sin(t*7+i*2));
+      c.set(this.lk[i][0],{x1:px+sg*ux*9,y1:py+sg*uy*9,x2:px+sg*ux*15,y2:py+sg*uy*15,opacity:Math.max(0,op)});
+      c.set(this.lk[i][1],{x1:px+sg*ux*17,y1:py+sg*uy*17,x2:px+sg*ux*23,y2:py+sg*uy*23,opacity:Math.max(0,op*0.7)});
+      // poussée des gaz sur le flanc (combustion)
+      if(idx[i]===0){const a=apt(Th,i), b=apt(Th,i+1), q2=fctrl(Th,i);
+        const F={x:.25*a.x+.5*q2.x+.25*b.x, y:.25*a.y+.5*q2.y+.25*b.y};
+        const nl=Math.hypot(C.x-F.x,C.y-F.y), nx=(C.x-F.x)/nl, ny=(C.y-F.y)/nl;
+        this.aPush[i].set(F,{x:F.x+nx*34,y:F.y+ny*34},s.flow*(1-uc[i]/PI2)*0.95);
+      } else this.aPush[i].set({x:C.x,y:C.y},{x:C.x,y:C.y},0);
+    }
+    // arbre : excentrique (le centre du rotor décrit le cercle de rayon e)
+    c.line(this.web,{x:CX,y:CY},C); c.set(this.journal,{cx:C.x,cy:C.y});
+    c.set(this.key,{x1:CX,y1:CY,x2:CX+11*Math.cos(Th),y2:CY-11*Math.sin(Th)});
+    c.set(this.hH,{cx:CX+46*Math.cos(Th),cy:CY-46*Math.sin(Th),opacity:s.handles});
+    this.hH.style.pointerEvents=s.handles>.5?'auto':'none';
+    // bougie : étincelle juste avant le volume minimal
+    let fl=0; for(let i=0;i<3;i++){const u=uc[i];
+      if(u>TAU-0.12) fl=Math.max(fl,(u-(TAU-0.12))/0.12); else if(u<0.5) fl=Math.max(fl,1-u/0.5);}
+    c.set(this.spark,{opacity:s.flow*fl*(0.7+0.3*Math.sin(t*30))});
+    // ports : flèches pulsées dans le sens du flux
+    const actIn=Math.max(...idx.map(v=>v===2?1:0)), actEx=Math.max(...idx.map(v=>v===1?1:0));
+    const port=(arr,P,sg,act)=>{const dx=P.x-CX, dy=P.y-CY, dl=Math.hypot(dx,dy);
+      const ox=dx/dl, oy=dy/dl, nx=-oy, ny=ox;
+      for(let k=0;k<3;k++){const off=(k-1)*11, pulse=VM.tri(t*1.6+k/3,0,1);
+        const A={x:P.x+ox*38+nx*off, y:P.y+oy*38+ny*off}, B={x:P.x+ox*4+nx*off, y:P.y+oy*4+ny*off};
+        arr[k].set(sg>0?A:B, sg>0?B:A, s.flow*act*(0.25+0.75*pulse));}};
+    port(this.aIn,this.pIn,1,actIn); port(this.aEx,this.pEx,-1,actEx);
+    // textes flottants
+    c.set(this.tAdv,{opacity:s.simple}); c.set(this.tLim,{opacity:s.note});
+    // panneau : jauges de volume, compteurs
+    for(let i=0;i<3;i++){const pct=Math.max(0,ch[i].area)/this.Amax*100;
+      c.set(this.bar[i],{width:Math.max(3,pct/100*140), fill:s.phases>.5?this.PH[idx[i]]:c.col.c4});
+      this.bval[i].textContent=VM.fmt(pct,0)+' %';}
+    c.set(this.gB,{opacity:s.bars}); c.set(this.gL,{opacity:s.legend}); c.set(this.gC,{opacity:s.counts});
+    const nR=Math.max(0,Math.round(Th/(6*Math.PI)*10)/10), nA=3*nR;
+    const comb=Th>=this.spark0?Math.max(0,Math.floor((Th-this.spark0)/TAU)+1):0;
+    this.vA.textContent=VM.fmt(nA,1)+' tours';
+    this.vR.textContent=VM.fmt(nR,1)+' tours';
+    this.vX.textContent=VM.fmt(comb,0);
+    document.getElementById('wkf').textContent=`${VM.fmt(nA,1)} = 3 × ${VM.fmt(nR,1)} tours`;
+  },
+});
+</script></body></html>

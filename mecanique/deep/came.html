@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Came et poussoir · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Came et poussoir</b></nav><span class="lt-acts"><a href="../pages/came.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>Came et poussoir</h1>
+<p class="lede">Une came, c'est une pièce de forme étudiée qui tourne sur elle-même et soulève une tige, le poussoir. Cette page creuse ce que montre l'animation : comment la forme de la pièce commande tout le mouvement, et pourquoi on trouve des cames dans presque tous les moteurs.</p>
+
+<h2>L'idée</h2>
+<p>Une came est une pièce qui tourne autour d'un axe fixe et dont le bord n'est pas à la même distance du centre dans toutes les directions : un <b>cercle de base</b>, plus une <b>bosse</b>. Le <b>poussoir</b> est une tige guidée pour ne monter et descendre que verticalement ; il repose sur la came et reste en permanence en contact avec elle. À chaque instant, la hauteur du poussoir est le rayon de la came dans la direction verticale. Quand la bosse passe dessous, il monte ; quand le cercle de base revient, il redescend.</p>
+<div class="formula">levée max = rayon de la bosse − rayon de base<br>
+levée(θ) = rayon de la came dans la direction θ − rayon de base</div>
+<p>La <b>levée</b> est la distance dont monte le poussoir au-dessus de sa position de repos. Tout le mouvement est inscrit dans la forme : durée de la montée, arrêt en haut, vitesse de descente. Une seule condition : le contact ne peut que pousser. Pour la descente, il faut un rappel, par exemple un ressort.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Le montage de base : une came en forme de goutte, son axe, et un poussoir guidé qui repose dessus.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Une came en forme de goutte soulève un poussoir guidé ; à droite, la courbe de la levée en fonction de l'angle de rotation">
+  <line x1="124" y1="15" x2="124" y2="95" stroke="#3a4566" stroke-width="2"/>
+  <line x1="206" y1="15" x2="206" y2="95" stroke="#3a4566" stroke-width="2"/>
+  <rect x="130" y="25" width="70" height="56" fill="#4fd1c5" fill-opacity="0.12" stroke="#4fd1c5" stroke-width="3"/>
+  <text x="214" y="45" font-size="14" fill="#4fd1c5">poussoir</text>
+  <path d="M 218.6 150 Q 205 92 165 85 Q 125 92 111.4 150 A 70 70 0 1 0 218.6 150 Z" fill="#ff7a59" fill-opacity="0.12" stroke="#ff7a59" stroke-width="3"/>
+  <line x1="165" y1="195" x2="109" y2="237" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="165" cy="195" r="6" fill="#ffd166"/>
+  <text x="176" y="200" font-size="13" fill="#ffd166">axe</text>
+  <path d="M 121.7 170 A 50 50 0 0 1 156.3 145.8" fill="none" stroke="#ffd166" stroke-width="3"/>
+  <polygon points="166.2,144.1 155.2,152.4 153.4,142.6" fill="#ffd166"/>
+  <text x="60" y="80" font-size="14" fill="#ff7a59">bosse</text>
+  <line x1="78" y1="84" x2="150" y2="86" stroke="#8a95b3" stroke-width="1"/>
+  <text x="112" y="262" text-anchor="middle" font-size="13" fill="#8a95b3">rayon de base</text>
+  <line x1="170" y1="125" x2="244" y2="125" stroke="#8a95b3" stroke-width="1" stroke-dasharray="4 5"/>
+  <line x1="170" y1="85" x2="244" y2="85" stroke="#8a95b3" stroke-width="1" stroke-dasharray="4 5"/>
+  <line x1="252" y1="90" x2="252" y2="120" stroke="#ffd166" stroke-width="2"/>
+  <polygon points="252,84 247,93 257,93" fill="#ffd166"/>
+  <polygon points="252,126 247,117 257,117" fill="#ffd166"/>
+  <text x="262" y="110" font-size="14" fill="#ffd166">levée</text>
+  <line x1="350" y1="250" x2="614" y2="250" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="622,250 610,244 610,256" fill="#3a4566"/>
+  <line x1="350" y1="250" x2="350" y2="90" stroke="#3a4566" stroke-width="2.5"/>
+  <polygon points="350,82 344,94 356,94" fill="#3a4566"/>
+  <text x="358" y="94" font-size="13" fill="#8a95b3">levée</text>
+  <path d="M 350 250 L 437 250 L 494 132 L 531 132 L 589 250 L 614 250" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="350" y="268" text-anchor="middle" font-size="12" fill="#8a95b3">0</text>
+  <text x="415" y="268" text-anchor="middle" font-size="12" fill="#8a95b3">90°</text>
+  <text x="480" y="268" text-anchor="middle" font-size="12" fill="#8a95b3">180°</text>
+  <text x="545" y="268" text-anchor="middle" font-size="12" fill="#8a95b3">270°</text>
+  <text x="604" y="268" text-anchor="middle" font-size="12" fill="#8a95b3">360°</text>
+  <text x="393" y="238" text-anchor="middle" font-size="13" fill="#8a95b3">repos</text>
+  <text x="462" y="160" text-anchor="middle" font-size="13" fill="#7cc4ff">montée</text>
+  <text x="512" y="120" text-anchor="middle" font-size="13" fill="#ffd166">palier</text>
+  <text x="563" y="160" text-anchor="middle" font-size="13" fill="#9b8cff">descente</text>
+</svg>
+<figcaption>La came tourne sur son axe (flèche jaune) ; la hauteur du poussoir, à chaque instant, est le rayon de la came dans la direction verticale. Déroulé selon l'angle, le profil donne la courbe de levée, à droite : repos, montée, palier, descente.</figcaption>
+</figure>
+<ol>
+  <li>La came tourne. Tant que c'est le cercle de base qui passe sous le poussoir, la distance au centre ne change pas : le poussoir reste immobile. C'est le <b>repos</b>.</li>
+  <li>La bosse arrive. Le bord s'éloigne du centre, le poussoir est soulevé. La forme exacte de la bosse donne le rythme de la montée : pente douce ou montée rapide.</li>
+  <li>Le sommet de la bosse passe : le poussoir atteint sa <b>levée maximale</b> et y reste tant que le sommet est assez large. C'est le palier.</li>
+  <li>Puis le bord redescend vers le cercle de base : le poussoir suit, ramené par son ressort, jusqu'au repos suivant.</li>
+  <li>Si l'on déroule le profil en fonction de l'angle de rotation, on obtient la <b>courbe de levée</b> : c'est la même information, présentée à plat. Un dessin de came et une courbe de levée se traduisent l'une dans l'autre.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une soupape de moteur : rayon de base 18 mm, bosse à 27 mm, donc une levée maximale de 27 − 18 = 9 mm, valeur réaliste (les levées de soupapes vont de 8 à 11 mm). L'arbre à cames tourne à 1 500 tr/min quand le moteur est à 3 000 tr/min, car il fait un tour pour deux de vilebrequin. 1 500 tr/min, c'est 25 tours par seconde : un tour dure 0,04 s, soit 40 ms. Si la bosse couvre 120° de rotation, la soupape est en mouvement pendant 120/360 × 40 ≈ 13 ms, et fermée le reste du cycle.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La came tire le poussoir vers le bas. » Faux.</b> Un simple contact ne peut que pousser. La descente vient toujours d'un rappel : un ressort, comme sur les soupapes de moteur, ou le poids du poussoir lui-même. Sans rappel, le poussoir « décolle » dès que la came tourne un peu vite : il claque à chaque tour et tout s'use rapidement.</div>
+<div class="note pitfall"><b>« Une came qui tourne plus vite soulève plus haut. » Non.</b> La levée dépend seulement de la forme : rayon de la bosse moins rayon de base. La vitesse de rotation change le rythme du mouvement, pas son amplitude. Pour lever plus haut, il faut une bosse plus haute, ou intercaler un levier entre la came et le poussoir.</div>
+<div class="note"><b>Face plate ou galet.</b> Le poussoir peut se terminer par une face plate ou par un galet, une petite roue. Le galet suit le profil exactement et roule au lieu de frotter. La face plate, elle, « lisse » la bosse : sa hauteur est le maximum de la projection du profil, ce qui adoucit les changements de direction du mouvement. Le choix dépend du compromis entre précision et frottement.</div>
+<div class="note"><b>Le cas simple : la came excentrique.</b> Prends un disque parfaitement rond et monte-le sur un axe décalé de son centre : c'est déjà une came. Sa levée vaut exactement deux fois le décalage, et le mouvement du poussoir est très régulier, quasi sinusoïdal, sans palier. C'est le choix classique quand on veut juste un va-et-vient doux.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le principe est ancien : l'ingénieur <b>Al-Jazari</b>, qui travaille en Mésopotamie à la fin du XII<sup>e</sup> siècle, décrit dans ses machines des mécanismes animés par des cames, notamment des automates et des horloges à eau. En Europe, la came se généralise avec les machines du XIX<sup>e</sup> siècle : les moteurs à quatre temps, mis au point par <b>Nikolaus Otto</b> en <b>1876</b>, utilisent un arbre portant plusieurs cames décalées, qui ouvre les soupapes au bon moment. C'est exactement l'étape 5 de l'animation, et chaque moteur de voiture en contient encore au moins un.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="bielle-manivelle.html">La bielle et la manivelle : l'autre façon de passer de la rotation au va-et-vient</a></li>
+  <li><a href="moteur-4-temps.html">Le moteur à quatre temps, où l'arbre à cames ouvre les soupapes</a></li>
+  <li><a href="cliquet.html">Cliquet et roue libre</a></li>
+  <li><a href="engrenages.html">Les engrenages, pour synchroniser les arbres</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/came.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

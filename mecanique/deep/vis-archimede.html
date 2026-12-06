@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La vis d'Archimède · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>La vis d'Archimède</b></nav><span class="lt-acts"><a href="../pages/vis-archimede.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>La vis d'Archimède</h1>
+<p class="lede">Un grand tube incliné, une hélice qui tourne, et l'eau monte du bassin jusqu'au canal — sans piston ni seau. Le secret tient en une phrase : l'eau ne monte jamais la pente, c'est la spire qui se déplace sous elle.</p>
+
+<h2>L'idée</h2>
+<p>La vis d'Archimède est un cylindre incliné dans lequel tourne une <b>hélice</b> : une lame enroulée en spirale, comme un escalier en colimaçon. Quand la vis tourne, l'eau du bassin s'engage entre deux spires voisines et s'y trouve piégée dans une <b>poche</b>, bloquée par les crêtes de chaque côté.</p>
+<p>La règle qui fait tout fonctionner : chaque poche avance d'<b>un pas</b> — la distance entre deux spires, mesurée le long de l'axe — à chaque tour, en restant toujours au point le plus bas. Le débit dépend donc seulement de la taille des poches et de la vitesse de rotation :</p>
+<div class="formula">débit = volume d'une poche × nombre de tours par seconde</div>
+<p>Une condition limite : l'inclinaison. La crête d'une spire retient l'eau comme un rebord retient une bille au fond d'un creux. Si l'on incline trop le cylindre, l'eau accumulée au point bas dépasse la crête et repasse dans la poche du dessous : plus rien ne monte.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Schéma d'une vis d'Archimède : un cylindre incliné, une hélice, des poches d'eau qui montent et se déversent en haut">
+  <rect x="42" y="276" width="96" height="22" fill="#7cc4ff" opacity="0.45"/>
+  <line x1="42" y1="276" x2="42" y2="298" stroke="#3a4566" stroke-width="2"/>
+  <line x1="138" y1="276" x2="138" y2="298" stroke="#3a4566" stroke-width="2"/>
+  <line x1="42" y1="298" x2="138" y2="298" stroke="#3a4566" stroke-width="2"/>
+  <text x="90" y="294" text-anchor="middle" font-size="13" fill="#8a95b3">bassin</text>
+  <g transform="rotate(-30 100 260)">
+    <rect x="100" y="230" width="320" height="60" rx="14" fill="none" stroke="#4fd1c5" stroke-width="3"/>
+    <path d="M100,260 Q140,204 180,260 Q220,316 260,260 Q300,204 340,260 Q380,316 420,260" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+    <path d="M100,260 Q140,316 180,260 Q220,204 260,260 Q300,316 340,260 Q380,204 420,260" fill="none" stroke="#ff7a59" stroke-width="2" opacity="0.45" stroke-dasharray="6 5"/>
+    <ellipse cx="100" cy="260" rx="8" ry="30" fill="#7cc4ff" opacity="0.3" stroke="#4fd1c5" stroke-width="2"/>
+    <ellipse cx="420" cy="260" rx="8" ry="30" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+    <ellipse cx="220" cy="281" rx="22" ry="8" fill="#7cc4ff" opacity="0.9"/>
+    <ellipse cx="380" cy="281" rx="22" ry="8" fill="#7cc4ff" opacity="0.9"/>
+  </g>
+  <line x1="160" y1="240" x2="233" y2="198" stroke="#ffd166" stroke-width="3"/>
+  <polygon points="242,193 231.3,194.5 235.3,201.5" fill="#ffd166"/>
+  <line x1="292" y1="104" x2="262" y2="132" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="296" y="100" font-size="14" fill="#8a95b3">spire (l'hélice)</text>
+  <line x1="140" y1="168" x2="210" y2="213" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="48" y="162" font-size="14" fill="#8a95b3">poche d'eau</text>
+  <text x="185" y="144" text-anchor="middle" font-size="14" fill="#ffd166">l'eau monte</text>
+  <line x1="392" y1="118" x2="468" y2="138" stroke="#4fd1c5" stroke-width="3"/>
+  <line x1="398" y1="128" x2="474" y2="148" stroke="#4fd1c5" stroke-width="3"/>
+  <rect x="392" y="118" width="80" height="20" fill="#7cc4ff" opacity="0.3" transform="rotate(14 392 118)"/>
+  <line x1="482" y1="141" x2="470" y2="143" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="486" y="145" font-size="14" fill="#8a95b3">l'eau se déverse ici</text>
+</svg>
+<figcaption>La vis d'Archimède : un cylindre incliné dans lequel tourne une hélice. L'eau, piégée entre deux spires, reste au point bas et avance d'un pas à chaque tour, jusqu'au canal. (Inclinaison et nombre de spires simplifiés.)</figcaption>
+</figure>
+<ol>
+  <li>Le bas du cylindre plonge dans le bassin. On le fait tourner avec une manivelle : l'hélice tourne avec lui.</li>
+  <li>L'eau entre par l'extrémité basse et coule au point le plus bas de chaque spire : entre deux crêtes se forme une poche, séparée des voisines par les spires.</li>
+  <li>À chaque tour complet, la spire avance d'un pas le long de l'axe. La poche, elle, reste au point bas local : c'est le « fond » qui se déplace sous elle, comme le fond d'un seau qu'on monterait à la corde.</li>
+  <li>Arrivée en haut, la poche se déverse dans le canal. En bas, une nouvelle poche se forme : à chaque tour, une poche sort, le débit est régulier.</li>
+  <li>Tout se paie ailleurs : pour soulever l'eau, il faut fournir un effort sur la manivelle. L'énergie dépensée vaut celle qu'il faut pour monter la masse d'eau de la hauteur h, soit m × g × h : rien n'est créé.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une vis de jardin dont chaque poche contient 0,5 L, tournée à 1 tour par seconde : débit = 0,5 × 1 = 0,5 L/s, soit 30 L par minute. Si elle élève cette eau de 2 m, la puissance nécessaire vaut (30 kg × 10 N/kg × 2 m) ÷ 60 s = 10 W : moins qu'une petite ampoule. C'est tout l'intérêt de la machine : lente, mais très économe.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'eau est aspirée ou poussée par en dessous, comme dans un tuyau. » Non.</b> Rien ne pousse l'eau : elle reste immobile dans sa poche, au point bas, et c'est la spire — un solide — qui se déplace sous elle et la soulève. C'est pourquoi la vis monte l'eau sans la comprimer et sans aucun clapet : la seule pièce mobile est l'hélice.</div>
+<div class="note pitfall"><b>« Plus on incline, plus ça débite. » Non, pas au-delà d'une limite.</b> Quand on redresse le cylindre, les crêtes des spires finissent par passer sous le niveau de l'eau accumulée au point bas : l'eau repasse de poche en poche et redescend au bassin. Le débit tombe alors à zéro, quel que soit le nombre de tours. Dans l'animation, la limite est fixée à 45°, l'angle de l'hélice choisie.</div>
+<div class="note"><b>Le sens de rotation compte.</b> Tournée dans l'autre sens, la vis ne pompe pas « à l'envers » : les poches ne se forment plus, l'eau reste dans le bassin. Une vis d'Archimède ne fonctionne que dans un seul sens de rotation, celui qui pousse les poches vers le haut.</div>
+<div class="note"><b>Pas de limite des « 10 mètres ».</b> Une pompe qui aspire est limitée à une dizaine de mètres : c'est la pression de l'air qui doit pousser l'eau vers le haut. La vis, elle, porte son eau dans des poches fermées, comme un ascenseur porte ses passagers. Sa vraie limite est l'inclinaison et la taille des spires : en pratique, une vis élève l'eau de quelques mètres. Pour aller plus haut, on met plusieurs vis en cascade, comme dans les stations de relevage.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La tradition attribue la machine à <b>Archimède</b>, au III<sup>e</sup> siècle av. J.-C. ; les auteurs anciens racontent qu'il l'aurait conçue en Égypte pour l'irrigation. Des vis à eau étaient peut-être connues avant lui, et les historiens discutent encore cette attribution — mais le nom lui est resté. Le premier récit technique détaillé vient de <b>Vitruve</b>, architecte romain du I<sup>er</sup> siècle av. J.-C., qui décrit sa construction. La machine n'a jamais disparu : des vis géantes relèvent encore aujourd'hui les eaux des polders aux Pays-Bas et élèvent les eaux usées dans les stations de relevage.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="vis.html">La vis, plan incliné enroulé</a></li>
+  <li><a href="plan-incline.html">Le plan incliné</a></li>
+  <li><a href="pompe.html">La pompe à piston et clapets</a></li>
+  <li><a href="siphon.html">Le siphon</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/vis-archimede.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

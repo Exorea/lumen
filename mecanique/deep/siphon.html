@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le siphon · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Le siphon</b></nav><span class="lt-acts"><a href="../pages/siphon.html">▶ Animation</a><span class="lvl">Niveau 5</span></span></div></header>
+<article class="deep">
+<h1>Le siphon</h1>
+<p class="lede">Un simple tuyau courbé en U fait passer l'eau par-dessus la digue, sans pompe ni moteur. Comment l'eau peut-elle monter toute seule ? En réalité elle ne fait que descendre : tout part du côté du tuyau qui plonge le plus bas.</p>
+
+<h2>L'idée</h2>
+<p>Un siphon, c'est un tuyau rempli d'eau qui part d'un bac, monte au-dessus du bord, puis redescend jusqu'à une sortie placée <b>plus bas que la surface du bac</b>. Tant que le tuyau est plein, l'eau coule toute seule : le siphon est dit <b>amorcé</b>. Le moteur de l'écoulement, c'est le poids de la colonne d'eau qui descend : elle est plus longue que la colonne qui monte, et elle entraîne le reste, comme une chaîne qui glisse d'une table.</p>
+<div class="formula">v = √(2 g h)<br>
+avec g = 9,8 m/s<sup>2</sup> et h = différence de hauteur entre la surface du bac haut et la sortie (v en m/s, h en mètres)</div>
+<p>Cette formule décrit un écoulement <b>idéal</b> : on néglige le frottement de l'eau dans le tuyau. Trois conditions : le tuyau est plein d'eau, la sortie est plus bas que la surface, et le sommet du tuyau reste moins de 10 mètres au-dessus d'elle.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Siphon : tuyau en U renversé entre un bac haut et un bac bas, hauteur a de montée et hauteur h de descente">
+  <rect x="68" y="112" width="190" height="137" fill="#7cc4ff" opacity="0.85"/>
+  <line x1="68" y1="112" x2="258" y2="112" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="64" y1="78" x2="64" y2="252" stroke="#3a4566" stroke-width="4"/>
+  <line x1="64" y1="252" x2="262" y2="252" stroke="#3a4566" stroke-width="4"/>
+  <line x1="262" y1="252" x2="262" y2="104" stroke="#3a4566" stroke-width="4"/>
+  <rect x="300" y="246" width="196" height="33" fill="#7cc4ff" opacity="0.85"/>
+  <line x1="300" y1="246" x2="496" y2="246" stroke="#7cc4ff" stroke-width="2"/>
+  <line x1="296" y1="228" x2="296" y2="282" stroke="#3a4566" stroke-width="4"/>
+  <line x1="296" y1="282" x2="500" y2="282" stroke="#3a4566" stroke-width="4"/>
+  <line x1="500" y1="282" x2="500" y2="236" stroke="#3a4566" stroke-width="4"/>
+  <path d="M214 200 L214 48 L330 48 L330 244" fill="none" stroke="#3a4566" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M214 200 L214 48 L330 48 L330 244" fill="none" stroke="#7cc4ff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="207,132 214,118 221,132" fill="#ff7a59"/>
+  <polygon points="262,41 276,48 262,55" fill="#ff7a59"/>
+  <polygon points="323,246 337,246 330,262" fill="#ff7a59"/>
+  <text x="344" y="260" font-size="15" fill="#ff7a59">v</text>
+  <text x="64" y="98" font-size="12" fill="#8a95b3">surface du bac haut</text>
+  <text x="352" y="232" font-size="12" fill="#8a95b3">sortie</text>
+  <text x="262" y="34" text-anchor="middle" font-size="13" fill="#8a95b3">sommet</text>
+  <text x="163" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">bac haut</text>
+  <text x="398" y="296" text-anchor="middle" font-size="13" fill="#8a95b3">bac bas</text>
+  <line x1="150" y1="48" x2="150" y2="112" stroke="#4fd1c5" stroke-width="2"/>
+  <polygon points="150,40 145,52 155,52" fill="#4fd1c5"/>
+  <polygon points="150,120 145,108 155,108" fill="#4fd1c5"/>
+  <line x1="150" y1="48" x2="207" y2="48" stroke="#4fd1c5" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <text x="134" y="84" text-anchor="end" font-size="16" fill="#4fd1c5">a</text>
+  <line x1="258" y1="112" x2="560" y2="112" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="340" y1="244" x2="560" y2="244" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <line x1="548" y1="112" x2="548" y2="244" stroke="#ffd166" stroke-width="2"/>
+  <polygon points="548,104 543,116 553,116" fill="#ffd166"/>
+  <polygon points="548,252 543,240 553,240" fill="#ffd166"/>
+  <text x="560" y="184" font-size="17" fill="#ffd166">h</text>
+</svg>
+<figcaption>Le tuyau monte de la hauteur a au-dessus de la surface du bac haut, puis descend de la hauteur h jusqu'à la sortie. L'eau coule parce que la colonne qui descend (h) est plus longue que celle qui remonte (a).</figcaption>
+</figure>
+<ol>
+  <li><b>L'amorçage.</b> On remplit le tuyau d'eau sur toute sa longueur, même au sommet, au-dessus des deux surfaces. Le liquide forme une colonne continue qui relie le bac haut et la sortie : l'eau qui descend au fond tire sur celle qui est au sommet.</li>
+  <li><b>La montée.</b> L'air appuie sur la surface du bac avec la pression atmosphérique (environ 100 000 N sur chaque mètre carré). C'est cette poussée, transmise par l'eau, qui peut maintenir la colonne montante au-dessus de la surface. L'eau ne « monte pas toute seule » : elle est poussée.</li>
+  <li><b>Le déséquilibre.</b> Au sommet, l'eau a deux chemins pour descendre : la petite colonne de hauteur a qui retourne au bac, et la longue colonne de hauteur h qui va jusqu'à la sortie. La colonne descendante, plus lourde, l'emporte et entraîne toute l'eau du tuyau.</li>
+  <li><b>Le bilan d'énergie.</b> Chaque litre qui sort est descendu de h depuis la surface. L'énergie gagnée dans la chute devient de la vitesse : c'est exactement la formule v = √(2 g h), la même que pour la chute libre.</li>
+  <li><b>La fin.</b> Le bac haut se vide jusqu'à ce que sa surface atteigne l'entrée du tuyau. L'air y entre, la colonne se casse, l'écoulement s'arrête.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> La surface du bac haut est 0,80 m au-dessus de la sortie. La vitesse de sortie vaut v = √(2 × 9,8 × 0,80) = √15,7 ≈ 4,0 m/s, soit environ 14 km/h. Avec un tuyau de 2,0 cm de diamètre, la section vaut S = π × 0,01<sup>2</sup> ≈ 3,1 × 10<sup>−4</sup> m<sup>2</sup>, donc le débit vaut Q = S × v ≈ 1,2 × 10<sup>−3</sup> m<sup>3</sup>/s : environ 1,2 litre par seconde, de quoi vider un seau de 12 L en 10 s.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« C'est la dépression qui aspire l'eau. » Pas vraiment.</b> Le moteur, c'est le poids de la colonne descendante, pas une « force d'aspiration » : la pression de l'air pousse de la même façon sur les deux surfaces, donc elle ne crée aucun déséquilibre.</div>
+<div class="note pitfall"><b>« L'eau monte parce qu'elle veut rejoindre la sortie. » Non.</b> Dans la branche montante, l'eau monte parce que l'air pousse sur la surface du bac et parce que la colonne descendante tire. Si tu remontes la sortie au-dessus de la surface du bac haut, h devient négatif : l'écoulement s'arrête, puis l'eau reflue vers le bac.</div>
+<div class="note"><b>La limite des 10 mètres.</b> L'air, avec sa pression d'environ 101 300 Pa, peut soutenir au plus une colonne d'eau de hauteur 101 300 / (1 000 × 9,8) ≈ 10,3 m. Au-delà, l'eau ne peut plus être poussée jusqu'au sommet : un vide se crée, la colonne se casse, le siphon ne peut pas fonctionner. C'est la même limite qui empêche une pompe aspirante de tirer l'eau de plus de 10 m de profondeur.</div>
+<div class="note"><b>Une bulle d'air suffit à tout arrêter.</b> Le siphon n'existe que si la colonne d'eau est continue. Une bulle d'air qui s'accumule au sommet sépare les deux colonnes : la branche montante n'est plus entraînée, l'eau redescend des deux côtés et le siphon se désamorce. C'est pour cela qu'on amorce soigneusement un siphon d'aquarium.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le siphon est connu depuis l'Antiquité : les ingénieurs romains l'utilisaient dans leurs aqueducs, avec des tuyaux de plomb, pour faire franchir une vallée à l'eau. Le débat sur son fonctionnement exact — le poids de l'eau, ou la cohésion entre les molécules ? — a duré longtemps ; pour l'eau à la pression ordinaire, le poids de la colonne descendante explique tout.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="pompe.html">Pompe à piston et clapets</a></li>
+  <li><a href="presse-hydraulique.html">La presse hydraulique</a></li>
+  <li><a href="ecluse.html">L'écluse</a></li>
+  <li><a href="vis-archimede.html">La vis d'Archimède</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/siphon.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

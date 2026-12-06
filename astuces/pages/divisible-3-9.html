@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Divisible par 3 ou par 9</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Divisible par 3 ou par 9 : les chiffres d'un nombre tombent dans un entonnoir et
+   s'additionnent, encore et encore, jusqu'à un seul chiffre : la somme réduite décide.
+   Pourquoi en une image : 10 = 9 + 1 ; chaque rangée ne laisse passer que son chiffre,
+   comme une pile de dix bâtonnets dont on retire un paquet de 9 : il reste 1. */
+const TC=[130,260,390,520];   // abscisses des quatre tuiles de chiffres
+VM.run({
+  title:'Divisible par 3 ou par 9', level:'Calcul mental',
+  base:{d1:4,d2:7,d3:3,d4:1,in1:0,add:0,verd:0,rule:0,fig:1,pour:0,formula:0,handles:0},
+  hint:'✋ glisse un chiffre haut ou bas',
+  steps:[
+    {caption:'4731 s’engage dans l’entonnoir.', state:{in1:1}, tween:1600, dur:3800},
+    {caption:'Ses chiffres s’additionnent : 15, puis 6.', state:{add:1}, tween:4200, dur:5600},
+    {caption:'Divisible par 3, pas par 9.', tag:'exemple', state:{verd:1}, tween:1200, dur:5200},
+    {caption:'La somme des chiffres décide.', tag:'règle', state:{rule:1}, tween:1200, dur:5200},
+    {caption:'Chaque rangée ne garde que son chiffre.', tag:'règle', state:{fig:0,pour:1,formula:1}, tween:2600, dur:8000},
+    {caption:'4734 : réduite à 9, divisible par 9.', tag:'exemple', state:{pour:0,fig:1,d4:4}, tween:1600, dur:5600},
+    {caption:'À toi : règle chaque chiffre.', state:{handles:1}, tween:900, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('figure'), PO=c.layer('pourquoi'), PA=c.layer('panneau'), HI=c.layer('touches');
+    this.F=F; this.PO=PO; this.PA=PA;
+    const TX=(par,x,y,fs,fill,anchor,w)=>{const a={x:x,y:y,'font-size':fs,fill:fill,'text-anchor':anchor||'middle'}; if(w)a['font-weight']=w; return c.el(par,'text',a);};
+    const SP=(t,str,attrs)=>{const e=c.el(t,'tspan',attrs||{}); e.textContent=str; return e;};
+    // ----- quatre tuiles de chiffres, avec poignées à l'étape finale -----
+    this.tiles=[]; this.td=[]; this.ta=[]; this.kn=[]; this.kt=[]; this.fd=[]; this.hits=[];
+    this.ds={y:0,d:0};
+    for(let i=0;i<4;i++){
+      this.tiles.push(c.el(F,'rect',{x:TC[i]-36,y:56,width:72,height:72,rx:14,fill:c.col.panel,stroke:c.col.c3,'stroke-width':3}));
+      this.td.push(TX(F,TC[i],107,44,c.col.c3,'middle',700));
+      this.ta.push(c.el(F,'rect',{x:TC[i]-36,y:56,width:72,height:72,rx:14,fill:'none',stroke:c.col.acc,'stroke-width':4}));
+      this.kn.push(c.el(F,'circle',{cx:TC[i],cy:142,r:16,fill:c.col.acc}));
+      this.kt.push(c.el(F,'path',{d:'M'+(TC[i]-6)+' 138 l6 -7 l6 7 Z M'+(TC[i]-6)+' 146 l6 7 l6 -7 Z',fill:'#ffffff'}));
+      this.fd.push(TX(F,TC[i],107,40,c.col.c3,'middle',700));
+      const hit=c.el(HI,'rect',{x:TC[i]-45,y:50,width:90,height:116,fill:'transparent'});
+      hit.style.pointerEvents='none';
+      this.hits.push(hit);
+      const idx=i+1;
+      c.drag(hit,
+        p=>{const nd=c.clamp(Math.round(this.ds.d+(this.ds.y-p.y)/20),0,9); c.stop('d'+idx); c.state['d'+idx]=nd;},
+        p=>{c.stop('d'+idx); this.ds={y:p.y,d:Math.round(c.state['d'+idx])};});
+    }
+    // ----- entonnoir -----
+    this.fun=c.el(F,'path',{d:'M85 168 L565 168 L360 288 L285 288 Z',fill:c.col.panel,stroke:c.col.line,'stroke-width':4,'stroke-linejoin':'round'});
+    this.funLab=TX(F,322,203,20,c.col.muted); this.funLab.textContent='somme des chiffres';
+    // ----- 4 + 7 + 3 + 1 = 15, puis 1 + 5 = 6 -----
+    this.e1=[]; this.e1d=[];
+    this.eq1=c.el(F,'text',{x:322,y:352,'font-size':34,'text-anchor':'middle'});
+    for(let j=0;j<4;j++){
+      if(j>0) this.e1.push(SP(this.eq1,' + ',{fill:c.col.ink}));
+      const d=SP(this.eq1,'',{fill:c.col.c3,'font-weight':700});
+      this.e1.push(d); this.e1d.push(d);
+    }
+    this.e1.push(SP(this.eq1,' = ',{fill:c.col.ink}));
+    this.e1s=SP(this.eq1,'',{fill:c.col.c1,'font-weight':700});
+    this.e1.push(this.e1s);
+    this.e2=[];
+    this.eq2=c.el(F,'text',{x:322,y:406,'font-size':34,'text-anchor':'middle'});
+    this.e2u=SP(this.eq2,'',{fill:c.col.ink,'font-weight':700}); this.e2.push(this.e2u);
+    this.e2.push(SP(this.eq2,' + ',{fill:c.col.ink}));
+    this.e2v=SP(this.eq2,'',{fill:c.col.ink,'font-weight':700}); this.e2.push(this.e2v);
+    this.e2.push(SP(this.eq2,' = ',{fill:c.col.ink}));
+    this.e2r=SP(this.eq2,'',{fill:c.col.c1,'font-weight':700}); this.e2.push(this.e2r);
+    // ----- le chiffre final, seul -----
+    this.circ=c.el(F,'circle',{cx:322,cy:460,r:34,fill:c.col.c1});
+    this.circT=TX(F,322,474,40,c.col.ink,'middle',700);
+    this.circLab=TX(F,370,466,18,c.col.muted,'start'); this.circLab.textContent='somme réduite';
+    // ----- pourquoi : dix bâtonnets, un paquet de 9 part, il reste 1 -----
+    this.st=[];
+    for(let i=0;i<10;i++){
+      const a=c.el(PO,'rect',{x:80+21*i,y:80,width:12,height:110,rx:6,fill:c.col.c3});
+      const b=c.el(PO,'rect',{x:80+21*i,y:80,width:12,height:110,rx:6,fill:(i<9)?c.col.muted:c.col.c1});
+      this.st.push({a:a,b:b});
+    }
+    this.lab10=TX(PO,180,66,30,c.col.ink,'middle',700); this.lab10.textContent='10';
+    this.lab1=TX(PO,275,66,30,c.col.c1,'middle',700); this.lab1.textContent='1';
+    this.brk=c.el(PO,'rect',{x:80,y:324,width:78,height:122,rx:10,fill:'none',stroke:c.col.muted,'stroke-width':3});
+    this.lab9=TX(PO,119,470,18,c.col.muted); this.lab9.textContent='paquet de 9';
+    this.w1=c.el(PO,'text',{x:370,y:150,'font-size':32});
+    SP(this.w1,'10 = ',{fill:c.col.ink}); SP(this.w1,'9',{fill:c.col.muted,'font-weight':700});
+    SP(this.w1,' + ',{fill:c.col.ink}); SP(this.w1,'1',{fill:c.col.c1,'font-weight':700});
+    this.w2=c.el(PO,'text',{x:370,y:215,'font-size':32});
+    SP(this.w2,'100 = ',{fill:c.col.ink}); SP(this.w2,'99',{fill:c.col.muted,'font-weight':700});
+    SP(this.w2,' + ',{fill:c.col.ink}); SP(this.w2,'1',{fill:c.col.c1,'font-weight':700});
+    this.w3=c.el(PO,'text',{x:370,y:280,'font-size':32});
+    SP(this.w3,'1000 = ',{fill:c.col.ink}); SP(this.w3,'999',{fill:c.col.muted,'font-weight':700});
+    SP(this.w3,' + ',{fill:c.col.ink}); SP(this.w3,'1',{fill:c.col.c1,'font-weight':700});
+    this.w4=c.el(PO,'text',{x:400,y:395,'font-size':30,'text-anchor':'middle'});
+    this.w4d=[];
+    this.w4d.push(SP(this.w4,'',{fill:c.col.c3,'font-weight':700}));
+    SP(this.w4,'000',{fill:c.col.muted}); SP(this.w4,' + ',{fill:c.col.ink});
+    this.w4d.push(SP(this.w4,'',{fill:c.col.c3,'font-weight':700}));
+    SP(this.w4,'00',{fill:c.col.muted}); SP(this.w4,' + ',{fill:c.col.ink});
+    this.w4d.push(SP(this.w4,'',{fill:c.col.c3,'font-weight':700}));
+    SP(this.w4,'0',{fill:c.col.muted}); SP(this.w4,' + ',{fill:c.col.ink});
+    this.w4d.push(SP(this.w4,'',{fill:c.col.c3,'font-weight':700}));
+    this.w5=c.el(PO,'text',{x:400,y:448,'font-size':30,'text-anchor':'middle'});
+    SP(this.w5,'→ ',{fill:c.col.ink});
+    this.w5d=[];
+    for(let j=0;j<4;j++){
+      if(j>0) SP(this.w5,' + ',{fill:c.col.ink});
+      this.w5d.push(SP(this.w5,'',{fill:c.col.c3,'font-weight':700}));
+    }
+    // ----- panneau de droite : sommes et verdicts -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.labS=TX(PA,820,78,18,c.col.muted); this.labS.textContent='somme des chiffres';
+    this.valS=TX(PA,820,112,38,c.col.ink,'middle',700);
+    this.labR=TX(PA,820,146,18,c.col.muted); this.labR.textContent='somme réduite';
+    this.valR=TX(PA,820,192,54,c.col.c1,'middle',700);
+    this.box1=c.el(PA,'rect',{x:696,y:210,width:248,height:96,rx:12,fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.rb1=c.el(PA,'rect',{x:696,y:210,width:248,height:96,rx:12,fill:'none','stroke-width':4});
+    this.ck1=c.el(PA,'path',{d:'M807 232 l9 9 l18 -20',fill:'none','stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.xx1=c.el(PA,'path',{d:'M809 219 l22 22 M831 219 l-22 22',fill:'none','stroke-width':6,'stroke-linecap':'round'});
+    this.t1m=TX(PA,820,266,26,c.col.muted,'middle',700); this.t1m.textContent='divisible par 3';
+    this.t1c=TX(PA,820,266,26,c.col.good,'middle',700); this.t1c.textContent='divisible par 3';
+    this.q1=TX(PA,820,292,18,c.col.good);
+    this.box2=c.el(PA,'rect',{x:696,y:324,width:248,height:96,rx:12,fill:'none',stroke:c.col.line,'stroke-width':3});
+    this.rb2=c.el(PA,'rect',{x:696,y:324,width:248,height:96,rx:12,fill:'none','stroke-width':4});
+    this.ck2=c.el(PA,'path',{d:'M807 346 l9 9 l18 -20',fill:'none','stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.xx2=c.el(PA,'path',{d:'M809 333 l22 22 M831 333 l-22 22',fill:'none','stroke-width':6,'stroke-linecap':'round'});
+    this.t2m=TX(PA,820,380,26,c.col.muted,'middle',700); this.t2m.textContent='divisible par 9';
+    this.t2c=TX(PA,820,380,26,c.col.good,'middle',700); this.t2c.textContent='divisible par 9';
+    this.q2=TX(PA,820,406,18,c.col.good);
+    this.rh=TX(PA,820,434,18,c.col.ink,'middle',700); this.rh.textContent='règle';
+    this.r1=c.el(PA,'text',{x:820,y:458,'font-size':18,'text-anchor':'middle'});
+    SP(this.r1,'par ',{fill:c.col.ink}); SP(this.r1,'3',{fill:c.col.ink,'font-weight':700});
+    SP(this.r1,' : somme multiple de 3',{fill:c.col.ink});
+    this.r2=c.el(PA,'text',{x:820,y:480,'font-size':18,'text-anchor':'middle'});
+    SP(this.r2,'par ',{fill:c.col.ink}); SP(this.r2,'9',{fill:c.col.ink,'font-weight':700});
+    SP(this.r2,' : somme multiple de 9',{fill:c.col.ink});
+    // formule
+    c.formula.innerHTML='<span style="color:'+c.col.c3+'">10</span>'
+      +'<span>= <span style="color:'+c.col.muted+'">9</span> + <span style="color:'+c.col.c1+'">1</span></span>'
+      +'<span>→</span><span style="color:'+c.col.c1+'">somme des chiffres</span>';
+  },
+  render(c,s,t){
+    const col=c.col, sm=(a,b,x)=>c.smooth(a,b,x);
+    const dg=[0,1,2,3].map(i=>Math.round(c.clamp(s['d'+(i+1)],0,9)));
+    const S=dg[0]+dg[1]+dg[2]+dg[3];
+    const N=1000*dg[0]+100*dg[1]+10*dg[2]+dg[3];
+    const r=(S===0)?0:1+((S-1)%9);
+    const d3=(S%3===0), d9=(S%9===0);
+    const in1=s.in1, add=s.add, verd=s.verd, rule=s.rule, p=s.pour;
+    // ----- tuiles, poignées, chiffres qui tombent -----
+    for(let i=0;i<4;i++){
+      c.set(this.tiles[i],{opacity:sm(.04*i,.14+.04*i,in1)});
+      const pd=sm(.08+.06*i,.3+.06*i,in1);
+      this.td[i].textContent=dg[i];
+      c.set(this.td[i],{y:107-46*(1-pd),opacity:pd});
+      c.set(this.ta[i],{opacity:s.handles});
+      c.set(this.kn[i],{opacity:s.handles});
+      c.set(this.kt[i],{opacity:s.handles});
+      const pi=sm(.05+.09*i,.27+.09*i,add);
+      this.fd[i].textContent=dg[i];
+      c.set(this.fd[i],{x:c.lerp(TC[i],322+(i-1.5)*24,pi),y:c.lerp(107,270,pi),
+        opacity:sm(0,.15,pi)*(1-sm(.8,.97,pi))});
+    }
+    c.set(this.fun,{opacity:sm(.18,.4,in1)});
+    c.set(this.funLab,{opacity:rule});
+    // ----- additions -----
+    for(let j=0;j<4;j++) this.e1d[j].textContent=dg[j];
+    this.e1s.textContent=S;
+    for(let j=0;j<9;j++) c.set(this.e1[j],{opacity:sm(.42+.035*j,.51+.035*j,add)});
+    const red=(S>=10);
+    if(red){ this.e2u.textContent=Math.floor(S/10); this.e2v.textContent=S%10; }
+    this.e2r.textContent=r;
+    c.set(this.eq2,{opacity:red?1:0});
+    for(let j=0;j<5;j++) c.set(this.e2[j],{opacity:sm(.8+.03*j,.87+.03*j,add)});
+    const co=sm(.9,1,add);
+    this.circT.textContent=r;
+    c.set(this.circ,{r:34*sm(.92,1,add),opacity:co});
+    c.set(this.circT,{opacity:co});
+    c.set(this.circLab,{opacity:co});
+    // ----- calques et touches -----
+    c.set(this.F,{opacity:s.fig});
+    c.set(this.PO,{opacity:p});
+    c.set(this.PA,{opacity:in1});
+    const act=(s.handles>.5&&s.fig>.5);
+    for(const h of this.hits){ h.style.pointerEvents=act?'all':'none'; h.style.cursor=act?'grab':'default'; }
+    // ----- panneau -----
+    this.valS.textContent=S; c.set(this.valS,{opacity:sm(.72,.85,add)});
+    this.valR.textContent=r; c.set(this.valR,{opacity:sm(.9,1,add)});
+    c.set(this.rb1,{stroke:d3?col.good:col.c2,opacity:verd});
+    c.set(this.ck1,{stroke:col.good,opacity:verd*(d3?1:0)});
+    c.set(this.xx1,{stroke:col.c2,opacity:verd*(d3?0:1)});
+    c.set(this.t1m,{opacity:1-verd});
+    c.set(this.t1c,{fill:d3?col.good:col.c2,opacity:verd});
+    this.q1.textContent=d3?(N+' = 3 × '+(N/3)):'';
+    c.set(this.q1,{opacity:verd*(d3?1:0)});
+    c.set(this.rb2,{stroke:d9?col.good:col.c2,opacity:verd});
+    c.set(this.ck2,{stroke:col.good,opacity:verd*(d9?1:0)});
+    c.set(this.xx2,{stroke:col.c2,opacity:verd*(d9?0:1)});
+    c.set(this.t2m,{opacity:1-verd});
+    c.set(this.t2c,{fill:d9?col.good:col.c2,opacity:verd});
+    this.q2.textContent=d9?(N+' = 9 × '+(N/9)):'pas un multiple de 9';
+    c.set(this.q2,{fill:d9?col.good:col.c2,opacity:verd});
+    c.set(this.rh,{opacity:rule});
+    c.set(this.r1,{opacity:rule});
+    c.set(this.r2,{opacity:rule});
+    // ----- pourquoi : la pile, le paquet, ce qui reste -----
+    if(p>0.001){
+      const pa=sm(0,.12,p);
+      c.set(this.lab10,{opacity:pa*(1-sm(.15,.28,p))});
+      const pc=sm(.45,.6,p);
+      for(let i=0;i<10;i++){
+        let x=80+21*i, y=80;
+        if(i<9){ const m=sm(.12+.022*i,.3+.022*i,p);
+          x=80+21*i+((86+6.5*i)-(80+21*i))*m; y=80+250*m; }
+        c.set(this.st[i].a,{x:x,y:y,opacity:pa*(1-pc)});
+        c.set(this.st[i].b,{x:x,y:y,opacity:pa*pc});
+      }
+      c.set(this.lab1,{opacity:sm(.5,.62,p)});
+      c.set(this.brk,{opacity:sm(.5,.62,p)});
+      c.set(this.lab9,{opacity:sm(.55,.68,p)});
+      c.set(this.w1,{opacity:sm(.3,.45,p)});
+      c.set(this.w2,{opacity:sm(.42,.57,p)});
+      c.set(this.w3,{opacity:sm(.54,.69,p)});
+      for(let j=0;j<4;j++){ this.w4d[j].textContent=dg[j]; this.w5d[j].textContent=dg[j]; }
+      c.set(this.w4,{opacity:sm(.7,.82,p)});
+      c.set(this.w5,{opacity:sm(.78,.9,p)});
+    }
+  },
+});
+</script></body></html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bielle et manivelle · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Bielle et manivelle</b></nav><span class="lt-acts"><a href="../pages/bielle-manivelle.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>Bielle et manivelle</h1>
+<p class="lede">Une rotation continue peut devenir un va-et-vient, et l'inverse : c'est le tour de force du mécanisme bielle-manivelle, présent dans presque tous les moteurs. Voici comment une simple barre articulée s'y prend.</p>
+
+<h2>L'idée</h2>
+<p>Une <b>manivelle</b> est un bras rigide, décalé d'une distance <b>R</b> par rapport à l'axe de rotation ; son extrémité, le <b>maneton</b>, décrit un cercle. Une <b>bielle</b> est une barre rigide, articulée aux deux bouts : elle relie le maneton au piston. Comme le piston ne peut que glisser en ligne droite dans son cylindre, le système n'a qu'un seul degré de liberté : à chaque angle de la manivelle correspond <b>une seule position du piston</b>. Et la course est exactement égale au diamètre du cercle décrit par le maneton :</p>
+<div class="formula">course du piston = 2 × R<br>
+x(θ) = R cos θ + √(L² − R² sin² θ)</div>
+<p>Ici θ est l'angle de la manivelle et L la longueur de la bielle. Une condition, toutefois : la bielle doit être <b>plus longue que la manivelle</b> (L &gt; R). Sinon, le mécanisme se coince avant d'avoir fait un tour complet.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Manivelle de rayon R, bielle de longueur L et piston dans son cylindre : le maneton décrit un cercle, le piston va et vient en ligne droite">
+  <line x1="75" y1="150" x2="455" y2="150" stroke="#3a4566" stroke-width="1.5"/>
+  <circle cx="140" cy="150" r="60" fill="none" stroke="#7cc4ff" stroke-width="2" stroke-dasharray="5 6"/>
+  <line x1="140" y1="150" x2="170" y2="98" stroke="#ffd166" stroke-width="5"/>
+  <line x1="170" y1="98" x2="310" y2="150" stroke="#4fd1c5" stroke-width="5"/>
+  <rect x="300" y="128" width="45" height="44" rx="3" fill="#ff7a59"/>
+  <circle cx="140" cy="150" r="4" fill="#8a95b3"/>
+  <circle cx="170" cy="98" r="5" fill="#ffd166"/>
+  <circle cx="310" cy="150" r="4" fill="#ff7a59"/>
+  <text x="140" y="70" text-anchor="middle" fill="#ffd166">manivelle (R)</text>
+  <text x="250" y="100" text-anchor="middle" fill="#4fd1c5">bielle (L)</text>
+  <text x="335" y="115" text-anchor="middle" fill="#ff7a59">piston</text>
+  <text x="60" y="154" text-anchor="end" fill="#8a95b3">axe</text>
+  <line x1="230" y1="222" x2="230" y2="238" stroke="#8a95b3" stroke-width="2"/>
+  <line x1="350" y1="222" x2="350" y2="238" stroke="#8a95b3" stroke-width="2"/>
+  <line x1="230" y1="230" x2="350" y2="230" stroke="#8a95b3" stroke-width="2"/>
+  <polygon points="230,230 240,225 240,235" fill="#8a95b3"/>
+  <polygon points="350,230 340,225 340,235" fill="#8a95b3"/>
+  <text x="290" y="254" text-anchor="middle" fill="#8a95b3">course = 2R</text>
+</svg>
+<figcaption>Le maneton parcourt le cercle en pointillés (rayon R) ; le piston, lui, reste sur l'axe et balaie une course de 2R, entre deux positions extrêmes.</figcaption>
+</figure>
+<ol>
+  <li>Le maneton tourne autour de l'axe, à la distance constante R : c'est le seul mouvement circulaire du système.</li>
+  <li>La bielle articule le maneton et le piston. Quand le maneton monte ou descend, l'angle que fait la bielle avec l'axe change, et le piston suit, bloqué dans sa ligne par le cylindre.</li>
+  <li>La position du piston n'est pas une simple sinusoïde : comme la bielle s'incline, le piston passe un peu plus de temps près du point mort bas que près du point mort haut, ce qui déforme légèrement la courbe. Plus la bielle est longue devant R, plus la courbe ressemble à une sinusoïde parfaite.</li>
+  <li>Quand la manivelle et la bielle sont alignées (θ = 0° ou 180°), le piston est à une extrémité de sa course : c'est un <b>point mort</b>. Là, la poussée du piston porte sur l'axe de rotation : elle ne peut plus faire tourner la manivelle dans un sens ou dans l'autre.</li>
+  <li>C'est pourquoi un moteur ajoute un <b>volant d'inertie</b> : lourde roue qui emmagasine de la rotation et « porte » le mécanisme à travers chaque point mort.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons R = 45 mm et L = 112,5 mm (soit 2,5 R). La course vaut 2 × 45 = 90 mm. La position du piston vaut x = R cos θ + √(L² − R² sin² θ) : à θ = 0°, x = 157,5 mm ; à θ = 90°, x = 45 + √(112,5² − 45²) ≈ 45 + 103,1 = 148,1 mm ; à θ = 180°, x = 67,5 mm. La course va bien de 157,5 à 67,5 mm, soit 90 mm.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Une bielle plus longue augmente la course. » Faux.</b> La course ne dépend que de R : elle vaut toujours 2R. Allonger la bielle rend seulement le mouvement plus régulier, plus proche d'une sinusoïde. Une bielle très courte, au contraire, déforme fortement la courbe — et si elle était plus courte que R, le mécanisme se bloquerait avant le tour complet.</div>
+<div class="note pitfall"><b>« Le piston se déplace à vitesse constante. » Non.</b> Près des points morts, il ralentit, s'arrête un instant, puis repart : c'est le moment où la bielle est alignée et où rien ne peut faire tourner la manivelle seule. Au milieu de la course, il va au contraire plus vite. La vitesse du piston varie deux fois par tour.</div>
+<div class="note"><b>Le mécanisme marche dans les deux sens.</b> Manivelle entraînée : le piston va et vient (pompe, machine à coudre, pédalier). Piston poussé par une explosion ou de la vapeur : la manivelle tourne et fournit une rotation continue (moteur à essence, moteur diesel, compresseur). Le même montage sert de convertisseur rotation ↔ va-et-vient, avec un rendement proche de 1 sans frottement.</div>
+<div class="note"><b>Et sans bielle ?</b> Certains montages s'en passent, mais ils paient ce choix : le moteur Wankel n'a ni bielle ni pistons ordinaires, mais son étanchéité est délicate ; la machine à vapeur de Watt, privée de bielle-manivelle par un brevet, devait utiliser un engrenage planétaire. La bielle reste la solution la plus simple et la plus robuste.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>La manivelle est très ancienne : le Psautier d'Utrecht, manuscrit du IX<sup>e</sup> siècle, montre déjà une meule tournée à la main grâce à elle. Mais c'est avec les machines à vapeur que le couple bielle-manivelle devient central. En 1780, James Pickard en dépose un brevet, ce qui empêche James Watt de l'utiliser sur ses machines : Watt invente alors un autre convertisseur, l'engrenage planétaire. Le brevet expiré, la bielle-manivelle s'impose partout. En 1876, Nikolaus Otto l'adopte pour son moteur à quatre temps, et elle équipe encore aujourd'hui la quasi-totalité des moteurs à pistons, des tondeuses aux navires.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="levier.html">Le levier</a></li>
+  <li><a href="engrenages.html">Les engrenages</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/bielle-manivelle.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Horloge à échappement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+const PX=280, PY=95;   // pivot commun ancre + pendule
+const WX=280, WY=225;  // axe roue d'échappement et tambour
+let wheelG,cord,weightG,anchorG,pendG,rodEl,bobEl,handG,ticTxt,tacTxt,impL,impR;
+let impLa,impLb,impRa,impRb,valL,valT,valS,sliderG,knob,knobDot,tT;
+VM.run({
+  title:'Horloge à échappement',
+  level:'Niveau 3',
+  hint:'✋ glisse le curseur pour changer la longueur du pendule',
+  base:{free:0,run:0,imp:0,L:1,formula:0,handles:0},
+  formula:'<span>T = 2π·√(L / g)</span><span>·</span><span>T ≈ <b id="tT">2,01</b>\u00A0s</span>',
+  steps:[
+    {caption:'Sans ancre, le poids tombe d\u2019un coup.', state:{free:1}, tag:'contre-exemple', tween:500},
+    {caption:'L\u2019ancre bloque la roue.', state:{free:0}},
+    {caption:'Chaque battement libère une dent : tic, tac.', state:{run:1}, tag:'règle'},
+    {caption:'La dent repousse la palette : entretien.', state:{imp:1}, tag:'règle'},
+    {caption:'Pendule de 1 m : T \u2248 2 s.', state:{formula:1}, tag:'exemple'},
+    {caption:'À toi : change la longueur du pendule.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    // bâti fixe : console du pivot (hachurée)
+    c.el(c.svg,'rect',{x:252,y:50,width:56,height:12,rx:2,fill:c.col.muted});
+    for(let i=0;i<4;i++) c.el(c.svg,'line',{x1:254+i*14,y1:62,x2:266+i*14,y2:50,stroke:c.col.line,'stroke-width':2});
+    c.el(c.svg,'line',{x1:PX,y1:62,x2:PX,y2:86,stroke:c.col.muted,'stroke-width':4});
+    // roue d'échappement : 30 dents en crochet + tambour coaxial, même groupe tournant
+    wheelG=c.el(c.svg,'g',{});
+    let d='';
+    for(let i=0;i<30;i++){
+      const a1=i*12*Math.PI/180, a2=(i*12+7)*Math.PI/180;
+      d+=(i?'L':'M')+(WX+78*Math.cos(a1)).toFixed(1)+' '+(WY+78*Math.sin(a1)).toFixed(1)
+        +'L'+(WX+64*Math.cos(a2)).toFixed(1)+' '+(WY+64*Math.sin(a2)).toFixed(1);
+    }
+    c.el(wheelG,'path',{d:d+'Z',fill:c.col.acc});
+    c.el(wheelG,'circle',{cx:WX,cy:WY,r:62,fill:'none',stroke:c.col.acc,'stroke-width':3});
+    for(let i=0;i<4;i++){
+      const a=(i*90+45)*Math.PI/180;
+      c.el(wheelG,'line',{x1:WX+40*Math.cos(a),y1:WY+40*Math.sin(a),x2:WX+58*Math.cos(a),y2:WY+58*Math.sin(a),stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    }
+    c.el(wheelG,'circle',{cx:WX,cy:WY,r:35,fill:c.col.acc,stroke:c.col.ink,'stroke-width':3});
+    c.el(wheelG,'line',{x1:WX+10,y1:WY,x2:WX+30,y2:WY,stroke:c.col.ink,'stroke-width':3,'stroke-linecap':'round'});
+    // corde verticale (tangente au tambour) et poids suspendu
+    cord=c.el(c.svg,'line',{x1:WX+35,y1:WY,x2:WX+35,y2:421,stroke:c.col.ink,'stroke-width':3});
+    weightG=c.el(c.svg,'g',{});
+    c.el(weightG,'rect',{x:WX+12,y:421,width:46,height:56,rx:6,fill:c.col.c2,stroke:c.col.ink,'stroke-width':3});
+    c.el(weightG,'circle',{cx:WX+35,cy:421,r:4.5,fill:'none',stroke:c.col.ink,'stroke-width':3});
+    // ancre : palettes posées sur le cercle des dents (10 h et 2 h), arc passant au-dessus de la roue
+    const PHI=36.5*Math.PI/180, DW=WY-PY, RT=78;
+    const q=DW*Math.cos(PHI)+Math.sqrt(RT*RT-DW*DW*Math.sin(PHI)*Math.sin(PHI));
+    const ql={x:PX-q*Math.sin(PHI),y:PY+q*Math.cos(PHI)};
+    const qr={x:PX+q*Math.sin(PHI),y:PY+q*Math.cos(PHI)};
+    const ul={x:(ql.x-WX)/RT,y:(ql.y-WY)/RT}, ur={x:(qr.x-WX)/RT,y:(qr.y-WY)/RT};
+    anchorG=c.el(c.svg,'g',{});
+    c.el(anchorG,'line',{x1:PX,y1:PY,x2:PX,y2:142,stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(anchorG,'path',{d:'M'+ql.x.toFixed(1)+' '+ql.y.toFixed(1)+' A72.1 72.1 0 0 1 '+qr.x.toFixed(1)+' '+qr.y.toFixed(1),fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(anchorG,'line',{x1:(WX+86*ul.x).toFixed(1),y1:(WY+86*ul.y).toFixed(1),x2:(WX+62*ul.x).toFixed(1),y2:(WY+62*ul.y).toFixed(1),stroke:c.col.c1,'stroke-width':8,'stroke-linecap':'round'});
+    c.el(anchorG,'line',{x1:(WX+86*ur.x).toFixed(1),y1:(WY+86*ur.y).toFixed(1),x2:(WX+62*ur.x).toFixed(1),y2:(WY+62*ur.y).toFixed(1),stroke:c.col.c1,'stroke-width':8,'stroke-linecap':'round'});
+    c.el(anchorG,'circle',{cx:PX,cy:PY,r:9,fill:c.col.c1,stroke:c.col.ink,'stroke-width':2});
+    // pendule solidaire de l'ancre (même pivot)
+    pendG=c.el(c.svg,'g',{});
+    rodEl=c.el(pendG,'line',{x1:PX,y1:PY+4,x2:PX,y2:PY+258,stroke:c.col.ink,'stroke-width':3});
+    bobEl=c.el(pendG,'circle',{cx:PX,cy:PY+274,r:18,fill:c.col.acc,stroke:c.col.ink,'stroke-width':3});
+    // tic / tac et flèches d'impulsion (entretien)
+    ticTxt=c.el(c.svg,'text',{x:165,y:160,'font-size':20,fill:c.col.muted,'text-anchor':'middle',opacity:0});
+    ticTxt.textContent='tic';
+    tacTxt=c.el(c.svg,'text',{x:395,y:160,'font-size':20,fill:c.col.muted,'text-anchor':'middle',opacity:0});
+    tacTxt.textContent='tac';
+    impLa={x:WX+105*ul.x,y:WY+105*ul.y}; impLb={x:WX+82*ul.x,y:WY+82*ul.y};
+    impRa={x:WX+105*ur.x,y:WY+105*ur.y}; impRb={x:WX+82*ur.x,y:WY+82*ur.y};
+    impL=c.arrow(c.svg,c.col.c1);
+    impR=c.arrow(c.svg,c.col.c1);
+    // panneau droit : cadran des secondes
+    c.el(c.svg,'rect',{x:680,y:60,width:280,height:440,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(c.svg,'circle',{cx:820,cy:160,r:70,fill:'none',stroke:c.col.line,'stroke-width':3});
+    for(let i=0;i<12;i++){
+      const a=i*30*Math.PI/180, maj=i%3===0, r1=maj?58:62;
+      c.el(c.svg,'line',{x1:820+r1*Math.sin(a),y1:160-r1*Math.cos(a),x2:820+70*Math.sin(a),y2:160-70*Math.cos(a),stroke:maj?c.col.ink:c.col.line,'stroke-width':maj?4:3});
+    }
+    const num=(x,y,txt)=>{const e=c.el(c.svg,'text',{x,y,'font-size':16,fill:c.col.muted,'text-anchor':'middle'});e.textContent=txt;};
+    num(820,119,'0');num(866,165,'15');num(820,215,'30');num(774,165,'45');
+    handG=c.el(c.svg,'g',{});
+    c.el(handG,'line',{x1:820,y1:160,x2:820,y2:100.5,stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(handG,'circle',{cx:820,cy:160,r:5,fill:c.col.c1,stroke:c.col.ink,'stroke-width':2});
+    // panneau droit : une ligne par grandeur
+    const row=(y,txt)=>{const e=c.el(c.svg,'text',{x:700,y,'font-size':18,fill:c.col.muted});e.textContent=txt;};
+    row(292,'longueur L');
+    row(350,'période T');
+    row(408,'secondes écoulées');
+    const val=(y,fill)=>c.el(c.svg,'text',{x:940,y,'font-size':20,'font-weight':700,fill,'text-anchor':'end'});
+    valL=val(292,c.col.c3); valT=val(350,c.col.acc); valS=val(408,c.col.ink);
+    // curseur de longueur du pendule
+    sliderG=c.el(c.svg,'g',{});
+    c.el(sliderG,'line',{x1:706,y1:474,x2:934,y2:474,stroke:c.col.line,'stroke-width':3});
+    const e1=c.el(sliderG,'text',{x:706,y:448,'font-size':16,fill:c.col.muted}); e1.textContent='0,25\u00A0m';
+    const e2=c.el(sliderG,'text',{x:934,y:448,'font-size':16,fill:c.col.muted,'text-anchor':'end'}); e2.textContent='1,5\u00A0m';
+    knob=c.el(sliderG,'circle',{cx:843,cy:474,r:14,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3});
+    knobDot=c.el(sliderG,'circle',{cx:843,cy:474,r:5,fill:c.col.c3,'pointer-events':'none'});
+    c.drag(knob,p=>{ c.stop('L'); c.state.L=0.25+(c.clamp(p.x,706,934)-706)*1.25/228; });
+    tT=document.getElementById('tT');
+    const note=c.el(c.svg,'text',{x:956,y:524,'font-size':16,fill:c.col.muted,'text-anchor':'end'});
+    note.textContent='g = 9,81\u00A0m/s² · schéma, pas à l\u2019échelle';
+  },
+  render(c,s,t){
+    const T=2*Math.PI*Math.sqrt(s.L/9.81);
+    const u=2*t/T, k=Math.floor(u), f=u-k;
+    const adv=k+c.smooth(0,0.22,f);          // un cran par battement
+    const thW=12*adv*s.run+2160*s.free;      // roue : 12° par dent libérée
+    const thP=8*Math.sin(2*Math.PI*t/T);     // ancre + pendule : même angle
+    c.set(wheelG,{transform:`rotate(${thW.toFixed(2)} ${WX} ${WY})`});
+    c.set(anchorG,{transform:`rotate(${thP.toFixed(2)} ${PX} ${PY})`,opacity:(1-s.free).toFixed(3)});
+    c.set(pendG,{transform:`rotate(${thP.toFixed(2)} ${PX} ${PY})`});
+    const Lrod=235+(s.L-0.25)*52;            // longueur affichée de la tige
+    c.set(rodEl,{y2:(PY+Lrod-16).toFixed(1)});
+    c.set(bobEl,{cy:(PY+Lrod).toFixed(1)});
+    const drop=Math.min(35*thW*Math.PI/180,23*s.run+51*s.free); // corde dévidée par le tambour
+    c.set(cord,{y2:(421+drop).toFixed(1)});
+    c.set(weightG,{transform:`translate(0 ${drop.toFixed(1)})`});
+    const thH=thW/2;                          // aiguille : 6° par battement, synchrone
+    c.set(handG,{transform:`rotate(${thH.toFixed(2)} 820 160)`});
+    const sec=Math.floor(thH/6)%60;
+    valL.textContent=VM.fmt(s.L,2)+'\u00A0m';
+    valT.textContent=VM.fmt(T,2)+'\u00A0s';
+    valS.textContent=String(sec);
+    tT.textContent=VM.fmt(T,2);
+    const pulse=f<0.3?1-f/0.3:0, even=(k%2===0)?1:0;
+    c.set(ticTxt,{opacity:(s.run*pulse*even).toFixed(2)});
+    c.set(tacTxt,{opacity:(s.run*pulse*(1-even)).toFixed(2)});
+    impL.set(impLa,impLb,s.imp*pulse*even);
+    impR.set(impRa,impRb,s.imp*pulse*(1-even));
+    const kx=706+(s.L-0.25)*182.4;
+    c.set(knob,{cx:kx.toFixed(1)});
+    c.set(knobDot,{cx:kx.toFixed(1)});
+    knob.style.pointerEvents=s.handles>0.5?'auto':'none';
+    c.set(sliderG,{opacity:(0.45+0.55*s.handles).toFixed(3)});
+  }
+});
+</script></body></html>

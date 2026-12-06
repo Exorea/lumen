@@ -1,0 +1,232 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Le carré d’une somme</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le carré d’une somme : (a + b)² se découpe en a², ab, ab et b² — le piège est
+   d’oublier les deux rectangles : (3 + 2)² ≠ 3² + 2², il manque 2ab = 12. */
+VM.run({
+  title:'Le carré d’une somme', level:'Calcul mental', split:660,
+  base:{a:3,b:2,decoupe:0,verif:0,piege:0,coeur:0,lit:0,handles:0,formula:0},
+  hint:'✋ glisse les poignées a et b',
+  formula:'<span><b style="color:var(--good)">(a + b)²</b><b class="eq"> = </b><b style="color:var(--c3)">a²</b><b class="eq"> + </b><b style="color:var(--c1)">2ab</b><b class="eq"> + </b><b style="color:var(--accent)">b²</b></span>'
+    +'<span id="fsep" style="opacity:0">·</span>'
+    +'<span id="fnow" style="opacity:0"></span>',
+  steps:[
+    {caption:'Un carré de côté 3 + 2 = 5.', state:{}, dur:4200},
+    {caption:'Quatre morceaux : 9, 4 et deux 6.', tag:'règle', state:{decoupe:1,formula:1}, tween:1500, dur:6200},
+    {caption:'9 + 4 + 6 + 6 = 25 = 5².', tag:'exemple', state:{verif:1}, dur:5400},
+    {caption:'Le piège : 13, il manque 12 !', tag:'contre-exemple', state:{piege:1}, tween:1300, dur:6200},
+    {caption:'Les deux rectangles sont le cœur.', tag:'règle', state:{piege:0,coeur:1,lit:1}, tween:1300, dur:6000},
+    {caption:'À toi : glisse les côtés.', state:{coeur:0,lit:0,handles:1,a:4,b:3}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const PI=c.layer('pieces'), GR=c.layer('grille'), TR=c.layer('traits'),
+          ET=c.layer('etiquettes'), BD=c.layer('piege'), HA=c.layer('poignees'),
+          PA=c.layer('panneau');
+    const txt=(par,at)=>c.el(par,'text',at);
+    const tsp=(t,at,st)=>{const e=c.el(t,'tspan',at); e.textContent=st; return e;};
+    const halo={'paint-order':'stroke',stroke:col.bg,'stroke-width':8,'stroke-linejoin':'round'};
+    // ----- les quatre morceaux : a², ab, ab, b² -----
+    const fills=[col.c3,col.c1,col.c1,col.acc];
+    this.P=[];
+    for(let i=0;i<4;i++) this.P.push(c.el(PI,'rect',{fill:fills[i],'fill-opacity':0}));
+    this.SR=[c.el(PI,'rect',{fill:'none','stroke-width':4,opacity:0}),c.el(PI,'rect',{fill:'none','stroke-width':4,opacity:0})];
+    // ----- quadrillage unité -----
+    this.GV=[]; this.GH=[];
+    for(let i=0;i<11;i++){
+      this.GV.push(c.el(GR,'line',{stroke:col.line,'stroke-width':3,opacity:0}));
+      this.GH.push(c.el(GR,'line',{stroke:col.line,'stroke-width':3,opacity:0}));
+    }
+    // ----- bord et traits de découpe -----
+    c.el(TR,'rect',{x:100,y:80,width:400,height:400,fill:'none',stroke:col.ink,'stroke-width':4});
+    this.cutV=c.el(TR,'line',{stroke:col.ink,'stroke-width':4,'stroke-dasharray':400,'stroke-dashoffset':400});
+    this.cutH=c.el(TR,'line',{stroke:col.ink,'stroke-width':4,'stroke-dasharray':400,'stroke-dashoffset':400});
+    // ----- étiquettes des côtés -----
+    const E=(at)=>txt(ET,at);
+    this.t1n=E({x:0,y:66,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.c3});
+    this.t1s=E({x:0,y:66,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.c3}); this.t1s.textContent='a';
+    this.tplus=E({x:0,y:66,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:col.muted}); this.tplus.textContent='+';
+    this.t2n=E({x:0,y:66,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.acc});
+    this.t2s=E({x:0,y:66,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.acc}); this.t2s.textContent='b';
+    this.l1n=E({x:76,y:0,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.c3});
+    this.l1s=E({x:76,y:0,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.c3}); this.l1s.textContent='a';
+    this.l2n=E({x:76,y:0,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.acc});
+    this.l2s=E({x:76,y:0,'font-size':32,'font-weight':700,'text-anchor':'middle',fill:col.acc}); this.l2s.textContent='b';
+    c.el(ET,'path',{d:'M532 80 H518 V480 H532',fill:'none',stroke:col.good,'stroke-width':4});
+    this.brN=E({x:556,y:290,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:col.good});
+    this.brS=E({x:556,y:290,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:col.good}); this.brS.textContent='a + b';
+    // ----- étiquettes des morceaux (dimensions, aire, symbole) -----
+    this.LD=[]; this.LN=[]; this.LS=[];
+    for(let i=0;i<4;i++){
+      this.LD.push(txt(ET,Object.assign({x:0,y:0,'font-size':20,'text-anchor':'middle',fill:col.muted},halo)));
+      this.LN.push(txt(ET,Object.assign({x:0,y:0,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:fills[i]},halo)));
+      this.LS.push(txt(ET,Object.assign({x:0,y:0,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:fills[i]},halo)));
+    }
+    this.LS[0].textContent='a²'; this.LS[1].textContent='ab'; this.LS[2].textContent='ab'; this.LS[3].textContent='b²';
+    // ----- le piège : badge central « 3² + 2² = 13 » barré -----
+    this.bG=c.el(BD,'g',{opacity:0});
+    c.el(this.bG,'rect',{x:175,y:222,width:220,height:104,rx:14,fill:col.bg,stroke:col.c2,'stroke-width':3});
+    this.b1=txt(this.bG,{x:285,y:270,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:col.c2});
+    c.el(this.bG,'line',{x1:192,y1:261,x2:378,y2:261,stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.b2=txt(this.bG,{x:285,y:312,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:col.c1});
+    // ----- poignées : a (bas) et b (droite) -----
+    this.hA=c.el(HA,'circle',{r:16,fill:col.c3,stroke:col.bg,'stroke-width':3,opacity:0});
+    this.hB=c.el(HA,'circle',{r:16,fill:col.acc,stroke:col.bg,'stroke-width':3,opacity:0});
+    this.hAt=txt(HA,{x:0,y:0,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:col.bg,opacity:0});
+    this.hAt.textContent='a'; this.hAt.style.pointerEvents='none';
+    this.hBt=txt(HA,{x:0,y:0,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:col.bg,opacity:0});
+    this.hBt.textContent='b'; this.hBt.style.pointerEvents='none';
+    const X0=100,Y0=80,S=400;
+    const mvA=p=>{ const f=c.clamp((p.x-X0)/S,.02,.98), B=c.clamp(Math.round(c.state.b),1,6);
+      c.stop('a'); c.state.a=c.clamp(Math.round(f*B/(1-f)),1,6); };
+    const mvB=p=>{ const g=c.clamp((p.y-Y0)/S,.02,.98), A=c.clamp(Math.round(c.state.a),1,6);
+      c.stop('b'); c.state.b=c.clamp(Math.round(A*(1-g)/g),1,6); };
+    c.drag(this.hA,mvA); c.drag(this.hB,mvB);
+    // ----- panneau de droite : les aires -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    const ti=txt(PA,{x:820,y:76,'font-size':19,'text-anchor':'middle',fill:col.muted});
+    ti.textContent='aires des morceaux';
+    this.ROW=[]; this.ROWC=[col.c3,col.acc,col.c1,col.c1];
+    const syms=['a²','b²','ab','ab'];
+    for(let i=0;i<4;i++){
+      const y=98+60*i;
+      const sy=txt(PA,{x:700,y:y+27,'font-size':26,'font-weight':700,fill:this.ROWC[i]});
+      sy.textContent=syms[i];
+      const bar=c.el(PA,'rect',{x:752,y:y,width:0,height:36,fill:this.ROWC[i],'fill-opacity':.4,stroke:this.ROWC[i],'stroke-width':3,opacity:0});
+      const va=txt(PA,{x:0,y:y+27,'font-size':26,'font-weight':700,fill:this.ROWC[i],opacity:0});
+      this.ROW.push({sy:sy,bar:bar,va:va});
+    }
+    this.sumN=txt(PA,{x:820,y:352,'font-size':24,'text-anchor':'middle',opacity:0});
+    this.sv=[];
+    for(let i=0;i<4;i++){
+      if(i) tsp(this.sumN,{fill:col.muted},' + ');
+      this.sv.push(tsp(this.sumN,{fill:this.ROWC[i],'font-weight':700},'0'));
+    }
+    this.trap=c.el(PA,'g',{opacity:0});
+    this.tr1=txt(this.trap,{x:820,y:350,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:col.c2});
+    c.el(this.trap,'line',{x1:742,y1:341,x2:898,y2:341,stroke:col.c2,'stroke-width':4,'stroke-linecap':'round'});
+    this.tr2=txt(this.trap,{x:820,y:388,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:col.c1});
+    this.tot=txt(PA,{x:820,y:446,'text-anchor':'middle',opacity:0});
+    tsp(this.tot,{fill:col.good,'font-weight':700,'font-size':24},'(a + b)²');
+    tsp(this.tot,{fill:col.muted,'font-size':22},' = ');
+    this.totV=tsp(this.tot,{fill:col.good,'font-weight':700,'font-size':40},'25');
+    tsp(this.tot,{fill:col.muted,'font-size':22},' = ');
+    this.totS=tsp(this.tot,{fill:col.good,'font-weight':700,'font-size':24},'5²');
+    this.fsep=document.getElementById('fsep');
+    this.fnow=document.getElementById('fnow');
+  },
+  render(c,s,t){
+    const col=c.col, X0=100, Y0=80, S=400;
+    const A=Math.round(c.clamp(s.a,1,6)), B=Math.round(c.clamp(s.b,1,6));
+    const n=Math.max(2,s.a+s.b), u=S/n;
+    const cx=X0+s.a*u, cy=Y0+s.a*u;
+    const d=s.decoupe, lit=s.lit, pge=s.piege, coe=s.coeur;
+    const fA=c.smooth(.15,.4,d), fB=c.smooth(.3,.55,d), ab1=c.smooth(.45,.7,d), ab2=c.smooth(.55,.8,d);
+    const OPp=[fA,ab1,ab2,fB];   // par morceau : a², ab, ab, b²
+    const OPr=[fA,fB,ab1,ab2];   // par rangée : a², b², ab, ab
+    const pCut=c.smooth(0,.45,d);
+    // ----- morceaux -----
+    const geo=[
+      {x:X0,y:Y0,w:s.a*u,h:s.a*u},
+      {x:cx, y:Y0,w:s.b*u,h:s.a*u},
+      {x:X0,y:cy, w:s.a*u,h:s.b*u},
+      {x:cx, y:cy, w:s.b*u,h:s.b*u}
+    ];
+    const dimC=[(1-.72*coe),1,1,(1-.72*coe)];   // le cœur : on atténue a² et b²
+    const oub=[1,(1-.94*pge),(1-.94*pge),1];    // le piège : les rectangles s’effacent
+    for(let i=0;i<4;i++){
+      const g=geo[i];
+      c.set(this.P[i],{x:g.x,y:g.y,width:g.w,height:g.h,'fill-opacity':.25*OPp[i]*dimC[i]*oub[i]});
+    }
+    const pulse=.5+.5*Math.sin(3*t), opC=coe*pulse, useO=(pge>=opC);
+    for(let k=0;k<2;k++){
+      const g=geo[k+1];
+      c.set(this.SR[k],{x:g.x,y:g.y,width:g.w,height:g.h,opacity:Math.max(pge,opC),
+        stroke:useO?col.c2:col.c1,'stroke-dasharray':useO?'9 7':'none'});
+    }
+    // ----- quadrillage et découpe -----
+    const gOp=.32*d*(1-.85*pge);
+    for(let i=0;i<11;i++){
+      const xv=X0+(i+1)*u, yv=Y0+(i+1)*u, on=(i+1)*u<S-2;
+      c.set(this.GV[i],{x1:xv,y1:Y0,x2:xv,y2:Y0+S,opacity:on?gOp:0});
+      c.set(this.GH[i],{x1:X0,y1:yv,x2:X0+S,y2:yv,opacity:on?gOp:0});
+    }
+    c.set(this.cutV,{x1:cx,y1:Y0,x2:cx,y2:Y0+S,'stroke-dashoffset':S*(1-pCut),opacity:1-pge});
+    c.set(this.cutH,{x1:X0,y1:cy,x2:X0+S,y2:cy,'stroke-dashoffset':S*(1-pCut),opacity:1-pge});
+    // ----- côtés -----
+    c.set(this.t1n,{x:X0+s.a*u/2,opacity:1-lit}); this.t1n.textContent=A;
+    c.set(this.t1s,{x:X0+s.a*u/2,opacity:lit});
+    c.set(this.tplus,{x:cx});
+    c.set(this.t2n,{x:cx+s.b*u/2,opacity:1-lit}); this.t2n.textContent=B;
+    c.set(this.t2s,{x:cx+s.b*u/2,opacity:lit});
+    c.set(this.l1n,{y:Y0+s.a*u/2+11,opacity:1-lit}); this.l1n.textContent=A;
+    c.set(this.l1s,{y:Y0+s.a*u/2+11,opacity:lit});
+    c.set(this.l2n,{y:cy+s.b*u/2+11,opacity:1-lit}); this.l2n.textContent=B;
+    c.set(this.l2s,{y:cy+s.b*u/2+11,opacity:lit});
+    this.brN.textContent=A+B; c.set(this.brN,{opacity:1-lit});
+    c.set(this.brS,{opacity:lit});
+    // ----- étiquettes des morceaux -----
+    const C=[[X0+s.a*u/2,Y0+s.a*u/2],[cx+s.b*u/2,Y0+s.a*u/2],[X0+s.a*u/2,cy+s.b*u/2],[cx+s.b*u/2,cy+s.b*u/2]];
+    const dimT=[[A,A],[B,A],[A,B],[B,B]];
+    const numV=[A*A,A*B,A*B,B*B];
+    const wide=[s.a*u,s.b*u,s.a*u,s.b*u];
+    for(let i=0;i<4;i++){
+      let m=OPp[i];
+      if(i===0||i===3) m*=(1-.7*coe);
+      if(i===1||i===2) m*=(1-c.smooth(.05,.3,pge));
+      c.set(this.LD[i],{x:C[i][0],y:C[i][1]-36,opacity:m*(1-lit)*c.smooth(74,88,wide[i])});
+      this.LD[i].textContent=dimT[i][0]+' × '+dimT[i][1];
+      c.set(this.LN[i],{x:C[i][0],y:C[i][1]+16,opacity:m*(1-lit)});
+      this.LN[i].textContent=String(numV[i]);
+      c.set(this.LS[i],{x:C[i][0],y:C[i][1]+14,opacity:m*lit});
+    }
+    // ----- badge du piège -----
+    c.set(this.bG,{opacity:c.smooth(.45,.8,pge)});
+    this.b1.textContent=A+'² + '+B+'² = '+(A*A+B*B);
+    this.b2.textContent='+ '+(2*A*B);
+    // ----- panneau -----
+    const areas=[A*A,B*B,A*B,A*B];
+    for(let i=0;i<4;i++){
+      const r=this.ROW[i], w=areas[i]*4;
+      const oubB=(i>=2)?(1-.75*pge):1;
+      const dimB=(i<2)?(1-.6*coe):1;
+      const trapB=(i>=2&&pge>.03);
+      c.set(r.bar,{width:w,opacity:OPr[i]*oubB*dimB,stroke:trapB?col.c2:this.ROWC[i],
+        'stroke-dasharray':trapB?'8 6':'none','fill-opacity':trapB?.12:.4});
+      r.va.textContent=String(areas[i]);
+      c.set(r.va,{x:752+w+10,opacity:OPr[i]*oubB*dimB});
+      c.set(r.sy,{opacity:OPr[i]*oubB*dimB});
+    }
+    this.sv[0].textContent=String(A*A); this.sv[1].textContent=String(B*B);
+    this.sv[2].textContent=String(A*B); this.sv[3].textContent=String(A*B);
+    c.set(this.sumN,{opacity:s.verif*(1-pge)});
+    c.set(this.trap,{opacity:pge});
+    this.tr1.textContent=A*A+' + '+B*B+' = '+(A*A+B*B);
+    this.tr2.textContent='+ '+(2*A*B)+' manquants';
+    this.totV.textContent=String((A+B)*(A+B));
+    this.totS.textContent=(A+B)+'²';
+    c.set(this.tot,{opacity:s.verif});
+    // ----- poignées -----
+    const on=s.handles>.5;
+    c.set(this.hA,{cx:cx,cy:Y0+S,opacity:s.handles});
+    c.set(this.hAt,{x:cx,y:Y0+S+7,opacity:s.handles});
+    c.set(this.hB,{cx:X0+S,cy:cy,opacity:s.handles});
+    c.set(this.hBt,{x:X0+S,y:cy+7,opacity:s.handles});
+    this.hA.style.pointerEvents=on?'all':'none'; this.hB.style.pointerEvents=on?'all':'none';
+    this.hA.style.cursor=on?'grab':'default'; this.hB.style.cursor=on?'grab':'default';
+    // ----- formule vivante -----
+    if(this.fsep) this.fsep.style.opacity=s.handles;
+    const fn=this.fnow;
+    if(fn){ fn.style.opacity=s.handles;
+      const key=A+'-'+B;
+      if(this._k!==key){ this._k=key;
+        fn.innerHTML='<b style="color:var(--good)">('+A+' + '+B+')²</b><b class="eq"> = </b>'
+          +'<b style="color:var(--c3)">'+A*A+'</b><b class="eq"> + </b>'
+          +'<b style="color:var(--c1)">'+(2*A*B)+'</b><b class="eq"> + </b>'
+          +'<b style="color:var(--accent)">'+B*B+'</b><b class="eq"> = </b>'
+          +'<b style="color:var(--good)">'+((A+B)*(A+B))+'</b>';
+      } }
+  },
+});
+</script></body></html>

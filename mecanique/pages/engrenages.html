@@ -1,0 +1,325 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Les engrenages</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Les engrenages — roue A (40 dents, acc) et pignon B (zb dents, c1), module M = 8 px (échelle : 20 px = 1 cm, module réel 4 mm).
+   Rotation : phiA = 2π·ang (tours de A), A tourne dans le sens trigonométrique à l'écran.
+   Engrènement direct : phiB = π/zb − phiA·ZA/zb (sens inverse, dents en phase au point de contact).
+   Roue intermédiaire C (20 dents, c4) : B s'écarte de 53 px, C apparaît sous la ligne A–B, centres exacts
+   (A→C = rA+rC = 240 px, C→B = rC+rB = 120 px). Phases exactes aux contacts (angles aAC, aCB des lignes de centres) :
+   phiC = aAC·(1+ZA/ZC) + π/ZC − (ZA/ZC)·phiA ; phiB = aCB·(1+ZC/zb) + π/zb − (ZC/zb)·phiC (B tourne comme A, rapport inchangé).
+   Bascule direct/intermédiaire à i = 0,25 : le retrait de 53 px est choisi pour que pIdl ≡ pDir (mod 2π) à cet instant, donc sans saut.
+   Crémaillère : pas = π·M px = 12,6 mm ; pignon r = 40, phiP = π/2 − (x−140)/40 (roule sans glisser vers la droite) ;
+   réel : 1 tour → 10 dents × 12,6 mm = 12,6 cm.
+   Vis sans fin : 1 tour de vis = 1 dent de la roue de 40 → rapport 40 ; filets dérivant avec la rotation (état, pas l'horloge). */
+const M=8, ZA=40, ZC=20;
+const rA=ZA*M/2, rC=ZC*M/2, rP=10*M/2, PITCH=Math.PI*M;
+const rnd1=v=>Math.round(v*10)/10, rnd2=v=>Math.round(v*100)/100;
+const unitTour=n=>Math.abs(n)<2?'\u00A0tour':'\u00A0tours';
+const D=d=>d*Math.PI/180;
+const ANG_END=[1,2,3,4,4,4,2.37];   // angle (tours de A) à la fin de chaque étape
+
+/* profil trapézoïdal : demi-largeurs 0,30 (pied) → 0,15 (somme) du pas angulaire ; pied 1,19·m, somme 1,0·m */
+const gearD=(cx,cy,r,Z,rot,m)=>{
+  const rt=r+m, rr=r-1.19*m, dA=2*Math.PI/Z, wR=.30*dA, wT=.15*dA;
+  const X=(R,a)=>(cx+R*Math.cos(a)).toFixed(1), Y=(R,a)=>(cy-R*Math.sin(a)).toFixed(1);
+  let d='';
+  for(let k=0;k<Z;k++){
+    const a=rot+k*dA, g0=a+wR, g1=a+dA-wR;
+    d+=(k?'L':'M')+X(rr,a-wR)+' '+Y(rr,a-wR)
+      +'L'+X(rt,a-wT)+' '+Y(rt,a-wT)
+      +'L'+X(rt,a+wT)+' '+Y(rt,a+wT)
+      +'L'+X(rr,a+wR)+' '+Y(rr,a+wR)
+      +'L'+X(rr,g0+(g1-g0)/3)+' '+Y(rr,g0+(g1-g0)/3)
+      +'L'+X(rr,g0+2*(g1-g0)/3)+' '+Y(rr,g0+2*(g1-g0)/3);
+  }
+  return d+'Z';
+};
+const arcD=(cx,cy,R,a1,a2)=>{ let d=''; for(let k=0;k<=14;k++){ const a=a1+(a2-a1)*k/14;
+  d+=(k?'L':'M')+(cx+R*Math.cos(a)).toFixed(1)+' '+(cy-R*Math.sin(a)).toFixed(1); } return d; };
+const headD=(cx,cy,R,a,ccw)=>{ const px=cx+R*Math.cos(a), py=cy-R*Math.sin(a);
+  const ux=ccw?-Math.sin(a):Math.sin(a), uy=ccw?-Math.cos(a):Math.cos(a);
+  const nx=-uy, ny=ux, bx=px-ux*4, by=py-uy*4;
+  return 'M'+(px+ux*11).toFixed(1)+' '+(py+uy*11).toFixed(1)
+    +'L'+(bx+nx*6).toFixed(1)+' '+(by+ny*6).toFixed(1)
+    +'L'+(bx-nx*6).toFixed(1)+' '+(by-ny*6).toFixed(1)+'Z'; };
+
+let pA,pB,pC,brA,brB,brC,spA,dotA,spB,dotB,spC,dotC,handleA,
+    senseA,senseAh,senseB,senseBh,aCA,tCA,aCB,tCB,labA,labB,labC,
+    gRack,pP,axP,spP,dotP,a3,tickP,valP,labP,labRk,
+    gWorm,pW,brW,spW,dotW,thr=[],ell,ellH,aIm,barIm,labIm,labVis,labRoue,
+    r1,r2,r3,r4,r5,note,fg,fr,fw,zbden,gB,btns=[];
+
+VM.run({
+  title:'Les engrenages', level:'Niveau 1',
+  base:{ang:0, rapport:0, couple:0, inter:0, rack:0, roll:0, worm:0, turn:0, zb:10, handles:0, formula:0},
+  hint:'✋ tourne la roue A, choisis le pignon',
+  formula:'<span id="fg"><span>n<sub>B</sub> = n<sub>A</sub> × </span>'
+         +VM.frac(40,'<span id="zbden">10</span>')+'</span>'
+         +'<span id="fr">avance = tours × 10 dents × 12,6\u00A0mm</span>'
+         +'<span id="fw">n<sub>roue</sub> = n<sub>vis</sub> ÷ 40</span>',
+  steps:[
+    {caption:'La roue A fait un tour.', state:{ang:1}, tween:2600, dur:4600},
+    {caption:'B fait 4 tours, en sens inverse.', tag:'règle', state:{ang:2, rapport:1, formula:1}, tween:2800, dur:6000},
+    {caption:'×4 en vitesse, ÷4 en couple.', tag:'règle', state:{couple:1, ang:3}, tween:2600, dur:6000},
+    {caption:'La roue intermédiaire remet le sens.', state:{inter:1, ang:4}, tween:3000, dur:6200},
+    {caption:'Le pignon roule : il avance.', tag:'exemple', state:{inter:0, rack:1, roll:1}, tween:2800, dur:6400},
+    {caption:'Un tour de vis = une dent.', tag:'limite', state:{rack:0, roll:0, worm:1, turn:1}, tween:2600, dur:6800},
+    {caption:'À toi : tourne la roue A.', state:{worm:0, turn:0, handles:1, ang:2.37}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const G=c.layer('engrenages'), K=c.layer('cremaillere'), W=c.layer('vis'),
+          N=c.layer('panneau'), O=c.layer('notes');
+    K.style.pointerEvents='none'; W.style.pointerEvents='none'; O.style.pointerEvents='none';
+    // ----- scène engrenages -----
+    pA=c.el(G,'path',{fill:c.col.acc,stroke:c.col.bg,'stroke-width':1.5});
+    pC=c.el(G,'path',{fill:c.col.c4,stroke:c.col.bg,'stroke-width':1.5,opacity:0});
+    pB=c.el(G,'path',{fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+    const bearing=(parent,ro)=>{ const g=c.el(parent,'g',{'pointer-events':'none'});
+      c.el(g,'circle',{r:ro,fill:c.col.bg,stroke:c.col.line,'stroke-width':2.5});
+      const h=c.el(g,'g',{stroke:c.col.muted,'stroke-width':2.2});
+      for(let k=0;k<8;k++){ const a=k*Math.PI/4+Math.PI/8, r1=ro+1, r2=ro+6.5;
+        c.el(h,'line',{x1:(r1*Math.cos(a)).toFixed(1),y1:(r1*Math.sin(a)).toFixed(1),
+                       x2:(r2*Math.cos(a)).toFixed(1),y2:(r2*Math.sin(a)).toFixed(1)}); }
+      c.el(g,'circle',{r:5.5,fill:c.col.bg,stroke:c.col.muted,'stroke-width':2.5});
+      return g; };
+    brA=bearing(G,19); brC=bearing(G,19); brB=bearing(G,19);
+    const mark=(parent,col)=>{ const sp=c.el(parent,'line',{stroke:col,'stroke-width':3,opacity:.7,'pointer-events':'none'});
+      const dot=c.el(parent,'circle',{r:4.5,fill:c.col.bg,stroke:col,'stroke-width':2.5,'pointer-events':'none'}); return {sp,dot}; };
+    const mkA=mark(G,c.col.bg); spA=mkA.sp; dotA=mkA.dot;
+    const mkB=mark(G,c.col.bg); spB=mkB.sp; dotB=mkB.dot;
+    const mkC=mark(G,c.col.bg); spC=mkC.sp; dotC=mkC.dot;
+    handleA=c.el(G,'circle',{r:15,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3.5,opacity:0});
+    // sens de rotation (c3), puis couples (c1 / c2)
+    senseA=c.el(G,'path',{fill:'none',stroke:c.col.c3,'stroke-width':4});
+    senseAh=c.el(G,'path',{fill:c.col.c3});
+    senseB=c.el(G,'path',{fill:'none',stroke:c.col.c3,'stroke-width':4});
+    senseBh=c.el(G,'path',{fill:c.col.c3});
+    aCA=c.arrow(G,c.col.c1,5); aCB=c.arrow(G,c.col.c2,5);
+    tCA=c.el(G,'text',{'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c1}); tCA.textContent='C';
+    c.el(tCA,'tspan',{'font-size':13,dy:4}).textContent='A';
+    tCB=c.el(G,'text',{'font-size':20,'font-weight':700,fill:c.col.c2}); tCB.textContent='C';
+    c.el(tCB,'tspan',{'font-size':13,dy:4}).textContent='B';
+    labA=c.el(G,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    labA.textContent='40 dents';
+    labB=c.el(G,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    labB.textContent='10 dents';
+    labC=c.el(G,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c4,opacity:0});
+    labC.textContent='20 dents';
+    // ----- scène pignon-crémaillère -----
+    let rd=''; for(let n=-4;n<=18;n++){ const cx=140+(n+.5)*PITCH; if(cx<66||cx>614) continue;
+      const w0=(.30*PITCH).toFixed(1), w1=(.15*PITCH).toFixed(1);
+      rd+='M'+(cx-Number(w0)).toFixed(1)+' 419L'+(cx-Number(w1)).toFixed(1)+' 402L'
+         +(cx+Number(w1)).toFixed(1)+' 402L'+(cx+Number(w0)).toFixed(1)+' 419Z'; }
+    c.el(K,'rect',{x:60,y:419,width:560,height:36,rx:4,fill:c.col.muted,opacity:.4,stroke:c.col.line,'stroke-width':2});
+    c.el(K,'path',{d:rd,fill:c.col.muted,opacity:.55,stroke:c.col.line,'stroke-width':1.5});
+    for(let x=72;x<620;x+=22) c.el(K,'line',{x1:x,y1:457,x2:x-13,y2:471,stroke:c.col.muted,'stroke-width':2.2});
+    pP=c.el(K,'path',{fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+    axP=c.el(K,'circle',{r:5.5,fill:c.col.bg,stroke:c.col.muted,'stroke-width':2.5});
+    const mkP=mark(K,c.col.bg); spP=mkP.sp; dotP=mkP.dot;
+    a3=c.arrow(K,c.col.c3,4);
+    c.el(K,'line',{x1:140,y1:486,x2:140,y2:510,stroke:c.col.c3,'stroke-width':3});
+    tickP=c.el(K,'line',{y1:486,y2:510,stroke:c.col.c3,'stroke-width':3});
+    valP=c.el(K,'text',{'font-size':18,'font-weight':700,fill:c.col.c3});
+    labP=c.el(K,'text',{x:340,y:300,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    labP.textContent='pignon · 10 dents';
+    labRk=c.el(K,'text',{x:340,y:447,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    labRk.textContent='crémaillère';
+    // ----- scène vis sans fin -----
+    const defs=c.el(c.svg,'defs'), cp=c.el(defs,'clipPath',{id:'wclip'});
+    c.el(cp,'rect',{x:88,y:145,width:212,height:60,rx:30});
+    c.el(W,'rect',{x:36,y:169,width:284,height:12,rx:6,fill:c.col.muted,opacity:.7});
+    c.el(W,'rect',{x:88,y:145,width:212,height:60,rx:30,fill:c.col.c1,stroke:c.col.line,'stroke-width':2});
+    const tg=c.el(W,'g',{'clip-path':'url(#wclip)',stroke:c.col.bg,'stroke-width':4,opacity:.85});
+    for(let k=0;k<10;k++) thr.push(c.el(tg,'line'));
+    ell=c.el(W,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4});
+    ellH=c.el(W,'path',{fill:c.col.c1});
+    const bw1=bearing(W,8); c.set(bw1,{transform:'translate(46 175)'});
+    const bw2=bearing(W,8); c.set(bw2,{transform:'translate(312 175)'});
+    pW=c.el(W,'path',{fill:c.col.acc,stroke:c.col.bg,'stroke-width':1.5});
+    brW=bearing(W,19); c.set(brW,{transform:'translate(450 348)'});
+    const mkW=mark(W,c.col.bg); spW=mkW.sp; dotW=mkW.dot;
+    aIm=c.arrow(W,c.col.c2,5);
+    barIm=c.el(W,'line',{stroke:c.col.c2,'stroke-width':5,'stroke-linecap':'round'});
+    labIm=c.el(W,'text',{x:446,y:181,'font-size':18,'font-weight':700,fill:c.col.c2});
+    labIm.textContent='impossible';
+    labVis=c.el(W,'text',{x:36,y:128,'font-size':18,'font-weight':700,fill:c.col.c1});
+    labVis.textContent='vis sans fin';
+    labRoue=c.el(W,'text',{x:298,y:384,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.acc});
+    labRoue.textContent='roue : 40 dents';
+    // ----- notes de scène -----
+    const nRk=c.el(O,'text',{x:40,y:66,'font-size':16,fill:c.col.muted,opacity:0});
+    nRk.textContent='comme une direction de voiture';
+    const nWm=c.el(O,'text',{x:40,y:66,'font-size':16,fill:c.col.muted,opacity:0});
+    nWm.textContent='schéma de coupe';
+    // ----- panneau -----
+    c.el(N,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    [154,218,322].forEach(y=>c.el(N,'line',{x1:700,y1:y,x2:940,y2:y,stroke:c.col.line,'stroke-width':2}));
+    const row=(y,fs)=>{ const l=c.el(N,'text',{x:700,y,'font-size':18,fill:c.col.muted});
+      const v=c.el(N,'text',{x:940,y,'font-size':fs,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+      return {l,v}; };
+    r1=row(86,21); r2=row(130,21); r3=row(190,23); r4=row(254,21); r5=row(298,21);
+    note=c.el(N,'text',{x:700,y:352,'font-size':16,fill:c.col.muted});
+    note.textContent='idéal : sans frottement';
+    gB=c.el(N,'g',{opacity:0});
+    const bh=c.el(gB,'text',{x:700,y:392,'font-size':16,fill:c.col.muted});
+    bh.textContent='dents du pignon B';
+    [10,20,30].forEach((z,k)=>{ const g=c.el(gB,'g',{});
+      const rc=c.el(g,'rect',{x:700+k*86,y:410,width:68,height:44,rx:10,fill:'none',stroke:c.col.line,'stroke-width':2.5,'pointer-events':'all'});
+      const tx=c.el(g,'text',{x:700+k*86+34,y:440,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+      tx.textContent=String(z);
+      const act=()=>{ if(c.state.handles<.5) return; c.stop('zb'); c.state.zb=z; };
+      g.addEventListener('pointerdown',act);
+      g.style.cursor='pointer';
+      c.drag(g,()=>{},act);
+      btns.push({z,r:rc,t:tx}); });
+    // ----- poignée de rotation : l'angle de saisie est mémorisé au départ, chaque déplacement compte -----
+    const axOf=st=>300-st.handles*(2.5*Math.round(st.zb)+5);
+    const phiOf=(p,ax)=>Math.atan2(-(p.y-262),p.x-ax);
+    let grabA=null;
+    const onStart=p=>{ c.stop('ang');
+      grabA=(p&&isFinite(p.x)&&isFinite(p.y))?{x:p.x,y:p.y,ang:c.state.ang,ok:true}:null; };
+    const onMove=p=>{ const st=c.state, ax=axOf(st);
+      if(!grabA||!grabA.ok){ c.stop('ang'); grabA={x:p.x,y:p.y,ang:st.ang,ok:true}; return; }
+      const rx=grabA.x-ax, ry=262-grabA.y;
+      let d=(rx*rx+ry*ry>1600)?phiOf(p,ax)-phiOf(grabA,ax):(p.x-grabA.x+grabA.y-p.y)/(2*rA);
+      if(d>Math.PI) d-=2*Math.PI; if(d<-Math.PI) d+=2*Math.PI;
+      if(!isFinite(d)) d=0;
+      c.stop('ang'); st.ang=grabA.ang+d/(2*Math.PI); };
+    c.drag(pA,onMove,onStart); c.drag(handleA,onMove,onStart);
+    fg=document.getElementById('fg'); fr=document.getElementById('fr'); fw=document.getElementById('fw');
+    zbden=document.getElementById('zbden');
+  },
+  render(c,s,t){
+    // zb ne s'interpole jamais (dents sans traversée) : seuls les boutons le changent, en valeurs exactes ;
+    // si le moteur a créé une interpolation vers l'instantané (zb = 10), on saute directement à la cible.
+    if(s.zb!==10&&s.zb!==20&&s.zb!==30){ c.stop('zb'); s.zb=10; }
+    const zb=s.zb, rB=M*zb/2;
+    const i=s.inter, cc=c.clamp((i-.35)/.35,0,1);
+    const gearOp=1-Math.max(s.rack,s.worm);
+    const Ax=300-s.handles*(2.5*zb+5);
+    const Bx=Ax+rA+rB+53*c.smooth(0,.12,i);
+    const phiA=2*Math.PI*s.ang;
+    // phase de B : engrènement direct (sens inverse de A) ou via l'intermédiaire C (sens de A).
+    // Bascule à i = 0,25 sans saut visible : le retrait de 53 px donne pIdl ≡ pDir (mod 2π) à cet instant.
+    const pDir=Math.PI/zb-phiA*ZA/zb;
+    const dAC=rA+rC, dCB=rC+rB, dAB=rA+rB+53;
+    const aAC=-Math.acos(c.clamp((dAB*dAB+dAC*dAC-dCB*dCB)/(2*dAB*dAC),-1,1));
+    const Cx=Ax+dAC*Math.cos(aAC), Cy=262-dAC*Math.sin(aAC);
+    const aCBang=Math.atan2(Cy-262,Bx-Cx);
+    const phiC=aAC*(1+ZA/ZC)+Math.PI/ZC-(ZA/ZC)*phiA;
+    const pIdl=aCBang*(1+ZC/zb)+Math.PI/zb-(ZC/zb)*phiC;
+    const phiB=i<.25?pDir:pIdl;
+    // engrenages
+    c.set(pA,{d:gearD(Ax,262,rA,ZA,phiA,M)});
+    c.set(pB,{d:gearD(Bx,262,rB,zb,phiB,M)});
+    c.set(pC,{d:gearD(Cx,Cy,rC,ZC,phiC,M),opacity:cc});
+    c.set(brA,{transform:'translate('+Ax+' 262)'});
+    c.set(brB,{transform:'translate('+Bx+' 262)'});
+    c.set(brC,{transform:'translate('+Cx+' '+Cy+')',opacity:cc});
+    c.layer('engrenages').setAttribute('opacity',gearOp);
+    // repères de tour
+    const mk=(cx,cy,r,ph,sp,dot)=>{ const mx=cx+r*Math.cos(ph), my=cy-r*Math.sin(ph);
+      c.line(sp,{x:cx,y:cy},{x:mx,y:my}); c.set(dot,{cx:mx.toFixed(1),cy:my.toFixed(1)}); return {mx,my}; };
+    const mA=mk(Ax,262,rA-34,phiA+.9,spA,dotA);
+    mk(Bx,262,Math.max(26,rB-16),phiB+.9,spB,dotB);
+    mk(Cx,Cy,rC-24,phiC+.9,spC,dotC);
+    c.set(handleA,{cx:mA.mx.toFixed(1),cy:mA.my.toFixed(1),opacity:s.handles});
+    const grab=s.handles>.5;
+    pA.style.cursor=grab?'grab':'default'; pA.style.pointerEvents=grab?'auto':'none';
+    handleA.style.cursor=grab?'grab':'default'; handleA.style.pointerEvents=grab?'auto':'none';
+    // flèches de sens (étape 2) puis flèches de couple (étape 3+, à l'échelle : 30 px par N·m)
+    const sens=s.rapport*(1-s.couple)*(1-i);
+    c.set(senseA,{d:arcD(Ax,262,rA+32,D(60),D(120)),opacity:sens});
+    c.set(senseAh,{d:headD(Ax,262,rA+32,D(120),true),opacity:sens});
+    const bcw=i<.5, rb2=rB+26;
+    c.set(senseB,{d:bcw?arcD(Bx,262,rb2,D(40),D(-40)):arcD(Bx,262,rb2,D(-40),D(40)),opacity:sens});
+    c.set(senseBh,{d:headD(Bx,262,rb2,bcw?D(-40):D(40),!bcw),opacity:sens});
+    const yA=262-(rA+M)-36;
+    aCA.set({x:Ax+60,y:yA},{x:Ax-60,y:yA},s.couple*gearOp);
+    c.set(tCA,{x:Ax-74,y:yA+6,opacity:s.couple*gearOp});
+    const dir=i>=.25?-1:1, L2=1.5*zb, yB=262-(rB+M)-36;
+    aCB.set({x:Bx-dir*L2,y:yB},{x:Bx+dir*L2,y:yB},s.couple*gearOp);
+    c.set(tCB,{x:Bx+dir*(L2+12),y:yB+6,opacity:s.couple*gearOp,'text-anchor':dir>0?'start':'end'});
+    // étiquettes
+    c.set(labA,{x:Ax,y:457,opacity:gearOp});
+    labB.textContent=zb+' dents'; c.set(labB,{x:Bx,y:330-132*cc,opacity:gearOp*Math.abs(2*cc-1)});
+    c.set(labC,{x:Cx,y:Cy+rC+M+20,opacity:cc*gearOp});
+    // ----- scène crémaillère : roulement sans glissement, 20 px = 1 cm -----
+    const rk=s.rack;
+    c.layer('cremaillere').setAttribute('opacity',rk);
+    const x=140+400*s.roll, phiP=Math.PI/2-(x-140)/rP;
+    c.set(pP,{d:gearD(x,370,rP,10,phiP,M)});
+    c.set(axP,{cx:x,cy:370});
+    const mPx=x+26*Math.cos(phiP+.9), mPy=370-26*Math.sin(phiP+.9);
+    c.line(spP,{x:x,y:370},{x:mPx,y:mPy}); c.set(dotP,{cx:mPx.toFixed(1),cy:mPy.toFixed(1)});
+    a3.set({x:140,y:498},{x:x,y:498},rk);
+    c.set(tickP,{x1:x,x2:x,opacity:rk});
+    const dP=x-140, tours=dP/(2*Math.PI*rP), av=dP/20;
+    valP.textContent=VM.fmt(av,1)+'\u00A0cm';
+    c.set(valP,{x:(x+14).toFixed(1),y:504,opacity:rk*(dP>14?1:0)});
+    // ----- scène vis sans fin : 1 tour de vis = 1 dent, rapport 40 -----
+    c.layer('vis').setAttribute('opacity',s.worm);
+    const nV=2*s.turn, phiW=-2*Math.PI*nV/ZA;
+    c.set(pW,{d:gearD(450,348,140,ZA,phiW,7)});
+    const mWx=450+106*Math.cos(phiW+.9), mWy=348-106*Math.sin(phiW+.9);
+    c.line(spW,{x:450,y:348},{x:mWx,y:mWy}); c.set(dotW,{cx:mWx.toFixed(1),cy:mWy.toFixed(1)});
+    for(let k=0;k<10;k++){ const xs=60+((k*30+30*nV)%264);
+      c.set(thr[k],{x1:xs.toFixed(1),y1:138,x2:(xs+16).toFixed(1),y2:212}); }
+    const u0=2*Math.PI*nV; let ed='';
+    for(let k=0;k<=12;k++){ const u=u0+k/12*4.2;
+      ed+=(k?'L':'M')+(68+7*Math.sin(u)).toFixed(1)+' '+(175-28*Math.cos(u)).toFixed(1); }
+    c.set(ell,{d:ed});
+    const u1=u0+4.2, ex=68+7*Math.sin(u1), ey=175-28*Math.cos(u1);
+    let eux=7*Math.cos(u1), euy=28*Math.sin(u1); const eL=Math.hypot(eux,euy); eux/=eL; euy/=eL;
+    const enx=-euy, eny=eux, ebx=ex-eux*3, eby=ey-euy*3;
+    c.set(ellH,{d:'M'+(ex+eux*9).toFixed(1)+' '+(ey+euy*9).toFixed(1)
+      +'L'+(ebx+enx*4.5).toFixed(1)+' '+(eby+eny*4.5).toFixed(1)
+      +'L'+(ebx-enx*4.5).toFixed(1)+' '+(eby-eny*4.5).toFixed(1)+'Z'});
+    aIm.set({x:440,y:175},{x:338,y:175},s.worm);
+    c.set(barIm,{x1:331,y1:153,x2:331,y2:197,opacity:s.worm});
+    // ----- panneau -----
+    const scene=s.worm>.5?'wm':(s.rack>.5?'rk':'gr');
+    const setRow=(R,l,v,vc,o)=>{ R.l.textContent=l; c.set(R.l,{opacity:o});
+      R.v.textContent=v; c.set(R.v,{fill:vc,opacity:o}); };
+    let o3=Math.max(s.rapport*gearOp,s.rack,s.worm), o4=Math.max(s.couple*gearOp,s.rack,s.worm), o5=s.couple*gearOp;
+    if(scene==='gr'){
+      const k=c.step(), base=k<=0?0:(k>=6?ANG_END[6]:ANG_END[k-1]);
+      const nAd=rnd1(s.ang-base), ratio=(i>=.25?1:-1)*ZA/zb, nBd=rnd1(nAd*ratio);
+      setRow(r1,'roue A',VM.fmt(nAd,1)+unitTour(nAd),c.col.acc,gearOp);
+      setRow(r2,'pignon B',VM.fmt(nBd,1)+unitTour(nBd),c.col.c1,gearOp);
+      setRow(r3,'rapport',(i>=.25?'+':'−')+VM.fmt(ZA/zb,zb===30?2:1),c.col.ink,o3);
+      setRow(r4,'couple sur A','4,0\u00A0N·m',c.col.c1,o4);
+      setRow(r5,'couple sur B',VM.fmt(zb/10,1)+'\u00A0N·m',c.col.c2,o5);
+      note.textContent='idéal : sans frottement';
+    }else if(scene==='rk'){
+      setRow(r1,'pignon',VM.fmt(tours,2)+unitTour(tours),c.col.c1,rk);
+      setRow(r2,'avance',VM.fmt(av,1)+'\u00A0cm',c.col.c3,rk);
+      setRow(r3,'pour 1 tour','12,6\u00A0cm',c.col.ink,o3);
+      setRow(r4,"pas d'une dent",'12,6\u00A0mm',c.col.ink,o4);
+      setRow(r5,'','',c.col.ink,0);
+      note.textContent='roulement sans glissement';
+    }else{
+      const nVd=rnd2(nV), nWd=rnd2(nVd/ZA);
+      setRow(r1,'vis',VM.fmt(nVd,2)+'\u00A0tours',c.col.c1,s.worm);
+      setRow(r2,'roue',VM.fmt(nWd,2)+unitTour(nWd),c.col.acc,s.worm);
+      setRow(r3,'1 tour de vis =','1 dent',c.col.ink,o3);
+      setRow(r4,'roue vers la vis','impossible',c.col.c2,o4);
+      setRow(r5,'','',c.col.ink,0);
+      note.textContent='rapport 40, grâce au frottement';
+    }
+    gB.setAttribute('opacity',s.handles);
+    gB.style.pointerEvents=grab?'auto':'none';
+    btns.forEach(b=>{ const on=zb===b.z;
+      c.set(b.r,{fill:on?c.col.c1:'none',stroke:on?c.col.c1:c.col.line});
+      c.set(b.t,{fill:on?c.col.bg:c.col.muted}); });
+    // formule et note de scène
+    zbden.textContent=String(zb);
+    fg.style.opacity=gearOp; fr.style.opacity=rk; fw.style.opacity=s.worm;
+    const notes=c.layer('notes').childNodes;
+    if(notes[0]) notes[0].setAttribute('opacity',rk);
+    if(notes[1]) notes[1].setAttribute('opacity',s.worm);
+  },
+});
+</script></body></html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Du traîneau au roulement à billes · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Du traîneau au roulement à billes</b></nav><span class="lt-acts"><a href="../pages/roulement.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>Du traîneau au roulement à billes</h1>
+<p class="lede">Traîner une pierre de 500 kg sur le sol demande des milliers de newtons. Sur des rondins, dix fois moins. Dans un roulement à billes, encore vingt-cinq fois moins. Cette page explique pourquoi rouler coûte tellement moins cher que glisser, et ce que l'animation ne te montre pas encore.</p>
+
+<h2>L'idée</h2>
+<p>Quand deux surfaces <b>glissent</b> l'une sur l'autre, elles se gênent : c'est le <b>frottement de glissement</b>. La force qu'il faut vaincre pour tirer un bloc horizontalement vaut à peu près le coefficient de frottement multiplié par le poids du bloc :</p>
+<div class="formula">F ≈ μ × P = μ × m × g<br>
+P = m × g : le poids (en newtons), m la masse (en kg), g ≈ 10 N/kg<br>
+μ : coefficient de frottement, un nombre sans unité qui dépend des deux matériaux</div>
+<p>Pour notre bloc de 500 kg, le poids vaut P = 500 × 10 = 5 000 N. Sur le sol, avec μ ≈ 0,5, il faut environ 2 500 N pour le faire glisser : l'équivalent de 250 kg suspendus au bout d'une corde. Pourquoi proportionnel au poids ? Parce que plus on presse les surfaces l'une contre l'autre, plus leurs aspérités (les petits reliefs, invisibles à l'œil nu) s'emboîtent et plus il faut d'effort pour les cisailler. Doubler la charge, c'est doubler le nombre de points de contact qui résistent.</p>
+<p>Toute l'histoire de cette page consiste à remplacer le <b>glissement</b> par du <b>roulement</b> : au lieu de faire frotter deux surfaces l'une contre l'autre, on les fait rouler. Le frottement ne disparaît pas, il change de nature et devient minuscule.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Bloc posé sur un rondin : la charge avance de 2d pendant que le rondin avance de d, le point de contact avec le sol reste immobile">
+  <line x1="50" y1="255" x2="610" y2="255" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="80" y1="256" x2="72" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="125" y1="256" x2="117" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="170" y1="256" x2="162" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="215" y1="256" x2="207" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="260" y1="256" x2="252" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="305" y1="256" x2="297" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="350" y1="256" x2="342" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="395" y1="256" x2="387" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="440" y1="256" x2="432" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="485" y1="256" x2="477" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="530" y1="256" x2="522" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="575" y1="256" x2="567" y2="264" stroke="#3a4566" stroke-width="1.5"/>
+  <rect x="185" y="128" width="110" height="53" fill="#4fd1c5" fill-opacity="0.2" stroke="#4fd1c5" stroke-width="3"/>
+  <text x="240" y="162" text-anchor="middle" font-size="15" fill="#4fd1c5">500 kg</text>
+  <circle cx="240" cy="218" r="37" fill="none" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="240" y1="218" x2="214" y2="200" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="240" y1="218" x2="248" y2="184" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="185" y1="105" x2="305" y2="105" stroke="#ff7a59" stroke-width="4"/>
+  <polygon points="305,98 305,112 319,105" fill="#ff7a59"/>
+  <text x="245" y="90" text-anchor="middle" font-size="14" fill="#ff7a59">la charge avance de 2d</text>
+  <line x1="282" y1="218" x2="342" y2="218" stroke="#ffd166" stroke-width="4"/>
+  <polygon points="342,211 342,225 356,218" fill="#ffd166"/>
+  <text x="362" y="223" text-anchor="start" font-size="14" fill="#ffd166">le rondin avance de d</text>
+  <circle cx="240" cy="255" r="5" fill="#9b8cff"/>
+  <text x="240" y="285" text-anchor="middle" font-size="13" fill="#8a95b3">point de contact : immobile à chaque instant</text>
+</svg>
+<figcaption>Roulement sans glissement : le rondin roule sur le sol, et il roule aussi sous le bloc. Pendant que le rondin avance de d, le bloc avance de 2d. Le point du rondin qui touche le sol ne glisse pas : il se pose, reste un instant immobile, puis se soulève.</figcaption>
+</figure>
+<ol>
+  <li><b>Glisser.</b> Le bloc frotte directement sur le sol. Toute la surface de contact rase les aspérités en continu : c'est ce frottement-là, avec μ ≈ 0,5, qui coûte 2 500 N ici.</li>
+  <li><b>Mettre des rondins.</b> Sous le bloc, un rondin roule sur le sol. Son point de contact avec le sol ne glisse pas : il se décolle, un nouveau point se pose devant. Le frottement de glissement a presque disparu ; il ne reste qu'un peu de déformation du bois et du sol, d'où μ ≈ 0,05.</li>
+  <li><b>Fixer le rondin : la roue.</b> Au lieu de ramener le rondin de derrière devant, on le fixe sur un essieu. Le frottement se déplace alors dans l'essieu, de petit rayon, qu'on graisse : μ ≈ 0,02, soit environ 100 N pour notre bloc.</li>
+  <li><b>Rouler sur des billes.</b> Dans un roulement à billes, l'essieu tourne dans une bague intérieure, les billes roulent entre les deux bagues. Chaque bille roule au lieu de frotter : μ ≈ 0,002, environ 10 N. C'est 250 fois moins qu'en glissant.</li>
+  <li><b>Comprendre le gain.</b> À chaque étape, on remplace un frottement de glissement (deux surfaces qui se raclent) par du roulement (des surfaces qui se déroulent sans glisser). Moins de matière arrachée, moins d'énergie perdue en chaleur : la force à vaincre s'effondre.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Notre bloc de 500 kg pèse P = 500 × 10 = 5 000 N. Pour le déplacer de 10 m : en glissant, F ≈ 0,5 × 5 000 = 2 500 N, soit un travail de 2 500 × 10 = 25 000 J. Sur des rondins, F ≈ 0,05 × 5 000 = 250 N, soit 2 500 J : dix fois moins. Avec des roulements à billes, F ≈ 0,002 × 5 000 = 10 N, soit 100 J : 250 fois moins qu'en glissant. On ne gagne pas d'énergie gratuitement : le travail contre le poids serait le même, c'est la part perdue en frottement qui fond.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Sans frottement, on avancerait mieux. » Faux, pour un véhicule.</b> Une roue n'avance que si elle <b>adhère</b> au sol : elle pousse le sol vers l'arrière et, par action-réaction, le sol la pousse vers l'avant. Sur la glace, où μ est très faible, les roues patinent et la voiture ne part plus, ni ne freine. Ce qu'on combat dans un roulement à billes, c'est le frottement <b>à l'intérieur du mécanisme</b>, pas l'adhérence au sol, qui au contraire est précieuse.</div>
+<div class="note pitfall"><b>« La charge avance à la vitesse des rondins. » Faux, elle va deux fois plus vite.</b> Quand un rondin roule sans glisser sous le bloc, son centre avance de d, mais sa face supérieure, elle, avance de 2d. Le bloc, posé sur cette face, suit : l'animation te montre les deux déplacements, et le bloc double les rondins. C'est la même raison pour laquelle le haut d'une roue de vélo va deux fois plus vite que le vélo.</div>
+<div class="note"><b>Le roulement n'est jamais tout à fait gratuit.</b> Les μ donnés ici sont des ordres de grandeur. Un pneu sur le sable s'enfonce et déforme le sol : le frottement de roulement explose. Un pneu sur le bitume a un coefficient de l'ordre de 0,01, un rail d'acier sur rail d'acier descend vers 0,001 : c'est une raison pour laquelle le train est très sobre. Un roulement à billes mal graissé chauffe et s'use vite : le μ remonte.</div>
+<div class="note"><b>μ dépend du couple de matériaux et du mode de contact.</b> Le même μ ne vaut pas pour toutes les surfaces : caoutchouc sur route sèche, μ ≈ 0,8 ; acier sur glace, bien moins. Et surtout, pour les mêmes matériaux, le frottement de <b>roulement</b> est toujours bien plus faible que le frottement de <b>glissement</b> : c'est exactement ce qu'exploite le roulement à billes.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Les véhicules à roues apparaissent il y a environ 5 500 ans, en Mésopotamie et en Europe, d'abord avec des roues pleines en bois. Pour les colosses, les reliefs égyptiens montrent plutôt des traîneaux tirés par des équipes ; l'idée qu'ils glissaient sur des rondins est souvent racontée, mais peu visible sur les images. Vers 1500, <b>Léonard de Vinci</b> dessine des roulements à billes dans ses carnets. Le premier brevet d'un roulement à billes pour essieu de voiture est déposé en <b>1794</b> par l'inventeur gallois <b>Philip Vaughan</b>. Aujourd'hui, il y en a partout : vélos, moteurs, disques durs.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="plan-incline.html">Le plan incliné</a></li>
+  <li><a href="treuil.html">Le treuil</a></li>
+  <li><a href="velo.html">Chaîne de vélo et dérailleur</a></li>
+  <li><a href="engrenages.html">Les engrenages</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/roulement.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

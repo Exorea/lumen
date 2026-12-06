@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Bijoux, choux, carnavals</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pluriels irréguliers : en -ou on ajoute -s (des clous, des filous), sauf sept mots
+   qui prennent -x : bijou, caillou, chou, genou, hibou, joujou, pou. En -al on fait
+   -aux (chevaux, journaux), sauf bal, carnaval, chacal, festival, récital, régal,
+   qui prennent un simple -s. La liste des sept est fermée ; celle des -als est ouverte. */
+
+const Q=[
+ {w:'clou',    stem:'clou',    suf:'s',  f:0},
+ {w:'filou',   stem:'filou',   suf:'s',  f:0},
+ {w:'bijou',   stem:'bijou',   suf:'x',  f:1},
+ {w:'caillou', stem:'caillou', suf:'x',  f:1},
+ {w:'chou',    stem:'chou',    suf:'x',  f:1},
+ {w:'genou',   stem:'genou',   suf:'x',  f:1},
+ {w:'hibou',   stem:'hibou',   suf:'x',  f:1},
+ {w:'joujou',  stem:'joujou',  suf:'x',  f:1},
+ {w:'pou',     stem:'pou',     suf:'x',  f:1},
+ {w:'cheval',  stem:'cheva',   suf:'ux', f:1},
+ {w:'journal', stem:'journa',  suf:'ux', f:1},
+ {w:'bal',     stem:'bal',     suf:'s',  f:2},
+ {w:'carnaval',stem:'carnaval',suf:'s',  f:2},
+ {w:'chacal',  stem:'chacal',  suf:'s',  f:2},
+ {w:'festival',stem:'festival',suf:'s',  f:2},
+ {w:'récital', stem:'récital', suf:'s',  f:2},
+ {w:'régal',   stem:'régal',   suf:'s',  f:2},
+];
+const HITG=[
+ [90,74,210,52],[337,74,246,52],
+ [52,196,126,44],[186,196,152,44],[350,196,110,44],[487,196,126,44],
+ [124,260,126,44],[269,260,126,44],[427,260,94,44],
+ [40,344,270,48],[315,344,300,48],
+ [71,421,88,40],[179,421,162,40],[338,421,134,40],
+ [70,464,160,44],[240,464,160,44],[397,464,122,44],
+];
+const BCX=[115,262,405,550,187,332,477], BBY=[228,228,228,228,292,292,292], BHW=[53,66,45,53,53,53,40];
+const DCX=[115,260,405,150,320,458], DBY=[447,447,447,492,492,492];
+
+VM.run({
+  title:'Bijoux, choux, carnavals', level:'Orthographe',
+  base:{ou:0,lift:0,sx:0,lect:0,al:0,als:0,ferm:0,ext:0,jeu:0,formula:0,handles:0,qw:5,qs:-1,qok:0,qtry:0},
+  hint:'✋ touche un mot, puis une fin',
+  steps:[
+    {caption:'En -ou : des clous, des filous.', tag:'règle', state:{ou:1}, dur:5200},
+    {caption:'Sept exceptions prennent un -x.', tag:'règle', state:{sx:1,lift:1}, tween:3400, dur:6400},
+    {caption:'La bande des sept, d’un trait.', tag:'exemple', state:{lect:1}, dur:7200},
+    {caption:'En -al : des chevaux, des journaux.', tag:'règle', state:{al:1}, dur:5200},
+    {caption:'Mais des bals, des carnavals…', tag:'contre-exemple', state:{als:1}, tween:1800, dur:6000},
+    {caption:'Sept en -oux : fermés. Les -als : ouverts.', tag:'limite', state:{ferm:1,ext:1,formula:1}, tween:1400, dur:7200},
+    {caption:'À toi : choisis la bonne fin.', state:{jeu:1,handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const M=c.layer('mots'), CD=c.layer('cadres'), PA=c.layer('panneau'),
+          QL=c.layer('quiz'), HI=c.layer('hit');
+    const INK=c.col.ink, tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{});e.textContent=txt;return e;};
+    this.tE=0; this.lastT=0;
+    addEventListener('vm-step',()=>{this.tE=this.lastT;});
+    // ---- bande -ou : clou → clou·s (elle remontera à l'étape 2) ----
+    this.A=[];
+    [[320,255,195,108],[320,345,460,108]].forEach((pos,k)=>{
+      const t=c.el(M,'text',{'font-size':28,'text-anchor':'middle',fill:INK});
+      tsp(t,Q[k].w,{'font-weight':700});
+      tsp(t,' → ',{fill:c.col.muted});
+      tsp(t,Q[k].w,{'font-weight':700});
+      const suf=tsp(t,Q[k].suf,{'font-weight':700,fill:c.col.c3,opacity:0});
+      this.A.push({t,suf,bx:pos[0],by:pos[1],x2:pos[2],y2:pos[3]});
+    });
+    // ---- bande des sept : pluriel en -x ----
+    this.B=[];
+    for(let i=0;i<7;i++){
+      const g=c.el(M,'g',{});
+      const t=c.el(g,'text',{x:0,y:0,'font-size':27,'text-anchor':'middle',fill:INK});
+      tsp(t,Q[2+i].w,{'font-weight':700});
+      const suf=tsp(t,Q[2+i].suf,{'font-weight':700,fill:c.col.c1,opacity:0});
+      const ul=c.el(M,'line',{x1:BCX[i]-BHW[i]-10,y1:BBY[i]+16,x2:BCX[i]+BHW[i]+10,y2:BBY[i]+16,
+        stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+      this.B.push({g,t,suf,ul,cx:BCX[i],by:BBY[i]});
+    }
+    // ---- bande -al : le l se change en ux ----
+    this.C=[];
+    [[175,'cheval','cheva'],[465,'journal','journa']].forEach(a=>{
+      const t=c.el(M,'text',{x:a[0],y:372,'font-size':26,'text-anchor':'middle',fill:INK});
+      tsp(t,a[1],{'font-weight':700});
+      tsp(t,' → ',{fill:c.col.muted});
+      tsp(t,a[2],{'font-weight':700});
+      const l=tsp(t,'l',{'font-weight':700,fill:INK});
+      const ux=tsp(t,'ux',{'font-weight':700,fill:c.col.c3,opacity:0});
+      this.C.push({t,l,ux,lw:Math.max(4,l.getComputedTextLength())});
+    });
+    // ---- bande des exceptions en -als ----
+    this.D=[];
+    for(let i=0;i<6;i++){
+      const t=c.el(M,'text',{x:DCX[i],y:DBY[i],'font-size':26,'text-anchor':'middle',fill:INK});
+      tsp(t,Q[11+i].w,{'font-weight':700});
+      tsp(t,'s',{'font-weight':700,fill:c.col.c2});
+      this.D.push({t});
+    }
+    this.extT=c.el(M,'text',{x:520,y:492,'font-size':18,fill:c.col.muted,opacity:0});
+    this.extT.textContent='cal, étal…';
+    // ---- cadres de la limite : liste fermée / liste ouverte ----
+    this.gFerm=c.el(CD,'g',{opacity:0});
+    c.el(this.gFerm,'rect',{x:45,y:172,width:590,height:148,rx:12,fill:'none',stroke:c.col.c1,'stroke-width':4});
+    c.el(this.gFerm,'circle',{cx:72,cy:172,r:19,fill:c.col.c1});
+    const c7=c.el(this.gFerm,'text',{x:72,y:180,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    c7.textContent='7';
+    this.gOuv=c.el(CD,'g',{opacity:0});
+    c.el(this.gOuv,'path',{d:'M635 418 L45 418 L45 512 L635 512',fill:'none',stroke:c.col.c2,'stroke-width':4,'stroke-dasharray':'12 9'});
+    c.el(this.gOuv,'circle',{cx:72,cy:418,r:19,fill:c.col.c2});
+    const c6=c.el(this.gOuv,'text',{x:72,y:425,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    c6.textContent='6+';
+    // ---- panneau de droite : mot en cours, pluriel, compteurs ----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:464,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.pairSing=c.el(PA,'text',{x:820,y:122,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:INK});
+    this.pairSing.textContent='clou';
+    const fl=c.el(PA,'text',{x:820,y:156,'font-size':24,'text-anchor':'middle',fill:c.col.muted});
+    fl.textContent='→';
+    this.pairPlur=c.el(PA,'text',{x:820,y:200,'font-size':40,'font-weight':700,'text-anchor':'middle'});
+    this.pStem=tsp(this.pairPlur,'clou',{fill:INK});
+    this.pSuf=tsp(this.pairPlur,'s',{fill:c.col.c3});
+    c.el(PA,'line',{x1:700,y1:232,x2:940,y2:232,stroke:c.col.line,'stroke-width':3});
+    const FCOL=[c.col.c3,c.col.c1,c.col.c2], FLAB=['-s','-x','-als'], FROW=[255,320,385];
+    this.CG=c.el(PA,'g',{});
+    for(let k=0;k<3;k++){
+      c.el(this.CG,'rect',{x:700,y:FROW[k],width:74,height:50,rx:10,fill:'none',stroke:FCOL[k],'stroke-width':3});
+      const lb=c.el(this.CG,'text',{x:737,y:FROW[k]+34,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:FCOL[k]});
+      lb.textContent=FLAB[k];
+    }
+    this.valS=c.el(this.CG,'text',{x:792,y:289,'font-size':24,'font-weight':700,fill:INK});
+    this.valS.textContent='les autres';
+    this.valX=c.el(this.CG,'text',{x:792,y:354,'font-size':24,'font-weight':700,fill:INK});
+    this.valX.textContent='0';
+    this.valA=c.el(this.CG,'text',{x:792,y:419,'font-size':24,'font-weight':700,fill:INK});
+    this.valA.textContent='0';
+    this.noteX=c.el(this.CG,'text',{x:940,y:354,'font-size':18,'text-anchor':'end',fill:c.col.muted,opacity:0});
+    this.noteX.textContent='fermée';
+    this.noteA=c.el(this.CG,'text',{x:940,y:419,'font-size':18,'text-anchor':'end',fill:c.col.muted,opacity:0});
+    this.noteA.textContent='ouverte';
+    // ---- quiz : trois fins de pluriel ----
+    this.QG=c.el(QL,'g',{opacity:0});
+    this.btn=[];
+    const choisir=k=>{ if(c.state.jeu<.5||c.state.qs===k) return;
+      c.state.qs=k; c.state.qtry+=1; if(Q[Math.round(c.state.qw)].f===k) c.state.qok+=1; };
+    for(let k=0;k<3;k++){
+      const r=c.el(this.QG,'rect',{x:715,y:236+64*k,width:170,height:54,rx:12,
+        fill:c.col.panel,stroke:FCOL[k],'stroke-width':3.5});
+      const lb=c.el(this.QG,'text',{x:800,y:236+64*k+37,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:FCOL[k]});
+      lb.textContent=FLAB[k];
+      r.style.pointerEvents='none';
+      this.btn.push(r);
+      c.drag(r,function(){},function(){choisir(k);});
+    }
+    this.okM=c.el(this.QG,'path',{d:'M806 452 L817 463 L836 441',fill:'none',stroke:c.col.good,
+      'stroke-width':7,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.koM=c.el(this.QG,'path',{d:'M807 441 L833 463 M833 441 L807 463',fill:'none',stroke:c.col.c2,
+      'stroke-width':7,'stroke-linecap':'round',opacity:0});
+    this.score=c.el(this.QG,'text',{x:820,y:486,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    // ---- zones cliquables : un mot de la figure ----
+    this.Hits=[];
+    for(let i=0;i<Q.length;i++){
+      const hb=HITG[i];
+      const r=c.el(HI,'rect',{x:hb[0],y:hb[1],width:hb[2],height:hb[3],fill:'transparent',opacity:0});
+      r.style.pointerEvents='none';
+      const ii=i;
+      const sel=()=>{ if(c.state.jeu<.5) return; c.state.qw=ii; c.state.qs=-1; };
+      c.drag(r,function(){sel();},function(){sel();});
+      this.Hits.push(r);
+    }
+    this.ring=c.el(HI,'rect',{fill:'none',stroke:c.col.acc,'stroke-width':3.5,rx:10,opacity:0});
+    this.ring.style.pointerEvents='none';
+    // ---- formule ----
+    c.formula.innerHTML='<span style="color:'+c.col.c1+'">sept en -oux</span><span>;</span>'
+      +'<span style="color:'+c.col.c2+'">bal, carnaval… en -als</span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const INK=c.col.ink, GOOD=c.col.good, FCOL=[c.col.c3,c.col.c1,c.col.c2];
+    // balayage de la bande des sept : horloge ancrée à l'entrée de l'étape
+    const tau=Math.max(0,t-this.tE);
+    const hi=[0,0,0,0,0,0,0], ul=[0,0,0,0,0,0,0];
+    let swI=0;
+    if(s.lect>0.02){
+      if(c.step()===2){
+        swI=c.clamp(Math.floor((tau-1.2)/0.6),0,6);
+        for(let i=0;i<7;i++){
+          const a=1.2+0.6*i;
+          hi[i]=c.smooth(a,a+0.5,tau)*(1-c.smooth(a+0.55,a+0.85,tau));
+          ul[i]=s.lect*c.smooth(a,a+0.35,tau);
+        }
+      } else {
+        swI=6;
+        for(let i=0;i<7;i++) ul[i]=s.lect;
+      }
+    }
+    // bande -ou : le -s tombe, la bande remonte à l'étape 2
+    const lL=c.smooth(0,.5,s.lift);
+    const oA=[c.smooth(0,.3,s.ou),c.smooth(.38,.62,s.ou)];
+    const pA=[c.smooth(.12,.5,s.ou),c.smooth(.65,.95,s.ou)];
+    for(let i=0;i<2;i++){
+      const it=this.A[i];
+      it.t.setAttribute('x',c.lerp(it.bx,it.x2,lL).toFixed(1));
+      it.t.setAttribute('y',c.lerp(it.by,it.y2,lL).toFixed(1));
+      c.set(it.t,{opacity:oA[i]});
+      it.suf.setAttribute('opacity',pA[i]);
+      it.suf.setAttribute('dy',(-20*(1-pA[i])).toFixed(1));
+    }
+    // bande des sept : cascade des -x, puis lecture d'un trait
+    for(let i=0;i<7;i++){
+      const g=this.B[i];
+      const o=c.smooth(.3+.055*i,.48+.055*i,s.sx);
+      const xp=c.smooth(.45+.055*i,.63+.055*i,s.sx);
+      g.g.setAttribute('transform','translate('+g.cx+' '+g.by+') scale('+(1+.07*hi[i]).toFixed(3)+')');
+      c.set(g.t,{opacity:o});
+      g.suf.setAttribute('opacity',xp);
+      g.suf.setAttribute('dy',(-16*(1-xp)).toFixed(1));
+      c.set(g.ul,{opacity:o*ul[i]});
+    }
+    // bande -al : le l s'efface, ux apparaît
+    const oc=c.smooth(0,.3,s.al), pl=c.smooth(.35,.65,s.al), pu=c.smooth(.45,.8,s.al);
+    for(const it of this.C){
+      c.set(it.t,{opacity:oc});
+      c.set(it.l,{opacity:(1-pl).toFixed(3),dx:(30*pl).toFixed(1)});
+      c.set(it.ux,{opacity:pu,dx:(-(30+it.lw)*pl).toFixed(1),dy:(-16*(1-pu)).toFixed(1)});
+    }
+    // bande des -als
+    for(let i=0;i<6;i++) c.set(this.D[i].t,{opacity:c.smooth(.15+i*.12,.4+i*.12,s.als)});
+    c.set(this.extT,{opacity:.9*s.ext});
+    c.set(this.gFerm,{opacity:s.ferm});
+    c.set(this.gOuv,{opacity:s.ext});
+    // ---- dernière étape : mots touchables, verdict immédiat ----
+    const act=s.jeu>.5;
+    for(const h of this.Hits){ h.style.pointerEvents=act?'all':'none'; h.style.cursor=act?'pointer':'default'; }
+    for(const b of this.btn){ b.style.pointerEvents=act?'all':'none'; b.style.cursor=act?'pointer':'default'; }
+    const wi=Math.round(c.clamp(s.qw,0,Q.length-1));
+    const hb=HITG[wi];
+    c.set(this.ring,{x:hb[0]-5,y:hb[1]-5,width:hb[2]+10,height:hb[3]+10,opacity:s.jeu});
+    // ---- panneau : mot en cours et pluriel ----
+    let sing,stem,suf,col;
+    if(s.jeu>.5){ const W=Q[wi]; sing=W.w; stem=W.stem; suf=W.suf; col=FCOL[W.f]; }
+    else if(s.ext>.5||s.als>.5){ sing='carnaval'; stem='carnaval'; suf='s'; col=c.col.c2; }
+    else if(s.al>.5){ sing='journal'; stem='journa'; suf='ux'; col=c.col.c3; }
+    else if(s.lect>.02){ const W=Q[2+swI]; sing=W.w; stem=W.stem; suf=W.suf; col=c.col.c1; }
+    else if(s.sx>.02){ const W=Q[2+c.clamp(Math.floor(s.sx*7),0,6)]; sing=W.w; stem=W.stem; suf=W.suf; col=c.col.c1; }
+    else if(s.ou>.5){ sing='clou'; stem='clou'; suf='s'; col=c.col.c3; }
+    else { sing='clou'; stem='?'; suf=''; col=c.col.muted; }
+    this.pairSing.textContent=sing;
+    const qs=Math.round(s.qs);
+    if(s.jeu>.5){
+      if(qs<0){ this.pStem.textContent='?'; this.pStem.setAttribute('fill',c.col.muted); this.pSuf.textContent=''; }
+      else { const W=Q[wi];
+        this.pStem.textContent=W.stem; this.pStem.setAttribute('fill',GOOD);
+        this.pSuf.textContent=W.suf; this.pSuf.setAttribute('fill',GOOD); }
+    } else {
+      this.pStem.textContent=stem; this.pStem.setAttribute('fill',INK);
+      this.pSuf.textContent=suf; this.pSuf.setAttribute('fill',col);
+    }
+    // compteurs -s / -x / -als
+    c.set(this.CG,{opacity:1-s.jeu});
+    this.valX.textContent=String(Math.round(7*s.sx));
+    this.valA.textContent=(s.ext>.5)?'6+':String(Math.round(6*s.als));
+    c.set(this.noteX,{opacity:s.ferm});
+    c.set(this.noteA,{opacity:s.ext});
+    // quiz : boutons, verdict, score
+    c.set(this.QG,{opacity:s.jeu});
+    const ok=(qs>=0)&&(Q[wi].f===qs);
+    c.set(this.okM,{opacity:(qs>=0&&ok)?1:0});
+    c.set(this.koM,{opacity:(qs>=0&&!ok)?1:0});
+    for(let k=0;k<3;k++) this.btn[k].setAttribute('stroke-width',(qs===k)?6:3.5);
+    const nT=Math.round(s.qtry), nO=Math.round(s.qok);
+    if(nT>0){
+      this.score.textContent=nO+(nO>1?' justes':' juste')+' sur '+nT;
+      this.score.setAttribute('opacity',1);
+    } else this.score.setAttribute('opacity',0);
+  },
+});
+</script></body></html>

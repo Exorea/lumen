@@ -1,0 +1,322 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · L'accent circonflexe</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L'accent circonflexe — le chapeau garde souvent la mémoire d'un s disparu :
+   hospital → hôpital, forestier → forêt, festif → fête, bestial → bête, isle → île
+   (le s d'« isle » vit encore dans « insulaire »).
+   Contre-exemples : sûr, dû, âge (ancien « aage ») — jamais de s là-bas ;
+   l'accent y distingue sur / sûr, du / dû.
+   Dernière étape : glisser le s hors de « hospital », le chapeau se pose ;
+   toucher sûr, dû, âge pour voir « pas de s ici ». */
+const HAT=(x,y,hw,hh)=>'M '+(x-hw)+' '+y+' L '+x+' '+(y-hh)+' L '+(x+hw)+' '+y;
+function mot(c,parent,x0,base,size,slot,txt,fill){
+  const out=[];
+  for(let i=0;i<txt.length;i++){
+    const e=c.el(parent,'text',{x:x0+slot*i+slot/2,y:base,'font-size':size,
+      'font-weight':700,'text-anchor':'middle',fill:fill});
+    e.textContent=txt[i]; out.push(e);
+  }
+  return out;
+}
+function chapeau(c,parent,x,base,size,color){
+  return c.el(parent,'path',{d:HAT(x,base-size*0.58,size*0.36,size*0.26),fill:'none',
+    stroke:color,'stroke-width':Math.max(4,size*0.11),'stroke-linecap':'round',
+    'stroke-linejoin':'round',opacity:0});
+}
+function bez(p0,p1,p2,u){const a=(1-u)*(1-u),b=2*u*(1-u),d=u*u;
+  return {x:a*p0.x+b*p1.x+d*p2.x,y:a*p0.y+b*p1.y+d*p2.y};}
+function mixc(a,b,t){
+  const h=(s,i)=>parseInt(s.slice(1+2*i,3+2*i),16);
+  const r=Math.round(h(a,0)+(h(b,0)-h(a,0))*t),
+        g=Math.round(h(a,1)+(h(b,1)-h(a,1))*t),
+        bl=Math.round(h(a,2)+(h(b,2)-h(a,2))*t);
+  return 'rgb('+r+','+g+','+bl+')';
+}
+
+VM.run({
+  title:'L’accent circonflexe', level:'Orthographe',
+  hint:'✋ glisse le s, puis touche un mot',
+  base:{scR:1,scI:0,scC:0,scL:0,scJ:0,fly1:0,rows:0,ile:0,contre:0,age:0,lim:0,
+        formula:0,handles:0,hx:147.5,hy:178,sel:-1},
+  steps:[
+    {caption:'Le s s’envole, son chapeau reste.', tag:'règle', state:{fly1:1,formula:1}, tween:2200, dur:5200},
+    {caption:'forestier, festif, bestial : même chapeau.', tag:'exemple', state:{rows:1}, tween:3600, dur:6400},
+    {caption:'Le s d’« isle » vit dans « insulaire ».', tag:'exemple', state:{scR:0,ile:1}, tween:2400, dur:5800},
+    {caption:'« sûr », « dû » : l’accent, pas un s.', tag:'contre-exemple', state:{scI:0,scC:1,contre:1}, tween:2200, dur:5600},
+    {caption:'« âge » vient d’« aage », pas d’un s.', tag:'contre-exemple', state:{age:1}, tween:2200, dur:5200},
+    {caption:'Vrai souvent, mais pas une règle.', tag:'limite', state:{scC:0,scL:1,lim:1}, tween:2000, dur:5200},
+    {caption:'Glisse le s, puis touche un mot.', state:{scL:0,scJ:1,handles:1,hx:185,hy:130}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const LR=c.layer('regle'),LI=c.layer('ile'),LC=c.layer('contre'),
+          LL=c.layer('limite'),LJ=c.layer('jeu'),LP=c.layer('panneau');
+    this.LR=LR;this.LI=LI;this.LC=LC;this.LL=LL;this.LJ=LJ;
+    const C1=c.col.c1,C2=c.col.c2,C3=c.col.c3,MU=c.col.muted,INK=c.col.ink;
+    this.C1=C1;this.C2=C2;this.C3=C3;
+    // ----- étape 1 : hospital se transforme en place -----
+    this.big=mot(c,LR,124,270,72,54,'hospital',C3);
+    this.bigHat=chapeau(c,LR,205,270,72,C1);
+    this.bigFly=c.el(LR,'text',{x:0,y:19,'font-size':72,'font-weight':700,'text-anchor':'middle',fill:C1});
+    this.bigFly.textContent='s';
+    // ----- étape 2 : trois lignes ancien → nouveau -----
+    this.rowsG=c.el(LR,'g',{});
+    this.rows=[];
+    [['forestier','foret',4,3],['festif','fete',2,1],['bestial','bete',2,1]].forEach((d,r)=>{
+      const base=360+r*60;
+      const old=mot(c,this.rowsG,90,base,34,23,d[0],C3);
+      mot(c,this.rowsG,430,base,34,23,d[1],C1);
+      const hat=chapeau(c,this.rowsG,430+23*d[3]+11.5,base,34,C1);
+      const fl=c.el(this.rowsG,'text',{x:0,y:9,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:C1});
+      fl.textContent='s';
+      const ar=c.el(this.rowsG,'text',{x:355,y:base-9,'font-size':26,'text-anchor':'middle',fill:MU});
+      ar.textContent='→';
+      this.rows.push({old,hat,fl,si:d[2],sx:90+23*d[2]+11.5,base});
+    });
+    // ----- étape 3 : isle → île, le cousin insulaire -----
+    this.isle=mot(c,LI,100,200,62,46,'isle',C3);
+    mot(c,LI,430,200,62,46,'ile',C1);
+    this.ileHat=chapeau(c,LI,453,200,62,C1);
+    this.ifly=c.el(LI,'text',{x:0,y:16,'font-size':62,'font-weight':700,'text-anchor':'middle',fill:C1});
+    this.ifly.textContent='s';
+    this.ins=mot(c,LI,150,350,46,34,'insulaire',C3);
+    this.insRing=c.el(LI,'ellipse',{cx:235,cy:338,rx:20,ry:27,fill:'none',stroke:C1,'stroke-width':4,opacity:0});
+    this.cousin=c.el(LI,'text',{x:480,y:350,'font-size':20,fill:MU,opacity:0});
+    this.cousin.textContent='le cousin';
+    this.fleche=c.arrow(LI,C1,3.5);
+    // ----- étapes 4-5 : le comptoir des contre-exemples -----
+    this.cLab=c.el(LC,'text',{x:310,y:76,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0});
+    this.cLab.textContent='jamais eu de s';
+    this.cG=[];
+    [[170,'sur',3],[450,'du',2]].forEach(g0=>{
+      const cx=g0[0],n=g0[2];
+      const gBig=c.el(LC,'g',{opacity:0});
+      mot(c,gBig,cx-56,250,76,56,g0[1],C2);
+      chapeau(c,gBig,cx+(n===3?0:28),250,76,C2).setAttribute('opacity',1);
+      const gCr=c.el(LC,'g',{opacity:0});
+      const sg=c.el(gCr,'text',{x:cx,y:126,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:C2});
+      sg.textContent='s';
+      c.el(gCr,'line',{x1:cx-13,y1:128,x2:cx+13,y2:100,stroke:C2,'stroke-width':5,'stroke-linecap':'round'});
+      const gPr=c.el(LC,'g',{opacity:0});
+      const p1=c.el(gPr,'text',{x:cx-88,y:330,'font-size':34,'text-anchor':'middle',fill:INK});
+      p1.textContent=g0[1];
+      const ne=c.el(gPr,'text',{x:cx,y:330,'font-size':30,'text-anchor':'middle',fill:MU});
+      ne.textContent='≠';
+      const p2=c.el(gPr,'text',{x:cx+88,y:330,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:C2});
+      p2.textContent=(n===3)?'sûr':'dû';
+      this.cG.push({gBig,gCr,gPr});
+    });
+    // ----- étape 5 : la bande « aage → âge » -----
+    this.aagG=c.el(LC,'g',{opacity:0});
+    this.aag=mot(c,this.aagG,130,455,56,42,'aage',C3);
+    this.ageG=c.el(LC,'g',{opacity:0});
+    mot(c,this.ageG,420,455,56,42,'age',C2);
+    this.ageHat=chapeau(c,LC,441,455,56,C2);
+    this.afly=c.el(LC,'text',{x:0,y:15,'font-size':56,'font-weight':700,'text-anchor':'middle',fill:C3,opacity:0});
+    this.afly.textContent='a';
+    this.acr=c.el(LC,'g',{opacity:0});
+    const as=c.el(this.acr,'text',{x:215,y:396,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:C2});
+    as.textContent='s';
+    c.el(this.acr,'line',{x1:202,y1:398,x2:228,y2:370,stroke:C2,'stroke-width':4.5,'stroke-linecap':'round'});
+    // ----- étape 6 : la limite, deux colonnes -----
+    this.div=c.el(LL,'line',{x1:340,y1:96,x2:340,y2:470,stroke:c.col.line,'stroke-width':3,opacity:0});
+    this.topHat=chapeau(c,LL,340,108,52,INK);
+    this.lh=c.el(LL,'text',{x:190,y:132,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C1,opacity:0});
+    this.lh.textContent='un s a disparu';
+    this.lw=[];
+    ['hôpital','forêt','fête','bête','île'].forEach((w,i)=>{
+      const e=c.el(LL,'text',{x:190,y:180+i*46,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:C1,opacity:0});
+      e.textContent=w; this.lw.push(e);
+    });
+    this.rh=c.el(LL,'text',{x:510,y:132,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0});
+    this.rh.textContent='jamais eu de s';
+    this.rw=[];
+    ['sûr','dû','âge'].forEach((w,i)=>{
+      const e=c.el(LL,'text',{x:510,y:180+i*46,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0});
+      e.textContent=w; this.rw.push(e);
+    });
+    this.bigHat2=chapeau(c,LL,510,356,64,C2);
+    this.qm=c.el(LL,'text',{x:510,y:416,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0});
+    this.qm.textContent='?';
+    // ----- étape 7 : à toi -----
+    this.jold=[];
+    for(let i=0;i<8;i++){ if(i===2)continue;
+      const e=c.el(LJ,'text',{x:60+35*i+17.5,y:190,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:C3});
+      e.textContent='hospital'[i]; this.jold.push(e);
+    }
+    this.jslot=c.el(LJ,'ellipse',{cx:147.5,cy:178,rx:21,ry:28,fill:'none',stroke:MU,'stroke-width':3,'stroke-dasharray':'8 8',opacity:0});
+    this.jarrow=c.el(LJ,'text',{x:358,y:180,'font-size':30,'text-anchor':'middle',fill:MU});
+    this.jarrow.textContent='→';
+    this.trail=c.el(LJ,'path',{d:'M 148 138 Q 290 60 432 156',fill:'none',stroke:MU,'stroke-width':3,'stroke-dasharray':'7 9',opacity:0});
+    this.jnewG=c.el(LJ,'g',{opacity:0});
+    mot(c,this.jnewG,380,190,46,35,'hopital',C1);
+    this.jhat=chapeau(c,this.jnewG,432.5,190,46,C1);
+    this.jhalo=c.el(LJ,'circle',{fill:'none',stroke:c.col.acc,'stroke-width':3.5,opacity:0});
+    this.js=c.el(LJ,'text',{x:0,y:12,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    this.js.textContent='s';
+    this.jhit=c.el(LJ,'circle',{r:30,fill:'transparent'});
+    this.jhit.style.pointerEvents='none';
+    const setH=p=>{c.stop('hx','hy');c.state.hx=c.clamp(p.x,55,600);c.state.hy=c.clamp(p.y,80,460);};
+    c.drag(this.jhit,
+      p=>{if(c.state.handles<0.5)return;setH(p);},
+      p=>{if(c.state.handles<0.5)return;setH(p);});
+    this.pills=[];
+    ['sûr','dû','âge'].forEach((w,i)=>{
+      const cx=140+i*180;
+      const g=c.el(LJ,'g',{});
+      c.el(g,'rect',{x:cx-55,y:262,width:110,height:56,rx:28,fill:c.col.panel,stroke:C2,'stroke-width':3});
+      const tx=c.el(g,'text',{x:cx,y:300,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:C2});
+      tx.textContent=w;
+      const hit=c.el(LJ,'rect',{x:cx-60,y:257,width:120,height:66,fill:'transparent'});
+      hit.style.pointerEvents='none';
+      const resp=c.el(LJ,'g',{opacity:0});
+      const rs=c.el(resp,'text',{x:cx,y:398,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:C2});
+      rs.textContent='s';
+      c.el(resp,'line',{x1:cx-13,y1:401,x2:cx+13,y2:371,stroke:C2,'stroke-width':5,'stroke-linecap':'round'});
+      const rl=c.el(resp,'text',{x:cx,y:446,'font-size':25,'font-weight':700,'text-anchor':'middle',fill:C2});
+      rl.textContent='pas de s ici';
+      this.pills.push({hit,resp});
+      c.drag(hit,
+        ()=>{},
+        ()=>{if(c.state.handles<0.5)return;c.stop('sel');
+             c.state.sel=(Math.round(c.state.sel)===i)?-1:i;});
+    });
+    // ----- panneau de droite : l'ancien, le nouveau, la trace du s -----
+    c.el(LP,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const pt=c.el(LP,'text',{x:820,y:74,'font-size':18,'text-anchor':'middle',fill:MU});
+    pt.textContent='l’ancien → le nouveau';
+    this.pH1=c.el(LP,'text',{x:700,y:112,'font-size':20,'font-weight':700,fill:C1,opacity:0});
+    this.pH1.textContent='le s a disparu';
+    this.pA=[];
+    [['hospital','hôpital'],['forestier','forêt'],['festif','fête'],['bestial','bête'],['isle','île']].forEach((pr,i)=>{
+      const g=c.el(LP,'g',{opacity:0});
+      const o=c.el(g,'text',{x:700,y:146+i*34,'font-size':19,fill:C3});
+      o.textContent=pr[0];
+      const a=c.el(g,'text',{x:822,y:146+i*34,'font-size':17,'text-anchor':'middle',fill:MU});
+      a.textContent='→';
+      const nw=c.el(g,'text',{x:842,y:146+i*34,'font-size':19,'font-weight':700,fill:C1});
+      nw.textContent=pr[1];
+      this.pA.push(g);
+    });
+    this.pH2=c.el(LP,'text',{x:700,y:332,'font-size':20,'font-weight':700,fill:C2,opacity:0});
+    this.pH2.textContent='jamais eu de s';
+    this.pB=[];
+    [['sûr','sur ≠ sûr'],['dû','du ≠ dû'],['âge','aage']].forEach((pr,i)=>{
+      const g=c.el(LP,'g',{opacity:0});
+      const w=c.el(g,'text',{x:700,y:368+i*38,'font-size':22,'font-weight':700,fill:C2});
+      w.textContent=pr[0];
+      const nt=c.el(g,'text',{x:842,y:368+i*38,'font-size':17,fill:C2});
+      nt.textContent=pr[1];
+      this.pB.push(g);
+    });
+    c.formula.innerHTML='<span style="color:'+C1+';font-weight:700">hôpital</span>'
+      +'<span style="color:'+MU+'">←</span>'
+      +'<span style="color:'+C3+'">hospital</span>';
+  },
+  render(c,s,t){
+    const C1=this.C1,C2=this.C2,C3=this.C3;
+    // ----- calques -----
+    c.set(this.LR,{opacity:s.scR});
+    c.set(this.LI,{opacity:s.scI});
+    c.set(this.LC,{opacity:s.scC});
+    c.set(this.LL,{opacity:s.scL});
+    c.set(this.LJ,{opacity:s.scJ});
+    // ----- étape 1 : hospital → hôpital -----
+    const f=s.fly1;
+    const mixF=mixc(C3,C1,c.smooth(.55,1,f));
+    const dx=-54*c.smooth(.12,.4,f);
+    for(let i=0;i<8;i++){
+      if(i===2) c.set(this.big[2],{fill:C3,opacity:1-c.smooth(0,.2,f)});
+      else c.set(this.big[i],{fill:mixF,transform:i>=3?('translate('+dx+' 0)'):''});
+    }
+    c.set(this.bigHat,{opacity:c.smooth(.6,.9,f)});
+    const b=bez({x:259,y:251},{x:340,y:90},{x:205,y:220},f);
+    c.set(this.bigFly,{transform:'translate('+b.x+' '+b.y+') scale('+(1-0.7*c.smooth(.4,.85,f))+')',
+      opacity:1-c.smooth(.72,.95,f)});
+    // ----- étape 2 : les trois lignes -----
+    const RK=[c.smooth(0,.28,s.rows),c.smooth(.3,.58,s.rows),c.smooth(.6,.88,s.rows)];
+    c.set(this.rowsG,{opacity:c.smooth(0,.12,s.rows)});
+    this.rows.forEach((r,i)=>{
+      const k=RK[i];
+      c.set(r.old[r.si],{fill:C3,opacity:1-c.smooth(0,.25,k)});
+      const u2=c.smooth(0,.55,k);
+      const p=bez({x:r.sx,y:r.base-9},{x:r.sx,y:r.base-45},{x:r.sx+8,y:r.base-62},u2);
+      c.set(r.fl,{transform:'translate('+p.x+' '+p.y+') scale('+(1-0.7*c.smooth(.4,.85,u2))+')',
+        opacity:1-c.smooth(.55,.8,k)});
+      c.set(r.hat,{opacity:c.smooth(.6,.85,k)});
+    });
+    // ----- étape 3 : isle → île, insulaire -----
+    const g=s.ile;
+    c.set(this.isle[1],{fill:C3,opacity:1-c.smooth(.25,.45,g)});
+    const u3=c.smooth(.25,.65,g);
+    const q=bez({x:169,y:184},{x:310,y:60},{x:453,y:156},u3);
+    c.set(this.ifly,{transform:'translate('+q.x+' '+q.y+') scale('+(1-0.7*c.smooth(.4,.85,u3))+')',
+      opacity:1-c.smooth(.72,.95,g)});
+    c.set(this.ileHat,{opacity:c.smooth(.6,.8,g)});
+    c.set(this.ins[2],{fill:mixc(C3,C1,c.smooth(.68,.9,g))});
+    c.set(this.insRing,{opacity:c.smooth(.7,.92,g)});
+    this.fleche.set({x:172,y:218},{x:231,y:306},c.smooth(.75,.95,g));
+    c.set(this.cousin,{opacity:c.smooth(.8,.98,g)});
+    // ----- étape 4 : sûr, dû -----
+    const q4=s.contre;
+    const a1=c.smooth(.05,.3,q4),a2=c.smooth(.35,.6,q4),a3=c.smooth(.65,.9,q4);
+    c.set(this.cLab,{opacity:a2});
+    this.cG.forEach(G=>{
+      c.set(G.gBig,{opacity:a1});
+      c.set(G.gCr,{opacity:a2});
+      c.set(G.gPr,{opacity:a3});
+    });
+    // ----- étape 5 : aage → âge -----
+    const ag=s.age;
+    c.set(this.aagG,{opacity:c.smooth(0,.15,ag)});
+    c.set(this.ageG,{opacity:c.smooth(.35,.55,ag)});
+    const u5=c.smooth(.15,.55,ag);
+    c.set(this.aag[1],{opacity:1-c.smooth(0,.2,u5)});
+    const p5=bez({x:193,y:440},{x:193,y:350},{x:441,y:415},u5);
+    c.set(this.afly,{transform:'translate('+p5.x+' '+p5.y+') scale('+(1-0.7*c.smooth(.4,.85,u5))+')',
+      opacity:u5*(1-c.smooth(.72,.95,ag))});
+    c.set(this.ageHat,{opacity:c.smooth(.5,.7,ag)});
+    c.set(this.acr,{opacity:c.smooth(.65,.85,ag)});
+    // ----- étape 6 : la limite -----
+    const m=s.lim;
+    c.set(this.div,{opacity:c.smooth(.05,.3,m)});
+    c.set(this.topHat,{opacity:c.smooth(.05,.3,m)});
+    c.set(this.lh,{opacity:c.smooth(.15,.35,m)});
+    this.lw.forEach((w,i)=>c.set(w,{opacity:c.smooth(.2+i*.05,.4+i*.05,m)}));
+    c.set(this.rh,{opacity:c.smooth(.45,.65,m)});
+    this.rw.forEach((w,i)=>c.set(w,{opacity:c.smooth(.55+i*.05,.75+i*.05,m)}));
+    c.set(this.bigHat2,{opacity:c.smooth(.75,.9,m)});
+    c.set(this.qm,{opacity:c.smooth(.75,.9,m)});
+    // ----- étape 7 : à toi -----
+    const hx=s.hx,hy=s.hy;
+    const d=Math.hypot(hx-147.5,hy-178);
+    const hp=c.smooth(25,140,d);
+    c.set(this.js,{transform:'translate('+hx+' '+hy+')'});
+    c.set(this.jhit,{cx:hx,cy:hy});
+    c.set(this.jhalo,{cx:hx,cy:hy,r:33+4*Math.sin(t*2.6),
+      opacity:(0.35+0.25*Math.sin(t*2.2))*s.handles*(1-0.6*hp)});
+    c.set(this.jslot,{opacity:0.8*hp});
+    c.set(this.trail,{opacity:0.35*hp});
+    c.set(this.jnewG,{opacity:0.3+0.7*hp});
+    c.set(this.jhat,{opacity:hp});
+    const act=s.handles>0.5&&s.scJ>0.5;
+    this.jhit.style.pointerEvents=act?'all':'none';
+    this.jhit.style.cursor=act?'grab':'default';
+    this.pills.forEach((P,i)=>{
+      P.hit.style.pointerEvents=act?'all':'none';
+      P.hit.style.cursor=act?'pointer':'default';
+      const o=c.smooth(i-0.35,i-0.05,s.sel)*(1-c.smooth(i+0.05,i+0.35,s.sel));
+      c.set(P.resp,{opacity:o});
+    });
+    // ----- panneau -----
+    c.set(this.pH1,{opacity:c.smooth(.55,.85,s.fly1)});
+    c.set(this.pA[0],{opacity:c.smooth(.7,1,s.fly1)});
+    for(let i=0;i<3;i++) c.set(this.pA[i+1],{opacity:c.smooth(.55,.85,RK[i])});
+    c.set(this.pA[4],{opacity:c.smooth(.75,.95,s.ile)});
+    c.set(this.pH2,{opacity:c.smooth(.5,.75,s.contre)});
+    c.set(this.pB[0],{opacity:c.smooth(.6,.85,s.contre)});
+    c.set(this.pB[1],{opacity:c.smooth(.68,.92,s.contre)});
+    c.set(this.pB[2],{opacity:c.smooth(.6,.85,s.age)});
+  },
+});
+</script></body></html>

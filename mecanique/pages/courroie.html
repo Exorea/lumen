@@ -1,0 +1,281 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La courroie</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* La courroie — poulie motrice r₁ = 50 mm (c1, 1 000 tr/min) et poulie menée r₂ = 40–120 mm (acc).
+   Géométrie : centres (190,300) et (470,300), D = 280 ; la ligne moyenne de la courroie est à r+6
+   (demi-épaisseur 6). Tangentes : droite cos a = (r₁e−r₂e)/D ; croisée cos a = (r₁e+r₂e)/D.
+   La boucle est échantillonnée (~5 px) dans l'ordre du mouvement : la motrice tourne horaire,
+   la menée est horaire (courroie droite) ou anti-horaire (croisée).
+   Marques (c3) : position = (v·t + k·L/18) mod L avec v = 45 px/s — fonction pure de t.
+   Rotation : ω₁ = v/r₁e constante ; ω₂ = ±(1−patine)·v/r₂e (la courroie glisse sur la menée seule) ;
+   phases intégrées par pas dt, resynchronisées sur ω·t après un saut de temps (retour, onglet inactif).
+   Couples à 20 px par N·m : C₁ = 2 N·m, C₂ = C₁·r₂/r₁ (puissance conservée, sans frottement).
+   Vitesse réelle de la courroie : v = π·d₁·n₁/60 = 5,2 m/s ; la rotation dessinée est ralentie. */
+const X1=190, X2=470, CY=300, R1=50, BE=6, V=45, KCM=20, N1=1000, CM1=2;
+const re1=R1+BE, DW=X2-X1, rad=d=>d*Math.PI/180;
+const fmtTr=v=>VM.fmt(v,0).replace(/^(\d+)(\d{3})$/,'$1\u00A0$2');   // 1 250 tr/min
+
+let beltO,beltC,p2,handle,spoke1,spoke2,rt1,rt2,
+    gMO,gMC,sens1,sens2,vT,vB,vT2,vB2,vTx,vBx,vTx2,vBx2,vVal,
+    tq1,tq2,labC2,lab2,bgA,bgB,
+    rN2,rS,rR,rC1,rC2,rP,gB,btns=[],fv,fn,fsep,fnum;
+let ph1=0, ph2=0, lastT=null;
+
+/* ---- géométrie de la courroie : boucle échantillonnée dans le sens du mouvement ---- */
+function finish(pts){
+  const cum=[0];
+  for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+  let d='';
+  for(let i=0;i<pts.length;i++) d+=(i?'L':'M')+pts[i].x.toFixed(1)+' '+pts[i].y.toFixed(1);
+  return {pts,cum,L:cum[cum.length-1],d:d+'Z'};
+}
+function arcInto(pts,cx,cy,R,a1,a2){
+  const n=Math.max(8,Math.ceil(Math.abs(a2-a1)*R/5));
+  for(let k=1;k<=n;k++){ const a=a1+(a2-a1)*k/n;
+    pts.push({x:cx+R*Math.cos(a),y:cy+R*Math.sin(a)}); }
+}
+function beltOpen(re2){                       // poulies tournent dans le même sens
+  const cb=(re1-re2)/DW, sb=Math.sqrt(Math.max(0,1-cb*cb));
+  const T1={x:X1+re1*cb,y:CY-re1*sb}, T2={x:X2+re2*cb,y:CY-re2*sb},
+        B1={x:X1+re1*cb,y:CY+re1*sb}, B2={x:X2+re2*cb,y:CY+re2*sb};
+  const pts=[T1,T2];
+  arcInto(pts,X2,CY,re2,Math.atan2(-sb,cb),Math.atan2(sb,cb));
+  pts.push(B1);
+  arcInto(pts,X1,CY,re1,Math.atan2(sb,cb),Math.atan2(-sb,cb)+2*Math.PI);
+  return Object.assign(finish(pts),{T1,T2,B1,B2});
+}
+function beltCross(re2){                      // courroie croisée : sens inverse
+  const nx=(re1+re2)/DW, ny=Math.sqrt(Math.max(0,1-nx*nx));
+  const T1={x:X1+re1*nx,y:CY-re1*ny}, P2={x:X2-re2*nx,y:CY+re2*ny},
+        P2t={x:X2-re2*nx,y:CY-re2*ny}, B1={x:X1+re1*nx,y:CY+re1*ny};
+  const pts=[T1,P2];
+  arcInto(pts,X2,CY,re2,Math.atan2(ny,-nx),Math.atan2(-ny,-nx));
+  pts.push(P2t,B1);
+  arcInto(pts,X1,CY,re1,Math.atan2(ny,nx),Math.atan2(-ny,nx)+2*Math.PI);
+  return Object.assign(finish(pts),{T1,P2,P2t,B1});
+}
+function markAt(b,pos){                       // point + tangente à l'abscisse pos
+  const cum=b.cum; let lo=0, hi=cum.length-1;
+  while(hi-lo>1){ const m=(lo+hi)>>1; if(cum[m]<=pos) lo=m; else hi=m; }
+  const seg=(cum[hi]-cum[lo])||1, u=(pos-cum[lo])/seg, p=b.pts[lo], q=b.pts[hi];
+  return {x:p.x+(q.x-p.x)*u, y:p.y+(q.y-p.y)*u, dx:q.x-p.x, dy:q.y-p.y};
+}
+function marksDraw(c,g,b,t,o){
+  g.setAttribute('opacity',o<0.02?0:o.toFixed(2));
+  if(o<0.02||!b) return;
+  const ch=g.childNodes;
+  for(let k=0;k<18;k++){
+    const m=markAt(b,((t*V)+k*b.L/18)%b.L);
+    const dl=Math.hypot(m.dx,m.dy)||1, nx=-m.dy/dl*7, ny=m.dx/dl*7;
+    c.set(ch[k],{x1:(m.x-nx).toFixed(1),y1:(m.y-ny).toFixed(1),x2:(m.x+nx).toFixed(1),y2:(m.y+ny).toFixed(1)});
+  }
+}
+function setRot(c,spoke,ticks,cx,cy,r,ph){    // rayon + 3 repères de jante
+  c.set(spoke,{x1:cx,y1:cy,x2:(cx+(r-14)*Math.cos(ph)).toFixed(1),y2:(cy+(r-14)*Math.sin(ph)).toFixed(1)});
+  for(let k=0;k<3;k++){ const a=ph+k*2.094, c1=Math.cos(a), s1=Math.sin(a);
+    c.set(ticks[k],{x1:(cx+(r-13)*c1).toFixed(1),y1:(cy+(r-13)*s1).toFixed(1),
+                    x2:(cx+(r-4)*c1).toFixed(1),y2:(cy+(r-4)*s1).toFixed(1)}); }
+}
+function sArr(P,Q,f1,f2,ox,oy){               // flèche parallèle à un brin + place pour l'étiquette
+  return {A:{x:P.x+f1*(Q.x-P.x)+ox, y:P.y+f1*(Q.y-P.y)+oy},
+          B:{x:P.x+f2*(Q.x-P.x)+ox, y:P.y+f2*(Q.y-P.y)+oy},
+          M:{x:P.x+(f1+f2)/2*(Q.x-P.x)+ox*2.3, y:P.y+(f1+f2)/2*(Q.y-P.y)+oy*2.3}};
+}
+
+VM.run({
+  title:'La courroie', level:'Niveau 2',
+  base:{r2:100, crossed:0, slip:0, sense:0, v:0, torque:0, patine:0, ex:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée, choisis droite ou croisée',
+  formula:'<span id="fv">v = ω₁·r₁ = ω₂·r₂</span><span id="fn"></span><span id="fsep">·</span><span id="fnum"></span>',
+  steps:[
+    {caption:'Courroie droite : même sens de rotation.', state:{sense:1}, dur:4600},
+    {caption:'La courroie avance à la même vitesse.', tag:'règle', state:{v:1, formula:1}, dur:5600},
+    {caption:'Vitesse ÷ 2, couple × 2.', state:{torque:1}, dur:5600},
+    {caption:'Courroie croisée : sens inverse.', tag:'exemple', state:{crossed:1, torque:0}, dur:5000},
+    {caption:'Trop de couple : la courroie patine.', tag:'limite', state:{crossed:0, patine:1, slip:.75}, tween:1600, dur:6400},
+    {caption:'Alternateur de voiture, machine à laver.', tag:'exemple', state:{patine:0, slip:0, ex:1}, dur:5000},
+    {caption:'À toi : rayon et sens.', state:{ex:0, handles:1, r2:80, torque:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const S=c.layer('scene'), M=c.layer('marques'), A=c.layer('annot'), P=c.layer('panneau');
+    // courroie (deux tracés : droite et croisée, fondus l'un vers l'autre)
+    beltO=c.el(S,'path',{fill:'none',stroke:c.col.ink,'stroke-width':12,'stroke-linejoin':'round'});
+    beltC=c.el(S,'path',{fill:'none',stroke:c.col.ink,'stroke-width':12,'stroke-linejoin':'round',opacity:0});
+    // poulies + paliers fixes
+    c.el(S,'circle',{cx:X1,cy:CY,r:R1,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    p2=c.el(S,'circle',{cx:X2,cy:CY,r:100,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    c.el(S,'circle',{cx:X1,cy:CY,r:11,fill:c.col.bg,stroke:c.col.muted,'stroke-width':2.5});
+    c.el(S,'circle',{cx:X1,cy:CY,r:3,fill:c.col.muted});
+    c.el(S,'circle',{cx:X2,cy:CY,r:11,fill:c.col.bg,stroke:c.col.muted,'stroke-width':2.5});
+    c.el(S,'circle',{cx:X2,cy:CY,r:3,fill:c.col.muted});
+    spoke1=c.el(S,'line',{stroke:c.col.bg,'stroke-width':3});
+    spoke2=c.el(S,'line',{stroke:c.col.bg,'stroke-width':3});
+    rt1=[]; rt2=[];
+    for(let k=0;k<3;k++){ rt1.push(c.el(S,'line',{stroke:c.col.bg,'stroke-width':3}));
+                          rt2.push(c.el(S,'line',{stroke:c.col.bg,'stroke-width':3})); }
+    handle=c.el(S,'circle',{r:14,fill:'none',stroke:c.col.ink,'stroke-width':3.5,opacity:0});
+    // marques de la courroie
+    gMO=c.el(M,'g',{}); gMC=c.el(M,'g',{});
+    for(let k=0;k<18;k++){ c.el(gMO,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+                           c.el(gMC,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'}); }
+    // flèches de sens de rotation (secteur au-dessus de chaque poulie)
+    const arcArrow=(parent,color,w)=>{
+      const p=c.el(parent,'path',{fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round'});
+      const h=c.el(parent,'path',{fill:color});
+      return {set(cx,cy,R,cw,o){
+        if(o<0.02){ p.setAttribute('opacity',0); h.setAttribute('opacity',0); return; }
+        const a1=cw?rad(-125):rad(-40), a2=cw?rad(-40):rad(-125);
+        let d='';
+        for(let k=0;k<=14;k++){ const a=a1+(a2-a1)*k/14;
+          d+=(k?'L':'M')+(cx+R*Math.cos(a)).toFixed(1)+' '+(cy+R*Math.sin(a)).toFixed(1); }
+        p.setAttribute('d',d); p.setAttribute('opacity',o);
+        const px=cx+R*Math.cos(a2), py=cy+R*Math.sin(a2);
+        const ux=cw?-Math.sin(a2):Math.sin(a2), uy=cw?Math.cos(a2):-Math.cos(a2), nx=-uy, ny=ux;
+        h.setAttribute('opacity',o);
+        h.setAttribute('d','M'+(px+ux*10).toFixed(1)+' '+(py+uy*10).toFixed(1)
+          +'L'+(px-ux*5+nx*7).toFixed(1)+' '+(py-uy*5+ny*7).toFixed(1)
+          +'L'+(px-ux*5-nx*7).toFixed(1)+' '+(py-uy*5-ny*7).toFixed(1)+'Z');
+      }};
+    };
+    sens1=arcArrow(A,c.col.c3,4); sens2=arcArrow(A,c.col.c3,4);
+    // flèches de vitesse de la courroie + étiquettes
+    vT=c.arrow(A,c.col.c3,5); vB=c.arrow(A,c.col.c3,5);
+    vT2=c.arrow(A,c.col.c3,5); vB2=c.arrow(A,c.col.c3,5);
+    const smallV=()=>{ const e=c.el(A,'text',{'font-size':18,'font-style':'italic','font-weight':700,
+      'text-anchor':'middle',fill:c.col.c3}); e.textContent='v'; return e; };
+    vTx=smallV(); vBx=smallV(); vTx2=smallV(); vBx2=smallV();
+    vVal=c.el(A,'text',{x:66,y:150,'font-size':18,'font-weight':700,fill:c.col.c3});
+    vVal.textContent='v = 5,2\u00A0m/s';
+    // couples à l'échelle : 20 px par N·m
+    tq1=c.arrow(A,c.col.c1,5); tq2=c.arrow(A,c.col.acc,5);
+    const lc1=c.el(A,'text',{x:104,y:372,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    lc1.textContent='C₁';
+    labC2=c.el(A,'text',{y:372,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    labC2.textContent='C₂';
+    // étiquettes des poulies
+    const l1=c.el(A,'text',{x:190,y:402,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    l1.textContent='motrice · r₁ = 50\u00A0mm';
+    lab2=c.el(A,'text',{x:470,y:470,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    lab2.textContent='menée · r₂ = 100\u00A0mm';
+    const nt=c.el(A,'text',{x:40,y:66,'font-size':16,fill:c.col.muted});
+    nt.textContent='schéma : rotation ralentie';
+    // exemples : mini-schémas poulie + courroie
+    const picto=(g,bx,label)=>{
+      c.el(g,'line',{x1:bx-34,y1:88,x2:bx+30,y2:80,stroke:c.col.ink,'stroke-width':3.5});
+      c.el(g,'line',{x1:bx-34,y1:112,x2:bx+30,y2:120,stroke:c.col.ink,'stroke-width':3.5});
+      c.el(g,'circle',{cx:bx-34,cy:100,r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+      c.el(g,'circle',{cx:bx+30,cy:100,r:20,fill:c.col.acc,stroke:c.col.bg,'stroke-width':1.5});
+      const e=c.el(g,'text',{x:bx-2,y:142,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      e.textContent=label;
+    };
+    bgA=c.el(A,'g',{opacity:0}); picto(bgA,170,'alternateur (voiture)');
+    bgB=c.el(A,'g',{opacity:0}); picto(bgB,466,'machine à laver');
+    // panneau de valeurs
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    [196,336].forEach(y=>c.el(P,'line',{x1:700,y1:y,x2:940,y2:y,stroke:c.col.line,'stroke-width':2}));
+    const row=(y,txt)=>{ const l=c.el(P,'text',{x:700,y,'font-size':18,fill:c.col.muted}); l.textContent=txt;
+      const v=c.el(P,'text',{x:940,y,'font-size':21,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+      return {l,v}; };
+    const rA=row(86,'motrice'); rA.v.textContent='1\u00A0000\u00A0tr/min'; rA.v.setAttribute('fill',c.col.c1);
+    rN2=row(128,'menée'); rN2.v.setAttribute('fill',c.col.acc);
+    rS=row(170,'sens');
+    rR=row(226,'rapport n₂/n₁');
+    rC1=row(266,'couple motrice'); rC1.v.textContent='2,0\u00A0N·m'; rC1.v.setAttribute('fill',c.col.c1);
+    rC2=row(306,'couple menée'); rC2.v.setAttribute('fill',c.col.acc);
+    rP=row(360,'patine');
+    const pn=c.el(P,'text',{x:700,y:392,'font-size':16,fill:c.col.muted});
+    pn.textContent='transmission par frottement';
+    // boutons droite / croisée (dernière étape)
+    gB=c.el(P,'g',{opacity:0});
+    [{x:700,t:'droite',v:0},{x:826,t:'croisée',v:1}].forEach(b=>{
+      const g=c.el(gB,'g',{});
+      const rc=c.el(g,'rect',{x:b.x,y:414,width:110,height:48,rx:10,fill:'none',stroke:c.col.line,'stroke-width':2.5});
+      const tx=c.el(g,'text',{x:b.x+55,y:445,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+      tx.textContent=b.t;
+      const act=()=>{ if(c.state.handles<.5) return; c.stop('crossed'); c.state.crossed=b.v; };
+      g.addEventListener('pointerdown',act);
+      c.drag(g,()=>{},act);
+      g.style.cursor='pointer';
+      btns.push({v:b.v,rc,tx});
+    });
+    // formule : littéral + application numérique
+    fv=document.getElementById('fv'); fn=document.getElementById('fn');
+    fsep=document.getElementById('fsep'); fnum=document.getElementById('fnum');
+    fn.innerHTML='n₂ = n₁ × '+VM.frac('<span style="color:'+c.col.c1+'">r₁</span>','<span style="color:'+c.col.acc+'">r₂</span>');
+    // poignée : bord de la poulie menée → rayon (40–120), par pas de 5 mm
+    const onR2=p=>{ c.stop('r2'); c.state.r2=c.clamp(Math.round(c.dist(p,{x:X2,y:CY})/5)*5,40,120); };
+    c.drag(p2,onR2); c.drag(handle,onR2);
+  },
+  render(c,s,t){
+    const r2=s.r2, re2=r2+BE;
+    const cc=c.smooth(0.35,0.65,s.crossed);
+    // courroie et marques
+    const bO=beltOpen(re2), bC=beltCross(re2);
+    c.set(beltO,{d:bO.d,opacity:(1-cc).toFixed(3)});
+    c.set(beltC,{d:bC.d,opacity:cc.toFixed(3)});
+    marksDraw(c,gMO,bO,t,1-cc); marksDraw(c,gMC,bC,t,cc);
+    // rotation : ω₁ constante, ω₂ suit le rapport puis la patine ; resync après un saut de temps
+    const w1=V/re1, w2=(1-2*cc)*(1-s.slip)*V/re2;
+    if(lastT===null||t<lastT||t-lastT>0.25){ ph1=w1*t; ph2=w2*t; }
+    else { ph1+=w1*(t-lastT); ph2+=w2*(t-lastT); }
+    lastT=t;
+    setRot(c,spoke1,rt1,X1,CY,R1,ph1);
+    setRot(c,spoke2,rt2,X2,CY,r2,ph2);
+    c.set(p2,{r:r2});
+    // poignée sur le bord gauche de la poulie menée
+    const grab=s.handles>.5;
+    c.set(handle,{cx:X2-r2,cy:CY,opacity:s.handles});
+    p2.style.cursor=grab?'grab':'default'; p2.style.pointerEvents=grab?'auto':'none';
+    handle.style.cursor=grab?'grab':'default'; handle.style.pointerEvents=grab?'auto':'none';
+    // sens de rotation
+    const so=s.sense*(1-s.torque);
+    sens1.set(X1,CY,R1+30,true,so);
+    sens2.set(X2,CY,r2+30,cc<.5,so);
+    // vitesse de la courroie : même flèche sur les deux poulies
+    const vo=s.v*(1-cc), vc=s.v*cc;
+    const d1x=bO.T2.x-bO.T1.x, d1y=bO.T2.y-bO.T1.y, l1=Math.hypot(d1x,d1y)||1;
+    const aT=sArr(bO.T1,bO.T2,.3,.65,18*d1y/l1,-18*d1x/l1);
+    vT.set(aT.A,aT.B,vo); c.set(vTx,{x:aT.M.x,y:aT.M.y+6,opacity:vo});
+    const d2x=bO.B1.x-bO.B2.x, d2y=bO.B1.y-bO.B2.y, l2=Math.hypot(d2x,d2y)||1;
+    const aB=sArr(bO.B2,bO.B1,.3,.65,18*d2y/l2,-18*d2x/l2);
+    vB.set(aB.A,aB.B,vo); c.set(vBx,{x:aB.M.x,y:aB.M.y+6,opacity:vo});
+    const e1x=bC.P2.x-bC.T1.x, e1y=bC.P2.y-bC.T1.y, m1=Math.hypot(e1x,e1y)||1;
+    const aC=sArr(bC.T1,bC.P2,.15,.35,18*e1y/m1,-18*e1x/m1);
+    vT2.set(aC.A,aC.B,vc); c.set(vTx2,{x:aC.M.x,y:aC.M.y+6,opacity:vc});
+    const e2x=bC.B1.x-bC.P2t.x, e2y=bC.B1.y-bC.P2t.y, m2=Math.hypot(e2x,e2y)||1;
+    const aD=sArr(bC.P2t,bC.B1,.1,.3,-18*e2y/m2,18*e2x/m2);
+    vB2.set(aD.A,aD.B,vc); c.set(vBx2,{x:aD.M.x,y:aD.M.y+6,opacity:vc});
+    c.set(vVal,{opacity:s.v*(1-s.ex)});
+    // couples : C₁ moteur (horaires), C₂ résistant (s'oppose à la menée) — 20 px par N·m
+    tq1.set({x:104,y:340},{x:104,y:300},s.torque);
+    const L2=CM1*r2/R1*KCM, xa=X2+re2+26, up=cc<.5;
+    tq2.set({x:xa,y:up?340:260},{x:xa,y:up?340-L2:260+L2},s.torque);
+    c.set(labC2,{x:xa,opacity:s.torque});
+    // étiquette du rayon mené, exemples
+    const rd=Math.round(r2);
+    lab2.textContent='menée · r₂ = '+rd+'\u00A0mm';
+    bgA.setAttribute('opacity',s.ex); bgB.setAttribute('opacity',s.ex);
+    // panneau
+    const n2=Math.round(N1*R1/r2*(1-s.slip));
+    rN2.v.textContent=fmtTr(n2)+'\u00A0tr/min';
+    rS.v.textContent=cc>.5?'sens inverse':'même sens';
+    rR.v.textContent=VM.fmt(n2/N1,2);
+    rC2.v.textContent=VM.fmt(CM1*r2/R1,1)+'\u00A0N·m';
+    [[rC1],[rC2]].forEach(r=>{ c.set(r[0].l,{opacity:1-s.patine}); c.set(r[0].v,{opacity:1-s.patine}); });
+    const pat=s.patine>.4;
+    rP.v.textContent=pat?'oui':'non';
+    c.set(rP.v,{fill:pat?c.col.c1:c.col.good});
+    gB.setAttribute('opacity',s.handles);
+    gB.style.pointerEvents=grab?'auto':'none';
+    btns.forEach(b=>{ const on=(b.v===0)===(cc<.5);
+      c.set(b.rc,{fill:on?c.col.c1:'none',stroke:on?c.col.c1:c.col.line});
+      c.set(b.tx,{fill:on?c.col.bg:c.col.muted}); });
+    // formule
+    fv.style.opacity=s.formula*(1-s.torque);
+    fn.style.opacity=s.torque; fsep.style.opacity=s.torque;
+    fnum.textContent='1\u00A0000 × 50 / '+rd+' = '+fmtTr(N1*R1/rd)+'\u00A0tr/min';
+  },
+});
+</script></body></html>

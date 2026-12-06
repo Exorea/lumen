@@ -1,0 +1,173 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · L’écluse</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L’écluse — coupe longitudinale : bief amont (gauche, haut), sas, bief aval (droite, bas).
+   Portes coulissantes (c1) avec vanne de fond (petite ouverture), bateau (acc), eau (c4).
+   Niveaux : surface amont YAM=190, surface aval YAV=390, fond YB=470 ; 50 px = 1 m (Δh = 4 m).
+   Le niveau du sas est une fonction pure de l’état et du temps : jamais d’accumulation. */
+const YAM=190, YAV=390, YB=470, YW=150, PPM=50;
+const LERP=(a,b,u)=>a+(b-a)*u;
+const SM=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
+const surfAt=(x,yL)=>x<288?YAM:x<306?LERP(YAM,yL,SM(288,306,x)):x<474?yL:x<492?LERP(yL,YAV,SM(474,492,x)):YAV;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let TR={}, FLASH=null, TT=0;
+const ETAPES=[
+  {caption:'Porte aval ouverte : le bateau entre.', state:{pAv:1, bx:390}, tween:2400, dur:5200},
+  {caption:'L’eau coule du haut vers le bas.', tag:'règle', state:{pAv:0, vAm:1, lvl:1}, tween:3800, dur:7400},
+  {caption:'Niveaux égaux : la porte s’ouvre, il passe.', tag:'exemple', state:{vAm:0, pAm:1, bx:170, midi:1}, tween:2400, dur:5600},
+  {caption:'Descente : le bateau revient dans le sas.', state:{bx:390}, tween:2400, dur:4800},
+  {caption:'Porte fermée : la vanne aval s’ouvre.', state:{pAm:0, vAv:1, lvl:0, pAv:1, desc:1}, tween:4600, dur:8400},
+  {caption:'Niveaux différents : la porte reste plaquée.', tag:'limite', state:{pAv:0, vAv:0, desc:0, bx:612, pres:1, formula:1}, dur:6800},
+  {caption:'À toi de jouer.', state:{pres:0, lvl:.25, handles:1}, tween:1800, hold:true},
+];
+const DERNIER=ETAPES.length-1;
+
+VM.run({
+  title:'L’écluse', level:'Niveau 5',
+  base:{pAm:0, pAv:0, vAm:0, vAv:0, lvl:0, bx:600, desc:0, midi:0, pres:0, formula:0, handles:0},
+  hint:'✋ touche les boutons du panneau, glisse le bateau',
+  formula:'<span>p = ρ·g·h</span><span>·</span><span id="pv"></span>',
+  steps:ETAPES,
+  setup(c){
+    const F=c.layer('fond'), E=c.layer('eau'), B=c.layer('bateau'), P=c.layer('portes'),
+          T=c.layer('haut'), FL=c.layer('flux'), FR=c.layer('fleches'), PN=c.layer('panneau');
+    // sol hachuré + murs du sas (bâti fixe)
+    c.el(F,'line',{x1:40,y1:YB,x2:660,y2:YB,stroke:c.col.line,'stroke-width':3});
+    for(let x=54;x<660;x+=26) c.el(F,'line',{x1:x,y1:YB+4,x2:x-14,y2:YB+18,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'rect',{x:288,y:YW,width:18,height:YB-YW,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    c.el(F,'rect',{x:474,y:YW,width:18,height:YB-YW,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    // textes de la figure
+    const lbl=(x,y,txt,fs)=>{const e=c.el(F,'text',{x,y,'font-size':fs||18,'text-anchor':'middle',fill:c.col.muted});e.textContent=txt;return e;};
+    lbl(150,92,'bief amont'); lbl(390,88,'sas'); lbl(576,92,'bief aval');
+    const note=c.el(F,'text',{x:44,y:64,'font-size':16,fill:c.col.muted});
+    note.textContent='eau : ρ = 1000\u00A0kg/m³ · g ≈ 10\u00A0N/kg · schéma, pas à l’échelle';
+    this.tMidi=lbl(150,122,'canal du Midi · 1681',16); c.set(this.tMidi,{opacity:0,'font-style':'italic'});
+    // eau des trois bassins
+    this.eAm=c.el(E,'rect',{x:40,y:YAM,width:248,height:YB-YAM,fill:c.col.c4,opacity:.4});
+    c.el(E,'line',{x1:40,y1:YAM,x2:288,y2:YAM,stroke:c.col.c4,'stroke-width':3});
+    this.eSas=c.el(E,'rect',{x:306,y:YAV,width:168,height:YB-YAV,fill:c.col.c4,opacity:.4});
+    this.sSas=c.el(E,'line',{x1:306,y1:YAV,x2:474,y2:YAV,stroke:c.col.c4,'stroke-width':3});
+    this.eAv=c.el(E,'rect',{x:492,y:YAV,width:168,height:YB-YAV,fill:c.col.c4,opacity:.4});
+    c.el(E,'line',{x1:492,y1:YAV,x2:660,y2:YAV,stroke:c.col.c4,'stroke-width':3});
+    // bateau (acc)
+    this.bato=c.el(B,'g',{});
+    c.el(this.bato,'path',{d:'M-48 -2L48 -2L34 20L-34 20Z',fill:c.col.acc});
+    c.el(this.bato,'rect',{x:-24,y:-32,width:44,height:30,rx:5,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    c.el(this.bato,'circle',{cx:-2,cy:-17,r:5.5,fill:c.col.bg});
+    // portes coulissantes (c1), logements au-dessus des murs
+    this.gAm=c.el(P,'rect',{x:291,y:YW,width:12,height:YB-YW,fill:c.col.c1});
+    this.gAv=c.el(P,'rect',{x:477,y:YW,width:12,height:YB-YW,fill:c.col.c1});
+    c.el(T,'rect',{x:284,y:92,width:26,height:58,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    c.el(T,'rect',{x:470,y:92,width:26,height:58,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    // courants de vanne (eau c4)
+    this.jAm=c.el(FL,'line',{x1:262,y1:456,x2:340,y2:456,stroke:c.col.c4,'stroke-width':6,'stroke-dasharray':'10 9','stroke-linecap':'round'});
+    this.fAm=c.arrow(FL,c.col.c4,5);
+    this.jAv=c.el(FL,'line',{x1:445,y1:456,x2:515,y2:456,stroke:c.col.c4,'stroke-width':6,'stroke-dasharray':'10 9','stroke-linecap':'round'});
+    this.fAv=c.arrow(FL,c.col.c4,5);
+    // flèches de pression sur les portes (longueur ∝ profondeur)
+    this.pA=[240,330,420].map(y=>({y,a:c.arrow(FR,c.col.c4,5)}));
+    this.pV=[290,360,430].map(y=>({y,a:c.arrow(FR,c.col.c4,5)}));
+    // panneau (haut droite)
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,txt,col,fs,bold,anch)=>{const e=c.el(PN,'text',{x:anch||700,y,'font-size':fs||18,fill:col,'font-weight':bold?'700':'400','text-anchor':anch?'end':'start'});e.textContent=txt;return e;};
+    lab(78,'niveau du sas',c.col.muted);
+    c.el(PN,'rect',{x:700,y:96,width:26,height:204,fill:'none',stroke:c.col.line,'stroke-width':2});
+    this.gRem=c.el(PN,'rect',{x:703,y:300,width:20,height:0,fill:c.col.c4,opacity:.85});
+    this.vNiv=lab(206,'',c.col.c4,24,true,800);
+    c.set(lab(104,'amont',c.col.muted,16),{x:732});
+    c.set(lab(306,'aval',c.col.muted,16),{x:732});
+    c.el(PN,'line',{x1:700,y1:322,x2:940,y2:322,stroke:c.col.line});
+    lab(350,'pression',c.col.muted);
+    this.vP=lab(350,'',c.col.c1,20,true,940);
+    const row=(y,txt)=>{ const l=c.el(PN,'text',{x:700,y,'font-size':18,fill:c.col.ink}); l.textContent=txt;
+      const st=c.el(PN,'text',{x:940,y,'font-size':18,'font-weight':'700','text-anchor':'end',fill:c.col.muted});
+      const bt=c.el(PN,'rect',{x:852,y:y-19,width:94,height:27,rx:7,fill:'none',stroke:c.col.acc,'stroke-width':2,'stroke-dasharray':'5 4',opacity:0,'pointer-events':'none'});
+      return {st,bt}; };
+    this.rPA=row(384,'porte amont'); this.rPAv=row(416,'porte aval');
+    this.rVA=row(448,'vanne amont'); this.rVAva=row(480,'vanne aval');
+    // interactions de la dernière étape
+    const lance=(prop,to,dur)=>{ c.stop(prop); TR[prop]={from:c.state[prop],to,t0:TT,dur:RM?0:dur}; };
+    const clicVanne=side=>{ const s=c.state; if(c.step()!==DERNIER||s.handles<.5)return;
+      if(side==='am'){ if(s.vAm>.5){lance('vAm',0,350);delete TR.lvl;}
+        else{lance('vAm',1,350);const tg=s.pAv>.5?0:1; if(Math.abs(tg-s.lvl)>1e-4)lance('lvl',tg,3400); else delete TR.lvl;} }
+      else{ if(s.vAv>.5){lance('vAv',0,350);delete TR.lvl;}
+        else{lance('vAv',1,350);const tg=s.pAm>.5?1:0; if(Math.abs(tg-s.lvl)>1e-4)lance('lvl',tg,3400); else delete TR.lvl;} } };
+    const clicPorte=side=>{ const s=c.state; if(c.step()!==DERNIER||s.handles<.5)return;
+      const yL=LERP(YAV,YAM,s.lvl);
+      if(side==='am'){ if(s.pAm>.5)lance('pAm',0,1100);
+        else if(yL-YAM<15)lance('pAm',1,1200); else FLASH={am:1,t0:TT}; }
+      else{ if(s.pAv>.5)lance('pAv',0,1100);
+        else if(YAV-yL<15)lance('pAv',1,1200); else FLASH={av:1,t0:TT}; } };
+    this.rPA.bt.addEventListener('click',()=>clicPorte('am'));
+    this.rPAv.bt.addEventListener('click',()=>clicPorte('av'));
+    this.rVA.bt.addEventListener('click',()=>clicVanne('am'));
+    this.rVAva.bt.addEventListener('click',()=>clicVanne('av'));
+    // le bateau se glisse : seulement à travers une porte ouverte avec niveaux égaux
+    c.drag(this.bato,p=>{ const s=c.state; if(s.handles<.5)return;
+      const yL=LERP(YAV,YAM,s.lvl);
+      const okAm=s.pAm>.95&&yL-YAM<15, okAv=s.pAv>.95&&YAV-yL<15;
+      let lo,hi;
+      if(p.x<297){lo=88;hi=okAm?(okAv?612:426):238;}
+      else if(p.x>483){lo=okAv?(okAm?88:354):540;hi=612;}
+      else{lo=okAm?88:354;hi=okAv?612:426;}
+      s.bx=c.clamp(p.x,lo,hi); c.stop('bx'); });
+  },
+  render(c,s,t){
+    TT=t;
+    if(c.step()!==DERNIER){ TR={}; FLASH=null; }
+    for(const k in TR){ const r=TR[k];
+      if(!(r.dur>0)){ s[k]=r.to; delete TR[k]; continue; }
+      const q=Math.min(1,(t-r.t0)/r.dur); s[k]=r.from+(r.to-r.from)*c.ease(q);
+      if(q>=1) delete TR[k]; }
+    if(FLASH&&t-FLASH.t0>1.7) FLASH=null;
+    const yL=LERP(YAV,YAM,s.lvl);
+    // eau du sas
+    c.set(this.eSas,{y:yL,height:Math.max(0,YB-yL)});
+    c.set(this.sSas,{y1:yL,y2:yL});
+    // portes : fond = lerp(fermée→levée), la vanne soulève de 28 px
+    const gate=(g,p,v)=>{ const y2=LERP(YB,170,p)-28*v*(1-p);
+      c.set(g,{y:YW,height:Math.max(0,y2-YW)}); return y2; };
+    const yGa=gate(this.gAm,s.pAm,s.vAm), yGv=gate(this.gAv,s.pAv,s.vAv);
+    // bateau : suit la surface de son bassin, couplé au niveau en descente
+    const xB=s.desc>.5?390+222*c.smooth(.82,1,1-s.lvl):s.bx;
+    const yS=surfAt(xB,yL), bob=2*Math.sin(t*1.9+xB*.013);
+    c.set(this.bato,{transform:`translate(${xB} ${yS+bob})`});
+    this.bato.style.cursor=s.handles>.5?'grab':'default';
+    this.bato.style.pointerEvents=s.handles>.5?'auto':'none';
+    // courants de vanne (fonctions pures de s et t)
+    const oAm=s.vAm*c.clamp((yL-YAM)/40,0,1), oAv=s.vAv*c.clamp((YAV-yL)/40,0,1);
+    const yFA=(yGa+YB)/2, yFV=(yGv+YB)/2;
+    c.set(this.jAm,{y1:yFA,y2:yFA,opacity:oAm,'stroke-dashoffset':String(-(t*55)%19)});
+    this.fAm.set({x:340,y:yFA},{x:372,y:yFA},oAm);
+    c.set(this.jAv,{y1:yFV,y2:yFV,opacity:oAv,'stroke-dashoffset':String(-(t*55)%19)});
+    this.fAv.set({x:515,y:yFV},{x:547,y:yFV},oAv);
+    // pression sur les portes (plaquée quand les niveaux diffèrent)
+    const pulse=FLASH?.55+.45*Math.sin((t-FLASH.t0)*13):0;
+    const oPA=Math.max(s.pres,FLASH&&FLASH.am?pulse:0);
+    this.pA.forEach(e=>{ const len=10+(e.y-YAM)*.28;
+      e.a.set({x:284-len,y:e.y},{x:284,y:e.y},oPA); });
+    const oPV=FLASH&&FLASH.av?pulse:0;
+    this.pV.forEach(e=>{ const dep=e.y-yL;
+      if(dep<8){ e.a.set({x:460,y:e.y},{x:465,y:e.y},0); return; }
+      const len=10+dep*.28; e.a.set({x:472-len,y:e.y},{x:472,y:e.y},oPV); });
+    // panneau : niveau du sas, pression, état des portes et vannes
+    const hSas=(YB-yL)/PPM;
+    this.vNiv.textContent=VM.fmt(hSas,1)+'\u00A0m';
+    const frac=c.clamp((hSas-1.6)/4,0,1);
+    c.set(this.gRem,{y:300-frac*204,height:Math.max(0,frac*204)});
+    const hR=Math.round(Math.max(0,(yL-YAM)/PPM,(YAV-yL)/PPM)*10)/10;
+    this.vP.textContent=VM.fmt(hR*10,1)+'\u00A0kPa';
+    const etat=(el,v)=>{ el.textContent=v>.5?'ouverte':'fermée'; c.set(el,{fill:v>.5?c.col.good:c.col.muted}); };
+    etat(this.rPA.st,s.pAm); etat(this.rPAv.st,s.pAv);
+    etat(this.rVA.st,s.vAm); etat(this.rVAva.st,s.vAv);
+    [this.rPA,this.rPAv,this.rVA,this.rVAva].forEach(r=>{ c.set(r.bt,{opacity:s.handles});
+      r.bt.style.pointerEvents=s.handles>.5?'all':'none';
+      r.bt.style.cursor=s.handles>.5?'pointer':'default'; });
+    // formule en direct
+    const pv=document.getElementById('pv');
+    if(pv) pv.textContent='h = '+VM.fmt(hR,1)+'\u00A0m ; p = '+VM.fmt(hR*10,1)+'\u00A0kPa';
+    c.set(this.tMidi,{opacity:s.midi});
+  },
+});
+</script></body></html>

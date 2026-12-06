@@ -1,0 +1,186 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Réfrigérateur et pompe à chaleur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Machine frigorifique (et pompe à chaleur) : boucle fermée du fluide frigorigène.
+   Évaporateur (froid, dans le frigo) → compresseur → condenseur (chaud, derrière) → détendeur.
+   Mécanique idéale (sans frottement) : Q_chaud = Q_froid + W ; COP = Q_froid / W = 3.
+   Fluide : particules le long d'une polyligne fermée ; plein = liquide, creux = gaz (fonction pure de t). */
+const NB='\u00A0';
+const PTS=[[505,170],[470,170],[470,130],[300,130],[120,130],[120,150],[370,150],[370,185],[120,185],[120,220],[370,220],[460,220],[460,330],[460,372],[550,372],[620,372],[620,260],[505,260],[505,215],[620,215],[620,170]];
+const LOOP={};
+const sm=(a,b,x)=>{const q=Math.min(1,Math.max(0,(x-a)/(b-a)));return q*q*(3-2*q);};
+function pt(d){ const u=((d%LOOP.L)+LOOP.L)%LOOP.L, cum=LOOP.cum; let j=0;
+  while(j<PTS.length&&cum[j+1]<u) j++;
+  const a=PTS[j], b=PTS[(j+1)%PTS.length], f=(u-cum[j])/Math.max(1e-9,cum[j+1]-cum[j]);
+  return {x:a[0]+(b[0]-a[0])*f, y:a[1]+(b[1]-a[1])*f}; }
+function liq(u){ const L=LOOP.L; u=((u%L)+L)%L;
+  if(u<LOOP.dC) return 1;
+  if(u<LOOP.dH) return 1-sm(LOOP.dC,LOOP.dH,u);
+  if(u<LOOP.dO) return 0;
+  if(u<LOOP.dT) return sm(LOOP.dO,LOOP.dT,u);
+  return 1; }
+
+VM.run({
+  title:'Réfrigérateur et pompe à chaleur', level:'Niveau 6',
+  base:{evap:0, comp:0, cond:0, det:0, bilan:0, pac:0, formula:0, handles:0, W:100},
+  hint:'✋ glisse le curseur du travail W',
+  formula:'<span style="color:var(--c1)">Q<sub>chaud</sub></span><span> = </span><span style="color:var(--c4)">Q<sub>froid</sub></span><span> + </span><span style="color:var(--c3)">W</span><span>·</span><span><b id="qc" style="color:var(--c1)">400</b> = <b id="qf" style="color:var(--c4)">300</b> + <b id="wv" style="color:var(--c3)">100</b>'+NB+'J</span>',
+  steps:[
+    {caption:'Le liquide s’évapore et prend la chaleur.', tag:'règle', state:{evap:1}, dur:5200},
+    {caption:'Le compresseur comprime : le gaz s’échauffe.', state:{comp:1}, dur:4800},
+    {caption:'Dans le condenseur, il rend la chaleur.', tag:'règle', state:{cond:1}, dur:5200},
+    {caption:'Le détendeur fait chuter la pression.', state:{det:1}, dur:4800},
+    {caption:'Bilan : 300 + 100 = 400 J.', tag:'règle', state:{bilan:1, formula:1}, tween:1800, dur:7000},
+    {caption:'Pompe à chaleur : chauffons la maison.', tag:'exemple', state:{pac:1}, tween:1800, dur:7000},
+    {caption:'À toi : choisis le travail W.', state:{pac:0, W:120, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const D=c.layer('dec'), C=c.layer('circuit'), P=c.layer('part'), M=c.layer('machine'),
+          F=c.layer('fleches'), T=c.layer('textes'), R=c.layer('panneau');
+    // note d'échelle
+    const note=c.el(D,'text',{x:42,y:58,'font-size':16,fill:c.col.muted});
+    note.textContent='schéma, pas à l’échelle';
+    // armoire du frigo (devient l'air extérieur en mode pompe à chaleur)
+    const cab=this.cab=c.el(D,'g',{});
+    this.cabOuter=c.el(cab,'rect',{x:60,y:70,width:370,height:400,rx:12,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(cab,'rect',{x:90,y:100,width:310,height:340,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    c.el(cab,'line',{x1:140,y1:350,x2:370,y2:350,stroke:c.col.line,'stroke-width':3});
+    c.el(cab,'rect',{x:160,y:316,width:44,height:34,rx:4,fill:c.col.c2,opacity:.9});
+    c.el(cab,'circle',{cx:250,cy:336,r:14,fill:c.col.c2,opacity:.9});
+    this.labCab=c.el(cab,'text',{x:245,y:420,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    this.labCab.textContent='frigo';
+    // circuit : tuyaux puis serpentins colorés
+    const dAll='M'+PTS.map(p=>p[0]+' '+p[1]).join('L')+'Z';
+    c.el(C,'path',{d:dAll,fill:'none',stroke:c.col.line,'stroke-width':9,'stroke-linejoin':'round','stroke-linecap':'round'});
+    c.el(C,'path',{d:'M120 150L370 150L370 185L120 185L120 220L370 220',fill:'none',stroke:c.col.c4,'stroke-width':9,'stroke-linejoin':'round','stroke-linecap':'round'});
+    c.el(C,'path',{d:'M620 260L505 260L505 215L620 215L620 170L505 170',fill:'none',stroke:c.col.c1,'stroke-width':9,'stroke-linejoin':'round','stroke-linecap':'round'});
+    // longueurs cumulées de la boucle et repères de changement d'état
+    const cum=[0]; let L=0;
+    for(let i=0;i<PTS.length;i++){ const a=PTS[i], b=PTS[(i+1)%PTS.length];
+      L+=Math.hypot(b[0]-a[0],b[1]-a[1]); cum.push(L); }
+    LOOP.cum=cum; LOOP.L=L; this.L=L;
+    LOOP.dC=cum[5]; LOOP.dH=cum[10]; LOOP.dO=cum[16]; LOOP.dT=cum[20];
+    // particules de fluide (plein = liquide, creux = gaz)
+    this.NP=16; this.parts=[];
+    for(let i=0;i<this.NP;i++){
+      const g=c.el(P,'g',{});
+      this.parts.push({g,
+        gas:c.el(g,'circle',{r:5.5,fill:c.col.bg,stroke:c.col.c4,'stroke-width':2.5}),
+        liq:c.el(g,'circle',{r:5.5,fill:c.col.c4})});
+    }
+    // compresseur : cylindre, piston, moteur
+    c.el(M,'rect',{x:440,y:330,width:110,height:85,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(M,'rect',{x:470,y:345,width:36,height:52,rx:4,fill:c.col.bg,stroke:c.col.line,'stroke-width':2});
+    this.rod=c.el(M,'line',{stroke:c.col.muted,'stroke-width':5,'stroke-linecap':'round'});
+    this.piston=c.el(M,'rect',{x:473,y:362,width:30,height:13,rx:3,fill:c.col.acc});
+    c.el(M,'rect',{x:472,y:397,width:32,height:14,rx:3,fill:c.col.muted});
+    this.glow=c.el(M,'rect',{x:440,y:330,width:110,height:85,rx:8,fill:'none',stroke:c.col.c1,'stroke-width':4,opacity:0});
+    // détendeur (robinet pointeau schématique)
+    const dv='M286 121 L300 130 L286 139 Z M314 121 L314 139 L300 130 Z';
+    c.el(M,'path',{d:dv,fill:c.col.bg,stroke:c.col.acc,'stroke-width':3,'stroke-linejoin':'round'});
+    this.detHot=c.el(M,'path',{d:dv,fill:c.col.acc,opacity:0});
+    // flèches de chaleur et de travail
+    this.aQf=c.arrow(F,c.col.c4,5); this.aQc=c.arrow(F,c.col.c1,5); this.aW=c.arrow(F,c.col.c3,5);
+    // étiquettes et valeurs
+    const lab=(x,y,txt,col,anch)=>{ const e=c.el(T,'text',{x,y,'font-size':18,'text-anchor':anch||'middle',fill:col,opacity:0});
+      e.textContent=txt; return e; };
+    this.lEvap=lab(245,255,'évaporateur',c.col.c4);
+    this.lEvapT=lab(245,172,'−25'+NB+'°C',c.col.c4);
+    this.lComp=lab(470,320,'compresseur',c.col.c1,'start');
+    this.lCond=lab(562,290,'condenseur',c.col.c1);
+    this.lCondT=lab(562,197,'50'+NB+'°C',c.col.c1);
+    this.lDet=lab(318,120,'détendeur',c.col.acc,'start');
+    this.lHot=lab(562,74,'cuisine',c.col.c1);
+    this.vQf=c.el(T,'text',{x:328,y:270,'font-size':18,'font-weight':700,fill:c.col.c4,opacity:0});
+    this.vQc=c.el(T,'text',{x:546,y:105,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1,opacity:0});
+    this.vW=c.el(T,'text',{x:506,y:458,'font-size':18,'font-weight':700,fill:c.col.c3,opacity:0});
+    // panneau droit : bilan et COP
+    c.el(R,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(R,'text',{x:700,y:80,'font-size':18,'font-weight':700,fill:c.col.ink}).textContent='bilan d’énergie';
+    const gB=this.gB=c.el(R,'g',{opacity:0});
+    this.labQf=c.el(gB,'text',{x:700,y:124,'font-size':18,fill:c.col.c4});
+    this.labQf.textContent='pris au frigo';
+    this.vQfP=c.el(gB,'text',{x:940,y:124,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c4});
+    this.bQf=c.el(gB,'rect',{x:700,y:134,width:0,height:20,fill:c.col.c4});
+    this.labW=c.el(gB,'text',{x:700,y:198,'font-size':18,fill:c.col.c3});
+    this.labW.textContent='électricité';
+    this.vWP=c.el(gB,'text',{x:940,y:198,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    this.bW=c.el(gB,'rect',{x:700,y:208,width:0,height:20,fill:c.col.c3});
+    this.labQc=c.el(gB,'text',{x:700,y:272,'font-size':18,fill:c.col.c1});
+    this.labQc.textContent='rejeté derrière';
+    this.vQcP=c.el(gB,'text',{x:940,y:272,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.bQc=c.el(gB,'rect',{x:700,y:282,width:0,height:20,fill:c.col.c1});
+    c.el(gB,'line',{x1:700,y1:320,x2:940,y2:320,stroke:c.col.line,'stroke-width':2});
+    c.el(gB,'text',{x:700,y:350,'font-size':16,fill:c.col.muted}).textContent='dont :';
+    this.dQf=c.el(gB,'rect',{x:700,y:360,width:0,height:20,fill:c.col.c4});
+    this.dW=c.el(gB,'rect',{x:700,y:360,width:0,height:20,fill:c.col.c3});
+    c.el(gB,'text',{x:700,y:412,'font-size':18,fill:c.col.ink}).textContent='COP';
+    this.vCOP=c.el(gB,'text',{x:940,y:412,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    // curseur du travail du compresseur
+    this.slab=c.el(R,'text',{x:700,y:455,'font-size':18,fill:c.col.c3,opacity:0});
+    this.slab.textContent='travail W';
+    const st=this.strack=c.el(R,'g',{opacity:0});
+    c.el(st,'line',{x1:700,y1:475,x2:940,y2:475,stroke:c.col.line,'stroke-width':3});
+    c.el(st,'line',{x1:700,y1:467,x2:700,y2:483,stroke:c.col.line,'stroke-width':3});
+    c.el(st,'line',{x1:940,y1:467,x2:940,y2:483,stroke:c.col.line,'stroke-width':3});
+    this.knob=c.el(R,'circle',{cx:829,cy:475,r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.knob,p=>{ c.stop('W'); c.state.W=Math.round(c.clamp(30+(p.x-700)*130/240,30,160)); });
+  },
+  render(c,s,t){
+    const W=Math.max(30,s.W), Qf=3*W, Qc=4*W, k=.36, pac=s.pac>.5;
+    // armoire : devient l'extérieur en mode pompe à chaleur
+    c.set(this.cab,{opacity:1-.75*s.pac});
+    c.set(this.cabOuter,{'stroke-dasharray':pac?'10 8':'none'});
+    this.labCab.textContent=pac?'air extérieur':'frigo';
+    // fluide : position pure de t le long de la boucle, état selon la portion
+    const v=60+70*Math.min(1,s.comp);
+    for(let i=0;i<this.NP;i++){
+      const d=(((i+.5)/this.NP)*this.L+v*t)%this.L;
+      const p=pt(d), l=liq(d), q=this.parts[i];
+      c.set(q.g,{transform:'translate('+p.x+' '+p.y+')'});
+      c.set(q.liq,{opacity:l}); c.set(q.gas,{opacity:1-l});
+    }
+    // compresseur et détendeur
+    const py=362+13*Math.sin(2*Math.PI*(.7+1.3*Math.min(1,s.comp))*t);
+    c.set(this.piston,{y:py});
+    c.set(this.rod,{x1:488,y1:py+13,x2:488,y2:398});
+    c.set(this.glow,{opacity:s.comp*(.55+.45*Math.sin(4*t))});
+    c.set(this.detHot,{opacity:s.det});
+    // étiquettes
+    c.set(this.lEvap,{opacity:s.evap}); c.set(this.lEvapT,{opacity:s.evap});
+    c.set(this.lComp,{opacity:s.comp});
+    c.set(this.lCond,{opacity:s.cond}); c.set(this.lCondT,{opacity:s.cond});
+    c.set(this.lDet,{opacity:s.det});
+    this.lHot.textContent=pac?'maison':'cuisine';
+    c.set(this.lHot,{opacity:s.cond});
+    // flèches (longueurs proportionnelles aux énergies, même échelle pour les chaleurs)
+    this.aQf.set({x:310,y:230+Qf*.11},{x:310,y:230},s.evap);
+    this.aQc.set({x:562,y:158},{x:562,y:158-Qc*.11},s.cond);
+    this.aW.set({x:490,y:418+W*.35},{x:490,y:418},s.comp);
+    // valeurs sur la figure
+    c.set(this.vQf,{opacity:s.bilan}); this.vQf.textContent=VM.fmt(Qf,0)+NB+'J';
+    c.set(this.vQc,{opacity:s.bilan}); this.vQc.textContent=VM.fmt(Qc,0)+NB+'J';
+    c.set(this.vW,{opacity:s.bilan}); this.vW.textContent=VM.fmt(W,0)+NB+'J';
+    // panneau de bilan
+    c.set(this.gB,{opacity:s.bilan});
+    this.labQf.textContent=pac?'pris dehors':'pris au frigo';
+    this.labQc.textContent=pac?'dans la maison':'rejeté derrière';
+    this.vQfP.textContent=VM.fmt(Qf,0)+NB+'J';
+    this.vWP.textContent=VM.fmt(W,0)+NB+'J';
+    this.vQcP.textContent=VM.fmt(Qc,0)+NB+'J';
+    c.set(this.bQf,{width:Qf*k}); c.set(this.bW,{width:W*k}); c.set(this.bQc,{width:Qc*k});
+    c.set(this.dQf,{width:Qf*k}); c.set(this.dW,{x:700+Qf*k,width:W*k});
+    this.vCOP.textContent=pac?'≈'+NB+'3 à'+NB+'4':VM.fmt(Qf/W,1);
+    // curseur
+    c.set(this.slab,{opacity:s.handles}); c.set(this.strack,{opacity:s.handles});
+    c.set(this.knob,{cx:700+(W-30)*240/130,opacity:s.handles});
+    this.knob.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.knob.style.cursor=s.handles>.5?'ew-resize':'default';
+    // formule numérique en direct
+    const qc=document.getElementById('qc'); if(qc) qc.textContent=VM.fmt(Qc,0);
+    const qf=document.getElementById('qf'); if(qf) qf.textContent=VM.fmt(Qf,0);
+    const wv=document.getElementById('wv'); if(wv) wv.textContent=VM.fmt(W,0);
+  },
+});
+</script></body></html>

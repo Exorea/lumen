@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La courroie · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>La courroie</b></nav><span class="lt-acts"><a href="../pages/courroie.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>La courroie</h1>
+<p class="lede">Une petite poulie qui tourne vite peut entraîner une grande qui tourne lentement, sans aucun engrenage : un simple ruban tendu suffit. Cette page creuse ce que montre l'animation : pourquoi la grande poulie ralentit, gagne en couple, et ce qui arrive quand on en demande trop.</p>
+
+<h2>L'idée</h2>
+<p>Une courroie est une bande souple et tendue qui enroule deux poulies en une boucle fermée. Sur chaque poulie, elle adhère par frottement : tant qu'elle ne glisse pas, poulie et courroie avancent ensemble. Elle est surtout inextensible : si un morceau avance d'un centimètre, tous y avancent d'un centimètre, autour de la petite poulie comme de la grande. Toute la courroie défile donc à la même vitesse, qu'on note <b>v</b>.</p>
+<p>Sur une poulie de rayon r qui fait n tours par minute, la périphérie déroule à chaque tour le périmètre du cercle, 2π × r. Les deux poulies partagent la même bande, donc :</p>
+<div class="formula">v = 2π × r<sub>1</sub> × n<sub>1</sub> = 2π × r<sub>2</sub> × n<sub>2</sub><br>
+c'est-à-dire&nbsp;: n<sub>2</sub> = n<sub>1</sub> × r<sub>1</sub> / r<sub>2</sub></div>
+<p>Ici <b>n</b> est la vitesse de rotation en tours par minute (tr/min) et <b>r</b> le rayon de la poulie ; les deux rayons doivent être dans la même unité. Côté efforts : la courroie tire chaque poulie avec la même force, mais sur un rayon différent. Ce qui fait tourner, c'est le <b>couple</b> (en newtons-mètres, N·m) : force × rayon. Sans glissement, la grande poulie reçoit donc plus de couple, et d'autant moins de vitesse : la puissance, produit des deux, se conserve.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Le montage de l'animation : une petite poulie motrice entraîne par une courroie ouverte une grande poulie menée.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Petite poulie motrice de rayon 50 et grande poulie menée de rayon 100 reliées par une courroie ouverte ; des repères régulièrement espacés défilent à la même vitesse sur tout le ruban">
+  <path d="M 142.2 100.6 L 454.4 51.2 A 100 100 0 0 1 485.6 248.8 L 157.8 199.4 A 50 50 0 0 1 142.2 100.6 Z" fill="none" stroke="#4fd1c5" stroke-width="8"/>
+  <circle cx="150" cy="150" r="50" fill="none" stroke="#ff7a59" stroke-width="9"/>
+  <circle cx="470" cy="150" r="100" fill="none" stroke="#7cc4ff" stroke-width="9"/>
+  <circle cx="150" cy="150" r="5" fill="#ffd166"/>
+  <circle cx="470" cy="150" r="5" fill="#ffd166"/>
+  <circle cx="180" cy="94.6" r="4" fill="#ffd166"/>
+  <circle cx="260" cy="82.0" r="4" fill="#ffd166"/>
+  <circle cx="340" cy="69.3" r="4" fill="#ffd166"/>
+  <circle cx="420" cy="56.7" r="4" fill="#ffd166"/>
+  <circle cx="180" cy="205.4" r="4" fill="#ffd166"/>
+  <circle cx="260" cy="218.0" r="4" fill="#ffd166"/>
+  <circle cx="340" cy="230.7" r="4" fill="#ffd166"/>
+  <circle cx="420" cy="243.3" r="4" fill="#ffd166"/>
+  <circle cx="520" cy="63.4" r="4" fill="#ffd166"/>
+  <circle cx="556.6" cy="200" r="4" fill="#ffd166"/>
+  <circle cx="114.6" cy="114.6" r="4" fill="#ffd166"/>
+  <circle cx="114.6" cy="185.4" r="4" fill="#ffd166"/>
+  <path d="M 118.2 118.2 A 45 45 0 0 1 181.8 118.2" fill="none" stroke="#ffd166" stroke-width="2.5"/>
+  <polygon points="187.5,123.9 183.6,113.6 177.2,120.0" fill="#ffd166"/>
+  <line x1="192" y1="92.7" x2="248" y2="83.9" stroke="#ffd166" stroke-width="2.5"/>
+  <polygon points="253.4,83.6 242.2,79.4 241.6,90.0" fill="#ffd166"/>
+  <line x1="446" y1="246.9" x2="396" y2="239.0" stroke="#ffd166" stroke-width="2.5"/>
+  <polygon points="390.6,238.1 401.0,234.1 400.3,244.7" fill="#ffd166"/>
+  <text x="150" y="62" text-anchor="middle" font-size="15" fill="#ff7a59">poulie motrice</text>
+  <text x="150" y="157" text-anchor="middle" font-size="13" fill="#8a95b3">r<tspan dy="4" font-size="10">1</tspan><tspan dy="-4"> = 50</tspan></text>
+  <text x="470" y="140" text-anchor="middle" font-size="15" fill="#8a95b3">poulie menée</text>
+  <text x="470" y="162" text-anchor="middle" font-size="13" fill="#8a95b3">r<tspan dy="4" font-size="10">2</tspan><tspan dy="-4"> = 100</tspan></text>
+  <text x="222" y="72" text-anchor="middle" font-size="15" fill="#ffd166">v</text>
+</svg>
+<figcaption>Courroie ouverte entre la poulie motrice (rayon r<sub>1</sub> = 50) et la poulie menée (rayon r<sub>2</sub> = 100). Les repères jaunes, régulièrement espacés sur le ruban, avancent tous à la même vitesse v.</figcaption>
+</figure>
+<ol>
+  <li>Le moteur fait tourner la petite poulie. Par frottement, elle « mord » la courroie et l'entraîne : sans frottement, elle glisserait sur place.</li>
+  <li>La courroie est inextensible : quand un morceau part d'un côté de la poulie, un morceau identique arrive de l'autre côté. Le ruban défile donc à la même vitesse partout.</li>
+  <li>Autour de la grande poulie, la courroie entraîne celle-ci à la même vitesse v. Mais un tour y « consomme » une longueur 2π × r<sub>2</sub>, deux fois plus grande : elle fait donc deux fois moins de tours.</li>
+  <li>En échange, la traction s'applique deux fois plus loin de l'axe : le couple double. Vitesse divisée par deux, couple multiplié par deux : la puissance, produit des deux, ne change pas.</li>
+  <li>Le sens : courroie droite, les deux poulies tournent dans le même sens ; courroie croisée, le ruban fait un demi-tour entre elles et tout s'inverse.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Petite poulie : r<sub>1</sub> = 5 cm, moteur à 1 000 tr/min. À chaque tour, la courroie avance de 2π × 5 ≈ 31,4 cm, soit environ 5,2 m/s. Grande poulie : r<sub>2</sub> = 10 cm, donc n<sub>2</sub> = 1 000 × 5 / 10 = 500 tr/min. Avec une tension de 100 N, le couple vaut 100 × 0,05 = 5 N·m sur la petite poulie et 100 × 0,10 = 10 N·m sur la grande : deux fois plus, pour deux fois moins de tours.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La courroie crée de la force. » Non.</b> Une courroie ne produit pas d'énergie, elle en <b>transmet</b>. Si la grande poulie reçoit un couple deux fois plus grand, c'est parce qu'elle tourne deux fois moins vite : la puissance (couple × vitesse de rotation) est la même des deux côtés, moins les petites pertes.</div>
+<div class="note pitfall"><b>« Une courroie plus longue ou plus tendue change la vitesse. » Non.</b> Le rapport n<sub>2</sub> / n<sub>1</sub> = r<sub>1</sub> / r<sub>2</sub> ne dépend que des deux <b>rayons</b>. La distance entre les poulies et la longueur du ruban ne changent rien : un ruban plus long défile avec des repères plus espacés, à la même vitesse.</div>
+<div class="note pitfall"><b>Limite : le patinage.</b> L'entraînement repose sur le frottement. Si on demande trop de couple, la courroie glisse : les repères se mettent à patiner, la poulie menée ralentit ou s'arrête, le ruban chauffe et s'use. Solutions : tendre davantage, augmenter l'angle d'enroulement, ou choisir une courroie <b>crantée</b> (dentée), dont les dents s'engagent dans des rainures : plus aucun glissement.</div>
+<div class="note"><b>Courroie croisée.</b> En croisant le ruban, les poulies tournent en sens inverse. Bonus : le ruban enroule alors chaque poulie sur un angle plus grand, il « accroche » mieux. Inconvénient : les deux brins se frottent l'un contre l'autre au croisement, ce qui use la courroie.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Au XIX<sup>e</sup> siècle, les usines n'avaient qu'un ou quelques moteurs, d'abord des machines à vapeur : un moteur unique faisait tourner de longs arbres de transmission au plafond de l'atelier, et des <b>courroies de cuir</b> descendaient vers chaque métier à tisser, chaque scie. Débrayer une courroie permettait d'arrêter une machine sans couper le moteur. Au XX<sup>e</sup> siècle, chaque machine a reçu son moteur électrique, mais la courroie est restée : elle tolère un léger désalignement et absorbe les à-coups.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="engrenages.html">Les engrenages</a></li>
+  <li><a href="velo.html">Chaîne de vélo et dérailleur</a></li>
+  <li><a href="treuil.html">Le treuil</a></li>
+  <li><a href="boite-vitesses.html">Boîte de vitesses et embrayage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/courroie.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

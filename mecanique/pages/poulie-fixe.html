@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La poulie fixe</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La poulie fixe : la corde passe sur une roue libre articulée sur un bâti (potence).
+   Charge : 20 kg → poids P = 200 N (g ≈ 10 N/kg). Sans frottement, la tension vaut P partout :
+   F = P = 200 N, et la corde tirée égale la hauteur montée (d_main = d_charge).
+   Rotation de la roue : angle = déplacement de la corde / rayon (visible sur les rayons). */
+const K=100, CX=340, CY=150, R0=78, BT0=380, HT0=300;
+const P=200, FS=.3;
+const fmtM=v=>VM.fmt(v,2)+'\u00A0m';
+
+VM.run({
+  title:'La poulie fixe', level:'Niveau 1',
+  base:{d:0, hand:0, f:0, dist:0, dir:0, grow:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée orange',
+  formula:'<span style="color:var(--c1)">F</span><span>=</span><span style="color:var(--c2)">P</span><span>·</span><span>200\u00A0N = 200\u00A0N</span><span>·</span><span>d<sub>main</sub> = d<sub>charge</sub></span><span>·</span><span id="pfd">0,00\u00A0m</span>',
+  steps:[
+    {caption:'La charge pend, la corde tient.', state:{}, dur:4200},
+    {caption:'Tirer 1 m, monter 1 m.', state:{hand:1, dist:1, d:1}, tween:2600, dur:5600},
+    {caption:'La poulie ne divise pas la force.', tag:'règle', state:{f:1, formula:1}, dur:6200},
+    {caption:'Au puits, on tire vers le bas.', tag:'exemple', state:{dir:1}, dur:5600},
+    {caption:'Grossir la poulie ne change rien.', tag:'contre-exemple', state:{grow:1}, tween:2200, dur:6500},
+    {caption:'À toi : tire la corde.', state:{grow:0, d:.5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const B=c.layer('bati'), W=c.layer('roue'), R=c.layer('corde'),
+          CH=c.layer('charge'), M=c.layer('main'), A=c.layer('fleches'), PA=c.layer('panneau');
+    // potence (bâti fixe) : hachures, poutrelle haute, tige derrière la roue
+    for(let x=250;x<=430;x+=20) c.el(B,'line',{x1:x,y1:30,x2:x-12,y2:18,stroke:c.col.line,'stroke-width':2});
+    c.el(B,'rect',{x:236,y:30,width:208,height:16,rx:3,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    c.el(B,'rect',{x:330,y:46,width:20,height:104,fill:c.col.muted});
+    // roue mobile : jante, rayons, moyeu
+    this.rim=c.el(W,'circle',{cx:CX,cy:CY,r:R0,fill:c.col.bg,stroke:c.col.acc,'stroke-width':8});
+    this.spokes=c.el(W,'g',{});
+    this.ray=[]; for(let i=0;i<4;i++) this.ray.push(c.el(this.spokes,'line',{stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'}));
+    c.el(W,'circle',{cx:CX,cy:CY,r:13,fill:c.col.bg,stroke:c.col.acc,'stroke-width':4});
+    c.el(W,'circle',{cx:CX,cy:CY,r:4,fill:c.col.ink});
+    // corde : arc sur la moitié haute + deux brins verticaux
+    this.arc=c.el(R,'path',{fill:'none',stroke:c.col.ink,'stroke-width':5,'stroke-linecap':'round'});
+    this.ropeL=c.el(R,'line',{stroke:c.col.ink,'stroke-width':5,'stroke-linecap':'round'});
+    this.ropeR=c.el(R,'line',{stroke:c.col.ink,'stroke-width':5,'stroke-linecap':'round'});
+    // charge : seau de 20 kg
+    this.bucket=c.el(CH,'g',{});
+    c.el(this.bucket,'path',{d:'M-48 0L48 0L38 84L-38 84Z',fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    const bt=c.el(this.bucket,'text',{x:0,y:52,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.bg});
+    bt.textContent='20\u00A0kg';
+    // main : poignée tenue par la corde
+    this.grip=c.el(M,'g',{});
+    c.el(this.grip,'rect',{x:-24,y:0,width:48,height:28,rx:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    // forces et directions
+    this.aP=c.arrow(A,c.col.c2,5);
+    this.tP=c.el(A,'text',{'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    this.tP.textContent='P';
+    this.aF=c.arrow(A,c.col.c1,5);
+    this.tF=c.el(A,'text',{'font-size':20,'font-weight':700,fill:c.col.c1});
+    this.tF.textContent='F';
+    this.aUp=c.arrow(A,c.col.c3,4);
+    this.aDown=c.arrow(A,c.col.c3,4);
+    this.hHand=c.el(A,'circle',{r:15,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.el(A,'text',{x:40,y:494,'font-size':16,fill:c.col.muted}).textContent='g ≈ 10\u00A0N/kg · corde et poulie sans masse';
+    // panneau : jauges de forces, règles de distances, note
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(g,x,y,t,col)=>{ const e=c.el(g,'text',{x,y,'font-size':18,fill:col||c.col.ink}); e.textContent=t; return e; };
+    const val=(g,x,y,col)=>c.el(g,'text',{x,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:col});
+    this.gF=c.el(PA,'g',{opacity:0});
+    lab(this.gF,700,88,'force main F',c.col.c1);
+    c.el(this.gF,'rect',{x:700,y:98,width:240,height:24,rx:4,fill:c.col.line,opacity:.25});
+    c.el(this.gF,'rect',{x:700,y:98,width:192,height:24,rx:4,fill:c.col.c1});
+    val(this.gF,940,88,c.col.c1).textContent='200\u00A0N';
+    lab(this.gF,700,158,'poids P',c.col.c2);
+    c.el(this.gF,'rect',{x:700,y:168,width:240,height:24,rx:4,fill:c.col.line,opacity:.25});
+    c.el(this.gF,'rect',{x:700,y:168,width:192,height:24,rx:4,fill:c.col.c2});
+    val(this.gF,940,158,c.col.c2).textContent='200\u00A0N';
+    c.el(this.gF,'line',{x1:700,y1:224,x2:940,y2:224,stroke:c.col.line});
+    this.gD=c.el(PA,'g',{opacity:0});
+    lab(this.gD,700,258,'distances',c.col.muted);
+    lab(this.gD,700,296,'corde tirée');
+    this.vD1=val(this.gD,940,296,c.col.c3);
+    c.el(this.gD,'rect',{x:700,y:306,width:220,height:20,rx:4,fill:c.col.line,opacity:.25});
+    this.bD1=c.el(this.gD,'rect',{x:700,y:306,width:0,height:20,rx:4,fill:c.col.c3});
+    lab(this.gD,700,356,'hauteur montée');
+    this.vD2=val(this.gD,940,356,c.col.c3);
+    c.el(this.gD,'rect',{x:700,y:366,width:220,height:20,rx:4,fill:c.col.line,opacity:.25});
+    this.bD2=c.el(this.gD,'rect',{x:700,y:366,width:0,height:20,rx:4,fill:c.col.c3});
+    this.tEq=c.el(this.gD,'text',{x:810,y:352,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    this.tEq.textContent='=';
+    c.el(PA,'line',{x1:700,y1:412,x2:940,y2:412,stroke:c.col.line});
+    c.el(PA,'text',{x:700,y:446,'font-size':16,fill:c.col.muted}).textContent='corde inextensible';
+    c.el(PA,'text',{x:700,y:468,'font-size':16,fill:c.col.muted}).textContent='poulie sans frottement';
+    // poignée de la dernière étape : glisser la main verticalement
+    c.drag(this.hHand,p=>{ c.stop('d'); c.state.d=c.clamp((p.y-(HT0+14))/K,0,1); });
+  },
+  render(c,s,t){
+    const R=R0+s.grow*22, d=s.d, bx=CX-R, hx=CX+R;
+    const bty=BT0-d*K, hty=HT0+d*K;
+    // roue : rayon (contre-exemple) et rotation angle = d / R
+    c.set(this.rim,{r:R});
+    const a=d*K/R*180/Math.PI, ir=R-14;
+    this.ray.forEach((l,i)=>{ const q=i*Math.PI/4, ca=Math.cos(q)*ir, sa=Math.sin(q)*ir;
+      c.line(l,{x:CX-ca,y:CY-sa},{x:CX+ca,y:CY+sa}); });
+    c.set(this.spokes,{transform:`rotate(${a} ${CX} ${CY})`});
+    // corde tendue sur la jante
+    this.arc.setAttribute('d',`M${bx} ${CY}A${R} ${R} 0 0 1 ${hx} ${CY}`);
+    c.line(this.ropeL,{x:bx,y:CY},{x:bx,y:bty});
+    c.line(this.ropeR,{x:hx,y:CY},{x:hx,y:hty});
+    // charge et poids P (même échelle que F)
+    c.set(this.bucket,{transform:`translate(${bx} ${bty})`});
+    this.aP.set({x:bx-64,y:bty+30},{x:bx-64,y:bty+30+P*FS},s.f);
+    c.set(this.tP,{x:bx-76,y:bty+30+P*FS/2+7,opacity:s.f});
+    // main et force F
+    c.set(this.grip,{transform:`translate(${hx} ${hty})`,opacity:s.hand});
+    this.aF.set({x:hx,y:hty+40},{x:hx,y:hty+40+P*FS},s.f*s.hand);
+    c.set(this.tF,{x:hx+14,y:hty+40+P*FS/2+7,opacity:s.f*s.hand});
+    // directions des déplacements : la charge monte, la main descend
+    this.aUp.set({x:bx+80,y:bty+52},{x:bx+80,y:bty-4},s.dir);
+    this.aDown.set({x:hx+58,y:hty+8},{x:hx+58,y:hty+64},s.dir);
+    // poignée interactive
+    c.set(this.hHand,{cx:hx,cy:hty+14,opacity:s.handles});
+    this.hHand.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.hHand.style.cursor=s.handles>.5?'ns-resize':'default';
+    // panneau : forces égales, distances égales
+    c.set(this.gF,{opacity:s.f});
+    c.set(this.gD,{opacity:s.dist});
+    const w=Math.max(0,d*220);
+    c.set(this.bD1,{width:w}); c.set(this.bD2,{width:w});
+    this.vD1.textContent=fmtM(d); this.vD2.textContent=fmtM(d);
+    document.getElementById('pfd').textContent=fmtM(d);
+  },
+});
+</script></body></html>

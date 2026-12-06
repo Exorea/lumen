@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Chaîne de vélo et dérailleur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Chaîne de vélo et dérailleur — plateau 48 dents, cassette 12-16-21-28.
+   Échelle : rayon du plateau 75 px pour 48 dents, soit un pas de chaîne p = 9,82 px
+   (r = Z·p/2π : les quatre pignons gardent le même pas, donc 48 maillons par tour de pédale).
+   Le vélo pointe à gauche ; vue du côté transmission, la marche avant tourne en sens
+   antihoraire à l'écran : thp = phi − W·t, défilement de chaîne d = −thp·75.
+   Roue : thw = (48/Z)·thp + off ; off n'absorbe que le changement de rapport
+   (mis à jour uniquement quand u varie) pour qu'aucun à-coup ne soit visible. */
+const ZT=[12,16,21,28], KP=75*2*Math.PI/48, PR=8.5;
+const C1={x:175,y:260}, RP=75, HX=500, HY=265, RW=88, BR=124;
+const W=2*Math.PI/4.2, NB='\u00A0';
+const zOf=u=>{u=Math.max(0,Math.min(3,u));const i=Math.min(2,Math.floor(u)),f=u-i;return ZT[i]+(ZT[i+1]-ZT[i])*f;};
+const rOf=z=>z*KP/(2*Math.PI);
+const fmtZ=z=>VM.fmt(z,Math.abs(z-Math.round(z))<1e-6?0:1);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const f1=v=>v.toFixed(1);
+
+VM.run({
+  title:'Chaîne de vélo et dérailleur', level:'Niveau 2',
+  base:{u:1, formula:0, eff:0, free:0, handles:0},
+  hint:'✋ clique un pignon (vue de dessus), tourne la pédale',
+  formula:'<span>tours de roue = </span><span id="vf"></span>',
+  steps:[
+    {caption:'Un tour de pédale : 48 maillons défilent.', dur:5000},
+    {caption:'Sur le 12 : 4 tours de roue.', state:{u:0, formula:1}, tween:900, dur:6200},
+    {caption:'Le dérailleur passe au 28.', tag:'règle', state:{u:3}, tween:900, dur:6200},
+    {caption:'En côte : grand pignon, moins d’effort.', tag:'exemple', state:{eff:1}, dur:6200},
+    {caption:'Roue libre : j’arrête, la roue file.', state:{free:1}, dur:5600},
+    {caption:'À toi : choisis ton pignon.', state:{free:0, eff:0, u:1, handles:1}, tween:900, hold:true},
+  ],
+  setup(c){
+    const CO=this.CO=c.col;
+    const F=c.layer('cadre'), RU=c.layer('roues'), PL=c.layer('plateau'), DE=c.layer('derailleur'),
+          CH=c.layer('chaine'), PE=c.layer('pedale'), FL=c.layer('fleches'), LB=c.layer('etiquettes'),
+          IN=c.layer('dessus'), PN=c.layer('panneau'), HG=c.layer('poignees');
+    this.pth=0; this.lw=0; this.off=0; this.phi=0; this.tau0=0; this.pEnt=0; this.wEnt=0;
+    this.pu=null; this.lastS=-1; this.now=0; this.dragA=0; this.draging=false; this.anim=null; this.kZ='';
+    // bâti : branchement arrière et tube de selle
+    c.el(F,'line',{x1:C1.x,y1:C1.y,x2:HX,y2:HY,stroke:CO.muted,'stroke-width':9,opacity:.4,'stroke-linecap':'round'});
+    c.el(F,'line',{x1:C1.x,y1:C1.y,x2:C1.x+42,y2:92,stroke:CO.muted,'stroke-width':9,opacity:.4,'stroke-linecap':'round'});
+    const dis=c.el(F,'text',{x:44,y:64,'font-size':16,fill:CO.muted});
+    dis.textContent='schéma, pas à l’échelle';
+    // sens de pédalage (antihoraire à l'écran, tête de flèche dans le sens du mouvement)
+    const a0=.35, a1=1.25, rr=102;
+    const s0x=C1.x+rr*Math.cos(a0), s0y=C1.y+rr*Math.sin(a0);
+    const s1x=C1.x+rr*Math.cos(a1), s1y=C1.y+rr*Math.sin(a1);
+    c.el(F,'path',{d:`M${f1(s1x)} ${f1(s1y)}A${rr} ${rr} 0 0 0 ${f1(s0x)} ${f1(s0y)}`,fill:'none',stroke:CO.c3,'stroke-width':3,opacity:.85});
+    const vX=Math.sin(a0), vY=-Math.cos(a0), pX=Math.cos(a0), pY=Math.sin(a0);
+    c.el(F,'path',{d:`M${f1(s0x+vX*13)} ${f1(s0y+vY*13)}L${f1(s0x+pX*6)} ${f1(s0y+pY*6)}L${f1(s0x-pX*6)} ${f1(s0y-pY*6)}Z`,fill:CO.c3,opacity:.85});
+    // roue arrière : pneu, jante, rayons (tournent avec thw), moyeu
+    c.el(RU,'circle',{cx:HX,cy:HY,r:RW,fill:'none',stroke:CO.c2,'stroke-width':7});
+    c.el(RU,'circle',{cx:HX,cy:HY,r:76,fill:'none',stroke:CO.line,'stroke-width':3});
+    this.spokes=c.el(RU,'g',{});
+    for(let i=0;i<8;i++){const ca=Math.cos(i*Math.PI/4), sa=Math.sin(i*Math.PI/4);
+      c.el(this.spokes,'line',{x1:f1(HX+12*ca),y1:f1(HY+12*sa),x2:f1(HX+76*ca),y2:f1(HY+76*sa),stroke:CO.line,'stroke-width':3});}
+    c.el(this.spokes,'circle',{cx:HX+76,cy:HY,r:5,fill:CO.c3});
+    c.el(RU,'circle',{cx:HX,cy:HY,r:9,fill:CO.muted});
+    // cassette : les quatre pignons, même pas de chaîne
+    this.cogs=ZT.map(z=>c.el(RU,'circle',{cx:HX,cy:HY,r:f1(rOf(z)),fill:'none',stroke:CO.c2,'stroke-width':2,opacity:.3}));
+    this.teeth=c.el(RU,'path',{fill:'none',stroke:CO.c2,'stroke-width':3});
+    // plateau 48 dents
+    this.plateau=c.el(PL,'g',{});
+    c.el(this.plateau,'circle',{cx:C1.x,cy:C1.y,r:RP,fill:CO.c1,opacity:.12});
+    c.el(this.plateau,'circle',{cx:C1.x,cy:C1.y,r:RP,fill:'none',stroke:CO.c1,'stroke-width':4});
+    let tp='';
+    for(let i=0;i<48;i++){const a=i*Math.PI/24, ca=Math.cos(a), sa=Math.sin(a);
+      tp+=`M${f1(C1.x+69*ca)} ${f1(C1.y+69*sa)}L${f1(C1.x+82*ca)} ${f1(C1.y+82*sa)}`;}
+    c.el(this.plateau,'path',{d:tp,stroke:CO.c1,'stroke-width':3,fill:'none'});
+    c.el(this.plateau,'circle',{cx:C1.x,cy:C1.y,r:16,fill:CO.muted});
+    // dérailleur : patte, corps, cage et deux galets
+    this.dArm=c.el(DE,'line',{stroke:CO.muted,'stroke-width':5,'stroke-linecap':'round'});
+    this.dCage=c.el(DE,'line',{stroke:CO.acc,'stroke-width':6,'stroke-linecap':'round'});
+    this.pul=[0,1].map(()=>c.el(DE,'circle',{r:PR,fill:CO.bg,stroke:CO.ink,'stroke-width':3}));
+    // chaîne : trait plein + fond en pointillés = maillons (un creux par maillon, pas KP)
+    this.ch1=c.el(CH,'path',{fill:'none',stroke:CO.ink,'stroke-width':6,'stroke-linejoin':'round'});
+    this.ch2=c.el(CH,'path',{fill:'none',stroke:CO.bg,'stroke-width':3.5,'stroke-linejoin':'round',
+      'stroke-dasharray':(KP*.58).toFixed(2)+' '+(KP*.42).toFixed(2)});
+    // manivelle et pédale
+    this.arm=c.el(PE,'line',{stroke:CO.acc,'stroke-width':9,'stroke-linecap':'round'});
+    this.ped=c.el(PE,'g',{});
+    c.el(this.ped,'rect',{x:-17,y:-6,width:34,height:12,rx:5,fill:CO.acc,stroke:CO.bg,'stroke-width':2});
+    // flèche v : vitesse de la chaîne, collée au brin supérieur (c3)
+    this.aV=c.arrow(FL,CO.c3,5);
+    this.tV=c.el(FL,'text',{'font-size':18,'font-weight':700,fill:CO.c3,'text-anchor':'middle'});
+    this.tV.textContent='vitesse de la chaîne';
+    // cliquetis de roue libre
+    this.clic=c.el(LB,'text',{x:594,y:232,'font-size':17,fill:CO.muted});
+    this.clic.textContent='clic, clic';
+    // étiquettes
+    const lab=(p,x,y,txt,col,size=18)=>{const e=c.el(p,'text',{x,y,'font-size':size,fill:col});e.textContent=txt;return e;};
+    lab(LB,58,152,'plateau 48',CO.c1);
+    this.lCog=lab(LB,410,150,'pignon 16',CO.c2);
+    lab(LB,352,472,'dérailleur',CO.muted,16);
+    c.el(LB,'line',{x1:446,y1:466,x2:478,y2:384,stroke:CO.muted,'stroke-width':2});
+    // encart : vue de dessus, le dérailleur se décale latéralement
+    c.el(IN,'rect',{x:56,y:404,width:284,height:96,rx:10,fill:CO.panel,stroke:CO.line});
+    lab(IN,70,426,'vue de dessus',CO.muted,16);
+    c.el(IN,'line',{x1:96,y1:474,x2:306,y2:474,stroke:CO.line,'stroke-width':3});
+    c.el(IN,'rect',{x:308,y:466,width:10,height:16,fill:CO.muted});
+    this.bars=ZT.map((z,i)=>{const x=286-32*i, h=z*1.5;
+      const r=c.el(IN,'rect',{x:x-4,y:f1(474-h/2),width:8,height:h,rx:3,fill:CO.muted,opacity:.4});
+      const t=c.el(IN,'text',{x:x,y:444,'font-size':18,'text-anchor':'middle',fill:CO.muted}); t.textContent=z;
+      return {x,r,t};});
+    this.topChain=c.el(IN,'line',{stroke:CO.ink,'stroke-width':5,'stroke-linecap':'round'});
+    this.topCage=c.el(IN,'rect',{width:16,height:12,rx:3,fill:CO.acc});
+    this.hits=this.bars.map((b,i)=>{const h=c.el(IN,'rect',{x:b.x-16,y:432,width:32,height:66,fill:'transparent'});
+      h.style.cursor='pointer'; h.style.pointerEvents='none';
+      h.addEventListener('click',()=>{ if(c.state.handles<.5||c.state.u===i)return;
+        c.stop('u'); this.anim={from:c.state.u,to:i,t0:this.now,dur:RM?0:.8}; });
+      return h;});
+    // poignée pédale
+    this.hPed=c.el(HG,'circle',{r:15,fill:CO.ink,stroke:CO.bg,'stroke-width':3,opacity:0});
+    c.drag(this.hPed,
+      p=>{this.dragA=Math.atan2(p.y-C1.y,p.x-C1.x); this.draging=true;},
+      ()=>{this.draging=true;},
+      ()=>{this.draging=false; this.phi=this.dragA+W*this.now;});
+    // panneau droit
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:CO.panel,stroke:CO.line});
+    const pl=(y,txt,col,size=18)=>{const e=c.el(PN,'text',{x:700,y,'font-size':size,fill:col});e.textContent=txt;return e;};
+    pl(86,'rapport',CO.muted);
+    this.vRap=c.el(PN,'text',{x:700,y:132,'font-size':24});
+    pl(178,'tours de roue',CO.muted);
+    pl(200,'par tour de pédale',CO.muted);
+    this.vTr=c.el(PN,'text',{x:940,y:240,'font-size':24,'font-weight':700,'text-anchor':'end',fill:CO.ink});
+    pl(284,'distance par tour de pédale',CO.muted);
+    this.vDev=c.el(PN,'text',{x:940,y:316,'font-size':22,'font-weight':700,'text-anchor':'end',fill:CO.c3});
+    this.gDev=c.el(PN,'rect',{x:700,y:328,width:180,height:14,rx:4,fill:CO.c3});
+    pl(382,'effort à la pédale',CO.muted);
+    this.vFo=c.el(PN,'text',{x:940,y:382,'font-size':22,'font-weight':700,'text-anchor':'end',fill:CO.c1});
+    pl(404,'pour la même force à la roue',CO.muted,16);
+    this.gFo=c.el(PN,'rect',{x:700,y:418,width:137,height:14,rx:4,fill:CO.c1});
+    pl(474,'1 tour de roue = 2,10 m',CO.muted,16);
+  },
+  render(c,s,t){
+    const CO=this.CO, st=c.step();
+    this.now=t;
+    // continuité pédale/roue à chaque changement d'étape (phi et off repartent de la position courante)
+    if(st!==this.lastS){
+      this.phi=this.pth+W*t;
+      this.off=this.lw-(48/zOf(s.u))*this.pth;
+      this.tau0=t; this.pEnt=this.pth; this.wEnt=this.lw;
+      this.anim=null; this.lastS=st;
+    }
+    // choix de pignon (dernière étape) : petite transition pilotée ici
+    if(this.anim){
+      const p=this.anim.dur>0?Math.min(1,(t-this.anim.t0)/this.anim.dur):1;
+      s.u=this.anim.from+(this.anim.to-this.anim.from)*c.ease(p);
+      if(p>=1)this.anim=null;
+    }
+    const u=s.u, Z=zOf(u), R=48/Z, r2=rOf(Z), k=Math.round(u);
+    let thp;
+    if(this.draging) thp=this.dragA;
+    else if(s.free>.5) thp=this.pEnt-W*.6*(1-Math.exp(-(t-this.tau0)/.6));
+    else thp=this.phi-W*t;
+    if(this.pu!==null&&Math.abs(u-this.pu)>1e-9) this.off+=(48/zOf(this.pu)-R)*thp;
+    this.pu=u;
+    const thw=(s.free>.5)?(this.wEnt-R*W*(t-this.tau0)):(R*thp+this.off);
+    this.pth=thp; this.lw=thw;
+    // tangentes communes plateau / pignon engagé
+    const ddx=HX-C1.x, ddy=HY-C1.y, dd=Math.hypot(ddx,ddy), ux=ddx/dd, uy=ddy/dd;
+    const g=Math.acos(Math.max(-1,Math.min(1,(RP-r2)/dd))), cg=Math.cos(g), sg=Math.sin(g);
+    const nTx=ux*cg+uy*sg, nTy=-ux*sg+uy*cg, nBx=ux*cg-uy*sg, nBy=ux*sg+uy*cg;
+    const P1x=C1.x+RP*nTx, P1y=C1.y+RP*nTy, P2x=HX+r2*nTx, P2y=HY+r2*nTy;
+    const Q1x=C1.x+RP*nBx, Q1y=C1.y+RP*nBy, Q2x=HX+r2*nBx, Q2y=HY+r2*nBy;
+    // cage du dérailleur, sous le pignon engagé
+    const Jx=HX-10, Jy=HY+r2+28, Tx=Jx+12, Ty=Jy+36;
+    // chaîne, parcourue dans son sens de marche : dessus vers l'avant, galets en S, dessous vers l'arrière
+    const eT1x=Tx-8.37, eT1y=Ty+1.48, eT2x=Tx+4.25, eT2y=Ty-7.36;
+    const eJ1x=Jx+5.46, eJ1y=Jy+6.51, eJ2x=Jx+4.88, eJ2y=Jy-6.96;
+    const dch=`M${f1(P2x)} ${f1(P2y)}L${f1(P1x)} ${f1(P1y)}`+
+      `A${RP} ${RP} 0 1 0 ${f1(Q1x)} ${f1(Q1y)}`+
+      `L${f1(eT1x)} ${f1(eT1y)}A${PR} ${PR} 0 1 0 ${f1(eT2x)} ${f1(eT2y)}`+
+      `L${f1(eJ1x)} ${f1(eJ1y)}A${PR} ${PR} 0 0 0 ${f1(eJ2x)} ${f1(eJ2y)}`+
+      `L${f1(Q2x)} ${f1(Q2y)}A${f1(r2)} ${f1(r2)} 0 0 0 ${f1(P2x)} ${f1(P2y)}Z`;
+    c.set(this.ch1,{d:dch});
+    // un maillon = pas KP ; le défilement suit exactement la pédale
+    const dp=(((-thp*RP)%KP)+KP)%KP;
+    c.set(this.ch2,{d:dch,'stroke-dashoffset':(-dp).toFixed(2)});
+    // plateau et manivelle (antihoraire), roue et rayons
+    c.set(this.plateau,{transform:`rotate(${(thp*180/Math.PI).toFixed(2)} ${C1.x} ${C1.y})`});
+    c.set(this.spokes,{transform:`rotate(${(thw*180/Math.PI).toFixed(2)} ${HX} ${HY})`});
+    const Ex=C1.x+BR*Math.cos(thp), Ey=C1.y+BR*Math.sin(thp);
+    c.set(this.arm,{x1:C1.x,y1:C1.y,x2:f1(Ex),y2:f1(Ey)});
+    c.set(this.ped,{transform:`translate(${f1(Ex)} ${f1(Ey)})`});
+    c.set(this.hPed,{cx:f1(Ex),cy:f1(Ey),opacity:s.handles});
+    this.hPed.style.pointerEvents=s.handles>.5?'auto':'none';
+    // dents du pignon engagé (tournent avec la roue, même pas que la chaîne)
+    const nt=ZT[k]; let td='';
+    for(let i=0;i<nt;i++){const a=thw+i*2*Math.PI/nt, ca=Math.cos(a), sa=Math.sin(a);
+      td+=`M${f1(HX+(r2-3)*ca)} ${f1(HY+(r2-3)*sa)}L${f1(HX+(r2+7)*ca)} ${f1(HY+(r2+7)*sa)}`;}
+    c.set(this.teeth,{d:td});
+    this.cogs.forEach((el,i)=>c.set(el,{'stroke-width':i===k?4:2,opacity:i===k?1:.3}));
+    // dérailleur
+    c.set(this.dArm,{x1:HX+4,y1:HY+12,x2:Jx,y2:Jy});
+    c.set(this.dCage,{x1:Jx,y1:Jy,x2:Tx,y2:Ty});
+    c.set(this.pul[0],{cx:Jx,cy:Jy}); c.set(this.pul[1],{cx:Tx,cy:Ty});
+    // flèche v : vitesse de la chaîne, 20 px au-dessus du brin tendu, dans le sens de défilement
+    const sh=s.eff, tl=Math.hypot(P2x-P1x,P2y-P1y), vx=(P2x-P1x)/tl, vy=(P2y-P1y)/tl;
+    const ax=(P1x+P2x)/2+vy*20, ay=(P1y+P2y)/2-vx*20;
+    this.aV.set({x:ax+46*vx,y:ay+46*vy},{x:ax-46*vx,y:ay-46*vy},sh);
+    c.set(this.tV,{x:f1(ax),y:f1(ay-12),opacity:sh});
+    c.set(this.clic,{opacity:s.free*(0.55+0.45*Math.sin(t*14))});
+    // panneau (fractions et valeurs recalculées ensemble)
+    const Zd=fmtZ(Z), Rd=VM.fmt(R,2);
+    if(Zd!==this.kZ){this.kZ=Zd;
+      this.lCog.textContent='pignon '+Zd;
+      this.vRap.innerHTML=`<tspan fill="${CO.c1}" font-weight="700">48</tspan><tspan fill="${CO.muted}"> / </tspan><tspan fill="${CO.c2}" font-weight="700">${Zd}</tspan><tspan fill="${CO.muted}"> = </tspan><tspan fill="${CO.ink}" font-weight="700">${Rd}</tspan>`;
+      this.vTr.textContent=Rd+NB+'tr';
+      this.vDev.textContent=VM.fmt(R*2.1,1)+NB+'m';
+      this.vFo.textContent=VM.fmt(1200/Z,0)+NB+'%';
+      this.gDev.setAttribute('width',Math.max(2,240*R*2.1/8.4).toFixed(1));
+      this.gFo.setAttribute('width',Math.max(2,240*12/Z).toFixed(1));
+      document.getElementById('vf').innerHTML=
+        `<span class="frac"><span style="color:${CO.c1}">48</span><span style="color:${CO.c2}">${Zd}</span></span>`+
+        `<span style="color:${CO.ink}"> = ${Rd}${NB}tr</span>`;
+    }
+    // encart vue de dessus : la chaîne et la cage se décalent latéralement
+    const xi=286-32*u;
+    c.set(this.topChain,{x1:f1(xi),y1:452,x2:f1(xi),y2:496});
+    c.set(this.topCage,{x:f1(xi+12),y:466});
+    this.bars.forEach((b,i)=>{const on=i===k;
+      c.set(b.r,{fill:on?CO.c2:CO.muted,opacity:on?1:.4});
+      c.set(b.t,{fill:on?CO.c2:CO.muted,'font-weight':on?700:400});});
+    this.hits.forEach(h=>h.style.pointerEvents=s.handles>.5?'auto':'none');
+  },
+});
+</script></body></html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Triangulation et treillis</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Treillis Warren, méthode des nœuds (ΣF = 0 à chaque nœud, résolution exacte 18 × 18).
+   Portée : 5 nœuds de tablier espacés de D = 130 px, triangles équilatéraux (hauteur D·√3/2).
+   Charge P = 12 kN (1,2 t, g ≈ 10 N/kg) posée sur l'un des 5 nœuds du tablier.
+   Inconnues : 15 efforts de barres (traction > 0, compression < 0) + 3 réactions d'appui.
+   Carré articulé (étapes 1-2) : 4 barres de côté LS, rotules aux coins, posé sur 2 appuis fixes ;
+   la poussée latérale incline les montants de θ (0 → ~60°) : sommets hauts = bas + (LS·sin θ, −LS·cos θ). */
+const D=130, HY=D*Math.sqrt(3)/2, YB=410, X0=80, P=12, LS=160, AX=170, AY=407;
+const MEM=[[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[0,5],[5,1],[1,6],[6,2],[2,7],[7,3],[3,8],[8,4]];
+
+function solve(loadIdx){
+  const N=[];
+  for(let j=0;j<5;j++) N.push([j*D,0]);
+  for(let k=0;k<4;k++) N.push([(k+.5)*D,HY]);
+  const nU=MEM.length+3, n=18;
+  const A=Array.from({length:n},()=>new Array(nU).fill(0)), b=new Array(nU).fill(0);
+  MEM.forEach(([a,e],m)=>{ const dx=N[e][0]-N[a][0], dy=N[e][1]-N[a][1], L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L;
+    A[2*a][m]+=ux; A[2*a+1][m]+=uy; A[2*e][m]-=ux; A[2*e+1][m]-=uy; });
+  A[0][15]+=1; A[1][16]+=1; A[9][17]+=1;   // Hx et Ry à l'appui gauche (rotule), Ry à droite (rouleau)
+  b[2*loadIdx+1]=P;                         // somme des efforts de barres et réactions = charge, vers le haut
+  const u=b.slice();
+  for(let c=0;c<nU;c++){ let p=c; for(let r=c+1;r<n;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
+    if(Math.abs(A[p][c])<1e-10) return MEM.map(()=>0);
+    if(p!==c){ const q=A[c];A[c]=A[p];A[p]=q; const v=u[c];u[c]=u[p];u[p]=v; }
+    for(let r=c+1;r<n;r++){ const f=A[r][c]/A[c][c]; if(!f) continue;
+      for(let k=c;k<nU;k++) A[r][k]-=f*A[c][k]; u[r]-=f*u[c]; } }
+  const x=new Array(nU).fill(0);
+  for(let r=nU-1;r>=0;r--){ let s=u[r]; for(let k=r+1;k<nU;k++) s-=A[r][k]*x[k]; x[r]=s/A[r][r]; }
+  return x.slice(0,15);
+}
+
+VM.run({
+  title:'Triangulation et treillis', level:'Niveau 4',
+  base:{push:0, diag:0, bridge:0, load:0, alt:0, formula:0, handles:0, lpos:2},
+  hint:'✋ glisse la charge le long du tablier',
+  formula:'<span>Chaque nœud : ΣF = 0</span><span>·</span><span>F = </span>'+VM.frac('R','sin 60°','var(--c1)')+'<span> = </span><span id="vF"></span>',
+  steps:[
+    {caption:'Poussée latérale : le carré s’affaisse.', tag:'contre-exemple', state:{push:1}, dur:5200},
+    {caption:'Une diagonale : le triangle bloque tout.', tag:'règle', state:{diag:1}, dur:5200},
+    {caption:'Un pont fait de triangles.', state:{bridge:1, push:0, diag:0}, dur:4600},
+    {caption:'Charge au centre : haut comprimé, bas tendu.', tag:'règle', state:{load:1, lpos:2, formula:1}, dur:6500},
+    {caption:'Diagonales alternées : Eiffel, grues, ponts.', tag:'exemple', state:{alt:1}, dur:5500},
+    {caption:'À toi : déplace la charge.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    this.FOR=[]; for(let i=0;i<5;i++) this.FOR.push(solve(i));
+    this.PT=[]; for(let j=0;j<5;j++) this.PT.push({x:X0+j*D, y:YB});
+    for(let k=0;k<4;k++) this.PT.push({x:X0+(k+.5)*D, y:YB-HY});
+
+    // ---- carré articulé (étapes 1-2) ----
+    const SQ=c.layer('sq');
+    c.el(SQ,'line',{x1:140,y1:436,x2:360,y2:436,stroke:col.line,'stroke-width':3});
+    for(let x=148;x<360;x+=24) c.el(SQ,'line',{x1:x,y1:438,x2:x-12,y2:451,stroke:col.line,'stroke-width':2});
+    c.el(SQ,'path',{d:'M170 407L153 436L187 436Z',fill:col.muted,stroke:col.line,'stroke-width':2});
+    c.el(SQ,'path',{d:'M330 407L313 436L347 436Z',fill:col.muted,stroke:col.line,'stroke-width':2});
+    this.sqTris=[c.el(SQ,'path',{fill:col.c4,opacity:0}),c.el(SQ,'path',{fill:col.c4,opacity:0})];
+    const bar=()=>c.el(SQ,'line',{stroke:col.acc,'stroke-width':13,'stroke-linecap':'round'});
+    this.bAB=bar(); this.bBC=bar(); this.bCD=bar(); this.bDA=bar();
+    this.sqDiag=c.el(SQ,'line',{stroke:col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    this.sqDiagA=[c.arrow(SQ,col.c4,4),c.arrow(SQ,col.c4,4)];
+    this.sqPins=[0,1,2,3].map(()=>c.el(SQ,'circle',{r:6.5,fill:col.bg,stroke:col.ink,'stroke-width':2.5}));
+    this.pushAr=c.arrow(SQ,col.c1,5);
+
+    // ---- treillis (étapes 3-6) ----
+    const TR=c.layer('tr'), AR=c.layer('ar');
+    c.el(TR,'line',{x1:44,y1:456,x2:636,y2:456,stroke:col.line,'stroke-width':3});
+    for(let x=52;x<636;x+=24) c.el(TR,'line',{x1:x,y1:458,x2:x-12,y2:471,stroke:col.line,'stroke-width':2});
+    c.el(TR,'path',{d:'M80 416L63 456L97 456Z',fill:col.muted,stroke:col.line,'stroke-width':2});
+    c.el(TR,'path',{d:'M600 416L584 448L616 448Z',fill:col.muted,stroke:col.line,'stroke-width':2});
+    c.el(TR,'circle',{cx:592,cy:452,r:4,fill:col.muted,stroke:col.line,'stroke-width':2});
+    c.el(TR,'circle',{cx:608,cy:452,r:4,fill:col.muted,stroke:col.line,'stroke-width':2});
+    this.base=[]; this.fC1=[]; this.fC4=[]; this.aC1=[]; this.aC4=[];
+    MEM.forEach(([a,e])=>{
+      const A=this.PT[a], B=this.PT[e];
+      this.base.push(c.el(TR,'line',{x1:A.x,y1:A.y,x2:B.x,y2:B.y,stroke:col.muted,'stroke-width':5,'stroke-linecap':'round'}));
+      this.fC1.push(c.el(TR,'line',{x1:A.x,y1:A.y,x2:B.x,y2:B.y,stroke:col.c1,'stroke-linecap':'round',opacity:0}));
+      this.fC4.push(c.el(TR,'line',{x1:A.x,y1:A.y,x2:B.x,y2:B.y,stroke:col.c4,'stroke-linecap':'round',opacity:0}));
+      this.aC1.push([c.arrow(AR,col.c1,4), c.arrow(AR,col.c1,4)]);
+      this.aC4.push([c.arrow(AR,col.c4,4), c.arrow(AR,col.c4,4)]);
+    });
+    this.dots=this.PT.map(pt=>c.el(TR,'circle',{cx:pt.x,cy:pt.y,r:5,fill:col.bg,stroke:col.ink,'stroke-width':2}));
+    this.labH=c.el(TR,'text',{x:340,y:282,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.c1});
+    this.labH.textContent='compression';
+    this.labB=c.el(TR,'text',{x:340,y:444,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:col.c4});
+    this.labB.textContent='traction';
+
+    // ---- charge (poignée) ----
+    const LD=c.layer('ld');
+    this.ldg=c.el(LD,'g',{});
+    this.box=c.el(this.ldg,'rect',{x:310,y:360,width:60,height:46,rx:8,fill:col.c2});
+    this.boxT=c.el(this.ldg,'text',{y:390,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:col.bg});
+    this.boxT.textContent='1,2 t';
+    this.aW=c.arrow(this.ldg,col.c2,5);
+    c.drag(this.ldg,p=>{ c.stop('lpos'); c.state.lpos=c.clamp(Math.round((p.x-X0)/D),0,4); });
+
+    // ---- panneau droit ----
+    const PN=c.layer('pn');
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    const txt=(parent,x,y,str,size,fill,anchor,w)=>{ const e=c.el(parent,'text',{x,y,'font-size':size,'text-anchor':anchor||'start',fill,'font-weight':w||400}); e.textContent=str; return e; };
+    // légende compression / traction
+    c.el(PN,'line',{x1:698,y1:84,x2:758,y2:84,stroke:col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(PN,'circle',{cx:698,cy:84,r:5,fill:col.bg,stroke:col.ink,'stroke-width':2});
+    c.el(PN,'circle',{cx:758,cy:84,r:5,fill:col.bg,stroke:col.ink,'stroke-width':2});
+    this.leg1=c.arrow(PN,col.c1,3); this.leg1.set({x:716,y:66},{x:702,y:66},1);
+    this.leg2=c.arrow(PN,col.c1,3); this.leg2.set({x:740,y:66},{x:754,y:66},1);
+    txt(PN,772,90,'compression',18,col.c1,'start',700);
+    c.el(PN,'line',{x1:698,y1:140,x2:758,y2:140,stroke:col.c4,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(PN,'circle',{cx:698,cy:140,r:5,fill:col.bg,stroke:col.ink,'stroke-width':2});
+    c.el(PN,'circle',{cx:758,cy:140,r:5,fill:col.bg,stroke:col.ink,'stroke-width':2});
+    this.leg3=c.arrow(PN,col.c4,3); this.leg3.set({x:702,y:158},{x:718,y:158},1);
+    this.leg4=c.arrow(PN,col.c4,3); this.leg4.set({x:754,y:158},{x:738,y:158},1);
+    txt(PN,772,146,'traction',18,col.c4,'start',700);
+    c.el(PN,'line',{x1:694,y1:182,x2:946,y2:182,stroke:col.line,'stroke-width':1.5});
+    // bloc carré (étapes 1-2)
+    this.gSq=c.el(PN,'g',{});
+    txt(this.gSq,694,214,'barres',18,col.muted); this.vBarres=txt(this.gSq,946,214,'4',20,col.ink,'end',700);
+    txt(this.gSq,694,250,'triangles',18,col.muted); this.vTris=txt(this.gSq,946,250,'0',20,col.ink,'end',700);
+    c.el(this.gSq,'line',{x1:694,y1:276,x2:946,y2:276,stroke:col.line,'stroke-width':1.5});
+    // bloc efforts (étapes 4-6)
+    this.gVal=c.el(PN,'g',{});
+    txt(this.gVal,694,214,'charge P',18,col.muted); this.vP=txt(this.gVal,946,214,'12,0\u00A0kN',20,col.c2,'end',700);
+    txt(this.gVal,694,250,'appui gauche',18,col.muted); this.vR0=txt(this.gVal,946,250,'',20,col.ink,'end',700);
+    txt(this.gVal,694,286,'appui droit',18,col.muted); this.vR4=txt(this.gVal,946,286,'',20,col.ink,'end',700);
+    c.el(this.gVal,'line',{x1:694,y1:312,x2:946,y2:312,stroke:col.line,'stroke-width':1.5});
+    txt(this.gVal,694,348,'membrure haute',18,col.muted); this.vHaut=txt(this.gVal,946,348,'',20,col.c1,'end',700);
+    txt(this.gVal,694,384,'membrure basse',18,col.muted); this.vBas=txt(this.gVal,946,384,'',20,col.c4,'end',700);
+    txt(this.gVal,694,420,'diagonale max',18,col.muted); this.vDiag=txt(this.gVal,946,420,'',20,col.c1,'end',700);
+    txt(PN,694,458,'ΣF = 0 à chaque nœud',16,col.muted);
+    txt(PN,694,480,'g ≈ 10 N/kg',16,col.muted);
+    txt(c.layer('fig'),44,522,'Schéma, pas à l’échelle',16,col.muted);
+    this.vF=document.getElementById('vF');
+  },
+  render(c,s,t){
+    const col=c.col, KN='\u00A0kN';
+    // carré articulé : θ = inclinaison des montants (0 → ~60°), annulée par la diagonale
+    const th=s.push*(1-s.diag)*(0.93+0.07*Math.sin(t*1.4))*1.047;
+    const A={x:AX,y:AY}, B={x:AX+LS,y:AY}, Dp={x:AX+LS*Math.sin(th),y:AY-LS*Math.cos(th)}, Cp={x:AX+LS*(1+Math.sin(th)),y:AY-LS*Math.cos(th)};
+    c.set(c.layer('sq'),{opacity:1-s.bridge});
+    c.line(this.bAB,A,B); c.line(this.bBC,B,Cp); c.line(this.bCD,Cp,Dp); c.line(this.bDA,A,Dp);
+    c.set(this.sqTris[0],{d:'M'+A.x+' '+A.y+'L'+B.x+' '+B.y+'L'+Cp.x+' '+Cp.y+'Z',opacity:0.12*s.diag});
+    c.set(this.sqTris[1],{d:'M'+A.x+' '+A.y+'L'+Cp.x+' '+Cp.y+'L'+Dp.x+' '+Dp.y+'Z',opacity:0.12*s.diag});
+    c.line(this.sqDiag,A,Cp); c.set(this.sqDiag,{opacity:s.diag});
+    const dg=Math.hypot(Cp.x-A.x,Cp.y-A.y)||1, gx=(Cp.x-A.x)/dg, gy=(Cp.y-A.y)/dg;
+    this.sqDiagA[0].set({x:A.x+gx*dg*.18,y:A.y+gy*dg*.18},{x:A.x+gx*dg*.36,y:A.y+gy*dg*.36},s.diag);
+    this.sqDiagA[1].set({x:Cp.x-gx*dg*.18,y:Cp.y-gy*dg*.18},{x:Cp.x-gx*dg*.36,y:Cp.y-gy*dg*.36},s.diag);
+    [A,B,Cp,Dp].forEach((p,i)=>c.set(this.sqPins[i],{cx:p.x,cy:p.y}));
+    this.pushAr.set({x:Dp.x-84,y:Dp.y-26},{x:Dp.x-16,y:Dp.y-26}, s.push*(1-s.bridge));
+    // treillis : couleurs et flèches selon l'effort de chaque barre
+    const i=Math.round(s.lpos), F=this.FOR[i];
+    for(let m=0;m<15;m++){
+      const f=F[m], a=Math.abs(f), sig=a>=0.4?1:0;
+      const af=s.alt>.5?(m>=7?0.72+0.28*Math.sin(t*3):0.3):1;
+      const op=s.load*sig*af, w=Math.min(15,3+0.9*a);
+      c.set(this.fC1[m],{opacity:op*(f<0?1:0),'stroke-width':w});
+      c.set(this.fC4[m],{opacity:op*(f>0?1:0),'stroke-width':w});
+      const A=this.PT[MEM[m][0]], B=this.PT[MEM[m][1]];
+      const ux=(B.x-A.x)/130, uy=(B.y-A.y)/130, cx=(A.x+B.x)/2, cy=(A.y+B.y)/2;
+      const d2=6+Math.min(59,8+8*a);
+      this.aC1[m][0].set({x:cx-6*ux,y:cy-6*uy},{x:cx-d2*ux,y:cy-d2*uy},op*(f<0?1:0));
+      this.aC1[m][1].set({x:cx+6*ux,y:cy+6*uy},{x:cx+d2*ux,y:cy+d2*uy},op*(f<0?1:0));
+      this.aC4[m][0].set({x:cx-d2*ux,y:cy-d2*uy},{x:cx-6*ux,y:cy-6*uy},op*(f>0?1:0));
+      this.aC4[m][1].set({x:cx+d2*ux,y:cy+d2*uy},{x:cx+6*ux,y:cy+6*uy},op*(f>0?1:0));
+    }
+    c.set(c.layer('tr'),{opacity:s.bridge});
+    c.set(c.layer('ar'),{opacity:s.bridge});
+    c.set(this.labH,{opacity:s.load}); c.set(this.labB,{opacity:s.load});
+    // charge
+    const bx=this.PT[i].x;
+    c.set(this.ldg,{opacity:s.load});
+    c.set(this.box,{x:bx-30});
+    c.set(this.boxT,{x:bx});
+    this.aW.set({x:bx,y:305},{x:bx,y:354},s.load);
+    this.ldg.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.ldg.style.cursor=s.handles>.5?'grab':'default';
+    // panneau
+    c.set(this.gSq,{opacity:1-s.bridge});
+    c.set(this.gVal,{opacity:s.load});
+    this.vBarres.textContent=s.diag>=.5?'5':'4';
+    this.vTris.textContent=s.diag>=.5?'2':'0';
+    const R0=3*(4-i), R4=3*i;
+    this.vR0.textContent=VM.fmt(R0,1)+KN;
+    this.vR4.textContent=VM.fmt(R4,1)+KN;
+    let comp=0, tens=0, dv=0;
+    for(let m=4;m<7;m++) comp=Math.min(comp,F[m]);
+    for(let m=0;m<4;m++) tens=Math.max(tens,F[m]);
+    for(let m=7;m<15;m++) if(Math.abs(F[m])>Math.abs(dv)) dv=F[m];
+    this.vHaut.textContent=VM.fmt(comp,1)+KN;
+    this.vBas.textContent=(tens>0?'+':'')+VM.fmt(tens,1)+KN;
+    this.vDiag.textContent=(dv>0?'+':'')+VM.fmt(dv,1)+KN;
+    c.set(this.vDiag,{fill:dv<0?col.c1:col.c4});
+    this.vF.textContent=VM.fmt(Math.abs(F[7]),1)+KN;
+  },
+});
+</script></body></html>

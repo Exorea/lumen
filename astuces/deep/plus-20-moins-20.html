@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plus 20 % puis moins 20 % · Pour aller plus loin · Astuces · Lumen</title>
+<link rel="stylesheet" href="../lib/deep.css">
+<link rel="stylesheet" href="../../lib/lumen.css">
+</head>
+<body>
+<header class="lumen-top">
+<div class="lt-in">
+<nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Astuces</a><i>·</i><b>Plus 20 % puis moins 20 %</b></nav>
+<span class="lt-acts"><a href="../pages/plus-20-moins-20.html">▶ Animation</a><span class="lvl">Calcul mental</span></span>
+</div>
+</header>
+<article class="deep">
+<h1>Plus 20 % puis moins 20 %</h1>
+<p class="lede">Une hausse de 20 % suivie d'une baisse de 20 % : le prix devrait revenir au point de départ, non ? Il s'arrête 4 % plus bas. Cette page explique pourquoi les deux taux ne s'annulent jamais tout à fait, et comment prévoir l'écart d'un coup de calcul.</p>
+
+<h2>L'astuce</h2>
+<p>Enchaîner une hausse de p % puis une baisse de p % ne ramène pas au prix de départ : le prix final vaut le départ multiplié par 1 − p², toujours plus petit que 1.</p>
+<div class="formula">(1 + p) × (1 − p) = 1 − p²</div>
+<p>Ici p est le taux écrit en décimal : 0,2 pour 20 %, 0,5 pour 50 %. La baisse s'applique au nouveau prix, déjà grossi par la hausse : elle retire donc plus d'euros que la hausse n'en a ajoutés.</p>
+
+<h2>Mode d'emploi, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Règle graduée des prix : départ à 100 €, hausse de 20 % jusqu'à 120 €, baisse de 20 % qui s'arrête à 96 €">
+  <line x1="60" y1="250" x2="580" y2="250" stroke="#3a4566" stroke-width="2"/>
+  <line x1="60" y1="246" x2="60" y2="254" stroke="#3a4566" stroke-width="2"/>
+  <line x1="220" y1="246" x2="220" y2="254" stroke="#3a4566" stroke-width="2"/>
+  <line x1="380" y1="246" x2="380" y2="254" stroke="#3a4566" stroke-width="2"/>
+  <line x1="540" y1="246" x2="540" y2="254" stroke="#3a4566" stroke-width="2"/>
+  <text x="60" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">0 €</text>
+  <text x="220" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">50 €</text>
+  <text x="380" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">100 €</text>
+  <text x="540" y="272" text-anchor="middle" font-size="13" fill="#8a95b3">150 €</text>
+  <line x1="380" y1="60" x2="380" y2="245" stroke="#ffd166" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <text x="380" y="48" text-anchor="middle" font-size="13" fill="#ffd166">départ : 100 €</text>
+  <line x1="380" y1="90" x2="444" y2="90" stroke="#ff7a59" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="452,90 440,84 440,96" fill="#ff7a59"/>
+  <text x="412" y="78" text-anchor="middle" font-size="14" fill="#ff7a59">+20 %</text>
+  <text x="460" y="112" text-anchor="start" font-size="14" fill="#ff7a59">120 €</text>
+  <line x1="444" y1="150" x2="367" y2="150" stroke="#4fd1c5" stroke-width="4" stroke-linecap="round"/>
+  <polygon points="367,150 379,144 379,156" fill="#4fd1c5"/>
+  <text x="405" y="172" text-anchor="middle" font-size="14" fill="#4fd1c5">−20 %</text>
+  <line x1="367" y1="150" x2="367" y2="245" stroke="#4fd1c5" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <text x="360" y="212" text-anchor="end" font-size="14" fill="#6ee7a0">96 €, pas 100 €</text>
+</svg>
+<figcaption>Le prix monte de 100 € à 120 € (+20 %), puis la baisse de 20 % s'applique à 120 € : elle retire 24 € et laisse le prix à 96 €. Les 4 € manquants sont la trace de la hausse passée.</figcaption>
+</figure>
+<ol>
+  <li>Note le prix de départ : 100 €.</li>
+  <li>Applique la hausse : 100 × 1,2 = 120 €. Le multiplicateur d'une hausse de 20 % est 1,2.</li>
+  <li>Applique la baisse au nouveau prix : 20 % de 120, c'est 24, donc 120 − 24 = 96 €.</li>
+  <li>Compare au départ : il manque 4 €. Ces 4 €, c'est 20 % appliqués à 120 au lieu de 100.</li>
+  <li>Change le taux et recommence : plus il est grand, plus l'écart se creuse.</li>
+</ol>
+<div class="note good"><b>Exemple 1.</b> Avec 20 % : ×1,2 puis ×0,8, soit ×0,96 au total. De 100 €, le prix tombe à 96 € : une perte finale de 4 %, alors que les deux taux semblaient se compenser.</div>
+<div class="note good"><b>Exemple 2.</b> Avec 50 % : 100 € passent à 150 €, puis une baisse de 50 % les fait tomber à 75 €. Bilan : ×0,75, une perte de 25 % sur l'aller-retour.</div>
+
+<h2>Pourquoi ça marche</h2>
+<p>Une hausse de p % multiplie le prix par (1 + p), une baisse de p % le multiplie par (1 − p). Enchaîner les deux revient à multiplier par le produit des deux multiplicateurs :</p>
+<p>(1 + p) × (1 − p) = 1 − p²</p>
+<p>Comme p² est toujours positif (dès que p n'est pas nul), le produit 1 − p² est toujours plus petit que 1 : le prix final est toujours plus bas que le prix de départ. Ce n'est pas un hasard, c'est le carré de l'écart qui revient toujours en moins.</p>
+<p>Autre lecture, en euros : la hausse ajoute p fois le prix de départ, mais la baisse retire p fois le nouveau prix, qui est plus grand. Avec 20 %, la hausse ajoute 20 €, la baisse retire 24 € : les 4 € d'écart, c'est exactement p × le gain de la hausse, soit 20 % de 20 €.</p>
+
+<h2>Limites et pièges</h2>
+<div class="note pitfall"><b>« +20 % puis −20 %, ça s'annule. » Faux.</b> Les deux taux ne portent pas sur le même prix : la hausse s'applique au prix de départ, la baisse au prix déjà monté. C'est justement ce décalage qui laisse une perte de p².</div>
+<div class="note pitfall"><b>L'ordre ne change rien… au résultat final.</b> Baisser de 20 % puis monter de 20 % donne exactement le même prix final (×0,96), car la multiplication est commutative : (1 − p)(1 + p) = (1 + p)(1 − p). En revanche, les étapes intermédiaires diffèrent : le prix ne passe pas par les mêmes valeurs.</div>
+<div class="note pitfall"><b>Plus le taux est grand, plus la perte explose.</b> La perte relative est p² : à 10 %, elle ne vaut que 1 % (×0,99) ; à 50 %, elle monte à 25 % (×0,75). Doubler le taux quadruple la perte. Pour les petits taux, l'effet est presque invisible, ce qui entretient l'illusion que « ça revient au même ».</div>
+<div class="note pitfall"><b>Pour revenir au départ, il faut un taux asymétrique.</b> Après une baisse de 20 %, une hausse de 20 % ne suffit pas : il faut une hausse de 25 % (×1,25 = 1 ÷ 0,8) pour retrouver le prix initial. De même, après une hausse de 20 %, il faut baisser d'environ 16,7 % (÷1,2 = ×5/6) pour revenir.</div>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="fois-11.html">Multiplier par 11</a></li>
+  <li><a href="fois-5-9-25.html">Cinq, neuf, vingt-cinq</a></li>
+  <li><a href="moins-fois-moins.html">Moins fois moins</a></li>
+  <li><a href="table-pliee.html">La table qui se plie</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/plus-20-moins-20.html">▶ Revoir l'animation</a>
+</article>
+</body>
+</html>

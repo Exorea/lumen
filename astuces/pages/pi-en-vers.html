@@ -1,0 +1,183 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Pi en vers</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pi en vers : « Que j'aime à faire apprendre un nombre utile aux sages ».
+   Chaque mot laisse tomber un chiffre : son nombre de lettres, dans l'ordre.
+   Que 3, j' 1, aime 4, à 1, faire 5, apprendre 9, un 2, nombre 6, utile 5,
+   aux 3, sages 5 → π ≈ 3,1415926535. Piège : lire « j'aime » comme un seul
+   mot de 5 lettres décale toute la file (3,515926535 ≠ π) : « j' » est un mot
+   à part et l'apostrophe ne compte pas. */
+const MOTS=['Que','j’','aime','à','faire','apprendre','un','nombre','utile','aux','sages'];
+const NB=[3,1,4,1,5,9,2,6,5,3,5];
+const DEC='31415926535';
+const FAUX=[3,5,1,5,9,2,6,5,3,5];
+const SLOT=i=>52+i*50, FY=348;   // file de décimales : 11 cases, x 52 à 552
+
+VM.run({
+  title:'Pi en vers', level:'Géométrie et nombres', split:660,
+  base:{w0:0,w1:0,w2:0,w3:0,w4:0,w5:0,w6:0,w7:0,w8:0,w9:0,w10:0,
+        file:0,regle:0,piege:0,lim:0,handles:0,formula:0},
+  hint:'✋ touche les mots, un à un',
+  steps:[
+    {caption:'Un vers pour retenir π.', state:{}, dur:4200},
+    {caption:'Mot après mot : 3, 1, 4, 1, 5, 9.', tag:'exemple',
+     state:{file:1,w0:1,w1:1,w2:1,w3:1,w4:1,w5:1}, tween:2600, dur:6500},
+    {caption:'Chaque mot donne son nombre de lettres.', tag:'règle', state:{regle:1}, dur:6000},
+    {caption:'Le vers entier : 3,1415926535.', tag:'exemple',
+     state:{w6:1,w7:1,w8:1,w9:1,w10:1,formula:1}, tween:2200, dur:6200},
+    {caption:'Piège : « j’aime » lu comme un mot.', tag:'contre-exemple', state:{piege:1}, dur:7000},
+    {caption:'Onze chiffres : largement assez.', tag:'limite', state:{piege:0,lim:1}, dur:6800},
+    {caption:'À toi : touche les mots, un à un.',
+     state:{w6:0,w7:0,w8:0,w9:0,w10:0,handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const VE=c.layer('vers'), RA=c.layer('file'), DI=c.layer('chiffres'),
+          RE=c.layer('regle'), PI=c.layer('piege'), LI=c.layer('limite'),
+          HI=c.layer('touch'), PA=c.layer('panneau');
+    this.RE=RE; this.PI=PI; this.LI=LI; this.G=null;
+    this.mt={}; this.lastT=0;              // mini-tweens des clics (dernière étape)
+    addEventListener('vm-step',()=>{ this.mt={}; });
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{}); e.textContent=txt; return e;};
+    // ----- le vers : deux lignes de mots, positions mesurées -----
+    this.M=[];
+    for(const [a,b,ly] of [[0,6,118],[6,11,218]]){
+      let x=52;
+      for(let i=a;i<b;i++){
+        const bs=c.el(VE,'text',{x:x,y:ly,'font-size':34,'font-weight':700,fill:c.col.c3});
+        bs.textContent=MOTS[i];
+        const wd=bs.getComputedTextLength();
+        const ov=c.el(VE,'text',{x:x,y:ly,'font-size':34,'font-weight':700,fill:c.col.c1,opacity:0});
+        ov.textContent=MOTS[i];
+        const cx=x+wd/2;
+        const lab=c.el(RE,'text',{x:cx,y:ly-40,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+        lab.textContent=NB[i];
+        const dig=c.el(DI,'text',{x:cx,y:ly+34,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+        dig.textContent=NB[i];
+        const hit=c.el(HI,'rect',{x:x-9,y:ly-42,width:wd+18,height:54,fill:'transparent'});
+        hit.style.pointerEvents='none';
+        c.drag(hit, ()=>{},
+          ()=>{ if(c.state.handles<0.5) return;
+                c.stop('w'+i);
+                const to=(c.state['w'+i]>0.5)?0:1;
+                this.mt[i]={from:c.state['w'+i],to:to,t0:this.lastT}; });
+        this.M.push({x:x,cx:cx,wd:wd,y:ly,over:ov,dig:dig,hit:hit});
+        x+=wd+18;
+      }
+    }
+    // ----- la file : cases, virgule, verdict -----
+    for(let i=0;i<11;i++)
+      c.el(RA,'line',{x1:SLOT(i)-17,y1:FY+14,x2:SLOT(i)+17,y2:FY+14,
+        stroke:c.col.muted,'stroke-width':3,'stroke-linecap':'round'});
+    this.virg=c.el(RA,'text',{x:77,y:FY,'font-size':36,'font-weight':700,fill:c.col.ink,opacity:0});
+    this.virg.textContent=',';
+    this.okFig=c.el(RA,'text',{x:585,y:FY+6,'font-size':24,'font-weight':700,fill:c.col.good,opacity:0});
+    this.okFig.textContent='= π';
+    // ----- piège : « j'aime » pris pour un seul mot -----
+    const j1=this.M[1], j2=this.M[2];
+    c.el(PI,'rect',{x:j1.x-12,y:80,width:(j2.x+j2.wd+12)-(j1.x-12),height:52,rx:10,
+      fill:'none',stroke:c.col.c2,'stroke-width':3.5});
+    const pl=c.el(PI,'text',{x:52,y:408,'font-size':19,'font-weight':700,fill:c.col.c2});
+    pl.textContent='si « j’aime » = un seul mot';
+    for(let j=0;j<10;j++){
+      const d=c.el(PI,'text',{x:SLOT(j),y:448,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+      d.textContent=FAUX[j];
+    }
+    const fv=c.el(PI,'text',{x:77,y:448,'font-size':36,'font-weight':700,fill:c.col.c2});
+    fv.textContent=',';
+    const ko=c.el(PI,'text',{x:585,y:454,'font-size':24,'font-weight':700,fill:c.col.c2});
+    ko.textContent='≠ π';
+    // ----- limite -----
+    const la=c.el(LI,'text',{x:320,y:420,'font-size':25,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    la.textContent='Assez pour les calculs courants.';
+    const lb=c.el(LI,'text',{x:320,y:462,'font-size':20,'text-anchor':'middle'});
+    tsp(lb,'π continue : ',{fill:c.col.ink,'font-weight':700});
+    tsp(lb,'8979323846…',{fill:c.col.muted});
+    const lc=c.el(LI,'text',{x:320,y:494,'font-size':19,'text-anchor':'middle',fill:c.col.muted});
+    lc.textContent='pour la suite : d’autres vers';
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.piG=c.el(PA,'text',{x:820,y:290,'font-size':130,'font-weight':700,'text-anchor':'middle',fill:c.col.ink,opacity:0.12});
+    this.piG.textContent='π';
+    this.G=c.el(PA,'g',{opacity:0});
+    const dl=c.el(this.G,'text',{x:700,y:88,'font-size':18,fill:c.col.muted});
+    dl.textContent='le vers donne';
+    this.asse=c.el(this.G,'text',{x:700,y:136,'font-size':32,'font-weight':700,fill:c.col.good});
+    this.ch=[];
+    for(const ch of ['3',',','1','4','1','5','9','2','6','5','3','5'])
+      this.ch.push(tsp(this.asse,ch,{}));
+    this.okPan=c.el(this.G,'text',{x:700,y:172,'font-size':24,'font-weight':700,fill:c.col.good,opacity:0});
+    this.okPan.textContent='= π';
+    const ml=c.el(this.G,'text',{x:700,y:226,'font-size':19,fill:c.col.muted});
+    ml.textContent='mots posés';
+    this.cnt=c.el(this.G,'text',{x:940,y:226,'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    // piège, dans le panneau
+    this.piegePan=c.el(PA,'g',{opacity:0});
+    const ql=c.el(this.piegePan,'text',{x:700,y:270,'font-size':18,'font-weight':700,fill:c.col.c2});
+    ql.textContent='si « j’aime » = un mot';
+    const qn=c.el(this.piegePan,'text',{x:700,y:314,'font-size':32,'font-weight':700,fill:c.col.c2});
+    for(const ch of '3,515926535') tsp(qn,ch,{});
+    const qv=c.el(this.piegePan,'text',{x:700,y:350,'font-size':24,'font-weight':700,fill:c.col.c2});
+    qv.textContent='≠ π';
+    // limite, dans le panneau
+    this.limPan=c.el(PA,'g',{opacity:0});
+    c.el(this.limPan,'rect',{x:700,y:372,width:240,height:54,rx:10,fill:'none',stroke:c.col.good,'stroke-width':3});
+    const bt=c.el(this.limPan,'text',{x:820,y:406,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+    bt.textContent='11 chiffres suffisent';
+    const cl=c.el(this.limPan,'text',{x:700,y:452,'font-size':20,'font-weight':700,fill:c.col.ink});
+    cl.textContent='π continue :';
+    const cv=c.el(this.limPan,'text',{x:700,y:486,'font-size':22,'font-weight':700,fill:c.col.muted});
+    cv.textContent='8979323846…';
+    // formule
+    c.formula.innerHTML='<span>π</span><span>≈</span><span id="fpi" style="color:'+c.col.good+'">3,1415926535</span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    // mini-tweens des clics (le moteur reprend la main à chaque changement d'étape)
+    for(const k in this.mt){ const m=this.mt[k], u=c.clamp((t-m.t0)/0.5,0,1);
+      s['w'+k]=m.from+(m.to-m.from)*c.ease(u); if(u>=1) delete this.mt[k]; }
+    // ----- mots allumés et chiffres qui tombent (cascade par seuils) -----
+    const lit=[], fal=[];
+    for(let i=0;i<11;i++){
+      const thr=i*0.055, w=s['w'+i];
+      lit[i]=c.smooth(thr,thr+0.22,w);
+      fal[i]=c.smooth(thr+0.10,thr+0.42,w);
+      const m=this.M[i], p=fal[i];
+      c.set(m.over,{opacity:lit[i]});
+      c.set(m.dig,{x:c.lerp(m.cx,SLOT(i),p),y:c.lerp(m.y+34,FY,p),
+        'font-size':34+12*p,opacity:c.smooth(thr+0.04,thr+0.14,w)});
+    }
+    let full=1; for(let i=0;i<11;i++) full=Math.min(full,fal[i]);
+    let k=0; while(k<11&&fal[k]>0.5)k++;
+    let n=0; for(let i=0;i<11;i++) if(fal[i]>0.5)n++;
+    // ----- figure : virgule et verdict -----
+    c.set(this.virg,{opacity:fal[0]});
+    c.set(this.okFig,{opacity:full});
+    // textes de l'étape limite : masqués à la dernière étape tant que la file est incomplète
+    const limVis=(s.handles>0.5)?full:1;
+    // ----- panneau -----
+    c.set(this.G,{opacity:s.file});
+    c.set(this.piG,{opacity:0.12*(1-s.file)});
+    for(let j=0;j<12;j++){
+      const i=(j<2)?0:j-1;
+      this.ch[j].setAttribute('opacity',(i<k)?fal[i]:0);
+    }
+    this.okPan.setAttribute('opacity',full);
+    this.cnt.textContent=n+' / 11';
+    c.set(this.piegePan,{opacity:s.piege});
+    c.set(this.limPan,{opacity:s.lim*limVis});
+    // ----- formule vivante : le préfixe posé, jamais de nombre faux -----
+    const fpi=document.getElementById('fpi');
+    if(fpi) fpi.textContent = k>0 ? DEC.slice(0,1)+','+DEC.slice(1,k) : '…';
+    // ----- calques et zones cliquables -----
+    c.set(this.RE,{opacity:s.regle});
+    c.set(this.PI,{opacity:s.piege});
+    c.set(this.LI,{opacity:s.lim*limVis});
+    const on=s.handles>0.5;
+    for(let i=0;i<11;i++){
+      this.M[i].hit.style.pointerEvents=on?'auto':'none';
+      this.M[i].hit.style.cursor=on?'pointer':'default';
+    }
+  },
+});
+</script></body></html>

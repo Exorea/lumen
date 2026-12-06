@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Bielle et manivelle</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Système bielle-manivelle. Échelle S = 1050 px/m, L = 2,5 R.
+   Position du pivot piston (articulation à sa face gauche) : x = R cos θ + √(L² − R² sin² θ).
+   Course = 2R. Courbe du panneau : position en fonction de θ, comparée à la sinusoïde
+   d'une bielle de longueur infinie (indépendante de R).
+   Volant, cylindre et cotes suivent le rayon R courant : le schéma se recadre en direct. */
+const S=1050, CX=164, CY=280, PIST=84, RMIN=.060, RMAX=.100;
+const PX0=724, PX1=944, PY0=130, PY1=440, PW=PX1-PX0, PH=PY1-PY0;
+const NB='\u00A0';
+const cm=v=>VM.fmt(v,1)+NB+'cm';
+
+VM.run({
+  title:'Bielle et manivelle', level:'Niveau 2',
+  base:{a:0, r:.085, pm:0, pmb:0, cote:0, comp:0, push:0, formula:0, handles:0},
+  hint:'✋ tourne le maneton, glisse le curseur R',
+  formula:'<span><span style="color:var(--c3)">course</span> = 2 × <span style="color:var(--c1)">R</span></span><span>·</span><span id="fval"></span>',
+  steps:[
+    {caption:'La rotation devient va-et-vient.', tag:'règle', state:{a:2.75}, tween:5200, dur:5600},
+    {caption:'Point mort haut : tout est aligné.', state:{a:3, pm:1}, tween:1500, dur:5000},
+    {caption:'Point mort bas : même arrêt.', state:{a:3.5, pmb:1}, tween:1500, dur:4800},
+    {caption:'La course vaut 2 R.', tag:'règle', state:{cote:1, formula:1}, tween:800, dur:5600},
+    {caption:'Presque une sinusoïde.', tag:'limite', state:{a:5, comp:1}, tween:5200, dur:5600},
+    {caption:'Le piston pousse, le volant relance.', tag:'exemple', state:{a:6.5, push:1}, tween:5200, dur:5600},
+    {caption:'À toi : tourne le maneton.', state:{a:6.7, push:0, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('marques'), V=c.layer('volant'), M=c.layer('mecanique'),
+          P=c.layer('panneau'), H=c.layer('poignees');
+    // repères PMH / PMB (sous le reste)
+    this.pmL=c.el(F,'line',{stroke:c.col.muted,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    this.pmbL=c.el(F,'line',{stroke:c.col.muted,'stroke-width':2.5,'stroke-dasharray':'6 6'});
+    this.pmT=c.el(F,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.pmT.textContent='PMH';
+    this.pmbT=c.el(F,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.pmbT.textContent='PMB';
+    // appui fixe : pilier du volant + sol hachuré
+    c.el(F,'rect',{x:CX-26,y:CY+18,width:52,height:188,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    c.el(F,'line',{x1:56,y1:CY+206,x2:230,y2:CY+206,stroke:c.col.line,'stroke-width':3});
+    for(let x=66;x<230;x+=20) c.el(F,'line',{x1:x,y1:CY+209,x2:x-14,y2:CY+223,stroke:c.col.line,'stroke-width':2});
+    // volant (fixe sur l'axe, tourne avec la manivelle) ; rayon réglé dans render
+    this.fly=c.el(V,'circle',{cx:CX,cy:CY,r:100,fill:'none',stroke:c.col.c1,'stroke-width':4,opacity:.5});
+    this.wm=c.el(V,'circle',{r:6,fill:c.col.c1,opacity:.5}); // repère de rotation sur la jante
+    // arc d'angle θ
+    this.arc=c.el(V,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3.5,opacity:0});
+    // flèche d'élan sur la jante (sens anti-horaire) ; tracée dans render, rayon adapté à R
+    this.A1=1.15; this.A2=2.15;
+    this.elan=c.el(V,'path',{fill:'none',stroke:c.col.c1,'stroke-width':5,opacity:0});
+    this.elanH=c.el(V,'path',{fill:c.col.c1,opacity:0});
+    this.elanT=c.el(V,'text',{'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.elanT.textContent='élan';
+    // cylindre : bâti fixe (deux parois + fond à droite, hachures à l'extérieur) ; x réglés dans render
+    this.wT=c.el(M,'line',{y1:CY-49,y2:CY-49,stroke:c.col.line,'stroke-width':4});
+    this.wB=c.el(M,'line',{y1:CY+49,y2:CY+49,stroke:c.col.line,'stroke-width':4});
+    this.cul=c.el(M,'rect',{y:CY-51,width:8,height:102,fill:c.col.muted});
+    this.hat=[];
+    for(let i=0;i<9;i++) this.hat.push(c.el(M,'line',{stroke:c.col.line,'stroke-width':2.5}));
+    // pièces mobiles : manivelle (c1), bielle (acc), piston (c2)
+    this.arm=c.el(M,'line',{stroke:c.col.c1,'stroke-width':14,'stroke-linecap':'round'});
+    this.rod=c.el(M,'line',{stroke:c.col.acc,'stroke-width':12,'stroke-linecap':'round'});
+    this.pist=c.el(M,'rect',{y:CY-42,width:PIST,height:84,rx:6,fill:c.col.c2});
+    this.ring1=c.el(M,'line',{stroke:c.col.bg,'stroke-width':3,opacity:.5});
+    this.ring2=c.el(M,'line',{stroke:c.col.bg,'stroke-width':3,opacity:.5});
+    this.jP=c.el(M,'circle',{r:9,fill:c.col.bg,stroke:c.col.acc,'stroke-width':3});
+    this.jC=c.el(M,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2.5});
+    this.hub=c.el(M,'circle',{cx:CX,cy:CY,r:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.hubD=c.el(M,'circle',{cx:CX,cy:CY,r:3.5,fill:c.col.muted});
+    this.tR2=c.el(M,'text',{'font-size':19,'font-weight':700,fill:c.col.c1,opacity:0,'text-anchor':'middle'});
+    this.tR2.textContent='R';
+    // cote de la course (c3)
+    this.aC1=c.arrow(M,c.col.c3,4); this.aC2=c.arrow(M,c.col.c3,4);
+    this.k1=c.el(M,'line',{stroke:c.col.c3,'stroke-width':3});
+    this.k2=c.el(M,'line',{stroke:c.col.c3,'stroke-width':3});
+    this.tC2=c.el(M,'text',{'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.tC2.textContent='2R';
+    // effort motrice sur le piston (étape « dans l'autre sens »)
+    this.aF=c.arrow(M,c.col.c1,6);
+    // valeurs en direct (en haut à droite de la figure)
+    this.tTh=c.el(M,'text',{x:620,y:78,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    this.tRr=c.el(M,'text',{x:620,y:110,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.tCo=c.el(M,'text',{x:620,y:142,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3,opacity:0});
+    // panneau : courbe position(θ)
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const tit=c.el(P,'text',{x:694,y:74,'font-size':18,'font-weight':700,fill:c.col.ink});
+    tit.textContent='Position du piston';
+    c.el(P,'line',{x1:694,y1:97,x2:716,y2:97,stroke:c.col.c2,'stroke-width':3});
+    const l1=c.el(P,'text',{x:722,y:102,'font-size':16,fill:c.col.muted}); l1.textContent='piston';
+    c.el(P,'line',{x1:790,y1:97,x2:812,y2:97,stroke:c.col.muted,'stroke-width':2.5,'stroke-dasharray':'5 4'});
+    const l2=c.el(P,'text',{x:818,y:102,'font-size':16,fill:c.col.muted}); l2.textContent='bielle très longue';
+    c.el(P,'line',{x1:PX0,y1:PY0,x2:PX0,y2:PY1,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'line',{x1:PX0,y1:PY1,x2:PX1,y2:PY1,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'line',{x1:PX0,y1:PY0,x2:PX1,y2:PY0,stroke:c.col.muted,'stroke-width':1.5,'stroke-dasharray':'5 5'});
+    const tk=(u,lb,anch)=>{ const x=PX0+PW*u;
+      c.el(P,'line',{x1:x,y1:PY1,x2:x,y2:PY1+6,stroke:c.col.line,'stroke-width':2});
+      if(lb){ const e=c.el(P,'text',{x:x,y:PY1+24,'font-size':18,fill:c.col.muted,'text-anchor':anch}); e.textContent=lb; } };
+    tk(0,'0°','middle'); tk(.25,null); tk(.5,'180°','middle'); tk(.75,null); tk(1,'360°','end');
+    const pmb=c.el(P,'text',{x:PX0+8,y:PY1-8,'font-size':16,fill:c.col.muted}); pmb.textContent='PMB';
+    const pmh=c.el(P,'text',{x:PX1,y:PY0-8,'font-size':16,fill:c.col.muted,'text-anchor':'end'}); pmh.textContent='PMH';
+    // sinusoïde de référence (bielle de longueur infinie) : indépendante de R
+    let dsin='';
+    for(let i=0;i<=120;i++){ const a=Math.PI*2*i/120, y=PY0+(1-Math.cos(a))/2*PH;
+      dsin+=(i?'L':'M')+(PX0+PW*i/120).toFixed(1)+' '+y.toFixed(1); }
+    this.sin=c.el(P,'path',{d:dsin,fill:'none',stroke:c.col.muted,'stroke-width':2.5,'stroke-dasharray':'5 4',opacity:0});
+    this.curve=c.el(P,'path',{fill:'none',stroke:c.col.c2,'stroke-width':3});
+    this.drop=c.el(P,'line',{stroke:c.col.c3,'stroke-width':2,'stroke-dasharray':'3 5',opacity:.7});
+    this.dot=c.el(P,'circle',{r:6,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+    // poignées : maneton (angle) et curseur R
+    this.sl=c.el(H,'g',{opacity:0});
+    c.el(this.sl,'line',{x1:64,y1:88,x2:190,y2:88,stroke:c.col.line,'stroke-width':3,'stroke-linecap':'round'});
+    const sR=c.el(this.sl,'text',{x:40,y:94,'font-size':19,'font-weight':700,fill:c.col.c1}); sR.textContent='R';
+    this.knob=c.el(this.sl,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.hPin=c.el(H,'circle',{r:26,fill:c.col.ink,opacity:0});
+    c.drag(this.hPin,p=>{ c.stop('a'); c.state.a=Math.atan2(CY-p.y,p.x-CX)/(2*Math.PI); });
+    c.drag(this.knob,p=>{ c.stop('r'); c.state.r=c.clamp(RMIN+(p.x-64)/126*(RMAX-RMIN),RMIN,RMAX); });
+    this.fval=document.getElementById('fval');
+  },
+  render(c,s,t){
+    const R=s.r, L=2.5*R, RP=R*S;
+    const th=2*Math.PI*s.a, cs=Math.cos(th), sn=Math.sin(th);
+    const d=R*cs+Math.sqrt(L*L-R*R*sn*sn), xp=CX+d*S;
+    const pin={x:CX+RP*cs, y:CY-RP*sn};
+    const rFly=RP+18;
+    // bâti fixe : cylindre adapté au rayon R (parois, fond, hachures)
+    const xm=CX+1.5*RP-10, xf=CX+3.5*RP+PIST+4;
+    c.set(this.wT,{x1:xm,x2:xf});
+    c.set(this.wB,{x1:xm,x2:xf});
+    c.set(this.cul,{x:xf});
+    this.hat.forEach((h,i)=>{ const y=CY-43+i*10.75; c.set(h,{x1:xf+8,y1:y,x2:xf+16,y2:y-8}); });
+    // volant : rayon adapté au rayon de manivelle
+    c.set(this.fly,{r:rFly});
+    // mécanique
+    c.set(this.arm,{x1:CX,y1:CY,x2:pin.x,y2:pin.y});
+    c.set(this.rod,{x1:pin.x,y1:pin.y,x2:xp,y2:CY});
+    c.set(this.pist,{x:xp});
+    c.set(this.ring1,{x1:xp+16,y1:CY-36,x2:xp+16,y2:CY+36});
+    c.set(this.ring2,{x1:xp+26,y1:CY-36,x2:xp+26,y2:CY+36});
+    c.set(this.jP,{cx:xp,cy:CY});
+    c.set(this.jC,{cx:pin.x,cy:pin.y});
+    c.set(this.wm,{cx:CX+rFly*cs,cy:CY-rFly*sn});
+    // repères PMH / PMB
+    const xPH=CX+3.5*R*S, xPB=CX+1.5*R*S;
+    c.set(this.pmL,{x1:xPH,y1:226,x2:xPH,y2:350,opacity:s.pm});
+    c.set(this.pmbL,{x1:xPB,y1:226,x2:xPB,y2:350,opacity:s.pmb});
+    c.set(this.pmT,{x:xPH,y:368,opacity:s.pm});
+    c.set(this.pmbT,{x:xPB,y:368,opacity:s.pmb});
+    // cote course = 2R
+    c.set(this.k1,{x1:xPB,y1:462,x2:xPB,y2:478,opacity:s.cote});
+    c.set(this.k2,{x1:xPH,y1:462,x2:xPH,y2:478,opacity:s.cote});
+    this.aC1.set({x:xPB+4,y:470},{x:xPH-4,y:470},s.cote);
+    this.aC2.set({x:xPH-4,y:470},{x:xPB+4,y:470},s.cote);
+    c.set(this.tC2,{x:(xPB+xPH)/2,y:460,opacity:s.cote});
+    // étiquette R sur la manivelle, décalée à l'opposé de la bielle
+    const mx=(CX+pin.x)/2, my=(CY+pin.y)/2;
+    const rdx=xp-pin.x, rdy=CY-pin.y, rl=Math.hypot(rdx,rdy)||1;
+    let nx=sn, ny=cs;
+    if((nx*rdx+ny*rdy)/rl>0){ nx=-nx; ny=-ny; }
+    c.set(this.tR2,{x:mx+22*nx,y:my+22*ny+6,opacity:s.cote});
+    // effort sur le piston : fort à la descente (vers le volant), faible au retour
+    this.aF.set({x:xp+64,y:218},{x:xp-16,y:218},s.push*(sn>0?1:.18));
+    const RA=rFly+14, A1=this.A1, A2=this.A2, A2e=A2-18/RA;
+    const q1={x:CX+RA*Math.cos(A1), y:CY-RA*Math.sin(A1)};
+    const q2={x:CX+RA*Math.cos(A2), y:CY-RA*Math.sin(A2)};
+    const qe={x:CX+RA*Math.cos(A2e), y:CY-RA*Math.sin(A2e)};
+    const txx=-Math.sin(A2), tyy=-Math.cos(A2), nxx=Math.cos(A2), nyy=-Math.sin(A2);
+    c.set(this.elan,{d:'M'+q1.x.toFixed(1)+' '+q1.y.toFixed(1)+'A'+RA.toFixed(1)+' '+RA.toFixed(1)+' 0 0 0 '+qe.x.toFixed(1)+' '+qe.y.toFixed(1),opacity:s.push});
+    c.set(this.elanH,{d:'M'+q2.x.toFixed(1)+' '+q2.y.toFixed(1)+
+      'L'+(q2.x-16*txx+8*nxx).toFixed(1)+' '+(q2.y-16*tyy+8*nyy).toFixed(1)+
+      'L'+(q2.x-16*txx-8*nxx).toFixed(1)+' '+(q2.y-16*tyy-8*nyy).toFixed(1)+'Z',opacity:s.push});
+    c.set(this.elanT,{x:CX+(RA+20)*Math.cos(1.65),y:CY-(RA+20)*Math.sin(1.65)+6,opacity:s.push});
+    // valeurs en direct
+    const thm=((th%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+    this.tTh.textContent='θ = '+VM.fmt(thm*180/Math.PI,0)+'°';
+    this.tRr.textContent='R = '+cm(R*100);
+    this.tCo.textContent='course = '+cm(200*R);
+    c.set(this.tCo,{opacity:s.cote});
+    // arc d'angle
+    if(thm>.04){ const la=thm>Math.PI?1:0, ar=RP*.4;
+      c.set(this.arc,{d:'M'+(CX+ar).toFixed(1)+' '+CY+'A'+ar.toFixed(1)+' '+ar.toFixed(1)+' 0 '+la+' 0 '+(CX+ar*Math.cos(thm)).toFixed(1)+' '+(CY-ar*Math.sin(thm)).toFixed(1),opacity:.9});
+    } else c.set(this.arc,{opacity:0});
+    // panneau : courbes et point courant
+    let dr='';
+    for(let i=0;i<=144;i++){ const a=Math.PI*2*i/144;
+      const dd=R*Math.cos(a)+Math.sqrt(L*L-R*R*Math.sin(a)*Math.sin(a));
+      dr+=(i?'L':'M')+(PX0+PW*i/144).toFixed(1)+' '+(PY0+(R+L-dd)/(2*R)*PH).toFixed(1); }
+    c.set(this.curve,{d:dr});
+    c.set(this.sin,{opacity:s.comp});
+    const u=((s.a%1)+1)%1, au=2*Math.PI*u;
+    const du=R*Math.cos(au)+Math.sqrt(L*L-R*R*Math.sin(au)*Math.sin(au));
+    const ptx=PX0+PW*u, pty=PY0+(R+L-du)/(2*R)*PH;
+    c.set(this.dot,{cx:ptx,cy:pty});
+    c.set(this.drop,{x1:ptx,y1:pty,x2:ptx,y2:PY1});
+    // poignées
+    const on=s.handles>.5;
+    c.set(this.sl,{opacity:s.handles});
+    this.knob.setAttribute('cx',64+(R-RMIN)/(RMAX-RMIN)*126);
+    this.knob.setAttribute('cy',88);
+    this.hPin.setAttribute('cx',pin.x); this.hPin.setAttribute('cy',pin.y);
+    this.hPin.style.pointerEvents=on?'auto':'none';
+    this.knob.style.pointerEvents=on?'auto':'none';
+    this.hPin.style.cursor=on?'grab':'default';
+    this.knob.style.cursor=on?'ew-resize':'default';
+    // formule numérique
+    this.fval.textContent='2 × '+cm(R*100)+' = '+cm(200*R);
+  },
+});
+</script></body></html>

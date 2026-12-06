@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le levier</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Page pilote (écrite par Claude, sert de gabarit). Barre rigide de 3 m posée sur un appui.
+   Positions le long de la barre, en mètres depuis l'extrémité gauche : xf appui, xl charge, xe effort.
+   Équilibre (moments par rapport à l'appui) : F × |xe − xf| = P × |xl − xf|.
+   Inclinaison th (radians) : la barre tourne autour de l'appui ; chemin vertical d'un point = bras × sin th. */
+const K=180, X0=70, PY=300, GY=402;          // 180 px par mètre, bord gauche de la barre, hauteur de l'axe, sol
+const P=600, FS=.1;                           // charge 60 kg → 600 N (g ≈ 10 N/kg) ; 0,1 px par newton
+const fmtN=v=>VM.fmt(v,0)+' N', fmtM=v=>VM.fmt(v,2)+' m';
+const force=(xf,xl,xe)=>P*Math.abs(xl-xf)/Math.max(.05,Math.abs(xe-xf));
+
+VM.run({
+  title:'Le levier', level:'Niveau 1',
+  base:{xf:1.5, xl:0, xe:3, eff:0, cote:0, rock:0, dist:0, th:0, formula:0, handles:0},
+  hint:'✋ glisse l’appui, puis appuie sur le bout de la barre',
+  formula:'<span>F × b<sub>F</sub> = P × b<sub>P</sub></span><span>·</span><span id="fx"></span>',
+  steps:[
+    {caption:'Une barre, un appui, une charge.', state:{}, dur:3800},
+    {caption:'Bras égaux : il faut 600 N.', state:{eff:1, cote:1}, dur:4600},
+    {caption:'Appui près de la charge : 200 N suffisent.', state:{xf:.75}, tween:1800, dur:5200},
+    {caption:'Mais la main fait trois fois plus de chemin.', tag:'règle', state:{rock:1, dist:1}, dur:7000},
+    {caption:'600 × 0,75 = 200 × 2,25.', tag:'exemple', state:{formula:1}, dur:6000},
+    {caption:'Brouette : la charge entre appui et main.', tag:'exemple', state:{rock:0, dist:0, xf:0, xl:1, xe:3}, tween:2000, dur:6000},
+    {caption:'Pince : main près de l’appui, force perdue.', tag:'contre-exemple', state:{xl:3, xe:1}, tween:2000, dur:6500},
+    {caption:'À toi : déplace l’appui.', state:{xf:1, xl:0, xe:3, th:.06, dist:1, handles:1}, tween:2000, hold:true},
+  ],
+  setup(c){
+    const G=c.layer('sol'), B=c.layer('barre'), A=c.layer('fleches'), Q=c.layer('cotes'), R=c.layer('panneau');
+    // sol hachuré
+    c.el(G,'line',{x1:40,y1:GY,x2:640,y2:GY,stroke:c.col.line,'stroke-width':3});
+    for(let x=50;x<640;x+=22) c.el(G,'line',{x1:x,y1:GY+2,x2:x-14,y2:GY+16,stroke:c.col.line,'stroke-width':2});
+    // appui (triangle) : poignée de la dernière étape
+    this.tri=c.el(G,'path',{fill:c.col.muted,stroke:c.col.bg,'stroke-width':2});
+    // barre et charge
+    this.bar=c.el(B,'line',{stroke:c.col.acc,'stroke-width':14,'stroke-linecap':'round'});
+    this.pin=c.el(B,'circle',{r:6,fill:c.col.bg});
+    this.box=c.el(B,'g',{});
+    c.el(this.box,'rect',{x:-36,y:-79,width:72,height:72,rx:6,fill:c.col.c2,opacity:.9});
+    c.el(this.box,'text',{x:0,y:-36,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}).textContent='60 kg';
+    // forces
+    this.aP=c.arrow(A,c.col.c2,5); this.aF=c.arrow(A,c.col.c1,5);
+    this.tP=c.el(A,'text',{'font-size':20,'font-weight':700,fill:c.col.c2}); this.tP.textContent='P';
+    this.tF=c.el(A,'text',{'font-size':20,'font-weight':700,fill:c.col.c1}); this.tF.textContent='F';
+    // chemins parcourus (traits jaunes verticaux)
+    this.dL=c.el(A,'line',{stroke:c.col.c3,'stroke-width':4,'stroke-dasharray':'2 6','stroke-linecap':'round'});
+    this.dE=c.el(A,'line',{stroke:c.col.c3,'stroke-width':4,'stroke-dasharray':'2 6','stroke-linecap':'round'});
+    // cotes des bras
+    const cote=(y,color)=>{ const g=c.el(Q,'g',{}); const l=c.el(g,'line',{y1:y,y2:y,stroke:color,'stroke-width':3});
+      const t1=c.el(g,'line',{y1:y-9,y2:y+9,stroke:color,'stroke-width':3}), t2=c.el(g,'line',{y1:y-9,y2:y+9,stroke:color,'stroke-width':3});
+      const tx=c.el(g,'text',{y:y+28,'font-size':18,'text-anchor':'middle',fill:color}); return {g,l,t1,t2,tx}; };
+    this.cP=cote(438,c.col.c2); this.cF=cote(484,c.col.c1);
+    c.el(Q,'text',{x:40,y:80,'font-size':16,fill:c.col.muted}).textContent='g ≈ 10 N/kg · barre sans masse, sans frottement';
+    // panneau
+    c.el(R,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,t,col)=>{ const e=c.el(R,'text',{x:700,y,'font-size':18,fill:col}); e.textContent=t; return e; };
+    lab(78,'effort F',c.col.c1); this.gF=c.el(R,'rect',{x:700,y:90,height:24,rx:4,fill:c.col.c1});
+    this.vF=c.el(R,'text',{x:940,y:78,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    lab(152,'charge P',c.col.c2); c.el(R,'rect',{x:700,y:164,width:P*.12*240/216,height:24,rx:4,fill:c.col.c2});
+    c.el(R,'text',{x:940,y:152,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c2}).textContent=fmtN(P);
+    this.pd=c.el(R,'g',{});
+    c.el(this.pd,'line',{x1:700,y1:226,x2:940,y2:226,stroke:c.col.line});
+    c.el(this.pd,'text',{x:700,y:262,'font-size':18,fill:c.col.muted}).textContent='chemin parcouru';
+    c.el(this.pd,'text',{x:700,y:298,'font-size':18,fill:c.col.c1}).textContent='main';
+    c.el(this.pd,'text',{x:700,y:332,'font-size':18,fill:c.col.c2}).textContent='charge';
+    this.vdE=c.el(this.pd,'text',{x:940,y:298,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    this.vdL=c.el(this.pd,'text',{x:940,y:332,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    c.el(this.pd,'line',{x1:700,y1:356,x2:940,y2:356,stroke:c.col.line});
+    c.el(this.pd,'text',{x:700,y:392,'font-size':18,fill:c.col.muted}).textContent='travail';
+    c.el(this.pd,'text',{x:700,y:426,'font-size':18,fill:c.col.c1}).textContent='F × chemin';
+    c.el(this.pd,'text',{x:700,y:460,'font-size':18,fill:c.col.c2}).textContent='P × chemin';
+    this.wE=c.el(this.pd,'text',{x:940,y:426,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    this.wL=c.el(this.pd,'text',{x:940,y:460,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    // poignées
+    this.hE=c.el(A,'circle',{r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.tri,p=>{ c.stop('xf'); c.state.xf=Math.round(c.clamp((p.x-X0)/K,.3,2.25)*20)/20; });
+    c.drag(this.hE,p=>{ c.stop('th'); const s=c.state, arm=(s.xe-s.xf)*K; if(Math.abs(arm)<20) return;
+      s.th=Math.asin(c.clamp((p.y-PY)/arm,-.99,.99)); });
+  },
+  render(c,s,t){
+    const xf=s.xf, xl=s.xl, xe=s.xe, F=force(xf,xl,xe);
+    // inclinaison : oscillation automatique (étapes 3-4) ou réglée à la main ; bornée pour que la barre ne touche pas le sol
+    const maxArm=Math.max(xf,3-xf)*K, lim=Math.asin(Math.min(.99,(GY-PY-12)/maxArm));
+    const th=c.clamp(s.th+s.rock*.17*Math.sin(t*1.7),-lim,lim);
+    if(s.handles>.5&&Math.abs(s.th)>lim) s.th=Math.sign(s.th)*lim;
+    const px=X0+xf*K, cs=Math.cos(th), sn=Math.sin(th);
+    const pt=u=>({x:px+(u-xf)*K*cs, y:PY+(u-xf)*K*sn});
+    const a=pt(0), b=pt(3), L=pt(xl), E=pt(xe);
+    c.set(this.tri,{d:`M${px} ${PY+6}L${px-34} ${GY}L${px+34} ${GY}Z`});
+    this.tri.style.cursor=s.handles>.5?'ew-resize':'default'; this.tri.style.pointerEvents=s.handles>.5?'auto':'none';
+    c.line(this.bar,a,b); c.set(this.pin,{cx:px,cy:PY});
+    c.set(this.box,{transform:`translate(${L.x} ${L.y}) rotate(${th*180/Math.PI})`});
+    // forces verticales : P vers le bas depuis le centre de la charge ; F vers le bas si effort et charge sont de part et d'autre de l'appui, sinon vers le haut
+    const bc={x:L.x, y:L.y+10};
+    this.aP.set(bc,{x:bc.x,y:bc.y+P*FS},s.eff); c.set(this.tP,{x:bc.x+12,y:bc.y+P*FS-2,opacity:s.eff});
+    const down=(xe-xf)*(xl-xf)<0, len=F*FS, top={x:E.x,y:E.y-9};
+    if(down) this.aF.set({x:top.x,y:top.y-len},top,s.eff); else this.aF.set(top,{x:top.x,y:top.y-len},s.eff);
+    c.set(this.tF,{x:E.x+24,y:top.y-len+18,opacity:s.eff*(len>20?1:0)});
+    // chemins : depuis la position horizontale (th = 0)
+    const h0=u=>({x:px+(u-xf)*K, y:PY});
+    const show=Math.max(s.dist*(s.rock>.01||s.handles>.5?1:0), 0);
+    c.line(this.dL,{x:L.x,y:PY},{x:L.x,y:L.y}); c.set(this.dL,{opacity:show*(1-s.handles)});
+    c.line(this.dE,{x:E.x+24,y:PY},{x:E.x+24,y:E.y}); c.set(this.dE,{opacity:show});
+    // cotes : bras de levier mesurés barre horizontale
+    const setC=(C,u,o)=>{ const x1=Math.min(h0(u).x,px), x2=Math.max(h0(u).x,px);
+      c.set(C.l,{x1,x2}); c.set(C.t1,{x1,x2:x1}); c.set(C.t2,{x1:x2,x2}); c.set(C.tx,{x:(x1+x2)/2});
+      C.tx.textContent=fmtM(Math.abs(u-xf)); c.set(C.g,{opacity:o*(x2-x1>30?1:0)}); };
+    setC(this.cP,xl,s.cote); setC(this.cF,xe,s.cote);
+    // panneau
+    c.set(this.gF,{width:Math.max(2,F*.12*240/216), opacity:s.eff}); this.vF.textContent=fmtN(F); c.set(this.vF,{opacity:s.eff});
+    const dE=Math.abs(xe-xf)*Math.abs(sn), dL=Math.abs(xl-xf)*Math.abs(sn), W=P*dL;
+    this.vdE.textContent=VM.fmt(dE*100,0)+' cm'; this.vdL.textContent=VM.fmt(dL*100,0)+' cm';
+    this.wE.textContent=VM.fmt(W,0)+' J'; this.wL.textContent=VM.fmt(W,0)+' J';
+    c.set(this.pd,{opacity:s.dist});
+    // poignée de la main
+    c.set(this.hE,{cx:E.x,cy:E.y,opacity:s.handles}); this.hE.style.pointerEvents=s.handles>.5?'auto':'none';
+    document.getElementById('fx').innerHTML=`${fmtN(F)} × ${fmtM(Math.abs(xe-xf))} = ${fmtN(P)} × ${fmtM(Math.abs(xl-xf))}`;
+  },
+});
+</script></body></html>

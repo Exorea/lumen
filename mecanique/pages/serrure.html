@@ -1,0 +1,142 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La serrure à goupilles</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* Coupe d'une serrure à goupilles (5 colonnes). Le rotor ou barillet (violet) tourne dans le stator
+   (gris) quand, sur chaque colonne, la séparation entre goupille basse (jaune) et goupille haute
+   (orange) tombe sur la ligne de coupe (pointillés, y = 250). La clé (turquoise) soulève chaque
+   goupille basse : une dent de h crans (0,5 mm par cran) monte sa goupille de 10·h px, la goupille
+   basse de la colonne i mesure 78 − 10·req[i] px, donc la séparation arrive exactement sur la ligne.
+   Sans clé, les goupilles reposent au fond de la garniture (y = 352) et les goupilles hautes
+   traversent la ligne. Schéma sans échelle. Aucune unité en pixels à l'écran. */
+const X=[260,320,380,440,500], REQ=[4,2,5,3,4], U=10, DRL=90;
+const KB=328, KF=352, YS=250, CT=118, REST=352;   // haut des dents, fond de la garniture, ligne de coupe, haut des ressorts
+const L=REQ.map(r=>78-10*r);                       // longueur de chaque goupille basse
+const MM=v=>VM.fmt(v*0.5,1);                       // crans → millimètres
+let turnV=0, lastT=null;                           // lissage de la rotation du barillet
+
+// surface supérieure de la clé (coordonnée clé q) : body 328, chanfrein de pointe, puis dents
+function prof(q,hs){
+  let y=q>=596?KF:(q>=576?KB+(KF-KB)*(q-576)/20:KB);
+  for(let j=0;j<5;j++){const d=q-X[j];
+    if(d>=-13&&d<=13){const top=KB-U*hs[j];
+      const y2=d<=-5?top+(KB-top)*(-5-d)/8:(d<=1?top:top+(KB-top)*(d-1)/12);
+      if(y2<y)y=y2;}}
+  return y;
+}
+function ressort(x,y0,y1){
+  if(y1-y0<4)return 'M'+x+' '+y0+'L'+x+' '+y1;
+  let d='M'+x+' '+y0;
+  for(let k=1;k<=7;k++){const y=y0+(y1-y0)*k/7,xx=k<7?(k%2?x+8:x-8):x; d+='L'+xx+' '+y;}
+  return d;
+}
+
+VM.run({
+  title:'La serrure à goupilles', level:'Niveau 7',
+  base:{key:0, turn:0, align:0, h1:4, h2:2, h3:5, h4:3, h5:4, formula:0, handles:0},
+  hint:'✋ tire les dents de la clé, une à une',
+  formula:'<span>combinaisons = hauteurs<sup>goupilles</sup></span><span>·</span><span>6<sup>5</sup> = 7 776</span>',
+  steps:[
+    {caption:'Sans clé, les goupilles traversent : bloqué.', tag:'règle', state:{}, dur:4800},
+    {caption:'La bonne clé soulève chaque goupille.', state:{key:.97}, tween:2600, dur:5200},
+    {caption:'Séparations sur la ligne : le barillet tourne.', tag:'règle', state:{key:1, turn:1, align:1}, tween:1800, dur:5800},
+    {caption:'Mauvaise clé : une goupille bloque.', tag:'contre-exemple', state:{turn:0, align:0, h2:4}, tween:1800, dur:5800},
+    {caption:'5 goupilles, 6 hauteurs : 7 776 combinaisons.', tag:'exemple', state:{h2:2, turn:1, align:1, formula:1}, tween:1800, dur:6200},
+    {caption:'À toi : règle les dents.', state:{h1:5, h3:2, h4:5, turn:0, handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const S=c.layer('stator'),R=c.layer('rotor'),G=c.layer('goup'),T=c.layer('traits'),N=c.layer('panneau'),H=c.layer('pois');
+    // stator + logement du rotor
+    c.el(S,'rect',{x:170,y:104,width:470,height:332,rx:18,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    c.el(S,'rect',{x:201,y:236,width:418,height:168,rx:12,fill:c.col.bg,stroke:c.col.line,'stroke-width':1.5});
+    for(let i=0;i<5;i++)c.el(S,'rect',{x:X[i]-13,y:CT,width:26,height:YS-CT,fill:c.col.bg});
+    // rotor (barillet) : tout ce qui tourne
+    this.rot=c.el(R,'g',{});
+    c.el(this.rot,'rect',{x:215,y:YS,width:390,height:140,rx:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':2});
+    for(let i=0;i<5;i++)c.el(this.rot,'rect',{x:X[i]-13,y:YS,width:26,height:KF-YS,fill:c.col.bg});
+    c.el(this.rot,'rect',{x:216,y:324,width:384,height:32,rx:5,fill:c.col.bg});
+    // clé : anneau, corps, dents (dessinées dans render)
+    this.cle=c.el(this.rot,'g',{});
+    c.el(this.cle,'rect',{x:40,y:316,width:132,height:62,rx:22,fill:c.col.c2});
+    c.el(this.cle,'circle',{cx:92,cy:347,r:15,fill:c.col.bg});
+    c.el(this.cle,'path',{d:'M170 328L576 328L596 352L170 352Z',fill:c.col.c2});
+    this.dent=[];
+    for(let i=0;i<5;i++)this.dent[i]=c.el(this.cle,'path',{fill:c.col.c2});
+    // goupilles basses (tournent avec le rotor)
+    this.basse=[];
+    for(let i=0;i<5;i++)this.basse[i]=c.el(this.rot,'rect',{x:X[i]-9,width:18,fill:c.col.c3,stroke:c.col.bg,'stroke-width':1.5});
+    // goupilles hautes + ressorts (fixes, dans le stator)
+    this.haute=[];this.ress=[];
+    for(let i=0;i<5;i++){
+      this.haute[i]=c.el(G,'rect',{x:X[i]-9,width:18,fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+      this.ress[i]=c.el(G,'path',{fill:'none',stroke:c.col.muted,'stroke-width':3});}
+    // ligne de coupe
+    c.el(T,'line',{x1:210,y1:YS,x2:610,y2:YS,stroke:c.col.ink,'stroke-width':2,'stroke-dasharray':'8 6',opacity:.75});
+    c.el(T,'text',{x:632,y:243,'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent='ligne de coupe';
+    this.tick=[];
+    for(let i=0;i<5;i++)this.tick[i]=c.el(T,'line',{x1:X[i]-11,x2:X[i]+11,y1:YS,y2:YS,stroke:c.col.good,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    c.el(T,'text',{x:44,y:472,'font-size':15,fill:c.col.muted}).textContent='Schéma sans échelle.';
+    // panneau des hauteurs
+    c.el(N,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(N,'text',{x:700,y:74,'font-size':16,fill:c.col.muted}).textContent='hauteur des dents (mm)';
+    c.el(N,'line',{x1:700,x2:714,y1:92,y2:92,stroke:c.col.ink,'stroke-width':2,'stroke-dasharray':'4 3'});
+    c.el(N,'text',{x:722,y:97,'font-size':16,fill:c.col.ink}).textContent='demandée';
+    c.el(N,'rect',{x:828,y:86,width:14,height:11,fill:c.col.c2});
+    c.el(N,'text',{x:850,y:97,'font-size':16,fill:c.col.c2}).textContent='clé';
+    c.el(N,'line',{x1:706,x2:942,y1:430,y2:430,stroke:c.col.line,'stroke-width':2});
+    this.kbar=[];this.knum=[];
+    for(let i=0;i<5;i++){const cx=734+46*i;
+      c.el(N,'line',{x1:cx-16,x2:cx+24,y1:430-REQ[i]*45,y2:430-REQ[i]*45,stroke:c.col.ink,'stroke-width':2,'stroke-dasharray':'4 3'});
+      c.el(N,'text',{x:cx-22,y:430-REQ[i]*45+5,'font-size':16,'text-anchor':'end',fill:c.col.ink}).textContent=MM(REQ[i]);
+      this.kbar[i]=c.el(N,'rect',{x:cx-8,width:16,fill:c.col.c2});
+      this.knum[i]=c.el(N,'text',{x:cx,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+      c.el(N,'text',{x:cx,y:456,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=String(i+1);
+    }
+    this.statut=c.el(N,'text',{x:820,y:482,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    // poignées : une par dent
+    this.knob=[];
+    for(let i=0;i<5;i++){
+      const k=c.el(H,'circle',{r:14,fill:c.col.bg,stroke:c.col.c2,'stroke-width':3,opacity:0,cx:X[i],cy:340});
+      k.style.cursor='ns-resize';k.style.pointerEvents='none';
+      c.drag(k,p=>{const key='h'+(i+1);c.stop(key);
+        c.state[key]=Math.round(c.clamp((KB-p.y)/U,1,6));
+        const ok=X.every((_,j)=>Math.round(c.state['h'+(j+1)])===REQ[j]);
+        c.stop('turn');c.state.turn=ok?1:0;});
+      this.knob[i]=k;}
+  },
+  render(c,s,t){
+    if(lastT===null)lastT=t;
+    const dtr=Math.max(0,Math.min(.1,t-lastT));lastT=t;
+    turnV+=(s.turn-turnV)*Math.min(1,dtr*7);
+    if(Math.abs(s.turn-turnV)<.001)turnV=s.turn;
+    const key=c.clamp(s.key,0,1),off=620*(1-key),hs=[s.h1,s.h2,s.h3,s.h4,s.h5];
+    const dedans=key>.9;
+    c.set(this.rot,{transform:'rotate('+(4*turnV).toFixed(2)+' 410 320)'});
+    c.set(this.cle,{transform:'translate('+(-620*(1-key)).toFixed(2)+' 0)'});
+    let n=0;
+    for(let i=0;i<5;i++){
+      const top=KB-U*hs[i];
+      this.dent[i].setAttribute('d','M'+(X[i]-13)+' '+KB+'L'+(X[i]-5)+' '+top+'L'+(X[i]+1)+' '+top+'L'+(X[i]+13)+' '+KB+'Z');
+      let pin=REST;
+      for(let k=0;k<5;k++)pin=Math.min(pin,prof(X[i]+off-9+4.5*k,hs));
+      c.set(this.basse[i],{y:pin-L[i],height:L[i]});
+      const dt=pin-L[i]-DRL;
+      c.set(this.haute[i],{y:dt,height:DRL});
+      this.ress[i].setAttribute('d',ressort(X[i],CT,dt));
+      const ok=Math.round(hs[i])===REQ[i];
+      if(ok)n++;
+      c.set(this.tick[i],{opacity:(s.align*(ok?1:0)).toFixed(2)});
+      c.set(this.kbar[i],{y:430-hs[i]*45,height:hs[i]*45});
+      const kn=this.knum[i];
+      c.set(kn,{y:430-hs[i]*45-8,fill:dedans?(ok?c.col.good:c.col.c1):c.col.c2});
+      kn.textContent=MM(hs[i]);
+      c.set(this.knob[i],{opacity:s.handles});
+      this.knob[i].style.pointerEvents=s.handles>.5?'auto':'none';
+    }
+    const tourne=s.turn>.5&&n===5;
+    this.statut.textContent=tourne?'tourne':'bloqué';
+    c.set(this.statut,{fill:tourne?c.col.good:c.col.c1});
+  },
+});
+</script></body></html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Les couleurs de l’arc-en-ciel</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les couleurs de l’arc-en-ciel : le rayon de Soleil arrive de derrière l’observateur, entre
+   dans la goutte, se réfléchit une fois au fond puis ressort vers l’observateur en éventail ;
+   sur l’arc principal, rouge à l’extérieur, longueurs d’onde de 650 à 400 nm. L’arc
+   secondaire, plus pâle, inverse l’ordre. Limite : en zoom, le spectre est continu —
+   les « 7 couleurs » sont un découpage choisi par Newton (l’indigo est discutable). */
+const C={x:370,y:700}, R0=380, R7=296, TH=12, D=Math.PI/180;
+const NOMS=['rouge','orange','jaune','vert','bleu','indigo','violet'];
+const SPEC=['#ff5a52','#ff9432','#ffd166','#4ade80','#4da3ff','#7c6cf0','#b07cf7'];
+const LAM=[650,610,580,530,470,440,400];
+const RGB=SPEC.map(h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
+const pol=(r,a)=>({x:C.x+r*Math.sin(a*D),y:C.y-r*Math.cos(a*D)});
+const rm=k=>R0-TH*(k+0.5);
+const uc=k=>(k+0.5)/7;
+const lam=u=>{ if(u<=uc(0))return LAM[0]; if(u>=uc(6))return LAM[6];
+  const k=Math.min(5,Math.floor((u-uc(0))*7)), f=(u-uc(k))/(uc(k+1)-uc(k));
+  return LAM[k]+(LAM[k+1]-LAM[k])*f; };
+const hx=x=>('0'+Math.round(x).toString(16)).slice(-2);
+const colAt=u=>{ if(u<=uc(0))return SPEC[0]; if(u>=uc(6))return SPEC[6];
+  const k=Math.min(5,Math.floor((u-uc(0))*7)), f=(u-uc(k))/(uc(k+1)-uc(k)), a=RGB[k], b=RGB[k+1];
+  return '#'+hx(a[0]+(b[0]-a[0])*f)+hx(a[1]+(b[1]-a[1])*f)+hx(a[2]+(b[2]-a[2])*f); };
+const bandD=k=>{ const ro=R0-TH*k, ri=R0-TH*(k+1),
+  a=pol(ro,-40), b=pol(ro,40), c2=pol(ri,40), d2=pol(ri,-40);
+  return 'M'+a.x+' '+a.y+' A'+ro+' '+ro+' 0 0 1 '+b.x+' '+b.y+' L'+c2.x+' '+c2.y
+       +' A'+ri+' '+ri+' 0 0 0 '+d2.x+' '+d2.y+' Z'; };
+const arcD=r=>{ const a=pol(r,-40), b=pol(r,40);
+  return 'M'+a.x+' '+a.y+' A'+r+' '+r+' 0 0 1 '+b.x+' '+b.y; };
+const SR0=442, STH=4.5;      // arc secondaire : rayon intérieur, épaisseur de bande
+const bandS=k=>{ const ro=SR0+STH*k, ri=SR0+STH*(k+1),
+  a=pol(ro,-33), b=pol(ro,33), c2=pol(ri,33), d2=pol(ri,-33);
+  return 'M'+a.x+' '+a.y+' A'+ro+' '+ro+' 0 0 1 '+b.x+' '+b.y+' L'+c2.x+' '+c2.y
+       +' A'+ri+' '+ri+' 0 0 0 '+d2.x+' '+d2.y+' Z'; };
+const G0={x:330,y:160}, GR=95, U=0.85;  // goutte : centre, rayon, paramètre d’impact
+const NIR=1.331, NVI=1.343;             // indices de l’eau : rouge, violet
+const asd=g=>Math.asin(g)/D;            // arc sinus en degrés
+const dev=n=>180+2*asd(U)-4*asd(U/n);   // déviation totale du rayon pour l’indice n
+const EXC=16, LOUT=85;                  // écart réel exagéré, longueur des rayons sortants
+const LENS0={x:505,y:385};   // loupe posée sur la frontière vert/bleu à l’étape 5
+
+VM.run({
+  title:'Les couleurs de l’arc-en-ciel', level:'Ciel et sciences',
+  base:{fan:0,etiq:0,ordre:0,paysage:0,pluie:0,sec:0,zoom:0,lecture:0,u:0.38,goutte:1,formula:0,handles:0},
+  hint:'✋ glisse la loupe le long de l’arc',
+  steps:[
+    {caption:'La lumière blanche se sépare.', state:{fan:1}, tween:1600, dur:5400},
+    {caption:'Rouge, orange, jaune, vert, bleu, indigo, violet.', tag:'règle', state:{etiq:1}, dur:7600},
+    {caption:'Arc principal : rouge dehors, violet au cœur.', tag:'règle', state:{ordre:1}, dur:6000},
+    {caption:'Dos au Soleil : rouge en haut de l’arc principal.', tag:'exemple', state:{paysage:1,pluie:1,sec:1,goutte:0}, dur:6800},
+    {caption:'En zoom : un dégradé, sans frontières.', tag:'limite', state:{zoom:1,paysage:0,pluie:0,sec:0,formula:1}, dur:7200},
+    {caption:'À toi : glisse la loupe sur l’arc.', state:{lecture:1,handles:1}, hold:true},
+  ],
+  setup(c){
+    const CI=c.layer('ciel'), GO=c.layer('goutte'), AR=c.layer('arc'),
+          FL=c.layer('flash'), FR=c.layer('frontieres'), NO=c.layer('notes'),
+          ZO=c.layer('loupe'), PO=c.layer('point'), PA=c.layer('panneau');
+    this.GO=GO; this.tE=0; this.lastT=0;
+    addEventListener('vm-step',()=>{this.tE=this.lastT;});
+    // ----- pluie (positions figées, chute = fonction pure du temps) -----
+    const rnd=VM.rng(7); this.rain=[];
+    for(let i=0;i<14;i++){
+      const x=60+rnd()*370, y0=rnd()*280, w=85+rnd()*70;
+      this.rain.push({x:x,y0:y0,w:w,e:c.el(CI,'line',{stroke:c.col.c4,'stroke-width':3,'stroke-linecap':'round',opacity:0})});
+    }
+    // ----- paysage : horizon, Soleil bas derrière l’observateur -----
+    this.horizon=c.el(CI,'line',{x1:40,y1:486,x2:640,y2:486,stroke:c.col.line,'stroke-width':3,opacity:0});
+    this.soleil=c.el(CI,'path',{d:'M596 486 A16 16 0 0 1 628 486 Z',fill:c.col.c3,opacity:0});
+    this.rays2=[];
+    [-60,-30,0,30,60].forEach(a=>{ const sn=Math.sin(a*D), cs=Math.cos(a*D);
+      this.rays2.push(c.el(CI,'line',{x1:612+20*sn,y1:486-20*cs,x2:612+28*sn,y2:486-28*cs,
+        stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round',opacity:0})); });
+    this.tete=c.el(CI,'circle',{cx:560,cy:452,r:9,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3,opacity:0});
+    this.nez=c.el(CI,'path',{d:'M551 447 L551 457 L542 452 Z',fill:c.col.ink,opacity:0});
+    this.corps=c.el(CI,'line',{x1:560,y1:461,x2:560,y2:486,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round',opacity:0});
+    this.echelle=c.el(CI,'text',{x:60,y:476,'font-size':20,fill:c.col.muted,opacity:0});
+    this.echelle.textContent='schéma, pas à l’échelle';
+    // ----- l’arc secondaire : plus pâle, couleurs inversées -----
+    this.secB=[];
+    for(let k=0;k<7;k++) this.secB.push(c.el(AR,'path',{d:bandS(k),fill:SPEC[k],'fill-opacity':0.45,opacity:0}));
+    this.tSec=c.el(NO,'text',{x:330,y:306,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.tSec.textContent='2ᵉ arc : ordre inversé';
+    // ----- la goutte : Soleil derrière l’observateur, entrée, une réflexion, éventail -----
+    c.el(GO,'circle',{cx:58,cy:86,r:16,fill:c.col.c3});
+    for(let i=0;i<8;i++){ const a=i*Math.PI/4;
+      c.el(GO,'line',{x1:58+20*Math.cos(a),y1:86+20*Math.sin(a),x2:58+27*Math.cos(a),y2:86+27*Math.sin(a),
+        stroke:c.col.c3,'stroke-width':3,'stroke-linecap':'round'}); }
+    c.el(GO,'circle',{cx:120,cy:148,r:9,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3});
+    c.el(GO,'path',{d:'M129 143 L129 153 L138 148 Z',fill:c.col.ink});
+    c.el(GO,'line',{x1:120,y1:157,x2:120,y2:196,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(GO,'circle',{cx:G0.x,cy:G0.y,r:GR,fill:c.col.panel,stroke:c.col.c3,'stroke-width':3.5});
+    this.aIn=c.arrow(GO,c.col.c3,4);
+    this.aR1=c.arrow(GO,c.col.c3,3.5);
+    this.aR2=c.arrow(GO,c.col.c3,3.5);
+    this.pRefl=c.el(GO,'circle',{r:5,fill:c.col.c3,opacity:0});
+    this.aOut=[];
+    for(let k=0;k<7;k++) this.aOut.push(c.arrow(GO,SPEC[k],3.5));
+    this.tAngR=c.el(GO,'text',{'font-size':20,'font-weight':700,fill:SPEC[0],opacity:0});
+    this.tAngV=c.el(GO,'text',{'font-size':20,'font-weight':700,'text-anchor':'end',fill:SPEC[6],opacity:0});
+    this.tExc=c.el(GO,'text',{x:630,y:248,'font-size':20,'text-anchor':'end',fill:c.col.muted,opacity:0});
+    this.tExc.textContent='écart exagéré ×16';
+    // ----- l’arc : 7 bandes, rouge à l’extérieur -----
+    this.bands=[]; this.flash=[];
+    for(let k=0;k<7;k++){
+      this.bands.push(c.el(AR,'path',{d:bandD(k),fill:SPEC[k],opacity:0}));
+      this.flash.push(c.el(FL,'path',{d:arcD(rm(k)),fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round',opacity:0}));
+    }
+    // ----- frontières pointillées : le découpage choisi -----
+    this.cuts=[];
+    for(let k=0;k<6;k++) this.cuts.push(c.el(FR,'path',{d:arcD(R0-TH*(k+1)),fill:'none',
+      stroke:c.col.c2,'stroke-width':3,'stroke-dasharray':'7 7',opacity:0}));
+    // ----- annotations -----
+    this.tRouge=c.el(NO,'text',{x:636,y:156,'font-size':26,'font-weight':700,'text-anchor':'end',fill:SPEC[0],opacity:0});
+    this.tRouge.textContent='rouge : 650\u00A0nm';
+    this.ldr=c.el(NO,'line',{x1:455,y1:166,x2:447.8,y2:334.2,stroke:c.col.muted,'stroke-width':3,opacity:0});
+    this.tViolet=c.el(NO,'text',{x:370,y:455,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:SPEC[6],opacity:0});
+    this.tViolet.textContent='violet : 400\u00A0nm';
+    this.ldv=c.el(NO,'line',{x1:370,y1:443,x2:370,y2:400,stroke:c.col.muted,'stroke-width':3,opacity:0});
+    this.na=c.el(NO,'text',{x:150,y:96,'font-size':24,'font-weight':700,fill:c.col.good,opacity:0});
+    this.na.textContent='la nature : un dégradé';
+    this.nb=c.el(NO,'text',{x:150,y:140,'font-size':24,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.nb.textContent='les 7 : un choix';
+    this.nc=c.el(NO,'text',{x:150,y:172,'font-size':20,fill:c.col.c2,opacity:0});
+    this.nc.textContent='le découpage de Newton';
+    // ----- la loupe : dégradé continu, sans frontières -----
+    const DF=c.el(c.svg,'defs',{});
+    this.grad=c.el(DF,'linearGradient',{id:'gradArc',gradientUnits:'userSpaceOnUse',x1:0,y1:0,x2:100,y2:0});
+    this.gs=[];
+    for(let j=0;j<7;j++) this.gs.push(c.el(this.grad,'stop',{offset:j/6,'stop-color':SPEC[6-j]}));
+    this.lens=c.el(ZO,'circle',{r:44,fill:'url(#gradArc)',stroke:c.col.acc,'stroke-width':4,opacity:0});
+    // ----- point glissant le long d’un rayon de l’arc -----
+    const O30=pol(R0,30), I30=pol(R7,30), AX={x:(I30.x-O30.x)/84,y:(I30.y-O30.y)/84};
+    this.guide=c.el(PO,'line',{x1:O30.x,y1:O30.y,x2:I30.x,y2:I30.y,stroke:c.col.acc,
+      'stroke-width':3,'stroke-dasharray':'3 8','stroke-linecap':'round',opacity:0});
+    this.knob=c.el(PO,'g',{opacity:0});
+    c.el(this.knob,'circle',{r:16,fill:c.col.panel,stroke:c.col.acc,'stroke-width':4});
+    this.kcol=c.el(this.knob,'circle',{r:9});
+    this.hit=c.el(PO,'circle',{r:30,fill:'transparent'});
+    const pose=p=>{ c.stop('u');
+      c.state.u=c.clamp(((p.x-O30.x)*AX.x+(p.y-O30.y)*AX.y)/84,0,1); };
+    c.drag(this.hit,pose,pose);
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    const ti=c.el(PA,'text',{x:700,y:86,'font-size':24,'font-weight':700,fill:c.col.c1});
+    ti.textContent='L’ordre, immuable';
+    this.rowO=[]; this.rowF=[]; this.rowN=[]; this.rowL=[];
+    for(let k=0;k<7;k++){ const y=114+32*k;
+      this.rowO.push(c.el(PA,'rect',{x:700,y:y-20,width:26,height:26,rx:7,fill:'none',stroke:c.col.line,'stroke-width':2.5}));
+      this.rowF.push(c.el(PA,'rect',{x:700,y:y-20,width:26,height:26,rx:7,fill:SPEC[k],opacity:0}));
+      const n=c.el(PA,'text',{x:738,y:y,'font-size':26,'font-weight':700,fill:c.col.ink,opacity:0});
+      n.textContent=NOMS[k]; this.rowN.push(n);
+      const l=c.el(PA,'text',{x:940,y:y,'font-size':24,'text-anchor':'end',fill:c.col.muted,opacity:0});
+      l.textContent=LAM[k]+'\u00A0nm'; this.rowL.push(l);
+    }
+    this.qm=c.el(PA,'text',{x:838,y:274,'font-size':26,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.qm.textContent='?';
+    this.cvn=c.el(PA,'text',{x:700,y:352,'font-size':26,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.cvn.textContent='7 = convention';
+    this.cvn2=c.el(PA,'text',{x:700,y:382,'font-size':20,fill:c.col.muted,opacity:0});
+    this.cvn2.textContent='un découpage choisi';
+    this.cvn3=c.el(PA,'text',{x:700,y:406,'font-size':20,fill:c.col.muted,opacity:0});
+    this.cvn3.textContent='par Newton (l’indigo ?)';
+    this.rSw=c.el(PA,'rect',{x:700,y:424,width:30,height:30,rx:8,opacity:0});
+    this.rNm=c.el(PA,'text',{x:744,y:447,'font-size':26,'font-weight':700,fill:c.col.ink,opacity:0});
+    this.rLm=c.el(PA,'text',{x:940,y:447,'font-size':26,'text-anchor':'end',fill:c.col.muted,opacity:0});
+    c.formula.innerHTML='<span style="color:'+c.col.c1+'">rouge → violet</span>'
+      +'<span> ; un dégradé sans frontières</span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const seq=(c.step()===1)?Math.max(0,t-this.tE):99;
+    // ----- goutte : Soleil derrière l’observateur, une réflexion, retour en éventail -----
+    c.set(this.GO,{opacity:s.goutte});
+    const thi=asd(U), P1={x:G0.x-GR*Math.cos(thi*D),y:G0.y-GR*U},
+          aa=(thi-asd(2*U/(NIR+NVI)))*D,
+          d1={x:Math.cos(aa),y:Math.sin(aa)},
+          q1=2*((G0.x-P1.x)*d1.x+(G0.y-P1.y)*d1.y),
+          P2={x:P1.x+q1*d1.x,y:P1.y+q1*d1.y},
+          n2={x:(G0.x-P2.x)/GR,y:(G0.y-P2.y)/GR},
+          dd=d1.x*n2.x+d1.y*n2.y,
+          d2={x:d1.x-2*dd*n2.x,y:d1.y-2*dd*n2.y},
+          q2=2*((G0.x-P2.x)*d2.x+(G0.y-P2.y)*d2.y),
+          P3={x:P2.x+q2*d2.x,y:P2.y+q2*d2.y},
+          DEB={x:92,y:P1.y},
+          pI=c.smooth(0,0.22,s.fan), pR1=c.smooth(0.26,0.46,s.fan),
+          pR2=c.smooth(0.52,0.7,s.fan), Dv0=dev(NIR);
+    this.aIn.set(DEB,c.lerp(DEB,P1,pI),pI>0.02?1:0);
+    this.aR1.set(P1,c.lerp(P1,P2,pR1),pR1>0.02?1:0);
+    this.aR2.set(P2,c.lerp(P2,P3,pR2),pR2>0.02?1:0);
+    c.set(this.pRefl,{cx:P2.x,cy:P2.y,opacity:c.smooth(0.44,0.52,s.fan)});
+    for(let k=0;k<7;k++){
+      const Dk=dev(NIR+(NVI-NIR)*k/6), be=(Dv0+(Dk-Dv0)*EXC)*D,
+            E={x:P3.x+LOUT*Math.cos(be),y:P3.y+LOUT*Math.sin(be)},
+            pk=c.smooth(0.74+0.03*k,0.9+0.03*k,s.fan);
+      this.aOut[k].set(P3,c.lerp(P3,E,pk),pk>0.02?1:0);
+    }
+    const lo=c.smooth(0.9,1,s.fan)*s.goutte;
+    this.tAngR.textContent=VM.fmt(180-Dv0,1)+'\u00A0°';
+    this.tAngV.textContent=VM.fmt(180-dev(NVI),1)+'\u00A0°';
+    c.set(this.tAngR,{x:302,y:320,opacity:lo});
+    c.set(this.tAngV,{x:255,y:262,opacity:lo});
+    c.set(this.tExc,{opacity:s.goutte*c.smooth(0.7,0.9,s.fan)});
+    // ----- bandes, flashes dans l’ordre, lignes du panneau -----
+    for(let k=0;k<7;k++){
+      c.set(this.bands[k],{opacity:c.smooth(0.55+0.05*k,0.85+0.05*k,s.fan)});
+      const ap=c.smooth(0.15+0.55*k,0.45+0.55*k,seq),
+            ou=c.smooth(1.15+0.55*k,1.55+0.55*k,seq);
+      c.set(this.flash[k],{opacity:ap*(1-ou)*s.etiq});
+      c.set(this.rowF[k],{opacity:s.etiq*ap});
+      c.set(this.rowN[k],{opacity:s.etiq*ap});
+      c.set(this.rowL[k],{opacity:s.ordre});
+    }
+    // ----- longueurs d’onde -----
+    c.set(this.tRouge,{opacity:s.ordre}); c.set(this.ldr,{opacity:s.ordre});
+    c.set(this.tViolet,{opacity:s.ordre}); c.set(this.ldv,{opacity:s.ordre});
+    // ----- paysage, pluie, arc secondaire -----
+    c.set(this.horizon,{opacity:s.paysage}); c.set(this.soleil,{opacity:s.paysage});
+    for(const e of this.rays2) c.set(e,{opacity:s.paysage});
+    c.set(this.tete,{opacity:s.paysage}); c.set(this.nez,{opacity:s.paysage});
+    c.set(this.corps,{opacity:s.paysage}); c.set(this.echelle,{opacity:s.paysage});
+    for(const r of this.rain){ const yy=(r.y0+r.w*t)%205;
+      c.set(r.e,{x1:r.x,y1:yy,x2:r.x-5,y2:yy+15,opacity:0.55*s.pluie}); }
+    for(const b of this.secB) c.set(b,{opacity:s.sec});
+    c.set(this.tSec,{opacity:s.sec});
+    // ----- zoom : dégradé continu, frontières choisies -----
+    c.set(this.na,{opacity:s.zoom}); c.set(this.nb,{opacity:s.zoom}); c.set(this.nc,{opacity:s.zoom});
+    for(const e of this.cuts) c.set(e,{opacity:0.85*s.zoom});
+    c.set(this.qm,{opacity:s.zoom}); c.set(this.cvn,{opacity:s.zoom});
+    c.set(this.cvn2,{opacity:s.zoom}); c.set(this.cvn3,{opacity:s.zoom});
+    const kp=pol(R0-(R0-R7)*s.u,30), lp=c.lerp(LENS0,kp,s.lecture),
+          rr=Math.hypot(lp.x-C.x,lp.y-C.y)||1, ux=(lp.x-C.x)/rr, uy=(lp.y-C.y)/rr;
+    c.set(this.grad,{x1:lp.x-44*ux,y1:lp.y-44*uy,x2:lp.x+44*ux,y2:lp.y+44*uy});
+    for(let j=0;j<7;j++){ const k=6-j;
+      c.set(this.gs[j],{offset:Math.max(0,Math.min(1,0.5+(rm(k)-rr)/88))}); }
+    c.set(this.lens,{cx:lp.x,cy:lp.y,opacity:s.zoom});
+    // ----- point glissant et lecture en direct -----
+    c.set(this.guide,{opacity:0.9*s.lecture});
+    this.knob.setAttribute('transform','translate('+kp.x+' '+kp.y+')');
+    c.set(this.knob,{opacity:s.lecture});
+    this.kcol.setAttribute('fill',colAt(s.u));
+    c.set(this.hit,{cx:kp.x,cy:kp.y});
+    this.hit.style.pointerEvents=(s.handles>0.5)?'all':'none';
+    this.hit.style.cursor=(s.handles>0.5)?'grab':'default';
+    const u=c.clamp(s.u,0,1), k2=Math.min(6,Math.max(0,Math.floor(u*7)));
+    this.rSw.setAttribute('fill',colAt(u));
+    this.rNm.textContent=NOMS[k2];
+    this.rLm.textContent=VM.fmt(lam(u),0)+'\u00A0nm';
+    c.set(this.rSw,{opacity:s.lecture});
+    c.set(this.rNm,{opacity:s.lecture}); c.set(this.rLm,{opacity:s.lecture});
+  },
+});
+</script></body></html>

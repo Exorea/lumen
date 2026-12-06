@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Douze et cinquante-six</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Douze et cinquante-six : dans le ruban 1 2 3 4 5 6 7 8 9, la fenêtre 1234 donne
+   12 = 3 × 4 et la fenêtre 5678 donne 56 = 7 × 8 — les deux produits qu'on confond
+   le plus. Coïncidence : sur les six fenêtres possibles, seules deux marchent
+   (23 ≠ 4 × 5, 34 ≠ 5 × 6, 45 ≠ 6 × 7, 67 ≠ 8 × 9). */
+VM.run({
+  title:'Douze et cinquante-six', level:'Calcul mental',
+  base:{wpos:0, win:1, ver:0, glow:0, reg:0, retenir:0, recap:0, list:0, formula:0, handles:0},
+  hint:'✋ glisse la fenêtre le long du ruban',
+  formula:'<span><b style="color:var(--c3)">12</b><b style="color:var(--good)"> = </b><b style="color:var(--c1)">3 × 4</b></span>'
+    +'<span>·</span>'
+    +'<span><b style="color:var(--c3)">56</b><b style="color:var(--good)"> = </b><b style="color:var(--c1)">7 × 8</b></span>'
+    +'<span id="fnow" style="opacity:0"></span>',
+  steps:[
+    {caption:'La fenêtre isole 1 2 3 4.', state:{}, dur:4200},
+    {caption:'3 × 4 = 12 : VRAI, ça s’embrase.', tag:'exemple', state:{ver:1, glow:1}, dur:5200},
+    {caption:'Plus loin : 7 × 8 = 56, encore VRAI.', tag:'exemple', state:{wpos:4}, tween:1800, dur:5200},
+    {caption:'Deux fenêtres à retenir : 1234 et 5678.', tag:'règle', state:{win:0, reg:1, retenir:1, formula:1}, tween:1300, dur:6200},
+    {caption:'Sur 2 3 4 5 : 23 ≠ 20. FAUX.', tag:'contre-exemple', state:{win:1, reg:0, retenir:0, wpos:1, list:1}, tween:1400, dur:6200},
+    {caption:'Six fenêtres, deux vraies : coïncidence.', tag:'limite', state:{win:0, reg:1, list:0, recap:1}, tween:1300, dur:6000},
+    {caption:'À toi : glisse la fenêtre.', state:{win:1, reg:0, recap:0, wpos:2, handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const RB=c.layer('ruban'), RE=c.layer('regle'), FE=c.layer('fenetre'),
+          FL=c.layer('flash'), TO=c.layer('top'), PA=c.layer('panneau');
+    this.LFen=FE; this.LReg=RE;
+    const txt=(par,at)=>c.el(par,'text',at);
+    const tsp=(t,at,s)=>{const e=c.el(t,'tspan',at); e.textContent=s; return e;};
+    // ----- ruban : neuf tuiles et leurs chiffres -----
+    this.tile=[]; this.dig=[];
+    for(let j=0;j<9;j++){
+      this.tile.push(c.el(RB,'rect',{x:48+62*j,y:170,width:56,height:150,rx:14,
+        fill:c.col.panel,stroke:c.col.line,'stroke-width':3}));
+      const d=txt(RB,{x:76+62*j,y:267,'font-size':64,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      d.textContent=j+1; this.dig.push(d);
+    }
+    const hd=txt(RB,{x:40,y:84,'font-size':21,fill:c.col.muted});
+    hd.textContent='quatre chiffres qui se suivent';
+    // ----- les deux fenêtres à retenir (fantômes) -----
+    for(const gx of [40,288]) c.el(RE,'rect',{x:gx,y:162,width:258,height:166,rx:18,
+      fill:'none',stroke:c.col.acc,'stroke-width':5});
+    const brk=(x0,x1,col)=>c.el(RE,'path',{d:`M${x0} 340 L${x0} 356 L${x1} 356 L${x1} 340`,
+      fill:'none',stroke:col,'stroke-width':4,'stroke-linecap':'round'});
+    brk(56,158,c.col.c3); brk(180,282,c.col.c1); brk(304,406,c.col.c3); brk(428,530,c.col.c1);
+    const eq=(x,a,b,d)=>{ const t=txt(RE,{x:x,y:445,'font-size':50,'text-anchor':'middle'});
+      tsp(t,{fill:c.col.c3,'font-weight':700},a); tsp(t,{fill:c.col.good},' = ');
+      tsp(t,{fill:c.col.c1,'font-weight':700},`${b} × ${d}`); };
+    eq(169,'12',3,4); eq(417,'56',7,8);
+    // ----- fenêtre active : crochets et égalité -----
+    this.brA=c.el(FE,'path',{fill:'none',stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});
+    this.brB=c.el(FE,'path',{fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-linecap':'round'});
+    this.eq=txt(FE,{y:445,'font-size':56,'text-anchor':'middle'});
+    this.tNum=tsp(this.eq,{fill:c.col.c3,'font-weight':700});
+    this.tSign=tsp(this.eq,{fill:c.col.muted});
+    this.tProd=tsp(this.eq,{fill:c.col.c1,'font-weight':700});
+    // ----- éclair des chiffres (embrasement) -----
+    this.fl=[];
+    for(let n=0;n<4;n++) this.fl.push(txt(FL,{y:267,'font-size':64,'font-weight':700,
+      'text-anchor':'middle',fill:c.col.good,opacity:0}));
+    // ----- fenêtre et poignée -----
+    this.winR=c.el(TO,'rect',{x:40,y:162,width:258,height:166,rx:18,
+      fill:c.col.acc,'fill-opacity':.06,stroke:c.col.acc,'stroke-width':6});
+    this.knob=c.el(TO,'circle',{cy:150,r:17,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    const mv=p=>{ c.stop('wpos'); c.state.wpos=c.clamp(Math.round((p.x-40)/62),0,5); };
+    c.drag(this.winR,mv); c.drag(this.knob,mv);
+    this.winR.style.pointerEvents='none'; this.knob.style.pointerEvents='none';
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    // test en direct
+    this.gLive=c.el(PA,'g');
+    const la=txt(this.gLive,{x:755,y:104,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    la.textContent='nombre';
+    const lb=txt(this.gLive,{x:888,y:104,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    lb.textContent='produit';
+    c.el(this.gLive,'rect',{x:700,y:116,width:110,height:96,rx:12,fill:'none',stroke:c.col.c3,'stroke-width':3});
+    c.el(this.gLive,'rect',{x:830,y:116,width:116,height:96,rx:12,fill:'none',stroke:c.col.c1,'stroke-width':3});
+    this.valA=txt(this.gLive,{x:755,y:186,'font-size':58,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.valB=txt(this.gLive,{x:888,y:182,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.cmp=txt(this.gLive,{x:820,y:282,'font-size':46,'text-anchor':'middle'});
+    this.cN=tsp(this.cmp,{fill:c.col.c3,'font-weight':700});
+    this.cS=tsp(this.cmp,{fill:c.col.muted});
+    this.cP=tsp(this.cmp,{fill:c.col.c1,'font-weight':700});
+    this.pill=c.el(this.gLive,'rect',{x:728,y:318,width:184,height:64,rx:32,fill:c.col.good,opacity:0});
+    this.pillT=txt(this.gLive,{x:820,y:361,'font-size':33,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
+    this.pos=txt(this.gLive,{x:820,y:448,'font-size':21,'text-anchor':'middle',fill:c.col.muted});
+    tsp(this.pos,{},'fenêtre ');
+    this.posN=tsp(this.pos,{fill:c.col.ink,'font-weight':700});
+    tsp(this.pos,{},' / 6');
+    // les autres échouent aussi (contre-exemple)
+    this.gList=c.el(PA,'g',{opacity:0});
+    const dl=txt(this.gList,{x:820,y:400,'font-size':19,'text-anchor':'middle',fill:c.col.muted});
+    dl.textContent='de même :';
+    [['34',30],['45',42],['67',72]].forEach((r,i)=>{
+      const t=txt(this.gList,{x:820,y:426+26*i,'font-size':24,'text-anchor':'middle'});
+      tsp(t,{fill:c.col.c3,'font-weight':700},r[0]); tsp(t,{fill:c.col.c2},' ≠ ');
+      tsp(t,{fill:c.col.c1,'font-weight':700},String(r[1]));
+    });
+    // à retenir
+    this.gRet=c.el(PA,'g',{opacity:0});
+    const hr=txt(this.gRet,{x:820,y:112,'font-size':21,'text-anchor':'middle',fill:c.col.muted});
+    hr.textContent='à retenir';
+    const big=(y,a,b,d)=>{ const t=txt(this.gRet,{x:820,y:y,'font-size':50,'text-anchor':'middle'});
+      tsp(t,{fill:c.col.c3,'font-weight':700},a); tsp(t,{fill:c.col.good},' = ');
+      tsp(t,{fill:c.col.c1,'font-weight':700},`${b} × ${d}`); };
+    big(242,'12',3,4); big(368,'56',7,8);
+    const nt=txt(this.gRet,{x:820,y:462,'font-size':19,'text-anchor':'middle',fill:c.col.muted});
+    nt.textContent='les confusions classiques';
+    // les six fenêtres (limite)
+    this.gRec=c.el(PA,'g',{opacity:0});
+    const hc=txt(this.gRec,{x:820,y:104,'font-size':20,'text-anchor':'middle',fill:c.col.muted});
+    hc.textContent='les six fenêtres';
+    for(let i=0;i<6;i++){
+      const n=11*i+12, p=(i+3)*(i+4), ok=(n===p);
+      const t=txt(this.gRec,{x:820,y:140+62*i,'font-size':30,'text-anchor':'middle'});
+      tsp(t,{fill:c.col.c3,'font-weight':700},String(n));
+      if(ok){ tsp(t,{fill:c.col.good},' = '); tsp(t,{fill:c.col.c1,'font-weight':700},`${i+3} × ${i+4}`); }
+      else  { tsp(t,{fill:c.col.c2},' ≠ '); tsp(t,{fill:c.col.c1,'font-weight':700},String(p)); }
+    }
+    this.fnow=document.getElementById('fnow');
+  },
+  render(c,s,t){
+    const k=c.clamp(Math.round(s.wpos),0,5);
+    const num=11*k+12, dA=k+3, dB=k+4, pv=dA*dB, ok=(num===pv);
+    const xk=62*s.wpos, wx=40+xk, cx=wx+129;
+    const ver=s.ver>0.5, sign=ver?(ok?' = ':' ≠ '):' ? ';
+    const signCol=ver?(ok?c.col.good:c.col.c2):c.col.muted;
+    const pulse=.5+.5*Math.sin(5*t), glow=s.glow*(ok?1:0)*s.win;
+    // fenêtre, poignée, crochets, égalité
+    c.set(this.winR,{x:wx,opacity:s.win});
+    c.set(this.knob,{cx:cx,opacity:s.handles});
+    this.brA.setAttribute('d',`M${56+xk} 340 L${56+xk} 356 L${158+xk} 356 L${158+xk} 340`);
+    this.brB.setAttribute('d',`M${180+xk} 340 L${180+xk} 356 L${282+xk} 356 L${282+xk} 340`);
+    c.set(this.eq,{x:cx});
+    this.tNum.textContent=num;
+    this.tSign.textContent=sign; c.set(this.tSign,{fill:signCol});
+    this.tProd.textContent=`${dA} × ${dB}`;
+    // couleurs des chiffres et liseré des tuiles
+    for(let j=0;j<9;j++){
+      let f=c.col.muted;
+      if(s.win>=s.reg){ if(j===k||j===k+1) f=c.col.c3; else if(j===k+2||j===k+3) f=c.col.c1; }
+      else { if(j<=1||(j>=4&&j<=5)) f=c.col.c3; else if(j!==8) f=c.col.c1; }
+      this.dig[j].setAttribute('fill',f);
+      const inW=(s.win>.05&&j>=k&&j<=k+3);
+      c.set(this.tile[j],{stroke:(inW&&glow>.01)?c.col.good:c.col.line,
+        'stroke-width':inW?3+3.5*glow*pulse:3});
+    }
+    // embrasement des quatre chiffres
+    for(let n=0;n<4;n++){
+      c.set(this.fl[n],{x:76+62*(k+n),opacity:glow*(.4+.6*pulse)});
+      this.fl[n].textContent=String(k+1+n);
+    }
+    // calques figure
+    c.set(this.LFen,{opacity:s.win});
+    c.set(this.LReg,{opacity:s.reg});
+    // panneau : test en direct
+    this.valA.textContent=num;
+    this.valB.textContent=`${dA} × ${dB}`;
+    this.cN.textContent=num; this.cP.textContent=pv;
+    this.cS.textContent=sign; c.set(this.cS,{fill:signCol});
+    this.pill.setAttribute('fill',ok?c.col.good:c.col.c2);
+    this.pillT.textContent=ok?'VRAI':'FAUX';
+    c.set(this.pill,{opacity:s.ver}); c.set(this.pillT,{opacity:s.ver});
+    this.posN.textContent=k+1;
+    c.set(this.gLive,{opacity:s.win});
+    c.set(this.pos,{opacity:1-s.list});
+    c.set(this.gList,{opacity:s.list});
+    c.set(this.gRet,{opacity:s.retenir});
+    c.set(this.gRec,{opacity:s.recap});
+    // glissement
+    const on=s.handles>.5;
+    for(const e of [this.winR,this.knob]){
+      e.style.pointerEvents=on?'all':'none'; e.style.cursor=on?'grab':'default';
+    }
+    // formule vivante
+    const fn=this.fnow;
+    if(fn){ fn.style.opacity=s.handles;
+      if(this._fk!==k){ this._fk=k;
+        fn.innerHTML=`<b style="color:${c.col.muted}">·</b> `
+          +`<b style="color:${c.col.c3}">${num}</b>`
+          +`<b style="color:${ok?c.col.good:c.col.c2}">${ok?' = ':' ≠ '}</b>`
+          +`<b style="color:${c.col.c1}">${dA} × ${dB}</b>`;
+      } }
+  },
+});
+</script></body></html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Pompe à piston et clapets</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pompe à piston et clapets. Échelle du dessin : 12 px = 1 cm, course 120 px = 10 cm.
+   Section du piston S = 20 cm² ; volume d'un coup plein = 20 × 10 = 200 cm³.
+   Clapets : plaques articulées, la rotation est proportionnelle à l'état (asp, ref). */
+const COURSE=120;            // 120 px = 10 cm
+const CM3_PX=20/12;          // 1 px de descente = 20 cm² × (1/12 cm) = 5/3 cm³
+let grab=null, lastHy=null;  // mémorisation locale du glissement de la poignée
+
+VM.run({
+  title:'Pompe à piston et clapets', level:'Niveau 5',
+  base:{pist:0, asp:0, ref:0, cycle:0, flux:0, cote:0, baro:0, heart:0, formula:0, handles:0, cum:0},
+  hint:'✋ tire la poignée du piston',
+  formula:'<span>V = S × course</span><span>= 20&nbsp;cm² × 10&nbsp;cm = 200&nbsp;cm³</span>',
+  steps:[
+    {caption:'Le piston monte : l’eau entre.', state:{pist:1, asp:1}, dur:4600},
+    {caption:'Il descend : l’eau est refoulée.', tag:'règle', state:{pist:0, asp:0, ref:1}, dur:5000},
+    {caption:'Les clapets n’autorisent qu’un sens.', tag:'règle', state:{cycle:1, flux:1}, dur:5600},
+    {caption:'Un coup donne 200 cm³.', tag:'exemple', state:{cycle:0, flux:0, pist:.5, asp:0, ref:0, cote:1, formula:1}, dur:5600},
+    {caption:'L’air ne pousse pas plus haut.', tag:'limite', state:{baro:1}, dur:6200},
+    {caption:'Le cœur : la même pompe.', state:{baro:0, heart:1}, dur:5600},
+    {caption:'À toi de pomper.', state:{heart:0, pist:.5, handles:1}, hold:true},
+  ],
+  setup(c){
+    const G=c.layer('pompe'), B=c.layer('baro'), H=c.layer('coeur'), P=c.layer('panneau');
+    const txt=(parent,x,y,str,fill,size=18,w=400,anchor='start')=>{
+      const e=c.el(parent,'text',{x,y,'font-size':size,'font-weight':w,'text-anchor':anchor,fill});
+      e.textContent=str; return e; };
+    // ----- sol et puits -----
+    c.el(G,'line',{x1:40,y1:500,x2:640,y2:500,stroke:c.col.line,'stroke-width':3});
+    for(let x=52;x<640;x+=24) c.el(G,'line',{x1:x,y1:502,x2:x-12,y2:514,stroke:c.col.line,'stroke-width':2});
+    c.el(G,'rect',{x:60,y:474,width:580,height:26,fill:c.col.c4,opacity:.45});
+    txt(G,620,494,'puits',c.col.ink,18,700,'end');
+    txt(G,44,60,'schéma, pas à l’échelle',c.col.muted,16);
+    // ----- support fixe -----
+    c.el(G,'rect',{x:360,y:460,width:60,height:8,fill:c.col.muted});
+    c.el(G,'rect',{x:480,y:460,width:60,height:8,fill:c.col.muted});
+    c.el(G,'rect',{x:365,y:468,width:8,height:32,fill:c.col.muted});
+    c.el(G,'rect',{x:527,y:468,width:8,height:32,fill:c.col.muted});
+    // ----- corps de pompe (murs avec ports) -----
+    const wall={fill:c.col.muted,stroke:c.col.line,'stroke-width':1};
+    c.el(G,'rect',Object.assign({x:380,y:70,width:10,height:390},wall));
+    c.el(G,'rect',Object.assign({x:510,y:70,width:10,height:260},wall));
+    c.el(G,'rect',Object.assign({x:510,y:365,width:10,height:85},wall));
+    c.el(G,'rect',Object.assign({x:380,y:70,width:105,height:10},wall));
+    c.el(G,'rect',Object.assign({x:505,y:70,width:15,height:10},wall));
+    c.el(G,'rect',Object.assign({x:380,y:450,width:35,height:10},wall));
+    c.el(G,'rect',Object.assign({x:485,y:450,width:35,height:10},wall));
+    // ----- eau, piston, tige, poignée -----
+    this.eau=c.el(G,'rect',{x:390,width:120,fill:c.col.c4,opacity:.5});
+    this.part=[0,1,2].map(i=>c.el(G,'circle',{r:4,cx:430+i*25,fill:c.col.c4,opacity:.55}));
+    this.piston=c.el(G,'rect',{x:390,width:120,height:20,rx:3,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    this.tige=c.el(G,'line',{x1:495,x2:495,stroke:c.col.c1,'stroke-width':10,'stroke-linecap':'round'});
+    this.poignee=c.el(G,'g',{});
+    c.el(this.poignee,'rect',{x:455,y:-6,width:80,height:12,rx:6,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+    c.el(this.poignee,'circle',{cx:495,cy:0,r:16,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    // ----- clapets (plaques articulées) -----
+    this.clapB=c.el(G,'rect',{x:392,y:442,width:116,height:8,rx:3,fill:c.col.ink});
+    this.clapH=c.el(G,'rect',{x:511,y:330,width:8,height:35,rx:3,fill:c.col.ink});
+    // ----- tuyaux -----
+    c.el(G,'line',{x1:425,y1:458,x2:425,y2:496,stroke:c.col.line,'stroke-width':3});
+    c.el(G,'line',{x1:475,y1:458,x2:475,y2:496,stroke:c.col.line,'stroke-width':3});
+    c.el(G,'rect',{x:427,y:460,width:46,height:36,fill:c.col.c4,opacity:.35});
+    c.el(G,'line',{x1:520,y1:328,x2:640,y2:328,stroke:c.col.line,'stroke-width':3});
+    c.el(G,'line',{x1:520,y1:366,x2:640,y2:366,stroke:c.col.line,'stroke-width':3});
+    c.el(G,'rect',{x:522,y:332,width:116,height:30,fill:c.col.c4,opacity:.35});
+    this.dashA=c.el(G,'line',{x1:450,y1:498,x2:450,y2:462,stroke:c.col.c4,'stroke-width':10,'stroke-dasharray':'10 14','stroke-linecap':'round'});
+    this.dashR=c.el(G,'line',{x1:524,y1:347,x2:632,y2:347,stroke:c.col.c4,'stroke-width':16,'stroke-dasharray':'12 16','stroke-linecap':'round'});
+    this.fA=c.el(G,'path',{d:'M450 452L441 470L459 470Z',fill:c.col.c4});
+    this.fR=c.el(G,'path',{d:'M638 347L620 337L620 357Z',fill:c.col.c4});
+    txt(G,350,492,'aspiration',c.col.c4,18,700,'end');
+    txt(G,580,318,'refoulement',c.col.c4,18,700,'middle');
+    // flux à sens unique (étape règle)
+    this.axA=c.arrow(G,c.col.c4,6); this.axA.set({x:450,y:494},{x:450,y:466},0);
+    this.axR=c.arrow(G,c.col.c4,6); this.axR.set({x:548,y:347},{x:590,y:347},0);
+    // ----- indicateur de pression -----
+    txt(G,450,102,'pression',c.col.muted,18,400,'middle');
+    this.aPr=c.arrow(G,c.col.ink,5);
+    // ----- cote de la course et section -----
+    this.cote=c.el(G,'g',{opacity:0});
+    c.el(this.cote,'line',{x1:360,y1:148,x2:360,y2:252,stroke:c.col.c3,'stroke-width':3});
+    c.el(this.cote,'path',{d:'M360 140L352 156L368 156Z',fill:c.col.c3});
+    c.el(this.cote,'path',{d:'M360 260L352 244L368 244Z',fill:c.col.c3});
+    txt(this.cote,348,205,'10\u00a0cm',c.col.c3,18,700,'end');
+    this.tS=c.el(G,'text',{x:445,y:215,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
+    this.tS.textContent='20\u00a0cm²';
+    // ----- poignée interactive -----
+    c.drag(this.poignee,p=>{
+      c.stop('pist','asp','ref');
+      const st=c.state, hy=c.clamp(p.y-grab,56,176);
+      if(lastHy===null) lastHy=hy;
+      const d=hy-lastHy;
+      if(d<-1){ st.asp=1; st.ref=0; }
+      else if(d>1){ st.asp=0; st.ref=1; st.cum+=d*CM3_PX; }
+      st.pist=(176-hy)/COURSE;
+      lastHy=hy;
+    },p=>{ grab=p.y-(176-c.state.pist*COURSE); lastHy=null; });
+    // ----- tube barométrique (étape limite) -----
+    c.el(B,'line',{x1:90,y1:110,x2:90,y2:500,stroke:c.col.line,'stroke-width':3});
+    c.el(B,'line',{x1:130,y1:110,x2:130,y2:500,stroke:c.col.line,'stroke-width':3});
+    c.el(B,'rect',{x:92,y:181,width:36,height:317,fill:c.col.c4,opacity:.55});
+    for(let k=1;k<=10;k++) c.el(B,'line',{x1:84,y1:500-31*k,x2:90,y2:500-31*k,stroke:c.col.line,'stroke-width':2});
+    txt(B,78,350,'5\u00a0m',c.col.muted,18,400,'end');
+    txt(B,78,195,'10\u00a0m',c.col.muted,18,400,'end');
+    c.el(B,'line',{x1:90,y1:181,x2:205,y2:181,stroke:c.col.c1,'stroke-width':3,'stroke-dasharray':'6 6'});
+    txt(B,213,187,'10,3\u00a0m',c.col.c1,18,700,'start');
+    c.el(B,'rect',{x:66,y:62,width:88,height:44,rx:6,fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'8 8'});
+    c.el(B,'line',{x1:78,y1:84,x2:142,y2:84,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'6 6'});
+    txt(B,162,90,'impossible',c.col.c1,18,700,'start');
+    this.axAir=c.arrow(B,c.col.muted,5); this.axAir.set({x:250,y:425},{x:250,y:466},1);
+    txt(B,263,451,'air',c.col.muted,18,700,'start');
+    // ----- le cœur -----
+    const D='M250 430 C165 355 110 290 110 215 C110 148 158 112 210 112 C232 112 246 126 250 146 C254 126 268 112 290 112 C342 112 390 148 390 215 C390 290 335 355 250 430 Z';
+    c.el(H,'path',{d:D,fill:c.col.acc,opacity:.92});
+    this.cavite=c.el(H,'path',{d:D,fill:c.col.c4,opacity:.95});
+    this.vIn=c.el(H,'g',{});
+    c.el(this.vIn,'line',{x1:238,y1:132,x2:250,y2:148,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.vIn,'line',{x1:262,y1:132,x2:250,y2:148,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(H,'rect',{x:340,y:200,width:98,height:26,rx:8,fill:c.col.c4,opacity:.85});
+    c.el(H,'line',{x1:396,y1:202,x2:406,y2:213,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(H,'line',{x1:396,y1:224,x2:406,y2:213,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
+    this.axIn=c.arrow(H,c.col.c4,6); this.axIn.set({x:250,y:58},{x:250,y:132},0);
+    this.axOut=c.arrow(H,c.col.c4,6); this.axOut.set({x:440,y:213},{x:492,y:213},0);
+    txt(H,250,50,'entrée',c.col.c4,18,700,'middle');
+    txt(H,462,195,'sortie',c.col.c4,18,700,'middle');
+    txt(H,250,468,'le cœur',c.col.muted,18,400,'middle');
+    // ----- panneau droit -----
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    txt(P,700,88,'un cycle, deux temps',c.col.ink,20,700);
+    this.pUp=c.arrow(P,c.col.c3,5); this.pUp.set({x:710,y:150},{x:710,y:118},1);
+    txt(P,728,140,'monte · l’entrée s’ouvre',c.col.ink);
+    this.pDn=c.arrow(P,c.col.c3,5); this.pDn.set({x:710,y:186},{x:710,y:218},1);
+    txt(P,728,208,'descend · la sortie s’ouvre',c.col.ink);
+    c.el(P,'line',{x1:700,y1:240,x2:940,y2:240,stroke:c.col.line});
+    txt(P,700,274,'volume par coup',c.col.muted);
+    txt(P,700,312,'V = S × course',c.col.ink,20,700);
+    txt(P,700,344,'20\u00a0cm² × 10\u00a0cm',c.col.ink,20,700);
+    txt(P,700,376,'= 200\u00a0cm³',c.col.c4,20,700);
+    c.el(P,'line',{x1:700,y1:404,x2:940,y2:404,stroke:c.col.line});
+    this.compt=c.el(P,'g',{opacity:0});
+    txt(this.compt,700,438,'volume pompé',c.col.muted);
+    this.tVol=c.el(this.compt,'text',{x:700,y:474,'font-size':24,'font-weight':700,fill:c.col.c4});
+  },
+  render(c,s,t){
+    let pist=s.pist, asp=s.asp, ref=s.ref;
+    if(s.cycle>.5){ // va-et-vient automatique : fonction pure du temps
+      pist=VM.tri(t*.4,0,1);
+      const nx=VM.tri(t*.4+.04,0,1);
+      asp=nx>pist?1:0; ref=nx<pist?1:0;
+    }
+    const py=260-pist*COURSE, hy=py-95;
+    c.set(c.layer('pompe'),{opacity:1-s.heart});
+    c.set(this.eau,{y:py+20,height:430-py});
+    this.part.forEach((p,i)=>p.setAttribute('cy',VM.tri(t*.22+i*.37,py+40,438)));
+    c.set(this.piston,{y:py});
+    c.set(this.tige,{y1:hy+6,y2:py});
+    c.set(this.poignee,{transform:`translate(0 ${hy.toFixed(2)})`});
+    this.poignee.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.poignee.style.cursor=s.handles>.5?'grab':'default';
+    c.set(this.clapB,{transform:`rotate(${(-55*asp).toFixed(2)} 392 442)`});
+    c.set(this.clapH,{transform:`rotate(${(-70*ref).toFixed(2)} 515 330)`});
+    c.set(this.dashA,{opacity:asp,'stroke-dashoffset':((-t*60)%240).toFixed(2)});
+    c.set(this.dashR,{opacity:ref,'stroke-dashoffset':((-t*60)%240).toFixed(2)});
+    c.set(this.fA,{opacity:Math.max(asp,s.flux)});
+    c.set(this.fR,{opacity:Math.max(ref,s.flux)});
+    this.axA.set({x:450,y:494},{x:450,y:466},s.flux);
+    this.axR.set({x:548,y:347},{x:590,y:347},s.flux);
+    if(asp>=ref) this.aPr.set({x:450,y:108},{x:450,y:134},Math.max(asp,ref));
+    else this.aPr.set({x:450,y:134},{x:450,y:108},Math.max(asp,ref));
+    c.set(this.tS,{y:py+15,opacity:s.cote});
+    c.set(this.cote,{opacity:s.cote});
+    c.set(c.layer('baro'),{opacity:s.baro});
+    // cœur : contraction fonction pure du temps, valves alternées
+    const ph=t*1.8, k=.66+.07*Math.sin(ph), cos=Math.cos(ph);
+    c.set(c.layer('coeur'),{opacity:s.heart});
+    c.set(this.cavite,{transform:`translate(250 265) scale(${k.toFixed(4)}) translate(-250 -265)`});
+    c.set(this.vIn,{transform:`translate(0 ${(265+(146-265)*k-146).toFixed(2)})`});
+    this.axIn.set({x:250,y:58},{x:250,y:132},s.heart*c.clamp(cos*2.5,0,1));
+    this.axOut.set({x:440,y:213},{x:492,y:213},s.heart*c.clamp(-cos*2.5,0,1));
+    // compteur de volume pompé
+    c.set(this.compt,{opacity:s.handles});
+    this.tVol.textContent=VM.fmt(s.cum,0)+'\u00a0cm³';
+  },
+});
+</script></body></html>

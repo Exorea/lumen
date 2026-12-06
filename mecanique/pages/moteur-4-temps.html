@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le moteur à quatre temps</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Moteur à quatre temps, en coupe. Angle de vilebrequin a sur 720° (un cycle) :
+   0–180 admission, 180–360 compression, 360–540 combustion-détente, 540–720 échappement.
+   Cinématique exacte : manivelle r = 68, bielle LB = 170 ; le piston descend de (r+LB) à (LB−r).
+   Soupapes commandées par deux cames sur un arbre tournant à a/2 (demi-vitesse). Came exacte :
+   enveloppe convexe du cercle de base (R0 = 17) et d'une pointe à D = 24, d'où la levée
+   max(0, D·cos ψ − R0) : soupape ouverte sur tout le temps, exactement fermée aux deux TDC.
+   Tout est fonction pure de (s, t) : a mod 720 pilote gaz, soupapes, cames, piston et panneau. */
+const CX=340, CY=430, R=68, LB=170;      // vilebrequin : centre, rayon, longueur de bielle
+const CAMY=66, R0=17, HMAX=7, DTIP=24;   // arbre à cames : axe, cercle de base, levée max, rayon de pointe
+const D=Math.PI/180;
+const norm=d=>((d+180)%360+360)%360-180;
+const liftLaw=d=>Math.max(0, DTIP*Math.cos(norm(d)*D)-R0);   // levée de soupape (ψ en degrés depuis le bas)
+const pol=(aDeg,r)=>({x:CX+r*Math.sin(aDeg*D), y:CY-r*Math.cos(aDeg*D)});
+
+VM.run({
+  title:'Le moteur à quatre temps', level:'Niveau 6',
+  base:{a:0, diesel:0, formula:0, handles:0},
+  hint:'✋ tourne le vilebrequin, choisis le carburant',
+  formula:'<span>1 cycle = 2 tours de vilebrequin</span><span>·</span><span>1 tour d’arbre à cames</span>',
+  steps:[
+    {caption:'Admission : le mélange frais entre.', state:{a:90}, tween:2200, dur:4800},
+    {caption:'Compression : tout est fermé.', tag:'règle', state:{a:270}, tween:2200, dur:4800},
+    {caption:'Combustion : les gaz poussent.', tag:'règle', state:{a:450}, tween:2200, dur:5000},
+    {caption:'Échappement : les gaz brûlés sortent.', state:{a:630}, tween:2200, dur:4800},
+    {caption:'Un cycle complet : deux tours de vilebrequin.', tag:'règle', state:{a:1350, formula:1}, tween:6500, dur:7200},
+    {caption:'Diesel : l’air comprimé s’enflamme seul.', tag:'exemple', state:{a:1890, diesel:1}, tween:6500, dur:7400},
+    {caption:'À toi : tourne le vilebrequin.', state:{a:2580, handles:1}, tween:4500, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const Lg=c.layer('legende'), Lgz=c.layer('gaz'), Lcu=c.layer('culasse'),
+          Ls=c.layer('soupapes'), Lm=c.layer('mobile'), Lca=c.layer('cames'),
+          Lp=c.layer('panneau'), Ld=c.layer('divers');
+    // légende des couleurs (gauche)
+    const leg=[['mélange frais',col.c4],['gaz brûlés',col.muted],['flamme',col.c1],['piston',col.c2],['bielle, vilebrequin',col.acc]];
+    leg.forEach((it,i)=>{ const y=160+38*i;
+      c.el(Lg,'rect',{x:48,y:y-13,width:18,height:17,rx:4,fill:it[1]});
+      const tx=c.el(Lg,'text',{x:78,y,'font-size':17,fill:col.ink}); tx.textContent=it[0]; });
+    c.el(Lg,'text',{x:48,y:496,'font-size':16,fill:col.muted}).textContent='schéma, pas à l’échelle';
+    // gaz de chambre : groupe clippé à l'intérieur du cylindre, au-dessus du piston
+    const defs=c.el(c.svg,'defs',{});
+    const cp=c.el(defs,'clipPath',{id:'clipCh'});
+    this.clipR=c.el(cp,'rect',{x:288,y:148,width:104,height:2});
+    const gz=c.el(Lgz,'g',{'clip-path':'url(#clipCh)'});
+    this.g4=c.el(gz,'rect',{x:288,y:150,width:104,height:330,fill:col.c4,opacity:0});
+    this.gM=c.el(gz,'rect',{x:288,y:150,width:104,height:330,fill:col.muted,opacity:0});
+    this.fl1=c.el(gz,'circle',{cx:340,cy:160,r:10,fill:col.c1,opacity:0});
+    this.fl2=c.el(gz,'circle',{cx:340,cy:160,r:6,fill:col.c1,opacity:0});
+    // étincelle de la bougie (essence)
+    this.spark=c.el(gz,'g',{opacity:0});
+    [150,165,180,195,210].forEach(a=>c.el(this.spark,'line',
+      {x1:340+3*Math.sin(a*D),y1:154-3*Math.cos(a*D),x2:340+12*Math.sin(a*D),y2:154-12*Math.cos(a*D),
+       stroke:col.c1,'stroke-width':2.5,'stroke-linecap':'round'}));
+    // pulvérisation de gazole (diesel)
+    this.spray=[];
+    for(let i=0;i<6;i++) this.spray.push(c.el(gz,'circle',{cx:340,cy:156,r:2.5,fill:col.c1,opacity:0}));
+    // culasse : bloc + conduits découpés + bougie / injecteur
+    c.el(Lcu,'rect',{x:250,y:100,width:180,height:52,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(Lcu,'rect',{x:287,y:100,width:37,height:52,fill:col.bg});
+    c.el(Lcu,'rect',{x:356,y:100,width:37,height:52,fill:col.bg});
+    c.el(Lcu,'rect',{x:279,y:152,width:9,height:232,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(Lcu,'rect',{x:393,y:152,width:9,height:232,fill:col.panel,stroke:col.line,'stroke-width':3});
+    this.plugE=c.el(Lcu,'g',{opacity:1});          // bougie (essence)
+    c.el(this.plugE,'rect',{x:335,y:58,width:10,height:12,rx:3,fill:col.muted});
+    c.el(this.plugE,'rect',{x:335,y:70,width:10,height:62,fill:col.muted});
+    c.el(this.plugE,'rect',{x:331,y:104,width:18,height:11,fill:col.line});
+    c.el(this.plugE,'path',{d:'M335 132L345 132L343 152L337 152Z',fill:col.muted});
+    this.plugD=c.el(Lcu,'g',{opacity:0});          // injecteur (diesel)
+    c.el(this.plugD,'rect',{x:332,y:88,width:16,height:44,fill:col.muted});
+    c.el(this.plugD,'rect',{x:329,y:100,width:22,height:9,fill:col.line});
+    c.el(this.plugD,'path',{d:'M334 132L346 132L342 152L338 152Z',fill:col.muted});
+    // conduits remplis de gaz + flux (dessinés au-dessus de la culasse, sous les soupapes)
+    this.pI=c.el(Ls,'rect',{x:287,y:100,width:37,height:52,fill:col.c4,opacity:0});
+    this.pE=c.el(Ls,'rect',{x:356,y:100,width:37,height:52,fill:col.muted,opacity:0});
+    this.iD=[]; this.eD=[];
+    for(let i=0;i<3;i++){
+      this.iD.push(c.el(Ls,'circle',{cx:305.5,cy:104,r:3,fill:col.c4,opacity:0}));
+      this.eD.push(c.el(Ls,'circle',{cx:374.5,cy:148,r:3,fill:col.muted,opacity:0}));
+    }
+    // soupapes : godet (suiveur plan) + tige + tête (l'ensemble descend de la levée de la came)
+    const mkValve=(x,discCol)=>{ const g=c.el(Ls,'g',{});
+      c.el(g,'rect',{x:x-3.5,y:89,width:7,height:63,fill:col.muted});
+      c.el(g,'rect',{x:x-17,y:83,width:34,height:6,rx:2,fill:col.muted});
+      c.el(g,'path',{d:`M${x-17} 152L${x+17} 152L${x+13} 159L${x-13} 159Z`,fill:discCol});
+      return g; };
+    this.vI=mkValve(305,col.c4); this.vE=mkValve(375,col.muted);
+    // piston, bielle, vilebrequin
+    c.el(Lm,'circle',{cx:CX,cy:CY,r:R,fill:'none',stroke:col.line,'stroke-width':2,'stroke-dasharray':'3 8'});
+    this.cw=c.el(Lm,'path',{d:'',fill:col.acc,opacity:.8});
+    this.web=c.el(Lm,'line',{stroke:col.acc,'stroke-width':11,'stroke-linecap':'round'});
+    this.rod=c.el(Lm,'line',{stroke:col.acc,'stroke-width':13,'stroke-linecap':'round'});
+    this.pinC=c.el(Lm,'circle',{r:8,fill:col.acc,stroke:col.bg,'stroke-width':2});
+    c.el(Lm,'circle',{cx:CX,cy:CY,r:14,fill:col.bg,stroke:col.line,'stroke-width':3});
+    c.el(Lm,'line',{x1:322,y1:448,x2:314,y2:458,stroke:col.line,'stroke-width':2});
+    c.el(Lm,'line',{x1:336,y1:448,x2:328,y2:458,stroke:col.line,'stroke-width':2});
+    c.el(Lm,'line',{x1:350,y1:448,x2:342,y2:458,stroke:col.line,'stroke-width':2});
+    c.el(Lm,'line',{x1:364,y1:448,x2:356,y2:458,stroke:col.line,'stroke-width':2});
+    this.pist=c.el(Lm,'g',{});
+    c.el(this.pist,'rect',{x:-51,y:-30,width:102,height:58,rx:5,fill:col.c2,stroke:col.bg,'stroke-width':2});
+    c.el(this.pist,'line',{x1:-49,y1:-20,x2:49,y2:-20,stroke:col.bg,'stroke-width':3,opacity:.55});
+    c.el(this.pist,'line',{x1:-49,y1:-12,x2:49,y2:-12,stroke:col.bg,'stroke-width':3,opacity:.55});
+    c.el(this.pist,'circle',{cx:0,cy:0,r:7,fill:col.bg,stroke:col.acc,'stroke-width':2.5});
+    // arbre à cames (demi-vitesse) et ses deux cames (pointe vers le bas à la rotation 0)
+    c.el(Lca,'line',{x1:283,y1:CAMY,x2:397,y2:CAMY,stroke:col.line,'stroke-width':7,'stroke-linecap':'round'});
+    const t45=(R0*Math.sin(45*D)).toFixed(2), y45=(R0*Math.cos(45*D)).toFixed(2);
+    const camD=`M${t45} ${y45}L0 ${DTIP}L-${t45} ${y45}A${R0} ${R0} 0 1 1 ${t45} ${y45}Z`;
+    const mkCam=x=>{ const g=c.el(Lca,'g',{});
+      c.el(g,'path',{d:camD,fill:col.ink});
+      c.el(g,'circle',{cx:0,cy:0,r:3,fill:col.bg}); return g; };
+    this.camI=mkCam(305); this.camE=mkCam(375);
+    // étiquettes
+    c.el(Ld,'text',{x:108,y:436,'font-size':18,fill:col.acc}).textContent='vilebrequin';
+    c.el(Ld,'line',{x1:212,y1:431,x2:268,y2:431,stroke:col.acc,'stroke-width':2});
+    c.el(Ld,'text',{x:446,y:72,'font-size':18,fill:col.ink}).textContent='arbre à cames';
+    c.el(Ld,'line',{x1:442,y1:68,x2:406,y2:67,stroke:col.line,'stroke-width':2});
+    // flèche de poussée des gaz sur le piston (échelle : longueur ~ pression)
+    this.aGaz=c.arrow(Ld,col.c1,5);
+    // rappel diesel : rapport volumétrique
+    this.g18=c.el(Ld,'g',{opacity:0});
+    c.el(this.g18,'line',{x1:404,y1:236,x2:452,y2:236,stroke:col.c4,'stroke-width':2});
+    c.el(this.g18,'text',{x:460,y:242,'font-size':18,fill:col.c4}).textContent='air ≈ 1/18 du volume';
+    // panneau droit : les 4 temps sur 720°, deux cadrans, bouton carburant
+    c.el(Lp,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line,'stroke-width':2});
+    c.el(Lp,'text',{x:700,y:78,'font-size':17,fill:col.muted}).textContent='les 4 temps, de 0 à 720°';
+    const rows=['Admission','Compression','Combustion','Échappement'], rng=['0–180°','180–360°','360–540°','540–720°'];
+    this.rows=[];
+    rows.forEach((nm,i)=>{ const y=114+50*i;
+      const tx=c.el(Lp,'text',{x:716,y,'font-size':19,fill:col.ink});
+      tx.textContent=(i+1)+' '+nm;
+      this.rows.push(tx);
+      c.el(Lp,'text',{x:940,y,'font-size':16,fill:col.muted,'text-anchor':'end'}).textContent=rng[i]; });
+    this.cur=c.el(Lp,'path',{d:'M688 100L704 108L688 116Z',fill:col.c1});
+    c.el(Lp,'line',{x1:700,y1:282,x2:940,y2:282,stroke:col.line,'stroke-width':2});
+    // bouton carburant (dernière étape)
+    this.btn=c.el(Ld,'g',{opacity:0});
+    c.el(this.btn,'rect',{x:700,y:292,width:240,height:32,rx:9,fill:col.panel,stroke:col.line,'stroke-width':2});
+    c.el(this.btn,'line',{x1:820,y1:298,x2:820,y2:318,stroke:col.line,'stroke-width':2});
+    this.tEss=c.el(this.btn,'text',{x:760,y:314,'font-size':18,'text-anchor':'middle',fill:col.ink});
+    this.tEss.textContent='essence';
+    this.tDie=c.el(this.btn,'text',{x:880,y:314,'font-size':18,'text-anchor':'middle',fill:col.ink});
+    this.tDie.textContent='diesel';
+    this.btn.addEventListener('click',()=>{ c.stop('diesel'); c.state.diesel=c.state.diesel>.5?0:1; });
+    // cadrans : vilebrequin (2 tours par cycle) et arbre à cames (1 tour)
+    const dial=(cx)=>{ c.el(Lp,'circle',{cx,cy:388,r:42,fill:'none',stroke:col.line,'stroke-width':2.5});
+      [0,90,180,270].forEach(a=>c.el(Lp,'line',
+        {x1:cx+36*Math.sin(a*D),y1:388-36*Math.cos(a*D),x2:cx+42*Math.sin(a*D),y2:388-42*Math.cos(a*D),
+         stroke:col.line,'stroke-width':2.5})); };
+    dial(756); dial(884);
+    const needle=()=>{ const g=c.el(Lp,'g',{});
+      c.el(g,'line',{x1:0,y1:8,x2:0,y2:-33,stroke:col.c1,'stroke-width':4,'stroke-linecap':'round'});
+      c.el(g,'circle',{r:4,fill:col.c1}); return g; };
+    this.nC=needle(); this.nA=needle();
+    c.el(Lp,'text',{x:756,y:462,'font-size':17,fill:col.muted,'text-anchor':'middle'}).textContent='vilebrequin';
+    c.el(Lp,'text',{x:884,y:462,'font-size':17,fill:col.muted,'text-anchor':'middle'}).textContent='arbre à cames';
+    this.vC=c.el(Lp,'text',{x:756,y:486,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    this.vA=c.el(Lp,'text',{x:884,y:486,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:col.ink});
+    // poignée : le vilebrequin se tourne à la main
+    this.pg=c.el(Ld,'circle',{class:'handle',r:26,fill:col.acc,'fill-opacity':.15,stroke:col.acc,
+      'stroke-width':3,'stroke-dasharray':'6 6',opacity:0});
+    c.drag(this.pg,p=>{
+      const thNow=Math.atan2(p.x-CX,-(p.y-CY))/D;
+      const prev=c.state.a, prevTh=((prev%360)+360)%360;
+      let dd=thNow-prevTh; if(dd>180)dd-=360; if(dd<-180)dd+=360;
+      c.stop('a');
+      c.state.a=c.clamp(prev+dd,0,720);
+    });
+  },
+  render(c,s,t){
+    const d=s.diesel, dd=c.smooth(.35,.65,d);   // bascule essence ⇄ diesel
+    const wob=(1-s.handles)*7*Math.sin(t*2.2);  // léger mouvement propre, figé sur la dernière étape
+    const A=((s.a+wob)%720+720)%720;
+    const th=(A%360)*D, sn=Math.sin(th), cs=Math.cos(th);
+    const pin=pol(A%360,R);
+    const pinY=CY-(R*cs+Math.sqrt(LB*LB-R*R*sn*sn));
+    const pTop=pinY-30, h=Math.max(2,pTop-152);
+    const liftI=liftLaw(A/2-45), liftE=liftLaw(A/2-315);
+    // gaz de chambre
+    const o4=A<180?.42:A<360?.42+.38*c.smooth(180,360,A):.8*(1-c.smooth(365,445,A));
+    const oM=A<360?0:A<540?.68*c.smooth(372,445,A)*(1-.35*c.smooth(455,540,A)):.5*(1-.45*c.smooth(545,712,A));
+    c.set(this.g4,{opacity:o4}); c.set(this.gM,{opacity:oM});
+    c.set(this.clipR,{height:Math.max(2,pTop-148).toFixed(1)});
+    // flamme
+    const f=c.smooth(358,404,A)*(1-c.smooth(448,528,A));
+    const fy=152+Math.min(h/2,26), fr=10+58*f;
+    c.set(this.fl1,{cx:340,cy:fy.toFixed(1),r:fr.toFixed(1),opacity:(f*.85).toFixed(3)});
+    c.set(this.fl2,{cx:340,cy:fy.toFixed(1),r:(fr*.55).toFixed(1),opacity:(f*.9).toFixed(3)});
+    // étincelle (essence) ou injection de gazole (diesel)
+    c.set(this.spark,{opacity:((1-dd)*c.smooth(352,358,A)*(1-c.smooth(364,376,A))).toFixed(3)});
+    const inj=dd*c.smooth(344,350,A)*(1-c.smooth(362,372,A));
+    this.spray.forEach((el,i)=>{
+      const ph=((((A-345)/22)+i*.61)%1+1)%1;
+      c.set(el,{cx:(340+(i-2.5)*4*(.25+ph)).toFixed(1),cy:(156+40*ph).toFixed(1),
+        opacity:(inj*(1-ph)).toFixed(3)});
+    });
+    c.set(this.plugE,{opacity:(1-dd).toFixed(3)}); c.set(this.plugD,{opacity:dd.toFixed(3)});
+    // conduits : gaz + flux
+    const oPI=.55*(1-c.smooth(185,215,A))*(liftI/HMAX);
+    const oPE=.5*c.smooth(532,556,A)*(liftE/HMAX);
+    c.set(this.pI,{opacity:oPI.toFixed(3)}); c.set(this.pE,{opacity:oPE.toFixed(3)});
+    this.iD.forEach((el,i)=>c.set(el,{cy:(102+((t*36+i*18)%48)).toFixed(1),opacity:oPI.toFixed(3)}));
+    this.eD.forEach((el,i)=>c.set(el,{cy:(150-((t*36+i*18)%48)).toFixed(1),opacity:oPE.toFixed(3)}));
+    // soupapes et cames (arbre à cames à demi-vitesse : rotation = A/2)
+    c.set(this.vI,{transform:`translate(0 ${liftI.toFixed(2)})`});
+    c.set(this.vE,{transform:`translate(0 ${liftE.toFixed(2)})`});
+    c.set(this.camI,{transform:`translate(305 ${CAMY}) rotate(${(A/2-45).toFixed(2)})`});
+    c.set(this.camE,{transform:`translate(375 ${CAMY}) rotate(${(A/2-315).toFixed(2)})`});
+    // piston, bielle, vilebrequin
+    c.set(this.rod,{x1:pin.x.toFixed(2),y1:pin.y.toFixed(2),x2:340,y2:pinY.toFixed(2)});
+    c.set(this.pist,{transform:`translate(340 ${pinY.toFixed(2)})`});
+    c.set(this.pinC,{cx:pin.x.toFixed(2),cy:pin.y.toFixed(2)});
+    c.set(this.web,{x1:(CX+10*sn).toFixed(2),y1:(CY-10*cs).toFixed(2),x2:pin.x.toFixed(2),y2:pin.y.toFixed(2)});
+    const p1=pol(A%360+142,46), p2=pol(A%360+218,46);
+    c.set(this.cw,{d:`M${CX} ${CY}L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}A46 46 0 0 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}Z`});
+    // poussée des gaz sur le piston (longueur ~ pression)
+    const oF=c.smooth(362,380,A)*(1-c.smooth(475,542,A));
+    this.aGaz.set({x:444,y:(pinY-4-c.clamp(3600/h,18,100)).toFixed(1)},{x:444,y:(pinY-4).toFixed(1)},oF);
+    // rappel du rapport volumétrique diesel
+    c.set(this.g18,{opacity:(dd*c.smooth(300,330,A)*(1-c.smooth(356,364,A))).toFixed(3)});
+    // poignée
+    c.set(this.pg,{cx:pin.x.toFixed(2),cy:pin.y.toFixed(2),opacity:s.handles});
+    this.pg.style.pointerEvents=s.handles>.5?'auto':'none';
+    // panneau : temps courant, cadrans, valeurs
+    const idx=Math.min(3,Math.floor(A/180));
+    c.set(this.cur,{transform:`translate(0 ${50*idx})`});
+    this.rows.forEach((r,i)=>r.setAttribute('opacity',i===idx?1:.4));
+    c.set(this.nC,{transform:`translate(756 388) rotate(${(A%360).toFixed(1)})`});
+    c.set(this.nA,{transform:`translate(884 388) rotate(${(A/2).toFixed(1)})`});
+    this.vC.textContent=VM.fmt(A,0)+'°';
+    this.vA.textContent=VM.fmt(A/2,0)+'°';
+    // bouton carburant
+    c.set(this.btn,{opacity:s.handles});
+    this.btn.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.tEss.setAttribute('opacity',dd>.5?.4:1);
+    this.tEss.setAttribute('font-weight',dd>.5?400:700);
+    this.tDie.setAttribute('opacity',dd>.5?1:.4);
+    this.tDie.setAttribute('font-weight',dd>.5?700:400);
+  },
+});
+</script></body></html>

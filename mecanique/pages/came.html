@@ -1,0 +1,131 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Came et poussoir</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Came à poussoir à face plane. Le profil (cercle de base + lobe lisse) commande le poussoir :
+   la hauteur du poussoir est le point le plus haut du profil. Poignées : la came entière
+   se glisse pour tourner, la poignée violette (posée sur le lobe) règle la hauteur de la bosse. */
+const CX=340, CY=310, RBASE=70, NPT=90;
+let prof=[];
+
+function lobeVal(a){ return Math.abs(a)<=60 ? .5*(1+Math.cos(Math.PI*a/60)) : 0; }
+
+VM.run({
+  title:'Came et poussoir', level:'Niveau 2',
+  base:{ang:0, hLobe:26, arbre:0, formula:0, handles:0},
+  hint:'✋ Glisse la came pour la tourner ; glisse la poignée violette pour changer la bosse.',
+  formula:'<span>levée<sub>max</sub> = r<sub>lobe</sub> − r<sub>base</sub> = <span id="vm-liftmax"></span></span>',
+  steps:[
+    {caption:'La came tourne, le poussoir suit le profil.', state:{ang:360}, tween:3000, dur:6500},
+    {caption:'Sur le cercle de base : repos.', state:{ang:480}, tween:1500, dur:4500},
+    {caption:'La bosse revient : le poussoir monte.', tag:'règle', state:{ang:700}, tween:2000, dur:4500},
+    {caption:'Profil déroulé = courbe de levée.', state:{ang:720, formula:1}, tween:800, dur:4200},
+    {caption:'Le lobe s’éloigne : descente.', state:{ang:810}, tween:1500, dur:4500},
+    {caption:'Quatre cames décalées : quatre soupapes, tour à tour.', tag:'exemple', state:{arbre:1}, tween:1200, dur:7000},
+    {caption:'À toi : tourne la came, règle la bosse.', state:{arbre:0, ang:1110, handles:1}, tween:1500, hold:true},
+  ],
+  setup(c){
+    const M=c.layer('came'), A=c.layer('arbre'), G=c.layer('graphe');
+    // figure principale
+    this.came=c.el(M,'path',{fill:c.col.acc,stroke:c.col.ink,'stroke-width':3,'stroke-linejoin':'round'});
+    this.axe=c.el(M,'circle',{cx:CX,cy:CY,r:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.baseC=c.el(M,'circle',{cx:CX,cy:CY,r:RBASE,fill:'none',stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'5 6'});
+    this.tige=c.el(M,'rect',{x:CX-8,y:CY-172,width:16,height:80,fill:c.col.c2,rx:3});
+    this.semelle=c.el(M,'rect',{x:CX-45,y:CY-100,width:90,height:14,fill:c.col.c2,rx:4});
+    this.guideG=c.el(M,'rect',{x:CX-40,y:140,width:14,height:35,fill:c.col.muted});
+    this.guideD=c.el(M,'rect',{x:CX+26,y:140,width:14,height:35,fill:c.col.muted});
+    this.poignee=c.el(M,'circle',{r:14,fill:c.col.acc,stroke:c.col.ink,'stroke-width':2});
+    // arbre à cames (étape exemple) : quatre cames décalées de 90°
+    this.units=[];
+    [160,275,390,505].forEach(x=>{
+      const cam=c.el(A,'path',{fill:c.col.acc,stroke:c.col.ink,'stroke-width':8}),
+            tappet=c.el(A,'rect',{x:x-16,y:372,width:32,height:8,fill:c.col.c2}),
+            stem=c.el(A,'rect',{x:x-3,y:300,width:6,height:72,fill:c.col.c2}),
+            head=c.el(A,'rect',{x:x-14,y:292,width:28,height:8,fill:c.col.c2});
+      this.units.push({cam:cam,tappet:tappet,stem:stem,head:head,x:x});
+    });
+    this.gArbre=A; this.gMain=M;
+    // panneau : courbe de levée
+    c.el(G,'text',{x:700,y:70,'font-size':18,fill:c.col.muted}).textContent='levée du poussoir (mm)';
+    c.el(G,'line',{x1:730,y1:420,x2:940,y2:420,stroke:c.col.line,'stroke-width':2});
+    c.el(G,'line',{x1:730,y1:420,x2:730,y2:100,stroke:c.col.line,'stroke-width':2});
+    [0,90,180,270,360].forEach(a=>{
+      const t=c.el(G,'text',{x:730+a*210/360,y:444,'font-size':16,'text-anchor':'middle',fill:c.col.muted});
+      t.textContent=a+'°';
+    });
+    this.vAng=c.el(G,'text',{x:100,y:470,'font-size':18,fill:c.col.ink});
+    this.vLev=c.el(G,'text',{x:100,y:494,'font-size':18,fill:c.col.c3,'font-weight':700});
+    this.graphe=c.el(G,'path',{fill:'none',stroke:c.col.c3,'stroke-width':4,'stroke-linecap':'round'});
+    this.point=c.el(G,'circle',{r:6,fill:c.col.c3});
+    this.vMax=c.el(G,'text',{x:700,y:96,'font-size':18,'font-weight':700,fill:c.col.c3});
+    // poignées de la dernière étape : glisser la came la tourne, la poignée violette règle la bosse
+    let aOff=0;
+    c.drag(this.came,(p)=>{ c.stop('ang'); c.state.ang=aOff+Math.atan2(p.x-CX,CY-p.y)*180/Math.PI; },
+      (p)=>{ aOff=((c.state.ang%360)+360)%360-Math.atan2(p.x-CX,CY-p.y)*180/Math.PI; });
+    c.drag(this.poignee,(p)=>{ c.stop('hLobe'); c.state.hLobe=Math.round(c.clamp(c.dist(p,{x:CX,y:CY})-RBASE,6,40)*2)/2; });
+    this.profil(26);
+  },
+  profil(h){
+    prof=[];
+    for(let i=0;i<NPT;i++){
+      const a=i*360/NPT;
+      prof.push({a:a, r:RBASE+h*lobeVal(a)});
+    }
+  },
+  liftAt(a){
+    let m=0;
+    for(let i=0;i<NPT;i++){
+      const p=prof[i], v=p.r*Math.cos((a-p.a)*Math.PI/180);
+      if(v>m)m=v;
+    }
+    return m-RBASE;
+  },
+  render(c,s,t){
+    const h=s.hLobe, ang=((s.ang+s.arbre*40*t)%360+360)%360;
+    if(h!==this._h){ this._h=h; this.profil(h); }
+    // came en rotation : profil autour de l’axe (CX,CY) et version centrée pour l’arbre à cames
+    let d='',dc='';
+    for(let i=0;i<NPT;i++){
+      const p=prof[i], a=p.a*Math.PI/180, x=p.r*Math.sin(a), y=-p.r*Math.cos(a);
+      d+=(i?'L':'M')+(CX+x).toFixed(1)+' '+(CY+y).toFixed(1);
+      dc+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);
+    }
+    this.came.setAttribute('d',d+'Z');
+    c.set(this.came,{transform:'rotate('+ang+' '+CX+' '+CY+')'});
+    // poussoir : face plane posée sur le point haut du profil
+    const lift=this.liftAt(ang), yTop=CY-(RBASE+lift)-14;
+    c.set(this.tige,{y:yTop-80,height:80});
+    c.set(this.semelle,{y:yTop});
+    // poignée posée sur le sommet du lobe
+    const rad=ang*Math.PI/180;
+    c.set(this.poignee,{cx:CX+(RBASE+h)*Math.sin(rad),cy:CY-(RBASE+h)*Math.cos(rad),opacity:s.handles});
+    // courbe de levée (8 px par mm)
+    let dg='';
+    for(let a=0;a<=360;a+=4){
+      dg+=(a?'L':'M')+(730+a*210/360).toFixed(1)+' '+(420-8*this.liftAt(a)).toFixed(1);
+    }
+    this.graphe.setAttribute('d',dg+'Z');
+    c.set(this.point,{cx:730+ang*210/360,cy:420-8*lift});
+    // arbre à cames : fondu selon s.arbre, la figure principale s’efface
+    c.set(this.gArbre,{opacity:s.arbre});
+    c.set(this.gMain,{opacity:1-s.arbre});
+    this.units.forEach((u,i)=>{
+      const li=.4*this.liftAt(ang+i*90);
+      c.set(u.tappet,{y:372-li});
+      c.set(u.stem,{y:300-li});
+      c.set(u.head,{y:292-li});
+      u.cam.setAttribute('d',dc+'Z');
+      c.set(u.cam,{transform:'translate('+u.x+' 408) rotate('+(ang+i*90)+') scale(.4)'});
+    });
+    // poignées actives seulement à la dernière étape
+    const on=s.handles>.5&&s.arbre<.5;
+    this.came.style.pointerEvents=on?'auto':'none'; this.came.style.cursor=on?'grab':'default';
+    this.poignee.style.pointerEvents=on?'auto':'none'; this.poignee.style.cursor=on?'grab':'default';
+    // valeurs
+    this.vAng.textContent='angle : '+Math.round(ang)+'°';
+    this.vLev.textContent='levée : '+VM.fmt(lift,1)+' mm';
+    this.vMax.textContent='levée max : '+VM.fmt(h,1)+' mm';
+    document.getElementById('vm-liftmax').textContent=VM.fmt(h,1)+' mm';
+  },
+});
+</script></body></html>

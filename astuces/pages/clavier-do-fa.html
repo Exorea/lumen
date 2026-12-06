@@ -1,0 +1,201 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Do et fa sur le clavier</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Do et fa sur le clavier : les touches noires forment des groupes de 2 puis de 3.
+   Le do est la blanche à gauche du groupe de 2, le fa celle de gauche du groupe de 3.
+   Le motif se répète à l'octave : on repère tous les do sans lire le nom des touches. */
+const X0=40, WK=600/14, NW=0.6*WK, NH=0.62*324; // 14 blanches ; noire = 0,6 × largeur, 0,62 × hauteur
+const keyX=i=>X0+WK*(i+0.5);                  // centre de la blanche i
+const NOTES=['do','ré','mi','fa','sol','la','si'];
+const STAFFY=[448,441,434,427,420,413,406,399,392,385,378,371,364,357]; // do4 → si5
+
+VM.run({
+  title:'Do et fa sur le clavier', level:'Musique et quotidien',
+  base:{grp:0,pat:0,reg1:0,reg2:0,sel2:0,sel3:0,loup:0,oct:0,seq:0,handles:0,pos:4,formula:0},
+  hint:'✋ glisse la note le long du clavier',
+  formula:'<span><span style="color:var(--accent)">2 noires</span> → <span style="color:var(--c1)">do</span></span><span>;</span><span><span style="color:var(--accent)">3 noires</span> → <span style="color:var(--c1)">fa</span></span>',
+  steps:[
+    {caption:'Noires : par 2, puis 3, en boucle.', state:{grp:1,pat:1}, tween:3600, dur:5200},
+    {caption:'Do : la blanche avant les 2 noires.', tag:'règle', state:{pat:0,sel2:1,loup:1,reg1:1}, dur:5200},
+    {caption:'Fa : la blanche avant les 3 noires.', tag:'règle', state:{sel3:1,reg2:1}, dur:5200},
+    {caption:'Le motif se répète : tous les do.', tag:'exemple', state:{loup:0,oct:1,formula:1}, dur:5600},
+    {caption:'On récite, et on retombe sur do.', tag:'exemple', state:{sel2:0,sel3:0,oct:0,seq:1}, tween:7000, dur:7600},
+    {caption:'À toi : glisse la note.', state:{seq:0,handles:1}, hold:true},
+  ],
+  setup(c){
+    const CI=c.col;
+    const FIG=c.layer('clavier'), HI=c.layer('repere'), LO=c.layer('loupe'),
+          MK=c.layer('marqueur'), PA=c.layer('panneau');
+    // ----- clavier : 14 blanches, 10 noires -----
+    for(let i=0;i<14;i++)
+      c.el(FIG,'rect',{x:X0+i*WK,y:176,width:WK,height:324,rx:6,fill:CI.c3,stroke:CI.line,'stroke-width':3});
+    for(const o of [0,1]){ const b=X0+o*7*WK;
+      for(const cx of [b+WK, b+2*WK, b+4*WK, b+5*WK, b+6*WK])
+        c.el(FIG,'rect',{x:cx-NW/2,y:176,width:NW,height:NH,rx:4,fill:CI.acc});
+    }
+    // cadres pointillés autour des groupes de noires + compteurs
+    this.G2=[]; this.G3=[]; this.N2=[]; this.N3=[];
+    for(const o of [0,1]){ const b=X0+o*7*WK;
+      this.G2.push(c.el(FIG,'rect',{x:b+WK-25,y:168,width:WK+50,height:216,rx:12,fill:'none',
+        stroke:CI.acc,'stroke-width':4,'stroke-dasharray':'10 8',opacity:0}));
+      this.G3.push(c.el(FIG,'rect',{x:b+4*WK-27,y:168,width:2*WK+54,height:216,rx:12,fill:'none',
+        stroke:CI.acc,'stroke-width':4,'stroke-dasharray':'10 8',opacity:0}));
+      const t2=c.el(FIG,'text',{x:b+1.5*WK,y:524,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:CI.acc,opacity:0});
+      t2.textContent='2'; this.N2.push(t2);
+      const t3=c.el(FIG,'text',{x:b+5*WK,y:524,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:CI.acc,opacity:0});
+      t3.textContent='3'; this.N3.push(t3);
+    }
+    // cadres d'octave (le motif se répète)
+    this.OCT=[];
+    for(const o of [0,1])
+      this.OCT.push(c.el(FIG,'rect',{x:X0+2+o*7*WK,y:176,width:7*WK-4,height:320,rx:14,fill:'none',
+        stroke:CI.c1,'stroke-width':3.5,'stroke-dasharray':'12 9',opacity:0}));
+    // ----- surbrillances et noms au-dessus des touches -----
+    this.WO=[]; this.LB=[];
+    for(let i=0;i<14;i++){
+      this.WO.push(c.el(HI,'rect',{x:X0+i*WK,y:176,width:WK,height:324,rx:6,fill:CI.c1,opacity:0,'pointer-events':'none'}));
+      this.LB.push(c.el(HI,'text',{x:keyX(i),y:150,'font-size':28,'font-weight':700,'text-anchor':'middle',
+        fill:CI.ink,opacity:0,'pointer-events':'none'}));
+    }
+    // ----- loupe (le repère) -----
+    this.LO=c.el(LO,'g',{opacity:0,'pointer-events':'none'});
+    c.el(this.LO,'circle',{cx:0,cy:0,r:80,fill:CI.c2,'fill-opacity':.07,stroke:CI.c2,'stroke-width':6});
+    c.el(this.LO,'line',{x1:56.6,y1:56.6,x2:106,y2:106,stroke:CI.c2,'stroke-width':11,'stroke-linecap':'round'});
+    // ----- marqueurs -----
+    this.MK1=c.el(MK,'circle',{cx:keyX(0),cy:300,r:15,fill:CI.acc,stroke:CI.bg,'stroke-width':2.5,
+      opacity:0,'pointer-events':'none'});
+    this.MK2=c.el(MK,'g',{opacity:0,'pointer-events':'none'});
+    c.el(this.MK2,'line',{x1:9,y1:-6,x2:9,y2:-52,stroke:CI.acc,'stroke-width':5,'stroke-linecap':'round'});
+    const hg=c.el(this.MK2,'g',{transform:'rotate(-15)'});
+    c.el(hg,'ellipse',{cx:0,cy:0,rx:14,ry:10.5,fill:CI.acc,stroke:CI.bg,'stroke-width':2.5});
+    // zone de glissement : tout le clavier
+    this.Zone=c.el(MK,'rect',{x:40,y:176,width:600,height:324,fill:'transparent'});
+    this.Zone.style.pointerEvents='none';
+    const pick=p=>{ c.stop('pos'); c.state.pos=c.clamp((p.x-X0)/WK-0.5,0,13); };
+    c.drag(this.Zone,pick,pick);
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:CI.panel,stroke:CI.line,'stroke-width':3});
+    this.PS=c.el(PA,'g',{opacity:0});
+    const strip=c.el(this.PS,'text',{x:820,y:150,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:CI.acc});
+    strip.textContent='2 · 3 · 2 · 3 · …';
+    // règle du do
+    this.P1=c.el(PA,'g',{opacity:0});
+    c.el(this.P1,'rect',{x:700,y:84,width:48,height:66,rx:5,fill:CI.c3,stroke:CI.c1,'stroke-width':3.5});
+    const d1=c.el(this.P1,'text',{x:724,y:124,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:CI.c1});
+    d1.textContent='do';
+    c.el(this.P1,'rect',{x:758,y:84,width:20,height:42,rx:3,fill:CI.acc});
+    c.el(this.P1,'rect',{x:782,y:84,width:20,height:42,rx:3,fill:CI.acc});
+    const n1=c.el(this.P1,'text',{x:780,y:74,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:CI.acc});
+    n1.textContent='2';
+    this.F1=c.arrow(this.P1,CI.ink);
+    // règle du fa
+    this.P2=c.el(PA,'g',{opacity:0});
+    c.el(this.P2,'rect',{x:700,y:198,width:48,height:66,rx:5,fill:CI.c3,stroke:CI.c1,'stroke-width':3.5});
+    const d2=c.el(this.P2,'text',{x:724,y:238,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:CI.c1});
+    d2.textContent='fa';
+    for(const bx of [758,782,806]) c.el(this.P2,'rect',{x:bx,y:198,width:20,height:42,rx:3,fill:CI.acc});
+    const n2=c.el(this.P2,'text',{x:792,y:188,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:CI.acc});
+    n2.textContent='3';
+    this.F2=c.arrow(this.P2,CI.ink);
+    // note en cours
+    this.PN=c.el(PA,'g',{opacity:0});
+    const nl=c.el(this.PN,'text',{x:820,y:302,'font-size':18,'text-anchor':'middle',fill:CI.muted});
+    nl.textContent='note en cours';
+    this.Big=c.el(this.PN,'text',{x:820,y:342,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:CI.ink});
+    // portée miniature (clé de sol stylisée, ligne du bas : mi4)
+    for(let i=0;i<5;i++)
+      c.el(PA,'line',{x1:700,y1:378+14*i,x2:935,y2:378+14*i,stroke:CI.line,'stroke-width':3});
+    c.el(PA,'path',{d:'M 718,452 C 704,448 702,436 712,432 C 722,428 728,420 728,410 C 728,398 714,394 708,404 '
+      +'C 704,412 712,418 720,414 C 728,410 728,394 722,382 C 716,370 718,354 730,344',
+      fill:'none',stroke:CI.ink,'stroke-width':4,'stroke-linecap':'round',opacity:.9});
+    this.LedB=c.el(PA,'line',{x1:750,y1:448,x2:790,y2:448,stroke:CI.ink,'stroke-width':3.5,opacity:0});
+    this.LedT=c.el(PA,'line',{x1:750,y1:364,x2:790,y2:364,stroke:CI.ink,'stroke-width':3.5,opacity:0});
+    this.Head=c.el(PA,'ellipse',{cx:0,cy:0,rx:14,ry:10.5,fill:CI.ink,opacity:0});
+  },
+  render(c,s,t){
+    const CI=c.col;
+    // ----- étape 1 : groupes de 2 puis de 3 -----
+    const p2=c.smooth(0,.42,s.grp), p3=c.smooth(.52,.92,s.grp);
+    for(const g of this.G2){ g.setAttribute('stroke-dashoffset',String(-20*t)); c.set(g,{opacity:p2}); }
+    for(const g of this.G3){ g.setAttribute('stroke-dashoffset',String(-20*t)); c.set(g,{opacity:p3}); }
+    for(const x of this.N2) c.set(x,{opacity:p2});
+    for(const x of this.N3) c.set(x,{opacity:p3});
+    for(const g of this.OCT) c.set(g,{opacity:s.oct});
+    // ----- surbrillances des touches -----
+    const O=new Array(14).fill(0), F=new Array(14).fill(null);
+    const put=(i,o,f)=>{ if(o>O[i]){O[i]=o;F[i]=f;} };
+    put(0,s.sel2*.55,CI.c1); put(3,s.sel3*.55,CI.c1);
+    const po=s.oct*.55;
+    if(po>0){ put(0,po,CI.c1); put(7,po,CI.c1); put(10,po,CI.c1); }
+    const wS=c.smooth(.02,.12,s.seq), wH=s.handles;
+    let u7=0, kr=-1;
+    if(s.seq>0.001){ u7=Math.min(7,s.seq*8); kr=Math.round(u7); }
+    if(wS>0.001&&kr>=0) put(kr,wS*.5,(kr===0||kr===7)?CI.c1:CI.c4);
+    const k6=c.clamp(Math.round(s.pos),0,13);
+    if(wH>0.001){
+      put(k6,wH*.4,CI.acc);
+      const blink=(((t*1.4)%1)<0.62)?1:0.35;
+      put(k6<7?0:7,wH*blink*.6,CI.c1);
+      put(k6<7?3:10,wH*blink*.6,CI.c1);
+    }
+    for(let i=0;i<14;i++){ c.set(this.WO[i],{opacity:O[i]}); if(F[i]) this.WO[i].setAttribute('fill',F[i]); }
+    // ----- noms au-dessus des touches -----
+    const L=new Array(14).fill(null);
+    const lab=(i,txt,o,f)=>{ if(!L[i]||o>L[i].o) L[i]={txt,o,f}; };
+    lab(0,'do',s.sel2,CI.c1); lab(3,'fa',s.sel3,CI.c1);
+    if(s.oct>0.001){ lab(0,'do',s.oct,CI.c1); lab(7,'do',s.oct,CI.c1); lab(10,'fa',s.oct,CI.c1); }
+    if(wS>0.001){
+      for(let j=0;j<=kr;j++){
+        lab(j,NOTES[j%7],(j===kr)?wS:wS*.35,(j%7===0||j%7===3)?CI.c1:CI.ink);
+      }
+    }
+    if(wH>0.001) lab(k6,NOTES[k6%7],wH,(k6%7===0||k6%7===3)?CI.c1:CI.ink);
+    for(let i=0;i<14;i++){
+      const e=this.LB[i], d=L[i];
+      if(d){ e.textContent=d.txt; c.set(e,{opacity:d.o,fill:d.f}); }
+      else c.set(e,{opacity:0});
+    }
+    // ----- loupe : du groupe de 2 vers le groupe de 3 -----
+    const lx=c.lerp(120,243,s.sel3);
+    this.LO.setAttribute('transform','translate('+lx+' 272) scale('+(0.85+0.15*s.loup)+')');
+    c.set(this.LO,{opacity:s.loup});
+    // ----- marqueur de la récitation (saute de note en note) -----
+    if(wS>0.001){
+      const k5=Math.min(6,Math.floor(u7)), f=u7-k5;
+      const x=c.lerp(keyX(k5),keyX(k5+1),f), y=300-42*Math.sin(Math.PI*f);
+      c.set(this.MK1,{cx:x,cy:y,opacity:wS});
+    } else c.set(this.MK1,{opacity:0});
+    // ----- poignée interactive : la note que l'on glisse -----
+    const mx=X0+WK*(s.pos+0.5);
+    this.MK2.setAttribute('transform','translate('+mx+' 310)');
+    c.set(this.MK2,{opacity:wH});
+    this.Zone.style.pointerEvents=(wH>0.5)?'all':'none';
+    this.Zone.style.cursor=(wH>0.5)?'grab':'default';
+    // ----- panneau : règles et flèches -----
+    c.set(this.PS,{opacity:s.pat});
+    c.set(this.P1,{opacity:s.reg1});
+    c.set(this.P2,{opacity:s.reg2});
+    this.F1.set({x:780,y:168},{x:726,y:168},1);
+    this.F2.set({x:792,y:282},{x:726,y:282},1);
+    // ----- note en cours : mélange des sources (règle, récitation, poignée) -----
+    const stOn=Math.max(s.reg1,s.seq,wH);
+    const posSel=c.lerp(c.lerp(0,3,s.sel3),0,s.oct);
+    const aSel=(1-wS)*(1-wH), aR=wS*(1-wH), aH=wH, sm=aSel+aR+aH;
+    const posCur=(sm>0.01)?(aSel*posSel+aR*u7+aH*s.pos)/sm:posSel;
+    const pc=c.clamp(posCur,0,13), kn=Math.round(pc);
+    this.Big.textContent=NOTES[kn%7];
+    this.Big.setAttribute('fill',(kn%7===0||kn%7===3)?CI.c1:CI.ink);
+    c.set(this.PN,{opacity:stOn});
+    // ----- portée : la tête de note suit -----
+    const j0=Math.min(12,Math.floor(pc)), fr=pc-j0;
+    const hy=c.lerp(STAFFY[j0],STAFFY[j0+1],fr);
+    const hx=770+150*(pc/13);
+    this.Head.setAttribute('transform','translate('+hx+' '+hy+') rotate(-15)');
+    this.Head.setAttribute('fill',(kn%7===0||kn%7===3)?CI.c1:CI.ink);
+    c.set(this.Head,{opacity:stOn});
+    c.set(this.LedB,{x1:hx-20,y1:448,x2:hx+20,y2:448,opacity:stOn*c.smooth(444,446,hy)});
+    c.set(this.LedT,{x1:hx-20,y1:364,x2:hx+20,y2:364,opacity:stOn*(1-c.smooth(364.5,369,hy))});
+  },
+});
+</script></body></html>

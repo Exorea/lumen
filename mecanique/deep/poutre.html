@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La poutre en flexion · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>La poutre en flexion</b></nav><span class="lt-acts"><a href="../pages/poutre.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>La poutre en flexion</h1>
+<p class="lede">Pose une planche entre deux chaises et appuie au milieu : elle fléchit. Voyons ce qui se passe à l'intérieur d'une poutre qui plie, et pourquoi les poutres d'acier ont cette forme en I.</p>
+
+<h2>L'idée</h2>
+<p>Quand une poutre plie, elle n'est ni tout comprimée, ni tout étirée : les deux se produisent en même temps, l'un au-dessus de l'autre. Le côté vers lequel elle s'incurve (le haut, quand la charge pousse vers le bas) se raccourcit : il est <b>comprimé</b>. L'autre côté s'allonge : il est <b>tendu</b>. Entre les deux, une fibre ne change pas de longueur : la <b>fibre neutre</b>.</p>
+<p>De combien s'affaisse-t-elle ? Cet affaissement s'appelle la <b>flèche</b>. Il dépend de la charge F, de la portée L (la distance entre les appuis), de la forme de la section et du matériau. Le <b>module d'élasticité E</b> mesure la raideur du matériau : environ 200 GPa (200 milliards de pascals) pour l'acier, 10 GPa pour le bois. Pour une charge posée au milieu :</p>
+<div class="formula">flèche ≈ F × L<sup>3</sup> / (48 × E × I),&nbsp; avec&nbsp; I = b × h<sup>3</sup> / 12 pour un rectangle<br><span style="font-size:0.85em">soit flèche ∝ F × L<sup>3</sup> / (E × b × h<sup>3</sup>) &nbsp;: F la charge, L la portée, b la largeur et h la hauteur de la section</span></div>
+<p>Deux points frappent : la flèche croît comme <b>L<sup>3</sup></b> (doubler la portée la multiplie par 8) et décroît comme <b>h<sup>3</sup></b> (doubler la hauteur la divise par 8). La hauteur de la section compte bien plus que sa largeur.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Poutre posée sur deux appuis qui plie sous une charge : fibres du haut comprimées, fibres du bas tendues, fibre neutre au milieu">
+  <line x1="300" y1="48" x2="300" y2="102" stroke="#ff7a59" stroke-width="4"/>
+  <polygon points="300,114 293,100 307,100" fill="#ff7a59"/>
+  <text x="312" y="72" font-size="16" fill="#ff7a59">F</text>
+  <path d="M80 146 Q 300 226 520 146" fill="none" stroke="#ff7a59" stroke-width="4"/>
+  <path d="M80 160 Q 300 240 520 160" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+  <path d="M80 174 Q 300 254 520 174" fill="none" stroke="#7cc4ff" stroke-width="4"/>
+  <line x1="152" y1="176" x2="176" y2="176" stroke="#ff7a59" stroke-width="2.5"/>
+  <polygon points="184,176 172,171 172,181" fill="#ff7a59"/>
+  <line x1="448" y1="180" x2="424" y2="180" stroke="#ff7a59" stroke-width="2.5"/>
+  <polygon points="416,180 428,175 428,185" fill="#ff7a59"/>
+  <line x1="200" y1="222" x2="176" y2="222" stroke="#7cc4ff" stroke-width="2.5"/>
+  <polygon points="168,222 180,217 180,227" fill="#7cc4ff"/>
+  <line x1="400" y1="222" x2="424" y2="222" stroke="#7cc4ff" stroke-width="2.5"/>
+  <polygon points="432,222 420,217 420,227" fill="#7cc4ff"/>
+  <polygon points="80,176 66,198 94,198" fill="#3a4566"/>
+  <line x1="56" y1="198" x2="104" y2="198" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="62" y1="198" x2="55" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="76" y1="198" x2="69" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="90" y1="198" x2="83" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="104" y1="198" x2="97" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <polygon points="520,176 506,198 534,198" fill="#3a4566"/>
+  <line x1="496" y1="198" x2="544" y2="198" stroke="#3a4566" stroke-width="2.5"/>
+  <line x1="502" y1="198" x2="495" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="516" y1="198" x2="509" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="530" y1="198" x2="523" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="544" y1="198" x2="537" y2="207" stroke="#3a4566" stroke-width="1.5"/>
+  <text x="300" y="133" text-anchor="middle" font-size="14" fill="#ff7a59">comprimé</text>
+  <text x="300" y="187" text-anchor="middle" font-size="13" fill="#ffffff">fibre neutre</text>
+  <text x="300" y="290" text-anchor="middle" font-size="14" fill="#7cc4ff">tendu</text>
+  <line x1="556" y1="134" x2="508" y2="162" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="584" y="126" text-anchor="middle" font-size="13" fill="#8a95b3">fibre</text>
+  <text x="584" y="142" text-anchor="middle" font-size="13" fill="#8a95b3">neutre</text>
+</svg>
+<figcaption>Une poutre sur deux appuis plie sous la charge F (déformation exagérée) : les fibres du haut se raccourcissent (comprimées), celles du bas s'allongent (tendues), la fibre neutre du milieu garde sa longueur.</figcaption>
+</figure>
+<ol>
+  <li>La charge appuie au milieu : la poutre s'incurve, chaque petite tranche tourne légèrement par rapport à la suivante.</li>
+  <li>Pour suivre cette courbure, la face du dessus parcourt un chemin plus court qu'avant : elle se raccourcit, donc elle est comprimée. La face du dessous doit au contraire s'étirer : elle est tendue. C'est de la géométrie : tout matériau plié se comporte ainsi.</li>
+  <li>Entre une face qui se raccourcit et une qui s'allonge, une surface intermédiaire ne change pas de longueur : la fibre neutre. Elle sépare la zone comprimée de la zone tendue, et c'est là que la <b>contrainte</b> (la force par unité de section) s'annule.</li>
+  <li>Conséquence : la matière près de la fibre neutre travaille très peu, on peut l'enlever presque sans affaiblir la poutre. On obtient la <b>section en I</b> : deux semelles (l'une comprimée, l'autre tendue) reliées par une âme mince. Même résistance pour beaucoup moins de matière : poutrelles d'acier, rails.</li>
+  <li>Autre conséquence : il faut éloigner la matière de la fibre neutre. La raideur varie comme h<sup>3</sup> : une poutre deux fois plus haute est 8 fois plus raide, à largeur égale.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Planche d'étagère en bois (E ≈ 10 GPa = 10<sup>10</sup> Pa), portée L = 2 m, charge F = 100 N au milieu (masse d'environ 10 kg, avec g ≈ 10 N/kg). Section : b = 20 cm, h = 3 cm, donc I = b h<sup>3</sup>/12 = 0,2 × (0,03)<sup>3</sup> / 12 = 4,5 × 10<sup>−7</sup> m<sup>4</sup>. Flèche = F L<sup>3</sup> / (48 E I) = 100 × 8 / (48 × 10<sup>10</sup> × 4,5 × 10<sup>−7</sup>) ≈ 3,7 mm. Avec 6 cm d'épaisseur, I est multiplié par 8 et la flèche tombe à 0,46 mm : huit fois moins de flexion.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« La même règle, posée à plat ou sur la tranche, c'est pareil. » Non.</b> Posée à plat, la hauteur de la section n'est plus l'épaisseur mais la largeur : h et b s'échangent. Pour une règle de 30 mm sur 3 mm, le rapport des raideurs vaut (30/3)<sup>2</sup> = 100 : à plat, elle plie environ 100 fois plus. C'est pourquoi on pose poutrelles et lisses sur la tranche.</div>
+<div class="note pitfall"><b>« Plus haute est donc toujours mieux. » Pas sans limite.</b> Une section très haute mais très mince flanche autrement : ses parois se <b>voilent</b> (elles ondulent localement) et la poutre peut se tordre sur le côté. L'âme des poutres en I garde donc une épaisseur minimale.</div>
+<div class="note"><b>Le béton armé.</b> Le béton résiste très bien à la compression, mais environ dix fois moins à la traction. Or le bas d'une poutre pliée est tendu : on noie donc dans le béton des barres d'acier, près de la face tendue, qui reprennent la traction à sa place. C'est le béton armé ; dans un plancher, les barres sont en bas, pas au milieu.</div>
+<div class="note"><b>La fibre neutre n'est pas toujours au milieu.</b> Elle passe par le <b>centre de gravité</b> de la section. Pour un profil symétrique (rectangle, I), c'est le milieu ; pour un profil en T, elle se rapproche de la semelle large, du côté qui porte le plus de matière.</div>
+
+<h2>Un peu d'histoire</h2>
+<p><b>Galilée</b> étudie la résistance des poutres dans ses <i>Discorsi</i> (1638) : il obtient le bon rôle de la longueur et de la hauteur, mais se trompe sur la répartition des efforts, la notion de fibre neutre n'existant pas encore. L'équation de la déformée d'une poutre est établie au <b>XVIII<sup>e</sup> siècle</b> par Daniel Bernoulli et Leonhard Euler ; au début du <b>XIX<sup>e</sup></b>, Claude-Louis Navier la met sous la forme encore utilisée : contrainte nulle à la fibre neutre, maximale sur les faces.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="treillis.html">Triangulation et treillis</a></li>
+  <li><a href="arche.html">L'arche et la voûte</a></li>
+  <li><a href="pont-suspendu.html">Le pont suspendu</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/poutre.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

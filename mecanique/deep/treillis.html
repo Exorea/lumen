@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangulation et treillis · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Triangulation et treillis</b></nav><span class="lt-acts"><a href="../pages/treillis.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>Triangulation et treillis</h1>
+<p class="lede">Pourquoi les ponts, les grues et la tour Eiffel sont-ils couverts de triangles ? Parce que le triangle est la seule forme qu'on ne peut pas déformer sans allonger un de ses côtés. Cette page explique comment un assemblage de barres — un <b>treillis</b> — remplace le pliage par de la traction et de la compression.</p>
+
+<h2>L'idée</h2>
+<p>Assemble quatre barres avec quatre <b>rotules</b>, des articulations libres en rotation : tu obtiens un carré qui se met en losange dès qu'on pousse dessus. Ses angles peuvent changer sans qu'aucune barre ne change de longueur, donc rien ne s'y oppose. Avec un triangle, c'est impossible : ses trois angles sont fixés par ses trois côtés. Pour le déformer, il faudrait étirer ou comprimer une barre.</p>
+<p>Deuxième idée : dans un treillis bien conçu, les charges s'appliquent aux <b>nœuds</b>, les points où se rejoignent les barres. Chaque rotule ne transmet aucun couple : une barre ne peut alors recevoir que deux efforts opposés le long de son axe. Elle travaille de deux manières seulement.</p>
+<div class="formula">Un assemblage articulé est rigide dès que chaque panneau est un triangle.<br>
+Chaque barre travaille dans son axe : <b>traction</b> (elle est étirée et tire sur les nœuds)<br>ou <b>compression</b> (elle est comprimée et pousse sur les nœuds). Jamais de pliage.</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Un carré articulé se déforme en losange, une diagonale le rigidifie, et un pont en treillis montre les barres tendues et comprimées">
+  <polygon points="35,90 135,90 135,190 35,190" fill="none" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <line x1="85" y1="70" x2="155" y2="140" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="155" y1="140" x2="85" y2="210" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="85" y1="210" x2="15" y2="140" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="15" y1="140" x2="85" y2="70" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="85" cy="70" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="155" cy="140" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="85" cy="210" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="15" cy="140" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <line x1="45" y1="38" x2="76" y2="61" stroke="#ffd166" stroke-width="3"/>
+  <polygon points="83,67 71.6,63.6 77.2,56.6" fill="#ffd166"/>
+  <text x="30" y="28" font-size="13" fill="#ffd166">poussée</text>
+  <text x="85" y="246" text-anchor="middle" font-size="13" fill="#8a95b3">1 · il se déforme</text>
+  <line x1="200" y1="90" x2="300" y2="90" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="300" y1="90" x2="300" y2="190" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="300" y1="190" x2="200" y2="190" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="200" y1="190" x2="200" y2="90" stroke="#9b8cff" stroke-width="5" stroke-linecap="round"/>
+  <line x1="200" y1="190" x2="300" y2="90" stroke="#ffd166" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="200" cy="90" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="300" cy="90" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="300" cy="190" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <circle cx="200" cy="190" r="6" fill="#3a4566" stroke="#9b8cff" stroke-width="2"/>
+  <text x="250" y="246" text-anchor="middle" font-size="13" fill="#8a95b3">2 · une diagonale le bloque</text>
+  <line x1="385" y1="150" x2="435" y2="150" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <line x1="435" y1="150" x2="485" y2="150" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <line x1="485" y1="150" x2="535" y2="150" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <line x1="360" y1="210" x2="410" y2="210" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="410" y1="210" x2="460" y2="210" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="460" y1="210" x2="510" y2="210" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="510" y1="210" x2="560" y2="210" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="360" y1="210" x2="385" y2="150" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <line x1="385" y1="150" x2="410" y2="210" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="410" y1="210" x2="435" y2="150" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <line x1="435" y1="150" x2="460" y2="210" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="460" y1="210" x2="485" y2="150" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="485" y1="150" x2="510" y2="210" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <line x1="510" y1="210" x2="535" y2="150" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <line x1="535" y1="150" x2="560" y2="210" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="360" cy="210" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="410" cy="210" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="460" cy="210" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="510" cy="210" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="560" cy="210" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="385" cy="150" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="435" cy="150" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="485" cy="150" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <circle cx="535" cy="150" r="5" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="460" y1="112" x2="460" y2="143" stroke="#ffd166" stroke-width="3"/>
+  <line x1="460" y1="157" x2="460" y2="198" stroke="#ffd166" stroke-width="3"/>
+  <polygon points="460,206 454,194 466,194" fill="#ffd166"/>
+  <text x="460" y="100" text-anchor="middle" font-size="13" fill="#ffd166">charge</text>
+  <line x1="370" y1="150" x2="377" y2="150" stroke="#ff7a59" stroke-width="3"/>
+  <polygon points="383,150 371,145 371,155" fill="#ff7a59"/>
+  <line x1="550" y1="150" x2="543" y2="150" stroke="#ff7a59" stroke-width="3"/>
+  <polygon points="537,150 549,145 549,155" fill="#ff7a59"/>
+  <line x1="352" y1="210" x2="342" y2="210" stroke="#4fd1c5" stroke-width="3"/>
+  <polygon points="336,210 348,205 348,215" fill="#4fd1c5"/>
+  <line x1="568" y1="210" x2="578" y2="210" stroke="#4fd1c5" stroke-width="3"/>
+  <polygon points="584,210 572,205 572,215" fill="#4fd1c5"/>
+  <polygon points="352,214 368,214 360,230" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="344" y1="232" x2="376" y2="232" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="552,214 568,214 560,230" fill="none" stroke="#3a4566" stroke-width="1.5"/>
+  <line x1="544" y1="232" x2="576" y2="232" stroke="#3a4566" stroke-width="2"/>
+  <line x1="365" y1="258" x2="385" y2="258" stroke="#ff7a59" stroke-width="5" stroke-linecap="round"/>
+  <text x="392" y="263" font-size="13" fill="#8a95b3">compression</text>
+  <line x1="495" y1="258" x2="515" y2="258" stroke="#4fd1c5" stroke-width="5" stroke-linecap="round"/>
+  <text x="522" y="263" font-size="13" fill="#8a95b3">traction</text>
+</svg>
+<figcaption>Un carré articulé s'effondre en losange ; une diagonale le rend rigide. À droite, un pont en treillis de type Warren : sous la charge, la membrure du bas est tendue (turquoise), celle du haut comprimée (orange), et les diagonales portent l'effort jusqu'aux appuis en alternant les deux.</figcaption>
+</figure>
+<ol>
+  <li>Le carré articulé reçoit une poussée latérale : rien ne s'oppose au changement de ses angles, il s'affaisse en losange.</li>
+  <li>On ajoute une diagonale : le carré devient deux triangles. Pour le déformer, il faudrait allonger ou raccourcir cette diagonale. Bloqué : le panneau est rigide.</li>
+  <li>On répète l'opération sur toute la longueur : le pont est fait de triangles, donc indéformable, alors qu'aucune de ses barres n'est massive.</li>
+  <li>La charge arrive au milieu : une poutre pleine devrait plier, c'est-à-dire se raccourcir en haut et s'allonger en bas. Ici la <b>membrure haute</b> reprend ce raccourcissement en <b>compression</b> et la <b>membrure basse</b> cet allongement en <b>traction</b> : le treillis encaisse la charge en tirant et en poussant dans l'axe de ses barres.</li>
+  <li>Les diagonales descendent l'effort vers les appuis. Quand la charge roule sur le tablier, chaque diagonale passe de la traction à la compression, et inversement : c'est ce que montre l'animation quand tu déplaces la charge.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Réduisons le pont à un seul triangle : deux barres inclinées posées sur des appuis distants de 6 m, sommet à 1,5 m au-dessus du milieu, et une charge de 6 000 N au sommet. Chaque appui porte la moitié, soit 3 000 N. Une barre inclinée mesure √(3<sup>2</sup> + 1,5<sup>2</sup>) = √11,25 ≈ 3,354 m ; sa composante verticale doit équilibrer 3 000 N, donc elle pousse avec 3 000 × 3,354/1,5 ≈ 6 708 N : c'est la <b>compression</b>. Sa composante horizontale vaut 3 000 × 3/1,5 = 6 000 N, et c'est la barre de base qui l'équilibre en <b>traction</b> avec 6 000 N. Les barres comprimées supportent plus que le poids : c'est normal, elles travaillent en biais.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Une barre de treillis peut plier. » Non, tant que la charge est sur un nœud.</b> Une charge posée entre deux nœuds — un wagon au milieu d'un panneau — courbe la barre. C'est pourquoi les vrais ponts posent les traverses à hauteur des nœuds : elles répartissent le poids du train exactement là où le calcul le prévoit.</div>
+<div class="note pitfall"><b>« La diagonale tient dans les deux sens. » Pas toujours.</b> Un câble ne peut que tirer : si l'effort s'inverse, il se détend et ne sert plus à rien. Et une barre longue et fine qu'on comprime peut <b>flamber</b> : elle se courbe brutalement bien avant que sa matière ne cède. C'est pourquoi certains bâtiments croisent deux diagonales, ou utilisent des barres assez épaisses pour résister au flambement.</div>
+<div class="note"><b>Le losange n'est pas toujours un défaut.</b> Quand on veut une déformation contrôlée, on l'utilise : le pantographe d'un train, le cric à ciseaux d'une voiture ou une paire de ciseaux sont des carrés articulés sans diagonale, justement pour pouvoir se plier et se déplier.</div>
+<div class="note"><b>On peut tout calculer, nœud par nœud.</b> En chaque nœud, la somme des forces est nulle (le nœud ne bouge pas). On part d'un nœud chargé de deux barres inconnues, on résout, puis on passe au suivant : c'est la <b>méthode des nœuds</b>. Elle donne l'effort exact de chaque barre d'un treillis isostatique — un treillis juste assez barré, ni trop ni trop peu. L'animation l'utilise pour colorer les barres quand tu déplaces la charge.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le treillis métallique s'est développé avec les chemins de fer, au XIX<sup>e</sup> siècle : il fallait des ponts à la fois longs, légers et capables de porter des locomotives de plus en plus lourdes. Des ingénieurs américains ont breveté des systèmes de ponts triangulés, comme le pont Pratt en 1844. Gustave Eiffel a appliqué la même idée à des grands viaducs, comme celui de Garabit achevé en 1884, puis à sa tour de l'Exposition universelle de 1889 : environ 300 m de haut à l'inauguration, et environ 7 300 tonnes de fer assemblées en pièces triangulées par des rivets.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="poutre.html">La poutre en flexion</a></li>
+  <li><a href="arche.html">L'arche et la voûte</a></li>
+  <li><a href="pont-suspendu.html">Le pont suspendu</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/treillis.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

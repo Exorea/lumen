@@ -1,0 +1,205 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Les carrés finissant par 5</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les carrés finissant par 5 : 35² = 1225. L'astuce : multiplier le chiffre des dizaines
+   par son suivant (3 × 4 = 12), puis coller 25 derrière. Le pourquoi : (10a + 5)² se
+   découpe en (10a)² + deux bandes de 10a × 5 + 25, soit 100 · a(a + 1) + 25. */
+VM.run({
+  title:'Les carrés finissant par 5', level:'Calcul mental',
+  base:{a:3, ring3:0, rec:0, twelve:0, glue:0, regle:0, ex:0, dec:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur violet',
+  steps:[
+    {caption:'35² : garder le 3 des dizaines.', state:{ring3:1}, dur:4600},
+    {caption:'Multiplié par son suivant : 12.', state:{rec:1, twelve:1}, dur:5200},
+    {caption:'On colle 25 derrière : 1225.', tag:'exemple', state:{glue:1}, tween:1600, dur:5600},
+    {caption:'a × (a + 1) centaines, puis 25.', tag:'règle', state:{regle:1}, dur:5600},
+    {caption:'Ça marche aussi : 65² et 85².', tag:'exemple', state:{ex:1}, tween:1200, dur:6400},
+    {caption:'Pourquoi : 900 + 150 + 150, plus 25.', tag:'règle', state:{ex:0, dec:1, formula:1}, tween:1800, dur:7600},
+    {caption:'À toi : glisse le curseur violet.', state:{handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('fig'), SQ=c.layer('carre'), SU=c.layer('somme'),
+          EX=c.layer('exemples'), PA=c.layer('panneau'), RA=c.layer('rail');
+    const txt=(par,at)=>c.el(par,'text',at);
+    const tsp=(par,at)=>c.el(par,'tspan',at);
+    // ----- le nombre, la recette (haut de la figure) -----
+    this.dT1=txt(F,{x:91,y:150,'font-size':110,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.dT2=txt(F,{x:152,y:150,'font-size':110,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    this.dT2.textContent='5';
+    this.dSq=txt(F,{x:186,y:100,'font-size':62,'font-weight':700,fill:c.col.ink}); this.dSq.textContent='²';
+    this.eq=txt(F,{x:236,y:150,'font-size':70,fill:c.col.ink}); this.eq.textContent='=';
+    this.qm=txt(F,{x:310,y:150,'font-size':100,'font-weight':700,fill:c.col.muted}); this.qm.textContent='?';
+    this.p12=txt(F,{x:310,y:150,'font-size':100,'font-weight':700,fill:c.col.c1});
+    this.p25=txt(F,{x:520,y:150,'font-size':100,'font-weight':700,fill:c.col.c1}); this.p25.textContent='25';
+    this.res=txt(F,{x:310,y:150,'font-size':100,'font-weight':700,fill:c.col.good});
+    this.slot=c.el(F,'line',{y1:158,y2:158,stroke:c.col.c1,'stroke-width':4,'stroke-dasharray':'10 8','stroke-linecap':'round'});
+    this.labA=txt(F,{x:91,y:194,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}); this.labA.textContent='a';
+    this.r3=txt(F,{x:320,y:202,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.rX=txt(F,{x:344,y:202,'font-size':30,fill:c.col.ink}); this.rX.textContent='×';
+    this.r4=txt(F,{x:392,y:202,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:c.col.c4});
+    this.rE=txt(F,{x:424,y:202,'font-size':30,fill:c.col.ink}); this.rE.textContent='=';
+    this.rP=txt(F,{x:462,y:202,'font-size':36,'font-weight':700,fill:c.col.c1});
+    this.labR3=txt(F,{x:320,y:170,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}); this.labR3.textContent='a';
+    this.labR4=txt(F,{x:392,y:170,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c4}); this.labR4.textContent='+1';
+    // ----- le carré de côté 10a + 5, découpé -----
+    this.pBig=c.el(SQ,'rect',{fill:c.col.c3,'fill-opacity':.22,stroke:c.col.c3,'stroke-width':3});
+    this.pR=c.el(SQ,'rect',{fill:c.col.acc,'fill-opacity':.25,stroke:c.col.acc,'stroke-width':3});
+    this.pB=c.el(SQ,'rect',{fill:c.col.acc,'fill-opacity':.25,stroke:c.col.acc,'stroke-width':3});
+    this.pC=c.el(SQ,'rect',{fill:c.col.c1,'fill-opacity':.3,stroke:c.col.c1,'stroke-width':3});
+    c.el(SQ,'rect',{x:60,y:225,width:240,height:240,fill:'none',stroke:c.col.ink,'stroke-width':3.5});
+    this.q35=txt(SQ,{x:180,y:216,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}); this.q35.textContent='35';
+    this.qSegN=txt(SQ,{y:216,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.qSeg5=txt(SQ,{y:216,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}); this.qSeg5.textContent='5';
+    this.qBigE=txt(SQ,{y:305,'font-size':24,'text-anchor':'middle',fill:c.col.c3});
+    this.qBigV=txt(SQ,{y:350,'font-size':48,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.qR=txt(SQ,{x:310,y:247,'font-size':24,'font-weight':700,fill:c.col.acc});
+    this.qB=txt(SQ,{y:492,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.acc});
+    this.qC=txt(SQ,{x:310,y:458,'font-size':24,'font-weight':700,fill:c.col.c1}); this.qC.textContent='5 × 5 = 25';
+    // ----- la somme des aires -----
+    this.s1=txt(SU,{x:330,y:290,'font-size':26});
+    this.s1a=tsp(this.s1,{fill:c.col.c3,'font-weight':700});
+    this.s1b=tsp(this.s1,{fill:c.col.ink}); this.s1b.textContent=' + ';
+    this.s1c=tsp(this.s1,{fill:c.col.acc,'font-weight':700});
+    this.s1d=tsp(this.s1,{fill:c.col.ink}); this.s1d.textContent=' + ';
+    this.s1e=tsp(this.s1,{fill:c.col.acc,'font-weight':700});
+    this.s1f=tsp(this.s1,{fill:c.col.ink}); this.s1f.textContent=' = ';
+    this.s1g=tsp(this.s1,{fill:c.col.ink,'font-weight':700});
+    this.s2=txt(SU,{x:330,y:350,'font-size':30});
+    this.s2a=tsp(this.s2,{fill:c.col.ink,'font-weight':700});
+    this.s2b=tsp(this.s2,{fill:c.col.ink}); this.s2b.textContent=' = ';
+    this.s2c=tsp(this.s2,{fill:c.col.c1,'font-weight':700});
+    this.s2d=tsp(this.s2,{fill:c.col.muted}); this.s2d.textContent=' centaines';
+    this.s3=txt(SU,{x:330,y:410,'font-size':26});
+    this.s3a=tsp(this.s3,{fill:c.col.ink,'font-weight':700});
+    this.s3b=tsp(this.s3,{fill:c.col.ink}); this.s3b.textContent=' + ';
+    this.s3c=tsp(this.s3,{fill:c.col.c1,'font-weight':700}); this.s3c.textContent='25';
+    this.s3d=tsp(this.s3,{fill:c.col.ink}); this.s3d.textContent=' = ';
+    this.s3e=tsp(this.s3,{fill:c.col.good,'font-weight':700});
+    // ----- deux exemples -----
+    const card=(y0,n,f1,f2,pr,rs)=>{
+      const g=c.el(EX,'g',{opacity:0});
+      c.el(g,'rect',{x:330,y:y0,width:310,height:120,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      const t1=txt(g,{x:352,y:y0+68,'font-size':52,'font-weight':700,fill:c.col.c3}); t1.textContent=n;
+      const t2=txt(g,{x:470,y:y0+62,'font-size':30});
+      tsp(t2,{fill:c.col.c3,'font-weight':700}).textContent=f1;
+      tsp(t2,{fill:c.col.ink}).textContent=' × ';
+      tsp(t2,{fill:c.col.c4,'font-weight':700}).textContent=f2;
+      tsp(t2,{fill:c.col.ink}).textContent=' = ';
+      tsp(t2,{fill:c.col.c1,'font-weight':700}).textContent=pr;
+      const t3=txt(g,{x:470,y:y0+105,'font-size':36,'font-weight':700});
+      tsp(t3,{fill:c.col.ink}).textContent='→ ';
+      tsp(t3,{fill:c.col.good}).textContent=rs;
+      return g;
+    };
+    this.ex1=card(240,'65²','6','7','42','4225');
+    this.ex2=card(380,'85²','8','9','72','7225');
+    // ----- panneau : a, a + 1, le résultat assemblé -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    txt(PA,{x:706,y:118,'font-size':28,fill:c.col.muted}).textContent='a';
+    this.vA=txt(PA,{x:934,y:118,'font-size':48,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    this.pLB=txt(PA,{x:706,y:182,'font-size':28,fill:c.col.muted}); this.pLB.textContent='a + 1';
+    this.vB=txt(PA,{x:934,y:182,'font-size':48,'font-weight':700,'text-anchor':'end',fill:c.col.c4});
+    this.rowC=txt(PA,{x:706,y:246,'font-size':24,fill:c.col.muted}); this.rowC.textContent='a × (a + 1)';
+    this.vP=txt(PA,{x:934,y:246,'font-size':48,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.cent=txt(PA,{x:934,y:274,'font-size':20,'text-anchor':'end',fill:c.col.muted}); this.cent.textContent='centaines';
+    this.sep=c.el(PA,'line',{x1:706,y1:298,x2:934,y2:298,stroke:c.col.line,'stroke-width':3});
+    this.pa12=txt(PA,{x:758,y:352,'font-size':54,'font-weight':700,fill:c.col.c1});
+    this.pa25=txt(PA,{x:880,y:352,'font-size':54,'font-weight':700,fill:c.col.c1}); this.pa25.textContent='25';
+    this.pafin=txt(PA,{x:758,y:352,'font-size':54,'font-weight':700,fill:c.col.good});
+    this.pchk=txt(PA,{x:820,y:402,'font-size':30,'text-anchor':'middle'});
+    tsp(this.pchk,{fill:c.col.ink}).textContent='= ';
+    this.pcN=tsp(this.pchk,{fill:c.col.c3,'font-weight':700});
+    // ----- le curseur de la dernière étape -----
+    this.railG=c.el(RA,'g',{opacity:0});
+    this.railG.style.pointerEvents='none';
+    const rl=c.el(this.railG,'line',{x1:716,y1:448,x2:924,y2:448,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    for(let i=1;i<=9;i++){
+      const x=716+(i-1)*26;
+      c.el(this.railG,'line',{x1:x,y1:439,x2:x,y2:457,stroke:c.col.muted,'stroke-width':3});
+      txt(this.railG,{x:x,y:480,'font-size':18,'text-anchor':'middle',fill:c.col.muted}).textContent=i;
+    }
+    this.hnd=c.el(this.railG,'circle',{cy:448,r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.hitR=c.el(this.railG,'circle',{cy:448,r:30,fill:'transparent'});
+    this.hitR.style.pointerEvents='all';
+    const setA=p=>{c.stop('a'); c.state.a=1+Math.round(c.clamp((p.x-716)/26,0,8));};
+    c.drag(this.hitR,setA); c.drag(rl,setA);
+    // formule : le littéral, puis l'exemple numérique en direct
+    c.formula.innerHTML='<span style="color:'+c.col.c3+'">(10a + 5)²</span>'
+      +'<span>= 100 · </span>'
+      +'<span style="color:'+c.col.c1+'">a(a + 1)</span>'
+      +'<span style="color:'+c.col.c1+'">+ 25</span>'
+      +'<span>;</span>'
+      +'<span id="fnb" style="color:'+c.col.c3+'">35²</span>'
+      +'<span>= </span>'
+      +'<span id="fnr" style="color:'+c.col.good+'">1225</span>';
+  },
+  render(c,s,t){
+    const a=Math.round(s.a), N=10*a+5, p=a*(a+1), R=N*N, V=100*p;
+    const P=String(p), RS=String(R), LP=P.length;
+    const pop=c.smooth(0,.12,s.glue), slide=c.smooth(0,.55,s.glue), merge=c.smooth(.5,.85,s.glue);
+    const dec=s.dec, lab=c.smooth(.65,.9,dec);
+    // ----- le nombre et la recette -----
+    this.dT1.textContent=a;
+    this.qm.setAttribute('opacity',1-s.twelve);
+    this.p12.textContent=P; this.p12.setAttribute('opacity',s.twelve*(1-merge));
+    this.p25.setAttribute('x',c.lerp(520,310+56*LP,slide));
+    this.p25.setAttribute('opacity',pop*(1-merge));
+    this.res.textContent=RS; this.res.setAttribute('opacity',merge);
+    c.set(this.slot,{x1:312+56*LP,x2:422+56*LP,opacity:.5*s.twelve*(1-merge)});
+    this.labA.setAttribute('opacity',s.regle);
+    this.r3.textContent=a; this.r4.textContent=a+1; this.rP.textContent=P;
+    [this.r3,this.rX,this.r4,this.rE,this.rP].forEach(e=>e.setAttribute('opacity',s.rec));
+    this.labR3.setAttribute('opacity',s.regle);
+    this.labR4.textContent=(s.regle>.5)?'a + 1':'+1';
+    this.labR4.setAttribute('opacity',s.rec);
+    // ----- le carré découpé -----
+    const u=240/N, npx=10*a*u, spx=5*u, cx=60+npx/2;
+    c.set(this.pBig,{x:60,y:225,width:npx,height:npx,opacity:c.smooth(0,.3,dec)});
+    c.set(this.pR,{x:60+npx,y:225,width:spx,height:npx,opacity:c.smooth(.25,.5,dec)});
+    c.set(this.pB,{x:60,y:225+npx,width:npx,height:spx,opacity:c.smooth(.45,.7,dec)});
+    c.set(this.pC,{x:60+npx,y:225+npx,width:spx,height:spx,opacity:c.smooth(.65,.9,dec)});
+    const seg=c.smooth(.15,.4,dec);
+    this.q35.setAttribute('opacity',1-seg);
+    this.qSegN.textContent=10*a; this.qSegN.setAttribute('x',cx); this.qSegN.setAttribute('opacity',seg);
+    this.qSeg5.setAttribute('x',300-spx/2); this.qSeg5.setAttribute('opacity',seg);
+    this.qBigE.setAttribute('x',cx); this.qBigE.textContent=(10*a)+' × '+(10*a);
+    this.qBigV.setAttribute('x',cx); this.qBigV.textContent=100*a*a;
+    this.qR.textContent=(10*a)+' × 5 = '+(50*a);
+    this.qB.setAttribute('x',cx); this.qB.textContent=(10*a)+' × 5 = '+(50*a);
+    [this.qBigE,this.qBigV,this.qR,this.qB,this.qC].forEach(e=>e.setAttribute('opacity',lab));
+    // ----- la somme des aires -----
+    this.s1a.textContent=100*a*a; this.s1c.textContent=50*a; this.s1e.textContent=50*a; this.s1g.textContent=V;
+    this.s2a.textContent=V; this.s2c.textContent=P;
+    this.s3a.textContent=V; this.s3e.textContent=RS;
+    [this.s1,this.s2,this.s3].forEach(e=>e.setAttribute('opacity',lab));
+    // ----- les exemples -----
+    const exOp=c.smooth(.4,1,s.ex);
+    this.ex1.setAttribute('opacity',exOp); this.ex2.setAttribute('opacity',exOp);
+    // ----- le panneau -----
+    this.vA.textContent=a;
+    this.vB.textContent=a+1; this.vB.setAttribute('opacity',s.rec);
+    this.vP.textContent=P;
+    this.rowC.setAttribute('opacity',s.rec); this.vP.setAttribute('opacity',s.rec);
+    this.cent.setAttribute('opacity',s.regle);
+    this.sep.setAttribute('opacity',s.rec);
+    this.pa12.textContent=P; this.pa12.setAttribute('opacity',pop*(1-merge));
+    this.pa25.setAttribute('x',c.lerp(880,758+30*LP,slide)); this.pa25.setAttribute('opacity',pop*(1-merge));
+    this.pafin.textContent=RS; this.pafin.setAttribute('opacity',merge);
+    this.pcN.textContent=N+'²';
+    this.pchk.setAttribute('opacity',c.smooth(.85,1,s.glue));
+    // ----- le curseur -----
+    const act=s.handles>.5;
+    this.railG.setAttribute('opacity',s.handles);
+    this.railG.style.pointerEvents=act?'auto':'none';
+    this.railG.style.cursor=act?'ew-resize':'default';
+    const hx=716+(a-1)*26;
+    this.hnd.setAttribute('cx',hx);
+    this.hitR.setAttribute('cx',hx);
+    // ----- la formule -----
+    const fb=document.getElementById('fnb'), fr=document.getElementById('fnr');
+    if(fb) fb.textContent=N+'²';
+    if(fr) fr.textContent=RS;
+  },
+});
+</script></body></html>

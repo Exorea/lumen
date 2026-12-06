@@ -1,0 +1,157 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le pont suspendu</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le pont suspendu — cheminement de la charge : tablier → suspentes (traction) → câble (parabole)
+   → sommets des pylônes (compression vers le bas) → massifs d'ancrage (traction).
+   Camion de 40 t : P = m × g = 40 000 kg × 10 N/kg = 400 kN (g ≈ 10 N/kg).
+   Schéma, pas à l'échelle. Flèches de force : 0,22 px par kN ; jauges du panneau : 0,6 px par kN.
+   Réactions des pylônes (schéma) : R_g = P(1−u) et R_d = P·u, u = position relative du camion.
+   Déformation locale du câble : petite flèche gaussienne centrée sur le camion, fonction pure de s. */
+const XL=150, XR=530, XC=340, SAG=190, YTOP=120, DKY=363, GR=470;
+const XS=[196,232,268,304,340,376,412,448,484];           // suspentes
+const UX=[160,214,250,286,322,358,394,430,466,502];       // charge répartie (étape parabole)
+const P=400, FSK=.22;                                     // poids en kN, échelle des flèches
+const cy0=x=>YTOP+SAG*(1-((x-XC)/190)*((x-XC)/190));      // câble idéal : parabole
+
+VM.run({
+  title:'Le pont suspendu', level:'Niveau 4',
+  base:{susp:0, truck:0, poids:0, tend:0, cable:0, comp:0, ancr:0, para:0, ex:0, formula:0, handles:0, xt:310},
+  hint:'✋ glisse le camion le long du tablier',
+  formula:'<span>P = m × g = <b style="color:var(--c1)">400\u00A0kN</b></span><span>·</span>'
+         +'<span>par suspente : '+VM.frac('P','4','var(--c4)')+' = 100\u00A0kN</span>',
+  steps:[
+    {caption:'Le tablier pend aux suspentes.', state:{susp:1}, dur:4200},
+    {caption:'Le camion pèse, les suspentes se tendent.', tag:'règle', state:{truck:1, poids:1, tend:1, formula:1}, dur:5400},
+    {caption:'Le câble transmet aux sommets des pylônes.', state:{cable:1}, dur:5000},
+    {caption:'Les pylônes se compriment, les ancrages retiennent.', tag:'règle', state:{comp:1, ancr:1}, dur:5600},
+    {caption:'Charge répartie : le câble devient une parabole.', tag: 'règle', state:{para:1}, dur:5600},
+    {caption:'Golden Gate : 1 280 m de travée.', tag:'exemple', state:{ex:1}, dur:5200},
+    {caption:'À toi : déplace le camion.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const gS=c.layer('sol'), gA=c.layer('ancres'), gP=c.layer('pylones'), gC=c.layer('cable'),
+          gU=c.layer('suspentes'), gPa=c.layer('parabole'), gD=c.layer('tablier'),
+          gQ=c.layer('charge'), gT=c.layer('camion'), gF=c.layer('forces'), gN=c.layer('panneau');
+    // sol hachuré
+    c.el(gS,'line',{x1:40,y1:GR,x2:640,y2:GR,stroke:c.col.line,'stroke-width':3});
+    for(let x=52;x<640;x+=24) c.el(gS,'line',{x1:x,y1:GR+2,x2:x-12,y2:GR+15,stroke:c.col.line,'stroke-width':2});
+    // note d'échelle
+    const note=c.el(gS,'text',{x:44,y:64,'font-size':16,fill:c.col.muted});
+    note.textContent='g ≈ 10\u00A0N/kg · schéma, pas à l\u2019échelle';
+    // massifs d'ancrage (bâti fixe)
+    c.el(gA,'rect',{x:46,y:DKY,width:52,height:GR-DKY,fill:c.col.line,stroke:c.col.muted,'stroke-width':2});
+    c.el(gA,'rect',{x:582,y:DKY,width:52,height:GR-DKY,fill:c.col.line,stroke:c.col.muted,'stroke-width':2});
+    this.gA1=c.el(gA,'rect',{x:46,y:DKY,width:52,height:GR-DKY,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+    this.gA2=c.el(gA,'rect',{x:582,y:DKY,width:52,height:GR-DKY,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
+    // pylônes (bâti fixe)
+    c.el(gP,'rect',{x:138,y:YTOP,width:24,height:GR-YTOP,fill:c.col.line,stroke:c.col.muted,'stroke-width':2});
+    c.el(gP,'rect',{x:518,y:YTOP,width:24,height:GR-YTOP,fill:c.col.line,stroke:c.col.muted,'stroke-width':2});
+    // câbles : éclisses vers les ancrages + câble porteur parabolique
+    this.bs1=c.el(gC,'line',{x1:XL,y1:YTOP,x2:72,y2:DKY,stroke:c.col.c4,'stroke-width':4});
+    this.bs2=c.el(gC,'line',{x1:XR,y1:YTOP,x2:608,y2:DKY,stroke:c.col.c4,'stroke-width':4});
+    this.cable=c.el(gC,'path',{fill:'none',stroke:c.col.c4,'stroke-width':4.5,'stroke-linecap':'round',opacity:.92});
+    this.fl1=c.el(gC,'path',{fill:'none',stroke:c.col.ink,'stroke-width':3,'stroke-linecap':'round','stroke-dasharray':'5 13',opacity:0});
+    this.fl2=c.el(gC,'path',{fill:'none',stroke:c.col.ink,'stroke-width':3,'stroke-linecap':'round','stroke-dasharray':'5 13',opacity:0});
+    // parabole idéale superposée (étape 5)
+    this.parab=c.el(gPa,'path',{fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'10 9',opacity:0});
+    // suspentes
+    this.sus=XS.map(x=>c.el(gU,'line',{x1:x,y1:cy0(x),x2:x,y2:DKY+1,stroke:c.col.c4,'stroke-width':2,opacity:.5}));
+    // tablier
+    c.el(gD,'rect',{x:100,y:DKY,width:480,height:14,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+    // charge répartie (petites flèches, sous le camion)
+    this.uq=UX.map(()=>c.arrow(gQ,c.col.c3,3));
+    // camion (pièce mobile, poignée de la dernière étape)
+    this.truck=c.el(gT,'g',{opacity:0});
+    c.el(this.truck,'rect',{x:-28,y:333,width:56,height:20,rx:4,fill:c.col.c1});
+    c.el(this.truck,'rect',{x:4,y:321,width:24,height:14,rx:3,fill:c.col.c1});
+    c.el(this.truck,'rect',{x:8,y:324,width:12,height:7,rx:2,fill:c.col.bg});
+    c.el(this.truck,'circle',{cx:-15,cy:358,r:5,fill:c.col.ink});
+    c.el(this.truck,'circle',{cx:17,cy:358,r:5,fill:c.col.ink});
+    c.el(this.truck,'rect',{x:-36,y:313,width:76,height:56,fill:'transparent'});
+    c.drag(this.truck,p=>{ c.stop('xt'); c.state.xt=c.clamp(p.x,128,552); });
+    // forces
+    this.aP=c.arrow(gF,c.col.c1,5);
+    this.tP=c.el(gF,'text',{'font-size':18,'font-weight':700,fill:c.col.c1,opacity:0});
+    this.tP.textContent='400\u00A0kN';
+    this.aCG=c.arrow(gF,c.col.c1,5); this.aCD=c.arrow(gF,c.col.c1,5);
+    this.aAL=c.arrow(gF,c.col.c4,4); this.aAR=c.arrow(gF,c.col.c4,4);
+    // panneau
+    c.el(gN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,t,col,size,weight)=>{ const e=c.el(gN,'text',{x:700,y,'font-size':size||18,
+      'font-weight':weight||400,fill:col}); e.textContent=t; return e; };
+    lab(76,'Camion de 40\u00A0t',c.col.ink,20,700);
+    const row=(y,t,col,val,bar)=>{ lab(y,t,col);
+      const v=c.el(gN,'text',{x:940,y,'font-size':20,'font-weight':700,'text-anchor':'end',fill:col});
+      v.textContent=val;
+      const b=c.el(gN,'rect',{x:700,y:y+9,width:bar,height:13,rx:3,fill:col,opacity:.85});
+      return {v,b}; };
+    row(122,'poids du camion',c.col.c1,'400\u00A0kN',240);
+    row(174,'suspente (traction)',c.col.c4,'100\u00A0kN',60);
+    lab(216,'compression',c.col.muted,16);
+    const r3=row(244,'pylône gauche',c.col.c1,'',0);
+    const r4=row(296,'pylône droit',c.col.c1,'',0);
+    this.vG=r3.v; this.bG=r3.b; this.vD=r4.v; this.bD=r4.b;
+    row(348,'ancrage (traction)',c.col.c4,'≈ 200\u00A0kN',120);
+    lab(390,'ordre de grandeur',c.col.muted,16);
+    c.el(gN,'line',{x1:700,y1:404,x2:940,y2:404,stroke:c.col.line,'stroke-width':2});
+    this.exG=c.el(gN,'g',{opacity:0});
+    const e1=c.el(this.exG,'text',{x:700,y:436,'font-size':18,fill:c.col.ink});
+    e1.textContent='Golden Gate : 1\u00A0280\u00A0m';
+    const e2=c.el(this.exG,'text',{x:700,y:468,'font-size':18,fill:c.col.ink});
+    e2.textContent='Tancarville : 608\u00A0m';
+  },
+  render(c,s,t){
+    const bump=x=>6*s.tend*Math.exp(-((x-s.xt)*(x-s.xt))/4900);
+    const cy=x=>cy0(x)+bump(x);
+    // câble porteur (parabole + petite flèche locale près du camion)
+    let d=''; for(let x=XL;x<=XR;x+=10) d+=(x===XL?'M':'L')+x+' '+cy(x).toFixed(1);
+    c.set(this.cable,{d,'stroke-width':4.5+2*s.cable});
+    let dp=''; for(let x=XL;x<=XR;x+=10) dp+=(x===XL?'M':'L')+x+' '+cy0(x).toFixed(1);
+    c.set(this.parab,{d:dp,opacity:.95*s.para});
+    // cheminement de la charge : traits courants du milieu vers les ancrages
+    let f1='M'+XC+' '+cy(XC).toFixed(1);
+    for(let x=XC-10;x>=XL;x-=10) f1+='L'+x+' '+cy(x).toFixed(1);
+    f1+='L72 '+DKY;
+    let f2='M'+XC+' '+cy(XC).toFixed(1);
+    for(let x=XC+10;x<=XR;x+=10) f2+='L'+x+' '+cy(x).toFixed(1);
+    f2+='L608 '+DKY;
+    const off=-((t*46)%18);
+    c.set(this.fl1,{d:f1,'stroke-dashoffset':off,opacity:.9*s.cable});
+    c.set(this.fl2,{d:f2,'stroke-dashoffset':off,opacity:.9*s.cable});
+    c.set(this.bs1,{'stroke-width':4+2*s.cable});
+    c.set(this.bs2,{'stroke-width':4+2*s.cable});
+    // suspentes : allumées près du camion, légère mise en avant à l'étape 1
+    this.sus.forEach((e,i)=>{ const x=XS[i];
+      const li=s.tend*c.clamp((70-Math.abs(x-s.xt))/24,0,1);
+      const em=Math.max(li,.45*s.susp);
+      c.set(e,{x1:x,y1:cy(x),x2:x,y2:DKY+1,'stroke-width':2+3*em,opacity:.5+.5*em});
+    });
+    // camion
+    c.set(this.truck,{transform:'translate('+s.xt+' 0)',opacity:s.truck});
+    this.truck.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.truck.style.cursor=s.handles>.5?'grab':'default';
+    // poids du camion (flèche à l'échelle : 0,22 px par kN)
+    this.aP.set({x:s.xt,y:DKY+18},{x:s.xt,y:DKY+18+P*FSK},s.poids);
+    const left=s.xt<XC;
+    c.set(this.tP,{x:s.xt+(left?16:-16),y:442,'text-anchor':left?'start':'end',opacity:s.poids});
+    // compression des pylônes (vers le bas, 200 kN chacun au milieu de travée)
+    this.aCG.set({x:126,y:YTOP+14},{x:126,y:YTOP+14+P/2*FSK},s.comp);
+    this.aCD.set({x:554,y:YTOP+14},{x:554,y:YTOP+14+P/2*FSK},s.comp);
+    // traction reprise par les ancrages
+    this.aAL.set({x:84,y:356},{x:100,y:307},s.ancr);
+    this.aAR.set({x:596,y:356},{x:580,y:307},s.ancr);
+    c.set(this.gA1,{opacity:s.ancr}); c.set(this.gA2,{opacity:s.ancr});
+    // charge répartie
+    this.uq.forEach((a,i)=>a.set({x:UX[i],y:342},{x:UX[i],y:359},s.para));
+    // panneau : réactions des pylônes, mise à jour en direct
+    const u=c.clamp((s.xt-150)/380,0,1);
+    const gl=Math.round(P*(1-u)/10)*10, gr=P-gl;
+    this.vG.textContent=VM.fmt(gl,0)+'\u00A0kN';
+    this.vD.textContent=VM.fmt(gr,0)+'\u00A0kN';
+    c.set(this.bG,{width:Math.max(0,gl*.6)});
+    c.set(this.bD,{width:Math.max(0,gr*.6)});
+    c.set(this.exG,{opacity:s.ex});
+  },
+});
+</script></body></html>

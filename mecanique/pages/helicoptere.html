@@ -1,0 +1,192 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Hélice et rotor d'hélicoptère</title>
+<link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Pale = petite aile (portance) ; hélice : action-réaction et glissement ;
+   hélicoptère : couple de réaction, rotor de queue, plateau cyclique.
+   C = 1 000 N·m, d = 2,0 m, T de 0 à 1 000 N, couple net = C − T·d.
+   Idéal sans frottement. Schémas, pas à l'échelle. */
+const HX=620, HY=380;
+const CMAX=1000, BRAS=2.0;
+const fN=v=>VM.fmt(v,0)+' N';
+const fNm=v=>VM.fmt(v,0)+' N·m';
+function arcSeg(c,parent,color,w){
+  const seg=c.el(parent,'path',{fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round'});
+  const head=c.el(parent,'path',{fill:color});
+  const D=Math.PI/180;
+  return {set(cx,cy,r,a1,a2,o){
+    const P=a=>({x:cx+r*Math.cos(a*D),y:cy+r*Math.sin(a*D)});
+    const A=P(a1),B=P(a2),sweep=a2>a1?1:0,sg=sweep?1:-1;
+    seg.setAttribute('d','M'+A.x+' '+A.y+' A'+r+' '+r+' 0 0 '+sweep+' '+B.x+' '+B.y);
+    seg.setAttribute('opacity',o);
+    head.setAttribute('opacity',o);
+    const tx=-Math.sin(a2*D)*sg, ty=Math.cos(a2*D)*sg, nx=-ty, ny=tx;
+    head.setAttribute('d','M'+(B.x+tx*15)+' '+(B.y+ty*15)
+      +' L'+(B.x-tx*3+nx*7)+' '+(B.y-ty*3+ny*7)
+      +' L'+(B.x-tx*3-nx*7)+' '+(B.y-ty*3-ny*7)+' Z');
+  }};
+}
+VM.run({
+  title:'Hélice et rotor d’hélicoptère', level:'Niveau 7', split:false, // quatre vues sur toute la largeur
+  base:{aile:0, helice:0, glisse:0, heli:0, queue:0, penche:0, slider:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée orange',
+  formula:'<span>C<sub>net</sub> = C<sub>rotor</sub> − T × d</span><span>·</span><span id="cnet"></span>',
+  steps:[
+    {caption:'Chaque pale est une petite aile.', tag:'règle', state:{aile:1}, dur:5200},
+    {caption:'L’hélice pousse l’air, l’avion avance.', tag:'règle', state:{helice:1}, dur:5600},
+    {caption:'Glisse : avance < pas.', tag:'contre-exemple', state:{glisse:1}, dur:6400},
+    {caption:'Rotor, cabine : sens opposés.', tag:'règle', state:{heli:1}, dur:6400},
+    {caption:'Le rotor de queue retient la cabine.', tag:'exemple', state:{queue:1, slider:0.5}, tween:1400, dur:6400},
+    {caption:'Le disque penche, l’hélicoptère avance.', state:{penche:1}, dur:6400},
+    {caption:'À toi d’équilibrer.', state:{slider:0.35, formula:1, handles:1}, tween:900, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('cadres');
+    c.el(F,'rect',{x:40,y:40,width:440,height:200,rx:14,fill:c.col.panel,stroke:c.col.line});
+    c.el(F,'rect',{x:40,y:260,width:440,height:240,rx:14,fill:c.col.panel,stroke:c.col.line});
+    c.el(F,'rect',{x:500,y:40,width:460,height:200,rx:14,fill:c.col.panel,stroke:c.col.line});
+    c.el(F,'rect',{x:500,y:260,width:460,height:240,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const tit=(x,y,t)=>{c.el(F,'text',{x:x,y:y,'font-size':16,fill:c.col.muted}).textContent=t;};
+    tit(54,64,'une pale, en coupe');
+    tit(54,284,'hélice d’avion, de côté');
+    tit(514,64,'hélicoptère, de profil');
+    tit(514,284,'hélicoptère, de dessus');
+    // panneau A : pale en coupe
+    const A=c.layer('aile');
+    this.gA=c.el(A,'g',{opacity:0});
+    c.el(this.gA,'circle',{cx:100,cy:150,r:8,fill:c.col.muted,stroke:c.col.ink,'stroke-width':2});
+    this.traj=c.el(this.gA,'path',{d:'M201.8 86.4 A120 120 0 0 1 201.8 213.6',fill:'none',stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'10 12',opacity:.75});
+    this.arcRot=arcSeg(c,this.gA,c.col.c3,4);
+    this.arcRot.set(100,150,26,215,325,1);
+    c.el(this.gA,'path',{d:'M272 150 C252 138 210 140 200 150 C210 160 252 162 272 150 Z',fill:c.col.acc});
+    this.aV=c.arrow(this.gA,c.col.c3,4);
+    this.aV.set({x:216,y:196},{x:298,y:196},1);
+    this.aWind=c.arrow(this.gA,c.col.c4,4);
+    this.aWind.set({x:332,y:126},{x:262,y:138},1);
+    this.aLift=c.arrow(this.gA,c.col.c1,5);
+    this.aLift.set({x:242,y:132},{x:224,y:66},1);
+    c.el(this.gA,'text',{x:338,y:112,'font-size':18,fill:c.col.c4}).textContent='air';
+    c.el(this.gA,'text',{x:214,y:54,'font-size':18,'text-anchor':'middle',fill:c.col.c1}).textContent='portance';
+    // panneau B : hélice d'avion, vue de côté
+    const B=c.layer('avion');
+    this.gB=c.el(B,'g',{opacity:0});
+    const b=this.gB;
+    c.el(b,'path',{d:'M168 348 L142 314 L168 314 Z',fill:c.col.muted,stroke:c.col.ink,'stroke-width':2,'stroke-linejoin':'round'});
+    c.el(b,'rect',{x:168,y:348,width:160,height:64,rx:28,fill:c.col.muted,stroke:c.col.ink,'stroke-width':2.5});
+    c.el(b,'rect',{x:286,y:358,width:26,height:15,rx:4,fill:c.col.c4,opacity:.85});
+    c.el(b,'ellipse',{cx:336,cy:380,rx:6,ry:52,fill:'none',stroke:c.col.acc,'stroke-width':2,opacity:.35});
+    this.bl1=c.el(b,'line',{stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    c.el(b,'circle',{cx:336,cy:380,r:5,fill:c.col.ink});
+    this.aA1=c.arrow(b,c.col.c4,4);
+    this.aA2=c.arrow(b,c.col.c4,4);
+    c.el(b,'text',{x:286,y:300,'font-size':18,'text-anchor':'middle',fill:c.col.c4}).textContent='air';
+    this.aAdv=c.arrow(b,c.col.c3,5);
+    this.aAdv.set({x:356,y:380},{x:436,y:380},1);
+    this.gGl=c.el(b,'g',{opacity:0});
+    const g=this.gGl;
+    c.el(g,'text',{x:44,y:436,'font-size':16,fill:c.col.muted}).textContent='en 1 tour :';
+    c.el(g,'line',{x1:120,y1:458,x2:210,y2:458,stroke:c.col.c3,'stroke-width':3,'stroke-dasharray':'6 5'});
+    c.el(g,'line',{x1:120,y1:451,x2:120,y2:465,stroke:c.col.c3,'stroke-width':3});
+    c.el(g,'line',{x1:210,y1:451,x2:210,y2:465,stroke:c.col.c3,'stroke-width':3});
+    c.el(g,'text',{x:112,y:464,'font-size':18,'text-anchor':'end',fill:c.col.c3}).textContent='pas';
+    c.el(g,'text',{x:218,y:464,'font-size':18,fill:c.col.c3}).textContent='1,5 m';
+    c.el(g,'line',{x1:120,y1:486,x2:186,y2:486,stroke:c.col.c3,'stroke-width':3});
+    c.el(g,'line',{x1:120,y1:479,x2:120,y2:493,stroke:c.col.c3,'stroke-width':3});
+    c.el(g,'line',{x1:186,y1:479,x2:186,y2:493,stroke:c.col.c3,'stroke-width':3});
+    c.el(g,'text',{x:112,y:492,'font-size':18,'text-anchor':'end',fill:c.col.c3}).textContent='avance';
+    c.el(g,'text',{x:194,y:492,'font-size':18,fill:c.col.c3}).textContent='1,1 m';
+    // panneau C : hélicoptère de profil
+    const P=c.layer('profil');
+    this.gC=c.el(P,'g',{opacity:0});
+    const p=this.gC;
+    c.el(p,'text',{x:946,y:64,'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent='schéma, pas à l’échelle';
+    c.el(p,'rect',{x:630,y:150,width:120,height:48,rx:18,fill:c.col.muted,stroke:c.col.ink,'stroke-width':2.5});
+    c.el(p,'rect',{x:700,y:160,width:26,height:15,rx:4,fill:c.col.c4,opacity:.85});
+    c.el(p,'line',{x1:690,y1:152,x2:690,y2:132,stroke:c.col.ink,'stroke-width':5});
+    this.gT=c.el(p,'g',{});
+    c.el(this.gT,'ellipse',{cx:690,cy:130,rx:90,ry:7,fill:'none',stroke:c.col.acc,'stroke-width':2.5,opacity:.5});
+    this.bl2=c.el(this.gT,'line',{stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    this.aL2=c.arrow(this.gT,c.col.c1,5);
+    this.aL2.set({x:690,y:124},{x:690,y:56},1);
+    c.el(p,'text',{x:676,y:86,'font-size':18,'text-anchor':'end',fill:c.col.c1}).textContent='portance';
+    c.el(p,'line',{x1:748,y1:174,x2:884,y2:174,stroke:c.col.muted,'stroke-width':9,'stroke-linecap':'round'});
+    c.el(p,'circle',{cx:890,cy:174,r:5,fill:c.col.ink});
+    this.bl3=c.el(p,'line',{stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    this.gAv=c.el(p,'g',{opacity:0});
+    this.aAdv2=c.arrow(this.gAv,c.col.c3,5);
+    this.aAdv2.set({x:640,y:215},{x:745,y:215},1);
+    c.el(this.gAv,'text',{x:760,y:221,'font-size':18,fill:c.col.c3}).textContent='v';
+    // panneau D : vue de dessus, couples et rotor de queue
+    const Dp=c.layer('dessus');
+    this.gD=c.el(Dp,'g',{opacity:0});
+    const d=this.gD;
+    this.arcR=arcSeg(c,d,c.col.c1,5);
+    this.arcR.set(HX,HY,92,215,325,1);
+    this.arcN=arcSeg(c,d,c.col.c2,5);
+    this.gH=c.el(d,'g',{});
+    c.el(this.gH,'line',{x1:660,y1:380,x2:838,y2:380,stroke:c.col.muted,'stroke-width':9,'stroke-linecap':'round'});
+    c.el(this.gH,'rect',{x:575,y:352,width:90,height:56,rx:14,fill:c.col.panel,stroke:c.col.ink,'stroke-width':2.5});
+    c.el(this.gH,'circle',{cx:846,cy:380,r:5,fill:c.col.ink});
+    this.bl4=c.el(this.gH,'line',{stroke:c.col.acc,'stroke-width':5,'stroke-linecap':'round'});
+    this.aT=c.arrow(this.gH,c.col.c1,5);
+    this.cote2=c.el(this.gH,'text',{x:733,y:364,'font-size':16,'text-anchor':'middle',fill:c.col.c3});
+    this.cote2.textContent='2,0 m';
+    this.bl5=c.el(d,'line',{stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    c.el(d,'circle',{cx:HX,cy:HY,r:6,fill:c.col.ink});
+    this.vNet=c.el(d,'text',{x:946,y:284,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    c.el(d,'text',{x:946,y:308,'font-size':16,'text-anchor':'end',fill:c.col.muted}).textContent='idéal : sans frottement';
+    this.gS=c.el(d,'g',{opacity:0});
+    c.el(this.gS,'line',{x1:700,y1:470,x2:920,y2:470,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.gS,'line',{x1:810,y1:461,x2:810,y2:479,stroke:c.col.good,'stroke-width':3});
+    c.el(this.gS,'text',{x:700,y:450,'font-size':16,fill:c.col.muted}).textContent='poussée queue';
+    this.vT=c.el(this.gS,'text',{x:946,y:450,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
+    this.hS=c.el(this.gS,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.hS,p=>{ c.stop('slider'); c.state.slider=Math.round(c.clamp((p.x-700)/220,0,1)*100)/100; });
+  },
+  render(c,s,t){
+    const T=s.slider*CMAX, net=CMAX-BRAS*T;
+    // pale
+    c.set(this.gA,{opacity:s.aile});
+    c.set(this.traj,{'stroke-dashoffset':-(t*26)%22});
+    // avion
+    c.set(this.gB,{opacity:s.helice});
+    const la=84+14*Math.sin(3*t);
+    this.aA1.set({x:330,y:316},{x:330-la,y:316},1);
+    this.aA2.set({x:330,y:444},{x:330-la,y:444},1);
+    const p1=46*Math.abs(Math.cos(7*t));
+    c.line(this.bl1,{x:336,y:380-p1},{x:336,y:380+p1});
+    c.set(this.gGl,{opacity:s.glisse});
+    // profil
+    c.set(this.gC,{opacity:s.heli});
+    c.set(this.gT,{transform:'rotate('+(10*s.penche).toFixed(2)+' 690 130)'});
+    const p2=88*Math.abs(Math.cos(2.6*t));
+    c.line(this.bl2,{x:690-p2,y:130},{x:690+p2,y:130});
+    const p3=20*Math.abs(Math.cos(5.5*t));
+    c.line(this.bl3,{x:890,y:174-p3},{x:890,y:174+p3});
+    c.set(this.gAv,{opacity:s.penche});
+    // dessus
+    c.set(this.gD,{opacity:s.heli});
+    const ph=3.1*t;
+    c.line(this.bl5,{x:HX-76*Math.cos(ph),y:HY-76*Math.sin(ph)},{x:HX+76*Math.cos(ph),y:HY+76*Math.sin(ph)});
+    const amp=8*Math.min(1,Math.abs(net)/600);
+    const yaw=-amp*Math.sin(net*0.003*t);
+    c.set(this.gH,{transform:'rotate('+yaw.toFixed(2)+' '+HX+' '+HY+')'});
+    const p4=17*Math.abs(Math.cos(5.5*t));
+    c.line(this.bl4,{x:846-p4,y:HY},{x:846+p4,y:HY});
+    this.aT.set({x:846,y:364},{x:846,y:364-T*0.06},s.queue);
+    const span=8+112*Math.min(1,Math.abs(net)/CMAX);
+    if(net>=0) this.arcN.set(HX,HY,92,155,155-span,Math.abs(net)>1?1:0);
+    else this.arcN.set(HX,HY,92,25,25+span,Math.abs(net)>1?1:0);
+    c.set(this.cote2,{opacity:s.queue});
+    this.vNet.textContent='C net = '+fNm(net);
+    c.set(this.vNet,{fill:Math.abs(net)<0.5?c.col.good:c.col.c2});
+    this.vT.textContent='T = '+fN(T);
+    c.set(this.gS,{opacity:s.handles});
+    c.set(this.hS,{cx:700+220*s.slider,cy:470,opacity:s.handles});
+    this.hS.style.cursor=s.handles>0.5?'grab':'default';
+    this.hS.style.pointerEvents=s.handles>0.5?'auto':'none';
+    document.getElementById('cnet').textContent=VM.fmt(CMAX,0)+' − '+VM.fmt(T,0)+' N × 2,0 m = '+fNm(net);
+  },
+});
+</script></body></html>

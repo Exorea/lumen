@@ -1,0 +1,226 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Le test de remplacement</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le test de remplacement : est/et, a/à, son/sont. Si le mot douteux peut être remplacé
+   par avait, était ou étaient, c'est le verbe (a, est, sont) ; sinon c'est le petit mot
+   invariable (à, et, son). Limites : le test donne le verbe mais pas l'accord,
+   et il ne départage pas ou/où. */
+const PAIRS=[{v:'est',s:'et'},{v:'a',s:'à'},{v:'sont',s:'son'}];
+
+VM.run({
+  title:'Le test de remplacement', level:'Orthographe',
+  base:{pan:1,pair:0,mach:0,p1:0,v1:0,v2:0,deux:0,regle:0,p4:0,v4:0,p5:0,v5:0,p6:0,v6:0,
+        lim:0,inter:0,sel:0,verdict:0,formula:0,handles:0},
+  hint:'✋ touche le mot pour l’échanger',
+  steps:[
+    {caption:'« est » ou « et » ? La machine teste.', state:{p1:1,mach:1,v1:1}, tween:1800, dur:4600},
+    {caption:'« il était là » convient : c’est le verbe.', tag:'exemple', state:{v2:1,verdict:1}, tween:2600, dur:5200},
+    {caption:'avait, était, étaient conviennent → verbe.', tag:'règle', state:{deux:1,regle:1,formula:1}, tween:1400, dur:6000},
+    {caption:'« il avait un chien » convient.', tag:'exemple', state:{p1:0,deux:0,p4:1,v4:1,pair:1}, tween:2800, dur:5200},
+    {caption:'« il va avait la plage » : impossible.', tag:'exemple', state:{p4:0,p5:1,v5:1,verdict:2}, tween:2800, dur:5200},
+    {caption:'« étaient partis » convient → « sont ».', tag:'exemple', state:{p5:0,p6:1,v6:1,pair:2,verdict:1}, tween:2800, dur:5200},
+    {caption:'Limites : l’accord ; « ou / où » : autre test.', tag:'limite', state:{p6:0,mach:0,lim:1}, tween:1400, dur:6200},
+    {caption:'À toi : touche le mot douteux.', state:{lim:0,mach:1,inter:1,pair:0,verdict:2,handles:1}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const INK=c.col.ink, MUT=c.col.muted, C1=c.col.c1, C2=c.col.c2, C3=c.col.c3, GO=c.col.good, ACC=c.col.acc;
+    const tsp=(t,txt,fill,bold)=>{const e=c.el(t,'tspan',{fill:fill}); if(bold)e.setAttribute('font-weight','700'); e.textContent=txt; return e;};
+
+    // ----- la machine à test : avait / était / étaient (l'astuce) -----
+    const MA=c.layer('machine'); this.MA=MA;
+    c.el(MA,'rect',{x:150,y:196,width:380,height:172,rx:24,fill:c.col.panel,stroke:C1,'stroke-width':4});
+    c.el(MA,'rect',{x:282,y:360,width:116,height:16,fill:c.col.bg});
+    this.wAv=c.el(MA,'text',{x:218,y:246,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:C1,opacity:.45});
+    this.wAv.textContent='avait';
+    this.wEt=c.el(MA,'text',{x:322,y:246,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:C1,opacity:.45});
+    this.wEt.textContent='était';
+    this.wEr=c.el(MA,'text',{x:452,y:246,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:C1,opacity:.45});
+    this.wEr.textContent='étaient';
+    this.rAv=c.el(MA,'rect',{x:176,y:220,width:84,height:40,rx:20,fill:'none',stroke:C1,'stroke-width':4,opacity:0});
+    this.rEt=c.el(MA,'rect',{x:280,y:220,width:84,height:40,rx:20,fill:'none',stroke:C1,'stroke-width':4.3,opacity:0});
+    this.rEr=c.el(MA,'rect',{x:396,y:220,width:112,height:40,rx:20,fill:'none',stroke:C1,'stroke-width':4,opacity:0});
+
+    // ----- règle : les deux sorties de la machine -----
+    const RG=c.layer('regle'); this.RG=RG;
+    const aV=c.arrow(RG,GO,4); aV.set({x:340,y:380},{x:200,y:400},1);
+    const aP=c.arrow(RG,C2,4); aP.set({x:340,y:380},{x:520,y:400},1);
+    const lV=c.el(RG,'text',{x:200,y:440,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:GO});
+    lV.textContent='verbe';
+    const lP=c.el(RG,'text',{x:520,y:440,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:C2});
+    lP.textContent='petit mot';
+
+    // ----- un flux d'exemple : phrase, carte qui voyage, essai, verdict -----
+    const flow=(name,d)=>{
+      const g=c.layer(name);
+      const pre=c.el(g,'text',{x:d.xL,y:103,'font-size':34,'text-anchor':'end',fill:INK}); pre.textContent=d.pre;
+      const post=c.el(g,'text',{x:d.xR,y:103,'font-size':34,fill:INK}); post.textContent=d.post;
+      const card=c.el(g,'rect',{x:340-d.cw/2,y:66,width:d.cw,height:54,rx:10,fill:c.col.panel,stroke:C3,'stroke-width':3});
+      const wt=c.el(g,'text',{x:340,y:103,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:INK}); wt.textContent=d.word;
+      const slot=c.el(g,'rect',{x:340-d.cw/2,y:66,width:d.cw,height:54,rx:10,fill:'none',stroke:C3,'stroke-width':3,'stroke-dasharray':'8 7',opacity:0});
+      const tl=c.el(g,'text',{x:340,y:172,'font-size':26,'text-anchor':'middle',opacity:0});
+      for(const x of d.tl) tsp(tl,x[0],x[1],x[2]);
+      const ex=c.el(g,'text',{x:340,y:488,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:d.ok?GO:C2,opacity:0});
+      ex.textContent=d.exit;
+      return {g:g,card:card,wt:wt,slot:slot,tl:tl,ex:ex,d:d};
+    };
+    this.f1=flow('p1',{xL:283,xR:397,cw:90,pre:'Il ',word:'est',post:' là.',test:'était',ok:1,exit:'verbe être',
+      tl:[['Il ',INK],['était',C1,1],[' là.  ',INK],['✓',GO,1]]});
+    this.f4=flow('p4',{xL:299,xR:381,cw:58,pre:'il ',word:'a',post:' un chien.',test:'avait',ok:1,exit:'verbe avoir',
+      tl:[['il ',INK],['avait',C1,1],[' un chien.  ',INK],['✓',GO,1]]});
+    this.f5=flow('p5',{xL:299,xR:381,cw:58,pre:'il va ',word:'à',post:' la plage.',test:'avait',ok:0,exit:'petit mot',
+      tl:[['il va ',INK],['avait',C1,1],[' la plage.  ',INK],['✗',C2,1]]});
+    this.f6=flow('p6',{xL:278,xR:402,cw:110,pre:'les enfants ',word:'sont',post:' partis.',test:'étaient',ok:1,exit:'verbe être',
+      tl:[['les enfants ',INK],['étaient',C1,1],[' partis.  ',INK],['✓',GO,1]]});
+
+    // ----- limites -----
+    const LM=c.layer('limites'); this.LM=LM;
+    c.el(LM,'rect',{x:40,y:70,width:286,height:400,rx:16,fill:c.col.panel,stroke:C2,'stroke-width':3});
+    const h1=c.el(LM,'text',{x:183,y:135,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:C2});
+    h1.textContent='l’accord reste à faire';
+    const r1=c.el(LM,'text',{x:183,y:225,'font-size':26,'text-anchor':'middle'});
+    tsp(r1,'il ',INK);tsp(r1,'était',C1,1);tsp(r1,' → ',MUT);tsp(r1,'est',GO,1);
+    const r2=c.el(LM,'text',{x:183,y:275,'font-size':26,'text-anchor':'middle'});
+    tsp(r2,'ils ',INK);tsp(r2,'étaient',C1,1);tsp(r2,' → ',MUT);tsp(r2,'sont',GO,1);
+    const m1=c.el(LM,'text',{x:183,y:350,'font-size':20,'text-anchor':'middle',fill:MUT});
+    m1.textContent='le test trouve le verbe,';
+    const m2=c.el(LM,'text',{x:183,y:378,'font-size':20,'text-anchor':'middle',fill:MUT});
+    m2.textContent='pas sa forme exacte.';
+    c.el(LM,'rect',{x:354,y:70,width:286,height:400,rx:16,fill:c.col.panel,stroke:C2,'stroke-width':3});
+    const h2=c.el(LM,'text',{x:497,y:135,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:C2});
+    h2.textContent='« ou / où » ?';
+    const r3=c.el(LM,'text',{x:497,y:225,'font-size':28,'text-anchor':'middle'});
+    tsp(r3,'où',C2,1);tsp(r3,' = le lieu',INK);
+    const r4=c.el(LM,'text',{x:497,y:275,'font-size':28,'text-anchor':'middle'});
+    tsp(r4,'ou',INK,1);tsp(r4,' = ou bien',INK);
+    const m3=c.el(LM,'text',{x:497,y:350,'font-size':20,'text-anchor':'middle',fill:MUT});
+    m3.textContent='le test dit « petit mot »';
+    const m4=c.el(LM,'text',{x:497,y:378,'font-size':20,'text-anchor':'middle',fill:MUT});
+    m4.textContent='pour les deux.';
+
+    // ----- à toi : le mot cliquable -----
+    const G8=c.layer('toi'); this.G8=G8;
+    const pre8=c.el(G8,'text',{x:286,y:103,'font-size':34,'text-anchor':'end',fill:INK});
+    pre8.textContent='Marie ';
+    const post8=c.el(G8,'text',{x:398,y:103,'font-size':34,fill:INK});
+    post8.textContent=' là.';
+    this.pop=c.el(G8,'g',{});
+    c.el(this.pop,'rect',{x:294,y:66,width:92,height:54,rx:10,fill:c.col.panel,stroke:ACC,'stroke-width':3});
+    this.w8=c.el(this.pop,'text',{x:340,y:103,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:INK});
+    this.w8.textContent='et';
+    this.bd=c.el(G8,'text',{x:492,y:104,'font-size':34,'font-weight':700,fill:C2});
+    this.bd.textContent='✗';
+    const tl8=c.el(G8,'text',{x:340,y:172,'font-size':26,'text-anchor':'middle'});
+    tsp(tl8,'Marie ',INK);tsp(tl8,'était',C1,1);tsp(tl8,' là.  ',INK);tsp(tl8,'✓',GO,1);
+    this.pr=c.el(G8,'text',{x:340,y:440,'font-size':30,'text-anchor':'middle'});
+    tsp(this.pr,'« ',INK);tsp(this.pr,'était',C1,1);tsp(this.pr,' » convient  →  ',INK);tsp(this.pr,'« est »',GO,1);
+
+    // ----- poignée : toucher le mot -----
+    const HI=c.layer('touche');
+    this.hit=c.el(HI,'rect',{x:274,y:56,width:132,height:80,fill:'transparent'});
+    this.hit.style.pointerEvents='none';
+    this.clickT=-9;
+    c.drag(this.hit,
+      ()=>{},
+      ()=>{ c.stop('sel'); c.state.sel=(c.state.sel>.5)?0:1; this.clickT=this.lastT; });
+
+    // ----- panneau de droite : le couple, le verdict, la règle -----
+    const PA=c.layer('panneau'); this.PA=PA;
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const hd=c.el(PA,'text',{x:820,y:78,'font-size':20,'text-anchor':'middle',fill:MUT});
+    hd.textContent='homophones';
+    this.pv=c.el(PA,'text',{x:760,y:140,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:INK});
+    this.pv.textContent='est';
+    this.ps=c.el(PA,'text',{x:894,y:140,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:MUT});
+    this.ps.textContent='et';
+    c.el(PA,'line',{x1:706,y1:206,x2:934,y2:206,stroke:c.col.line,'stroke-width':3});
+    this.vd=c.el(PA,'text',{x:820,y:258,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:GO,opacity:0});
+    this.RGp=c.el(PA,'g',{});
+    const nv=c.el(this.RGp,'text',{x:760,y:176,'font-size':18,'text-anchor':'middle',fill:GO});
+    nv.textContent='verbe';
+    const ns=c.el(this.RGp,'text',{x:894,y:176,'font-size':18,'text-anchor':'middle',fill:C2});
+    ns.textContent='petit mot';
+    c.el(this.RGp,'line',{x1:706,y1:298,x2:934,y2:298,stroke:c.col.line,'stroke-width':3});
+    const map=(y,a,b)=>{const e=c.el(this.RGp,'text',{x:820,y:y,'font-size':27,'text-anchor':'middle'});
+      tsp(e,a+'  ',C1,1); tsp(e,'→  ',MUT); tsp(e,b,GO,1);};
+    map(336,'avait','a'); map(374,'était','est'); map(412,'étaient','sont');
+    const sn=c.el(this.RGp,'text',{x:820,y:462,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C2});
+    sn.textContent='sinon : à, et, son';
+
+    c.formula.innerHTML='<span style="color:'+C1+'">avait, était, étaient ?</span>'
+      +'<span>→ <span style="color:'+GO+';font-weight:700">verbe</span> ; sinon '
+      +'<span style="color:'+C2+';font-weight:700">petit mot</span></span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    c.set(this.MA,{opacity:s.mach});
+    c.set(this.RG,{opacity:s.deux});
+    c.set(this.LM,{opacity:s.lim});
+    c.set(this.PA,{opacity:s.pan});
+    c.set(this.G8,{opacity:s.inter});
+    c.set(this.RGp,{opacity:s.regle});
+
+    // ----- les flux : le mot entre, la machine essaie, le verdict sort -----
+    const RA={'avait':0,'était':0,'étaient':0};
+    const run=(f,op,uE,uT)=>{
+      c.set(f.g,{opacity:op});
+      const a=c.smooth(0,1,uE), e=c.smooth(.5,.85,uT);
+      const y=c.lerp(c.lerp(66,274,a),400,e);
+      c.set(f.card,{y:y});
+      c.set(f.wt,{y:y+37});
+      c.set(f.slot,{opacity:c.smooth(.25,.6,uE)});
+      c.set(f.tl,{opacity:c.smooth(.1,.4,uT)});
+      c.set(f.ex,{opacity:c.smooth(.7,.95,uT)});
+      RA[f.d.test]=Math.max(RA[f.d.test],c.smooth(.05,.3,uT)*op);
+    };
+    run(this.f1,s.p1,s.v1,s.v2);
+    run(this.f4,s.p4,c.smooth(0,.3,s.v4),c.smooth(.35,1,s.v4));
+    run(this.f5,s.p5,c.smooth(0,.3,s.v5),c.smooth(.35,1,s.v5));
+    run(this.f6,s.p6,c.smooth(0,.3,s.v6),c.smooth(.35,1,s.v6));
+
+    RA['avait']=Math.max(RA['avait'],s.deux);
+    RA['était']=Math.max(RA['était'],s.deux);
+    RA['étaient']=Math.max(RA['étaient'],s.deux);
+    RA['était']=Math.max(RA['était'],s.inter);
+
+    c.set(this.wAv,{opacity:.45+.55*RA['avait']});
+    c.set(this.wEt,{opacity:.45+.55*RA['était']});
+    c.set(this.wEr,{opacity:.45+.55*RA['étaient']});
+    c.set(this.rAv,{opacity:RA['avait']});
+    c.set(this.rEt,{opacity:RA['était']});
+    c.set(this.rEr,{opacity:RA['étaient']});
+    this.rEt.setAttribute('stroke-width',4.3+1.2*Math.sin(3*t)*s.inter);
+
+    // ----- à toi : le mot échange son homophone -----
+    const good=s.sel>.5;
+    this.w8.textContent=good?'est':'et';
+    this.bd.textContent=good?'✓':'✗';
+    this.bd.setAttribute('fill',good?c.col.good:c.col.c2);
+    if(this.prWord!==this.w8.textContent){
+      this.prWord=this.w8.textContent;
+      while(this.pr.firstChild) this.pr.removeChild(this.pr.firstChild);
+      const pt=(txt,fill,bold)=>{const e=c.el(this.pr,'tspan',{fill:fill}); if(bold)e.setAttribute('font-weight','700'); e.textContent=txt;};
+      if(good){ pt('« était »',c.col.c1,1); pt(' convient  →  ',c.col.ink); pt('« est »',c.col.good,1); }
+      else{ pt('« et »',c.col.c2,1); pt(' est faux ici  →  ',c.col.ink); pt('« est »',c.col.good,1); }
+    }
+    const u=Math.min(1,Math.max(0,(t-this.clickT)/.5));
+    const k=1+.07*Math.sin(Math.PI*u);
+    this.pop.setAttribute('transform','translate(340 93) scale('+k+') translate(-340 -93)');
+    const act=(s.handles>.5&&s.inter>.5);
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.hit.style.cursor=act?'pointer':'default';
+
+    // ----- panneau : couple et verdict -----
+    const vv=(s.inter>.5)?1:s.verdict;
+    const vr=Math.round(c.clamp(vv,0,2));
+    const pr=PAIRS[Math.round(c.clamp(s.pair,0,2))];
+    this.pv.textContent=pr.v;
+    this.ps.textContent=pr.s;
+    this.pv.setAttribute('fill',vr===1?c.col.good:c.col.ink);
+    this.ps.setAttribute('fill',vr===2?c.col.c2:c.col.muted);
+    this.vd.textContent=(vr===1)?'verbe':(vr===2)?'petit mot':'';
+    this.vd.setAttribute('fill',(vr===2)?c.col.c2:c.col.good);
+    c.set(this.vd,{opacity:c.smooth(.45,.9,vv)});
+  },
+});
+</script></body></html>

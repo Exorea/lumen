@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les années bissextiles · Pour aller plus loin · Astuces · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Astuces</a><i>·</i><b>Les années bissextiles</b></nav><span class="lt-acts"><a href="../pages/bissextiles.html">▶ Animation</a><span class="lvl">4e</span></span></div></header>
+<article class="deep">
+<h1>Les années bissextiles</h1>
+<p class="lede">Une année dure 365 jours ? Presque : la Terre met en réalité environ 365,2422 jours à boucler son tour autour du Soleil. Ce petit surplus s'accumule, et le calendrier le rattrape en ajoutant un 29 février — mais pas n'importe quand.</p>
+
+<h2>L'astuce</h2>
+<div class="formula">Une année est bissextile si elle est divisible par 4,<br>
+sauf si elle est divisible par 100,<br>
+sauf si elle est divisible par 400.</div>
+<p>Autrement dit : on teste par 4, puis par 100, puis par 400, dans cet ordre. 2024 est divisible par 4 mais pas par 100 : bissextile. 1900 est divisible par 100 mais pas par 400 : ordinaire. 2000 est divisible par 400 : bissextile.</p>
+
+<h2>Mode d'emploi, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="La Terre sur son orbite et trois calendriers de février : 1900 et 2100 comptent 28 jours, 2000 en compte 29">
+  <ellipse cx="150" cy="150" rx="112" ry="92" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <circle cx="150" cy="150" r="18" fill="#ffd166"/>
+  <circle cx="229" cy="85" r="11" fill="#ff7a59"/>
+  <text x="229" y="66" text-anchor="middle" font-size="13" fill="#8a95b3">Terre</text>
+  <text x="150" y="275" text-anchor="middle" font-size="13" fill="#ffd166">1 tour ≈ 365,2422 jours</text>
+  <rect x="340" y="95" width="72" height="110" rx="10" fill="none" stroke="#4fd1c5" stroke-width="2.5"/>
+  <text x="376" y="135" text-anchor="middle" font-size="16">1900</text>
+  <text x="376" y="165" text-anchor="middle" font-size="20" fill="#4fd1c5">28 j</text>
+  <text x="376" y="188" text-anchor="middle" font-size="12" fill="#8a95b3">non bissextile</text>
+  <rect x="452" y="95" width="72" height="110" rx="10" fill="none" stroke="#6ee7a0" stroke-width="2.5"/>
+  <text x="488" y="135" text-anchor="middle" font-size="16">2000</text>
+  <text x="488" y="165" text-anchor="middle" font-size="20" fill="#6ee7a0">29 j</text>
+  <text x="488" y="188" text-anchor="middle" font-size="12" fill="#8a95b3">bissextile</text>
+  <rect x="564" y="95" width="72" height="110" rx="10" fill="none" stroke="#4fd1c5" stroke-width="2.5"/>
+  <text x="600" y="135" text-anchor="middle" font-size="16">2100</text>
+  <text x="600" y="165" text-anchor="middle" font-size="20" fill="#4fd1c5">28 j</text>
+  <text x="600" y="188" text-anchor="middle" font-size="12" fill="#8a95b3">non bissextile</text>
+</svg>
+<figcaption>Trois années de siècle testées : 1900 et 2100, divisibles par 100 sans l'être par 400, restent à 28 jours en février. Seule 2000, divisible par 400, gagne un 29 février.</figcaption>
+</figure>
+<ol>
+  <li>Prends l'année et regarde si elle est divisible par 4. Non ? Année ordinaire, 365 jours, c'est fini.</li>
+  <li>Oui ? Regarde ensuite si elle est divisible par 100. Non ? C'est une année bissextile : février compte 29 jours et l'année 366.</li>
+  <li>Divisible par 100 ? Dernier test : est-elle divisible par 400 ? Oui → bissextile. Non → année ordinaire.</li>
+  <li>Vérifie avec les siècles : 1900 (4 × 475) n'est pas bissextile, 2000 (5 × 400) l'est, 2100 ne le sera pas.</li>
+</ol>
+<div class="note good"><b>Exemple 1.</b> 2024 : divisible par 4 (4 × 506), pas par 100. Deuxième étape, verdict direct : bissextile, 366 jours avec un 29 février.</div>
+<div class="note good"><b>Exemple 2.</b> 1900 : divisible par 4, mais aussi par 100. Est-il divisible par 400 ? Non (400 × 4 = 1 600, 400 × 5 = 2 000). Année ordinaire, 365 jours : en 1900, février s'est arrêté au 28.</div>
+
+<h2>Pourquoi ça marche</h2>
+<p>La Terre met environ 365,2422 jours par tour, pas 365 : chaque année, il reste 0,2422 jour non compté. En quatre ans, cela fait 4 × 0,2422 ≈ 0,97 jour, presque une journée entière : en ajoutant un 29 février tous les quatre ans, le calendrier rattrape presque tout le retard.</p>
+<p>Mais « presque » n'est pas « exactement ». Avec un 29 février tous les quatre ans sans exception, on ajouterait 100 jours en 400 ans au lieu d'environ 97 : le calendrier prendrait trois jours d'avance tous les 400 ans. D'où la correction des siècles : sur 400 années, on retire trois 29 février (les années de siècle non divisibles par 400), et il reste 97 bissextiles. Bilan : 146 097 jours par 400 ans, soit 365,2425 jours en moyenne — très proche des 365,2422 jours réels, avec un écart d'environ un jour tous les 3 300 ans.</p>
+
+<h2>Limites et pièges</h2>
+<div class="note pitfall"><b>« Divisible par 4, donc bissextile. »</b> C'est le piège classique : 1900 est divisible par 4 (4 × 475) et pourtant ordinaire. La division par 4 ne suffit que pour les années qui ne finissent pas par 00 ; pour celles-là, il faut poursuivre le test par 100 puis par 400.</div>
+<div class="note pitfall"><b>« 2000 finit par 00, donc pas bissextile. »</b> Faux aussi dans l'autre sens : 2000 est divisible par 400 (400 × 5), donc bien bissextile. La règle des siècles ne supprime pas tous les 29 février des années en 00, seulement trois sur quatre.</div>
+<div class="note"><b>Une précision qui n'est pas éternelle.</b> L'année réelle vaut aujourd'hui environ 365,2422 jours et varie très lentement. La règle donne 365,2425 jours en moyenne : l'écart, d'un jour tous les quelques milliers d'années, ne concerne pas notre calendrier courant.</div>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="doomsday.html">Le jour de n'importe quelle date</a></li>
+  <li><a href="mois-poings.html">Les mois sur les poings</a></li>
+  <li><a href="divisible-3-9.html">Divisible par 3 ou par 9</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/bissextiles.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

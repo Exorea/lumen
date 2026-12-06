@@ -1,0 +1,248 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le palan</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Palan : un moufle fixe (poulies du haut) et un moufle mobile (poulies du bas) qui porte la charge.
+   n brins verticaux entre les deux moufles ; chaque brin porte P/n (corde et poulies idéales) :
+   F = P/n, et la corde tirée vaut n fois la hauteur gagnée : d = n × h.
+   Échelle : 40 px par mètre (distances à l'échelle). Charge 120 kg, g ≈ 10 N/kg → P = 1 200 N.
+   Flèches de force : 0,06 px par N. Le tirer-relâcher des étapes 3 à 5 est une fonction pure de t. */
+const S=40, R=32, YF=120, YM0=336, A=110, Y0=170, P=1200, FS=.06;
+const fmtN=v=>VM.fmt(v,0)+'\u00A0N';
+const hmax=nc=>nc===1?5:6.5/nc;
+const nOf=s=>1+s.p2+3*s.p4+5*s.p6;
+const txt=(c,g,t,col,anchor)=>{const e=c.el(g,'text',{'font-size':18,'font-weight':700,fill:col});
+  if(anchor)e.setAttribute('text-anchor',anchor); e.textContent=t; return e;};
+let cfg1, cfgK={}, hands={}, vF, gF, vN, vd, vh, w1, w2, fnum, selG, selBtns=[];
+
+/* Cas n = 1 : une seule poulie fixe, la charge au bout d'un brin, la main au bout de l'autre. */
+function make1(c){
+  const g=c.layer('p1'), LX=208, HX=272;
+  c.el(g,'line',{x1:240,y1:68,x2:240,y2:88,stroke:c.col.muted,'stroke-width':7});
+  c.el(g,'circle',{cx:240,cy:YF,r:R,fill:c.col.bg,stroke:c.col.muted,'stroke-width':5});
+  c.el(g,'circle',{cx:240,cy:YF,r:5,fill:c.col.muted});
+  const rope=c.el(g,'path',{fill:'none',stroke:c.col.ink,'stroke-width':5,'stroke-linecap':'round'});
+  const box=c.el(g,'rect',{x:LX-42,width:84,height:60,rx:7,fill:c.col.c2});
+  const boxT=txt(c,g,'120\u00A0kg',c.col.bg,'middle');
+  const aP=c.arrow(g,c.col.c2,5), tP=txt(c,g,'P',c.col.c2);
+  const hand=c.el(g,'circle',{r:15,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+  const aF=c.arrow(g,c.col.c1,5), tF=txt(c,g,'F',c.col.c1);
+  const cd=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const td=txt(c,g,'d',c.col.c3);
+  const tk=c.el(g,'line',{stroke:c.col.muted,'stroke-width':2.5});
+  const ch=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const chA=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const ref=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const th=txt(c,g,'h',c.col.c3,'middle');
+  c.drag(hand,p=>{ c.stop('h'); c.state.h=c.clamp((p.y-Y0)/S,0,hmax(1)); });
+  hands[1]=hand;
+  return (op,F,dEff,hEff,dD,hD)=>{
+    const yL=372-hEff*S, hy=Y0+dEff*S, dop=dEff>.02?1:0, hop=hEff>.02?1:0;
+    c.set(g,{opacity:op});
+    rope.setAttribute('d',`M${LX} ${yL} L${LX} ${YF} A${R} ${R} 0 0 1 ${HX} ${YF} L${HX} ${hy}`);
+    c.set(box,{y:yL}); c.set(boxT,{x:LX,y:yL+38});
+    aP.set({x:LX,y:yL+68},{x:LX,y:yL+68+P*FS});
+    c.set(tP,{x:LX+14,y:yL+124});
+    c.set(hand,{cx:HX,cy:hy});
+    aF.set({x:HX,y:hy+22},{x:HX,y:hy+22+F*FS});
+    c.set(tF,{x:HX+40,y:hy+40});
+    c.line(cd,{x:HX+28,y:Y0},{x:HX+28,y:hy});
+    td.textContent='d = '+VM.fmt(dD,2)+'\u00A0m';
+    c.set(cd,{opacity:dop}); c.set(td,{x:HX+28,y:164,opacity:dop});
+    c.set(tk,{x1:HX+20,y1:Y0,x2:HX+36,y2:Y0});
+    c.line(ch,{x:150,y:yL+60},{x:150,y:432});
+    c.line(chA,{x:140,y:yL+60},{x:160,y:yL+60});
+    c.line(ref,{x:140,y:432},{x:160,y:432});
+    th.textContent='h = '+VM.fmt(hD,2)+'\u00A0m';
+    c.set(ch,{opacity:hop}); c.set(chA,{opacity:hop}); c.set(ref,{opacity:hop});
+    c.set(th,{x:150,y:454,opacity:hop});
+  };
+}
+
+/* Cas n = 2k : k poulies par moufle, brins verticaux espacés de 2R, main sous la dernière poulie fixe. */
+function makeK(c,k){
+  const g=c.layer('p'+(2*k)), n=2*k;
+  const xs=[]; for(let j=0;j<n;j++) xs.push(A+2*R*j);
+  const handX=A+4*R*k, mCx=A+R*(2*k-1), px2=handX+22, mx2=A+R*(4*k-2)+22;
+  c.el(g,'line',{x1:(80+px2)/2,y1:68,x2:(80+px2)/2,y2:80,stroke:c.col.muted,'stroke-width':7});
+  // moufle fixe : barre haute + deux joues, le passage des brins reste libre
+  c.el(g,'rect',{x:80,y:78,width:px2-80,height:16,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+  c.el(g,'rect',{x:80,y:78,width:16,height:80,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+  c.el(g,'rect',{x:handX+6,y:78,width:16,height:80,rx:4,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+  for(let i=1;i<=k;i++){
+    c.el(g,'circle',{cx:A+R*(4*i-1),cy:YF,r:R,fill:c.col.bg,stroke:c.col.muted,'stroke-width':5});
+    c.el(g,'circle',{cx:A+R*(4*i-1),cy:YF,r:5,fill:c.col.muted});
+  }
+  // moufle mobile (pièce motrice de la charge) : deux joues + barre basse
+  const m1=c.el(g,'rect',{width:16,height:76,rx:4,fill:c.col.acc,stroke:c.col.line,'stroke-width':3,opacity:.92});
+  const m2=c.el(g,'rect',{width:16,height:76,rx:4,fill:c.col.acc,stroke:c.col.line,'stroke-width':3,opacity:.92});
+  const m3=c.el(g,'rect',{height:16,rx:4,fill:c.col.acc,stroke:c.col.line,'stroke-width':3,opacity:.92});
+  const mP=[],mA=[];
+  for(let i=1;i<=k;i++){
+    mP.push(c.el(g,'circle',{r:R,fill:c.col.bg,stroke:c.col.acc,'stroke-width':5}));
+    mA.push(c.el(g,'circle',{r:5,fill:c.col.acc}));
+  }
+  const rope=c.el(g,'path',{fill:'none',stroke:c.col.ink,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'});
+  const eye=c.el(g,'circle',{cx:A,cy:94,r:4.5,fill:c.col.muted});
+  const lit=xs.map(()=>c.el(g,'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'}));
+  const lab=xs.map(()=>txt(c,g,fmtN(P/n),c.col.c3,'end'));
+  const hook=c.el(g,'line',{stroke:c.col.muted,'stroke-width':6});
+  const box=c.el(g,'rect',{width:84,height:60,rx:7,fill:c.col.c2});
+  const boxT=txt(c,g,'120\u00A0kg',c.col.bg,'middle');
+  const aP=c.arrow(g,c.col.c2,5);
+  const tP=txt(c,g,'P',c.col.c2);
+  const hand=c.el(g,'circle',{r:15,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+  const aF=c.arrow(g,c.col.c1,5), tF=txt(c,g,'F',c.col.c1);
+  const cd=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const td=txt(c,g,'d',c.col.c3);
+  const tk=c.el(g,'line',{stroke:c.col.muted,'stroke-width':2.5});
+  const ch=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const chA=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const ref=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
+  const th=txt(c,g,'h',c.col.c3,'middle');
+  c.drag(hand,p=>{ c.stop('h'); const s=c.state, ncv=nOf(s);
+    s.h=c.clamp((p.y-Y0)/(ncv*S),0,hmax(ncv)); });
+  hands[2*k]=hand;
+  return (op,F,dEff,hEff,dD,hD)=>{
+    const yM=YM0-hEff*S, hy=Y0+dEff*S, ymid=(162+yM)/2, dop=dEff>.02?1:0, hop=hEff>.02?1:0;
+    const labOp=op>.5?c.smooth(.55,.95,op):1-c.smooth(.05,.45,op);
+    c.set(g,{opacity:op});
+    c.set(m1,{x:88,y:yM-38}); c.set(m2,{x:mx2-16,y:yM-38});
+    c.set(m3,{x:88,y:yM+22,width:mx2-88});
+    for(let i=1;i<=k;i++){
+      c.set(mP[i-1],{cx:A+R*(4*i-3),cy:yM});
+      c.set(mA[i-1],{cx:A+R*(4*i-3),cy:yM});
+    }
+    let x=A; const d=['M'+A+' 96','L'+A+' '+yM];
+    for(let i=1;i<=k;i++){
+      d.push('A'+R+' '+R+' 0 0 0 '+(x+2*R)+' '+yM,'L'+(x+2*R)+' '+YF,
+             'A'+R+' '+R+' 0 0 1 '+(x+4*R)+' '+YF);
+      x+=4*R;
+      d.push(i<k?'L'+x+' '+yM:'L'+x+' '+hy);
+    }
+    rope.setAttribute('d',d.join(' '));
+    lit.forEach((l,j)=>c.line(l,{x:xs[j],y:162},{x:xs[j],y:yM-6}));
+    lab.forEach((e,j)=>c.set(e,{x:xs[j]-8,y:ymid+6,opacity:labOp}));
+    c.set(hook,{x1:mCx,y1:yM+38,x2:mCx,y2:yM+46});
+    c.set(box,{x:mCx-42,y:yM+46}); c.set(boxT,{x:mCx,y:yM+82});
+    aP.set({x:mCx,y:yM+112},{x:mCx,y:yM+112+P*FS});
+    c.set(tP,{x:mCx+14,y:yM+150});
+    c.set(hand,{cx:handX,cy:hy});
+    aF.set({x:handX,y:hy+22},{x:handX,y:hy+22+F*FS});
+    c.set(tF,{x:handX+40,y:hy+40});
+    c.line(cd,{x:handX+28,y:Y0},{x:handX+28,y:hy});
+    td.textContent='d = '+VM.fmt(dD,2)+'\u00A0m';
+    c.set(cd,{opacity:dop}); c.set(td,{x:handX+28,y:164,opacity:dop});
+    c.set(tk,{x1:handX+20,y1:Y0,x2:handX+36,y2:Y0});
+    c.line(ch,{x:mCx-58,y:yM+106},{x:mCx-58,y:442});
+    c.line(chA,{x:mCx-68,y:yM+106},{x:mCx-48,y:yM+106});
+    c.line(ref,{x:mCx-68,y:442},{x:mCx-48,y:442});
+    th.textContent='h = '+VM.fmt(hD,2)+'\u00A0m';
+    c.set(ch,{opacity:hop}); c.set(chA,{opacity:hop}); c.set(ref,{opacity:hop});
+    c.set(th,{x:Math.max(88,mCx-58),y:462,opacity:hop});
+  };
+}
+
+function panel(c){
+  const N=c.layer('panneau');
+  c.el(N,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+  const note=c.el(N,'text',{x:700,y:68,'font-size':16,fill:c.col.muted});
+  note.textContent='sans frottement · g ≈ 10\u00A0N/kg';
+  const lab=(y,t)=>{const e=c.el(N,'text',{x:700,y:y,'font-size':16,fill:c.col.muted});e.textContent=t;return e;};
+  const val=(y,col,size)=>c.el(N,'text',{x:940,y:y,'font-size':size||20,'font-weight':700,'text-anchor':'end',fill:col});
+  lab(102,'force de la main F');
+  vF=val(102,c.col.c1);
+  c.el(N,'rect',{x:700,y:112,width:240,height:20,rx:5,fill:'none',stroke:c.col.line,'stroke-width':2});
+  gF=c.el(N,'rect',{x:700,y:112,width:240,height:20,rx:5,fill:c.col.c1});
+  lab(160,'charge P');
+  const vP=val(160,c.col.c2); vP.textContent=fmtN(P);
+  c.el(N,'rect',{x:700,y:170,width:240,height:20,rx:5,fill:c.col.c2,opacity:.85});
+  c.el(N,'line',{x1:700,y1:214,x2:940,y2:214,stroke:c.col.line});
+  lab(248,'brins porteurs');
+  vN=val(248,c.col.ink,22); vN.textContent='n = 1';
+  lab(284,'corde tirée');
+  vd=val(284,c.col.c3);
+  lab(320,'charge montée');
+  vh=val(320,c.col.c3);
+  c.el(N,'line',{x1:700,y1:342,x2:940,y2:342,stroke:c.col.line});
+  lab(372,'travail fourni  F × d');
+  w1=val(372,c.col.ink);
+  lab(406,'travail reçu  P × h');
+  w2=val(406,c.col.ink);
+  lab(444,'choisis n :');
+  selG=c.el(N,'g',{});
+  [[1,700],[2,762],[4,824],[6,886]].forEach(a=>{
+    const v=a[0], x=a[1];
+    const bg=c.el(selG,'rect',{x:x,y:452,width:48,height:34,rx:8,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    const tx=c.el(selG,'text',{x:x+24,y:476,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    tx.textContent=String(v);
+    const pick=()=>{ const s=c.state; c.stop('p2','p4','p6','h');
+      s.p2=v===2?1:0; s.p4=v===4?1:0; s.p6=v===6?1:0;
+      s.h=Math.min(s.h,hmax(v)); };
+    [bg,tx].forEach(e=>{ e.style.cursor='pointer'; e.addEventListener('click',pick); });
+    selBtns.push({v:v,bg:bg,tx:tx});
+  });
+  fnum=document.getElementById('fnum');
+}
+
+VM.run({
+  title:'Le palan', level:'Niveau 1',
+  base:{h:0, p2:0, p4:0, p6:0, fix:0, formula:0, handles:0},
+  hint:'✋ choisis n, puis tire sur la main',
+  formula:'<span><span style="color:var(--c1)">F</span>\u00A0=\u00A0'+VM.frac('P','n')+'</span>'
+         +'<span>·</span>'
+         +'<span>W\u00A0=\u00A0<span style="color:var(--c1)">F</span>\u00A0×\u00A0<span style="color:var(--c3)">d</span>\u00A0=\u00A0<span style="color:var(--c2)">P</span>\u00A0×\u00A0<span style="color:var(--c3)">h</span></span>'
+         +'<span>·</span>'
+         +'<span id="fnum"></span>',
+  steps:[
+    {caption:'Une poulie fixe : 1 200 N.', state:{}, dur:4200},
+    {caption:'Deux brins portent : 600 N.', tag:'règle', state:{p2:1}, tween:1600, dur:5600},
+    {caption:'Tirer 2 m, monter de 1 m.', state:{h:1}, tween:4200, dur:7600},
+    {caption:'Quatre brins : 300 N, 4 m.', state:{p2:0, p4:1}, tween:2200, dur:6600},
+    {caption:'Grue, voilier : 200 N, 6 m.', tag:'exemple', state:{p4:0, p6:1}, tween:2200, dur:6600},
+    {caption:'Le travail est le même : 1 200 J.', tag:'règle', state:{fix:1, formula:1}, tween:1400, dur:7000},
+    {caption:'À toi : choisis n, tire la main.', state:{h:.5, handles:1}, tween:1600, hold:true},
+  ],
+  setup(c){
+    const F=c.layer('fixe');
+    c.el(F,'rect',{x:60,y:52,width:500,height:16,rx:3,fill:c.col.muted});
+    for(let x=76;x<556;x+=20) c.el(F,'line',{x1:x,y1:52,x2:x-13,y2:38,stroke:c.col.line,'stroke-width':2.5});
+    cfg1=make1(c);
+    [1,2,3].forEach(k=>cfgK[k]=makeK(c,k));
+    panel(c);
+  },
+  render(c,s,t){
+    const nc=nOf(s);
+    const act=Math.min(1,s.p2+s.p4+s.p6);
+    const osc=1-act*(1-s.fix)*(1-VM.tri(t/3,0,1));
+    const hEff=c.clamp(s.h*osc,0,hmax(nc));
+    const dEff=nc*hEff, F=P/nc;
+    const hD=Math.round(hEff*100)/100, dD=Math.round(nc*hD*100)/100;
+    const W=Math.round(P*hD);
+    cfg1(c.clamp(1-s.p2-s.p4-s.p6,0,1),P,dEff,hEff,dD,hD);
+    cfgK[1](s.p2,P/2,dEff,hEff,dD,hD);
+    cfgK[2](s.p4,P/4,dEff,hEff,dD,hD);
+    cfgK[3](s.p6,P/6,dEff,hEff,dD,hD);
+    [1,2,4,6].forEach(n=>{
+      const h=hands[n], on=n===nc&&s.handles>.5;
+      h.style.pointerEvents=on?'auto':'none';
+      h.style.cursor=s.handles>.5?'grab':'default';
+    });
+    c.set(gF,{width:Math.max(3,240*F/P)});
+    vF.textContent=fmtN(F);
+    vN.textContent='n = '+VM.fmt(nc,nc%1?1:0);
+    vd.textContent=VM.fmt(dD,2)+'\u00A0m';
+    vh.textContent=VM.fmt(hD,2)+'\u00A0m';
+    const wTxt=VM.fmt(W,0)+'\u00A0J';
+    w1.textContent=wTxt; w2.textContent=wTxt;
+    if(fnum) fnum.textContent=fmtN(F)+' × '+VM.fmt(dD,2)+'\u00A0m = '+fmtN(P)+' × '+VM.fmt(hD,2)+'\u00A0m = '+wTxt;
+    selG.style.opacity=.35+.65*s.handles;
+    selG.style.pointerEvents=s.handles>.5?'auto':'none';
+    selBtns.forEach(b=>{
+      const on=Math.abs(nc-b.v)<.01;
+      c.set(b.bg,{fill:on?c.col.c1:c.col.panel});
+      c.set(b.tx,{fill:on?c.col.bg:c.col.ink});
+    });
+  },
+});
+</script></body></html>

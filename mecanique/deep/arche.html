@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'arche et la voûte · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>L'arche et la voûte</b></nav><span class="lt-acts"><a href="../pages/arche.html">▶ Animation</a><span class="lvl">Niveau 4</span></span></div></header>
+<article class="deep">
+<h1>L'arche et la voûte</h1>
+<p class="lede">Comment un empilement de pierres peut-il franchir une rivière sans poutre ni colle ? Parce que dans un arc, rien ne tire : chaque pierre presse la suivante. Voyons comment ça tient, et pourquoi l'arc pousse ses supports vers l'extérieur.</p>
+
+<h2>L'idée</h2>
+<p>Une pierre résiste très bien à la <b>compression</b> : on peut l'écraser avec un poids énorme sans la casser. En revanche, elle casse facilement en <b>traction</b>, quand on essaie de l'étirer. Un arc n'utilise que la compression. Ses <b>joints</b>, les surfaces de contact entre pierres, sont dirigés vers le centre, et les forces se transmettent perpendiculairement à eux : le poids de chaque pierre est converti, joint après joint, en poussées qui suivent la courbe jusqu'aux pieds.</p>
+<div class="formula">Règle d'or : dans chaque joint, les pierres se pressent, rien ne tire.<br>
+Charge P au sommet d'un arc symétrique : H = P × L / (4 × f),<br>
+avec L la portée (distance entre les pieds) et f la hauteur de l'arc</div>
+<p>La hauteur f s'appelle aussi la <b>flèche</b> de l'arc. La formule suppose le poids des pierres petit devant la charge P : c'est un repère pour comprendre le rôle de la forme.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Arc en plein cintre de neuf claveaux sur ses culées : la poussée se transmet de pierre en pierre jusqu'aux pieds, où elle pousse vers l'extérieur">
+  <defs>
+    <marker id="fl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ff7a59"/></marker>
+    <marker id="flj" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ffd166"/></marker>
+  </defs>
+  <line x1="40" y1="285" x2="600" y2="285" stroke="#3a4566" stroke-width="2.5"/>
+  <rect x="150" y="250" width="80" height="35" fill="#3a4566"/>
+  <rect x="410" y="250" width="80" height="35" fill="#3a4566"/>
+  <text x="190" y="281" text-anchor="middle" font-size="13" fill="#8a95b3">culée</text>
+  <text x="450" y="281" text-anchor="middle" font-size="13" fill="#8a95b3">culée</text>
+  <polygon points="170,250 179,199 226,216 220,250" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="179,199 195,154 243,186 226,216" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="195,154 245,120 270,163 243,186" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="245,120 294,102 303,152 270,163" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="294,102 346,102 337,152 303,152" fill="#ff7a59" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="346,102 395,120 370,163 337,152" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="395,120 435,154 397,196 370,163" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="435,154 461,199 414,216 397,196" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <polygon points="461,199 470,250 420,250 414,216" fill="#ffd166" stroke="#3a4566" stroke-width="2"/>
+  <line x1="320" y1="58" x2="320" y2="90" stroke="#ffd166" stroke-width="3.5" marker-end="url(#flj)"/>
+  <text x="342" y="72" font-size="14" fill="#ffd166">charge P</text>
+  <text x="252" y="110" text-anchor="middle" font-size="14" fill="#ff7a59">clé</text>
+  <line x1="270" y1="114" x2="300" y2="126" stroke="#ff7a59" stroke-width="1.5"/>
+  <line x1="203" y1="207" x2="191" y2="240" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="224" y1="170" x2="202" y2="197" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="258" y1="142" x2="228" y2="159" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="298" y1="127" x2="264" y2="133" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="342" y1="127" x2="376" y2="133" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="383" y1="142" x2="413" y2="159" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="416" y1="170" x2="438" y2="197" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="438" y1="207" x2="450" y2="240" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="205" y1="266" x2="158" y2="266" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <line x1="435" y1="266" x2="482" y2="266" stroke="#ff7a59" stroke-width="3" marker-end="url(#fl)"/>
+  <text x="320" y="295" text-anchor="middle" font-size="13" fill="#ff7a59">poussée horizontale sur les culées</text>
+  <text x="545" y="170" text-anchor="middle" font-size="13" fill="#8a95b3">claveaux</text>
+  <line x1="512" y1="176" x2="455" y2="190" stroke="#8a95b3" stroke-width="1.5"/>
+</svg>
+<figcaption>La charge P presse la clé, qui presse ses voisines : la poussée descend de joint en joint (flèches) jusqu'aux pieds. Là, sa part verticale va dans le sol, sa part horizontale pousse les culées vers l'extérieur.</figcaption>
+</figure>
+<ol>
+  <li>D'abord le <b>cintre</b> : un arc de bois qui soutient les pierres pendant le montage. Sans lui, le premier claveau posé tomberait, car rien ne le presse encore.</li>
+  <li>On pose les <b>claveaux</b> l'un après l'autre, puis la <b>clé</b> au sommet. Elle comble le dernier trou et serre les deux moitiés l'une contre l'autre : l'arc se ferme.</li>
+  <li>On retire le cintre. Le poids de chaque claveau le pousse vers le bas, mais ses voisins l'en empêchent : il leur transmet sa poussée, de joint en joint jusqu'aux pieds. Rien ne pend, tout est pressé.</li>
+  <li>Aux pieds, la poussée arrive inclinée. La part verticale va dans le sol. La part horizontale pousse chaque pied vers l'extérieur : les <b>culées</b>, gros blocs de maçonnerie, la contiennent par leur poids et par le frottement.</li>
+  <li>Dans l'animation, tu peux glisser une charge sur l'<b>extrados</b> (le dessus de l'arc) : la ligne des pressions se déforme, mais tant qu'elle reste dans l'épaisseur des pierres, l'arc tient.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Arc en plein cintre de 4 m d'ouverture (L = 4 m, f = 2 m) portant 500 kg au sommet, soit P ≈ 5 000 N (g ≈ 10 N/kg) ; poids des pierres négligé. H = P × L / (4 × f) = 5 000 × 4 / (4 × 2) = 2 500 N : chaque pied est poussé vers l'extérieur comme par un poids de 250 kg. Si le même arc est surbaissé à f = 1 m, la poussée double : 5 000 N. Plus un arc est plat, plus il pousse de côté.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« C'est le mortier qui tient l'arc. » Non.</b> Au pont du Gard, les pierres sont posées presque sans mortier : elles se tiennent par la pression et par le frottement. Le mortier ne fait que remplir les irrégularités.</div>
+<div class="note pitfall"><b>« La clé soutient tout l'arc. » Pas exactement.</b> La clé est une pierre comme les autres, souvent plus grande par décor. Posée en dernier, elle ferme l'arc ; sans elle — comme sans n'importe quel autre claveau — les demi-arcs basculent.</div>
+<div class="note"><b>L'arc brisé des cathédrales.</b> Au Moyen Âge, les bâtisseurs gothiques remplacent le plein cintre par l'arc brisé (en ogive). Pour une même portée, il est plus haut et renvoie la poussée plus verticalement : il pousse moins de côté, d'où des murs plus minces, et les <b>arcs-boutants</b> contiennent le reste.</div>
+<div class="note"><b>Une charge qui se déplace.</b> Quand une charge glisse sur l'extrados, la ligne des pressions se courbe du côté chargé : les arcs ont donc une épaisseur prévue pour qu'elle reste dans les pierres. C'est pourquoi on teste un pont neuf avec des camions chargés avant de l'ouvrir.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'idée de l'arc est très ancienne : on en trouve en Mésopotamie et en Égypte plus de deux mille ans avant notre ère. Mais ce sont les <b>Romains</b> qui l'utilisent à grande échelle : ponts, aqueducs, thermes. Le <b>pont du Gard</b>, construit au <b>I<sup>er</sup> siècle</b> de notre ère pour porter un canal d'eau vers Nîmes, s'élève à 49 m sur trois étages d'arches, la plus grande ouverte d'environ 25 m. Au <b>XII<sup>e</sup> siècle</b>, les bâtisseurs gothiques ajoutent l'arc brisé et les arcs-boutants, et font grimper les cathédrales bien plus haut.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="treillis.html">Triangulation et treillis</a></li>
+  <li><a href="poutre.html">La poutre en flexion</a></li>
+  <li><a href="pont-suspendu.html">Le pont suspendu</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/arche.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

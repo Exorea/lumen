@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Le sens des aiguilles</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le sens des aiguilles : vu du ciel (nord en haut), dans l’hémisphère nord l’ombre d’un style
+   balaie le cadran de l’ouest vers le nord puis l’est — dans le sens horaire. L’aiguille
+   d’horloge tourne dans le même sens : les premières horloges auraient copié le cadran solaire.
+   Contre-exemple : au sud des tropiques, l’ombre balaie dans l’autre sens (entre les tropiques,
+   ça dépend de la date). Cadran horizontal, latitudes tempérées nord. Limite : l’explication
+   est plausible et souvent citée, mais rien ne prouve que les horlogers aient copié le cadran. */
+const DIRS=['est','sud-est','sud','sud-ouest','ouest','nord-ouest','nord','nord-est'];
+const CRS=[ // course du Soleil, fraction de jour depuis 6 h, par étape (fonction pure du temps écoulé)
+  t=>0,
+  t=>t<1.9?0.25*(t/1.9):t<3.1?0.25:0.25+0.25*Math.min(1,(t-3.1)/1.9),
+  t=>0.5+0.5*Math.min(1,t/5.2),
+  t=>1+0.5*Math.min(1,Math.max(0,t-0.3)/4.4),
+  t=>t<1.5?1.5+0.5*(t/1.5):t<3.4?2+0.25*((t-1.5)/1.9):t<4.4?2.25:2.25+0.25*Math.min(1,(t-4.4)/1.9),
+  t=>2.5+0.5*Math.min(1,t/1.4),
+  ()=>3
+];
+VM.run({
+  title:'Le sens des aiguilles', level:'Ciel et sciences',
+  base:{u:0.42,hemi:0,clock:0,wedge:0,trail:0,doute:0,flash:0,pan:0,formula:0,handles:0},
+  hint:'✋ glisse le Soleil, bascule l’hémisphère',
+  steps:[
+    {caption:'Matin : l’ombre vers l’ouest, à peu près.', state:{pan:1}, dur:4200},
+    {caption:'Midi : nord. Soir : est. Sens horaire.', tag:'règle', state:{wedge:1,formula:1}, dur:7200},
+    {caption:'Les premières horloges auraient copié le cadran.', tag:'règle', state:{clock:1}, dur:7000},
+    {caption:'De l’ouest à l’est, jamais en arrière.', tag:'exemple', state:{trail:1}, dur:6400},
+    {caption:'Au sud des tropiques, l’ombre tourne à l’envers.', tag:'contre-exemple', state:{hemi:1}, tween:1400, dur:8000},
+    {caption:'Plausible, mais rien ne le prouve.', tag:'limite', state:{hemi:0,doute:1}, tween:1400, dur:6200},
+    {caption:'À toi : glisse le Soleil, change d’hémisphère.', state:{handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const CI=c.layer('cadran'), CK=this.CK=c.layer('horloge'), DO=this.DO=c.layer('doute'),
+          HA=c.layer('poignee'), PA=this.PA=c.layer('panneau');
+    const C=this.C={x:270,y:295}, K=this.K={x:560,y:295};
+    this.tE=0; this.lastT=0; this.fHN=true;
+    addEventListener('vm-step',()=>{this.tE=this.lastT;});
+    this.pt=(a,r)=>(C.x+r*Math.cos(a*Math.PI/180)).toFixed(1)+' '+(C.y+r*Math.sin(a*Math.PI/180)).toFixed(1);
+    const tx=(par,x,y,txt,fs,fill,w,anch)=>{const e=c.el(par,'text',{x:x,y:y,'font-size':fs,
+      'font-weight':w||400,'text-anchor':anch||'middle',fill:fill}); e.textContent=txt; return e;};
+    // ----- cadran solaire, vu du ciel -----
+    c.el(CI,'circle',{cx:C.x,cy:C.y,r:160,fill:c.col.panel,stroke:c.col.line,'stroke-width':4});
+    tx(CI,C.x,92,'cadran solaire',19,c.col.muted);
+    tx(CI,C.x,119,'nord',24,c.col.muted,700);
+    tx(CI,C.x,483,'sud',24,c.col.muted,700);
+    tx(CI,105,303,'ouest',24,c.col.muted,700,'end');
+    tx(CI,441,303,'est',24,c.col.muted,700,'start');
+    tx(CI,C.x,516,'vue du ciel, nord en haut (schéma)',18,c.col.muted);
+    // étiquette du style, masquée quand l’ombre ou le Soleil passent dessus
+    this.leader=c.el(CI,'line',{x1:258,y1:301,x2:208,y2:326,stroke:c.col.muted,'stroke-width':3});
+    this.tStyle=tx(CI,180,331,'style',19,c.col.muted);
+    // secteur balayé par l’ombre depuis le matin
+    this.wedge=c.el(CI,'path',{fill:c.col.c1,opacity:0});
+    // trois positions repères : matin, midi, soir (midi bascule avec l’hémisphère)
+    const gl=a=>{const p1={x:C.x+14*Math.cos(a*Math.PI/180),y:C.y+14*Math.sin(a*Math.PI/180)},
+      p2={x:C.x+95*Math.cos(a*Math.PI/180),y:C.y+95*Math.sin(a*Math.PI/180)};
+      return c.el(CI,'line',{x1:p1.x.toFixed(1),y1:p1.y.toFixed(1),x2:p2.x.toFixed(1),
+        y2:p2.y.toFixed(1),stroke:c.col.c1,'stroke-width':4,'stroke-dasharray':'10 8',
+        'stroke-linecap':'round',opacity:0});};
+    this.gMat=gl(180); this.gNord=gl(270); this.gSud=gl(90); this.gSoir=gl(0);
+    // flèches de sens : horaire au nord (c1), inverse au sud (c2)
+    const arcArrow=(a0,a1,color)=>{
+      const cw=a1>a0, n=26; let dstr='';
+      for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n; dstr+=(i?'L':'M')+this.pt(a,150);}
+      const path=c.el(CI,'path',{d:dstr,fill:'none',stroke:color,'stroke-width':5,
+        'stroke-linecap':'round',opacity:0});
+      const pe={x:C.x+150*Math.cos(a1*Math.PI/180),y:C.y+150*Math.sin(a1*Math.PI/180)};
+      const t=cw?{x:-Math.sin(a1*Math.PI/180),y:Math.cos(a1*Math.PI/180)}
+                :{x:Math.sin(a1*Math.PI/180),y:-Math.cos(a1*Math.PI/180)};
+      const nv={x:-t.y,y:t.x};
+      const head=c.el(CI,'path',{d:'M'+(pe.x+t.x*16)+' '+(pe.y+t.y*16)+'L'+(pe.x+nv.x*7.5)+' '
+        +(pe.y+nv.y*7.5)+'L'+(pe.x-nv.x*7.5)+' '+(pe.y-nv.y*7.5)+'Z',fill:color,opacity:0});
+      return {path:path,head:head};
+    };
+    this.arcN=arcArrow(196,344,c.col.c1);
+    this.arcS=arcArrow(164,16,c.col.c2);
+    // mention « entre les tropiques », visible au contre-exemple seulement
+    this.tTr1=tx(CI,C.x,246,'entre les tropiques :',18,c.col.muted);
+    this.tTr2=tx(CI,C.x,268,'ça dépend de la date',18,c.col.muted);
+    this.tTr1.setAttribute('opacity',0);
+    this.tTr2.setAttribute('opacity',0);
+    // ombre du style, puis pied du style, puis Soleil
+    this.sh=c.el(CI,'polygon',{fill:c.col.c1,opacity:0});
+    c.el(CI,'circle',{cx:C.x,cy:C.y,r:6.5,fill:c.col.ink});
+    this.sun=c.el(CI,'g',{});
+    for(let k=0;k<8;k++){const a=k*45*Math.PI/180;
+      c.el(this.sun,'line',{x1:Math.cos(a)*17,y1:Math.sin(a)*17,x2:Math.cos(a)*26,y2:Math.sin(a)*26,
+        stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'});}
+    c.el(this.sun,'circle',{r:13,fill:c.col.c3});
+    // ----- horloge -----
+    c.el(CK,'circle',{cx:K.x,cy:K.y,r:72,fill:c.col.panel,stroke:c.col.line,'stroke-width':4});
+    for(let k=0;k<12;k++){const a=k*30*Math.PI/180,q=(k%3===0),r0=q?59:65;
+      c.el(CK,'line',{x1:K.x+Math.cos(a)*r0,y1:K.y+Math.sin(a)*r0,x2:K.x+Math.cos(a)*72,
+        y2:K.y+Math.sin(a)*72,stroke:q?c.col.ink:c.col.muted,'stroke-width':q?4:3,
+        'stroke-linecap':'round'});}
+    this.hand=c.el(CK,'line',{x1:K.x,y1:K.y+10,x2:K.x,y2:K.y-50,stroke:c.col.acc,
+      'stroke-width':7,'stroke-linecap':'round'});
+    c.el(CK,'circle',{cx:K.x,cy:K.y,r:6.5,fill:c.col.ink});
+    tx(CK,K.x,396,'horloge',19,c.col.muted);
+    // ----- lien cadran → horloge : la copie non prouvée -----
+    c.el(DO,'line',{x1:436,y1:295,x2:474,y2:295,stroke:c.col.c2,'stroke-width':3.5,
+      'stroke-dasharray':'7 7','stroke-linecap':'round'});
+    c.el(DO,'path',{d:'M486 295L470 288L470 302Z',fill:c.col.c2});
+    this.dBadge=c.el(DO,'circle',{cx:459,cy:238,r:25,fill:c.col.panel,stroke:c.col.c2,'stroke-width':4});
+    tx(DO,459,250,'?',34,c.col.c2,700);
+    // ----- poignée : le Soleil -----
+    this.hit=c.el(HA,'circle',{r:30,fill:'transparent',opacity:0});
+    this.ring=c.el(HA,'circle',{r:32,fill:'none',stroke:c.col.acc,'stroke-width':3,
+      'stroke-dasharray':'5 7',opacity:0});
+    this.ring.style.pointerEvents='none';
+    c.drag(this.hit,p=>{
+      let ph=Math.atan2(p.y-C.y,p.x-C.x)*180/Math.PI; ph=(ph+360)%360;
+      const u=(c.state.hemi<0.5)?ph/180:((360-ph)%360)/180;
+      c.stop('u'); c.state.u=c.clamp(u,0,1);
+    });
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    tx(PA,820,76,'cadran horizontal,',18,c.col.muted);
+    tx(PA,820,99,'latitudes tempérées',18,c.col.muted);
+    this.pH=tx(PA,820,150,'6\u00A0h\u00A000',46,c.col.c3,700);
+    tx(PA,820,186,'heure solaire',19,c.col.muted);
+    c.el(PA,'line',{x1:704,y1:214,x2:936,y2:214,stroke:c.col.line,'stroke-width':3});
+    tx(PA,820,250,'direction de l’ombre',19,c.col.muted);
+    this.pD=tx(PA,820,294,'ouest',34,c.col.c1,700);
+    tx(PA,820,342,'sens de rotation',19,c.col.muted);
+    this.pS=tx(PA,820,386,'horaire',34,c.col.good,700);
+    tx(PA,820,432,'hémisphère',19,c.col.muted);
+    this.pHv=tx(PA,820,478,'nord',34,c.col.c4,700);
+    this.pBtns=c.el(PA,'g',{opacity:0});
+    this.bN=c.el(this.pBtns,'rect',{x:700,y:446,width:108,height:40,rx:10,fill:'transparent',
+      stroke:c.col.line,'stroke-width':3});
+    this.bS=c.el(this.pBtns,'rect',{x:832,y:446,width:108,height:40,rx:10,fill:'transparent',
+      stroke:c.col.line,'stroke-width':3});
+    this.tN=tx(this.pBtns,754,474,'Nord',26,c.col.muted,700);
+    this.tS=tx(this.pBtns,886,474,'Sud',26,c.col.muted,700);
+    this.tN.style.pointerEvents='none'; this.tS.style.pointerEvents='none';
+    c.drag(this.bN,()=>{c.stop('hemi','flash'); c.state.hemi=0; c.state.flash=1;},
+                 ()=>{c.stop('hemi','flash'); c.state.hemi=0; c.state.flash=1;},
+                 ()=>{c.stop('flash'); c.state.flash=0;});
+    c.drag(this.bS,()=>{c.stop('hemi','flash'); c.state.hemi=1; c.state.flash=1;},
+                 ()=>{c.stop('hemi','flash'); c.state.hemi=1; c.state.flash=1;},
+                 ()=>{c.stop('flash'); c.state.flash=0;});
+    // formule, mise à jour en direct avec l’hémisphère
+    c.formula.innerHTML='<span id="fa-h" style="color:'+c.col.c4+'">Hémisphère nord :</span>'
+      +'<span><b style="color:'+c.col.c1+'">l’ombre</b> tourne en sens</span>'
+      +'<span id="fa-s" style="color:'+c.col.good+'">horaire</span>';
+    this.faH=document.getElementById('fa-h'); this.faS=document.getElementById('fa-s');
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const sm=c.smooth, st=Math.max(0,c.step()), tau=Math.max(0,t-this.tE);
+    const d=CRS[st](tau)*(1-s.handles)+(3+0.5*s.u)*s.handles;
+    const hemi=s.hemi, dir=1-2*hemi, RD=Math.PI/180, C=this.C;
+    const fr=d-Math.floor(d+1e-9);
+    const light=1-sm(.5,.6,fr)+sm(.93,1,fr);
+    const thS=360*d*dir, thO=thS+180;
+    // ----- Soleil et poignée -----
+    const sx=C.x+124*Math.cos(thS*RD), sy=C.y+124*Math.sin(thS*RD);
+    c.set(this.sun,{transform:'translate('+sx.toFixed(1)+' '+sy.toFixed(1)+')',opacity:light.toFixed(3)});
+    c.set(this.ring,{cx:sx.toFixed(1),cy:sy.toFixed(1),opacity:(0.9*s.handles).toFixed(3)});
+    c.set(this.hit,{cx:sx.toFixed(1),cy:sy.toFixed(1),opacity:s.handles.toFixed(3)});
+    const act=s.handles>0.5;
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.hit.style.cursor=act?'grab':'default';
+    this.bN.style.pointerEvents=act?'all':'none';
+    this.bS.style.pointerEvents=act?'all':'none';
+    // ----- ombre du style -----
+    const ox=Math.cos(thO*RD), oy=Math.sin(thO*RD);
+    const txp=C.x+120*ox, typ=C.y+120*oy;
+    this.sh.setAttribute('points',C.x+','+C.y+' '+(txp-6.5*oy).toFixed(1)+','+(typ+6.5*ox).toFixed(1)
+      +' '+(txp+6.5*oy).toFixed(1)+','+(typ-6.5*ox).toFixed(1));
+    this.sh.setAttribute('opacity',(0.8*light).toFixed(3));
+    // ----- secteur balayé depuis le matin (sens selon l’hémisphère) -----
+    let sw=(dir>=0)?((thO-180)%360):((180-thO)%360);
+    sw=((sw%360)+360)%360; if(sw>180) sw=180;
+    if(sw>1){
+      const n=Math.max(2,Math.ceil(sw/6)), sgn=(dir>=0)?1:-1;
+      let dd='M'+C.x+' '+C.y+'L'+this.pt(180,118);
+      for(let i=1;i<=n;i++) dd+='L'+this.pt(180+sgn*sw*i/n,118);
+      this.wedge.setAttribute('d',dd+'Z');
+      this.wedge.setAttribute('opacity',(0.16*s.wedge*light).toFixed(3));
+    } else this.wedge.setAttribute('opacity',0);
+    // ----- positions repères et flèches de sens -----
+    const tr=s.trail;
+    this.gMat.setAttribute('opacity',(0.5*tr).toFixed(3));
+    this.gSoir.setAttribute('opacity',(0.5*tr).toFixed(3));
+    this.gNord.setAttribute('opacity',(0.5*tr*(1-hemi)).toFixed(3));
+    this.gSud.setAttribute('opacity',(0.5*tr*hemi).toFixed(3));
+    c.set(this.arcN.path,{opacity:(0.9*tr*(1-hemi)).toFixed(3)});
+    c.set(this.arcN.head,{opacity:(0.9*tr*(1-hemi)).toFixed(3)});
+    c.set(this.arcS.path,{opacity:(0.9*tr*hemi).toFixed(3)});
+    c.set(this.arcS.head,{opacity:(0.9*tr*hemi).toFixed(3)});
+    const trop=0.9*sm(0.9,1,hemi)*light*(1-s.handles);
+    this.tTr1.setAttribute('opacity',trop.toFixed(3));
+    this.tTr2.setAttribute('opacity',trop.toFixed(3));
+    // ----- étiquette du style : masquée quand l’ombre ou le Soleil approchent -----
+    const dLine=Math.abs((180-C.x)*oy-(324-C.y)*ox);
+    const dSun=Math.hypot(sx-180,sy-324);
+    const vSt=(1-sm(30,48,dLine))*(1-sm(40,58,dSun));
+    this.tStyle.setAttribute('opacity',vSt.toFixed(3));
+    this.leader.setAttribute('opacity',(0.8*vSt).toFixed(3));
+    // ----- horloge : l’aiguille tourne en sens horaire, jour et nuit -----
+    c.set(this.CK,{opacity:s.clock.toFixed(3)});
+    const thH=((90+720*d)%360+360)%360;
+    this.hand.setAttribute('transform','rotate('+(thH+90).toFixed(1)+' '+this.K.x+' '+this.K.y+')');
+    // ----- la copie non prouvée -----
+    c.set(this.DO,{opacity:s.doute.toFixed(3)});
+    this.dBadge.setAttribute('r',(25+2*Math.sin(2.2*t)).toFixed(2));
+    // ----- panneau -----
+    c.set(this.PA,{opacity:s.pan.toFixed(3)});
+    const hm=Math.round(((6+24*d)%24)*60), hI=Math.floor(hm/60)%24, mn=hm%60;
+    this.pH.textContent=hI+'\u00A0h\u00A0'+(mn<10?'0':'')+mn;
+    const idx=Math.round((((thO%360)+360)%360)/45)%8;
+    this.pD.textContent=DIRS[idx];
+    this.pD.setAttribute('opacity',(0.25+0.75*light).toFixed(3));
+    const nord=hemi<0.5;
+    this.pS.textContent=nord?'horaire':'anti-horaire';
+    this.pS.setAttribute('fill',nord?c.col.good:c.col.c2);
+    this.pHv.textContent=nord?'nord':'sud';
+    this.pHv.setAttribute('fill',nord?c.col.c4:c.col.c2);
+    this.pHv.setAttribute('opacity',(1-s.handles).toFixed(3));
+    c.set(this.pBtns,{opacity:s.handles.toFixed(3)});
+    this.bN.setAttribute('stroke',nord?c.col.acc:c.col.line);
+    this.bN.setAttribute('stroke-width',(nord?4:3)+2*s.flash);
+    this.tN.setAttribute('fill',nord?c.col.acc:c.col.muted);
+    this.bS.setAttribute('stroke',nord?c.col.line:c.col.acc);
+    this.bS.setAttribute('stroke-width',(nord?3:4)+2*s.flash);
+    this.tS.setAttribute('fill',nord?c.col.muted:c.col.acc);
+    // ----- formule -----
+    if(nord!==this.fHN){
+      this.fHN=nord;
+      this.faH.textContent=nord?'Hémisphère nord :':'Hémisphère sud :';
+      this.faH.style.color=nord?c.col.c4:c.col.c2;
+      this.faS.textContent=nord?'horaire':'anti-horaire';
+      this.faS.style.color=nord?c.col.good:c.col.c2;
+    }
+  },
+});
+</script></body></html>

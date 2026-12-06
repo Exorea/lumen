@@ -7,8 +7,8 @@
    f′ = +10 cm, OA′ = 1/(1/f′ + 1/OA) = 10p/(p−10) > 0 car p > f′ : image réelle,
    γ = OA′/OA < 0 : image renversée, A′B′ = γ·AB.
    A et A′ sont sur l’axe optique (pieds), B et B′ sont les pointes ; les trois rayons partent de B et concourent en B′.
-   Échelle horizontale : 10 px = 1 cm (lentille x = 500, F x = 400, F′ x = 600) ; échelle verticale agrandie : 15 px = 1 cm (objet de 4 cm = 60 px).
-   La barre « 10 cm » suit l'échelle horizontale : 10 cm × 10 px/cm = 100 unités SVG (comme OF′). */
+   Échelle horizontale : 7,5 px = 1 cm (lentille x = 380, F x = 305, F′ x = 455) ; échelle verticale agrandie : 15 px = 1 cm (objet de 4 cm = 60 px).
+   La barre « 10 cm » suit l'échelle horizontale : 10 cm × 7,5 px/cm = 75 unités SVG. */
 VM.run({
   title:'Lentille convergente', level:'2nde',
   base:{p:30, lens:0, obj:0, rays:0, img:0, formula:0, handles:0},
@@ -38,25 +38,25 @@ VM.run({
     this.lensD=c.arrow(B,ink,6);
     this.tF=c.el(B,'line',{stroke:ink,'stroke-width':2.5});
     this.tFp=c.el(B,'line',{stroke:ink,'stroke-width':2.5});
-    this.labF=txt(B,400,302,'F',ink,18,'middle',700);
-    this.labFp=txt(B,600,250,'F′',ink,18,'middle',700);
-    this.labO=txt(B,486,252,'O',ink,17,'end',700);
-    txt(B,500,122,'lentille convergente',mut,17);
-    txt(B,948,302,'axe optique',mut,16,'end');
+    this.labF=txt(B,305,302,'F',ink,18,'middle',700);
+    this.labFp=txt(B,455,250,'F′',ink,18,'middle',700);
+    this.labO=txt(B,366,252,'O',ink,17,'end',700);
+    txt(B,380,122,'lentille convergente',mut,17);
+    txt(B,628,254,'axe optique',mut,16,'end');
     txt(B,48,64,'construction de l’image d’un objet réel',mut,16,'start');
     txt(B,48,88,'origine O, distances algébriques',mut,16,'start');
     txt(B,48,112,'échelle verticale agrandie',mut,16,'start');
-    c.el(B,'path',{d:'M740 470 H840 M740 462 V478 M840 462 V478',stroke:ink,'stroke-width':3,fill:'none','stroke-linecap':'round'});
+    c.el(B,'path',{d:'M752 470 H828 M752 462 V478 M828 462 V478',stroke:ink,'stroke-width':3,fill:'none','stroke-linecap':'round'});
     txt(B,790,502,'10\u00A0cm (échelle horizontale)',mut,16);
 
     // ---------- légende des trois rayons (étape 2) ----------
     const G=this.Lleg=c.layer('legend');
-    c.el(G,'rect',{x:40,y:400,width:600,height:118,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    c.el(G,'rect',{x:680,y:284,width:280,height:132,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
     const leg=(y,colr,str,x)=>{c.el(G,'line',{x1:x,y1:y-5,x2:x+36,y2:y-5,stroke:colr,'stroke-width':4,'stroke-linecap':'round'});txt(G,x+48,y,str,ink,16,'start');};
-    leg(436,c.col.c3,'par O : non dévié',62);
-    leg(436,c.col.c4,'axe //, puis F′',330);
-    leg(470,c.col.c3,'par F, puis axe //',62);
-    txt(G,62,502,'lentille : schéma, pas à l’échelle',mut,16,'start');
+    leg(316,c.col.c3,'par O : non dévié',702);
+    leg(344,c.col.c4,'axe //, puis F′',702);
+    leg(372,c.col.c3,'par F, puis axe //',702);
+    txt(G,702,404,'lentille : schéma, pas à l’échelle',mut,16,'start');
 
     // ---------- trois rayons issus de B, concourants en B′ ----------
     const R=this.Lrays=c.layer('rays');
@@ -71,7 +71,7 @@ VM.run({
     this.labA=txt(O,0,0,'A',c.col.c1,18,'middle',700); c.set(this.labA,halo);
     this.labB=txt(O,0,0,'B',c.col.c1,18,'middle',700); c.set(this.labB,halo);
     this.hnd=c.el(O,'circle',{r:11,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
-    c.drag(this.hnd,p=>{c.stop('p');c.state.p=c.clamp((500-p.x)/10,15,44);});
+    c.drag(this.hnd,p=>{c.stop('p');c.state.p=c.clamp((380-p.x)/7.5,15,44);});
 
     // ---------- image A′B′ : A′ sur l’axe, B′ pointe (dessous, renversée) ----------
     const I=this.Limg=c.layer('img');
@@ -100,16 +100,16 @@ VM.run({
     const OA=-pc;                                   // OA algébrique, en cm
     const OAp=10*pc/Math.max(pc-10,.5);             // OA′ = 1/(1/f′ + 1/OA) > 0 : image réelle
     const g=OAp/OA, hp=4*g;                         // γ < 0, A′B′ = γ·AB en cm
-    const xo=500-10*pc, xi=500+10*OAp;              // x des pieds A et A′
+    const xo=380-7.5*pc, xi=380+7.5*OAp;            // x des pieds A et A′
     const yB=210, yBp=270-15*hp;                    // B à 4 cm au-dessus de l’axe, B′ renversée dessous
 
     // socle
     c.set(this.Lbase,{opacity:s.lens});
-    this.ax.set({x:40,y:270},{x:945,y:270},1);
-    this.lensU.set({x:500,y:270},{x:500,y:140},1);
-    this.lensD.set({x:500,y:270},{x:500,y:400},1);
-    c.set(this.tF,{x1:400,y1:262,x2:400,y2:278});
-    c.set(this.tFp,{x1:600,y1:262,x2:600,y2:278});
+    this.ax.set({x:40,y:270},{x:620,y:270},1);
+    this.lensU.set({x:380,y:270},{x:380,y:140},1);
+    this.lensD.set({x:380,y:270},{x:380,y:400},1);
+    c.set(this.tF,{x1:305,y1:262,x2:305,y2:278});
+    c.set(this.tFp,{x1:455,y1:262,x2:455,y2:278});
 
     // légende
     c.set(this.Lleg,{opacity:s.rays});
@@ -117,8 +117,8 @@ VM.run({
     // trois rayons de B vers B′, tracés progressivement (le 2e passe par F′ après la lentille, le 3e par F avant)
     const put=(el,d,L)=>c.set(el,{d:d,'stroke-dasharray':(s.rays*L).toFixed(1)+' '+(L+30).toFixed(1),opacity:s.rays>0.001?1:0});
     put(this.r1,'M'+xo+' '+yB+' L'+xi+' '+yBp, Math.hypot(xi-xo,yBp-yB));
-    put(this.r2,'M'+xo+' '+yB+' L500 '+yB+' L'+xi+' '+yBp, (500-xo)+Math.hypot(xi-500,yBp-yB));
-    put(this.r3,'M'+xo+' '+yB+' L500 '+yBp+' L'+xi+' '+yBp, Math.hypot(500-xo,yBp-yB)+(xi-500));
+    put(this.r2,'M'+xo+' '+yB+' L380 '+yB+' L'+xi+' '+yBp, (380-xo)+Math.hypot(xi-380,yBp-yB));
+    put(this.r3,'M'+xo+' '+yB+' L380 '+yBp+' L'+xi+' '+yBp, Math.hypot(380-xo,yBp-yB)+(xi-380));
 
     // objet AB (flèche de A vers B) + poignée en B
     this.arrO.set({x:xo,y:270},{x:xo,y:yB},s.obj);

@@ -1,0 +1,183 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La poutre en flexion</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Poutre droite sur deux appuis, charge F au milieu. Flèche réelle : f = F·L³/(48·E·I), I = b·h³/12 (rectangle).
+   Ici L = 4 m, E = 200 000 N/mm² (acier), b = 40 mm, h variable. À l'écran : déformée exagérée ×3, 1 px par mm d'épaisseur. */
+const XA=95, XB=585, SPAN=490, L=4000, E=200000, YC=250, DEF=3, FS=.034, S2=1.55, PCX=820, PCY=196;
+const NB='\u00A0';
+const fmtN=v=>{const n=Math.round(v);return n<1000?String(n):Math.floor(n/1000)+NB+String(n%1000).padStart(3,'0');};
+
+VM.run({
+  title:'La poutre en flexion', level:'Niveau 4',
+  base:{F:2000, charge:0, fib:0, neutre:0, sect:0, h:60, flat:0, formula:0, handles:0},
+  hint:'✋ glisse la force, puis le curseur de hauteur',
+  formula:'<span>flèche ∝ </span>'+VM.frac('<i id="fwF">F</i> × <i id="fwL">L³</i>','<i id="fwE">E</i> × <i id="fwB">b</i> × <i id="fwH">h³</i>')+'<span>·</span><span id="fwf">flèche = 0'+NB+'mm</span>',
+  steps:[
+    {caption:'La poutre plie sous la charge.', state:{charge:1}, tween:1800, dur:4600},
+    {caption:'Le haut se raccourcit, le bas s’allonge.', tag:'règle', state:{fib:1}, dur:6000},
+    {caption:'Fibre neutre : longueur inchangée.', state:{neutre:1}, dur:5200},
+    {caption:'En I : moitié matière, quasi même raideur.', tag:'exemple', state:{sect:1}, tween:1600, dur:6800},
+    {caption:'Double hauteur : huit fois plus raide.', tag:'règle', state:{sect:0, h:120, formula:1}, tween:2200, dur:7200},
+    {caption:'À plat : 2,25 fois plus de flèche.', tag:'contre-exemple', state:{flat:1}, tween:2200, dur:7200},
+    {caption:'À toi : bouge la charge, la hauteur.', state:{flat:0, h:80, handles:1}, tween:2200, hold:true},
+  ],
+  setup(c){
+    const G=c.layer('sol'), PB=c.layer('poutre'), FL=c.layer('fibres'), CH=c.layer('charge'), CT=c.layer('cotes'), PN=c.layer('panneau'), HD=c.layer('poignees');
+    // appuis (triangles) et hachures de sol
+    this.sup1=c.el(G,'path',{fill:c.col.muted,stroke:c.col.bg,'stroke-width':3});
+    this.sup2=c.el(G,'path',{fill:c.col.muted,stroke:c.col.bg,'stroke-width':3});
+    this.bs1=c.el(G,'line',{stroke:c.col.line,'stroke-width':3});
+    this.bs2=c.el(G,'line',{stroke:c.col.line,'stroke-width':3});
+    this.hat=[]; for(let i=0;i<12;i++) this.hat.push(c.el(G,'line',{stroke:c.col.line,'stroke-width':2}));
+    // poutre (bande pleine) + fibres colorées + fibre neutre
+    this.beam=c.el(PB,'path',{fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.stT=c.el(PB,'path',{fill:c.col.c1});
+    this.stB=c.el(PB,'path',{fill:c.col.c4});
+    this.neu=c.el(PB,'path',{fill:'none',stroke:c.col.bg,'stroke-width':3,'stroke-dasharray':'10 8'});
+    // flèches de fibres : haut écrasé (vers l'intérieur), bas étiré (vers l'extérieur)
+    this.aTL=c.arrow(FL,c.col.c1,4.5); this.aTR=c.arrow(FL,c.col.c1,4.5);
+    this.aBL=c.arrow(FL,c.col.c4,4.5); this.aBR=c.arrow(FL,c.col.c4,4.5);
+    // cote de la flèche f (créée avant la charge : le bloc la recouvre au lieu d'être barré)
+    this.cotH=c.el(CH,'line',{stroke:c.col.bg,'stroke-width':7,opacity:0});
+    this.cot=c.el(CH,'line',{stroke:c.col.c3,'stroke-width':3.5,'stroke-dasharray':'6 6',opacity:0});
+    this.ct1=c.el(CH,'line',{stroke:c.col.c3,'stroke-width':3.5,opacity:0});
+    this.ct2=c.el(CH,'line',{stroke:c.col.c3,'stroke-width':3.5,opacity:0});
+    this.tFl=c.el(CH,'text',{x:354,'font-size':20,'font-weight':700,fill:c.col.c3,opacity:0});
+    // charge F : bloc + flèche de force à l'échelle + poignée
+    this.blk=c.el(CH,'rect',{rx:6,fill:c.col.c1,opacity:0});
+    this.blkT=c.el(CH,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
+    this.aF=c.arrow(CH,c.col.c1,5);
+    this.tF=c.el(CH,'text',{'font-size':20,'font-weight':700,fill:c.col.c1,opacity:0}); this.tF.textContent='F';
+    this.hFc=c.el(HD,'circle',{r:15,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    // cote de portée + note
+    c.el(CT,'line',{x1:XA,y1:420,x2:XB,y2:420,stroke:c.col.c3,'stroke-width':3.5});
+    c.el(CT,'line',{x1:XA,y1:411,x2:XA,y2:429,stroke:c.col.c3,'stroke-width':3.5});
+    c.el(CT,'line',{x1:XB,y1:411,x2:XB,y2:429,stroke:c.col.c3,'stroke-width':3.5});
+    const tL=c.el(CT,'text',{x:340,y:412,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3}); tL.textContent='L = 4'+NB+'m';
+    const note=c.el(CT,'text',{x:60,y:470,'font-size':16,fill:c.col.muted});
+    note.textContent='déformée exagérée ×3, pas à l’échelle · acier E = 200'+NB+'GPa · poids propre négligé';
+    // panneau droit
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const tS=c.el(PN,'text',{x:700,y:74,'font-size':18,fill:c.col.muted}); tS.textContent='section';
+    this.secB=c.el(PN,'rect',{fill:c.col.acc});
+    this.secT=c.el(PN,'rect',{fill:c.col.c1});
+    this.secBo=c.el(PN,'rect',{fill:c.col.c4});
+    this.ersL=c.el(PN,'rect',{fill:c.col.panel});
+    this.ersR=c.el(PN,'rect',{fill:c.col.panel});
+    this.secN=c.el(PN,'line',{stroke:c.col.bg,'stroke-width':2.5,'stroke-dasharray':'8 6',opacity:0});
+    this.tRail=c.el(PN,'text',{x:PCX,y:308,'font-size':16,'text-anchor':'middle',fill:c.col.muted,opacity:0});
+    this.tRail.textContent='poutrelles d’acier, rails';
+    // diagramme des contraintes (linéaire, de −σ en haut à +σ en bas)
+    this.sigAx=c.el(PN,'line',{x1:912,x2:912,stroke:c.col.muted,'stroke-width':2.5,opacity:0});
+    this.sigT=c.arrow(PN,c.col.c1,4); this.sigB=c.arrow(PN,c.col.c4,4);
+    this.sp1=c.el(PN,'line',{stroke:c.col.c1,'stroke-width':3,opacity:0});
+    this.sp2=c.el(PN,'line',{stroke:c.col.c4,'stroke-width':3,opacity:0});
+    this.tSm=c.el(PN,'text',{x:878,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1,opacity:0}); this.tSm.textContent='−σ';
+    this.tSp=c.el(PN,'text',{x:946,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c4,opacity:0}); this.tSp.textContent='+σ';
+    this.tS0=c.el(PN,'text',{x:924,'font-size':18,'font-weight':700,fill:c.col.ink,opacity:0}); this.tS0.textContent='0';
+    c.el(PN,'line',{x1:700,y1:318,x2:940,y2:318,stroke:c.col.line,'stroke-width':2});
+    // curseur de hauteur h
+    this.grpH=c.el(PN,'g',{});
+    const lh=c.el(this.grpH,'text',{x:700,y:344,'font-size':18,fill:c.col.muted}); lh.textContent='hauteur h';
+    this.vH=c.el(this.grpH,'text',{x:940,y:344,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.acc});
+    c.el(this.grpH,'line',{x1:700,y1:374,x2:905,y2:374,stroke:c.col.line,'stroke-width':4});
+    c.el(this.grpH,'line',{x1:700,y1:366,x2:700,y2:382,stroke:c.col.line,'stroke-width':3});
+    c.el(this.grpH,'line',{x1:905,y1:366,x2:905,y2:382,stroke:c.col.line,'stroke-width':3});
+    this.hDt=c.el(this.grpH,'circle',{r:8,cy:374,fill:c.col.acc});
+    this.hHn=c.el(this.grpH,'circle',{r:15,cy:374,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    // flèche f
+    const lf=c.el(PN,'text',{x:700,y:414,'font-size':18,fill:c.col.muted}); lf.textContent='flèche';
+    this.vF=c.el(PN,'text',{x:940,y:414,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c3});
+    c.el(PN,'line',{x1:700,y1:433,x2:905,y2:433,stroke:c.col.line,'stroke-width':3});
+    this.fBar=c.el(PN,'rect',{x:700,y:428,width:2,height:10,rx:4,fill:c.col.c3});
+    // contrainte max + matière/raideur
+    const ls=c.el(PN,'text',{x:700,y:462,'font-size':18,fill:c.col.muted}); ls.textContent='σ max';
+    this.vS=c.el(PN,'text',{x:940,y:462,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    this.grpI=c.el(PN,'g',{opacity:0});
+    this.vMat=c.el(this.grpI,'text',{x:700,y:486,'font-size':16,fill:c.col.ink});
+    this.vRai=c.el(this.grpI,'text',{x:940,y:486,'font-size':16,'text-anchor':'end',fill:c.col.ink});
+    // couleurs de la formule
+    const fw=i=>document.getElementById(i);
+    fw('fwF').style.color=c.col.c1; fw('fwL').style.color=c.col.c3; fw('fwE').style.color=c.col.muted;
+    fw('fwB').style.color=c.col.acc; fw('fwH').style.color=c.col.acc; fw('fwf').style.color=c.col.c3;
+    this.fwf=fw('fwf'); this.bt=160;
+    // poignées interactives
+    c.drag(this.hFc,p=>{c.stop('F'); c.state.F=10*Math.round(c.clamp((this.bt-p.y)/FS,500,3000)/10);});
+    c.drag(this.hHn,p=>{c.stop('h'); c.state.h=2*Math.round(c.clamp(60+(p.x-700)/205*60,60,120)/2);});
+  },
+  render(c,s,t){
+    const F=s.F*s.charge, h=s.h*(1-s.flat)+40*s.flat, b=40*(1-s.flat)+60*s.flat;
+    const I=Math.max(1,b*h*h*h/12*(1-.1944*s.sect));
+    const f=F*L*L*L/(48*E*I), sig=F*L/4*(h/2)/I;
+    const defl=Math.min(80,f*DEF), hv=h, hh=hv/2;
+    const sh=x=>{const v=(x-XA)/SPAN; if(v<0) return 3*v; if(v>1) return 3*(1-v); const u=v<=.5?v:1-v; return 3*u-4*u*u*u;};
+    const yT=x=>YC-hh+defl*sh(x), yB=x=>YC+hh+defl*sh(x), yN=x=>YC+defl*sh(x);
+    const band=(f1,f2)=>{let d=''; for(let i=0;i<=24;i++){const x=60+i*(560/24); d+=(i?'L':'M')+x.toFixed(1)+' '+f1(x).toFixed(1);}
+      for(let i=24;i>=0;i--){const x=60+i*(560/24); d+='L'+x.toFixed(1)+' '+f2(x).toFixed(1);} return d+'Z';};
+    c.set(this.beam,{d:band(yT,yB)});
+    c.set(this.stT,{d:band(yT,x=>yT(x)+.2*hv),opacity:.5*s.fib});
+    c.set(this.stB,{d:band(x=>yB(x)-.2*hv,yB),opacity:.5*s.fib});
+    let dn=''; for(let i=0;i<=24;i++){const x=60+i*(560/24); dn+=(i?'L':'M')+x.toFixed(1)+' '+yN(x).toFixed(1);}
+    c.set(this.neu,{d:dn,opacity:s.neutre});
+    // flèches de fibres
+    this.aTL.set({x:252,y:yT(252)+9},{x:296,y:yT(296)+9},s.fib);
+    this.aTR.set({x:428,y:yT(428)+9},{x:384,y:yT(384)+9},s.fib);
+    this.aBL.set({x:296,y:yB(296)-9},{x:252,y:yB(252)-9},s.fib);
+    this.aBR.set({x:384,y:yB(384)-9},{x:428,y:yB(428)-9},s.fib);
+    // appuis
+    const ybs=YC+hh;
+    c.set(this.sup1,{d:`M${XA} ${ybs-2}L${XA-26} ${ybs+46}L${XA+26} ${ybs+46}Z`});
+    c.set(this.sup2,{d:`M${XB} ${ybs-2}L${XB-26} ${ybs+46}L${XB+26} ${ybs+46}Z`});
+    c.set(this.bs1,{x1:XA-26,y1:ybs+46,x2:XA+26,y2:ybs+46});
+    c.set(this.bs2,{x1:XB-26,y1:ybs+46,x2:XB+26,y2:ybs+46});
+    for(let i=0;i<12;i++){const px=i<6?XA:XB, k=i%6, hx=px-20+k*8; c.line(this.hat[i],{x:hx,y:ybs+49},{x:hx-10,y:ybs+61});}
+    // charge et force F
+    const btc=Math.min(yT(296),yT(384)), bT=btc-38, tail=bT-FS*F; this.bt=bT;
+    c.set(this.blk,{x:296,y:bT,width:88,height:38,opacity:s.charge});
+    c.set(this.blkT,{x:340,y:bT+26,opacity:s.charge}); this.blkT.textContent=fmtN(s.F)+NB+'N';
+    this.aF.set({x:340,y:tail},{x:340,y:bT},s.charge);
+    c.set(this.tF,{x:349,y:(tail+bT)/2+6,opacity:s.charge*((bT-tail)>24?1:0)});
+    c.set(this.hFc,{cx:340,cy:tail,opacity:s.handles});
+    this.hFc.style.pointerEvents=s.handles>.5?'auto':'none'; this.hFc.style.cursor='ns-resize';
+    // cote de flèche
+    const yBC=yB(340);
+    c.line(this.cotH,{x:340,y:ybs},{x:340,y:yBC}); c.set(this.cotH,{opacity:s.charge});
+    c.line(this.cot,{x:340,y:ybs},{x:340,y:yBC}); c.set(this.cot,{opacity:s.charge});
+    c.line(this.ct1,{x:328,y:ybs},{x:352,y:ybs}); c.set(this.ct1,{opacity:s.charge});
+    c.line(this.ct2,{x:328,y:yBC},{x:352,y:yBC}); c.set(this.ct2,{opacity:s.charge});
+    c.set(this.tFl,{y:yBC+22,opacity:s.charge}); this.tFl.textContent='f = '+VM.fmt(f,1)+NB+'mm';
+    // section (rectangle -> I)
+    const B=Math.min(120,b*S2), H=h*S2, sl=PCX-B/2, st=PCY-H/2, op=.5*s.fib*(1-s.sect)+.95*s.sect;
+    c.set(this.secB,{x:sl,y:st,width:B,height:H});
+    c.set(this.secT,{x:sl,y:st,width:B,height:.2*H,opacity:op});
+    c.set(this.secBo,{x:sl,y:st+.8*H,width:B,height:.2*H,opacity:op});
+    c.set(this.ersL,{x:sl,y:st+.2*H,width:.45*B*s.sect,height:.6*H});
+    c.set(this.ersR,{x:sl+B-.45*B*s.sect,y:st+.2*H,width:.45*B*s.sect,height:.6*H});
+    c.set(this.secN,{x1:sl,x2:sl+B,y1:PCY,y2:PCY,opacity:s.neutre});
+    c.set(this.tRail,{opacity:s.sect});
+    // diagramme σ
+    c.set(this.sigAx,{y1:st,y2:st+H,opacity:s.fib});
+    this.sigT.set({x:912,y:st+12},{x:882,y:st+12},s.fib);
+    this.sigB.set({x:912,y:st+H-12},{x:942,y:st+H-12},s.fib);
+    c.set(this.sp1,{x1:882,y1:st+12,x2:912,y2:PCY,opacity:s.fib});
+    c.set(this.sp2,{x1:912,y1:PCY,x2:942,y2:st+H-12,opacity:s.fib});
+    c.set(this.tSm,{y:st-8,opacity:s.fib});
+    c.set(this.tSp,{y:st+H+16,opacity:s.fib});
+    c.set(this.tS0,{y:PCY+5,opacity:s.neutre});
+    // curseur h, flèche, σ, matière/raideur
+    this.vH.textContent=VM.fmt(h,0)+NB+'mm';
+    const hx=700+205*(s.h-60)/60;
+    c.set(this.hDt,{cx:hx}); c.set(this.hHn,{cx:hx,opacity:s.handles});
+    this.hHn.style.pointerEvents=(s.handles>.5&&s.flat<.5)?'auto':'none'; this.hHn.style.cursor='ew-resize';
+    c.set(this.grpH,{opacity:1-s.flat});
+    this.vF.textContent=VM.fmt(f,1)+NB+'mm';
+    c.set(this.fBar,{width:Math.max(2,205*Math.min(1,f/30))});
+    this.vS.textContent=VM.fmt(sig,0)+NB+'MPa';
+    c.set(this.grpI,{opacity:s.sect});
+    this.vMat.textContent='matière '+VM.fmt(100-54*s.sect,0)+NB+'%';
+    this.vRai.textContent='raideur '+VM.fmt(100*(1-.1944*s.sect),0)+NB+'%';
+    this.fwf.textContent='flèche = '+VM.fmt(f,1)+NB+'mm';
+  },
+});
+</script></body></html>

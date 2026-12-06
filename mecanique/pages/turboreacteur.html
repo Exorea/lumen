@@ -1,0 +1,122 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le turboréacteur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+function sm(a,b,x){ const u=Math.max(0,Math.min(1,(x-a)/(b-a))); return u*u*(3-2*u); }
+function hex2rgb(h){ const n=parseInt(h.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+function mixc(a,b,u){ const A=hex2rgb(a),B=hex2rgb(b);
+  return 'rgb('+Math.round(A[0]+(B[0]-A[0])*u)+','+Math.round(A[1]+(B[1]-A[1])*u)+','+Math.round(A[2]+(B[2]-A[2])*u)+')'; }
+function grp(n){ return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0'); }
+function XW(u){ const K=[[0,90],[0.2,170],[0.75,340],[0.9,640],[1,940]];
+  for(let i=1;i<K.length;i++) if(u<=K[i][0]) return K[i-1][1]+(K[i][1]-K[i-1][1])*(u-K[i-1][0])/(K[i][0]-K[i-1][0]);
+  return 940; }
+function Pbar(x){ return 1+29*sm(160,340,x)-22*sm(600,700,x)-7*sm(880,935,x); }
+function Vvit(x){ return 250+350*sm(340,760,x); }
+let casL, coreL, flameE, gasL, thrustG, plab, knobE, leverE, vexE, vroE, vdE, vvE, vpoE, pan, linkE, inE, entE;
+const parts=[], rings=[];
+VM.run({
+  title:'Le turboréacteur', split:false, // moteur sur toute la largeur
+  level:'Niveau 6',
+  base:{flow:0, compr:0, burn:0, thrust:0, link:0, formula:0, handles:0, man:0.65},
+  hint:'✋ pousse la manette des gaz',
+  formula:'<span><span style="color:var(--c1)">poussée</span> = <span style="color:var(--c4)">débit</span> × (v<sub>sortie</sub> − v<sub>entrée</sub>)</span><span>·</span><span id="fnum"></span>',
+  steps:[
+    {caption:'L’air entre à 250 m/s.', state:{flow:1}, dur:3600},
+    {caption:'Le compresseur serre l’air : pression ×30.', tag:'règle', state:{compr:1}, tween:1800, dur:5600},
+    {caption:'Combustion : l’air chauffe et se dilate.', state:{burn:1}, dur:5200},
+    {caption:'La turbine entraîne le compresseur : même arbre.', tag:'règle', state:{link:1}, dur:5000},
+    {caption:'Les gaz détendus accélèrent : poussée.', tag:'règle', state:{thrust:1}, dur:6000},
+    {caption:'Poussée = débit × gain de vitesse.', tag:'exemple', state:{formula:1}, dur:6000},
+    {caption:'À toi : pousse la manette.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    //-envelope : parois haute et basse, lèvre d'entrée, face de sortie
+    casL=c.layer('casing');
+    c.el(casL,'path',{d:'M80,202 L640,202 L900,238',fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(casL,'path',{d:'M80,298 L640,298 L900,262',fill:'none',stroke:c.col.line,'stroke-width':3});
+    c.el(casL,'line',{x1:80,y1:202,x2:80,y2:298,stroke:c.col.line,'stroke-width':3});
+    c.el(casL,'line',{x1:900,y1:238,x2:900,y2:262,stroke:c.col.line,'stroke-width':3});
+    c.el(casL,'path',{d:'M80,250 L98,240 L98,260 Z',fill:c.col.acc});
+    inE=c.arrow(casL,c.col.c4,4);
+    entE=c.el(casL,'text',{x:40,y:230,'font-size':18,'text-anchor':'middle',fill:c.col.c4,opacity:0}); entE.textContent='250 m/s';
+    c.el(casL,'text',{x:245,y:186,'font-size':18,'text-anchor':'middle',fill:c.col.ink}).textContent='compresseur';
+    c.el(casL,'text',{x:578,y:186,'font-size':18,'text-anchor':'middle',fill:c.col.ink}).textContent='turbine';
+    c.el(casL,'text',{x:780,y:186,'font-size':18,'text-anchor':'middle',fill:c.col.ink}).textContent='tuyère';
+    c.el(casL,'text',{x:390,y:152,'font-size':18,'text-anchor':'middle',fill:c.col.c1}).textContent='kérosène';
+    c.el(casL,'line',{x1:390,y1:158,x2:390,y2:222,stroke:c.col.c1,'stroke-width':3});
+    // noyau : arbre, étages compresseur et turbine, chambre
+    coreL=c.layer('core');
+    c.el(coreL,'line',{x1:150,y1:250,x2:620,y2:250,stroke:c.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    [170,207,244,281,318].forEach(x=>c.el(coreL,'ellipse',{cx:x,cy:250,rx:5,ry:44,fill:c.col.acc}));
+    [560,595].forEach(x=>c.el(coreL,'ellipse',{cx:x,cy:250,rx:5,ry:36,fill:c.col.acc}));
+    [170,207,244,281,318,560,595].forEach(x=>rings.push(c.el(coreL,'ellipse',{cx:x,cy:250,rx:10,ry:46,fill:'none',stroke:c.col.bg,'stroke-width':2,'stroke-dasharray':'6 8'})));
+    linkE=c.el(coreL,'line',{x1:620,y1:250,x2:150,y2:250,stroke:c.col.c1,'stroke-width':4,'stroke-dasharray':'10 12','stroke-linecap':'round',opacity:0});
+    flameE=c.el(coreL,'path',{d:'M395,250 C420,236 450,230 480,234 C505,238 520,242 525,250 C520,258 505,262 480,266 C450,270 420,264 395,250 Z',fill:c.col.c1,opacity:0});
+    // gaz : particules d'air
+    gasL=c.layer('gas');
+    const rg=VM.rng(7);
+    for(let i=0;i<26;i++) parts.push({u0:rg(), f:.2+.6*rg(), e:c.el(gasL,'circle',{r:4,fill:c.col.c4})});
+    // panneau de valeurs + flèche de poussée
+    pan=c.layer('pan');
+    c.el(pan,'rect',{x:690,y:40,width:270,height:124,rx:12,fill:c.col.panel,stroke:c.col.line});
+    const prow=(y,lab,colv)=>{ const l=c.el(pan,'text',{x:706,y,'font-size':18,fill:colv}); l.textContent=lab;
+      return c.el(pan,'text',{x:944,y,'font-size':19,'font-weight':700,'text-anchor':'end',fill:colv}); };
+    vroE=prow(68,'rotation',c.col.acc);
+    vdE=prow(94,'débit',c.col.c4);
+    vvE=prow(120,'éjection',c.col.c2);
+    vpoE=prow(146,'poussée',c.col.c1);
+    thrustG=c.arrow(pan,c.col.c1,5);
+    plab=c.el(pan,'text',{x:765,y:360,'font-size':18,'text-anchor':'middle',fill:c.col.c1}); plab.textContent='poussée';
+    // étiquette de vitesse d'éjection
+    vexE=c.el(casL,'text',{x:900,y:195,'font-size':18,'text-anchor':'middle',fill:c.col.c4});
+    // manette des gaz
+    const mq=c.layer('manette');
+    c.el(mq,'path',{d:'M57.9,74.6 A55,55 0 0 1 127.5,62.4',fill:'none',stroke:c.col.line,'stroke-width':3});
+    [-50,0,30].forEach(a=>{ const r1=a*Math.PI/180;
+      c.el(mq,'line',{x1:100+48*Math.sin(r1),y1:110-48*Math.cos(r1),x2:100+62*Math.sin(r1),y2:110-62*Math.cos(r1),stroke:c.col.line,'stroke-width':2}); });
+    c.el(mq,'circle',{cx:100,cy:110,r:7,fill:c.col.line});
+    const ml=c.el(mq,'text',{x:100,y:186,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); ml.textContent='manette des gaz';
+    leverE=c.el(mq,'line',{x1:100,y1:110,x2:101.9,y2:55,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    knobE=c.el(mq,'circle',{cx:101.9,cy:55,r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    c.drag(knobE,p=>{ c.stop('man');
+      const a=Math.atan2(p.x-100,110-p.y)*180/Math.PI;
+      c.state.man=c.clamp((a+50)/80,0,1); });
+    // courbes d'ordres de grandeur
+    const ch=c.layer('chart'), pP=[], pV=[];
+    for(let x=40;x<=960;x+=20){ pP.push(x+','+(492-Pbar(x)/30*85)); pV.push(x+','+(492-Vvit(x)/700*85)); }
+    c.el(ch,'line',{x1:40,y1:492,x2:960,y2:492,stroke:c.col.line,'stroke-width':2});
+    c.el(ch,'polyline',{points:pP.join(' '),fill:'none',stroke:c.col.c3,'stroke-width':3});
+    c.el(ch,'polyline',{points:pV.join(' '),fill:'none',stroke:c.col.c2,'stroke-width':3});
+    const t1=c.el(ch,'text',{x:450,y:392,'font-size':18,'text-anchor':'middle',fill:c.col.c3}); t1.textContent='pression (bar)';
+    const t2=c.el(ch,'text',{x:790,y:402,'font-size':18,'text-anchor':'middle',fill:c.col.c2}); t2.textContent='vitesse (m/s)';
+    const t3=c.el(ch,'text',{x:500,y:514,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); t3.textContent='ordres de grandeur';
+  },
+  render(c,s,t){
+    const man=s.man, debit=Math.round(50+140*man), vs=Math.round(250+380*man), dv=vs-250, pous=debit*dv/1000;
+    rings.forEach(r=>r.setAttribute('stroke-dashoffset',-t*(60+180*man)));
+    linkE.setAttribute('stroke-dashoffset',-t*90);
+    linkE.setAttribute('opacity',s.link);
+    gasL.setAttribute('opacity',s.flow);
+    inE.set({x:22,y:250},{x:68,y:250},s.flow);
+    entE.setAttribute('opacity',s.flow);
+    parts.forEach(p=>{ const u=(p.u0+t*.09)%1, x=XW(u), g=Math.max(10,48-18*s.compr*sm(160,330,x)-36*sm(640,900,x));
+      p.e.setAttribute('cx',x); p.e.setAttribute('cy',250+(p.f-.5)*2*(g-8));
+      p.e.setAttribute('fill',mixc(c.col.c4,c.col.c1,s.burn*sm(380,530,x))); });
+    flameE.setAttribute('opacity',s.burn*(0.78+0.22*Math.sin(9*t)));
+    plab.setAttribute('opacity',s.thrust);
+    const L=150*pous/72.2;
+    thrustG.set({x:860,y:335},{x:860-L,y:335},s.thrust);
+    vexE.textContent='≈ '+grp(vs)+' m/s';
+    vroE.textContent=grp(3000+9000*man)+' tr/min';
+    vdE.textContent=grp(debit)+' kg/s';
+    vvE.textContent=grp(vs)+' m/s';
+    vpoE.textContent=VM.fmt(pous,1)+' kN';
+    const ka=(-50+80*s.man)*Math.PI/180, kx=100+55*Math.sin(ka), ky=110-55*Math.cos(ka);
+    c.set(knobE,{cx:kx,cy:ky}); c.set(leverE,{x2:kx,y2:ky});
+    knobE.style.pointerEvents=s.handles>.5?'auto':'none';
+    knobE.style.cursor=s.handles>.5?'grab':'default';
+    const fn=document.getElementById('fnum');
+    if(fn) fn.textContent=grp(debit)+' kg/s × '+grp(dv)+' m/s ≈ '+VM.fmt(pous,1)+' kN';
+  },
+});
+</script></body></html>

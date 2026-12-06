@@ -14,7 +14,7 @@
    fragment depth z is affine in screen coordinates (u,v) — exactly true for the
    post-projection z that a GPU stores in the depth buffer. Convention (stated once, in the
    formula line): the camera looks down -z, so smaller z = nearer. Buffers: colour buffer
-   (left, x 40-480) + depth buffer (right, x 520-960), both 24x16, initially empty grids;
+   (left, x 40-620) + depth buffer (right, x 680-960, under the phone split line), both 24x16, initially empty grids;
    clear sets colour = background and depth = +infinity (black; near = light grey, far =
    dark). Rasterization scans pixels row-major (progress p1 then p2 = fraction of pixels
    processed) and for each fragment:  if z < z_buf[x,y]  ->  write colour[x,y] and
@@ -23,7 +23,8 @@
    everywhere. Last step: drag the slider to tilt triangle 2's depth plane — both buffers
    recompute live. */
 const COLS=24, ROWS=16, N=COLS*ROWS;
-const LX=40, RX=520, BY=44, BW=440, BH=376, CW=BW/COLS, CH=BH/ROWS;
+const LX=40, RX=680, BY=44, BW=580, BH=460, CW=BW/COLS, CH=BH/ROWS;
+const RY=44, RW=280, RH=240, RCW=RW/COLS, RCH=RH/ROWS;
 const RED='#ff7070';
 const T1={col:'c1',v:[{u:2,v:2,z:.30},{u:22,v:3,z:.85},{u:12,v:14,z:.25}]};
 const T2={col:'c2',v:[{u:3,v:13,z:.80},{u:21,v:12,z:.30},{u:13,v:2,z:.55}]};
@@ -75,17 +76,17 @@ VM.run({
       const i=k%COLS, j=(k/COLS)|0, x=i*CW, y=j*CH;
       E.cA.push(el(E.gA,'rect',{x:LX+x+0.8,y:BY+y+0.8,width:CW-1.6,height:CH-1.6,rx:2,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
       E.cB.push(el(E.gB,'rect',{x:LX+x+0.8,y:BY+y+0.8,width:CW-1.6,height:CH-1.6,rx:2,fill:col.bg,stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
-      E.cR.push(el(Lr,'rect',{x:RX+x+0.8,y:BY+y+0.8,width:CW-1.6,height:CH-1.6,rx:2,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
+      E.cR.push(el(Lr,'rect',{x:RX+i*RCW+0.8,y:RY+j*RCH+0.8,width:RCW-1.6,height:RCH-1.6,rx:2,fill:'none',stroke:col.line,'stroke-width':1,'stroke-opacity':.35}));
     }
     // ---- buffer chrome: frames + titles + status labels ----
     const Lfr=layer('frames');
     E.frG=el(Lfr,'g',{opacity:0});
     el(E.frG,'rect',{x:LX,y:BY,width:BW,height:BH,rx:4,fill:'none',stroke:col.line,'stroke-width':1.5});
-    el(E.frG,'rect',{x:RX,y:BY,width:BW,height:BH,rx:4,fill:'none',stroke:col.line,'stroke-width':1.5});
+    el(E.frG,'rect',{x:RX,y:RY,width:RW,height:RH,rx:4,fill:'none',stroke:col.line,'stroke-width':1.5});
     const t1=el(E.frG,'text',{x:LX,y:32,fill:col.ink,'font-size':17,'font-weight':600}); t1.textContent='colour buffer — the screen';
     const t2=el(E.frG,'text',{x:RX,y:32,fill:col.ink,'font-size':17,'font-weight':600}); t2.textContent='depth buffer z[x, y]';
-    E.modeLab=el(E.frG,'text',{x:LX,y:441,fill:col.good,'font-size':16,'font-weight':600,opacity:0});
-    const lg=el(E.frG,'text',{x:RX,y:441,fill:col.muted,'font-size':15}); lg.textContent='light = near · dark = far · black = ∞';
+    E.modeLab=el(E.frG,'text',{x:LX,y:525,fill:col.good,'font-size':16,'font-weight':600,opacity:0});
+    const lg=el(E.frG,'text',{x:RX,y:304,fill:col.muted,'font-size':14}); lg.textContent='light = near · dark = far · black = ∞';
     // ---- triangles on the screen ----
     const Ltr=layer('tris');
     E.poly=[]; E.dots=[]; E.vlab=[];
@@ -108,28 +109,28 @@ VM.run({
     // ---- current-fragment cursors (both buffers) ----
     const Lsc=layer('scan');
     E.curL=el(Lsc,'rect',{width:CW-1,height:CH-1,rx:3,fill:col.acc,'fill-opacity':.18,stroke:col.acc,'stroke-width':2,opacity:0});
-    E.curR=el(Lsc,'rect',{width:CW-1,height:CH-1,rx:3,fill:'none',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'4 3',opacity:0});
-    // ---- bottom-left panel: depth-test readout + scan bar ----
+    E.curR=el(Lsc,'rect',{width:RCW-1,height:RCH-1,rx:3,fill:'none',stroke:col.acc,'stroke-width':2,'stroke-dasharray':'4 3',opacity:0});
+    // ---- right-column panel: depth-test readout + scan bar ----
     const Lpn=layer('panel');
     E.rg=el(Lpn,'g',{opacity:0});
-    el(E.rg,'rect',{x:40,y:452,width:600,height:80,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
-    E.rT1=el(E.rg,'text',{x:56,y:481,fill:col.ink,'font-size':16});
-    E.rT2=el(E.rg,'text',{x:56,y:509,fill:col.good,'font-size':17,'font-weight':700});
-    E.rLab=el(E.rg,'text',{x:436,y:474,fill:col.muted,'font-size':15}); E.rLab.textContent='scan';
-    el(E.rg,'rect',{x:436,y:482,width:188,height:9,rx:4.5,fill:col.bg,stroke:col.line,'stroke-width':1});
-    E.rBar=el(E.rg,'rect',{x:436,y:482,width:0,height:9,rx:4.5,fill:col.acc});
-    E.rCnt=el(E.rg,'text',{x:436,y:509,fill:col.muted,'font-size':15,'class':'mono'});
+    el(E.rg,'rect',{x:680,y:316,width:280,height:112,rx:8,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    E.rT1=el(E.rg,'text',{x:692,y:340,fill:col.ink,'font-size':13});
+    E.rT2=el(E.rg,'text',{x:692,y:364,fill:col.good,'font-size':14,'font-weight':700});
+    E.rLab=el(E.rg,'text',{x:692,y:386,fill:col.muted,'font-size':13}); E.rLab.textContent='scan';
+    el(E.rg,'rect',{x:692,y:392,width:256,height:9,rx:4.5,fill:col.bg,stroke:col.line,'stroke-width':1});
+    E.rBar=el(E.rg,'rect',{x:692,y:392,width:0,height:9,rx:4.5,fill:col.acc});
+    E.rCnt=el(E.rg,'text',{x:692,y:418,fill:col.muted,'font-size':13,'class':'mono'});
     // ---- bottom-right: tilt slider ----
     E.sg=el(Lpn,'g',{opacity:0});
-    const sg=el(E.sg,'text',{x:690,y:474,fill:col.ink,'font-size':16,'font-weight':600}); sg.textContent='tilt triangle 2';
-    E.tiltVal=el(E.sg,'text',{x:950,y:474,fill:col.c2,'font-size':16,'text-anchor':'end','class':'mono'});
-    el(E.sg,'rect',{x:690,y:486,width:260,height:8,rx:4,fill:col.panel,stroke:col.line,'stroke-width':1.5});
-    el(E.sg,'line',{x1:820,y1:481,x2:820,y2:499,stroke:col.muted,'stroke-width':1.5});
+    const sg=el(E.sg,'text',{x:700,y:474,fill:col.ink,'font-size':16,'font-weight':600}); sg.textContent='tilt triangle 2';
+    E.tiltVal=el(E.sg,'text',{x:960,y:474,fill:col.c2,'font-size':16,'text-anchor':'end','class':'mono'});
+    el(E.sg,'rect',{x:700,y:486,width:260,height:8,rx:4,fill:col.panel,stroke:col.line,'stroke-width':1.5});
+    el(E.sg,'line',{x1:830,y1:481,x2:830,y2:499,stroke:col.muted,'stroke-width':1.5});
     const Lhd=layer('handles');
     E.halo=el(Lhd,'circle',{r:17,fill:col.c2,'fill-opacity':0});
     E.hand=el(Lhd,'circle',{r:9,fill:col.c2,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
     c.drag(E.halo,p=>{
-      const tv=c.clamp((p.x-690)/260*2-1,-1,1);
+      const tv=c.clamp((p.x-700)/260*2-1,-1,1);
       c.state.tilt=Math.round(tv*50)/50;
     },()=>{ c.stop('tilt'); });
     E.fzv=document.getElementById('zv'); E.fzb=document.getElementById('zb'); E.fzr=document.getElementById('zr');
@@ -224,13 +225,13 @@ VM.run({
         : lastF.z.toFixed(2)+' ≥ '+pv+'  ✗ keep';
       set(E.rT2,{fill:lastF.ok?col.good:RED});
       const kM=active===2?kMax2:kMax1;
-      set(E.rBar,{width:(clamp(kM/N,0,1)*188).toFixed(1)});
+      set(E.rBar,{width:(clamp(kM/N,0,1)*256).toFixed(1)});
       E.rCnt.textContent = active===2? ('written '+w2+' · kept '+r2) : ('written '+w1);
       E.rLab.textContent='scan';
     } else if(s.readout>0 && clearK>0 && kMax1===0 && kMax2===0){
       E.rT1.textContent='clear: colour = background, z_buf = ∞';
       E.rT2.textContent='';
-      set(E.rBar,{width:(clearK/N*188).toFixed(1)});
+      set(E.rBar,{width:(clearK/N*256).toFixed(1)});
       E.rCnt.textContent=clearK+' / '+N+' pixels';
       E.rLab.textContent='clear';
     } else {
@@ -240,7 +241,7 @@ VM.run({
     if(curK>=0){
       const i=curK%COLS, j=(curK/COLS)|0;
       set(E.curL,{x:LX+i*CW+0.5, y:BY+j*CH+0.5, opacity:1});
-      set(E.curR,{x:RX+i*CW+0.5, y:BY+j*CH+0.5, opacity:1});
+      set(E.curR,{x:RX+i*RCW+0.5, y:RY+j*RCH+0.5, opacity:1});
     } else { set(E.curL,{opacity:0}); set(E.curR,{opacity:0}); }
     // ---- status label: only once triangle 2 is fully rasterized ----
     E.modeLab.textContent = s.painter>0.5
@@ -249,7 +250,7 @@ VM.run({
     set(E.modeLab,{fill:s.painter>0.5?RED:col.good, opacity:s.p2>=0.999?1:0});
     // ---- tilt slider (visible on the last step only) ----
     set(E.sg,{opacity:s.handles});
-    const hx=820+clamp(s.tilt,-1,1)*130;
+    const hx=830+clamp(s.tilt,-1,1)*130;
     set(E.hand,{cx:hx,cy:490,opacity:s.handles});
     set(E.halo,{cx:hx,cy:490,'fill-opacity':(s.handles*(.15+.07*Math.sin(t*3))).toFixed(3)});
     E.tiltVal.textContent='tilt = '+(s.tilt<0?'−':'+')+Math.abs(s.tilt).toFixed(2);

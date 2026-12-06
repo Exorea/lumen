@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hélice et rotor d'hélicoptère · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Hélice et rotor d'hélicoptère</b></nav><span class="lt-acts"><a href="../pages/helicoptere.html">▶ Animation</a><span class="lvl">Niveau 7</span></span></div></header>
+<article class="deep">
+<h1>Hélice et rotor d'hélicoptère</h1>
+<p class="lede">Comment un hélicoptère de deux tonnes tient-il en l'air sans aile fixe, et pourquoi sa cabine tournerait-elle si le rotor de queue s'arrêtait ? Cette page creuse ce que montre l'animation : la pale qui tourne, l'hélice qui pousse l'air, et le couple impossible à supprimer.</p>
+
+<h2>L'idée</h2>
+<p>Chaque pale d'un rotor ou d'une hélice est une <b>petite aile</b>. Comme l'aile d'un avion, elle ne « prend appui » sur rien : en se déplaçant, elle dévie l'air et l'air, en réaction, la pousse. La différence : ce n'est pas l'appareil qui avance, c'est la pale qui tourne. Le vent qui arrive sur elle, le <b>vent relatif</b>, vient de sa propre rotation.</p>
+<p>Le mécanisme sert deux fois. Sur un <b>hélicoptère</b>, le rotor tourne à l'horizontale : la portance des pales s'ajoute en une poussée vers le haut qui remplace les ailes. Sur un <b>avion</b>, l'hélice rejette l'air vers l'arrière et, par <b>action-réaction</b>, pousse l'avion vers l'avant. Dans les deux cas, la force vient de l'air qu'on accélère, pas d'un appui solide.</p>
+<div class="formula">Poussée ≈ masse d'air rejetée chaque seconde × vitesse donnée à cet air<br>
+vitesse du bout de pale : v = 2π × r × n &nbsp;(r : rayon, n : tours par seconde)<br>
+couple du rotor : C = P / ω &nbsp;(P : puissance en watts, ω : vitesse de rotation en rad/s)</div>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="À gauche, une pale en coupe avec le vent relatif dû à la rotation et la portance ; à droite, un hélicoptère vu de dessus avec le rotor principal, la réaction sur la cabine et le rotor de queue">
+  <path d="M15,100 C55,90 95,92 125,104" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <polygon points="137,109 124,100 128,112" fill="#4fd1c5"/>
+  <path d="M15,190 C80,196 150,192 225,178" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <polygon points="237,176 224,180 228,170" fill="#4fd1c5"/>
+  <path d="M70,150 C110,118 175,122 210,150 C175,172 105,170 70,150 Z" fill="#3a4566" stroke="#ffd166" stroke-width="2"/>
+  <text x="140" y="215" text-anchor="middle" font-size="13" fill="#8a95b3">pale du rotor, vue en coupe</text>
+  <line x1="20" y1="232" x2="80" y2="232" stroke="#7cc4ff" stroke-width="3"/>
+  <polygon points="90,232 78,226 78,238" fill="#7cc4ff"/>
+  <text x="20" y="256" font-size="13" fill="#8a95b3">vent relatif (la pale tourne)</text>
+  <line x1="155" y1="122" x2="155" y2="58" stroke="#ff7a59" stroke-width="5"/>
+  <polygon points="155,46 147,64 163,64" fill="#ff7a59"/>
+  <text x="168" y="60" font-size="14" fill="#ff7a59">portance</text>
+  <circle cx="455" cy="140" r="85" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M515,80 A85,85 0 0 1 540,140" fill="none" stroke="#4fd1c5" stroke-width="2.5"/>
+  <polygon points="540,152 533,138 547,138" fill="#4fd1c5"/>
+  <text x="455" y="45" text-anchor="middle" font-size="14" fill="#4fd1c5">rotor principal</text>
+  <text x="552" y="140" font-size="12" fill="#8a95b3">sens de</text>
+  <text x="552" y="156" font-size="12" fill="#8a95b3">rotation</text>
+  <path d="M420,115 A45,45 0 0 0 420,170" fill="none" stroke="#ff7a59" stroke-width="3" stroke-dasharray="6 4"/>
+  <polygon points="420,182 412,168 428,168" fill="#ff7a59"/>
+  <text x="365" y="95" text-anchor="end" font-size="13" fill="#ff7a59">réaction : la cabine</text>
+  <text x="365" y="113" text-anchor="end" font-size="13" fill="#ff7a59">voudrait tourner à l'envers</text>
+  <circle cx="455" cy="140" r="6" fill="#ffd166" stroke="#3a4566" stroke-width="1.5"/>
+  <ellipse cx="455" cy="185" rx="16" ry="40" fill="#3a4566" stroke="#8a95b3" stroke-width="1.5"/>
+  <line x1="455" y1="222" x2="455" y2="262" stroke="#8a95b3" stroke-width="4"/>
+  <line x1="455" y1="255" x2="455" y2="275" stroke="#ffd166" stroke-width="3"/>
+  <line x1="450" y1="265" x2="410" y2="265" stroke="#4fd1c5" stroke-width="4"/>
+  <polygon points="400,265 412,259 412,271" fill="#4fd1c5"/>
+  <text x="468" y="268" font-size="13" fill="#4fd1c5">rotor de queue</text>
+  <text x="405" y="290" text-anchor="middle" font-size="12" fill="#8a95b3">pousse la queue vers la gauche</text>
+</svg>
+<figcaption>À gauche : une pale en coupe, le vent relatif créé par sa rotation, et la portance qu'il produit. À droite, hélicoptère vu de dessus : le rotor principal tourne (flèche turquoise) ; en réaction, la cabine voudrait tourner en sens inverse (flèche orange). Le rotor de queue pousse la queue vers la gauche : appliquée loin du mât, cette force crée un couple opposé qui bloque la rotation de la cabine.</figcaption>
+</figure>
+<ol>
+  <li><b>Le vent relatif naît de la rotation.</b> À 4 tours par seconde, avec un rotor de 8 m de rayon, le bout de pale parcourt 2π × 4 × 8 ≈ 200 m chaque seconde : l'air lui arrive dessus comme un vent de 200 m/s (720 km/h). Comme pour une aile, c'est ce vent qui donne sa portance à la pale.</li>
+  <li><b>La portance devient poussée.</b> La pale dévie l'air vers le bas, qui la pousse en retour vers le haut. Ces poussées se renouvellent des dizaines de fois par seconde : on les ajoute en une force quasi constante, qui égale le poids quand l'hélicoptère reste en équilibre.</li>
+  <li><b>La pale est vrillée.</b> Près de l'axe, la pale avance moins vite (v = 2π × r × n, et r est petit) : elle y voit un vent plus faible et porterait moins. On incline donc les pales davantage près du moyeu, de moins en moins vers le bout.</li>
+  <li><b>L'hélice d'avion fait la même chose, couchée.</b> Ses pales dévient l'air vers l'arrière ; en réaction, l'air pousse l'avion vers l'avant, sans aucun appui solide.</li>
+  <li><b>Le prix à payer : le couple.</b> Pour faire tourner le rotor, le moteur pousse l'arbre… mais il est fixé à la cabine : par action-réaction, la cabine reçoit un couple opposé et voudrait tourner à l'envers du rotor. Le rotor de queue, petite hélice verticale à l'arrière, pousse l'air de côté : appliquée loin du mât, sa force crée un couple inverse qui annule celui de la cabine.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une turbine de 360 kW (environ 490 chevaux) entraîne un rotor à 300 tr/min, soit 5 tours par seconde (ω ≈ 31,4 rad/s). Le couple vaut C = P / ω = 360 000 / 31,4 ≈ 11 500 N·m, et c'est aussi celui qui s'applique à la cabine. Le rotor de queue, à 5 m du mât, doit donc pousser avec F = 11 500 / 5 ≈ 2 300 N, le poids d'environ 230 kg. Si cette poussée s'annule, la cabine se met à tourner.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'hélice se visse dans l'air comme une vis dans le bois. » Faux.</b> Une vis progresse d'exactement un pas par tour ; l'air, lui, est un fluide : l'hélice <b>glisse</b>. Une hélice de « pas » 1,5 m tournant à 2 400 tr/min (40 tours par seconde) « se visserait » à 1,5 × 40 = 60 m/s, soit 216 km/h. Un avion léger avance plutôt à 180 km/h, soit 50 m/s : à chaque tour, il progresse de 50 / 40 = 1,25 m. Cette avance perdue n'est pas un défaut : elle prouve que l'hélice travaille, en rejetant l'air vers l'arrière.</div>
+<div class="note pitfall"><b>« Le rotor de queue sert à avancer. » Non.</b> Il ne sert qu'à contrer le couple. Pour avancer, le <b>plateau cyclique</b> augmente l'incidence de la pale d'un côté du disque et la diminue de l'autre : le disque s'incline, la poussée penche, et sa composante horizontale tire l'hélicoptère vers l'avant.</div>
+<div class="note"><b>En avant, le rotor est déséquilibré.</b> À 30 m/s, la pale qui court dans le sens du déplacement voit un vent de 200 + 30 = 230 m/s ; celle qui va à contre-sens, 170 m/s. Elle devrait porter bien plus… mais les pales peuvent <b>battre</b> de haut en bas : la pale avançante se relève (incidence réduite), la reculante s'abaisse (incidence accrue). L'équilibre revient tout seul.</div>
+<div class="note"><b>Moteur coupé, le rotor peut encore sauver la situation.</b> En descente rapide, l'air monte à travers le disque et entretient sa rotation, comme une graine d'érable qui tourne en tombant. C'est l'<b>autorotation</b> : le rotor garde sa portance et permet de se poser sans moteur.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Dans les années 1480, Léonard de Vinci dessine une « vis aérienne », une grande hélice destinée à se soulever dans l'air ; le modèle n'a jamais été construit. Le premier vol libre d'un hélicoptère avec pilote a lieu le <b>13 novembre 1907</b> à Lisieux : l'ingénieur normand <b>Paul Cornu</b> s'élève d'environ 30 centimètres pendant une vingtaine de secondes, avec une machine à deux rotors tournant en sens opposés — déjà deux rotors, pour se débarrasser du couple. La configuration moderne, un rotor principal et un rotor de queue, est mise au point par <b>Igor Sikorsky</b>, dont le VS-300 vole en <b>1939</b> : c'est le schéma de la quasi-totalité des hélicoptères actuels.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="aile.html">L'aile d'avion et la portance</a></li>
+  <li><a href="fusee.html">La fusée à étages</a></li>
+  <li><a href="eolienne.html">L'éolienne</a></li>
+  <li><a href="turbine.html">La turbine</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/helicoptere.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

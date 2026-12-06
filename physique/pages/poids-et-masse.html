@@ -9,10 +9,10 @@
 const SC=0.9, PMIN=25, PMAX=150, GT=9.8, GL=1.6, MMIN=1, MMAX=50;   // échelle flèches (px/N) et bornes, g (N/kg), plage du curseur (kg)
 const GY=412;                                   // ligne de sol
 const ZONES=[
-  {Z:260, B:160, H:372, R:428, name:'Terre', g:'g = 9,8 N/kg', pcol:'c1'},
-  {Z:740, B:640, H:852, R:908, name:'Lune',  g:'g = 1,6 N/kg', pcol:'c3'},
+  {Z:185, B:105, H:257, R:297, name:'Terre', g:'g = 9,8 N/kg', pcol:'c1'},
+  {Z:485, B:405, H:557, R:597, name:'Lune',  g:'g = 1,6 N/kg', pcol:'c3'},
 ];
-const TR={x0:372, x1:628, y:496};               // curseur de masse (bas, entre les deux astres)
+const TR={x0:710, x1:930, y:388};               // curseur de masse (dans le panneau de droite)
 
 VM.run({
   title:'Poids et masse', level:'3e',
@@ -27,70 +27,79 @@ VM.run({
     {caption:'À toi : règle la masse m.', state:{handles:1}, hold:true},
   ],
   setup(c){
-    // ---------- fond : astres, sol, notes ----------
+    // ---------- fond : astres, sol ----------
     const BG=c.layer('bg');
-    const note=(x,y,s)=>{const e=c.el(BG,'text',{x:x,y:y,fill:c.col.muted,'font-size':16}); e.textContent=s; return e;};
-    note(48,30,'schéma, pas à l’échelle');
-    note(48,54,'flèches P à la même échelle');
+    const note=(L,x,y,s)=>{const e=c.el(L,'text',{x:x,y:y,fill:c.col.muted,'font-size':16}); e.textContent=s; return e;};
     this.gLab=[];
     ZONES.forEach(zn=>{
       c.el(BG,'circle',{cx:zn.Z,cy:474,r:62,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
       const nm=c.el(BG,'text',{x:zn.Z,y:476,'text-anchor':'middle','font-size':22,'font-weight':700,fill:c.col.ink}); nm.textContent=zn.name;
       const gl=c.el(BG,'text',{x:zn.Z,y:502,'text-anchor':'middle','font-size':17,fill:c.col.c2,opacity:0}); gl.textContent=zn.g;
       this.gLab.push(gl);
-      c.el(BG,'line',{x1:zn.Z-208,y1:GY,x2:zn.Z+208,y2:GY,stroke:c.col.line,'stroke-width':3});
+      c.el(BG,'line',{x1:zn.Z-140,y1:GY,x2:zn.Z+140,y2:GY,stroke:c.col.line,'stroke-width':3});
     });
+    // ---------- panneau de droite (x 680-960) : notes et lectures ----------
+    const PN=c.layer('panel');
+    c.el(PN,'rect',{x:680,y:40,width:280,height:436,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    note(PN,700,66,'schéma, pas à l’échelle');
+    note(PN,700,86,'flèches P à la même échelle');
+    const row=(y,lab,col)=>{                       // une lecture : étiquette, valeur, cadre de surlignage
+      const g=c.el(PN,'g',{opacity:0});
+      const l=c.el(g,'text',{x:700,y:y,fill:c.col.muted,'font-size':15}); l.textContent=lab;
+      const v=c.el(g,'text',{x:700,y:y+30,'font-size':22,'font-weight':700,fill:col});
+      const b=c.el(g,'rect',{x:692,y:y+8,width:150,height:30,rx:8,fill:'none',stroke:col,'stroke-width':2.5,opacity:0});
+      return {g:g, v:v, b:b};
+    };
+    this.rowM=row(116,'masse (balance)',c.col.c4);
+    this.rowT=row(198,'poids sur Terre',c.col.c1);
+    this.rowL=row(280,'poids sur Lune',c.col.c3);
     // ---------- une zone = balance à plateaux + dynamomètre ----------
     const mk=(zn,pcol,key)=>{
       const g=c.el(c.layer('z-'+zn.name),'g',{opacity:0});
       const B=zn.B, H=zn.H, R=zn.R;
       // balance à plateaux : base, colonne, puis l équipage (fléau + plateaux) qui pivote
-      c.el(g,'rect',{x:B-70,y:396,width:140,height:16,rx:5,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
-      c.el(g,'rect',{x:B-5,y:324,width:10,height:72,fill:c.col.line});
+      c.el(g,'rect',{x:B-42,y:396,width:84,height:16,rx:5,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      c.el(g,'rect',{x:B-4,y:324,width:8,height:72,fill:c.col.line});
       const beam=c.el(g,'g',{});
-      c.el(beam,'line',{x1:B-92,y1:318,x2:B+92,y2:318,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
-      c.el(beam,'line',{x1:B-92,y1:318,x2:B-118,y2:346,stroke:c.col.muted,'stroke-width':2});
-      c.el(beam,'line',{x1:B-92,y1:318,x2:B-66,y2:346,stroke:c.col.muted,'stroke-width':2});
-      c.el(beam,'rect',{x:B-120,y:346,width:56,height:7,rx:3,fill:c.col.line});
-      c.el(beam,'path',{d:'M'+(B-104)+' 312 C'+(B-104)+' 300 '+(B-80)+' 300 '+(B-80)+' 312',fill:'none',stroke:c.col.c4,'stroke-width':4.5});
-      c.el(beam,'rect',{x:B-118,y:312,width:52,height:34,rx:6,fill:c.col.c4,'fill-opacity':.9,stroke:c.col.bg,'stroke-width':2});
-      c.el(beam,'line',{x1:B+92,y1:318,x2:B+66,y2:346,stroke:c.col.muted,'stroke-width':2});
-      c.el(beam,'line',{x1:B+92,y1:318,x2:B+118,y2:346,stroke:c.col.muted,'stroke-width':2});
-      c.el(beam,'rect',{x:B+64,y:346,width:56,height:7,rx:3,fill:c.col.line});
-      c.el(beam,'rect',{x:B+74,y:330,width:36,height:16,rx:3,fill:c.col.muted,opacity:.55});
+      c.el(beam,'line',{x1:B-55,y1:318,x2:B+55,y2:318,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
+      c.el(beam,'line',{x1:B-55,y1:318,x2:B-70,y2:346,stroke:c.col.muted,'stroke-width':2});
+      c.el(beam,'line',{x1:B-55,y1:318,x2:B-40,y2:346,stroke:c.col.muted,'stroke-width':2});
+      c.el(beam,'rect',{x:B-72,y:346,width:34,height:7,rx:3,fill:c.col.line});
+      c.el(beam,'path',{d:'M'+(B-62)+' 312 C'+(B-62)+' 300 '+(B-48)+' 300 '+(B-48)+' 312',fill:'none',stroke:c.col.c4,'stroke-width':4.5});
+      c.el(beam,'rect',{x:B-72,y:312,width:34,height:34,rx:6,fill:c.col.c4,'fill-opacity':.9,stroke:c.col.bg,'stroke-width':2});
+      c.el(beam,'line',{x1:B+55,y1:318,x2:B+40,y2:346,stroke:c.col.muted,'stroke-width':2});
+      c.el(beam,'line',{x1:B+55,y1:318,x2:B+70,y2:346,stroke:c.col.muted,'stroke-width':2});
+      c.el(beam,'rect',{x:B+38,y:346,width:34,height:7,rx:3,fill:c.col.line});
+      c.el(beam,'rect',{x:B+44,y:330,width:22,height:16,rx:3,fill:c.col.muted,opacity:.55});
       c.el(g,'circle',{cx:B,cy:318,r:6,fill:c.col.muted});
       const cap1=c.el(g,'text',{x:B,y:268,'text-anchor':'middle','font-size':16,fill:c.col.muted}); cap1.textContent='balance à plateaux';
-      const mL=c.el(g,'text',{x:B,y:300,'text-anchor':'middle','font-size':22,'font-weight':700,fill:c.col.c4});
-      const boxM=c.el(g,'rect',{x:B-70,y:276,width:140,height:34,rx:8,fill:'none',stroke:c.col.c4,'stroke-width':2.5,opacity:0});
       // dynamomètre : pied, bras, tube gradué, valise suspendue
-      c.el(g,'rect',{x:R-30,y:396,width:60,height:16,rx:5,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+      c.el(g,'rect',{x:R-22,y:396,width:44,height:16,rx:5,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
       c.el(g,'line',{x1:R,y1:396,x2:R,y2:74,stroke:c.col.line,'stroke-width':6});
       c.el(g,'line',{x1:R,y1:74,x2:H-8,y2:74,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
-      c.el(g,'rect',{x:H-26,y:74,width:52,height:44,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
-      [82,89,96,103,110].forEach(y=>c.el(g,'line',{x1:H-19,y1:y,x2:H-11,y2:y,stroke:c.col.muted,'stroke-width':2}));
-      const mrk=c.el(g,'rect',{x:H+2,y:95,width:14,height:6,rx:2,fill:pcol});
+      c.el(g,'rect',{x:H-21,y:74,width:42,height:44,rx:9,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+      [82,89,96,103,110].forEach(y=>c.el(g,'line',{x1:H-15,y1:y,x2:H-8,y2:y,stroke:c.col.muted,'stroke-width':2}));
+      const mrk=c.el(g,'rect',{x:H+1,y:95,width:11,height:6,rx:2,fill:pcol});
       c.el(g,'line',{x1:H,y1:118,x2:H,y2:130,stroke:c.col.muted,'stroke-width':3});
-      c.el(g,'path',{d:'M'+(H-15)+' 130 C'+(H-15)+' 116 '+(H+15)+' 116 '+(H+15)+' 130',fill:'none',stroke:c.col.c4,'stroke-width':5});
-      c.el(g,'rect',{x:H-30,y:130,width:60,height:46,rx:7,fill:c.col.c4,'fill-opacity':.9,stroke:c.col.bg,'stroke-width':2});
-      c.el(g,'line',{x1:H-30,y1:144,x2:H+30,y2:144,stroke:c.col.bg,'stroke-width':2,opacity:.5});
+      c.el(g,'path',{d:'M'+(H-11)+' 130 C'+(H-11)+' 116 '+(H+11)+' 116 '+(H+11)+' 130',fill:'none',stroke:c.col.c4,'stroke-width':5});
+      c.el(g,'rect',{x:H-24,y:130,width:48,height:46,rx:7,fill:c.col.c4,'fill-opacity':.9,stroke:c.col.bg,'stroke-width':2});
+      c.el(g,'line',{x1:H-24,y1:144,x2:H+24,y2:144,stroke:c.col.bg,'stroke-width':2,opacity:.5});
       c.el(g,'circle',{cx:H,cy:153,r:3.5,fill:c.col.ink});
       const arr=c.arrow(g,pcol,7);                       // flèche P, verticale vers le bas
       const pT=c.el(g,'text',{x:H-16,y:200,'text-anchor':'end','font-size':21,'font-weight':700,fill:pcol}); pT.textContent='P';
-      const pL=c.el(g,'text',{x:H-125,y:104,'text-anchor':'middle','font-size':22,'font-weight':700,fill:pcol});
-      const boxP=c.el(g,'rect',{x:H-200,y:80,width:150,height:34,rx:8,fill:'none',stroke:pcol,'stroke-width':2.5,opacity:0});
       const cap2=c.el(g,'text',{x:H,y:62,'text-anchor':'middle','font-size':16,fill:c.col.muted}); cap2.textContent='dynamomètre';
-      this[key]={g:g, beam:beam, B:B, H:H, mL:mL, pL:pL, arr:arr, mrk:mrk, boxM:boxM, boxP:boxP};
+      this[key]={g:g, beam:beam, B:B, H:H, arr:arr, mrk:mrk};
     };
     mk(ZONES[0], c.col.c1, 'zt');
     mk(ZONES[1], c.col.c3, 'zl');
     // ---------- comparaison (étape 3) ----------
-    this.cmpTxt=c.el(c.layer('cmp'),'text',{x:500,y:38,'text-anchor':'middle','font-size':20,opacity:0});
+    this.cmpTxt=c.el(c.layer('cmp'),'text',{x:335,y:38,'text-anchor':'middle','font-size':20,opacity:0});
     const t1=c.el(this.cmpTxt,'tspan',{fill:c.col.c4}); t1.textContent='m identique';
     const t2=c.el(this.cmpTxt,'tspan',{fill:c.col.muted}); t2.textContent=' — ';
     const t3=c.el(this.cmpTxt,'tspan',{fill:c.col.ink}); t3.textContent='P différent';
     // ---------- curseur de masse (étape 5) ----------
     const S=c.el(c.layer('slider'),'g',{opacity:0}); this.sliderG=S;
-    const ti=c.el(S,'text',{x:500,y:470,'text-anchor':'middle','font-size':16,fill:c.col.muted});
+    const ti=c.el(S,'text',{x:820,y:358,'text-anchor':'middle','font-size':16,fill:c.col.muted});
     ti.textContent='curseur de masse ';
     const tm=c.el(ti,'tspan',{fill:c.col.c4,'font-weight':700}); tm.textContent='m';
     c.el(S,'line',{x1:TR.x0,y1:TR.y,x2:TR.x1,y2:TR.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
@@ -98,9 +107,9 @@ VM.run({
     this.trackFat=c.el(S,'line',{x1:TR.x0,y1:TR.y,x2:TR.x1,y2:TR.y,stroke:'#000','stroke-width':26,'stroke-opacity':0});
     this.handleFat=c.el(S,'circle',{cx:TR.x0,cy:TR.y,r:22,fill:'#000','fill-opacity':0});
     this.handle=c.el(S,'circle',{cx:TR.x0,cy:TR.y,r:12,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
-    this.val=c.el(S,'text',{x:500,y:526,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c4});
-    const e1=c.el(S,'text',{x:TR.x0,y:528,'text-anchor':'middle','font-size':16,fill:c.col.muted}); e1.textContent='1 kg';
-    const e2=c.el(S,'text',{x:TR.x1,y:528,'text-anchor':'middle','font-size':16,fill:c.col.muted}); e2.textContent='50 kg';
+    this.val=c.el(S,'text',{x:820,y:452,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c4});
+    const e1=c.el(S,'text',{x:TR.x0,y:414,'text-anchor':'middle','font-size':16,fill:c.col.muted}); e1.textContent='1 kg';
+    const e2=c.el(S,'text',{x:TR.x1,y:414,'text-anchor':'middle','font-size':16,fill:c.col.muted}); e2.textContent='50 kg';
     const onMove=p=>{ const u=c.clamp((p.x-TR.x0)/(TR.x1-TR.x0),0,1); c.stop('m'); c.state.m=MMIN+Math.round(u*(MMAX-MMIN)); };
     c.drag(this.handle,onMove); c.drag(this.handleFat,onMove); c.drag(this.trackFat,onMove);
     this.live=c.formula.querySelector('#vm-live');
@@ -112,9 +121,12 @@ VM.run({
     // zones
     c.set(this.zt.g,{opacity:s.earth}); c.set(this.zl.g,{opacity:s.moon});
     // lectures : masse (balance) et poids (dynamomètre)
-    this.zt.mL.textContent=mStr; this.zl.mL.textContent=mStr;
-    this.zt.pL.textContent='P = '+fP(PT)+' N';
-    this.zl.pL.textContent='P = '+fP(PL)+' N';
+    this.rowM.v.textContent=mStr;
+    c.set(this.rowM.g,{opacity:Math.max(s.earth,s.moon)});
+    c.set(this.rowT.g,{opacity:s.earth});
+    c.set(this.rowL.g,{opacity:s.moon});
+    this.rowT.v.textContent='P = '+fP(PT)+' N';
+    this.rowL.v.textContent='P = '+fP(PL)+' N';
     // fléau de la balance : même bascule sur les deux astres quand m change
     const th=c.clamp((10-m)*1.5,-20,20);
     c.set(this.zt.beam,{transform:'rotate('+th.toFixed(2)+' '+this.zt.B+' 318)'});
@@ -126,8 +138,7 @@ VM.run({
     c.set(this.zt.mrk,{y:(82+(PT/490)*28-3).toFixed(1)});
     c.set(this.zl.mrk,{y:(82+(PL/490)*28-3).toFixed(1)});
     // surlignage comparatif et g des deux astres
-    c.set(this.zt.boxM,{opacity:s.cmp}); c.set(this.zt.boxP,{opacity:s.cmp});
-    c.set(this.zl.boxM,{opacity:s.cmp}); c.set(this.zl.boxP,{opacity:s.cmp});
+    c.set(this.rowM.b,{opacity:s.cmp}); c.set(this.rowT.b,{opacity:s.cmp}); c.set(this.rowL.b,{opacity:s.cmp});
     c.set(this.cmpTxt,{opacity:s.cmp});
     c.set(this.gLab[0],{opacity:s.gshow}); c.set(this.gLab[1],{opacity:s.gshow});
     // curseur de masse

@@ -15,7 +15,7 @@ const N1={x:-0.8660254,y:-0.5}, N2={x:0.8660254,y:-0.5};     // normales sortant
 const I1=50*D2R, AS=60*D2R;                                  // angle d’incidence, angle au sommet
 const KIN={x:Math.cos(-20*D2R),y:Math.sin(-20*D2R)};         // faisceau incident (i₁ = 50° avec la normale)
 const P0={x:P1.x-190*KIN.x,y:P1.y-190*KIN.y};                // départ du faisceau, à gauche
-const BARX=826;                                              // axe de la barre spectrale sur l’écran
+const BARX=615;                                              // axe de la barre spectrale (zone figure, x ≤ 640)
 const PHI_R=4*D2R, PHI_V=16*D2R;                             // angles dessinés, du rouge au violet (exagérés)
 
 const nOf=lam=>{const l=lam*1e-9; return 1.50+9.0e-15/(l*l);};        // λ en nm → indice du verre
@@ -86,20 +86,20 @@ VM.run({
       stroke:mut,'stroke-width':2,'stroke-dasharray':'6 6'});
     txt(PR,430,268,'normale',mut,16,'start');
 
-    // ---------- écran (à droite) + spectre ----------
+    // ---------- écran + spectre (zone figure, x ≤ 640) ----------
     const SC=c.layer('ecran');
     this.screenG=c.el(SC,'g',{opacity:0});
-    c.el(this.screenG,'rect',{x:788,y:50,width:162,height:450,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
-    txt(this.screenG,869,82,'écran',mut,17);
+    c.el(this.screenG,'rect',{x:594,y:130,width:42,height:290,rx:10,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(this.screenG,615,116,'écran',mut,17);
     this.specG=c.el(SC,'g',{opacity:0});
     const gr=c.el(this.specG,'linearGradient',{id:'specGrad',x1:0,y1:0,x2:0,y2:1});
     [700,650,600,550,500,450,400].forEach(l=>c.el(gr,'stop',{offset:((700-l)/300*100).toFixed(1)+'%','stop-color':wlColor(l)}));
     const yT=yOfLam(700), yB=yOfLam(400);
-    c.el(this.specG,'rect',{x:806,y:yT-8,width:40,height:yB-yT+16,rx:8,fill:'url(#specGrad)',stroke:ln,'stroke-width':1.5});
-    txt(this.specG,856,yT+5,'700\u00A0nm',c.col.c3,16,'start',700);
-    txt(this.specG,856,yT+24,'rouge',mut,16,'start');
-    txt(this.specG,856,yB-19,'violet',mut,16,'start');
-    txt(this.specG,856,yB+5,'400\u00A0nm',c.col.c3,16,'start',700);
+    c.el(this.specG,'rect',{x:603,y:yT-8,width:24,height:yB-yT+16,rx:6,fill:'url(#specGrad)',stroke:ln,'stroke-width':1.5});
+    txt(this.specG,636,yT-34,'700\u00A0nm',c.col.c3,15,'end',700);
+    txt(this.specG,636,yT-16,'rouge',mut,15,'end');
+    txt(this.specG,636,yB+28,'violet',mut,15,'end');
+    txt(this.specG,636,yB+46,'400\u00A0nm',c.col.c3,15,'end',700);
 
     // ---------- faisceau incident ----------
     const BM=c.layer('faisceau');
@@ -125,24 +125,36 @@ VM.run({
     this.cursor=c.el(UI,'circle',{r:13,fill:'#fff',stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.cursor,p=>{ c.stop('lam'); c.state.lam=c.clamp(lamOfY(p.y),400,700); });
 
-    // ---------- étiquettes fixes + relevés ----------
+    // ---------- étiquettes fixes + panneau de relevés (zone panneau, x ≥ 680) ----------
     const LB=c.layer('labels');
     txt(LB,60,66,'schéma, pas à l’échelle · écarts angulaires exagérés',mut,16,'start');
     const g4=geo(400), g7=geo(700), g5=geo(550);
-    this.readRng=c.el(LB,'text',{x:60,y:512,'font-size':19,'text-anchor':'start',fill:ink,opacity:0});
-    let p=c.el(this.readRng,'tspan',{}); p.textContent='λ\u00A0: ';
-    p=c.el(this.readRng,'tspan',{fill:c.col.c3}); p.textContent='400–700\u00A0nm';
-    p=c.el(this.readRng,'tspan',{}); p.textContent=' · n\u00A0: ';
-    p=c.el(this.readRng,'tspan',{fill:c.col.c4}); p.textContent=VM.fmt(g7.n,3)+'–'+VM.fmt(g4.n,3);
-    p=c.el(this.readRng,'tspan',{}); p.textContent=' · δ\u00A0: ';
-    p=c.el(this.readRng,'tspan',{fill:c.col.c1}); p.textContent=VM.fmt(g7.delta,1)+'°–'+VM.fmt(g4.delta,1)+'°';
-    this.readLive=c.el(LB,'text',{x:60,y:512,'font-size':22,'text-anchor':'start',fill:ink,opacity:0});
-    p=c.el(this.readLive,'tspan',{}); p.textContent='λ\u00A0= ';
-    this.lvLam=c.el(this.readLive,'tspan',{fill:c.col.c3}); this.lvLam.textContent=VM.fmt(550,0)+'\u00A0nm';
-    p=c.el(this.readLive,'tspan',{}); p.textContent=' · n\u00A0= ';
-    this.lvN=c.el(this.readLive,'tspan',{fill:c.col.c4}); this.lvN.textContent=VM.fmt(g5.n,3);
-    p=c.el(this.readLive,'tspan',{}); p.textContent=' · δ\u00A0= ';
-    this.lvD=c.el(this.readLive,'tspan',{fill:c.col.c1}); this.lvD.textContent=VM.fmt(g5.delta,1)+'°';
+    const PA=c.layer('panneau');
+    this.panelG=c.el(PA,'g',{opacity:0});
+    c.el(this.panelG,'rect',{x:700,y:60,width:260,height:210,rx:14,fill:c.col.panel,stroke:ln,'stroke-width':2});
+    txt(this.panelG,724,96,'relevés',mut,16,'start',700);
+    const vline=(par,y)=>c.el(par,'text',{x:724,y:y,'font-size':21,'text-anchor':'start',fill:ink});
+    this.readRng=c.el(PA,'g',{opacity:0});
+    const rL=vline(this.readRng,142);
+    let p=c.el(rL,'tspan',{}); p.textContent='λ\u00A0: ';
+    p=c.el(rL,'tspan',{fill:c.col.c3}); p.textContent='400–700\u00A0nm';
+    const rN=vline(this.readRng,180);
+    p=c.el(rN,'tspan',{}); p.textContent='n\u00A0: ';
+    p=c.el(rN,'tspan',{fill:c.col.c4}); p.textContent=VM.fmt(g7.n,3)+'–'+VM.fmt(g4.n,3);
+    const rD=vline(this.readRng,218);
+    p=c.el(rD,'tspan',{}); p.textContent='δ\u00A0: ';
+    p=c.el(rD,'tspan',{fill:c.col.c1}); p.textContent=VM.fmt(g7.delta,1)+'°–'+VM.fmt(g4.delta,1)+'°';
+    this.readLive=c.el(PA,'g',{opacity:0});
+    const lL=vline(this.readLive,142);
+    p=c.el(lL,'tspan',{}); p.textContent='λ\u00A0= ';
+    this.lvLam=c.el(lL,'tspan',{fill:c.col.c3}); this.lvLam.textContent=VM.fmt(550,0)+'\u00A0nm';
+    this.lvDot=c.el(this.readLive,'circle',{cx:930,cy:135,r:10,fill:wlColor(550),stroke:ln,'stroke-width':1.5});
+    const lN=vline(this.readLive,180);
+    p=c.el(lN,'tspan',{}); p.textContent='n\u00A0= ';
+    this.lvN=c.el(lN,'tspan',{fill:c.col.c4}); this.lvN.textContent=VM.fmt(g5.n,3);
+    const lD=vline(this.readLive,218);
+    p=c.el(lD,'tspan',{}); p.textContent='δ\u00A0= ';
+    this.lvD=c.el(lD,'tspan',{fill:c.col.c1}); this.lvD.textContent=VM.fmt(g5.delta,1)+'°';
 
     this.fLam=c.formula.querySelector('#fLam');
     this.fN=c.formula.querySelector('#fN');
@@ -170,8 +182,10 @@ VM.run({
     c.set(this.hlIn,{x1:P1.x,y1:P1.y,x2:g.p2.x,y2:g.p2.y,stroke:col,opacity:ho});
     c.set(this.hlOut,{x1:g.p2.x,y1:g.p2.y,x2:BARX,y2:yOfLam(lam),stroke:col,opacity:ho});
     // relevés : plage du spectre, puis valeur en direct au curseur
+    c.set(this.panelG,{opacity:s.in});
     c.set(this.readRng,{opacity:s.in*(1-ho)});
     c.set(this.readLive,{opacity:ho});
+    c.set(this.lvDot,{fill:col});
     this.lvLam.textContent=VM.fmt(lam,0)+'\u00A0nm';
     this.lvN.textContent=VM.fmt(g.n,3);
     this.lvD.textContent=VM.fmt(g.delta,1)+'°';

@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le différentiel · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Le différentiel</b></nav><span class="lt-acts"><a href="../pages/differentiel.html">▶ Animation</a><span class="lvl">Niveau 2</span></span></div></header>
+<article class="deep">
+<h1>Le différentiel</h1>
+<p class="lede">Dans un virage, la roue extérieure d'une voiture roule plus loin que la roue intérieure. Pourtant les deux restent posées au sol, sans crisper ni patiner. L'astuce qui rend cela possible s'appelle un différentiel.</p>
+
+<h2>L'idée</h2>
+<p>Quand une voiture tourne, les deux roues d'un même essieu ne parcourent pas la même distance : celle de l'extérieur suit un arc plus long. Si elles étaient reliées par un simple axe rigide, l'une devrait glisser ou patiner à chaque virage. Le différentiel résout ce problème : il permet aux deux roues de tourner à des vitesses différentes, tout en continuant à leur transmettre la puissance du moteur.</p>
+<div class="formula">Pour deux roues reliées par un différentiel :<br>
+(n<sub>gauche</sub> + n<sub>droite</sub>) / 2 = n<sub>boîtier</sub></div>
+<p>Ici, n est une vitesse de rotation (en tours par minute, tr/min). La vitesse de rotation du boîtier, imposée par le moteur, est toujours la <b>moyenne</b> des vitesses des deux roues. Si une roue accélère d'une quantité Δ, l'autre ralentit exactement de Δ. La somme des deux vitesses reste constante.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 1000 540" role="img" aria-label="Vue de dessus d'une voiture dans un virage, différentiel en coupe à droite">
+  <rect x="40" y="40" width="330" height="460" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="205" y="70" text-anchor="middle" font-size="15" fill="#8a95b3">Vue de dessus</text>
+  <circle cx="30" cy="270" r="620" fill="none" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <circle cx="30" cy="270" r="450" fill="none" stroke="#3a4566" stroke-width="1.5" stroke-dasharray="5 6"/>
+  <path d="M180 130 A 145 145 0 0 1 260 250" fill="none" stroke="#ff7a59" stroke-width="5"/>
+  <path d="M150 240 A 55 55 0 0 1 185 285" fill="none" stroke="#4fd1c5" stroke-width="5"/>
+  <rect x="150" y="120" width="110" height="230" rx="18" fill="#22304a" stroke="#ff7a59" stroke-width="2"/>
+  <rect x="185" y="240" width="40" height="80" fill="#3a4566"/>
+  <rect x="140" y="100" width="70" height="34" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2"/>
+  <rect x="200" y="100" width="70" height="34" rx="8" fill="none" stroke="#7cc4ff" stroke-width="2"/>
+  <text x="205" y="390" text-anchor="middle" font-size="14" fill="#8a95b3">roue extérieure : arc plus long</text>
+  <text x="205" y="412" text-anchor="middle" font-size="14" fill="#8a95b3">roue intérieure : arc plus court</text>
+
+  <rect x="380" y="40" width="330" height="460" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="545" y="70" text-anchor="middle" font-size="15" fill="#8a95b3">Différentiel en coupe</text>
+  <circle cx="545" cy="300" r="130" fill="none" stroke="#ffd166" stroke-width="5"/>
+  <circle cx="545" cy="300" r="18" fill="#ffd166"/>
+  <circle cx="495" cy="300" r="24" fill="none" stroke="#4fd1c5" stroke-width="4"/>
+  <circle cx="595" cy="300" r="24" fill="none" stroke="#4fd1c5" stroke-width="4"/>
+  <line x1="400" y1="300" x2="471" y2="300" stroke="#7cc4ff" stroke-width="8"/>
+  <line x1="619" y1="300" x2="690" y2="300" stroke="#7cc4ff" stroke-width="8"/>
+  <text x="470" y="150" font-size="14" fill="#8a95b3">couronne</text>
+  <text x="600" y="150" font-size="14" fill="#8a95b3">(boîtier)</text>
+  <text x="495" y="360" text-anchor="middle" font-size="14" fill="#4fd1c5">satellites</text>
+  <text x="640" y="250" font-size="14" fill="#7cc4ff">demi-arbres</text>
+  <text x="700" y="180" font-size="14" fill="#ff7a59">pignon</text>
+  <text x="700" y="200" font-size="14" fill="#ff7a59">d'attaque</text>
+
+  <rect x="680" y="40" width="330" height="460" fill="none" stroke="#3a4566" stroke-width="2"/>
+  <text x="845" y="70" text-anchor="middle" font-size="15" fill="#8a95b3">Panneau des vitesses</text>
+  <text x="700" y="110" font-size="14" fill="#7cc4ff">roue gauche :</text>
+  <text x="700" y="150" font-size="14" fill="#7cc4ff">roue droite :</text>
+  <text x="700" y="190" font-size="14" fill="#ffd166">moyenne :</text>
+  <text x="700" y="240" font-size="14" fill="#8a95b3">boîtier entraîné</text>
+  <text x="700" y="260" font-size="14" fill="#8a95b3">par le moteur</text>
+</svg>
+<figcaption>À gauche, la voiture dans le virage : les deux arcs ont des longueurs différentes. Au centre, la couronne (jaune) entraîne le boîtier ; à l'intérieur, deux satellites tournent sur leur propre axe et distribuent le mouvement aux demi-arbres (bleu), donc aux roues. À droite, le panneau affiche les vitesses de chaque roue et la moyenne.</figcaption>
+</figure>
+<ol>
+  <li>Le boîtier, solidaire de la couronne, est entraîné par le pignon d'attaque relié à l'arbre de transmission. Il tourne à la vitesse que donne le moteur, après réduction.</li>
+  <li>À l'intérieur, deux axes de croisement portent les <b>satellites</b>, de petits engrenages coniques qui touchent deux <b>planétaires</b>, eux-mêmes reliés chacun à un demi-arbre, donc à une roue.</li>
+  <li>En ligne droite, les deux roues subissent la même résistance : les satellites ne tournent pas sur eux-mêmes et tout l'ensemble tourne en bloc. Chaque roue reçoit alors exactement la moitié du couple.</li>
+  <li>Dans un virage, le sol impose des vitesses différentes. Les satellites se mettent alors à tourner sur leur propre axe : ils <b>ajoutent</b> de la vitesse à la roue extérieure et en <b>retirent</b> de la même quantité à la roue intérieure.</li>
+  <li>Résultat : la somme des vitesses des deux roues reste égale au double de celle du boîtier, quelle que soit la différence entre elles.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Le boîtier tourne à 300 tr/min. En ligne droite, chaque roue fait 300 tr/min. Dans un virage serré, les satellites tournent et l'on mesure 340 tr/min à gauche et 260 tr/min à droite : (340 + 260) / 2 = 300 tr/min. Le boîtier, lui, n'a pas changé de vitesse.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Une roue sur la glace fait tourner l'autre en arrière. »</b> Presque : sur une roue bloquée par le frein ou le manque d'adhérence, l'autre peut tourner <b>deux fois plus vite</b> que le boîtier, mais toujours dans le même sens. C'est le piège classique du différentiel : il ne bloque jamais une roue pour faire avancer l'autre.</div>
+<div class="note pitfall"><b>« Le différentiel répartit le couple également. »</b> Vrai en ligne droite, mais c'est le couple le plus <b>faible</b> qui gagne : la roue sans adhérence tourne à vide et la roue qui a de la prise ne reçoit que ce couple réduit. C'est pour cela qu'un différentiel bloqué, qui impose la même vitesse aux deux roues, aide sur la boue ou la neige.</div>
+<div class="note"><b>Sans différentiel.</b> Sur un kart ou sur les ancienschars de course à deux roues motrices rigides, l'essieu est d'une seule pièce. En virage, une roue glisse un peu : les pneus s'usent, le châssis tire tout droit quand on accélère. Les trains de chemin de fer n'ont pas de différentiel : les roues sont coniques et se décalent légèrement dans les courbes.</div>
+<div class="note"><b>Et sur la glace, alors ?</b> Si une roue est sur la glace et l'autre sur le sec, le différentiel envoie tout le couple vers la roue qui patine. La voiture n'avance plus : c'est la limite du système, corrigée sur les voitures modernes par des différentiels à glissement limité ou contrôlés électroniquement.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Le principe est ancien : une girouette chinoise du III<sup>e</sup> siècle, le char pointant le sud, utilisait déjà un train d'engrenages différentiel pour garder une figurine orientée vers une direction fixe. Mais c'est en <b>1827</b> que l'horloger français <b>Onésiphore Pecqueur</b> brevette le différentiel mécanique pour véhicule à vapeur, exactement dans le but décrit ici : permettre aux roues d'un même essieu de tourner à des vitesses différentes.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="engrenages.html">Les engrenages</a></li>
+  <li><a href="courroie.html">La courroie</a></li>
+  <li><a href="treuil.html">Le treuil</a></li>
+  <li><a href="velo.html">Chaîne de vélo et dérailleur</a></li>
+  <li><a href="boite-vitesses.html">Boîte de vitesses et embrayage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/differentiel.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

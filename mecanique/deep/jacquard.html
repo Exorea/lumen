@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le métier Jacquard · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Le métier Jacquard</b></nav><span class="lt-acts"><a href="../pages/jacquard.html">▶ Animation</a><span class="lvl">Niveau 3</span></span></div></header>
+<article class="deep">
+<h1>Le métier Jacquard</h1>
+<p class="lede">Un trou dans une carte de carton, et voilà un fil qui se lève. Le métier Jacquard tisse des motifs complexes en lisant des cartes perforées, l'une après l'autre, comme on lit une partition : la première machine à exécuter ce qu'on appellerait aujourd'hui un programme.</p>
+
+<h2>L'idée</h2>
+<p>Un tissu est fait de deux familles de fils : la <b>chaîne</b>, tendue dans la longueur, et la <b>trame</b>, passée en travers. Pour tisser, on lève certains fils de chaîne, on passe la navette dans l'ouverture formée, puis on recommence, ligne après ligne. L'idée de Jacquard : confier le choix des fils à lever à des <b>cartes perforées</b>. Une carte représente une ligne du motif, avec une position par fil de chaîne, percée ou pleine.</p>
+<div class="formula">trou → l'aiguille passe → crochet levé → fil de chaîne levé<br>
+plein → l'aiguille repoussée → fil de chaîne baissé</div>
+<p>Chaque position n'a que deux états possibles : trou ou plein. Elle porte donc une information binaire, un oui/non, la plus petite unité d'information qu'on puisse stocker. Une carte de 1 000 positions vaut 1 000 de ces oui/non. Enchaînées bout à bout, les cartes forment un programme : la machine le relit ligne après ligne, sans que personne ne touche aux fils.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<p>Suivons une seule ligne de tissage, sur un métier simplifié à huit fils.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Une carte perforée tâtée par huit aiguilles : les aiguilles qui passent par un trou lèvent leur fil de chaîne, la navette passe dessous, et la ligne correspondante du tissu se complète">
+  <rect x="68" y="45" width="34" height="210" fill="#3a4566" stroke="#8a95b3" stroke-width="1"/>
+  <circle cx="85" cy="62" r="7" fill="#262e4d" stroke="#8a95b3" stroke-width="1"/>
+  <circle cx="85" cy="89" r="7" fill="#e9edf5"/>
+  <circle cx="85" cy="116" r="7" fill="#e9edf5"/>
+  <circle cx="85" cy="143" r="7" fill="#e9edf5"/>
+  <circle cx="85" cy="170" r="7" fill="#e9edf5"/>
+  <circle cx="85" cy="197" r="7" fill="#e9edf5"/>
+  <circle cx="85" cy="224" r="7" fill="#e9edf5"/>
+  <circle cx="85" cy="251" r="7" fill="#262e4d" stroke="#8a95b3" stroke-width="1"/>
+  <line x1="114" y1="62" x2="170" y2="62" stroke="#8a95b3" stroke-width="3.5"/>
+  <line x1="94" y1="89" x2="196" y2="89" stroke="#ff7a59" stroke-width="3.5"/>
+  <line x1="94" y1="116" x2="196" y2="116" stroke="#ff7a59" stroke-width="3.5"/>
+  <line x1="94" y1="143" x2="196" y2="143" stroke="#ff7a59" stroke-width="3.5"/>
+  <line x1="94" y1="170" x2="196" y2="170" stroke="#ff7a59" stroke-width="3.5"/>
+  <line x1="94" y1="197" x2="196" y2="197" stroke="#ff7a59" stroke-width="3.5"/>
+  <line x1="94" y1="224" x2="196" y2="224" stroke="#ff7a59" stroke-width="3.5"/>
+  <line x1="114" y1="251" x2="170" y2="251" stroke="#8a95b3" stroke-width="3.5"/>
+  <circle cx="200" cy="89" r="4.5" fill="#ff7a59"/>
+  <circle cx="200" cy="116" r="4.5" fill="#ff7a59"/>
+  <circle cx="200" cy="143" r="4.5" fill="#ff7a59"/>
+  <circle cx="200" cy="170" r="4.5" fill="#ff7a59"/>
+  <circle cx="200" cy="197" r="4.5" fill="#ff7a59"/>
+  <circle cx="200" cy="224" r="4.5" fill="#ff7a59"/>
+  <text x="85" y="278" text-anchor="middle" font-size="13" fill="#8a95b3">carte perforée</text>
+  <text x="150" y="33" text-anchor="middle" font-size="13" fill="#8a95b3">aiguilles</text>
+  <text x="212" y="33" text-anchor="middle" font-size="13" fill="#8a95b3">crochets</text>
+  <line x1="222" y1="148" x2="236" y2="148" stroke="#8a95b3" stroke-width="2" stroke-dasharray="4 4"/>
+  <polygon points="244,148 234,143 234,153" fill="#8a95b3"/>
+  <rect x="246" y="36" width="172" height="8" fill="#3a4566" stroke="#8a95b3" stroke-width="1"/>
+  <text x="332" y="26" text-anchor="middle" font-size="13" fill="#8a95b3">fils de chaîne</text>
+  <line x1="254" y1="44" x2="254" y2="205" stroke="#8a95b3" stroke-width="5"/>
+  <line x1="276" y1="44" x2="276" y2="140" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="298" y1="44" x2="298" y2="140" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="320" y1="44" x2="320" y2="140" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="342" y1="44" x2="342" y2="140" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="364" y1="44" x2="364" y2="140" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="386" y1="44" x2="386" y2="140" stroke="#4fd1c5" stroke-width="5"/>
+  <line x1="408" y1="44" x2="408" y2="205" stroke="#8a95b3" stroke-width="5"/>
+  <rect x="246" y="160" width="160" height="22" rx="11" fill="#7cc4ff"/>
+  <polygon points="416,171 404,163 404,179" fill="#7cc4ff"/>
+  <text x="326" y="198" text-anchor="middle" font-size="13" fill="#8a95b3">navette</text>
+  <line x1="246" y1="208" x2="420" y2="208" stroke="#3a4566" stroke-width="3"/>
+  <rect x="447" y="57" width="19" height="19" fill="#3a4566"/>
+  <rect x="468" y="57" width="19" height="19" fill="#3a4566"/>
+  <rect x="489" y="57" width="19" height="19" fill="#3a4566"/>
+  <rect x="510" y="57" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="57" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="57" width="19" height="19" fill="#3a4566"/>
+  <rect x="573" y="57" width="19" height="19" fill="#3a4566"/>
+  <rect x="594" y="57" width="19" height="19" fill="#3a4566"/>
+  <rect x="447" y="78" width="19" height="19" fill="#3a4566"/>
+  <rect x="468" y="78" width="19" height="19" fill="#3a4566"/>
+  <rect x="489" y="78" width="19" height="19" fill="#ffd166"/>
+  <rect x="510" y="78" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="78" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="78" width="19" height="19" fill="#ffd166"/>
+  <rect x="573" y="78" width="19" height="19" fill="#3a4566"/>
+  <rect x="594" y="78" width="19" height="19" fill="#3a4566"/>
+  <rect x="447" y="99" width="19" height="19" fill="#3a4566"/>
+  <rect x="468" y="99" width="19" height="19" fill="#ffd166"/>
+  <rect x="489" y="99" width="19" height="19" fill="#ffd166"/>
+  <rect x="510" y="99" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="99" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="99" width="19" height="19" fill="#ffd166"/>
+  <rect x="573" y="99" width="19" height="19" fill="#ffd166"/>
+  <rect x="594" y="99" width="19" height="19" fill="#3a4566"/>
+  <rect x="447" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="468" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="489" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="510" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="573" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="594" y="120" width="19" height="19" fill="#ffd166"/>
+  <rect x="447" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="468" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="489" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="510" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="573" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="594" y="141" width="19" height="19" fill="#ffd166"/>
+  <rect x="447" y="162" width="19" height="19" fill="#3a4566"/>
+  <rect x="468" y="162" width="19" height="19" fill="#ffd166"/>
+  <rect x="489" y="162" width="19" height="19" fill="#ffd166"/>
+  <rect x="510" y="162" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="162" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="162" width="19" height="19" fill="#ffd166"/>
+  <rect x="573" y="162" width="19" height="19" fill="#ffd166"/>
+  <rect x="594" y="162" width="19" height="19" fill="#3a4566"/>
+  <rect x="447" y="183" width="19" height="19" fill="#3a4566"/>
+  <rect x="468" y="183" width="19" height="19" fill="#3a4566"/>
+  <rect x="489" y="183" width="19" height="19" fill="#ffd166"/>
+  <rect x="510" y="183" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="183" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="183" width="19" height="19" fill="#ffd166"/>
+  <rect x="573" y="183" width="19" height="19" fill="#3a4566"/>
+  <rect x="594" y="183" width="19" height="19" fill="#3a4566"/>
+  <rect x="447" y="204" width="19" height="19" fill="#3a4566"/>
+  <rect x="468" y="204" width="19" height="19" fill="#3a4566"/>
+  <rect x="489" y="204" width="19" height="19" fill="#3a4566"/>
+  <rect x="510" y="204" width="19" height="19" fill="#ffd166"/>
+  <rect x="531" y="204" width="19" height="19" fill="#ffd166"/>
+  <rect x="552" y="204" width="19" height="19" fill="#3a4566"/>
+  <rect x="573" y="204" width="19" height="19" fill="#3a4566"/>
+  <rect x="594" y="204" width="19" height="19" fill="#3a4566"/>
+  <rect x="443" y="95" width="178" height="27" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="529" y="252" text-anchor="middle" font-size="13" fill="#8a95b3">le tissu</text>
+</svg>
+<figcaption>Un rang de tissage : la carte est plaquée contre les aiguilles. Face à un trou, l'aiguille avance, accroche son crochet et lève le fil de chaîne (en turquoise) ; face au plein, elle est repoussée et le fil reste en bas (en gris). La navette passe son fil de trame sous les fils levés : la ligne entourée de turquoise, celle de la carte montrée, se complète.</figcaption>
+</figure>
+<ol>
+  <li>La carte vient se plaquer contre la rangée d'aiguilles : <b>une aiguille par fil de chaîne</b>, chaque aiguille en face de sa position.</li>
+  <li>Face à un trou, l'aiguille avance au travers et accroche son crochet : le crochet est soulevé, et le fil de chaîne avec lui. Face au plein, la carte pousse l'aiguille en arrière : rien ne se lève.</li>
+  <li>Les fils levés forment une ouverture. La navette la traverse en déposant le fil de trame, qui passe sous les fils levés.</li>
+  <li>Les fils retombent : le fil de trame se retrouve pris en sandwich, au-dessus de certains fils de chaîne, en dessous des autres. C'est cet entrelacement qui fait le tissu.</li>
+  <li>La carte suivante prend la place : d'autres fils se lèvent, une nouvelle ligne se tisse. Ligne après ligne, le motif apparaît.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Une carte porte une position par fil. Pour un tissu de 8 fils de large, chaque carte porte 8 cases trou ou plein ; un motif losange de 8 lignes demande 8 cartes, soit 8 × 8 = 64 cases. Un tissu de 1 000 fils de large demande 1 000 positions par carte, et un dessin de 1 000 lignes jusqu'à 1 000 cartes : 1 000 × 1 000 = 1 000 000 de cases à percer ou boucher. Un million de oui/non, rien que pour un motif — et c'est suffisant, car chaque case ne dit qu'une chose.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'important, c'est le plein. » Faux.</b> C'est le <b>trou</b> qui agit : il laisse entrer l'aiguille, donc il déclenche le levage du fil. Le plein, lui, dit « ne rien faire ». On convient souvent que trou = 1 et plein = 0 ; le choix inverse serait possible, mais il faut fixer la convention une fois pour toutes, sinon tous les fils se lèvent à l'envers.</div>
+<div class="note pitfall"><b>« La machine invente le motif. » Non.</b> Le dessin est préparé avant le tissage : un peintre le crée, puis un ouvrier spécialisé le reporte case par case sur les cartes, le travail appelé « mise en carte ». La machine exécute fidèlement ce programme — y compris les fautes de poinçonnage.</div>
+<div class="note"><b>Une carte abîmée coûte cher.</b> Une seule case percée par erreur lève un fil qu'il ne fallait pas lever, chaque fois que la carte repasse. La faute se répète donc sur toute la longueur du tissu, à intervalle régulier. Les cartons étaient vérifiés avec soin.</div>
+<div class="note"><b>Le motif se répète tout seul.</b> Les cartes sont cousues bout à bout en boucle : après la dernière, la première revient. Un motif de ruban peut se tisser sans fin avec une courte pile de cartes ; plus le dessin est grand, plus la pile est longue.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>L'idée des cartes perforées mûrit à Lyon, capitale de la soie. Basile Bouchon y adapte en <b>1725</b> un ruban de papier perforé ; en <b>1728</b>, Jean-Baptiste Falcon remplace le ruban par une suite de cartes ; en <b>1745</b>, Jacques de Vaucanson automatise un métier commandé par un tambour de papier perforé. <b>Joseph Marie Jacquard</b> (1752–1834) réunit ces éléments en un métier fiable et rapide, mis au point en <b>1804</b>, qui se répand rapidement dans les ateliers. Vers 1839, on tisse même son portrait en soie avec environ 24 000 cartes. Les cartes perforées dépasseront le tissage : Charles Babbage prévoit de les utiliser pour sa machine analytique dans les années 1830, et Herman Hollerith les applique au recensement américain de 1890 ; elles serviront aux ordinateurs jusque dans les années 1970.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="came.html">Came et poussoir : un profil qui commande un mouvement</a></li>
+  <li><a href="cliquet.html">Cliquet et roue libre : l'avance pas à pas</a></li>
+  <li><a href="engrenages.html">Les engrenages</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/jacquard.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

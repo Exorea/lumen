@@ -1,0 +1,163 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Cinq, neuf, vingt-cinq</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Cinq, neuf, vingt-cinq : ×5 = ×10 puis ÷ 2 ; ×9 = ×10 − n ; ×25 = ×100 puis ÷ 4.
+   Une barre de longueur n traverse deux machines ; les longueurs sont schématiques
+   (échelle en racine), les nombres exacts vivent sur les barres et dans le panneau.
+   Dernière étape : on choisit le multiplicateur et on glisse n de 1 à 99. */
+const FI=v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,' ');  // 4800 → « 4 800 »
+const X0=60, LMAX=570;       // barres : origine et longueur maximale
+const RY=[66,238,410];       // haut des trois rangées de barres (hauteur 36)
+const MX=123;                // axe vertical des machines
+
+VM.run({
+  title:'Cinq, neuf, vingt-cinq', level:'Calcul mental',
+  base:{mk:0,n:64,rB:0,rC:0,why:0,gen:0,free:0,formula:0,handles:0},
+  hint:'✋ choisis ×5, ×9 ou ×25, puis glisse n',
+  formula:'<span style="color:var(--c1)">n × 5</span><span>= n × 10 ÷ 2</span><span>·</span><span style="color:var(--c1)">n × 9</span><span>= 10n − n</span><span>·</span><span style="color:var(--c1)">n × 25</span><span>= n × 100 ÷ 4</span>',
+  steps:[
+    {caption:'×5 : d’abord ×10, la barre s’allonge.', state:{rB:1}, dur:4600},
+    {caption:'Puis ÷ 2 : 640 ÷ 2 = 320.', tag:'exemple', state:{rC:1}, dur:5200},
+    {caption:'×5 = ×10 puis ÷ 2 : 5 = 10 ÷ 2.', tag:'règle', state:{why:1}, dur:5600},
+    {caption:'×9 = ×10 − n : 70 − 7 = 63.', tag:'exemple', state:{why:0,mk:1,n:7}, dur:5600},
+    {caption:'×25 = ×100 ÷ 4 : 4 800 ÷ 4 = 1 200.', tag:'exemple', state:{mk:2,n:48}, dur:5600},
+    {caption:'Même tour : ×50, ×99… un multiple voisin.', tag:'règle', state:{gen:1,formula:1}, dur:6400},
+    {caption:'À toi : choisis le multiplicateur, glisse n.', state:{gen:0,free:1,handles:1,n:42}, hold:true},
+  ],
+  setup(c){
+    const AR=c.layer('fleches'), BA=c.layer('barres'), MA=c.layer('machines'),
+          LB=c.layer('etiquettes'), RA=c.layer('rail'), PA=c.layer('panneau');
+    // flèches du circuit (sous les blocs) et barres
+    this.f1=c.arrow(AR,c.col.c1,5); this.f2=c.arrow(AR,c.col.c1,5);
+    this.f1.g.setAttribute('opacity',0); this.f2.g.setAttribute('opacity',0);
+    this.bA=c.el(BA,'rect',{x:X0,y:RY[0],height:36,rx:8,fill:c.col.c3,width:180});
+    this.bB=c.el(BA,'rect',{x:X0,y:RY[1],height:36,rx:8,fill:c.col.c1,opacity:0});
+    this.bC=c.el(BA,'rect',{x:X0,y:RY[2],height:36,rx:8,fill:c.col.good,opacity:0});
+    // machines
+    const bloc=y=>c.el(MA,'rect',{x:X0,y:y,width:126,height:56,rx:12,fill:c.col.panel,stroke:c.col.c1,'stroke-width':4,opacity:0});
+    this.mB1=bloc(142); this.mB2=bloc(314);
+    this.mT1=c.el(MA,'text',{x:MX,y:180,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.mT2=c.el(MA,'text',{x:MX,y:352,'font-size':28,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,opacity:0});
+    this.mT1.textContent='× 10'; this.mT2.textContent='÷ 2';
+    // étiquettes des barres : dedans si la barre est assez longue, sinon au bout
+    const labEl=y=>c.el(LB,'text',{x:X0+16,y:y,'font-size':26,'font-weight':700});
+    this.lA=labEl(RY[0]+27); this.lB=labEl(RY[1]+27); this.lC=labEl(RY[2]+27);
+    this.lB.setAttribute('opacity',0); this.lC.setAttribute('opacity',0);
+    this.note=c.el(LB,'text',{x:632,y:58,'font-size':16,'text-anchor':'end',fill:c.col.muted});
+    this.note.textContent='barres pas à l’échelle';
+    this.place=(el,txt,L,coul)=>{
+      el.textContent=txt;
+      if(L>=txt.length*15+34) c.set(el,{x:X0+L-14,'text-anchor':'end',fill:c.col.bg});
+      else c.set(el,{x:X0+Math.max(3,L)+16,'text-anchor':'start',fill:coul});
+    };
+    // rail de n (dernière étape) : 1 → 99 sur x 60 → 615
+    this.railG=c.el(RA,'g',{opacity:0});
+    c.el(this.railG,'line',{x1:X0,y1:476,x2:615,y2:476,stroke:c.col.line,'stroke-width':5,'stroke-linecap':'round'});
+    for(let k=0;k<10;k++){
+      const v=(k<9)?1+k*10:99, x=X0+(v-1)*555/98;
+      c.el(this.railG,'line',{x1:x,y1:468,x2:x,y2:484,stroke:c.col.muted,'stroke-width':3});
+    }
+    const t1=c.el(this.railG,'text',{x:62,y:460,'font-size':16,fill:c.col.muted}); t1.textContent='1';
+    const t2=c.el(this.railG,'text',{x:613,y:460,'font-size':16,'text-anchor':'end',fill:c.col.muted}); t2.textContent='99';
+    this.hd=c.el(this.railG,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.hit=c.el(this.railG,'circle',{r:20,fill:'transparent',opacity:0});
+    c.drag(this.hit,p=>{c.stop('n'); c.state.n=c.clamp(Math.round(1+(p.x-X0)*98/555),1,99);});
+    // panneau de droite : n, sélecteur, passage, résultat
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const nT=c.el(PA,'text',{x:820,y:100,'font-size':34,'text-anchor':'middle'});
+    const na=c.el(nT,'tspan',{fill:c.col.ink}); na.textContent='n = ';
+    this.nB=c.el(nT,'tspan',{fill:c.col.c3,'font-weight':700}); this.nB.textContent='64';
+    this.sel=[];
+    ['× 5','× 9','× 25'].forEach((txt,k)=>{
+      const x=700+k*83;
+      const r=c.el(PA,'rect',{x:x,y:128,width:74,height:52,rx:10,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+      const e=c.el(PA,'text',{x:x+37,y:163,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+      e.textContent=txt; e.style.pointerEvents='none';
+      this.sel.push({r,e});
+      c.drag(r,()=>{},()=>{c.stop('mk'); c.state.mk=k;});
+    });
+    const chainTxt=(y,f0,f1,f2)=>{
+      const e=c.el(PA,'text',{x:820,y:y,'font-size':24,'text-anchor':'middle',opacity:0});
+      return {e,a:c.el(e,'tspan',{fill:f0}),b:c.el(e,'tspan',{fill:f1}),d:c.el(e,'tspan',{fill:f2,'font-weight':700})};
+    };
+    this.pas1=chainTxt(236,c.col.c3,c.col.c1,c.col.c1);
+    this.pas2=chainTxt(284,c.col.c1,c.col.c1,c.col.good);
+    const genTxt=(y,head,rest)=>{
+      const e=c.el(PA,'text',{x:820,y:y,'font-size':24,'text-anchor':'middle',opacity:0});
+      const h=c.el(e,'tspan',{fill:c.col.c1,'font-weight':700}); h.textContent=head;
+      const r=c.el(e,'tspan',{fill:c.col.ink}); r.textContent=rest;
+      return e;
+    };
+    this.g1=genTxt(236,'× 50 ','= × 100 ÷ 2');
+    this.g2=genTxt(284,'× 99 ','= × 100 − n');
+    this.tpe=c.el(PA,'text',{x:820,y:348,'font-size':30,'font-weight':700,'text-anchor':'middle',opacity:0});
+    this.pea=c.el(this.tpe,'tspan',{fill:c.col.c3});
+    this.peb=c.el(this.tpe,'tspan',{fill:c.col.ink}); this.peb.textContent=' × 5';
+    this.tpr=c.el(PA,'text',{x:820,y:412,'font-size':54,'font-weight':700,'text-anchor':'middle',opacity:0});
+    const ra=c.el(this.tpr,'tspan',{fill:c.col.ink}); ra.textContent='= ';
+    this.prb=c.el(this.tpr,'tspan',{fill:c.col.good}); this.prb.textContent='320';
+    this.tpw=c.el(PA,'text',{x:820,y:466,'font-size':22,'text-anchor':'middle',opacity:0});
+    const wa=c.el(this.tpw,'tspan',{fill:c.col.muted}); wa.textContent='car ';
+    const wb=c.el(this.tpw,'tspan',{fill:c.col.c1,'font-weight':700}); wb.textContent='5 = 10 ÷ 2';
+  },
+  render(c,s,t){
+    const q=Math.round(s.mk), nk=Math.max(1,Math.round(s.n));
+    const K=(q===2)?100:10, m=[5,9,25][q];
+    const vB=nk*K, vC=nk*m;
+    // échelle : la barre intermédiaire remplit le cadre (étapes fixées),
+    // en mode libre elle suit n de 1 à 99 (retour visuel du glissement)
+    const G=(LMAX/Math.sqrt(vB))*(1-s.free)+(LMAX/Math.sqrt(99*K))*s.free;
+    const LA=G*Math.sqrt(nk), LB=G*Math.sqrt(vB)*s.rB, LC=G*Math.sqrt(vC)*s.rC;
+    // barres et étiquettes
+    c.set(this.bA,{width:Math.max(3,LA)});
+    c.set(this.bB,{width:Math.max(3,LB),opacity:s.rB});
+    c.set(this.bC,{width:Math.max(3,LC),opacity:s.rC});
+    this.place(this.lA,FI(nk),LA,c.col.c3);
+    this.place(this.lB,FI(vB),LB,c.col.c1);  c.set(this.lB,{opacity:s.rB});
+    this.place(this.lC,FI(vC),LC,c.col.good); c.set(this.lC,{opacity:s.rC});
+    // machines et flèches
+    this.mT1.textContent=(q===2)?'× 100':'× 10';
+    this.mT2.textContent=(q===0)?'÷ 2':((q===1)?('− '+nk):'÷ 4');
+    const puls=4+1.3*(0.5+0.5*Math.sin(2*Math.PI*t/2.6));
+    c.set(this.mB1,{opacity:s.rB,'stroke-width':puls});
+    c.set(this.mB2,{opacity:s.rC,'stroke-width':puls});
+    c.set(this.mT1,{opacity:s.rB}); c.set(this.mT2,{opacity:s.rC});
+    this.f1.set({x:MX,y:104},{x:MX,y:234},s.rB);
+    this.f2.set({x:MX,y:276},{x:MX,y:406},s.rC);
+    // rail et poignée
+    c.set(this.railG,{opacity:s.handles});
+    const hx=X0+(nk-1)*555/98;
+    c.set(this.hd,{cx:hx,cy:476});
+    c.set(this.hit,{cx:hx,cy:476});
+    const act=s.handles>0.5;
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.hit.style.cursor=act?'grab':'default';
+    // sélecteur
+    for(let k=0;k<3;k++){
+      const on=(q===k), o=this.sel[k];
+      c.set(o.r,{fill:on?c.col.acc:c.col.panel,stroke:on?c.col.acc:c.col.line,'stroke-width':on?4:3});
+      c.set(o.e,{fill:on?c.col.bg:c.col.muted});
+      o.r.style.pointerEvents=act?'all':'none';
+      o.r.style.cursor=act?'pointer':'default';
+    }
+    // panneau : valeurs du passage, en direct
+    this.nB.textContent=FI(nk);
+    this.pas1.a.textContent=FI(nk)+' ';
+    this.pas1.b.textContent='× '+K+' ';
+    this.pas1.d.textContent='= '+FI(vB);
+    this.pas2.a.textContent=FI(vB)+' ';
+    this.pas2.b.textContent=(q===1)?('− '+nk+' '):((q===0)?'÷ 2 ':'÷ 4 ');
+    this.pas2.d.textContent='= '+FI(vC);
+    c.set(this.pas1.e,{opacity:s.rB*(1-s.gen)});
+    c.set(this.pas2.e,{opacity:s.rC*(1-s.gen)});
+    c.set(this.g1,{opacity:s.gen});
+    c.set(this.g2,{opacity:s.gen});
+    this.pea.textContent=FI(nk); this.peb.textContent=' × '+m;
+    this.prb.textContent=FI(vC);
+    c.set(this.tpe,{opacity:s.rC});
+    c.set(this.tpr,{opacity:s.rC});
+    c.set(this.tpw,{opacity:s.why});
+  },
+});
+</script></body></html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Compter jusqu’à 31 sur une main</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Compter jusqu’à 31 sur une main : chaque doigt vaut le double du précédent (1, 2, 4, 8, 16),
+   levé il ajoute sa valeur, baissé il la retire : une main = un nombre binaire à cinq chiffres. */
+const VX=[1,2,4,8,16], FX=[150,240,330,420,544];   // valeur et axe de chaque doigt, auriculaire → pouce
+const PALY=360, SUMY=494;
+function mix(a,b,t){ // interpolation entre deux couleurs #rrggbb
+  const A=[parseInt(a.slice(1,3),16),parseInt(a.slice(3,5),16),parseInt(a.slice(5,7),16)];
+  const B=[parseInt(b.slice(1,3),16),parseInt(b.slice(3,5),16),parseInt(b.slice(5,7),16)];
+  return 'rgb('+Math.round(A[0]+(B[0]-A[0])*t)+','+Math.round(A[1]+(B[1]-A[1])*t)+','+Math.round(A[2]+(B[2]-A[2])*t)+')';
+}
+
+VM.run({
+  title:'Compter jusqu’à 31 sur une main', level:'Calcul mental',
+  base:{f1:0,f2:0,f4:0,f8:0,f16:0,vals:0,blink:0,sum:0,why:0,limit:0,formula:0,handles:0},
+  hint:'✋ touche les doigts pour compter',
+  steps:[
+    {caption:'Chaque doigt vaut le double du précédent.', tag:'règle', state:{vals:1}, dur:5200},
+    {caption:'Lever ajoute 8, baisser retire : un compteur.', state:{blink:1,sum:1,formula:1}, dur:6400},
+    {caption:'Pouce, annulaire, auriculaire : 19.', tag:'exemple', state:{blink:0,f16:1,f2:1,f1:1}, dur:5600},
+    {caption:'Tous levés : 31, le maximum.', tag:'exemple', state:{f4:1,f8:1}, dur:5600},
+    {caption:'Deux états : levé 1, baissé 0.', tag:'règle', state:{f4:0,f8:0,why:1}, dur:6200},
+    {caption:'Une main : 31. Dix doigts : 1 023.', tag:'limite', state:{f4:1,f8:1,why:0,limit:1}, dur:6200},
+    {caption:'À toi : touche les doigts.', state:{limit:0,f1:0,f4:0,handles:1}, hold:true},
+  ],
+  setup(c){
+    const M=c.layer('main'), RE=c.layer('regle'), CH=c.layer('bits'), SU=c.layer('somme'),
+          PA=c.layer('panneau'), HI=c.layer('toucher');
+    this.CH=CH; this.SU=SU; this.HI=HI;
+    const tsp=(t,txt,attrs)=>{const e=c.el(t,'tspan',attrs); e.textContent=txt; return e;};
+    // ----- cinq doigts : ink levé, muted raccourci -----
+    this.F=[];
+    for(let i=0;i<5;i++){
+      const g=c.el(M,'g',{});
+      this.F.push({g,ink:c.el(g,'rect',{fill:c.col.ink}),mut:c.el(g,'rect',{fill:c.col.muted})});
+    }
+    // paume par-dessus la base des doigts
+    c.el(M,'rect',{x:100,y:PALY,width:430,height:100,rx:36,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    // ----- étiquettes 1, 2, 4, 8, 16 au-dessus des doigts -----
+    this.L=[];
+    for(let i=0;i<5;i++){
+      const e=c.el(M,'text',{x:FX[i],y:80,'font-size':32,'font-weight':700,'text-anchor':'middle'});
+      e.textContent=VX[i]; this.L.push(e);
+    }
+    // ----- la règle : des flèches ×2 entre les valeurs -----
+    this.A=[]; this.X2=[]; this.AB=[];
+    const OFF=[10,10,10,10,20];
+    for(let j=0;j<4;j++){
+      this.A.push(c.arrow(RE,c.col.c3,3));
+      const e=c.el(RE,'text',{x:(FX[j]+FX[j+1])/2,y:62,'font-size':18,'font-weight':700,
+        'text-anchor':'middle',fill:c.col.c3});
+      e.textContent='×2'; this.X2.push(e);
+      this.AB.push([{x:FX[j]+OFF[j]+13,y:74},{x:FX[j+1]-OFF[j+1]-13,y:74}]);
+    }
+    // ----- un doigt = un chiffre : 1 ou 0 -----
+    this.KR=[]; this.KT=[];
+    for(let i=0;i<5;i++){
+      this.KR.push(c.el(CH,'rect',{x:FX[i]-18,y:94,width:36,height:36,rx:9,
+        fill:c.col.bg,'stroke-width':3}));
+      const e=c.el(CH,'text',{x:FX[i],y:120,'font-size':24,'font-weight':700,'text-anchor':'middle'});
+      e.textContent='1'; this.KT.push(e);
+    }
+    // ----- l’addition des valeurs levées -----
+    this.T=[]; this.P=[];
+    for(let i=0;i<5;i++){
+      const e=c.el(SU,'text',{x:FX[i],y:SUMY,'font-size':30,'font-weight':700,
+        'text-anchor':'middle',fill:c.col.c1});
+      e.textContent=VX[i]; this.T.push(e);
+    }
+    for(let j=0;j<4;j++){
+      const e=c.el(SU,'text',{x:(FX[j]+FX[j+1])/2,y:SUMY,'font-size':30,'font-weight':700,
+        'text-anchor':'middle',fill:c.col.ink});
+      e.textContent='+'; this.P.push(e);
+    }
+    const eq=c.el(SU,'text',{x:578,y:SUMY,'font-size':30,'font-weight':700});
+    tsp(eq,'= ',{fill:c.col.ink});
+    this.ET=tsp(eq,'',{fill:c.col.good});
+    // ----- panneau de droite : total et écriture binaire -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    let e=c.el(PA,'text',{x:820,y:88,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    e.textContent='total';
+    this.PT=c.el(PA,'text',{x:820,y:168,'font-size':80,'font-weight':700,
+      'text-anchor':'middle',fill:c.col.good});
+    e=c.el(PA,'text',{x:820,y:232,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    e.textContent='en binaire';
+    this.BV=[16,8,4,2,1]; this.BD=[];
+    for(let n=0;n<5;n++){
+      this.BD.push(c.el(PA,'text',{x:[724,775,826,877,928][n],y:300,'font-size':50,
+        'font-weight':700,'text-anchor':'middle'}));
+      const v=c.el(PA,'text',{x:[724,775,826,877,928][n],y:334,'font-size':18,
+        'text-anchor':'middle',fill:c.col.muted});
+      v.textContent=this.BV[n];
+    }
+    // ----- la limite : 31 sur une main, 1 023 sur dix -----
+    this.CD=c.el(PA,'g',{});
+    c.el(this.CD,'rect',{x:698,y:350,width:244,height:124,rx:12,
+      fill:c.col.bg,stroke:c.col.c2,'stroke-width':3});
+    e=c.el(this.CD,'text',{x:820,y:392,'font-size':24,'font-weight':700,
+      'text-anchor':'middle',fill:c.col.ink});
+    e.textContent='une main : 31';
+    e=c.el(this.CD,'text',{x:820,y:428,'font-size':24,'font-weight':700,
+      'text-anchor':'middle',fill:c.col.c2});
+    e.textContent='dix doigts : 1 023';
+    e=c.el(this.CD,'text',{x:820,y:460,'font-size':22,'font-weight':700,
+      'text-anchor':'middle',fill:c.col.c2});
+    tsp(e,'= 2',{}); tsp(e,'10',{dy:-9,'font-size':15}); tsp(e,' − 1',{dy:9});
+    // ----- zones cliquables : un doigt par colonne (dernière étape) -----
+    this.Hit=[];
+    const ZX=[114,195,285,375,482], ZW=[81,90,90,107,118];
+    const pick=x=>{x=c.clamp(x,110,600); return VX[x<195?0:x<285?1:x<375?2:x<482?3:4];};
+    const toggle=v=>{c.stop('f'+v); c.state['f'+v]=c.state['f'+v]>0.5?0:1;};
+    for(let i=0;i<5;i++){
+      const r=c.el(HI,'rect',{x:ZX[i],y:60,width:ZW[i],height:440,fill:'transparent'});
+      r.style.pointerEvents='none'; this.Hit.push(r);
+      c.drag(r, ()=>{}, p=>toggle(pick(p.x)));
+    }
+    // formule : littéral puis exemple numérique en direct
+    c.formula.innerHTML='<span style="color:'+c.col.good+'">total</span>'
+      +'<span>= somme des valeurs levées</span><span id="fbn"></span>';
+    this.lastN=-1;
+  },
+  render(c,s,t){
+    // clignotement de l’étape 2 : l’index se lève et se baisse, fonction pure du temps
+    const p=(t/3)%1, D=c.smooth(.45,.55,p)*(1-c.smooth(.95,1,p)), B=s.blink*(1-D);
+    const r=[], b=[];
+    for(let i=0;i<5;i++){ r.push(c.clamp(s['f'+VX[i]]+(VX[i]===8?B:0),0,1)); b.push(r[i]>.5); }
+    let N=0; for(let i=0;i<5;i++) if(b[i]) N+=VX[i];
+    // ----- doigts -----
+    for(let i=0;i<5;i++){
+      const F=this.F[i], th=(i===4);
+      const up=th?222:224, down=th?60:68, len=down+(up-down)*r[i];
+      F.g.setAttribute('transform', th?'translate(512 388) rotate(8)':'translate('+FX[i]+' '+PALY+')');
+      const geo={x:th?-25:-22,y:-len,width:th?50:44,height:len+(th?14:12),rx:th?25:22};
+      c.set(F.ink,Object.assign({},geo,{opacity:r[i]}));
+      c.set(F.mut,Object.assign({},geo,{opacity:1-r[i]}));
+    }
+    // ----- étiquettes (jaune au repos, orange quand le doigt est levé) puis flèches ×2 -----
+    const k=s.vals*6;
+    for(let i=0;i<5;i++)
+      c.set(this.L[i],{fill:mix(c.col.c3,c.col.c1,r[i]),opacity:c.smooth(i,i+1,k)});
+    const ao=c.smooth(5.2,6,k);
+    for(let j=0;j<4;j++){
+      this.A[j].set(this.AB[j][0],this.AB[j][1],ao);
+      c.set(this.X2[j],{opacity:ao});
+    }
+    // ----- un doigt = un chiffre -----
+    for(let i=0;i<5;i++){
+      const col=mix(c.col.muted,c.col.c1,r[i]);
+      c.set(this.KR[i],{stroke:col});
+      c.set(this.KT[i],{fill:col});
+      this.KT[i].textContent=b[i]?'1':'0';
+    }
+    // ----- l’addition : chaque valeur levée tombe dans la somme -----
+    for(let i=0;i<5;i++){
+      const y0=(i===4)?204:168, y=y0+(SUMY-y0)*r[i];
+      c.set(this.T[i],{y:y,opacity:Math.min(1,r[i]*2.5)});
+    }
+    for(let j=0;j<4;j++)
+      c.set(this.P[j],{opacity:c.smooth(.5,.75,Math.min(r[j],r[j+1]))});
+    this.ET.textContent=N;
+    // ----- panneau -----
+    this.PT.textContent=N;
+    for(let n=0;n<5;n++){
+      const i=VX.indexOf(this.BV[n]);
+      this.BD[n].textContent=b[i]?'1':'0';
+      this.BD[n].setAttribute('fill', b[i]?c.col.c1:c.col.muted);
+    }
+    c.set(this.CD,{opacity:s.limit});
+    c.set(this.CH,{opacity:s.why});
+    c.set(this.SU,{opacity:s.sum});
+    // ----- dernière étape : les doigts sont cliquables -----
+    const act=s.handles>.5;
+    for(const h of this.Hit){ h.style.pointerEvents=act?'all':'none'; h.style.cursor=act?'pointer':'default'; }
+    // ----- formule : l’exemple numérique suit la main -----
+    const fn=document.getElementById('fbn');
+    if(fn && this.lastN!==N){
+      this.lastN=N;
+      let bin='';
+      for(let n=0;n<5;n++){
+        const i=VX.indexOf(this.BV[n]);
+        bin+='<span style="color:'+(b[i]?c.col.c1:c.col.muted)+'">'+(b[i]?'1':'0')+'</span>';
+      }
+      fn.innerHTML='<span style="color:'+c.col.good+'">'+N+'</span>'
+        +'<span style="color:'+c.col.ink+'"> = </span>'+bin;
+    }
+  },
+});
+</script></body></html>

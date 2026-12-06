@@ -1,0 +1,263 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La turbine</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La turbine Pelton — jet d'eau (c4, v = 20 m/s, débit 100 kg/s) frappe les augets
+   en double cuillère (acc) d'une roue vue de face. L'eau est renvoyée en arrière :
+   elle cède 2 × sa quantité de mouvement relative, F = 2·ṁ·(v − u).
+   P = F·u = 2·ṁ·u·(v − u) : nulle à l'arrêt comme à u = v, maximale à u = v/2,
+   où l'eau sort immobile (vitesse de sortie 2u − v) et a tout donné (P = ½ṁv² = 20 kW).
+   Bascule (étape 5) : coupe de centrale — barrage (h ≈ 20 m, v = √(2gh) ≈ 20 m/s),
+   conduite, turbine (≈ 90 %), alternateur, réseau. Dernière étape : curseur de u,
+   courbe P(u) = 0,2·u·(20 − u) en kW. Rotation : θ = 2,86·u·t (deg), sens horaire,
+   les augets du haut avancent vers le jet. Tout est fonction pure de (s, t) ; hasard : VM.rng. */
+const NB='\u00A0';
+const V=20, MDOT=100, KROT=2.8648;        // jet 20 m/s, 100 kg/s, °/s par (m/s)
+const CX=330, CY=265, R=150, JY=CY-R;     // roue ; jet tangent en haut, à y = 115
+const PkW=u=>0.2*u*(V-u);                 // P = 2·ṁ·u·(v−u) = 200·u·(20−u) W
+
+VM.run({
+  title:'La turbine', level:'Niveau 6',
+  base:{jet:0, qdm:0, vit:0, opt:0, energie:0, repos:0, centrale:0, courbe:0, formula:0, handles:0, u:0},
+  hint:'✋ glisse le curseur de vitesse',
+  formula:'<span>P ∝ <em style="font-style:normal;color:var(--accent)">u × (<em style="font-style:normal;color:var(--c4)">v</em> − u)</em></span><span>·</span><span id="fval"></span>',
+  steps:[
+    {caption:'Le jet frappe les augets.', state:{jet:1}, dur:4600},
+    {caption:'L’eau revient en arrière : quantité doublée.', tag:'règle', state:{qdm:1}, dur:6400},
+    {caption:'Optimum : augets à la moitié du jet.', tag:'règle', state:{u:10, vit:1, opt:1}, tween:2000, dur:7600},
+    {caption:'Presque immobile : l’énergie est passée.', state:{qdm:0, energie:1, repos:1}, dur:6800},
+    {caption:'Chute d’eau → électricité : ≈ 90 %.', tag:'exemple', state:{centrale:1}, tween:1400, dur:8200},
+    {caption:'À toi : règle la vitesse des augets.', state:{centrale:0, energie:0, courbe:1, handles:1, formula:1, u:6}, tween:1400, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const txt=(g,x,y,str,tz,coul,an,fw)=>{ const e=c.el(g,'text',{x,y,'font-size':tz,'font-weight':fw||400,'text-anchor':an||'start',fill:coul}); e.textContent=str; return e; };
+
+    /* ---------- vue roue ---------- */
+    const Vue=this.gVue=c.layer('vue');
+    txt(Vue,46,62,'roue idéale : sans frottement, mouvement ralenti',16,col.muted);
+    // buse (bâti fixe, monture hachurée)
+    c.el(Vue,'rect',{x:58,y:93,width:76,height:44,rx:6,fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(Vue,'path',{d:'M134 93 L170 115 L134 137 Z',fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(Vue,'rect',{x:62,y:101,width:68,height:28,fill:col.c4,opacity:.3});
+    c.el(Vue,'line',{x1:54,y1:141,x2:166,y2:141,stroke:col.line,'stroke-width':3});
+    for(let x=58;x<160;x+=19) c.el(Vue,'line',{x1:x,y1:144,x2:x-12,y2:158,stroke:col.line,'stroke-width':2});
+    // canal de fuite
+    c.el(Vue,'rect',{x:150,y:448,width:370,height:26,fill:col.c4,opacity:.12});
+    c.el(Vue,'line',{x1:150,y1:448,x2:520,y2:448,stroke:col.c4,'stroke-width':3});
+    this.tRepos=txt(Vue,335,492,'eau au repos',18,col.c4,'middle');
+    // jet
+    this.jet=c.el(Vue,'line',{y1:JY,y2:JY,stroke:col.c4,'stroke-width':8,'stroke-linecap':'round',opacity:0});
+    this.jetDash=c.el(Vue,'line',{y1:JY,y2:JY,stroke:col.bg,'stroke-width':3,'stroke-dasharray':'10 24',opacity:0});
+    // roue : jante, rayons, moyeu, augets en double cuillère
+    const W=this.gRoue=c.el(Vue,'g',{});
+    c.el(W,'circle',{cx:CX,cy:CY,r:R,fill:'none',stroke:col.acc,'stroke-width':4});
+    for(let k=0;k<6;k++){ const a=k*Math.PI/3;
+      c.el(W,'line',{x1:CX+30*Math.cos(a),y1:CY+30*Math.sin(a),x2:CX+145*Math.cos(a),y2:CY+145*Math.sin(a),stroke:col.acc,'stroke-width':6}); }
+    c.el(W,'circle',{cx:CX,cy:CY,r:24,fill:col.panel,stroke:col.acc,'stroke-width':4});
+    c.el(W,'line',{x1:CX,y1:CY,x2:CX,y2:CY-20,stroke:col.acc,'stroke-width':4,'stroke-linecap':'round'});
+    for(let k=0;k<12;k++){ const g=c.el(W,'g',{transform:`rotate(${k*30} ${CX} ${CY}) translate(0 ${-R})`});
+      c.el(g,'path',{d:'M -17 -18 Q 11 -20 11 -10 Q 11 0 -17 2 Q 0 -8 -17 -18 Z',fill:col.acc,stroke:col.bg,'stroke-width':1.5});
+      c.el(g,'line',{x1:-7,y1:-8,x2:3,y2:-8,stroke:col.bg,'stroke-width':2.5,'stroke-linecap':'round'}); }
+    // axe fixe
+    c.el(Vue,'line',{x1:314,y1:CY,x2:346,y2:CY,stroke:col.ink,'stroke-width':2.5});
+    c.el(Vue,'line',{x1:CX,y1:249,x2:CX,y2:281,stroke:col.ink,'stroke-width':2.5});
+    c.el(Vue,'circle',{cx:CX,cy:CY,r:3.5,fill:col.ink});
+    // gouttes d'eau repartant de l'auget actif (vitesse 2u − v)
+    this.gout=[];
+    for(let i=0;i<7;i++) this.gout.push({e:c.el(Vue,'circle',{r:3.5,fill:col.c4,opacity:0}), ph:i/7});
+    // eau évacuée au repos
+    const r=VM.rng(11); this.canal=[];
+    for(let i=0;i<8;i++) this.canal.push({e:c.el(Vue,'circle',{r:3,fill:col.c4,cy:455+14*r()}), ph:40*i+30*r()});
+    // jauge des vitesses v et u
+    this.tV=txt(Vue,60,180,'v = 20'+NB+'m/s',18,col.c4);
+    this.aV=c.arrow(Vue,col.c4,4);
+    this.tU=txt(Vue,60,228,'',18,col.acc);
+    this.aU=c.arrow(Vue,col.acc,4);
+    this.tOpt=txt(Vue,60,278,'u = v/2',18,col.c3,'start',700);
+    // flèche de force sur l'auget (au-dessus de la couronne des augets)
+    this.aF=c.arrow(Vue,col.c1,5);
+    this.tF=txt(Vue,350,92,'F',20,col.c1,'start',700);
+
+    /* ---------- vue centrale ---------- */
+    const Cen=this.gCen=c.layer('centrale');
+    txt(Cen,46,62,'schéma, pas à l’échelle',16,col.muted);
+    // sol hachuré
+    c.el(Cen,'line',{x1:44,y1:440,x2:620,y2:440,stroke:col.line,'stroke-width':3});
+    for(let x=52;x<614;x+=20) c.el(Cen,'line',{x1:x,y1:443,x2:x-13,y2:457,stroke:col.line,'stroke-width':2});
+    // retenue et barrage
+    c.el(Cen,'rect',{x:44,y:170,width:130,height:270,fill:col.c4,opacity:.25});
+    c.el(Cen,'line',{x1:44,y1:170,x2:174,y2:170,stroke:col.c4,'stroke-width':3});
+    c.el(Cen,'path',{d:'M120 440 L120 210 L200 150 L200 440 Z',fill:col.muted,stroke:col.line,'stroke-width':3});
+    txt(Cen,160,146,'barrage',18,col.muted,'middle');
+    // conduite forcée + injecteur + jet
+    const pipe='M200 212 H340 V350';
+    c.el(Cen,'path',{d:pipe,fill:'none',stroke:col.muted,'stroke-width':11,'stroke-linejoin':'round'});
+    this.cEau=c.el(Cen,'path',{d:pipe,fill:'none',stroke:col.c4,'stroke-width':5,'stroke-dasharray':'12 12',opacity:.8});
+    c.el(Cen,'path',{d:'M340 338 L374 350 L340 362 Z',fill:col.panel,stroke:col.line,'stroke-width':3});
+    c.el(Cen,'line',{x1:374,y1:350,x2:400,y2:350,stroke:col.c4,'stroke-width':6});
+    // cote de chute
+    c.el(Cen,'line',{x1:352,y1:172,x2:352,y2:348,stroke:col.c3,'stroke-width':2.5});
+    c.el(Cen,'line',{x1:346,y1:172,x2:358,y2:172,stroke:col.c3,'stroke-width':2.5});
+    c.el(Cen,'line',{x1:346,y1:348,x2:358,y2:348,stroke:col.c3,'stroke-width':2.5});
+    txt(Cen,364,266,'h ≈ 20'+NB+'m',18,col.c3);
+    // puissance de l'eau
+    this.aEau=c.arrow(Cen,col.c4,4);
+    txt(Cen,270,186,'20'+NB+'kW',18,col.c4,'middle',700);
+    // turbine
+    const T=this.cRoue=c.el(Cen,'g',{});
+    c.el(T,'circle',{cx:424,cy:350,r:24,fill:col.panel,stroke:col.acc,'stroke-width':4});
+    for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4;
+      c.el(T,'line',{x1:424+6*Math.cos(a),y1:350+6*Math.sin(a),x2:424+19*Math.cos(a),y2:350+19*Math.sin(a),stroke:col.acc,'stroke-width':3}); }
+    for(let k=0;k<8;k++){ const a=k*Math.PI/4;
+      c.el(T,'line',{x1:424+24*Math.cos(a),y1:350+24*Math.sin(a),x2:424+29*Math.cos(a),y2:350+29*Math.sin(a),stroke:col.acc,'stroke-width':2.5}); }
+    c.el(T,'circle',{cx:424,cy:350,r:4,fill:col.acc});
+    txt(Cen,424,394,'turbine',18,col.acc,'middle');
+    txt(Cen,424,420,'≈ 90'+NB+'%',18,col.good,'middle',700);
+    // arbre, alternateur, réseau
+    c.el(Cen,'line',{x1:448,y1:350,x2:492,y2:350,stroke:col.acc,'stroke-width':5});
+    this.aArb=c.arrow(Cen,col.c1,4);
+    txt(Cen,470,314,'18'+NB+'kW',18,col.c1,'middle',700);
+    c.el(Cen,'rect',{x:492,y:322,width:80,height:60,rx:8,fill:col.panel,stroke:col.line,'stroke-width':3});
+    txt(Cen,532,358,'~',22,col.acc,'middle',700);
+    txt(Cen,532,402,'alternateur',18,col.muted,'middle');
+    c.el(Cen,'path',{d:'M532 322 V240 H600',fill:'none',stroke:col.c1,'stroke-width':3});
+    this.aRes1=c.arrow(Cen,col.c1,4);
+    this.aRes2=c.arrow(Cen,col.c1,4);
+    c.el(Cen,'path',{d:'M584 240 L600 130 M616 240 L600 130',fill:'none',stroke:col.muted,'stroke-width':3.5});
+    c.el(Cen,'line',{x1:590,y1:180,x2:610,y2:180,stroke:col.muted,'stroke-width':3});
+    c.el(Cen,'line',{x1:594,y1:158,x2:606,y2:158,stroke:col.muted,'stroke-width':3});
+    c.el(Cen,'line',{x1:592,y1:240,x2:608,y2:240,stroke:col.muted,'stroke-width':3});
+    txt(Cen,600,112,'réseau',18,col.c1,'middle');
+    // eau évacuée sous la turbine
+    this.fuite=[];
+    for(let i=0;i<3;i++) this.fuite.push({e:c.el(Cen,'circle',{r:3,fill:col.c4,opacity:0}), ph:i/3});
+
+    /* ---------- panneau droit ---------- */
+    const Pn=c.layer('panneau');
+    c.el(Pn,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    // valeurs de la roue
+    const R1=this.gRows=c.el(Pn,'g',{});
+    txt(R1,700,68,'roue Pelton',16,col.muted);
+    txt(R1,700,102,'jet',18,col.c4);
+    txt(R1,940,102,'20'+NB+'m/s',20,col.c4,'end',700);
+    txt(R1,700,144,'augets',18,col.acc);
+    this.vU=txt(R1,940,144,'',20,col.acc,'end',700);
+    txt(R1,700,186,'sortie',18,col.c4);
+    this.vS=txt(R1,940,186,'',20,col.c4,'end',700);
+    txt(R1,700,228,'puissance',18,col.ink);
+    this.vP=txt(R1,940,228,'',20,col.acc,'end',700);
+    txt(R1,700,254,'débit d’eau : 100'+NB+'kg/s',16,col.muted);
+    c.el(R1,'line',{x1:700,y1:266,x2:940,y2:266,stroke:col.line});
+    // quantité de mouvement
+    const Q=this.gQdm=c.el(Pn,'g',{});
+    txt(Q,700,290,'quantité de mouvement',16,col.muted);
+    this.qA1=c.arrow(Q,col.c4,4); this.qT1=txt(Q,0,318,'p',20,col.c4,'start',700);
+    this.qA2=c.arrow(Q,col.c4,4); this.qT2=txt(Q,0,346,'p',20,col.c4,'start',700);
+    this.qA3=c.arrow(Q,col.c1,5); this.qT3=txt(Q,0,374,'2p',20,col.c1,'start',700);
+    // énergie jet / roue
+    const E=this.gEn=c.el(Pn,'g',{});
+    txt(E,700,306,'jet',18,col.c4);
+    c.el(E,'rect',{x:700,y:314,width:200,height:12,rx:3,fill:col.c4});
+    txt(E,940,306,'20'+NB+'kW',20,col.c4,'end',700);
+    txt(E,700,350,'roue',18,col.acc);
+    this.bEn=c.el(E,'rect',{x:700,y:358,width:2,height:12,rx:3,fill:col.acc});
+    this.vEn=txt(E,940,350,'',20,col.acc,'end',700);
+    // valeurs de la centrale
+    const C1=this.gCent=c.el(Pn,'g',{});
+    txt(C1,700,68,'la centrale',16,col.muted);
+    txt(C1,700,102,'eau',18,col.c4);      txt(C1,940,102,'20'+NB+'kW',20,col.c4,'end',700);
+    txt(C1,700,144,'arbre',18,col.c1);    txt(C1,940,144,'18'+NB+'kW',20,col.c1,'end',700);
+    txt(C1,700,186,'turbine',18,col.good); txt(C1,940,186,'≈ 90'+NB+'%',20,col.good,'end',700);
+    txt(C1,700,228,'chute',18,col.c3);    txt(C1,940,228,'20'+NB+'m',20,col.c3,'end',700);
+    txt(C1,700,254,'le reste est perdu en chaleur',16,col.muted);
+    c.el(C1,'line',{x1:700,y1:266,x2:940,y2:266,stroke:col.line});
+    // courbe P(u)
+    const U1=this.gCur=c.el(Pn,'g',{});
+    txt(U1,706,290,'20'+NB+'kW',16,col.muted);
+    c.el(U1,'line',{x1:700,y1:410,x2:940,y2:410,stroke:col.muted,'stroke-width':2.5});
+    c.el(U1,'line',{x1:700,y1:280,x2:700,y2:410,stroke:col.muted,'stroke-width':2.5});
+    c.el(U1,'path',{d:'M700 410 Q820 150 940 410',fill:'none',stroke:col.acc,'stroke-width':4});
+    c.el(U1,'line',{x1:820,y1:280,x2:820,y2:410,stroke:col.c3,'stroke-width':2.5,'stroke-dasharray':'5 7'});
+    txt(U1,828,340,'v/2',18,col.c3,'start',700);
+    txt(U1,708,428,'0',16,col.muted);
+    txt(U1,932,428,'v',16,col.muted,'end');
+    this.drop=c.el(U1,'line',{stroke:col.acc,'stroke-width':2,'stroke-dasharray':'4 6'});
+    this.dot=c.el(U1,'circle',{r:8,fill:col.acc});
+    // curseur de vitesse des augets
+    const S1=this.gSl=c.el(Pn,'g',{});
+    txt(S1,700,458,'u',20,col.acc,'start',700);
+    c.el(S1,'line',{x1:724,y1:452,x2:940,y2:452,stroke:col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    txt(S1,724,486,'0',16,col.muted,'middle');
+    txt(S1,940,486,'20'+NB+'m/s',16,col.muted,'end');
+    this.poign=c.el(S1,'circle',{r:14,fill:col.ink,stroke:col.bg,'stroke-width':3,opacity:0});
+    c.drag(this.poign,p=>{ c.stop('u'); const raw=(p.x-724)/10.8;
+      c.state.u=c.clamp(Math.round(raw*2)/2,0,20); });
+  },
+  render(c,s,t){
+    const u=s.u, w=2*u-V, P=PkW(u), d=KROT*u*t;
+    // bascule roue / centrale
+    c.set(this.gVue,{opacity:1-s.centrale});
+    c.set(this.gCen,{opacity:s.centrale});
+    // rotation des roues (sens horaire : les augets du haut fuient le jet)
+    c.set(this.gRoue,{transform:`rotate(${d} ${CX} ${CY})`});
+    c.set(this.cRoue,{transform:`rotate(${d} 424 350)`});
+    // jet et écoulement
+    c.set(this.jet,{x1:172,x2:312,opacity:.85*s.jet});
+    c.set(this.jetDash,{x1:172,x2:312,opacity:s.jet,'stroke-dashoffset':String(-((t*150)%34))});
+    const wx=7.5*w;
+    for(const q of this.gout){ const tau=(q.ph+t*.9)%1;
+      c.set(q.e,{cx:312+(wx-22)*tau*1.1, cy:112-90*tau+70*tau*tau, opacity:s.jet*(1-tau*tau)}); }
+    for(const q of this.canal) c.set(q.e,{cx:VM.tri(q.ph+t*22,160,508)});
+    const opt=s.opt*(Math.abs(u-10)<.6?1:0);
+    c.set(this.tRepos,{opacity:s.repos*(Math.abs(u-10)<.6?1:0)});
+    // jauge des vitesses
+    c.set(this.tV,{opacity:s.vit});
+    this.aV.set({x:60,y:192},{x:150,y:192},s.vit);
+    this.tU.textContent='u = '+VM.fmt(u,1)+NB+'m/s';
+    c.set(this.tU,{opacity:s.vit});
+    this.aU.set({x:60,y:240},{x:60+4.5*u,y:240},s.vit);
+    c.set(this.tOpt,{opacity:opt});
+    // force sur l'auget : F = 2·ṁ·(v − u)
+    const L=.02*2*MDOT*(V-u);
+    this.aF.set({x:350,y:86},{x:350+L,y:86},s.qdm);
+    c.set(this.tF,{x:358+L,y:92,opacity:s.qdm});
+    // centrale : flèches de puissance et fuite
+    this.aEau.set({x:240,y:194},{x:300,y:194},s.centrale);
+    this.aArb.set({x:452,y:332},{x:488,y:332},s.centrale);
+    this.aRes1.set({x:532,y:304},{x:532,y:260},s.centrale);
+    this.aRes2.set({x:548,y:240},{x:582,y:240},s.centrale);
+    c.set(this.cEau,{'stroke-dashoffset':String(-((t*90)%24))});
+    for(const q of this.fuite){ const tau=(q.ph+t*.5)%1;
+      c.set(q.e,{cx:424,cy:378+56*tau,opacity:s.centrale*(1-tau)}); }
+    // panneau : valeurs de la roue
+    c.set(this.gRows,{opacity:1-s.centrale});
+    this.vU.textContent=VM.fmt(u,1)+NB+'m/s';
+    const m=Math.abs(w);
+    this.vS.textContent=m<.25?'0'+NB+'m/s':(w<0?'← ':'→ ')+VM.fmt(m,0)+NB+'m/s';
+    this.vP.textContent=VM.fmt(P,1)+NB+'kW';
+    // quantité de mouvement : p, p, 2p
+    c.set(this.gQdm,{opacity:s.qdm*(1-s.centrale)});
+    const Lp=3.5*(V-u);
+    this.qA1.set({x:700,y:312},{x:700+Lp,y:312},1);
+    this.qA2.set({x:700+Lp,y:340},{x:700,y:340},1);
+    this.qA3.set({x:700,y:368},{x:700+2*Lp,y:368},1);
+    c.set(this.qT1,{x:708+Lp}); c.set(this.qT2,{x:708+Lp}); c.set(this.qT3,{x:708+2*Lp});
+    // énergie jet / roue
+    c.set(this.gEn,{opacity:s.energie*(1-s.centrale)});
+    c.set(this.bEn,{width:Math.max(2,10*P)});
+    this.vEn.textContent=VM.fmt(P,1)+NB+'kW';
+    c.set(this.gCent,{opacity:s.centrale});
+    // courbe P(u) et curseur
+    c.set(this.gCur,{opacity:s.courbe*(1-s.centrale)});
+    const x=700+12*u, y=410-6.5*P;
+    c.line(this.drop,{x:x,y:y},{x:x,y:410});
+    c.set(this.dot,{cx:x,cy:y});
+    c.set(this.gSl,{opacity:s.handles*(1-s.centrale)});
+    c.set(this.poign,{cx:724+10.8*u,cy:452,opacity:s.handles*(1-s.centrale)});
+    this.poign.style.pointerEvents=s.handles>.5?'auto':'none';
+    // formule
+    document.getElementById('fval').textContent='u = '+VM.fmt(u,1)+NB+'m/s → P = '+VM.fmt(P,1)+NB+'kW';
+  },
+});
+</script></body></html>

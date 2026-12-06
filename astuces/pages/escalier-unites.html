@@ -1,0 +1,176 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · L'escalier des unités</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* L'escalier des unités : sept colonnes (km hm dam m dm cm mm), une par chiffre du nombre.
+   Descendre d'une marche = la virgule saute un cran à droite = ×10 ; monter = ÷10.
+   Aires : chaque marche porte DEUX chiffres, la virgule saute deux crans (une marche) = ×100.
+   Limite : la marche donne le facteur, pas le nom (1 ha = 1 hm² = 10 000 m² ; 1 L = 1 dm³). */
+const U=['km','hm','dam','m','dm','cm','mm'];
+const A='3500000', B='2300000';              // 3,5 km et 2 300 m, écrits en millimètres
+const S='03500000000000', FNZ=S.search(/[^0]/); // 3,5 km² : un chiffre par cran, deux crans par marche
+const CW=82, X0=48, TY=i=>128+48*i, CXX=i=>X0+CW*i+41;
+const group=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+VM.run({
+  title:'L\u2019escalier des unités', level:'Calcul mental',
+  base:{pc:0,pd:3,descente:0,oscille:0,montee:0,anim100:0,aires:0,nb:0,regle:0,limite:0,formula:0,handles:0},
+  hint:'\u270B glisse la virgule le long de l\u2019escalier',
+  steps:[
+    {caption:'3,5 km au sommet de l\u2019escalier.', state:{}, dur:4200},
+    {caption:'Descente : la virgule saute un cran.', tag:'exemple', state:{descente:1}, dur:8400},
+    {caption:'Vers le bas : ×10. En montant : ÷10.', tag:'règle', state:{descente:0,pc:3,oscille:1,regle:1,formula:1}, dur:7000},
+    {caption:'Montée : la virgule saute à gauche.', tag:'exemple', state:{oscille:0,montee:1,nb:1}, dur:8400},
+    {caption:'Aires : la virgule saute deux crans.', tag:'règle', state:{montee:0,aires:1,anim100:1,nb:0,pc:0}, dur:7500},
+    {caption:'L\u2019escalier donne le facteur, pas le nom.', tag:'limite', state:{anim100:0,pc:2,limite:1}, dur:7500},
+    {caption:'À toi : glisse la virgule.', state:{limite:0,aires:0,handles:1,pc:3}, tween:1400, hold:true},
+  ],
+  setup(c){
+    this.tA={}; this.lastStep=-1;
+    const ESC=c.layer('esc'),ANN=c.layer('ann'),MAR=c.layer('marq'),EQ=c.layer('eq'),PAN=c.layer('pan');
+    const tsp=(t,txt,at)=>{const e=c.el(t,'tspan',at||{});e.textContent=txt;return e;};
+    // ----- l'escalier : sept marches, une par ordre d'unité -----
+    this.blocs=[];
+    for(let i=0;i<7;i++)
+      this.blocs.push(c.el(ESC,'rect',{x:X0+i*CW,y:TY(i),width:CW,height:488-TY(i),
+        fill:c.col.panel,stroke:c.col.line,'stroke-width':3}));
+    // ----- un chiffre posé sur chaque marche (deux nombres en réserve) -----
+    this.dA=[]; this.dB=[];
+    for(let j=0;j<7;j++){
+      const at={x:CXX(j),y:TY(j)-14,'font-size':46,'font-weight':700,'text-anchor':'middle',fill:c.col.ink};
+      const a=c.el(ESC,'text',at); a.textContent=A[j]; this.dA.push(a);
+      const b=c.el(ESC,'text',at); b.textContent=B[j]; this.dB.push(b);
+    }
+    // ----- aires : DEUX chiffres par marche (cran dizaine + cran unité) -----
+    this.dAA=[];
+    for(let q=0;q<14;q++){
+      const i=Math.floor(q/2), e=c.el(ESC,'text',{x:X0+i*CW+(q%2?61:20),y:TY(i)-14,
+        'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      e.textContent=S[q]; this.dAA.push(e);
+    }
+    // ----- étiquettes d'unités : longueurs, puis aires -----
+    this.uL=[]; this.uA=[];
+    for(let j=0;j<7;j++){
+      const at={x:CXX(j),y:TY(j)+40,'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.c3};
+      const l=c.el(ESC,'text',at); l.textContent=U[j]; this.uL.push(l);
+      const r=c.el(ESC,'text',at); r.textContent=U[j]+'\u00B2'; this.uA.push(r);
+    }
+    // ----- règle : ×10 d'une marche à l'autre -----
+    this.f10=[];
+    for(let q=0;q<6;q++){
+      const t=c.el(ANN,'text',{x:185+82*q,y:113+48*q,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+      t.textContent='\u00D710'; this.f10.push(t);
+    }
+    // ----- aires : deux crans par marche -----
+    this.f2=c.arrow(ANN,c.col.c1,5);
+    this.t2=c.el(ANN,'text',{x:150,y:88,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.t2.textContent='2\u00A0crans';
+    // ----- limite : d'autres noms sur les mêmes marches -----
+    this.badge=[[1,'ha']].map(pa=>{
+      const i=pa[0], g=c.el(ANN,'g',{});
+      c.el(g,'rect',{x:CXX(i)-26,y:TY(i)+56,width:52,height:34,rx:9,fill:'none',stroke:c.col.c2,'stroke-width':3});
+      const t=c.el(g,'text',{x:CXX(i),y:TY(i)+80,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+      t.textContent=pa[1];
+      return g;
+    });
+    // ----- la virgule et sa poignée -----
+    this.virg=c.el(MAR,'text',{x:126,y:120,'font-size':54,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.virg.textContent=',';
+    this.po=c.el(MAR,'circle',{cx:126,cy:107,r:16,fill:'none',stroke:c.col.acc,'stroke-width':4});
+    this.hit=c.el(MAR,'circle',{cx:126,cy:107,r:30,fill:'transparent'});
+    c.drag(this.hit,
+      p=>{ c.stop('pd'); c.state.pd=c.clamp((p.x-126)/82,0,6); },
+      ()=>{},
+      ()=>{ c.stop('pd'); c.state.pd=Math.round(c.clamp(c.state.pd,0,6)); });
+    // ----- égalités de contrôle -----
+    const eq=txt=>{ const e=c.el(EQ,'text',{x:330,y:64,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.good});
+      e.textContent=txt; return e; };
+    this.eqA=eq('3,5\u00A0km = 3\u00A0500\u00A0m');
+    this.eqB=eq('2\u00A0300\u00A0m = 2,3\u00A0km');
+    this.eqC=eq('3,5\u00A0km\u00B2 = 35\u00A0000\u00A0dam\u00B2');
+    // ----- panneau de droite -----
+    c.el(PAN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const dep=val=>{ const e=c.el(PAN,'text',{x:820,y:98,'font-size':22,'text-anchor':'middle'});
+      tsp(e,'départ\u00A0: ',{fill:c.col.muted}); tsp(e,val,{fill:c.col.c3,'font-weight':700}); return e; };
+    this.depA=dep('3,5\u00A0km'); this.depB=dep('2\u00A0300\u00A0m'); this.depAA=dep('3,5\u00A0km\u00B2');
+    this.valeur=c.el(PAN,'text',{x:820,y:184,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.unite=c.el(PAN,'text',{x:820,y:230,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.factL=c.el(PAN,'text',{x:820,y:294,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    this.factL.textContent='facteur parcouru';
+    this.fact=c.el(PAN,'text',{x:820,y:340,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c1});
+    this.lim1=c.el(PAN,'text',{x:820,y:294,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    this.lim1.textContent='1\u00A0hm\u00B2 = 1\u00A0ha = 10\u00A0000\u00A0m\u00B2';
+    this.lim2=c.el(PAN,'text',{x:820,y:340,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c2});
+    this.lim2.textContent='1\u00A0dm\u00B3 = 1\u00A0L';
+    this.marchL=c.el(PAN,'text',{x:820,y:398,'font-size':18,'text-anchor':'middle',fill:c.col.muted});
+    this.marchL.textContent='marches';
+    this.march=c.el(PAN,'text',{x:820,y:444,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    // formule
+    c.formula.innerHTML='<span style="color:'+c.col.c1+'">\u00D710</span><span>par marche</span>'
+      +'<span>;</span><span style="color:'+c.col.c1+'">\u00D7100</span><span>pour les aires</span>';
+  },
+  render(c,s,t){
+    // horloges d'étape : ancrées à chaque changement d'étape (retour arrière juste)
+    const st=c.step();
+    if(this.lastStep!==st){ this.lastStep=st; this.tA[st]=t; }
+    const tau=i=>t-(this.tA[i]!==undefined?this.tA[i]:t);
+    const jw=(a,b,x)=>c.smooth(a,b,x);
+    // ----- position de la virgule : colonne continue 0 → 6 -----
+    let p=s.pc;
+    if(s.descente>0){ const u=tau(1), d=jw(.5,1.3,u)+jw(2.2,3,u)+jw(3.9,4.7,u); p+=(d-p)*s.descente; }
+    if(s.oscille>0){ p+=(2+Math.cos(tau(2)*2*Math.PI/3.4)-p)*s.oscille; }
+    if(s.montee>0){ const u=tau(3), d=3-(jw(.5,1.3,u)+jw(2.2,3,u)+jw(3.9,4.7,u)); p+=(d-p)*s.montee; }
+    if(s.anim100>0){ const u=tau(4), d=jw(.6,1.6,u)+jw(2.8,3.8,u); p+=(d-p)*s.anim100; }
+    if(s.handles>0){ p+=(s.pd-p)*s.handles; }
+    p=c.clamp(p,0,6);
+    const air=s.aires>.5, dB=s.nb>.5, D=dB?B:A;
+    const k=c.clamp(Math.round(p),0,6);         // marche (unité) de la virgule
+    const d0=(dB&&!air)?3:0;                    // marche de départ : km, ou m pour 2 300 m
+    // ----- marches : celle de l'unité courante s'allume -----
+    for(let i=0;i<7;i++) c.set(this.blocs[i],{stroke:i===k?c.col.c1:c.col.line});
+    // ----- chiffres : ceux de la virgule sont pleins, les autres estompés -----
+    for(let j=0;j<7;j++){
+      const al=Math.max(jw(j-.35,j-.05,p),D[j]!=='0'?1:.22);
+      c.set(this.dA[j],{opacity:(1-s.nb)*(1-s.aires)*al});
+      c.set(this.dB[j],{opacity:s.nb*(1-s.aires)*al});
+      c.set(this.uL[j],{opacity:1-s.aires});
+      c.set(this.uA[j],{opacity:s.aires});
+    }
+    for(let q=0;q<14;q++){                      // aires : un chiffre par cran, deux crans par marche
+      const al=Math.max(jw(q/2-.85,q/2-.55,p),S[q]!=='0'?1:.22);
+      c.set(this.dAA[q],{opacity:s.aires*(q<FNZ?0:al)});
+    }
+    // ----- annotations -----
+    for(let q=0;q<6;q++) c.set(this.f10[q],{opacity:s.regle*(1-s.aires)});
+    this.f2.set({x:150,y:100},{x:224,y:148},s.aires);
+    c.set(this.t2,{opacity:s.aires});
+    c.set(this.badge[0],{opacity:s.limite});
+    // ----- virgule et poignée -----
+    const cx=126+82*p, cy=120+48*p;
+    c.set(this.virg,{x:cx,y:cy,opacity:Math.max(.3,1-c.smooth(1.02,1.38,p))});
+    c.set(this.po,{cx:cx-1,cy:cy-13,opacity:s.handles});
+    c.set(this.hit,{cx:cx-1,cy:cy-13,opacity:s.handles>.5?1:0});
+    this.hit.style.pointerEvents=s.handles>.5?'all':'none';
+    this.hit.style.cursor=s.handles>.5?'grab':'default';
+    // ----- égalités de contrôle -----
+    c.set(this.eqA,{opacity:(1-s.nb)*(1-s.aires)*c.smooth(2.8,3,p)});
+    c.set(this.eqB,{opacity:s.nb*(1-s.aires)*(1-c.smooth(.05,.3,p))});
+    c.set(this.eqC,{opacity:s.aires*c.smooth(1.8,2,p)});
+    // ----- panneau -----
+    const intP=(air?S.slice(0,2*k+2):D.slice(0,k+1)).replace(/^0+/,'')||'0';
+    const frac=(air?S.slice(2*k+2):D.slice(k+1)).replace(/0+$/,'');
+    this.valeur.textContent=group(intP)+(frac?','+frac:'');
+    this.unite.textContent=air?U[k]+'\u00B2':U[k];
+    const n=k-d0, fstr=(n<0?'\u00F7':'\u00D7')+group(String(Math.pow(air?100:10,Math.abs(n))));
+    this.fact.textContent=fstr;
+    c.set(this.fact,{'font-size':fstr.length>7?30:42});
+    this.march.textContent=String(Math.abs(n));
+    c.set(this.depA,{opacity:(1-s.nb)*(1-s.aires)});
+    c.set(this.depB,{opacity:s.nb*(1-s.aires)});
+    c.set(this.depAA,{opacity:(1-s.nb)*s.aires});
+    c.set(this.factL,{opacity:1-s.limite});
+    c.set(this.fact,{opacity:1-s.limite});
+    c.set(this.lim1,{opacity:s.limite});
+    c.set(this.lim2,{opacity:s.limite});
+  },
+});
+</script></body></html>

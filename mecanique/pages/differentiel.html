@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le différentiel</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le différentiel — vue de dessus du virage (gauche), coupe du mécanisme (centre), vitesses (droite).
+   Boîtier entraîné à 60 tr/min. Voie 1,5 m : en virage de rayon R (pris au centre du véhicule),
+   les roues parcourent R−0,75 et R+0,75 sur le même angle (0,8 rad).
+   nG = 60·(R+0,75)/R, nD = 60·(R−0,75)/R, moyenne (nG+nD)/2 = 60.
+   À R = 5 m : 69 et 51 tr. Sur la glace : 120 et 0, la voiture n'avance plus.
+   À gauche, la voiture boucle sur son trajet (ligne droite, puis arc de rayon R), orientée
+   selon la tangente ; ses roues laissent les deux traces jaunes, plus longue à l'extérieur. */
+const NB='\u00A0';
+const fmtT=v=>VM.fmt(v,0)+NB+'tr/min';
+
+VM.run({
+  title:'Le différentiel', level:'Niveau 2',
+  base:{virage:0, arcs:0, delta:0, glace:0, formula:0, handles:0, R:5},
+  hint:'✋ tourne le volant',
+  formula:'<span>'+VM.frac('n<sub>g</sub> + n<sub>d</sub>','2','var(--c2)')+'</span>'
+    +'<span>=</span>'
+    +'<span style="color:var(--accent)">n<sub>boîtier</sub></span>'
+    +'<span>·</span>'
+    +'<span id="fval"></span>',
+  steps:[
+    {caption:'Ligne droite : tout tourne ensemble.', dur:4500},
+    {caption:'Même temps : l’extérieur roule plus.', tag:'règle', state:{virage:1, arcs:1}, tween:1700, dur:6500},
+    {caption:'Les satellites tournent sur leur axe.', state:{delta:1}, dur:5500},
+    {caption:'La moyenne ne change jamais.', tag:'règle', state:{formula:1}, dur:6000},
+    {caption:'Une roue patine, l’autre s’arrête.', tag:'limite', state:{glace:1}, tween:1700, dur:6500},
+    {caption:'À toi : tourne le volant.', state:{glace:0, handles:1}, tween:1700, hold:true},
+  ],
+  setup(c){
+    this.ph={g:0, d:0, sat:0}; this.lt=0;
+    const M=c.layer('route'), V=c.layer('voiture'), D=c.layer('coupe'), P=c.layer('panneau'), G=c.layer('volant');
+    // ---- figure de gauche : trajets des deux roues ----
+    this.pG=c.el(M,'path',{fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-dasharray':'2 8','stroke-linecap':'round'});
+    this.pD=c.el(M,'path',{fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-dasharray':'2 8','stroke-linecap':'round'});
+    this.tG=c.el(M,'path',{fill:c.col.c3});
+    this.tD=c.el(M,'path',{fill:c.col.c3});
+    this.sG=c.el(M,'path',{fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.sD=c.el(M,'path',{fill:'none',stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+    this.lG=c.el(M,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.lD=c.el(M,'text',{'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.c3,opacity:0});
+    this.rT=c.el(M,'text',{x:162,y:494,'font-size':18,'font-weight':700,'text-anchor':'start',fill:c.col.ink,opacity:0});
+    // centre du virage : point + cote du rayon (visibles avec les arcs)
+    this.cdot=c.el(M,'circle',{cx:150,cy:490,r:5,fill:c.col.muted,opacity:0});
+    this.radL=c.el(M,'line',{x1:150,y1:230,x2:150,y2:484,stroke:c.col.muted,'stroke-width':2,'stroke-dasharray':'3 7',opacity:0});
+    // plaque de glace (sous la roue droite)
+    this.ice=c.el(M,'rect',{x:0,y:0,width:96,height:32,rx:10,fill:c.col.c4,opacity:0});
+    // ---- voiture (vue de dessus, orientée selon la tangente au trajet) ----
+    this.carG=c.el(V,'g',{opacity:0});
+    this.car=c.el(this.carG,'rect',{x:-60,y:-47,width:120,height:94,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    this.toit=c.el(this.carG,'rect',{x:26,y:-31,width:12,height:62,rx:6,fill:c.col.line,opacity:.55});
+    this.wh=[];
+    for(const sy of [-1,1]) for(const sx of [-1,1]){
+      const g=c.el(this.carG,'g',{});
+      c.el(g,'circle',{cx:0,cy:0,r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+      const sp=c.el(g,'line',{x1:-9,y1:0,x2:9,y2:0,stroke:c.col.bg,'stroke-width':3,'stroke-linecap':'round'});
+      this.wh.push({g:g, sp:sp, sx:sx, sy:sy});
+    }
+    // ---- différentiel en coupe ----
+    // couronne (anneau + dents tournantes)
+    c.el(D,'circle',{cx:520,cy:356,r:46,fill:'none',stroke:c.col.acc,'stroke-width':12});
+    this.crnT=c.el(D,'g',{});
+    for(let i=0;i<28;i++){ const a=i*Math.PI*2/28;
+      c.el(this.crnT,'line',{x1:520+52*Math.sin(a),y1:356-52*Math.cos(a),x2:520+60*Math.sin(a),y2:356-60*Math.cos(a),stroke:c.col.acc,'stroke-width':3}); }
+    // boîtier
+    c.el(D,'rect',{x:440,y:156,width:160,height:156,rx:16,fill:c.col.bg,stroke:c.col.acc,'stroke-width':3});
+    // axe des satellites
+    c.el(D,'line',{x1:520,y1:184,x2:520,y2:286,stroke:c.col.acc,'stroke-width':5});
+    // demi-arbres
+    c.el(D,'line',{x1:396,y1:235,x2:488,y2:235,stroke:c.col.c2,'stroke-width':11});
+    c.el(D,'line',{x1:552,y1:235,x2:644,y2:235,stroke:c.col.c2,'stroke-width':11});
+    // planétaires
+    this.pg=[];
+    for(const gx of [488,552]){
+      const g=c.el(D,'g',{});
+      c.el(g,'circle',{cx:gx,cy:235,r:31,fill:c.col.c2,stroke:c.col.bg,'stroke-width':2});
+      const sg=c.el(g,'g',{});
+      for(let i=0;i<3;i++){ const a=i*2.0943951;
+        c.el(sg,'line',{x1:gx,y1:235,x2:gx+25*Math.sin(a),y2:235-25*Math.cos(a),stroke:c.col.bg,'stroke-width':4,'stroke-linecap':'round'}); }
+      c.el(g,'circle',{cx:gx,cy:235,r:5,fill:c.col.bg});
+      this.pg.push(sg);
+    }
+    // satellites
+    this.st=[];
+    for(const sy of [200,270]){
+      const g=c.el(D,'g',{});
+      c.el(g,'circle',{cx:520,cy:sy,r:16,fill:c.col.c1,stroke:c.col.bg,'stroke-width':2});
+      const sg=c.el(g,'g',{});
+      for(let i=0;i<2;i++){ const a=i*1.5707963;
+        c.el(sg,'line',{x1:520-11*Math.cos(a),y1:sy-11*Math.sin(a),x2:520+11*Math.cos(a),y2:sy+11*Math.sin(a),stroke:c.col.bg,'stroke-width':3,'stroke-linecap':'round'}); }
+      c.el(g,'circle',{cx:520,cy:sy,r:4,fill:c.col.bg});
+      this.st.push(sg);
+    }
+    // pignon d'attaque (vu de face, il entraîne la couronne)
+    c.el(D,'circle',{cx:520,cy:415,r:13,fill:c.col.bg,stroke:c.col.ink,'stroke-width':3});
+    this.pinT=c.el(D,'g',{});
+    for(let i=0;i<8;i++){ const a=i*Math.PI/4;
+      c.el(this.pinT,'line',{x1:520+13*Math.sin(a),y1:415-13*Math.cos(a),x2:520+19*Math.sin(a),y2:415-19*Math.cos(a),stroke:c.col.ink,'stroke-width':3}); }
+    c.el(D,'circle',{cx:520,cy:415,r:4,fill:c.col.ink});
+    // flèche d'entrée de la puissance
+    this.aIn=c.arrow(D,c.col.c1,5);
+    this.aIn.set({x:432,y:415},{x:492,y:415},1);
+    // étiquettes
+    const Et=(x,y,t,col,anc)=>{ const e=c.el(D,'text',{x:x,y:y,'font-size':16,fill:col,'text-anchor':anc||'middle'}); e.textContent=t; return e; };
+    Et(520,176,'satellite',c.col.c1);
+    Et(396,136,'planétaire',c.col.c2,'start');
+    c.el(D,'line',{x1:436,y1:144,x2:472,y2:208,stroke:c.col.muted,'stroke-width':2});
+    Et(596,132,'boîtier',c.col.acc,'end');
+    c.el(D,'line',{x1:566,y1:140,x2:566,y2:157,stroke:c.col.muted,'stroke-width':2});
+    Et(586,350,'couronne',c.col.acc,'start');
+    Et(520,455,'pignon d’attaque',c.col.muted);
+    Et(520,487,'schéma, pas à l’échelle',c.col.muted);
+    // ---- panneau des vitesses ----
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const lab=(y,t,col)=>{ const e=c.el(P,'text',{x:700,y:y,'font-size':18,fill:col}); e.textContent=t; return e; };
+    lab(82,'vitesses des roues',c.col.muted);
+    lab(132,'roue gauche',c.col.c2);
+    this.bG=c.el(P,'rect',{x:700,y:144,width:2,height:22,rx:4,fill:c.col.c2});
+    this.vG=c.el(P,'text',{x:940,y:132,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    lab(207,'roue droite',c.col.c2);
+    this.bD=c.el(P,'rect',{x:700,y:219,width:2,height:22,rx:4,fill:c.col.c2});
+    this.vD=c.el(P,'text',{x:940,y:207,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.c2});
+    lab(282,'moyenne',c.col.acc);
+    this.bM=c.el(P,'rect',{x:700,y:294,width:2,height:22,rx:4,fill:c.col.acc});
+    this.vM=c.el(P,'text',{x:940,y:282,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.acc});
+    c.el(P,'line',{x1:700,y1:338,x2:940,y2:338,stroke:c.col.line});
+    lab(366,'écart Δ',c.col.muted);
+    this.vE=c.el(P,'text',{x:940,y:366,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink,opacity:0});
+    const note=(y,t)=>{ const e=c.el(P,'text',{x:700,y:y,'font-size':16,fill:c.col.muted}); e.textContent=t; return e; };
+    note(390,'de chaque roue au boîtier');
+    c.el(P,'line',{x1:700,y1:414,x2:940,y2:414,stroke:c.col.line});
+    note(446,'tr/min : tours par minute');
+    note(478,'moyenne = vitesse du boîtier');
+    // ---- volant (poignée de la dernière étape) ----
+    this.vol=c.el(G,'g',{opacity:0});
+    c.el(this.vol,'circle',{cx:315,cy:445,r:26,fill:'none',stroke:c.col.ink,'stroke-width':5});
+    for(let i=0;i<3;i++){ const a=i*2.0943951;
+      c.el(this.vol,'line',{x1:315,y1:445,x2:315+26*Math.sin(a),y2:445-26*Math.cos(a),stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'}); }
+    c.el(this.vol,'circle',{cx:315,cy:445,r:6,fill:c.col.ink});
+    this.knob=c.el(this.vol,'circle',{cx:315,cy:419,r:15,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    c.drag(this.knob, p=>{ const a=Math.atan2(p.x-315, 445-p.y); const phi=c.clamp(a,0,2.1);
+      c.stop('R'); c.state.R=Math.round((12-10*phi/2.1)*10)/10; });
+  },
+  render(c,s,t){
+    const dt=c.clamp(t-this.lt,0,.1); this.lt=t;
+    const ph=this.ph;
+    const R=Math.max(1.5,s.R), k=Math.min(52,310/(R+0.75));
+    let ng=60+((60*(R+0.75)/R)-60)*s.virage;
+    ng+=-ng*s.glace;
+    const nG=Math.round(ng), nD=120-nG; // somme exactement 120 : moyenne = 60
+    const vit=.72; // °/s par tr/min (vision ralentie)
+    ph.g+=nG*vit*dt; ph.d+=nD*vit*dt;
+    ph.sat+=(nG-60)*vit*3*dt; // satellite : Δ = écart à la moyenne
+    const route=1-s.glace;
+    // ---- figure de gauche : trajet (ligne droite puis arc de rayon R), voiture, traces ----
+    const v=c.clamp(s.virage,0,1), Ae=.8*v, Ox=328-178*v;
+    const rr=R*k, demi=.75*k, yc=490-rr, Ls=Ox-45, totL=Ls+rr*Ae;
+    const ptC=q=>{ if(q<=Ls+1e-6) return {x:45+q,y:yc,a:0};
+      const g=Math.min(Ae,(q-Ls)/rr); return {x:Ox+rr*Math.sin(g),y:490-rr*Math.cos(g),a:g}; };
+    const ptW=(q,lat)=>{ const p=ptC(q); return {x:p.x+lat*Math.sin(p.a),y:p.y-lat*Math.cos(p.a)}; };
+    let dG='', dD='';
+    for(let j=0;j<=24;j++){ const q=totL*j/24, a=ptW(q,demi), b=ptW(q,-demi);
+      dG+=(j?'L':'M')+a.x.toFixed(1)+' '+a.y.toFixed(1);
+      dD+=(j?'L':'M')+b.x.toFixed(1)+' '+b.y.toFixed(1); }
+    c.set(this.pG,{d:dG,opacity:route}); c.set(this.pD,{d:dD,opacity:route});
+    const fleche=(e,lat)=>{ const p=ptC(totL), w=ptW(totL,lat), ca=Math.cos(p.a), sa=Math.sin(p.a);
+      const tx=w.x+16*ca, ty=w.y+16*sa;
+      c.set(e,{d:'M'+tx.toFixed(1)+' '+ty.toFixed(1)+'L'+(tx-16*ca+7*sa).toFixed(1)+' '+(ty-16*sa-7*ca).toFixed(1)+'L'+(tx-16*ca-7*sa).toFixed(1)+' '+(ty-16*sa+7*ca).toFixed(1)+'Z',opacity:route}); };
+    fleche(this.tG,demi); fleche(this.tD,-demi);
+    // la voiture boucle sur son trajet : 5,7 s d'avance, fondu, puis recommence
+    const V=totL/5.7, qM=Math.min((t%7.1)*V,totL);
+    const op=c.smooth(8,34,qM)*(1-c.smooth(totL-30,totL-6,qM));
+    const qCar=qM*(1-s.glace)+70*s.glace, opCar=op*(1-s.glace)+s.glace;
+    let tGd='', tDd='';
+    if(qCar>3){ const n=Math.max(2,Math.ceil(18*qCar/totL));
+      for(let j=0;j<=n;j++){ const q=qCar*j/n, a=ptW(q,demi), b=ptW(q,-demi);
+        tGd+=(j?'L':'M')+a.x.toFixed(1)+' '+a.y.toFixed(1);
+        tDd+=(j?'L':'M')+b.x.toFixed(1)+' '+b.y.toFixed(1); } }
+    c.set(this.sG,{d:tGd||'M0 0',opacity:(qCar>3?opCar:0)*route});
+    c.set(this.sD,{d:tDd||'M0 0',opacity:(qCar>3?opCar:0)*route});
+    c.set(this.lG,{x:105,y:yc-demi-24,opacity:s.arcs*route});
+    this.lG.textContent=VM.fmt((R+0.75)*0.8,1)+NB+'m';
+    c.set(this.lD,{x:105,y:yc+demi+36,opacity:s.arcs*route});
+    this.lD.textContent=VM.fmt((R-0.75)*0.8,1)+NB+'m';
+    this.rT.textContent='R = '+VM.fmt(R,1)+NB+'m';
+    c.set(this.rT,{x:Ox+12,y:494,opacity:s.arcs*route});
+    c.set(this.radL,{x1:Ox,y1:yc,x2:Ox,y2:484,opacity:s.arcs*route});
+    c.set(this.cdot,{cx:Ox,cy:490,opacity:s.arcs*route});
+    c.set(this.ice,{x:67,y:yc+demi-16,width:96,height:32,opacity:.35*s.glace});
+    // voiture : position sur le trajet, orientée selon la tangente
+    const pc=ptC(qCar);
+    c.set(this.carG,{transform:'translate('+pc.x.toFixed(1)+' '+pc.y.toFixed(1)+') rotate('+(pc.a*180/Math.PI).toFixed(1)+')',opacity:opCar});
+    c.set(this.car,{y:-(demi+8),height:2*(demi+8)});
+    c.set(this.toit,{y:-(demi-8),height:2*(demi-8)});
+    for(const q of this.wh){ c.set(q.g,{transform:'translate('+(38*q.sx)+' '+(demi*q.sy).toFixed(1)+')'});
+      const a=(q.sy<0?ph.g:ph.d)*Math.PI/180;
+      c.set(q.sp,{x1:-9*Math.cos(a),y1:-9*Math.sin(a),x2:9*Math.cos(a),y2:9*Math.sin(a)});
+    }
+    // ---- coupe ----
+    c.set(this.crnT,{transform:'rotate('+((-43.2*t)%360)+' 520 356)'});
+    c.set(this.pinT,{transform:'rotate('+((155*t)%360)+' 520 415)'});
+    c.set(this.pg[0],{transform:'rotate('+((-ph.g)%360)+' 488 235)'});
+    c.set(this.pg[1],{transform:'rotate('+((-ph.d)%360)+' 552 235)'});
+    c.set(this.st[0],{transform:'rotate('+(ph.sat%360)+' 520 200)'});
+    c.set(this.st[1],{transform:'rotate('+(ph.sat%360)+' 520 270)'});
+    // ---- panneau ----
+    const bar=n=>2+n*230/125;
+    c.set(this.bG,{width:bar(nG)}); c.set(this.bD,{width:bar(nD)}); c.set(this.bM,{width:bar(60)});
+    this.vG.textContent=fmtT(nG); this.vD.textContent=fmtT(nD); this.vM.textContent=fmtT(60);
+    this.vE.textContent='Δ = '+fmtT(Math.abs(nG-nD)/2);
+    c.set(this.vE,{opacity:s.delta});
+    // ---- formule + volant ----
+    document.getElementById('fval').innerHTML='('+VM.fmt(nG,0)+' + '+VM.fmt(nD,0)+') / 2 = 60'+NB+'tr/min';
+    const phi=2.1*(12-R)/10;
+    c.set(this.vol,{opacity:s.handles,transform:'rotate('+(phi*180/Math.PI)+' 315 445)'});
+    this.vol.style.pointerEvents=s.handles>.5?'auto':'none';
+    this.vol.style.cursor=s.handles>.5?'grab':'default';
+  },
+});
+</script></body></html>

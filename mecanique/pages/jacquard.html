@@ -1,0 +1,162 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Le métier Jacquard</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Le métier Jacquard : une chaîne de cartes perforées commande, ligne par ligne, quels fils
+   de chaîne (c3) se lèvent ; la navette (c1) lance le fil de trame dans le passage ouvert.
+   Chaque carte code une ligne du motif en 8 bits (trou = 1, plein = 0) : la chaîne de cartes
+   est le programme du tissu. Tout le dessin est une fonction pure de l'état s (probe, rows,
+   swap, bin, formula, handles) : revenir en arrière redonne exactement la même figure.
+   Repères : fenêtre de lecture x 140–540 ; cartes de 400 px (8 cases de 50 px), pas 420 px ;
+   tissu : grille 8 × 7, cases de 50 × 24 px, ligne 1 en bas (y 472–496), ligne 7 en haut (y 328).
+   La carte courante (n° 6 à la fin) peut être percée/bouchée au clic à la dernière étape
+   (chaque colonne de la grande carte du panneau est alors cerclée de pointillés : c'est la poignée). */
+const DIAM='00011000,00111100,01111110,11111111,01111110,00111100,00011000'.split(',');
+const COEUR='01100110,11111111,11111111,11111111,01111110,00111100,00011000'.split(',');
+const dm=DIAM.map(m=>[...m].map(Number)), cm=COEUR.map(m=>[...m].map(Number));
+const holes=[...DIAM[6]].map(Number);            // carte courante : modifiable à la dernière étape
+const CX=165, PX=50, CARDP=420, WY=472, RH=24, NRC=7;
+const pat=(kk,j,swap)=>kk===6?holes[j]:dm[kk][j]+(cm[kk][j]-dm[kk][j])*swap;
+
+VM.run({
+  title:'Le métier Jacquard', level:'Niveau 3',
+  base:{probe:0, rows:0, swap:0, bin:0, formula:0, handles:0},
+  hint:'✋ clique les cases pour percer ou boucher',
+  formula:'<span>trou = 1, plein = 0</span><span>·</span><span id="fligne" style="color:var(--c1);font-weight:700"></span>',
+  explain:`<p>Le métier de Joseph Marie Jacquard (Lyon, 1804) tisse des motifs tout seul : une chaîne de cartes perforées commande les fils de chaîne.</p>
+<p>À chaque ligne du tissu, une carte avance. Là où la carte est percée, l'aiguille la traverse et soulève son crochet : le fil monte. Là où la carte est pleine, le fil reste en bas. La navette lance alors le fil de trame dans le passage ouvert : une ligne est tissée.</p>
+<p>Chaque carte code donc une ligne du motif : trou = 1, plein = 0. Huit fils, huit positions : une carte est un mot de 8 bits. La chaîne entière de cartes est le programme du motif — pour changer de dessin, on change de cartes, pas de machine.</p>
+<p>C'est la première machine à être pilotée par une suite d'instructions codées. Les cartes perforées inspireront ensuite les machines à calculer, puis les premiers ordinateurs.</p>`,
+  steps:[
+    {caption:'Une carte : trous et pleins.', dur:4200},
+    {caption:'Trou : le fil se lève.', tag:'règle', state:{probe:1}, dur:5000},
+    {caption:'La navette glisse sous les fils levés.', state:{rows:1}, tween:3200, dur:4400},
+    {caption:'Carte suivante, ligne suivante.', state:{rows:7}, tween:6200, dur:7200},
+    {caption:'Autres cartes, autre motif.', tag:'exemple', state:{swap:1}, tween:1600, dur:5600},
+    {caption:'Les cartes sont un programme.', tag:'règle', state:{bin:1, formula:1}, dur:5600},
+    {caption:'À toi : perce la carte.', state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const L=n=>c.layer(n);
+    // ----- tissu : grille 8 × 7 (dessous) puis cases qui se remplissent -----
+    c.el(L('tissu'),'rect',{x:140,y:328,width:400,height:168,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    for(let r=0;r<NRC-1;r++) c.el(L('tissu'),'line',{x1:140,y1:WY-RH*r,x2:540,y2:WY-RH*r,stroke:c.col.line,'stroke-width':1.5,opacity:.7});
+    for(let j=1;j<8;j++) c.el(L('tissu'),'line',{x1:140+PX*j,y1:328,x2:140+PX*j,y2:496,stroke:c.col.line,'stroke-width':1.5,opacity:.7});
+    this.cells=[];
+    for(let r=0;r<NRC;r++) for(let j=0;j<8;j++)
+      this.cells.push(c.el(L('tissu'),'rect',{x:140+PX*j+4,y:WY+4-RH*r,width:PX-8,height:RH-8,rx:3,fill:c.col.c1,opacity:0}));
+    // ----- repères -----
+    const lab=(x,y,txt)=>{const e=c.el(L('notes'),'text',{x,y,'font-size':16,fill:c.col.muted});e.textContent=txt;};
+    lab(44,88,'cartes'); lab(44,208,'aiguilles'); lab(44,262,'fils de chaîne'); lab(44,412,'tissu');
+    // ----- chaîne de cartes (clippée à la bande) -----
+    const cp=c.el(c.svg,'clipPath',{id:'jb-clip'});
+    c.el(cp,'rect',{x:40,y:46,width:600,height:74});
+    c.set(L('bande'),{'clip-path':'url(#jb-clip)'});
+    this.cards=[];
+    for(let kk=0;kk<NRC;kk++){
+      const g=c.el(L('bande'),'g',{});
+      if(kk>0) c.el(g,'circle',{cx:-10,cy:83,r:4.5,fill:'none',stroke:c.col.muted,'stroke-width':3});
+      c.el(g,'rect',{x:0,y:58,width:400,height:50,rx:5,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+      const hs=[];
+      for(let j=0;j<8;j++) hs.push(c.el(g,'rect',{x:PX*j+12,y:66,width:26,height:34,rx:4,fill:c.col.bg}));
+      this.cards.push({g,h:hs});
+    }
+    // fenêtre de lecture
+    c.el(L('cadre'),'rect',{x:135,y:52,width:410,height:62,fill:'none',stroke:c.col.ink,'stroke-width':2,'stroke-dasharray':'6 6',opacity:.5});
+    // ----- aiguilles, fils de chaîne -----
+    this.need=[];
+    for(let j=0;j<8;j++){
+      const x=CX+PX*j;
+      const rod=c.el(L('aiguilles'),'line',{stroke:c.col.acc,'stroke-width':3,'stroke-linecap':'round'});
+      const hook=c.el(L('aiguilles'),'path',{fill:'none',stroke:c.col.acc,'stroke-width':3.5,'stroke-linecap':'round'});
+      const th=c.el(L('fils'),'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+      const thd=c.el(L('filsDev'),'line',{stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round',opacity:0});
+      this.need.push({x,j,rod,hook,th,thd});
+    }
+    // ----- navette et fil de trame -----
+    this.weft=c.el(L('navette'),'line',{stroke:c.col.c1,'stroke-width':6,'stroke-linecap':'round',opacity:0});
+    this.shG=c.el(L('navette'),'g',{});
+    c.el(this.shG,'path',{d:'M-38 0 Q-26 -11 0 -11 Q26 -11 38 0 Q26 11 0 11 Q-26 11 -38 0 Z',fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+    c.el(this.shG,'rect',{x:-7,y:-3,width:14,height:6,rx:2,fill:c.col.bg,opacity:.55});
+    // ----- panneau droit -----
+    const P=L('panneau');
+    c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const plab=(y,txt,fill)=>{const e=c.el(P,'text',{x:700,y,'font-size':18,fill:fill||c.col.muted});e.textContent=txt;return e;};
+    plab(76,'carte perforée');
+    c.el(P,'rect',{x:700,y:90,width:240,height:80,rx:6,fill:c.col.muted,stroke:c.col.line,'stroke-width':3});
+    this.bigH=[];
+    for(let j=0;j<8;j++) this.bigH.push(c.el(P,'rect',{x:706+30*j,y:104,width:18,height:52,rx:4,fill:c.col.bg}));
+    this.dig=[];
+    for(let j=0;j<8;j++) this.dig.push(c.el(P,'text',{x:715+30*j,y:210,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.muted,opacity:0}));
+    c.el(P,'line',{x1:700,y1:236,x2:940,y2:236,stroke:c.col.line,'stroke-width':2});
+    plab(268,'ligne tissée');
+    this.ligneN=c.el(P,'text',{x:940,y:268,'font-size':18,'text-anchor':'end',fill:c.col.ink});
+    this.pcells=[];
+    for(let j=0;j<8;j++) this.pcells.push(c.el(P,'rect',{x:703+30*j,y:282,width:24,height:24,rx:3,fill:c.col.c1,stroke:c.col.line,'stroke-width':1.5,opacity:0}));
+    plab(352,'trous de la carte');
+    this.trous=c.el(P,'text',{x:940,y:352,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    this.credit=plab(404,'1804 · Joseph Marie Jacquard',c.col.ink); c.set(this.credit,{opacity:0});
+    this.regle=plab(440,'trou = fil levé'); c.set(this.regle,{opacity:0});
+    const nt=c.el(P,'text',{x:700,y:474,'font-size':16,fill:c.col.muted}); nt.textContent='schéma, pas à l’échelle';
+    // ----- cases cliquables de la grande carte (dernière étape) -----
+    const H=L('hits'); this.hit=[];
+    for(let j=0;j<8;j++){
+      const r=c.el(H,'rect',{x:701+30*j,y:91,width:28,height:78,rx:5,fill:'none',stroke:c.col.acc,'stroke-width':2.5,'stroke-dasharray':'6 5',opacity:0,'pointer-events':'all'});
+      const act=()=>{ if(c.state.handles<.5) return; holes[j]=1-holes[j]; };
+      r.style.cursor='default';
+      c.drag(r,()=>{},act);
+      this.hit.push(r);
+    }
+  },
+  render(c,s,t){
+    const u=c.clamp(s.rows,0,7);
+    const k=Math.min(6,Math.floor(u)), pr=u-k;
+    const slide=k<6?c.smooth(.8,1,pr):0;            // la carte suivante entre dans la fenêtre
+    const tx=140-(k+slide)*CARDP;
+    const fellFrac=k<6?c.smooth(.85,1,pr):0;        // remontée du point de tissage après la ligne
+    const fell=WY-RH*(k+fellFrac);
+    const swp=c.smooth(.2,.8,pr), even=k%2===0;     // la navette alterne son sens à chaque ligne
+    const shX=even?100+490*swp:590-490*swp;
+    const E=(k===0?1:c.smooth(0,.15,pr))*(k===6?1:1-c.smooth(.8,.95,pr)); // fils levés pendant la lecture
+    const hb=j=>{const a=pat(k,j,s.swap), b=pat(Math.min(6,k+1),j,s.swap); return a+(b-a)*slide;};
+    // cartes défilantes
+    this.cards.forEach((cd,kk)=>{ c.set(cd.g,{transform:`translate(${tx+kk*CARDP} 0)`});
+      cd.h.forEach((h,j)=>c.set(h,{opacity:pat(kk,j,s.swap)})); });
+    // aiguilles et fils : trou -> crochet levé -> fil levé
+    this.need.forEach(n=>{
+      const lift=s.probe*E*hb(n.j), hy=128-42*lift, x=n.x;
+      c.set(n.rod,{x1:x,y1:hy+14,x2:x,y2:hy+82});
+      n.hook.setAttribute('d',`M${x} ${hy+14} C${x} ${hy+2} ${x+1} ${hy-6} ${x+11} ${hy-3}`);
+      c.set(n.th,{x1:x,y1:hy+20,x2:x,y2:fell});
+      c.set(n.thd,{x1:x,y1:hy+20,x2:x,y2:fell,opacity:lift});
+    });
+    // navette et fil de trame (la trame reste derrière la navette)
+    c.set(this.shG,{transform:`translate(${shX} ${fell-16})`});
+    const wOp=c.smooth(.15,.22,pr)*(1-c.smooth(.78,.85,pr));
+    if(even) c.line(this.weft,{x:140,y:fell+12},{x:c.clamp(shX-38,140,540),y:fell+12});
+    else c.line(this.weft,{x:c.clamp(shX+38,140,540),y:fell+12},{x:540,y:fell+12});
+    c.set(this.weft,{opacity:wOp});
+    // cases du tissu : remplies au passage de la navette
+    const fill=(r,j,w)=> r%2===0 ? c.clamp((490*w-78-50*j)/50,0,1) : c.clamp((490*w-438+50*j)/50,0,1);
+    this.cells.forEach((ce,i)=>{ const r=Math.floor(i/8), j=i%8;
+      c.set(ce,{opacity:pat(r,j,s.swap)*fill(r,j,swp)*.9}); });
+    // panneau : carte courante, chiffres binaires, ligne tissée
+    const cix=Math.min(6,Math.round(k+slide));
+    const rP=Math.min(6,Math.floor(u));
+    this.bigH.forEach((h,j)=>c.set(h,{opacity:pat(cix,j,s.swap)}));
+    const bs=[];
+    this.dig.forEach((d,j)=>{ const v=Math.round(pat(cix,j,s.swap)); bs.push(v);
+      d.textContent=v?'1':'0'; d.setAttribute('fill',v?c.col.c1:c.col.muted); c.set(d,{opacity:s.bin}); });
+    this.trous.textContent=String(bs.reduce((a,b)=>a+b,0));
+    this.ligneN.textContent='n° '+(rP+1);
+    this.pcells.forEach((pc,j)=>c.set(pc,{opacity:pat(rP,j,s.swap)*fill(rP,j,swp)*.9}));
+    c.set(this.regle,{opacity:s.probe});
+    c.set(this.credit,{opacity:s.swap});
+    this.hit.forEach(h=>{ const on=s.handles>.5;
+      h.style.cursor=on?'pointer':'default'; h.style.pointerEvents=on?'all':'none';
+      c.set(h,{opacity:(s.handles*.9).toFixed(3)}); });
+    const fl=document.getElementById('fligne');
+    if(fl) fl.textContent=`ligne ${cix+1} = ${bs.join('')}`;
+  },
+});
+</script></body></html>

@@ -128,12 +128,25 @@ VM.run({
     const P=(x,y)=>({x:OX+S*(a*x+b*y), y:OY-S*(q*x+d*y)}); // grid point p ↦ M·p, y up
     const O={x:OX,y:OY};
     const pts=arr=>arr.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+    // clip a segment to the scene window x 40–640, y 40–500 (the same box the
+    // scene clip-path enforces), so no drawn geometry ever reaches the split line
+    const segIn=(A,B)=>{
+      let t0=0,t1=1; const dx=B.x-A.x, dy=B.y-A.y;
+      const pp=[-dx,dx,-dy,dy], qq=[A.x-40,640-A.x,A.y-40,500-A.y];
+      for(let k=0;k<4;k++){
+        if(pp[k]===0){ if(qq[k]<0) return null; }
+        else{ const r=qq[k]/pp[k];
+          if(pp[k]<0){ if(r>t1) return null; if(r>t0) t0=r; }
+          else{ if(r<t0) return null; if(r<t1) t1=r; } } }
+      return (t0>0||t1<1)?[{x:A.x+t0*dx,y:A.y+t0*dy},{x:A.x+t1*dx,y:A.y+t1*dy}]:[A,B];
+    };
+    const lineIn=(e,A,B)=>{ const g=segIn(A,B); if(g) line(e,g[0],g[1]); else set(e,{x1:40,y1:40,x2:40,y2:40}); };
     // grid + axes, deformed by M
     for(let i=-G;i<=G;i++){
-      if(E.gv[i]){ line(E.gv[i],P(i,-G),P(i,G)); set(E.gv[i],{'stroke-opacity':(0.3*s.grid).toFixed(3)}); }
-      if(E.gh[i]){ line(E.gh[i],P(-G,i),P(G,i)); set(E.gh[i],{'stroke-opacity':(0.3*s.grid).toFixed(3)}); }
+      if(E.gv[i]){ lineIn(E.gv[i],P(i,-G),P(i,G)); set(E.gv[i],{'stroke-opacity':(0.3*s.grid).toFixed(3)}); }
+      if(E.gh[i]){ lineIn(E.gh[i],P(-G,i),P(G,i)); set(E.gh[i],{'stroke-opacity':(0.3*s.grid).toFixed(3)}); }
     }
-    line(E.axV,P(0,-G),P(0,G)); line(E.axH,P(-G,0),P(G,0));
+    lineIn(E.axV,P(0,-G),P(0,G)); lineIn(E.axH,P(-G,0),P(G,0));
     set(E.axV,{'stroke-opacity':(0.55*s.grid).toFixed(3)});
     set(E.axH,{'stroke-opacity':(0.55*s.grid).toFixed(3)});
     // image of the unit square spanned by i' and j'

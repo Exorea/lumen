@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les carrés finissant par 5 · Pour aller plus loin · Astuces · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Astuces</a><i>·</i><b>Les carrés finissant par 5</b></nav><span class="lt-acts"><a href="../pages/carres-en-5.html">▶ Animation</a><span class="lvl">Calcul mental</span></span></div></header>
+<article class="deep">
+<h1>Les carrés finissant par 5</h1>
+<p class="lede">35, 65, 85, 95… tous les nombres qui finissent par 5 ont un carré qui se calcule de tête, en deux secondes. Cette page montre d'où vient le truc, et jusqu'où il va.</p>
+
+<h2>L'astuce</h2>
+<div class="formula">Pour élever au carré un nombre qui finit par 5 : multiplie le chiffre des dizaines par son suivant, puis écris 25 à droite du résultat.</div>
+<p>Exemple : 35<sup>2</sup>. Le chiffre des dizaines est 3, son suivant est 4, et 3 × 4 = 12. On écrit 12, puis on colle 25 : 35<sup>2</sup> = 1225. Et c'est juste, on peut vérifier à la main.</p>
+
+<h2>Mode d'emploi, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Le carré de côté 35 découpé en un bloc de 30 par 30, deux bandes de 30 par 5 et un coin de 5 par 5">
+  <rect x="60" y="45" width="180" height="180" fill="#ff7a59"/>
+  <rect x="240" y="45" width="30" height="180" fill="#9b8cff"/>
+  <rect x="60" y="225" width="180" height="30" fill="#9b8cff"/>
+  <rect x="240" y="225" width="30" height="30" fill="#6ee7a0"/>
+  <text x="150" y="128" text-anchor="middle" font-size="17" fill="#3a4566">30 × 30</text>
+  <text x="150" y="150" text-anchor="middle" font-size="17" fill="#3a4566">= 900</text>
+  <line x1="272" y1="135" x2="296" y2="135" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="302" y="140" font-size="14" fill="#8a95b3">5 × 30 = 150</text>
+  <line x1="150" y1="258" x2="150" y2="276" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="150" y="292" text-anchor="middle" font-size="14" fill="#8a95b3">30 × 5 = 150</text>
+  <line x1="272" y1="240" x2="300" y2="240" stroke="#8a95b3" stroke-width="1.5"/>
+  <text x="306" y="245" font-size="14" fill="#8a95b3">5 × 5 = 25</text>
+</svg>
+<figcaption>Le carré de côté 35 se découpe en 900 + 150 + 150 + 25 = 1225. Le gros bloc donne les centaines, le reste rajoute 25 à la fin.</figcaption>
+</figure>
+<ol>
+  <li>Repère le chiffre des dizaines : dans 65, c'est 6.</li>
+  <li>Multiplie-le par son suivant : 6 × 7 = 42.</li>
+  <li>Écris 42, puis colle 25 derrière : 65<sup>2</sup> = 4225.</li>
+  <li>Vérifie l'ordre de grandeur : 65<sup>2</sup> doit être un peu plus que 4000, c'est le cas.</li>
+</ol>
+<div class="note good"><b>Exemple 1.</b> 85<sup>2</sup> : 8 × 9 = 72, puis 25 → 7225. Vérification rapide : 85 × 85 = 85 × 80 + 85 × 5 = 6800 + 425 = 7225.</div>
+<div class="note good"><b>Exemple 2.</b> 95<sup>2</sup> : 9 × 10 = 90, puis 25 → 9025. Même recette pour 15<sup>2</sup> : 1 × 2 = 2, puis 25 → 225.</div>
+
+<h2>Pourquoi ça marche</h2>
+<p>Un nombre qui finit par 5 s'écrit 10a + 5. Élève-le au carré :</p>
+<p>(10a + 5)<sup>2</sup> = 100a<sup>2</sup> + 100a + 25 = 100 × a(a + 1) + 25.</p>
+<p>Le carré, c'est donc le produit a(a + 1) suivi de 25 : les centaines et au-dessus viennent de a × (a + 1), et le 25 traîne toujours à la fin. C'est exactement ce que montre la découpe en morceaux : le carré 30 × 30 et les deux bandes 30 × 5 font 900 + 300 = 1 200 = 12 centaines, et le coin 5 × 5 ajoute les 25. La formule n'est pas un moyen de mémoire, c'est une vraie égalité.</p>
+
+<h2>Limites et pièges</h2>
+<div class="note pitfall"><b>Le nombre doit finir par 5.</b> Pour 36<sup>2</sup>, la recette donne 3 × 4 = 12 puis 25, c'est-à-dire 1225… alors que 36<sup>2</sup> = 1296. Le « coller 25 » ne marche que pour un vrai carré finissant par 5.</div>
+<div class="note pitfall"><b>« Coller » n'est pas « ajouter ».</b> Dans 85<sup>2</sup>, on écrit 72 puis 25 l'un derrière l'autre : 7225. Si on ajoute, 72 + 25 = 97, on obtient un résultat absurde. Coller, c'est écrire côte à côte, pas sommer.</div>
+<div class="note"><b>En sens inverse, ça trouve les racines.</b> 1225 finit par 25 : on cherche a tel que a(a + 1) = 12. Essayez : 3 × 4 = 12, donc a = 3 et la racine est 35. Pratique pour retrouver un carré oublié… ou pour vérifier une réponse.</div>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="fois-11.html">Multiplier par 11</a></li>
+  <li><a href="fois-5-9-25.html">Cinq, neuf, vingt-cinq</a></li>
+  <li><a href="produits-consecutifs.html">Douze et cinquante-six</a></li>
+  <li><a href="table-pliee.html">La table qui se plie</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/carres-en-5.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'éolienne · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>L'éolienne</b></nav><span class="lt-acts"><a href="../pages/eolienne.html">▶ Animation</a><span class="lvl">Niveau 6</span></span></div></header>
+<article class="deep">
+<h1>L'éolienne</h1>
+<p class="lede">Une éolienne de 100 m de diamètre fournit 3 MW, de quoi alimenter des milliers de foyers, avec du vent qui ne pèse rien. Cette page creuse ce que montre l'animation : pourquoi les pales sont des ailes, pourquoi la puissance monte en v<sup>3</sup>, et pourquoi personne ne dépassera jamais 59 %.</p>
+
+<h2>L'idée</h2>
+<p>Une pale d'éolienne n'est pas une plaque que le vent pousse : c'est une <b>aile</b>, comme celle d'un avion, mais qui tourne. Le vent ne la pousse pas, il la <b>porte</b>, et c'est cette portance qui la fait tourner. La puissance récupérable se calcule ainsi :</p>
+<div class="formula">P = ½ × ρ × S × v<sup>3</sup> × Cp<br>
+ρ : masse volumique de l'air (≈ 1,2 kg/m<sup>3</sup>) · S : surface balayée par le rotor (m<sup>2</sup>) · v : vitesse du vent (m/s) · Cp : coefficient de puissance</div>
+<p>Le coefficient <b>Cp</b> est la fraction de l'énergie du vent que l'éolienne arrive à capter. Il ne peut pas dépasser <b>0,59</b> : c'est la <b>limite de Betz</b>. Les vraies éoliennes atteignent Cp ≈ 0,35 à 0,45.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="À gauche, coupe d'une pale dans le vent avec la portance ; à droite, une éolienne à trois pales vue de face">
+  <path d="M20,85 C120,78 220,90 320,115" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M20,115 C100,106 190,112 320,138" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M20,175 C100,176 200,182 320,192" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M20,205 C120,208 240,214 320,218" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <path d="M60,165 C100,130 180,125 225,152 C180,162 110,175 60,165 Z" fill="#3a4566" stroke="#ffd166" stroke-width="2"/>
+  <line x1="40" y1="140" x2="150" y2="105" stroke="#7cc4ff" stroke-width="3"/>
+  <polygon points="158,102 144,102 150,112" fill="#7cc4ff"/>
+  <text x="26" y="100" font-size="13" fill="#8a95b3">vent relatif</text>
+  <line x1="150" y1="122" x2="124" y2="41" stroke="#ff7a59" stroke-width="4"/>
+  <polygon points="121,32 116,45 130,45" fill="#ff7a59"/>
+  <text x="72" y="68" font-size="14" fill="#ff7a59">portance</text>
+  <line x1="150" y1="122" x2="150" y2="45" stroke="#ffd166" stroke-width="3" stroke-dasharray="6 5"/>
+  <line x1="150" y1="45" x2="124" y2="45" stroke="#8a95b3" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text x="158" y="40" font-size="13" fill="#ffd166">composante utile</text>
+  <line x1="355" y1="95" x2="425" y2="95" stroke="#7cc4ff" stroke-width="3"/>
+  <polygon points="433,95 421,89 421,101" fill="#7cc4ff"/>
+  <text x="390" y="85" text-anchor="middle" font-size="13" fill="#8a95b3">vent</text>
+  <rect x="477" y="148" width="6" height="124" fill="#3a4566"/>
+  <rect x="468" y="130" width="26" height="20" rx="4" fill="#3a4566" stroke="#ffd166" stroke-width="1.5"/>
+  <text x="502" y="144" font-size="13" fill="#8a95b3">nacelle</text>
+  <polygon points="474,128 486,128 483,50 477,50" fill="#7cc4ff"/>
+  <polygon points="467,141 473,151 404,188 401,182" fill="#7cc4ff"/>
+  <polygon points="487,141 493,151 560,188 557,182" fill="#7cc4ff"/>
+  <circle cx="480" cy="140" r="6" fill="#ffd166"/>
+  <path d="M495,122 A24,24 0 0 1 495,158" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="5 5"/>
+  <polygon points="495,166 489,154 501,155" fill="#ffd166"/>
+  <text x="545" y="66" text-anchor="middle" font-size="13" fill="#8a95b3">environ 15 tr/min</text>
+  <text x="415" y="222" text-anchor="middle" font-size="13" fill="#8a95b3">3 pales</text>
+  <line x1="350" y1="272" x2="630" y2="272" stroke="#3a4566" stroke-width="2.5"/>
+</svg>
+<figcaption>Coupe d'une pale (à gauche) : le vent relatif est la somme du vent et du mouvement de la pale ; la portance, perpendiculaire au vent relatif, penche dans le sens de rotation. À droite, l'éolienne vue de face : le rotor tourne lentement, la nacelle contient le multiplicateur et le générateur.</figcaption>
+</figure>
+<ol>
+  <li>Le vent arrive. Mais la pale tourne, donc elle se dérobe au vent très vite : le vent qu'elle « sent » (le <b>vent relatif</b>) est la somme du vrai vent et de son propre mouvement.</li>
+  <li>Comme une aile, la pale dévie l'air ; en réaction, l'air la pousse : c'est la <b>portance</b>, perpendiculaire au vent relatif. Comme la pale se déplace, cette portance n'est pas de face : elle penche dans le sens de rotation et fait avancer la pale.</li>
+  <li>Le rotor tourne lentement, environ <b>15 tours par minute</b>. Or un générateur a besoin d'environ 1 500 tr/min : le <b>multiplicateur</b>, une boîte d'engrenages dans la nacelle, multiplie la vitesse par 100.</li>
+  <li>Le générateur transforme cette rotation en électricité, comme une dynamo de vélo en beaucoup plus grand.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Prenons un rotor de 100 m de diamètre par un vent de 12 m/s (environ 43 km/h). La surface balayée vaut S = π × 50<sup>2</sup> ≈ 7 850 m<sup>2</sup>. La puissance du vent qui traverse ce disque vaut ½ × 1,2 × 7 850 × 12<sup>3</sup> ≈ 8,1 MW. Avec Cp = 0,35, il reste 8,1 × 0,35 ≈ 2,8 MW : c'est bien la puissance nominale de 3 MW d'une grande éolienne.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« L'éolienne est poussée par le vent, comme une voile. » Faux.</b> Si les pales étaient des plaques plates, le vent les pousserait une fois et c'est tout : elles feraient obstacle derrière elles. En réalité, chaque pale est tournée d'un certain angle (le <b>calage</b>) et fonctionne comme une aile : c'est la portance, bien plus efficace que la simple poussée, qui l'entraîne. C'est pour cela qu'une éolienne tourne <b>face au vent</b>, avec des pales fines.</div>
+<div class="note pitfall"><b>« Si le vent double, la puissance double. » Non : elle est multipliée par 8.</b> La formule contient v<sup>3</sup> : le vent qui traverse le disque apporte son énergie cinétique, proportionnelle à v<sup>2</sup>, et il en traverse <b>davantage</b> quand il va plus vite, proportionnellement à v. Au total, v<sup>2</sup> × v = v<sup>3</sup>. Concrètement, la même éolienne qui donne environ 0,13 MW à 3 m/s en donne environ 1,0 MW à 6 m/s.</div>
+<div class="note pitfall"><b>« On pourrait capter toute l'énergie du vent. » Non.</b> Si l'éolienne prenait toute l'énergie, l'air derrière serait complètement immobile : il s'accumulerait et bloquerait l'arrivée du nouveau vent. Le mieux est de ralentir l'air à <b>un tiers</b> de sa vitesse derrière le rotor : on démontre alors que Cp ne peut dépasser 16/27 ≈ <b>0,59</b>. C'est la limite de Betz, une limite de physique, pas de fabrication.</div>
+<div class="note"><b>La pointe de pale va plus vite que le vent, et par grand vent, on s'arrête.</b> Au bout de la pale, la rotation ajoute sa vitesse : pour un rayon de 50 m à 15 tr/min, elle atteint 2π × 50 × 15/60 ≈ 78 m/s, huit fois un vent de 10 m/s. À l'inverse, au-delà de 12 m/s la puissance est <b>plafonnée</b> à la valeur nominale : le générateur ne peut pas en évacuer plus. À 25 m/s (90 km/h), les pales tournent sur leur axe pour présenter leur tranche au vent (<b>mise en drapeau</b>) et l'éolienne s'arrête.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Les premiers moulins à vent connus sont des moulins à axe vertical de la région du Sistan, en Perse, décrits par des géographes autour du X<sup>e</sup> siècle. Les moulins à axe horizontal se répandent en Europe à la fin du XII<sup>e</sup> siècle. La première éolienne produisant de l'électricité est celle de l'ingénieur américain <b>Charles F. Brush</b>, construite en <b>1888</b> à Cleveland : un rotor de 17 m de diamètre, d'environ 12 kW, qui alimente sa maison. Vers <b>1919-1920</b>, l'ingénieur allemand <b>Albert Betz</b> démontre la limite des 59 %. Les éoliennes modernes à trois pales se développent au Danemark à partir des années 1970.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="aile.html">L'aile d'avion et la portance</a></li>
+  <li><a href="helicoptere.html">Hélice et rotor d'hélicoptère</a></li>
+  <li><a href="moulin.html">Moulin à eau et à vent</a></li>
+  <li><a href="turbine.html">La turbine</a></li>
+  <li><a href="boite-vitesses.html">Boîte de vitesses et embrayage</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/eolienne.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

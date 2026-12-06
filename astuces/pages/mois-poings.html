@@ -1,0 +1,180 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Les mois sur les poings</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Les mois sur les poings : deux poings serrés côte à côte, on compte les bosses (phalanges)
+   et les creux entre elles : janvier sur la première bosse, puis bosse = 31 jours,
+   creux = 30 ou moins. Le piège : juillet et août, deux bosses adjacentes, toutes deux à 31.
+   En fin décembre, on repart à janvier. */
+VM.run({
+  title:'Les mois sur les poings', level:'Temps et orientation',
+  base:{m:0,cyc:0,lab:0,rule:0,ex:0,piege:0,hand:1,loop:0,formula:0,handles:0},
+  hint:'✋ glisse le doigt de mois en mois',
+  steps:[
+    {caption:'Janvier sur la bosse, puis on avance.', state:{cyc:1}, dur:6800},
+    {caption:'Bosse : 31 jours. Creux : 30 ou moins.', tag:'règle', state:{cyc:0,lab:1,rule:1,formula:1}, dur:6000},
+    {caption:'Octobre : bosse. Novembre : creux.', tag:'exemple', state:{m:9,ex:1}, dur:6200},
+    {caption:'Piège : juillet et août, deux bosses.', tag:'contre-exemple', state:{m:6,ex:0,piege:1,hand:0}, dur:6200},
+    {caption:'Après décembre, retour à janvier.', tag:'règle', state:{m:11,piege:0,loop:1}, dur:5600},
+    {caption:'Glisse le doigt de mois en mois.', state:{m:8,loop:0,hand:1,handles:1}, hold:true},
+  ],
+  setup(c){
+    const PO=c.layer('poings'), RU=c.layer('ruban'), MO=c.layer('mois'), PT=c.layer('points'),
+          PI=c.layer('piege'), BL=c.layer('boucle'), CU=c.layer('curseur'), DO=c.layer('doigt'),
+          PA=c.layer('panneau');
+    this.MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+    this.xx=[100,132.5,165,197.5,230,262.5,295,380,412.5,445,477.5,510];
+    this.yy=[280,340,280,340,280,340,280,280,340,280,340,280];
+    this.BO=[1,0,1,0,1,0,1,1,0,1,0,1];
+    this.JOURS=[31,28,31,30,31,30,31,31,30,31,30,31];
+    this.curStep=-1; this.t1=0; this.t3=0; this.t5=0; this.full=0;
+    addEventListener('vm-step',e=>{ if(e.detail===0) this.full=1; });
+    // ----- les deux poings (paumes vers le bas, bosses = phalanges) -----
+    c.el(PO,'path',{d:'M66 340 C80 340 86 280 100 280 C114 280 119 340 132.5 340 C146 340 151 280 165 280 C179 280 184 340 197.5 340 C211 340 216 280 230 280 C244 280 249 340 262.5 340 C276 340 281 280 295 280 C313 280 320 340 338 340 C343 341 346 347 346 360 L346 452 Q346 480 318 480 L88 480 Q60 480 60 452 L60 360 C60 347 63 341 66 340 Z',
+      fill:c.col.c3,stroke:c.col.line,'stroke-width':3});
+    c.el(PO,'path',{d:'M354 360 C354 347 357 341 360 340 C368 340 372 280 380 280 C394 280 399 340 412.5 340 C426 340 431 280 445 280 C459 280 464 340 477.5 340 C491 340 496 280 510 280 C524 280 529 340 543 340 C556 340 562 280 575 280 C589 280 596 340 607 340 C612 341 615 347 615 360 L615 452 Q615 480 587 480 L382 480 Q354 480 354 452 Z',
+      fill:c.col.c3,stroke:c.col.line,'stroke-width':3});
+    // ----- le ruban continu : janvier à décembre (juillet-août restent en haut) -----
+    this.rib=c.el(RU,'path',{d:'M66 340 C80 340 86 280 100 280 C114 280 119 340 132.5 340 C146 340 151 280 165 280 C179 280 184 340 197.5 340 C211 340 216 280 230 280 C244 280 249 340 262.5 340 C276 340 281 280 295 280 L380 280 C394 280 399 340 412.5 340 C426 340 431 280 445 280 C459 280 464 340 477.5 340 C491 340 496 280 510 280 C524 280 529 340 543 340',
+      fill:'none',stroke:c.col.ink,'stroke-width':6,'stroke-linecap':'round'});
+    this.LR=this.rib.getTotalLength();
+    this.rib.setAttribute('stroke-dasharray',this.LR);
+    this.rib.setAttribute('stroke-dashoffset',this.LR);
+    this.fr=[];
+    let k=0;
+    for(let i=0;i<12;i++){
+      let fr=(i>0?this.fr[i-1]:0);
+      for(;k<=600;k++){ const p=this.rib.getPointAtLength(this.LR*k/600);
+        if(Math.hypot(p.x-this.xx[i],p.y-this.yy[i])<2.5){ fr=k/600; k++; break; } }
+      this.fr.push(fr);
+    }
+    // ----- étiquettes des mois (verticales, dans les poings) -----
+    this.labT=[];
+    for(let i=0;i<12;i++){
+      const t=c.el(MO,'text',{x:this.xx[i],y:468,'font-size':26,'font-weight':600,
+        fill:c.col.ink,transform:'rotate(-90 '+this.xx[i]+' 468)',opacity:0});
+      t.textContent=this.MOIS[i];
+      this.labT.push(t);
+    }
+    // ----- un point par mois (noir puis coloré à la règle) -----
+    this.dIn=[]; this.dCo=[];
+    for(let i=0;i<12;i++){
+      this.dIn.push(c.el(PT,'circle',{cx:this.xx[i],cy:this.yy[i],r:7,fill:c.col.bg,
+        stroke:c.col.ink,'stroke-width':3,opacity:0}));
+      this.dCo.push(c.el(PT,'circle',{cx:this.xx[i],cy:this.yy[i],r:9,
+        fill:this.BO[i]?c.col.c1:c.col.c4,opacity:0}));
+    }
+    // ----- le piège : juillet-août, deux bosses de suite -----
+    this.pPath=c.el(PI,'path',{d:'M262.5 340 C276 340 281 280 295 280 L380 280 C394 280 399 340 412.5 340',
+      fill:'none',stroke:c.col.c2,'stroke-width':9,'stroke-linecap':'round',opacity:0});
+    this.p31a=c.el(PI,'text',{x:295,y:243,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.p31a.textContent='31';
+    this.p31b=c.el(PI,'text',{x:380,y:243,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,opacity:0});
+    this.p31b.textContent='31';
+    this.pRa=c.el(PI,'circle',{cx:295,cy:280,r:16,fill:'none',stroke:c.col.c2,'stroke-width':4,opacity:0});
+    this.pRb=c.el(PI,'circle',{cx:380,cy:280,r:16,fill:'none',stroke:c.col.c2,'stroke-width':4,opacity:0});
+    // ----- la boucle : de décembre on revient à janvier -----
+    this.arr=c.el(BL,'path',{d:'M536 258 C610 150 540 62 320 58 C100 56 46 150 84 264',
+      fill:'none',stroke:c.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    this.LA=this.arr.getTotalLength();
+    this.arr.setAttribute('stroke-dasharray',this.LA);
+    this.arr.setAttribute('stroke-dashoffset',this.LA);
+    this.arrH=c.el(BL,'path',{d:'M84 264 L68.3 248.1 L87.3 241.9 Z',fill:c.col.c1,opacity:0});
+    this.arrR=c.el(BL,'circle',{cx:100,cy:280,r:15,fill:'none',stroke:c.col.c1,'stroke-width':4.5,opacity:0});
+    // ----- le doigt pointeur et sa poignée -----
+    this.ring=c.el(CU,'circle',{r:14,fill:'none',stroke:c.col.acc,'stroke-width':4,opacity:0});
+    this.hand=c.el(DO,'g',{opacity:0});
+    c.el(this.hand,'rect',{x:-64,y:-178,width:24,height:70,rx:12,fill:c.col.acc,
+      transform:'rotate(16 -52 -142)'});
+    c.el(this.hand,'rect',{x:-46,y:-216,width:92,height:100,rx:30,fill:c.col.acc});
+    c.el(this.hand,'rect',{x:-17,y:-126,width:34,height:118,rx:17,fill:c.col.acc});
+    this.hit=c.el(DO,'circle',{r:62,fill:'transparent'});
+    const invX=x=>{ for(let i=0;i<11;i++){ if(x<=this.xx[i+1])
+        return c.clamp(i+(x-this.xx[i])/(this.xx[i+1]-this.xx[i]),0,11); } return 11; };
+    const pose=p=>{ c.stop('m'); c.state.m=invX(c.clamp(p.x,40,640)); };
+    const lache=()=>{ c.stop('m'); c.state.m=Math.round(c.clamp(c.state.m,0,11)); };
+    c.drag(this.hit,pose,pose,lache);
+    // ----- panneau de droite -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
+    const tp=c.el(PA,'text',{x:700,y:84,'font-size':20,fill:c.col.muted}); tp.textContent='Mois pointé';
+    this.pName=c.el(PA,'text',{x:700,y:140,'font-size':46,'font-weight':700,fill:c.col.ink});
+    c.el(PA,'line',{x1:700,y1:164,x2:940,y2:164,stroke:c.col.line,'stroke-width':2.5});
+    this.gBosse=c.el(PA,'g',{});
+    c.el(this.gBosse,'path',{d:'M700 226 Q724 188 748 226',fill:'none',stroke:c.col.c1,
+      'stroke-width':6,'stroke-linecap':'round'});
+    const tb=c.el(this.gBosse,'text',{x:760,y:232,'font-size':34,'font-weight':700,fill:c.col.c1});
+    tb.textContent='bosse';
+    this.gCreux=c.el(PA,'g',{});
+    c.el(this.gCreux,'path',{d:'M700 226 Q724 264 748 226',fill:'none',stroke:c.col.c4,
+      'stroke-width':6,'stroke-linecap':'round'});
+    const tc=c.el(this.gCreux,'text',{x:760,y:232,'font-size':34,'font-weight':700,fill:c.col.c4});
+    tc.textContent='creux';
+    this.pJours=c.el(PA,'text',{x:700,y:332,'font-size':72,'font-weight':700,fill:c.col.good});
+    this.pOu29=c.el(PA,'text',{x:792,y:332,'font-size':26,fill:c.col.muted,opacity:0});
+    this.pOu29.textContent='ou 29';
+    const tj=c.el(PA,'text',{x:700,y:368,'font-size':22,fill:c.col.muted}); tj.textContent='jours';
+    c.el(PA,'line',{x1:700,y1:392,x2:940,y2:392,stroke:c.col.line,'stroke-width':2.5});
+    this.l1=c.el(PA,'text',{x:700,y:422,'font-size':20,'font-weight':700,fill:c.col.c1,opacity:0});
+    this.l1.textContent='bosse : 31 jours';
+    this.l2=c.el(PA,'text',{x:700,y:452,'font-size':20,'font-weight':700,fill:c.col.c4,opacity:0});
+    this.l2.textContent='creux : 30 jours ou moins';
+    this.l3=c.el(PA,'text',{x:700,y:480,'font-size':20,fill:c.col.muted,opacity:0});
+    this.l3.textContent='février : 28 ou 29 jours';
+    this.lP=c.el(PA,'text',{x:700,y:480,'font-size':20,'font-weight':700,fill:c.col.c2,opacity:0});
+    this.lP.textContent='août : 31 jours aussi';
+    c.formula.innerHTML='<span style="color:'+c.col.c1+'">bosse = 31</span><span>; </span>'
+      +'<span style="color:'+c.col.c4+'">creux = 30</span><span> (février : 28 ou 29)</span>';
+  },
+  render(c,s,t){
+    const st=c.step();
+    if(st!==this.curStep){ this.curStep=st; if(st===0)this.t1=t; if(st===2)this.t3=t; if(st===4)this.t5=t; }
+    const tau1=Math.max(0,t-this.t1), tau3=Math.max(0,t-this.t3), tau5=Math.max(0,t-this.t5);
+    // ----- position du doigt : mois + petits sauts des étapes 1 et 3 -----
+    const hop1=this.full?3:(c.smooth(2.7,3.1,tau1)+c.smooth(3.5,3.9,tau1)+c.smooth(4.3,4.7,tau1));
+    let m=c.clamp(s.m,0,11)+s.cyc*hop1+s.ex*Math.max(c.smooth(2.6,3.0,tau3),this.full);
+    m=c.clamp(m,0,11);
+    const i=Math.min(11,Math.floor(m)), j=Math.min(11,i+1), f=m-i;
+    const px=this.xx[i]+(this.xx[j]-this.xx[i])*f;
+    const py=this.yy[i]+(this.yy[j]-this.yy[i])*f;
+    c.set(this.hand,{transform:'translate('+px+' '+py+')',
+      opacity:s.hand*Math.max(c.smooth(0.15,0.6,tau1),s.lab,this.full)});
+    c.set(this.ring,{cx:px,cy:py,opacity:Math.max(s.hand,s.loop)});
+    c.set(this.hit,{cx:px,cy:py-110});
+    const act=s.handles>0.5;
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.hit.style.cursor=act?'grab':'default';
+    // ----- ruban tracé, étiquettes et points -----
+    const trace=Math.max(c.smooth(0.1,2.0,tau1),s.lab,this.full);
+    c.set(this.rib,{'stroke-dashoffset':this.LR*(1-trace)});
+    const rc=c.smooth(0.3,0.7,s.rule);
+    for(let k2=0;k2<12;k2++){
+      const o=c.smooth(this.fr[k2],this.fr[k2]+0.07,trace);
+      c.set(this.labT[k2],{opacity:o});
+      c.set(this.dIn[k2],{opacity:o*(1-rc)});
+      c.set(this.dCo[k2],{opacity:o*rc});
+    }
+    // ----- le piège juillet-août -----
+    c.set(this.pPath,{opacity:s.piege});
+    c.set(this.p31a,{opacity:s.piege});
+    c.set(this.p31b,{opacity:s.piege});
+    c.set(this.pRa,{opacity:s.piege});
+    c.set(this.pRb,{opacity:s.piege});
+    // ----- la boucle de décembre à janvier -----
+    const lt=s.loop*Math.max(c.smooth(0.3,2.0,tau5),this.full);
+    c.set(this.arr,{'stroke-dashoffset':this.LA*(1-lt)});
+    c.set(this.arrH,{opacity:s.loop*c.smooth(0.9,1,lt)});
+    c.set(this.arrR,{opacity:s.loop*c.smooth(0.85,1,lt)});
+    // ----- panneau : valeurs en direct -----
+    const mi=Math.round(c.clamp(m,0,11)), bosse=this.BO[mi]===1;
+    this.pName.textContent=this.MOIS[mi];
+    c.set(this.gBosse,{opacity:bosse?1:0});
+    c.set(this.gCreux,{opacity:bosse?0:1});
+    this.pJours.textContent=this.JOURS[mi];
+    c.set(this.pOu29,{opacity:(mi===1)?1:0});
+    c.set(this.l1,{opacity:s.rule});
+    c.set(this.l2,{opacity:s.rule});
+    c.set(this.l3,{opacity:s.rule*(1-s.piege)});
+    c.set(this.lP,{opacity:s.piege});
+  },
+});
+</script></body></html>

@@ -4,8 +4,8 @@
 <body><script src="../lib/vm.js"></script><script>
 /* Page pilote (écrite par Claude, sert de gabarit). Huit ampoules = huit bits ; tout dépend de v (valeur 0→255),
    nb (nombre d'ampoules visibles), blink (défilement automatique des combinaisons), ov (débordement). */
-const X=i=>850-i*100, Y=175, R=38;            // i = rang du bit (0 = poids 1, à droite)
-const SL={l:150,r:850,y:490};                  // curseur
+const X=i=>585-i*66, Y=175, R=30;            // i = rang du bit (0 = poids 1, à droite)
+const SL={l:70,r:590,y:490};                  // curseur
 const bitsOf=n=>[...Array(8)].map((_,i)=>(n>>i)&1);
 let B=[], user=null;
 
@@ -37,15 +37,20 @@ VM.run({
       B.push({g,glow,bulb,dig,wt});
     }
     // les combinaisons de deux bits
-    this.cb=c.el(L,'g',{}); this.cbt=['00','01','10','11'].map((k,j)=>{const e=c.el(this.cb,'text',{x:350+j*100,y:400,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}); e.textContent=k; return e;});
-    this.wl=c.el(L,'text',{x:60,y:Y+150,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); this.wl.textContent='valeur';
+    this.cb=c.el(L,'g',{}); this.cbt=['00','01','10','11'].map((k,j)=>{const e=c.el(this.cb,'text',{x:190+j*90,y:400,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted}); e.textContent=k; return e;});
+    this.wl=c.el(L,'text',{x:55,y:Y+150,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); this.wl.textContent='valeur';
     // bit qui déborde (9e rang, à gauche)
     this.gh=c.el(L,'g',{});
     c.el(this.gh,'circle',{cx:X(8),cy:Y,r:30,fill:c.col.c1});
     c.el(this.gh,'text',{x:X(8),y:Y+62,'font-size':18,'text-anchor':'middle',fill:c.col.c1}).textContent='perdu';
     const gt=c.el(this.gh,'text',{x:X(8),y:Y+12,'font-size':34,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}); gt.textContent='1';
-    // valeur décimale
-    this.eq=c.el(L,'text',{x:500,y:418,'font-size':64,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    // panneau de droite : lecture de la valeur
+    const P=c.layer('panel');
+    c.el(P,'rect',{x:690,y:95,width:280,height:200,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+    c.el(P,'text',{x:830,y:128,'font-size':15,'text-anchor':'middle',fill:c.col.muted}).textContent='en binaire';
+    this.bin=c.el(P,'text',{x:830,y:164,'font-size':26,'font-family':'monospace','font-weight':700,'text-anchor':'middle',fill:c.col.muted});
+    this.dl=c.el(P,'text',{x:830,y:214,'font-size':15,'text-anchor':'middle',fill:c.col.muted}); this.dl.textContent='en décimal';
+    this.eq=c.el(P,'text',{x:830,y:272,'font-size':60,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
     // curseur 0 → 255
     const S=c.layer('slider'); this.S=S;
     c.el(S,'line',{x1:SL.l,y1:SL.y,x2:SL.r,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
@@ -61,7 +66,7 @@ VM.run({
     const bits=bitsOf(n);
     B.forEach((b,i)=>{
       const vis=c.clamp(nb-i,0,1), on=bits[i];
-      c.set(b.g,{opacity:vis, transform:`translate(${-(8-nb)*50} 0)`});
+      c.set(b.g,{opacity:vis, transform:`translate(${-(8-nb)*36} 0)`});
       b.g.style.cursor=s.handles>.5?'pointer':'default';
       c.set(b.bulb,{fill:on?c.col.c3:c.col.panel, stroke:on?c.col.c3:c.col.line});
       c.set(b.glow,{opacity:on?.18:0});
@@ -75,6 +80,8 @@ VM.run({
     const o=s.ov, fall=c.smooth(.35,1,o);
     c.set(this.gh,{opacity:c.clamp(o*3,0,1)*(1-.4*fall), transform:`translate(0 ${fall*250})`});
     // valeur décimale et formule
+    this.bin.textContent=n.toString(2).padStart(8,'0');
+    c.set(this.dl,{opacity:s.dec});
     this.eq.textContent='= '+n; c.set(this.eq,{opacity:s.dec});
     const sb=n.toString(2), terms=bits.map((b,i)=>b?(1<<i):0).filter(x=>x).reverse();
     document.getElementById('fx').innerHTML = `${sb}<sub>2</sub> = ${terms.length>1?terms.join(' + ')+' = ':''}${n}`;

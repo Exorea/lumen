@@ -1,0 +1,262 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · Cliquet et roue libre</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Roue à rochet 12 dents (pas 30°) : face douce (glisse, clic) et face raide (bloque).
+   Cinématique : le cliquet pivote en P0, sa pointe suit le profil de la dent (contact exact).
+   Jeu en marche arrière : la roue recule d'un pas maximum (360°/12 = 30°) avant de bloquer. */
+VM.run({
+title:'Cliquet et roue libre', level:'Niveau 2',
+hint:'✋ fais tourner la roue dans un sens ou dans l’autre',
+base:{a:0.5, block:0, main:1, wr:0, fr:0, hp:0, hb:0, pg:0, jeu:0, formula:0, hands:0, push:0, cnt:0},
+formula:'<span>12 dents</span><span>·</span><span>jeu max = </span>'+VM.frac('360°','12')+'<span> = 30°</span>',
+steps:[
+ {caption:'Sens horaire : clic, clic, clic.', state:{a:180.5}, tween:4200, dur:5600},
+ {caption:'Sens inverse : la roue bloque.', tag:'règle', state:{block:1}, dur:5200},
+ {caption:'Clé à cliquet : on revient sans dévisser.', tag:'exemple', state:{main:0, block:0, wr:1, hp:1}, tween:5400, dur:6400},
+ {caption:'Roue libre : le moyeu tourne seul.', state:{wr:0, fr:1, hb:-150}, tween:4200, dur:5400},
+ {caption:'On pédale : les cliquets accrochent.', state:{hb:-410, pg:-260}, tween:4600, dur:5600},
+ {caption:'La roue recule : jeu de 30°.', tag:'limite', state:{fr:0, main:1, a:150.5, jeu:1, formula:1}, tween:3200, dur:6800},
+ {caption:'À toi : fais tourner la roue.', state:{jeu:0, a:165, hands:1, cnt:0}, tween:2000, hold:true},
+],
+setup(c){
+  const D2R=Math.PI/180;
+  this.red='#d64545';
+  this.LM=c.layer('main'); this.LW=c.layer('wr'); this.LF=c.layer('fr');
+  this.wH=0; this.wPhi=0; this.lastTh=-90;
+  // ---------- géométrie des profils (dent de scie : face douce 0→29,5°, face raide 29,5→30°) ----------
+  const mkRho=(Rt,Rn)=>u=>{ u=((u%30)+30)%30;
+    if(u<29.5){ const sn=Math.sin(29.5*D2R); return (Rt*Rn*sn)/(Rn*Math.sin((29.5-u)*D2R)+Rt*Math.sin(u*D2R)); }
+    const sn=Math.sin(.5*D2R); return (Rt*Rn*sn)/(Rt*Math.sin((30-u)*D2R)+Rn*Math.sin((u-29.5)*D2R)); };
+  this.rho=mkRho(174,148); this.rhoS=mkRho(122,104); this.rhoR=mkRho(138,152);
+  this.armD=(a,b,w1,w2)=>{ const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,px=-dy/L,py=dx/L;
+    return 'M'+(a.x+px*w1).toFixed(1)+' '+(a.y+py*w1).toFixed(1)
+      +'L'+(b.x+px*w2).toFixed(1)+' '+(b.y+py*w2).toFixed(1)
+      +'L'+(b.x-px*w2).toFixed(1)+' '+(b.y-py*w2).toFixed(1)
+      +'L'+(a.x-px*w1).toFixed(1)+' '+(a.y-py*w1).toFixed(1)+'Z'; };
+  this.zig=(a,b,n,amp)=>{ const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+    let d='M'+a.x.toFixed(1)+' '+a.y.toFixed(1);
+    for(let k=1;k<n;k++){ const f=k/n,sg=(k%2?1:-1)*amp;
+      d+='L'+(a.x+dx*f-uy*sg).toFixed(1)+' '+(a.y+dy*f+ux*sg).toFixed(1); }
+    return d+'L'+b.x.toFixed(1)+' '+b.y.toFixed(1); };
+  this.P0={x:330,y:62};
+  this.tipPos=b=>({x:330+100*Math.sin(b*D2R), y:62+100*Math.cos(b*D2R)});
+  this.solveP=phi=>{ const hg=b=>{ const T=this.tipPos(b), rr=Math.hypot(T.x-330,T.y-310);
+      const th=Math.atan2(T.y-310,T.x-330)/D2R; return rr-this.rho(th-phi); };
+    if(hg(0)>=0) return 0;
+    let lo=-12,hi=-999;
+    for(let b=-10;b<=44;b+=2){ if(hg(b)>=0){ lo=b-2; hi=b; break; } }
+    if(hi<-900) return 44;
+    for(let k=0;k<18;k++){ const m=(lo+hi)/2; if(hg(m)>=0) hi=m; else lo=m; }
+    return (lo+hi)/2; };
+  this.solveG=(pin,Ln,ctr,prof,phi)=>{ const d0=Math.atan2(ctr.y-pin.y,ctr.x-pin.x);
+    const hg=b=>{ const T={x:pin.x+Ln*Math.cos(d0+b*D2R),y:pin.y+Ln*Math.sin(d0+b*D2R)};
+      const rr=Math.hypot(T.x-ctr.x,T.y-ctr.y), th=Math.atan2(T.y-ctr.y,T.x-ctr.x)/D2R;
+      return rr-prof(th-phi); };
+    if(hg(0)>=0) return 0;
+    let lo=0,hi=-999;
+    for(let b=2;b<=170;b+=2){ if(hg(b)>=0){ lo=b-2; hi=b; break; } }
+    if(hi<-900) return 170;
+    for(let k=0;k<18;k++){ const m=(lo+hi)/2; if(hg(m)>=0) hi=m; else lo=m; }
+    return (lo+hi)/2; };
+  // ---------- figure principale : roue à rochet + cliquet ----------
+  const M=this.LM;
+  const post=x=>{ c.el(M,'rect',{x:x-6,y:40,width:12,height:26,fill:c.col.muted,stroke:c.col.line,'stroke-width':1.5});
+    for(let k=0;k<3;k++) c.el(M,'line',{x1:x-5+k*4,y1:47,x2:x-1+k*4,y2:41,stroke:c.col.line,'stroke-width':2}); };
+  post(258); post(330);
+  this.wheelG=c.el(M,'g',{});
+  let d='';
+  for(let k=0;k<12;k++){ const a1=k*30*D2R,a2=(k*30+29.5)*D2R,a3=(k*30+30)*D2R;
+    d+=(k?'L':'M')+(330+174*Math.cos(a1)).toFixed(1)+' '+(310+174*Math.sin(a1)).toFixed(1)
+      +'L'+(330+148*Math.cos(a2)).toFixed(1)+' '+(310+148*Math.sin(a2)).toFixed(1)
+      +'L'+(330+174*Math.cos(a3)).toFixed(1)+' '+(310+174*Math.sin(a3)).toFixed(1); }
+  c.el(this.wheelG,'path',{d:d+'Z',fill:c.col.acc,stroke:c.col.line,'stroke-width':3});
+  for(let k=0;k<4;k++){ const a=(45+90*k)*D2R;
+    c.el(this.wheelG,'circle',{cx:(330+95*Math.cos(a)).toFixed(1),cy:(310+95*Math.sin(a)).toFixed(1),r:20,fill:c.col.bg}); }
+  c.el(this.wheelG,'circle',{cx:330,cy:310,r:24,fill:c.col.bg});
+  c.el(this.wheelG,'circle',{cx:330,cy:310,r:8,fill:c.col.acc});
+  c.el(this.wheelG,'line',{x1:364,y1:310,x2:496,y2:310,stroke:c.col.bg,'stroke-width':5});
+  this.knob=c.el(this.wheelG,'circle',{cx:450,cy:310,r:15,fill:c.col.bg,stroke:c.col.c1,'stroke-width':4});
+  this.armP=c.el(M,'path',{fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+  c.el(M,'circle',{cx:330,cy:62,r:9,fill:c.col.muted,stroke:c.col.line,'stroke-width':2});
+  this.sprP=c.el(M,'path',{fill:'none',stroke:c.col.c1,'stroke-width':3,'stroke-linejoin':'round'});
+  this.jeuA=c.el(M,'path',{fill:'none',stroke:c.col.c3,'stroke-width':5,opacity:0});
+  this.jeuT=c.el(M,'text',{'font-size':22,'font-weight':700,fill:c.col.c3,'text-anchor':'middle',opacity:0});
+  this.jeuT.textContent='30°';
+  // ---------- clé à cliquet ----------
+  const W=this.LW;
+  this.sockG=c.el(W,'g',{});
+  let d2='';
+  for(let k=0;k<12;k++){ const a1=k*30*D2R,a2=(k*30+29.5)*D2R,a3=(k*30+30)*D2R;
+    d2+=(k?'L':'M')+(122*Math.cos(a1)).toFixed(1)+' '+(122*Math.sin(a1)).toFixed(1)
+      +'L'+(104*Math.cos(a2)).toFixed(1)+' '+(104*Math.sin(a2)).toFixed(1)
+      +'L'+(122*Math.cos(a3)).toFixed(1)+' '+(122*Math.sin(a3)).toFixed(1); }
+  c.el(this.sockG,'path',{d:d2+'Z',fill:c.col.acc,stroke:c.col.line,'stroke-width':3});
+  for(let k=0;k<4;k++){ const a=(45+90*k)*D2R;
+    c.el(this.sockG,'circle',{cx:(52*Math.cos(a)).toFixed(1),cy:(52*Math.sin(a)).toFixed(1),r:9,fill:c.col.bg}); }
+  c.el(this.sockG,'circle',{r:16,fill:c.col.bg});
+  c.el(this.sockG,'circle',{r:6,fill:c.col.acc});
+  this.headG=c.el(W,'g',{});
+  c.el(this.headG,'circle',{cx:340,cy:290,r:147,fill:'none',stroke:c.col.c1,'stroke-width':34,opacity:.3});
+  c.el(this.headG,'circle',{cx:340,cy:290,r:164,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:.6});
+  c.el(this.headG,'circle',{cx:340,cy:290,r:130,fill:'none',stroke:c.col.c1,'stroke-width':3,opacity:.6});
+  const hx2=340+288*Math.cos(-30*D2R), hy2=290+288*Math.sin(-30*D2R);
+  c.el(this.headG,'line',{x1:340+156*Math.cos(-30*D2R),y1:290+156*Math.sin(-30*D2R),x2:hx2,y2:hy2,stroke:c.col.c1,'stroke-width':13,'stroke-linecap':'round'});
+  c.el(this.headG,'line',{x1:340+250*Math.cos(-30*D2R),y1:290+250*Math.sin(-30*D2R),x2:hx2,y2:hy2,stroke:c.col.c1,'stroke-width':24,'stroke-linecap':'round'});
+  c.el(this.headG,'circle',{cx:(340+140*Math.cos(-65*D2R)).toFixed(1),cy:(290+140*Math.sin(-65*D2R)).toFixed(1),r:7,fill:c.col.bg,stroke:c.col.ink,'stroke-width':2});
+  c.el(this.headG,'circle',{cx:(340+158*Math.cos(-105*D2R)).toFixed(1),cy:(290+158*Math.sin(-105*D2R)).toFixed(1),r:5,fill:c.col.c1});
+  this.armW=c.el(W,'path',{fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5});
+  this.sprW=c.el(W,'path',{fill:'none',stroke:c.col.c1,'stroke-width':3,'stroke-linejoin':'round'});
+  // ---------- roue libre de vélo ----------
+  const F=this.LF;
+  this.carG=c.el(F,'g',{});
+  c.el(this.carG,'circle',{cx:330,cy:285,r:105,fill:c.col.acc,opacity:.22});
+  c.el(this.carG,'circle',{cx:330,cy:285,r:105,fill:'none',stroke:c.col.acc,'stroke-width':3});
+  c.el(this.carG,'circle',{cx:330,cy:285,r:10,fill:c.col.acc});
+  for(let j=0;j<2;j++){ const a=(-90+180*j)*D2R;
+    c.el(this.carG,'circle',{cx:(330+100*Math.cos(a)).toFixed(1),cy:(285+100*Math.sin(a)).toFixed(1),r:7,fill:c.col.bg,stroke:c.col.ink,'stroke-width':2});
+    const aa=(-50+180*j)*D2R;
+    c.el(this.carG,'circle',{cx:(330+98*Math.cos(aa)).toFixed(1),cy:(285+98*Math.sin(aa)).toFixed(1),r:4,fill:c.col.acc}); }
+  this.ringG=c.el(F,'g',{});
+  c.el(this.ringG,'circle',{cx:330,cy:285,r:161,fill:'none',stroke:c.col.c2,'stroke-width':18});
+  for(let k=0;k<12;k++){ const a1=k*30*D2R,a2=(k*30+29.5)*D2R,a3=(k*30+30)*D2R;
+    c.el(this.ringG,'path',{d:'M'+(330+138*Math.cos(a1)).toFixed(1)+' '+(285+138*Math.sin(a1)).toFixed(1)
+      +'L'+(330+152*Math.cos(a2)).toFixed(1)+' '+(285+152*Math.sin(a2)).toFixed(1)
+      +'L'+(330+138*Math.cos(a3)).toFixed(1)+' '+(285+138*Math.sin(a3)).toFixed(1)+'Z',fill:c.col.c2}); }
+  this.pawF=[]; this.sprF=[];
+  for(let j=0;j<2;j++){
+    this.pawF.push(c.el(F,'path',{fill:c.col.c1,stroke:c.col.bg,'stroke-width':1.5}));
+    this.sprF.push(c.el(F,'path',{fill:'none',stroke:c.col.c1,'stroke-width':3,'stroke-linejoin':'round'}));
+  }
+  const t1=c.el(F,'text',{x:330,y:106,'font-size':19,'font-weight':700,fill:c.col.c2,'text-anchor':'middle'}); t1.textContent='pignon';
+  const t2=c.el(F,'text',{x:330,y:323,'font-size':19,'font-weight':700,fill:c.col.acc,'text-anchor':'middle'}); t2.textContent='moyeu';
+  // ---------- panneau droit ----------
+  const P=c.layer('pan');
+  c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
+  this.arcsG=c.el(P,'g',{});
+  const arc=(cx,cy,r,a1,a2,sw)=>{ const p1={x:cx+r*Math.cos(a1*D2R),y:cy+r*Math.sin(a1*D2R)},p2={x:cx+r*Math.cos(a2*D2R),y:cy+r*Math.sin(a2*D2R)};
+    return 'M'+p1.x.toFixed(1)+' '+p1.y.toFixed(1)+'A'+r+' '+r+' 0 0 '+sw+' '+p2.x.toFixed(1)+' '+p2.y.toFixed(1); };
+  const head=(pt,ang,size,col)=>{ const a=ang*D2R,ux=Math.cos(a),uy=Math.sin(a),px=-uy,py=ux;
+    return 'M'+pt.x.toFixed(1)+' '+pt.y.toFixed(1)
+      +'L'+(pt.x-ux*size+px*size*.55).toFixed(1)+' '+(pt.y-uy*size+py*size*.55).toFixed(1)
+      +'L'+(pt.x-ux*size-px*size*.55).toFixed(1)+' '+(pt.y-uy*size-py*size*.55).toFixed(1)+'Z'; };
+  this.gG=c.el(this.arcsG,'g',{});
+  c.el(this.gG,'path',{d:arc(750,122,38,-150,-30,1),fill:'none',stroke:c.col.good,'stroke-width':7,'stroke-linecap':'round'});
+  c.el(this.gG,'path',{d:head({x:750+38*Math.cos(-30*D2R),y:122+38*Math.sin(-30*D2R)},60,15,c.col.good),fill:c.col.good});
+  const lg=c.el(this.gG,'text',{x:750,y:190,'font-size':19,'font-weight':700,fill:c.col.good,'text-anchor':'middle'}); lg.textContent='autorisé';
+  this.gR=c.el(this.arcsG,'g',{});
+  c.el(this.gR,'path',{d:arc(874,122,38,-30,-150,0),fill:'none',stroke:this.red,'stroke-width':7,'stroke-linecap':'round'});
+  c.el(this.gR,'path',{d:head({x:874+38*Math.cos(-150*D2R),y:122+38*Math.sin(-150*D2R)},120,15,this.red),fill:this.red});
+  const lr=c.el(this.gR,'text',{x:874,y:190,'font-size':19,'font-weight':700,fill:this.red,'text-anchor':'middle'}); lr.textContent='bloqué';
+  // roue libre : sens inverses (le moyeu tourne librement dans le sens inverse du rochet)
+  this.fG=c.el(P,'g',{});
+  c.el(this.fG,'path',{d:arc(750,122,38,-30,-150,0),fill:'none',stroke:c.col.good,'stroke-width':7,'stroke-linecap':'round'});
+  c.el(this.fG,'path',{d:head({x:750+38*Math.cos(-150*D2R),y:122+38*Math.sin(-150*D2R)},120,15,c.col.good),fill:c.col.good});
+  const lfg=c.el(this.fG,'text',{x:750,y:190,'font-size':19,'font-weight':700,fill:c.col.good,'text-anchor':'middle'}); lfg.textContent='autorisé';
+  this.fGr=c.el(P,'g',{});
+  c.el(this.fGr,'path',{d:arc(874,122,38,-150,-30,1),fill:'none',stroke:this.red,'stroke-width':7,'stroke-linecap':'round'});
+  c.el(this.fGr,'path',{d:head({x:874+38*Math.cos(-30*D2R),y:122+38*Math.sin(-30*D2R)},60,15,this.red),fill:this.red});
+  const lfr=c.el(this.fGr,'text',{x:874,y:190,'font-size':19,'font-weight':700,fill:this.red,'text-anchor':'middle'}); lfr.textContent='bloqué';
+  c.el(P,'line',{x1:700,y1:222,x2:940,y2:222,stroke:c.col.line,'stroke-width':2});
+  const l1=c.el(P,'text',{x:700,y:256,'font-size':18,fill:c.col.muted}); l1.textContent='clics';
+  this.cntT=c.el(P,'text',{x:700,y:322,'font-size':46,'font-weight':700,fill:c.col.ink});
+  c.el(P,'line',{x1:700,y1:352,x2:940,y2:352,stroke:c.col.line,'stroke-width':2});
+  this.jeuG=c.el(P,'g',{});
+  const l2=c.el(this.jeuG,'text',{x:700,y:394,'font-size':18,fill:c.col.muted}); l2.textContent='jeu max';
+  const l3=c.el(this.jeuG,'text',{x:700,y:448,'font-size':34,'font-weight':700,fill:c.col.c3}); l3.textContent='30°';
+  // ---------- poignée : la roue entière ----------
+  const st=c.state; let prev=0;
+  c.drag(this.wheelG,p=>{
+      if(st.hands<.5) return;
+      const a=Math.atan2(p.y-310,p.x-330)/D2R;
+      let dd=a-prev; if(dd>180)dd-=360; if(dd<-180)dd+=360; prev=a;
+      if(dd>0){ const old=st.a; st.a+=dd;
+        st.cnt+=Math.max(0,Math.floor(st.a/30)-Math.floor(old/30)); st.push=0; }
+      else if(dd<0){ const u=(((this.lastTh-st.a)%30)+30)%30;
+        const play=Math.max(0,29.5-u), old=st.a;
+        st.a+=Math.max(dd,-play);
+        st.push=(st.a>old-0.01)?1:0; }
+    },p=>{ prev=Math.atan2(p.y-310,p.x-330)/D2R; c.stop('a'); },
+    ()=>{ st.push=0; });
+},
+render(c,s,t){
+  const i=c.step(), D2R=Math.PI/180;
+  const fW=c.smooth(0,.3,s.wr), fF=c.smooth(0,.3,s.fr);
+  const opM=s.main*(1-fW)*(1-fF);
+  c.set(this.LM,{opacity:opM}); c.set(this.LW,{opacity:fW}); c.set(this.LF,{opacity:fF});
+  this.LM.style.pointerEvents=(opM>.5&&s.hands>.5)?'auto':'none';
+  this.wheelG.style.cursor=(opM>.5&&s.hands>.5)?'grab':'default';
+  // ----- roue à rochet -----
+  if(opM>.01){
+    const phi=s.a+s.block*.7*Math.sin(t*21);
+    c.set(this.wheelG,{transform:'rotate('+phi.toFixed(3)+' 330 310)'});
+    const b=this.solveP(phi), T=this.tipPos(b);
+    c.set(this.armP,{d:this.armD(this.P0,T,10,0)});
+    const S={x:this.P0.x+58*Math.sin(b*D2R), y:this.P0.y+58*Math.cos(b*D2R)};
+    c.set(this.sprP,{d:this.zig(S,{x:258,y:62},6,8)});
+    this.lastTh=Math.atan2(T.y-310,T.x-330)/D2R;
+    if(s.jeu>.01){ const a2=s.a-360;
+      const A1={x:330+200*Math.cos(-180*D2R),y:310+200*Math.sin(-180*D2R)};
+      const A2={x:330+200*Math.cos(a2*D2R),y:310+200*Math.sin(a2*D2R)};
+      c.set(this.jeuA,{d:'M'+A1.x.toFixed(1)+' '+A1.y.toFixed(1)+'A200 200 0 0 0 '+A2.x.toFixed(1)+' '+A2.y.toFixed(1),opacity:s.jeu});
+      const am=(-180+a2)/2;
+      c.set(this.jeuT,{x:(330+228*Math.cos(am*D2R)).toFixed(1),y:(310+228*Math.sin(am*D2R)+7).toFixed(1),opacity:s.jeu});
+    } else { c.set(this.jeuA,{opacity:0}); c.set(this.jeuT,{opacity:0}); }
+  }
+  // ----- clé à cliquet -----
+  if(fW>.01){
+    const hp=s.hp;
+    const h=hp<.45?88.9*hp:40-100*(hp-.45);
+    const phiS=hp<.45?h:40;
+    c.set(this.headG,{transform:'rotate('+h.toFixed(2)+' 340 290)'});
+    c.set(this.sockG,{transform:'translate(340 290) rotate('+phiS.toFixed(2)+')'});
+    const pin={x:340+140*Math.cos((-65+h)*D2R),y:290+140*Math.sin((-65+h)*D2R)};
+    const d0=Math.atan2(290-pin.y,340-pin.x);
+    const b=this.solveG(pin,45,{x:340,y:290},this.rhoS,phiS);
+    const T={x:pin.x+45*Math.cos(d0+b*D2R),y:pin.y+45*Math.sin(d0+b*D2R)};
+    c.set(this.armW,{d:this.armD(pin,T,8,0)});
+    const ta=(d0/D2R+b+180)*D2R;
+    const tail={x:pin.x+16*Math.cos(ta),y:pin.y+16*Math.sin(ta)};
+    const post={x:340+158*Math.cos((-105+h)*D2R),y:290+158*Math.sin((-105+h)*D2R)};
+    c.set(this.sprW,{d:this.zig(tail,post,6,7)});
+    this.wH=h; this.wPhi=phiS;
+  }
+  // ----- roue libre de vélo -----
+  if(fF>.01){
+    c.set(this.carG,{transform:'rotate('+s.hb.toFixed(2)+' 330 285)'});
+    c.set(this.ringG,{transform:'rotate('+s.pg.toFixed(2)+' 330 285)'});
+    for(let j=0;j<2;j++){
+      const pa=s.hb-90+180*j;
+      const pin={x:330+100*Math.cos(pa*D2R),y:285+100*Math.sin(pa*D2R)};
+      const d0=Math.atan2(285-pin.y,330-pin.x);
+      const b=this.solveG(pin,54,{x:330,y:285},this.rhoR,s.pg);
+      const T={x:pin.x+54*Math.cos(d0+b*D2R),y:pin.y+54*Math.sin(d0+b*D2R)};
+      const ta=(d0/D2R+b+180)*D2R;
+      const tail={x:pin.x+14*Math.cos(ta),y:pin.y+14*Math.sin(ta)};
+      const aa=(-50+180*j)+s.hb;
+      const anc={x:330+98*Math.cos(aa*D2R),y:285+98*Math.sin(aa*D2R)};
+      c.set(this.pawF[j],{d:this.armD(tail,T,6,0)});
+      c.set(this.sprF[j],{d:this.zig(tail,anc,5,6)});
+    }
+  }
+  // ----- panneau -----
+  c.set(this.arcsG,{opacity:Math.max(opM,fW)});
+  c.set(this.jeuG,{opacity:s.formula});
+  const blk=Math.max(s.block,s.push);
+  c.set(this.gG,{opacity:1-.65*blk});
+  c.set(this.gR,{opacity:.45+.55*blk});
+  const ped=c.smooth(-10,-60,s.pg);
+  c.set(this.fG,{opacity:fF*(1-.65*ped)});
+  c.set(this.fGr,{opacity:fF*(.45+.55*ped)});
+  if(this.stp!==i){ this.stp=i; this.refA=s.a; this.refHb=s.hb;
+    this.refSock=Math.min(88.9*s.hp,40);
+    if(i===6){ s.cnt=0; c.stop('cnt'); } }
+  let n=0;
+  if(i===0) n=Math.max(0,Math.floor((s.a-this.refA)/30));
+  else if(i===2) n=Math.max(0,Math.floor((Math.min(88.9*s.hp,40)-this.refSock)/30));
+  else if(i===3) n=Math.max(0,Math.floor((this.refHb-s.hb)/30));
+  else if(i===6) n=Math.max(0,Math.round(s.cnt));
+  this.cntT.textContent=String(n);
+},
+});
+</script></body></html>

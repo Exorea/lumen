@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le palan · Pour aller plus loin · Mécanique · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mécanique</a><i>·</i><b>Le palan</b></nav><span class="lt-acts"><a href="../pages/palan.html">▶ Animation</a><span class="lvl">Niveau 1</span></span></div></header>
+<article class="deep">
+<h1>Le palan</h1>
+<p class="lede">Avec un palan, une seule personne hisse une charge de plusieurs centaines de kilos. L'animation montre l'appareil en action ; cette page explique le mécanisme, la règle F = P / n, et ce qu'il faut donner en échange : de la corde.</p>
+
+<h2>L'idée</h2>
+<p>Un palan associe un <b>moufle fixe</b> (des poulies attachées à une poutre) et un <b>moufle mobile</b> (des poulies qui montent et descendent avec la charge). La corde fait des allers-retours entre les deux. Chaque brin qui relie les deux moufles soutient une partie du poids : plus il y a de brins, plus la force à exercer est petite.</p>
+<div class="formula">F = P / n&nbsp;&nbsp;·&nbsp;&nbsp;corde tirée d = n × h
+<br>n : nombre de brins porteurs · P : poids de la charge · h : hauteur de montée</div>
+<p>La contrepartie est exacte : si la force est divisée par n, il faut tirer n fois plus de corde. Le travail, lui, ne change jamais.</p>
+
+<h2>Comment ça marche, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Palan à quatre brins : chaque brin porte 300 N, la main tire avec F = 300 N">
+  <rect x="100" y="16" width="320" height="10" fill="#3a4566"/>
+  <text x="420" y="26" font-size="13" fill="#8a95b3">poutre fixe</text>
+  <line x1="230" y1="26" x2="230" y2="46" stroke="#8a95b3" stroke-width="3"/>
+  <line x1="310" y1="26" x2="310" y2="46" stroke="#8a95b3" stroke-width="3"/>
+  <circle cx="230" cy="70" r="24" fill="#1c2438" stroke="#8a95b3" stroke-width="2"/>
+  <circle cx="310" cy="70" r="24" fill="#1c2438" stroke="#8a95b3" stroke-width="2"/>
+  <circle cx="230" cy="182" r="20" fill="#1c2438" stroke="#8a95b3" stroke-width="2"/>
+  <circle cx="310" cy="182" r="20" fill="#1c2438" stroke="#8a95b3" stroke-width="2"/>
+  <line x1="208" y1="94" x2="208" y2="162" stroke="#4fd1c5" stroke-width="4"/>
+  <line x1="252" y1="94" x2="252" y2="162" stroke="#4fd1c5" stroke-width="4"/>
+  <line x1="288" y1="94" x2="288" y2="162" stroke="#4fd1c5" stroke-width="4"/>
+  <line x1="332" y1="94" x2="332" y2="162" stroke="#4fd1c5" stroke-width="4"/>
+  <text x="150" y="130" font-size="13" fill="#8a95b3" text-anchor="end">4 brins porteurs</text>
+  <text x="150" y="148" font-size="13" fill="#8a95b3" text-anchor="end">de 300 N chacun</text>
+  <path d="M 334 60 C 390 62 430 80 462 106" fill="none" stroke="#4fd1c5" stroke-width="4"/>
+  <line x1="470" y1="112" x2="470" y2="165" stroke="#ff7a59" stroke-width="4"/>
+  <polygon points="470,178 462,162 478,162" fill="#ff7a59"/>
+  <text x="486" y="140" font-size="14" fill="#ff7a59">F = 300 N</text>
+  <rect x="212" y="206" width="136" height="52" rx="5" fill="#ffd166"/>
+  <text x="280" y="228" font-size="14" fill="#3a4566" text-anchor="middle">charge 120 kg</text>
+  <text x="280" y="248" font-size="14" fill="#3a4566" text-anchor="middle">P = 1 200 N</text>
+</svg>
+<figcaption>Pour monter la charge de 1 m, la main tire 4 m de corde : chaque brin porteur raccourcit de 1 m.</figcaption>
+</figure>
+<ol>
+<li><b>Le poids se répartit.</b> La charge de 120 kg pèse P = 1 200 N (avec g ≈ 10 N/kg). Ses 1 200 N se partagent entre les brins qui soutiennent le moufle mobile.</li>
+<li><b>Chaque brin tire aussi fort.</b> La même corde passe dans toutes les poulies : la tension y est partout la même. Chaque brin porte donc P / n.</li>
+<li><b>La poulie mobile additionne les brins.</b> Le moufle mobile est tiré vers le haut par tous les brins à la fois : la main n'a plus qu'à fournir le total divisé par n, ici 1 200 / 4 = 300 N.</li>
+<li><b>On paie en distance.</b> Pour monter la charge de 1 m, chacun des 4 brins doit raccourcir de 1 m : la main tire 4 m de corde. Le travail reste F × d = 300 × 4 = 1 200 J, soit P × h = 1 200 × 1 : rien ne se perd.</li>
+</ol>
+<div class="note good"><b>Exemple chiffré.</b> Avec n = 4 : F = 1 200 / 4 = 300 N, et 4 m de corde pour 1 m de montée. Avec n = 6 : F = 1 200 / 6 = 200 N, mais 6 m de corde à tirer. La force diminue exactement autant que la distance augmente : le produit F × d, lui, ne bouge pas.</div>
+
+<h2>Cas particuliers et pièges</h2>
+<div class="note pitfall"><b>« Le palan divise aussi le travail. » Faux.</b> Il divise seulement la force. Le travail W = F × d vaut toujours P × h : ce qu'on gagne en force, on le rend en distance. Aucune machine ne crée d'énergie.</div>
+<div class="note pitfall"><b>Bien compter les brins.</b> On ne compte que les brins qui relient le moufle mobile au moufle fixe ou à l'ancre. Le brin de sortie, celui que la main tire après la dernière poulie fixe, ne porte pas la charge : il ne compte pas. Avec 2 brins entre les moufles, n = 2, même si 3 brins sont visibles.</div>
+<div class="note"><b>Dans la réalité, F est un peu plus grande.</b> Les poulies tournent avec frottement et la corde a un poids : la force réelle dépasse P / n. C'est pour cela que les palans de chantier ou de voilier restent graissés et utilisent des poulies légères : chaque frottement en moins, c'est de la force gagnée.</div>
+
+<h2>Un peu d'histoire</h2>
+<p>Les Grecs de l'Antiquité connaissent déjà les poulies composées : le traité <i>Mécanique</i> de l'école d'Aristote, au IV<sup>e</sup> siècle av. J.-C., étudie déjà des systèmes de plusieurs poulies. Vitruve, architecte romain du I<sup>er</sup> siècle av. J.-C., décrit le <i>polypaston</i>, un palan à plusieurs poulies utilisé sur les chantiers pour dresser les blocs de pierre. Archimède passe pour avoir soulevé un navire entier avec un tel dispositif, mais le récit, rapporté bien plus tard par Plutarque, tient peut-être de la légende.</p>
+
+<h2>Notions liées</h2>
+<ul class="related">
+<li><a href="poulie-fixe.html">La poulie fixe</a> : elle ne divise pas la force, elle change seulement sa direction.</li>
+<li><a href="levier.html">Le levier</a> : un autre échange force contre distance, régi par la même conservation du travail.</li>
+<li><a href="plan-incline.html">Le plan incliné</a> : même échange, avec une pente au lieu de poulies.</li>
+</ul>
+
+<a class="deep-cta" href="../pages/palan.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

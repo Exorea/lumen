@@ -1,0 +1,242 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La presse hydraulique</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La presse hydraulique : deux cylindres reliés, remplis d'huile (idéal, incompressible).
+   Pascal : p = F₁/S₁ identique partout. S₁ = 10 cm², F₁ = 100 N → p = 10 N/cm² = 1 bar.
+   S₂ = 1 000 cm² → F₂ = p·S₂ = 10 000 N (voiture de 1 000 kg, g ≈ 10 N/kg).
+   Volume conservé : S₁·h₁ = S₂·h₂ → h₁ = 10 cm donne h₂ = 1 mm. Travail : 100 N × 0,10 m
+   = 10 000 N × 0,001 m = 10 J. Échelles de dessin : petit piston 12 px/cm, grand piston
+   240 px/cm (montée ×20 pour être visible). Étape air : bulles comprimées, rien ne monte. */
+const S1=10, F1=100, G=10;                     // cm², N, N/kg
+const Y1=175, Y2=350;                          // repos : dessous du petit / grand piston (px)
+const SC1=12, SC2=240;                         // px par cm (petit), px par cm dessiné (grand, ×20)
+const fmtK=x=>VM.fmt(x,0).replace(/(\d)(?=(\d{3})+$)/g,'$1\u00A0');
+const n1=v=>Math.abs(v-Math.round(v))<.06?VM.fmt(v,0):VM.fmt(v,1);
+const txtJ=v=>(Math.abs(v-Math.round(v))<.05?VM.fmt(v,0):VM.fmt(v,1))+'\u00A0J';
+
+VM.run({
+  title:'La presse hydraulique', level:'Niveau 5',
+  base:{f1:0, pasc:0, monte:0, vol:0, w:0, formula:0, air:0, live:0, handles:0, x1:0, s2:1000},
+  hint:'✋ glisse le petit piston et le curseur S₂',
+  formula:'<span id="flit">'+VM.frac('<span style="color:var(--c1)">F₁</span>','S₁')
+    +' = '+VM.frac('<span style="color:var(--c2)">F₂</span>','S₂')
+    +'</span><span>·</span><span id="fv"></span>',
+  steps:[
+    {caption:'On pousse le petit piston : 100 N.', state:{f1:1}, dur:4200},
+    {caption:'Pascal : même pression partout.', tag:'règle', state:{pasc:1, formula:1}, dur:5200},
+    {caption:'Comme un cric ou une pelleteuse.', tag:'exemple', state:{monte:1, x1:1}, tween:2200, dur:6000},
+    {caption:'10 cm descendus, 1 mm montés.', tag:'règle', state:{vol:1}, dur:6500},
+    {caption:'Même travail des deux côtés.', state:{w:1}, dur:6000},
+    {caption:'Avec de l\u2019air, rien ne monte.', tag:'contre-exemple', state:{air:1, x1:0}, tween:1600, dur:6500},
+    {caption:'À toi : pousse et règle S₂.', state:{air:0, live:1, handles:1, x1:0.4}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const tx=(g,x,y,txt,size,fill,anchor,weight)=>{const e=c.el(g,'text',{x,y,'font-size':size,fill});
+      if(anchor)e.setAttribute('text-anchor',anchor); if(weight)e.setAttribute('font-weight',weight);
+      e.textContent=txt; return e;};
+
+    // ----- sol hachuré + notes -----
+    const GR=c.layer('sol');
+    c.el(GR,'line',{x1:56,y1:470,x2:654,y2:470,stroke:col.line,'stroke-width':3});
+    for(let x=68;x<=644;x+=22) c.el(GR,'line',{x1:x,y1:472,x2:x-12,y2:482,stroke:col.line,'stroke-width':2});
+    tx(GR,44,500,'g \u2248 10 N/kg \u00B7 schéma, pas à l\u2019échelle (montée \u00D720)',16,col.muted);
+
+    // ----- vaisseau : deux cylindres + conduit -----
+    const VE=c.layer('vase');
+    c.el(VE,'path',{d:'M100 150 L180 150 L180 430 L330 430 L330 200 L610 200 L610 470 L100 470 Z',
+      fill:col.panel});
+    this.liq=c.el(VE,'path',{fill:col.c4,'fill-opacity':.5});
+    c.el(VE,'path',{d:'M100 150 L100 470 L610 470 L610 200 L330 200 L330 430 L180 430 L180 150',
+      fill:'none',stroke:col.line,'stroke-width':3.5,'stroke-linejoin':'round'});
+
+    // ----- bulles d'air (étape contre-exemple) -----
+    const R=VM.rng(11);
+    const BU=c.layer('bulles');
+    this.bub=[];
+    for(let i=0;i<5;i++) this.bub.push({e:c.el(BU,'circle',{fill:col.bg,'fill-opacity':.9,stroke:col.c4,'stroke-width':1.5}),
+      kind:0, x:305+R()*105, y:440+R()*22, d:0, r0:3+4*R(), ph:R()*6.3});
+    for(let i=0;i<4;i++) this.bub.push({e:c.el(BU,'circle',{fill:col.bg,'fill-opacity':.9,stroke:col.c4,'stroke-width':1.5}),
+      kind:1, x:112+R()*56, y:0, d:25+R()*100, r0:3+4*R(), ph:R()*6.3});
+    for(let i=0;i<4;i++) this.bub.push({e:c.el(BU,'circle',{fill:col.bg,'fill-opacity':.9,stroke:col.c4,'stroke-width':1.5}),
+      kind:2, x:345+R()*250, y:0, d:55+R()*50, r0:3+4*R(), ph:R()*6.3});
+
+    // ----- flèches de pression (même longueur = même p) -----
+    const PA=c.layer('pression');
+    this.pS=c.arrow(PA,col.c4,4);
+    this.pB=[]; for(let i=0;i<12;i++) this.pB.push({a:c.arrow(PA,col.c4,4), x:352+i*21.45});
+    this.tPipe=tx(PA,240,459,'p = 1\u00A0bar',18,col.bg,'middle',700);
+    this.tVol=tx(PA,490,459,'',18,col.c3,'middle',700);
+
+    // ----- pistons + poignée -----
+    const PI=c.layer('pistons');
+    this.pist1=c.el(PI,'rect',{x:94,width:92,height:16,rx:3,fill:col.acc,stroke:col.bg,'stroke-width':2.5});
+    this.pist2=c.el(PI,'rect',{x:326,width:288,height:16,rx:3,fill:col.acc,stroke:col.bg,'stroke-width':2.5});
+    this.knob=c.el(PI,'circle',{r:15,fill:col.c1,stroke:col.bg,'stroke-width':3,opacity:0});
+
+    // ----- charge : voiture puis bloc réglable -----
+    const CH=c.layer('charge');
+    this.car=c.el(CH,'g',{});
+    c.el(this.car,'path',{d:'M375 0 L375 -26 L420 -26 L432 -52 L520 -52 L535 -26 L565 -26 L565 0 Z',
+      fill:col.c2,'fill-opacity':.92,stroke:col.bg,'stroke-width':2,'stroke-linejoin':'round'});
+    c.el(this.car,'circle',{cx:408,cy:-13,r:13,fill:col.bg,stroke:col.c2,'stroke-width':4});
+    c.el(this.car,'circle',{cx:532,cy:-13,r:13,fill:col.bg,stroke:col.c2,'stroke-width':4});
+    tx(this.car,470,-8,'1\u00A0000\u00A0kg',18,col.bg,'middle',700);
+    this.wArr=c.arrow(CH,col.c2,5);
+    this.tW=tx(CH,486,0,'10\u00A0000\u00A0N',18,col.c2,'start',700);
+    this.blk=c.el(CH,'g',{opacity:0});
+    c.el(this.blk,'rect',{x:385,y:-62,width:170,height:62,rx:4,fill:col.c2,'fill-opacity':.92,stroke:col.bg,'stroke-width':2});
+    c.el(this.blk,'line',{x1:397,y1:-21,x2:543,y2:-21,stroke:col.bg,'stroke-width':2});
+    this.tKg=tx(this.blk,470,-32,'',18,col.bg,'middle',700);
+
+    // ----- effort F₁ -----
+    const FA=c.layer('force1');
+    this.aF1=c.arrow(FA,col.c1,5);
+    this.tF1=tx(FA,140,0,'F₁ = 100\u00A0N',18,col.c1,'middle',700);
+
+    // ----- cotes (descente, montée) -----
+    const D=c.layer('cotes');
+    const dim=x=>{ const g=c.el(D,'g',{opacity:0});
+      const l=c.el(g,'line',{x1:x,x2:x,stroke:col.c3,'stroke-width':3});
+      const t1=c.el(g,'line',{x1:x-7,x2:x+7,stroke:col.c3,'stroke-width':3});
+      const t2=c.el(g,'line',{x1:x-7,x2:x+7,stroke:col.c3,'stroke-width':3});
+      const e=c.el(g,'text',{y:0,'font-size':18,'font-weight':700,fill:col.c3});
+      return {g,l,t1,t2,tx:e}; };
+    this.d1=dim(222); this.d1.tx.setAttribute('x',232); this.d1.tx.setAttribute('text-anchor','start');
+    this.d2=dim(310); this.d2.tx.setAttribute('x',300); this.d2.tx.setAttribute('text-anchor','end');
+
+    // ----- panneau de valeurs -----
+    const PN=c.layer('pan');
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    this.gP=c.el(PN,'g',{opacity:0});
+    tx(this.gP,700,78,'pression p',18,col.muted);
+    tx(this.gP,940,78,'1,0\u00A0bar',20,col.c4,'end',700);
+    tx(this.gP,940,102,'100\u00A0N / 10\u00A0cm\u00B2',16,col.muted,'end');
+    c.el(this.gP,'line',{x1:700,y1:118,x2:940,y2:118,stroke:col.line});
+    this.gF1=c.el(PN,'g',{opacity:0});
+    tx(this.gF1,700,156,'F₁ \u00B7 petit piston',18,col.c1);
+    this.vF1=tx(this.gF1,940,156,'',20,col.c1,'end',700);
+    this.bF1=c.el(this.gF1,'rect',{x:700,y:166,height:10,rx:3,fill:col.c1});
+    this.gF2=c.el(PN,'g',{opacity:0});
+    tx(this.gF2,700,210,'F₂ \u00B7 grand piston',18,col.c2);
+    this.vF2=tx(this.gF2,940,210,'',20,col.c2,'end',700);
+    this.bF2=c.el(this.gF2,'rect',{x:700,y:220,height:10,rx:3,fill:col.c2});
+    this.gS2=c.el(PN,'g',{opacity:0});
+    tx(this.gS2,700,282,'surface S₂',18,col.muted);
+    this.vS2=tx(this.gS2,940,282,'',20,col.ink,'end',700);
+    this.gSl=c.el(PN,'g',{opacity:0});
+    c.el(this.gSl,'line',{x1:700,y1:306,x2:940,y2:306,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
+    tx(this.gSl,700,332,'200',16,col.muted);
+    tx(this.gSl,940,332,'2\u00A0000',16,col.muted,'end');
+    this.knobS2=c.el(this.gSl,'circle',{cy:306,r:14,fill:col.bg,stroke:col.c3,'stroke-width':3.5});
+    this.gD=c.el(PN,'g',{opacity:0});
+    tx(this.gD,700,386,'descente \u00B7 petit',18,col.c3);
+    this.vH1=tx(this.gD,940,386,'',20,col.c3,'end',700);
+    tx(this.gD,700,418,'mont\u00E9e \u00B7 grand',18,col.c3);
+    this.vH2=tx(this.gD,940,418,'',20,col.c3,'end',700);
+    this.gW=c.el(PN,'g',{opacity:0});
+    tx(this.gW,700,462,'travail fourni',16,col.muted);
+    this.vW1=tx(this.gW,940,462,'',18,col.ink,'end',700);
+    tx(this.gW,700,486,'travail re\u00E7u',16,col.muted);
+    this.vW2=tx(this.gW,940,486,'',18,col.ink,'end',700);
+
+    // ----- poignées -----
+    const setX1=p=>{ c.stop('x1');
+      c.state.x1=Math.round(c.clamp((p.y-(Y1-8))/120,0,1)*20)/20; };
+    c.drag(this.knob,setX1); c.drag(this.pist1,setX1);
+    c.drag(this.knobS2,p=>{ c.stop('s2');
+      c.state.s2=Math.round(c.clamp(200+(p.x-700)/240*1800,200,2000)/50)*50; });
+
+    this.fv=document.getElementById('fv'); this.flit=document.getElementById('flit');
+  },
+  render(c,s,t){
+    const col=c.col, st=c.step();
+    // portes d'étape : toute navigation (avant, arrière, saut direct) donne la bonne figure
+    const kP=st>=1?1:0, kM=st>=2?1:0, kV=st>=3?1:0, kW=st>=4?1:0,
+          kA=st>=5?1:0, kL=st===6?1:0;
+    const air=s.air*kA, live=s.live*kL, hp=kL===1&&s.handles>.5;
+    const push=air*(.5-.5*Math.cos(t*1.3));            // pompage avec de l'air
+    const x1e=s.x1+air*(1-s.x1)*push;                  // position effective du petit piston
+    const h1=10*x1e;                                   // cm
+    const s2=s.s2, p=F1/S1, F2=p*s2;                   // N/cm², N
+    const h2=100*s.x1*(1-air)/s2;                      // cm transmis au grand piston
+    const p1b=Y1+SC1*h1, p2b=Y2-SC2*h2, base=p2b-16;
+
+    // liquide (une seule pièce, incompressible quand il n'y a pas d'air)
+    c.set(this.liq,{d:`M102 ${p1b.toFixed(1)} L102 470 L608 470 L608 ${p2b.toFixed(1)} L332 ${p2b.toFixed(1)} L332 432 L178 432 L178 ${p1b.toFixed(1)} Z`});
+
+    // bulles : elles se compriment quand on pousse
+    this.bub.forEach(b=>{
+      const cy=b.kind===0?b.y:b.kind===1?p1b+b.d:p2b+b.d;
+      c.set(b.e,{cx:(b.x+2*Math.sin(t*1.1+b.ph)).toFixed(1), cy:(cy+3*Math.sin(t*2+b.ph)).toFixed(1),
+        r:Math.max(.6,b.r0*(1-.7*push)+.8).toFixed(1), opacity:(air*.95).toFixed(2)}); });
+
+    // flèches de pression : même longueur des deux côtés (même p)
+    const oP=s.pasc*kP;
+    this.pS.set({x:140,y:p1b+46},{x:140,y:p1b+12},oP);
+    const oPB=oP*(1-.85*air);
+    this.pB.forEach(q=>q.a.set({x:q.x,y:p2b+46},{x:q.x,y:p2b+12},oPB));
+    c.set(this.tPipe,{opacity:oP});
+
+    // pistons
+    c.set(this.pist1,{y:p1b-16});
+    c.set(this.pist2,{y:p2b-16});
+    c.set(this.knob,{cx:140,cy:p1b-8,opacity:(s.handles*kL).toFixed(2)});
+    this.knob.style.pointerEvents=hp?'auto':'none';
+    this.knob.style.cursor=hp?'ns-resize':'default';
+    this.pist1.style.pointerEvents=hp?'auto':'none';
+    this.pist1.style.cursor=hp?'ns-resize':'default';
+
+    // charge : voiture (étapes 1-6) puis bloc réglable (à toi)
+    c.set(this.car,{transform:`translate(0 ${base.toFixed(1)})`,opacity:(1-live).toFixed(2)});
+    this.wArr.set({x:470,y:base-128},{x:470,y:base-58},1-live);
+    c.set(this.tW,{y:base-96,opacity:(1-live).toFixed(2)});
+    c.set(this.blk,{transform:`translate(0 ${base.toFixed(1)})`,opacity:live.toFixed(2)});
+    this.tKg.textContent=fmtK(s2)+'\u00A0kg';
+
+    // effort F₁
+    this.aF1.set({x:140,y:p1b-92},{x:140,y:p1b-20},s.f1);
+    c.set(this.tF1,{y:p1b-104,opacity:s.f1});
+
+    // cotes jaunes
+    const mm=10*h2, oD=s.vol*kV;
+    const setD=(D2,ya,yb,txt,o)=>{ c.set(D2.g,{opacity:o}); if(o<.02) return;
+      c.set(D2.l,{y1:ya,y2:yb});
+      c.set(D2.t1,{y1:ya,y2:ya}); c.set(D2.t2,{y1:yb,y2:yb});
+      c.set(D2.tx,{y:(ya+yb)/2+6}); D2.tx.textContent=txt; };
+    setD(this.d1,Y1,p1b,n1(h1)+'\u00A0cm',oD*(h1>.1?1:0));
+    setD(this.d2,p2b,Y2,(mm<.01?'0':mm<1?VM.fmt(mm,2):n1(mm))+'\u00A0mm',oD*(mm>.005?1:0));
+    this.tVol.textContent='V = '+n1(10*h1)+'\u00A0cm\u00B3';
+    c.set(this.tVol,{opacity:oD});
+
+    // panneau
+    c.set(this.gP,{opacity:s.f1});
+    c.set(this.gF1,{opacity:s.f1});
+    c.set(this.gF2,{opacity:s.monte*kM});
+    c.set(this.gS2,{opacity:s.monte*kM});
+    c.set(this.gD,{opacity:Math.max(s.vol*kV,s.handles*kL)});
+    c.set(this.gW,{opacity:Math.max(s.w*kW,s.handles*kL)});
+    c.set(this.gSl,{opacity:s.handles*kL});
+    this.vF1.textContent=fmtK(F1)+'\u00A0N';
+    this.vF2.textContent=fmtK(F2)+'\u00A0N';
+    c.set(this.bF1,{width:Math.max(3,F1*.012)});
+    c.set(this.bF2,{width:Math.max(3,F2*.012)});
+    this.vS2.textContent=fmtK(s2)+'\u00A0cm\u00B2';
+    c.set(this.knobS2,{cx:(700+(s2-200)/1800*240).toFixed(1)});
+    this.knobS2.style.pointerEvents=hp?'auto':'none';
+    this.knobS2.style.cursor=hp?'ew-resize':'default';
+    this.vH1.textContent=n1(h1)+'\u00A0cm';
+    this.vH2.textContent=(mm<.01?'0':mm<1?VM.fmt(mm,2):n1(mm))+'\u00A0mm';
+    this.vW1.textContent=txtJ(10*x1e);
+    this.vW2.textContent=txtJ(10*s.x1*(1-air));
+
+    // formule : littéral masqué avant l'étape Pascal, valeurs en direct ensuite
+    this.flit.style.opacity=(s.formula*kP).toFixed(2);
+    if(this.fv) this.fv.textContent = kP===0 ? ''
+      : live>.5 ? '10\u00A0N/cm\u00B2 \u00D7 '+fmtK(s2)+'\u00A0cm\u00B2 = '+fmtK(F2)+'\u00A0N'
+      : s.w>.5 ? '100\u00A0N \u00D7 0,10\u00A0m = 10\u00A0000\u00A0N \u00D7 0,001\u00A0m = 10\u00A0J'
+      : '100\u00A0N / 10\u00A0cm\u00B2 = 1\u00A0bar';
+  },
+});
+</script></body></html>

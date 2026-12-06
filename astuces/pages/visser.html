@@ -1,0 +1,361 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · Visser à droite</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* Visser à droite : vu de soi, le sens des aiguilles enfonce la vis ; l’inverse la ressort.
+   Le filet est une rampe enroulée : 1 tour = 1 pas. « À droite » est une norme, pas une loi
+   physique. Contre-exemples : la pédale gauche du vélo (sinon le pédalage la desserrerait)
+   et certains raccords de gaz (filet à gauche, marqué d’une rainure sur l’écrou). */
+VM.run({
+  title:'Visser à droite', level:'Musique et quotidien',
+  base:{ang:0,pos:0.05,pp:0.55,sensH:1,et:0,fl:0,mv:1,ex:0,pk:0,ce:0,ia:0,handles:0,formula:0},
+  hint:'✋ tourne la main en rond, change d’objet',
+  steps:[
+    {caption:'Sens des aiguilles : la vis entre.', tag:'règle', state:{pos:0.92,et:1}, dur:4600},
+    {caption:'Autre sens : la vis sort.', tag:'règle', state:{pos:0.03,sensH:0,et:0}, dur:4400},
+    {caption:'Bocal, robinet : le même pas à droite.', tag:'exemple', state:{sensH:1,et:1,mv:0,ex:1,formula:1}, tween:700, dur:5400},
+    {caption:'Le filet : une rampe enroulée.', tag:'règle', state:{ex:0,pk:1}, tween:900, dur:5600},
+    {caption:'Pédale gauche, gaz : filet à gauche.', tag:'contre-exemple', state:{pk:0,ce:1,fl:1,sensH:0,et:1,pp:0.85}, tween:900, dur:6400},
+    {caption:'À toi : tourne la main, change d’objet.', state:{ce:0,ia:1,pos:0.5,mv:1,handles:1}, tween:1200, hold:true},
+  ],
+  reset(){ this.obj='vis'; },
+  setup(c){
+    const INK=c.col.ink,MUT=c.col.muted,LIN=c.col.line,PAN=c.col.panel,
+          C1=c.col.c1,C2=c.col.c2,C3=c.col.c3,ACC=c.col.acc,GOOD=c.col.good;
+    this.obj='vis'; this.tE=0; this.lastT=0; this.ph=0;
+    addEventListener('vm-step',()=>{ this.tE=this.lastT; });
+
+    const tx=(p,x,y,txt,fs,fill,w,anch)=>{const e=c.el(p,'text',{x:x,y:y,'font-size':fs,
+      'font-weight':w||400,'text-anchor':anch||'middle',fill:fill}); e.textContent=txt; return e;};
+    // flèche elliptique de rotation autour d’un axe : tête à la fin (sens horaire) ou au début (inverse)
+    const ellArc=(p,cx,cy,rx,ry,color,w,cw)=>{
+      const g=c.el(p,'g',{});
+      const P=a=>[cx+rx*Math.cos(a*Math.PI/180),cy+ry*Math.sin(a*Math.PI/180)];
+      const A=P(65),B=P(295);
+      c.el(g,'path',{d:'M'+A[0].toFixed(1)+' '+A[1].toFixed(1)+'A'+rx+' '+ry+' 0 1 1 '
+        +B[0].toFixed(1)+' '+B[1].toFixed(1),fill:'none',stroke:color,'stroke-width':w,'stroke-linecap':'round'});
+      const hA=cw?295:65,RD=Math.PI/180,
+            Lx=rx*Math.sin(hA*RD),Ly=ry*Math.cos(hA*RD),L=Math.hypot(Lx,Ly),
+            ux=(cw?-1:1)*Lx/L,uy=(cw?1:-1)*Ly/L,E=cw?B:A,nx=-uy,ny=ux;
+      c.el(g,'polygon',{points:(E[0]+ux*15).toFixed(1)+','+(E[1]+uy*15).toFixed(1)+' '
+        +(E[0]+nx*7).toFixed(1)+','+(E[1]+ny*7).toFixed(1)+' '+(E[0]-nx*7).toFixed(1)+','
+        +(E[1]-ny*7).toFixed(1),fill:color});
+      return g;
+    };
+    // stries d’un filet : slant +1 (filet à droite : /), −1 (filet à gauche : \), phase en tours
+    const threads=(arr,xL,xR,y0,y1,ph,sl,op)=>{
+      const span=Math.max(10,y1-y0);
+      arr.forEach((e,k)=>{
+        const u=((((k/arr.length+ph)%1)+1)%1)*span;
+        c.set(e,{x1:xL,y1:(y0+u+4*sl).toFixed(1),x2:xR,y2:(y0+u-4*sl).toFixed(1),opacity:op});
+      });
+    };
+    this.thr=threads;
+
+    const PA=c.layer('panneau'),VS=c.layer('vis'),MV=c.layer('fleches'),
+          BC=c.layer('bocal'),PD=c.layer('pedale'),RC=c.layer('raccord'),
+          EX=c.layer('exemples'),PK=c.layer('pourquoi'),CE=c.layer('contre'),
+          IA=c.layer('choix'),SS=c.layer('dessus'),HI=c.layer('hit');
+
+    // ----- panneau de droite : sens, état, objet, filet -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:PAN,stroke:LIN,'stroke-width':3});
+    tx(PA,700,112,'SENS',18,MUT,700,'start');
+    this.pSens=tx(PA,700,156,'horaire',34,C1,700,'start');
+    tx(PA,700,222,'ÉTAT',18,MUT,700,'start');
+    this.pEtat=tx(PA,700,266,'serré',34,GOOD,700,'start');
+    tx(PA,700,332,'OBJET',18,MUT,700,'start');
+    this.pObj=tx(PA,700,372,'vis',26,INK,700,'start');
+    tx(PA,700,438,'FILET',18,MUT,700,'start');
+    this.pFil=tx(PA,700,482,'à droite',34,C1,700,'start');
+
+    // ----- vue de côté (coupe) : planche jaune + vis -----
+    this.vsG=c.el(VS,'g',{});
+    c.el(this.vsG,'rect',{x:50,y:345,width:290,height:155,rx:6,fill:C3,stroke:LIN,'stroke-width':3});
+    for(let x=95;x<=335;x+=26) c.el(this.vsG,'line',{x1:x,y1:345,x2:x-45,y2:500,
+      stroke:LIN,'stroke-width':2.5,opacity:.4});
+    tx(this.vsG,60,338,'planche',18,MUT,400,'start');
+    this.vHead=c.el(this.vsG,'rect',{x:168,width:84,height:24,fill:PAN,stroke:INK,'stroke-width':3.5});
+    this.vShank=c.el(this.vsG,'rect',{x:198,width:24,height:140,fill:PAN,stroke:INK,'stroke-width':3});
+    this.vTip=c.el(this.vsG,'polygon',{fill:PAN,stroke:INK,'stroke-width':3});
+    this.vTh=[]; for(let k=0;k<9;k++) this.vTh.push(c.el(this.vsG,'line',{stroke:INK,'stroke-width':3}));
+
+    // ----- flèches de translation (communes aux objets de la coupe) -----
+    this.faD=c.arrow(MV,C1,5); this.faU=c.arrow(MV,C2,5);
+
+    // ----- bocal (étape 3 à droite, objet « à toi » à gauche) -----
+    this.bcG=c.el(BC,'g',{});
+    tx(this.bcG,0,12,'bocal',18,MUT,400);
+    c.el(this.bcG,'path',{d:'M-55 100L-55 200Q-55 215 -40 215L40 215Q55 215 55 200L55 100Z',
+      fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(this.bcG,'line',{x1:-20,y1:62,x2:-20,y2:100,stroke:INK,'stroke-width':3});
+    c.el(this.bcG,'line',{x1:20,y1:62,x2:20,y2:100,stroke:INK,'stroke-width':3});
+    this.bcTh=[]; for(let k=0;k<3;k++) this.bcTh.push(c.el(this.bcG,'line',{stroke:INK,'stroke-width':3}));
+    this.bcLid=c.el(this.bcG,'g',{});
+    c.el(this.bcLid,'rect',{x:-32,y:-18,width:64,height:18,rx:4,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(this.bcLid,'line',{x1:-26,y1:0,x2:-26,y2:10,stroke:INK,'stroke-width':3});
+    c.el(this.bcLid,'line',{x1:26,y1:0,x2:26,y2:10,stroke:INK,'stroke-width':3});
+    this.bcCw=ellArc(this.bcLid,0,-9,46,12,C1,4,true);
+    this.bcCc=ellArc(this.bcLid,0,-9,46,12,C2,4,false);
+    this.bcD=c.arrow(this.bcLid,C1,4); this.bcU=c.arrow(this.bcLid,C2,4);
+
+    // ----- pédale gauche (étape 5 à droite, objet « à toi » à gauche) -----
+    this.pdG=c.el(PD,'g',{});
+    tx(this.pdG,190,222,'pédale',18,MUT,400);
+    this.pdPlate=c.el(this.pdG,'g',{});
+    c.el(this.pdPlate,'rect',{x:150,y:240,width:80,height:28,rx:6,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(this.pdPlate,'rect',{x:178,y:268,width:24,height:132,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(this.pdPlate,'polygon',{points:'178,400 202,400 190,414',fill:PAN,stroke:INK,'stroke-width':3});
+    this.pdTh=[]; for(let k=0;k<7;k++) this.pdTh.push(c.el(this.pdPlate,'line',{stroke:C2,'stroke-width':3}));
+    c.el(this.pdG,'rect',{x:130,y:400,width:120,height:100,rx:10,fill:PAN,stroke:INK,'stroke-width':3});
+    tx(this.pdG,190,456,'manivelle',18,MUT,400);
+
+    // ----- raccord de gaz (filet à gauche, rainure sur l’écrou) -----
+    this.rcG=c.el(RC,'g',{});
+    this.rcPipe=c.el(this.rcG,'rect',{x:178,width:24,height:110,fill:PAN,stroke:INK,'stroke-width':3});
+    this.rcHex=c.el(this.rcG,'g',{});
+    c.el(this.rcHex,'rect',{x:160,width:60,height:30,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(this.rcHex,'line',{x1:180,y1:5,x2:180,y2:25,stroke:INK,'stroke-width':2.5});
+    c.el(this.rcHex,'line',{x1:200,y1:5,x2:200,y2:25,stroke:INK,'stroke-width':2.5});
+    c.el(this.rcHex,'line',{x1:161,y1:15,x2:171,y2:15,stroke:C2,'stroke-width':4});
+    this.rcTh=[]; for(let k=0;k<6;k++) this.rcTh.push(c.el(this.rcG,'line',{stroke:C2,'stroke-width':3}));
+    c.el(this.rcG,'rect',{x:130,y:440,width:120,height:60,rx:8,fill:PAN,stroke:INK,'stroke-width':3});
+    tx(this.rcG,190,476,'raccord de gaz',18,MUT,400);
+
+    // ----- étape 3 : le robinet suit la même loi -----
+    this.EX=EX;
+    tx(EX,572,222,'robinet',18,MUT,400);
+    c.el(EX,'rect',{x:535,y:486,width:74,height:14,rx:4,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(EX,'rect',{x:560,y:302,width:24,height:188,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(EX,'rect',{x:560,y:318,width:66,height:22,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(EX,'rect',{x:604,y:340,width:22,height:24,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(EX,'rect',{x:564,y:262,width:16,height:42,fill:PAN,stroke:INK,'stroke-width':3});
+    c.el(EX,'rect',{x:512,y:244,width:120,height:18,rx:9,fill:ACC,stroke:INK,'stroke-width':2.5});
+    ellArc(EX,572,282,44,11,C1,4,true);
+
+    // ----- étape 4 : le filet déroulé est une rampe (1 tour = 1 pas) -----
+    this.PK=PK;
+    tx(PK,510,106,'le filet de la vis',18,MUT,400);
+    c.el(PK,'rect',{x:400,y:118,width:220,height:60,rx:12,fill:PAN,stroke:INK,'stroke-width':3});
+    for(let x=414;x<=590;x+=24) c.el(PK,'line',{x1:x,y1:174,x2:x+16,y2:122,
+      stroke:INK,'stroke-width':2.5,opacity:.7});
+    c.el(PK,'line',{x1:470,y1:174,x2:486,y2:122,stroke:C1,'stroke-width':5});
+    c.arrow(PK,MUT,3.5).set({x:596,y:186},{x:580,y:248},1);
+    c.el(PK,'line',{x1:400,y1:300,x2:580,y2:300,stroke:INK,'stroke-width':3});
+    c.el(PK,'line',{x1:580,y1:300,x2:580,y2:415,stroke:INK,'stroke-width':3});
+    c.el(PK,'line',{x1:400,y1:300,x2:580,y2:415,stroke:C1,'stroke-width':5});
+    tx(PK,440,384,'1 tour',18,MUT,400);
+    tx(PK,592,362,'1 pas',18,MUT,400,'start');
+    this.pkDot=c.el(PK,'circle',{r:7,fill:C1});
+    tx(PK,490,462,'1 tour = 1 pas',26,INK,700);
+    tx(PK,490,494,'une norme, pas une loi',18,MUT,400);
+
+    // ----- étape 5 : filet à gauche — la pédale et le raccord de gaz -----
+    this.CE=CE;
+    ellArc(CE,530,265,55,15,C2,4,false);
+    tx(CE,455,258,'raccord de gaz :',18,MUT,400,'end');
+    tx(CE,455,284,'filet à gauche',18,C2,700,'end');
+    tx(CE,530,452,'filet à gauche :',20,C2,700);
+    tx(CE,530,484,'le pédalage la resserre',20,C2,700);
+
+    // ----- étape 6 : sélecteur d’objet -----
+    this.IA=IA;
+    this.btns=[];
+    ['Vis','Bocal','Pédale','Raccord gaz'].forEach((nm,i)=>{
+      const y=84+i*88,g=c.el(IA,'g',{});
+      const r=c.el(g,'rect',{x:410,y:y,width:220,height:70,rx:12,fill:PAN,stroke:LIN,'stroke-width':3});
+      const t=tx(g,520,y+45,nm,26,INK,700);
+      t.style.pointerEvents='none'; r.style.pointerEvents='none';
+      const pick=()=>{ this.obj=['vis','bocal','pédale','raccord'][i]; };
+      c.drag(r,pick,pick,pick);
+      this.btns.push({r,t});
+    });
+    this.iaF=tx(IA,520,466,'filet à droite',24,C1,700);
+    this.iaN=tx(IA,520,492,'horaire : serré',18,MUT,400);
+
+    // ----- vue de dessus : la pièce qu’on tourne, la main qui visse -----
+    this.ssLab=tx(SS,48,58,'vue de dessus',18,MUT,400,'start');
+    this.link=c.el(SS,'line',{x1:210,y1:162,x2:210,y2:200,stroke:MUT,'stroke-width':2,
+      'stroke-dasharray':'4 5'});
+    this.gVis=c.el(SS,'g',{});
+    c.el(this.gVis,'circle',{cx:210,cy:100,r:26,fill:PAN,stroke:INK,'stroke-width':3.5});
+    this.gSlot=c.el(this.gVis,'line',{stroke:INK,'stroke-width':4.5,'stroke-linecap':'round'});
+    this.gBoc=c.el(SS,'g',{});
+    c.el(this.gBoc,'circle',{cx:210,cy:100,r:26,fill:PAN,stroke:INK,'stroke-width':3.5});
+    this.gRib=c.el(this.gBoc,'g',{});
+    for(let k=0;k<3;k++){const a=k*2*Math.PI/3;
+      c.el(this.gRib,'line',{x1:(210+12*Math.cos(a)).toFixed(1),y1:(100+12*Math.sin(a)).toFixed(1),
+        x2:(210+22*Math.cos(a)).toFixed(1),y2:(100+22*Math.sin(a)).toFixed(1),
+        stroke:INK,'stroke-width':4,'stroke-linecap':'round'});}
+    this.gPed=c.el(SS,'g',{});
+    this.gPedr=c.el(this.gPed,'g',{});
+    c.el(this.gPedr,'rect',{x:189,y:79,width:42,height:42,rx:9,fill:PAN,stroke:INK,'stroke-width':3.5});
+    c.el(this.gPedr,'rect',{x:199,y:89,width:22,height:22,rx:5,fill:'none',stroke:INK,'stroke-width':3});
+    this.gRac=c.el(SS,'g',{});
+    this.gRac2=c.el(this.gRac,'g',{});
+    const hx=[...Array(6)].map((_,i)=>{const a=i*Math.PI/3+Math.PI/6;
+      return (210+28*Math.cos(a)).toFixed(1)+','+(100+28*Math.sin(a)).toFixed(1);}).join(' ');
+    c.el(this.gRac2,'polygon',{points:hx,fill:PAN,stroke:INK,'stroke-width':3.5});
+    c.el(this.gRac2,'circle',{cx:210,cy:100,r:9,fill:'none',stroke:INK,'stroke-width':3});
+    c.el(this.gRac2,'line',{x1:210,y1:120,x2:210,y2:127,stroke:C2,'stroke-width':4});
+    // la main, vue de dessus (en violet), doigts vers la pièce
+    this.hand=c.el(SS,'g',{});
+    c.el(this.hand,'ellipse',{cx:40,cy:0,rx:22,ry:26,fill:ACC,stroke:INK,'stroke-width':2.5});
+    [-24,-8,8,24].forEach(y=>c.el(this.hand,'rect',{x:6,y:y-6,width:28,height:12,rx:6,
+      fill:ACC,stroke:INK,'stroke-width':2.5}));
+    c.el(this.hand,'rect',{x:44,y:12,width:14,height:30,rx:7,fill:ACC,stroke:INK,'stroke-width':2.5});
+    this.rCW=ellArc(SS,210,100,56,56,C1,4.5,true);
+    this.rCCW=ellArc(SS,210,100,56,56,C2,4.5,false);
+    this.tours=c.el(SS,'text',{x:286,y:96,'font-size':20,'font-weight':700,'text-anchor':'start'});
+    this.toursN=c.el(this.tours,'tspan',{fill:ACC});
+    const tut=c.el(this.tours,'tspan',{fill:MUT}); tut.textContent=' tours';
+
+    // ----- poignée : faire tourner la main -----
+    this.hit=c.el(HI,'circle',{cx:210,cy:100,r:95,fill:'transparent'});
+    this.hit.style.pointerEvents='none'; this.hit.style.cursor='grab';
+    c.drag(this.hit,
+      p=>{
+        if(Math.hypot(p.x-210,p.y-100)<14) return;
+        const ph2=Math.atan2(p.y-100,p.x-210);
+        let dd=ph2-this.ph; if(dd>Math.PI)dd-=2*Math.PI; if(dd<-Math.PI)dd+=2*Math.PI;
+        this.ph=ph2;
+        if(!dd) return;
+        c.stop('ang','pos','sensH');
+        c.state.ang+=dd;
+        const NT={vis:5,bocal:3,'pédale':4,raccord:3}[this.obj];
+        const dr=(this.obj==='pédale'||this.obj==='raccord')?-1:1;
+        c.state.pos=c.clamp(c.state.pos+dd/(2*Math.PI*NT)*dr,0,1);
+        c.state.sensH=dd>0?1:0;
+      },
+      p=>{ this.ph=Math.atan2(p.y-100,p.x-210); },
+      ()=>{});
+
+    // formule : la règle et ses exceptions
+    c.formula.innerHTML='<span style="color:'+C1+'">horaire</span><span>= </span>'
+      +'<span style="color:'+GOOD+'">serrer</span><span id="fx-ex" style="color:'+MUT+'">· sauf exceptions</span>';
+  },
+  render(c,s,t){
+    this.lastT=t;
+    const INK=c.col.ink,MUT=c.col.muted,C1=c.col.c1,C2=c.col.c2,GOOD=c.col.good,ACC=c.col.acc;
+    const tau=Math.max(0,t-this.tE);
+    const obj=this.obj, gauche=(obj==='pédale'||obj==='raccord');
+    const live=s.ia>0.5, hor=s.sensH>0.5;
+    const NT={vis:5,bocal:3,'pédale':4,raccord:3}[obj];
+
+    // rotation : automatique aux étapes 1-2, à la main ensuite (fonction pure de s et t)
+    const th=(2*s.sensH-1)*2.2*Math.PI*(1-Math.exp(-tau/1.4))*s.mv*(1-s.ia)+s.ang*s.ia;
+    const phTr=th/(2*Math.PI), rot='rotate('+(th*180/Math.PI).toFixed(1)+' 210 100)';
+
+    // visibilités (indépendantes de l’ordre des étapes)
+    const visOp=1-s.ia*(obj==='vis'?0:1),
+          gBocOp=s.ia*(obj==='bocal'?1:0),
+          gPedOp=s.ia*(obj==='pédale'?1:0),
+          gRacOp=s.ia*(obj==='raccord'?1:0);
+
+    // ----- vue de dessus -----
+    const co=Math.cos(th), si=Math.sin(th);
+    c.set(this.gSlot,{x1:(210-19*co).toFixed(1),y1:(100-19*si).toFixed(1),
+      x2:(210+19*co).toFixed(1),y2:(100+19*si).toFixed(1)});
+    this.gRib.setAttribute('transform',rot);
+    this.gPedr.setAttribute('transform',rot);
+    this.gRac2.setAttribute('transform',rot);
+    c.set(this.gVis,{opacity:visOp.toFixed(3)});
+    c.set(this.gBoc,{opacity:gBocOp.toFixed(3)});
+    c.set(this.gPed,{opacity:gPedOp.toFixed(3)});
+    c.set(this.gRac,{opacity:gRacOp.toFixed(3)});
+    c.set(this.rCW,{opacity:hor?1:0});
+    c.set(this.rCCW,{opacity:hor?0:1});
+    this.hand.setAttribute('transform','translate(210 100) rotate('
+      +(45+10*Math.sin(th*1.05)).toFixed(1)+')');
+    this.ssLab.textContent=(live&&gauche)?'vue du bout':'vue de dessus';
+    this.toursN.textContent=VM.fmt(Math.min(99.9,s.pos*NT),1);
+    c.set(this.tours,{opacity:s.ia.toFixed(3)});
+
+    // ----- coupe : la vis dans la planche -----
+    const hb=191+149*s.pos;
+    c.set(this.vsG,{opacity:visOp.toFixed(3)});
+    c.set(this.vHead,{y:(hb-24).toFixed(1)});
+    c.set(this.vShank,{y:hb.toFixed(1)});
+    this.vTip.setAttribute('points','198,'+(hb+140).toFixed(1)+' 202,'+(hb+140).toFixed(1)
+      +' 210,'+(hb+152).toFixed(1));
+    this.thr(this.vTh,198,222,hb+12,hb+126,phTr,1,1);
+    c.set(this.link,{y2:(hb-30).toFixed(1),opacity:(visOp*0.8).toFixed(3)});
+
+    // ----- flèches de translation -----
+    const objOp=Math.max(visOp,gBocOp,gPedOp,gRacOp), mvOp=s.mv*objOp;
+    this.faD.set({x:285,y:255},{x:285,y:308},(mvOp*(hor?1:0)).toFixed(3));
+    this.faU.set({x:285,y:308},{x:285,y:255},(mvOp*(hor?0:1)).toFixed(3));
+
+    // ----- bocal -----
+    const w=s.ia;
+    this.bcG.setAttribute('transform','translate('+c.lerp(455,190,w).toFixed(1)+' '
+      +c.lerp(250,240,w).toFixed(1)+') scale('+c.lerp(1,1.1,w).toFixed(3)+')');
+    const bcOp=c.clamp(s.ex*(1-s.ia)+gBocOp,0,1);
+    c.set(this.bcG,{opacity:bcOp.toFixed(3)});
+    this.bcLid.setAttribute('transform','translate(0 '+(74-(1-s.pos)*34).toFixed(1)+')');
+    this.thr(this.bcTh,-20,20,66,96,phTr,1,1);
+    const bce=bcOp*(1-s.ia);
+    c.set(this.bcCw,{opacity:(bce*(hor?1:0)).toFixed(3)});
+    c.set(this.bcCc,{opacity:(bce*(hor?0:1)).toFixed(3)});
+    this.bcD.set({x:75,y:-20},{x:75,y:8},(bce*(hor?1:0)).toFixed(3));
+    this.bcU.set({x:75,y:8},{x:75,y:-20},(bce*(hor?0:1)).toFixed(3));
+
+    // ----- pédale -----
+    const pdPos=c.lerp(s.pp,s.pos,s.ia);
+    this.pdG.setAttribute('transform','translate('+(340*(1-s.ia)).toFixed(1)+' '
+      +(-80*s.ce*(1-s.ia)).toFixed(1)+')');
+    c.set(this.pdG,{opacity:Math.max(s.ce,gPedOp).toFixed(3)});
+    this.pdPlate.setAttribute('transform','translate(0 '+(pdPos*60).toFixed(1)+')');
+    this.thr(this.pdTh,178,202,276,392,-phTr,-1,1);
+
+    // ----- raccord de gaz -----
+    const nutT=440-(1-s.pos)*80-30;
+    this.rcHex.setAttribute('transform','translate(0 '+nutT.toFixed(1)+')');
+    c.set(this.rcPipe,{y:(nutT-110).toFixed(1)});
+    this.thr(this.rcTh,178,202,nutT-102,nutT-8,-phTr,-1,1);
+    c.set(this.rcG,{opacity:gRacOp.toFixed(3)});
+
+    // ----- calques d’étape -----
+    c.set(this.EX,{opacity:s.ex.toFixed(3)});
+    c.set(this.PK,{opacity:s.pk.toFixed(3)});
+    const u=((tau/3.2)%1+1)%1;
+    this.pkDot.setAttribute('cx',(400+180*u).toFixed(1));
+    this.pkDot.setAttribute('cy',(300+115*u).toFixed(1));
+    c.set(this.CE,{opacity:s.ce.toFixed(3)});
+    c.set(this.IA,{opacity:s.ia.toFixed(3)});
+
+    // ----- sélecteur et poignée -----
+    const act=s.handles>0.5, names=['vis','bocal','pédale','raccord'];
+    this.btns.forEach((b,i)=>{
+      const sel=obj===names[i];
+      b.r.setAttribute('stroke',sel?c.col.acc:c.col.line);
+      b.r.setAttribute('stroke-width',sel?4.5:3);
+      b.t.setAttribute('fill',sel?c.col.ink:c.col.muted);
+      b.r.style.pointerEvents=act?'all':'none';
+      b.r.style.cursor=act?'pointer':'default';
+    });
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.iaF.textContent=gauche?'filet à gauche':'filet à droite';
+    this.iaF.setAttribute('fill',gauche?C2:C1);
+    this.iaN.textContent=gauche?'anti-horaire : serré':'horaire : serré';
+
+    // ----- panneau -----
+    this.pSens.textContent=hor?'horaire':'anti-horaire';
+    this.pSens.setAttribute('fill',hor?C1:C2);
+    let etat,ecol;
+    if(live){ if(s.pos>=0.85){etat='serré';ecol=GOOD;}
+      else if(s.pos<=0.15){etat='desserré';ecol=INK;}
+      else {etat='en cours';ecol=ACC;} }
+    else if(s.et>0.5){etat='serré';ecol=GOOD;} else {etat='desserré';ecol=INK;}
+    this.pEtat.textContent=etat; this.pEtat.setAttribute('fill',ecol);
+    this.pObj.textContent=live?{vis:'vis',bocal:'bocal','pédale':'pédale',raccord:'raccord de gaz'}[obj]
+      :(s.ce>0.5?'pédale':(s.ex>0.5?'tout ce qui visse':'vis'));
+    const flG=live?(gauche?1:0):s.fl;
+    this.pFil.textContent=flG>0.5?'à gauche':'à droite';
+    this.pFil.setAttribute('fill',flG>0.5?C2:C1);
+
+    // ----- formule -----
+    const fx=document.getElementById('fx-ex');
+    if(fx) fx.style.color=(live&&gauche)?C2:MUT;
+  },
+});
+</script></body></html>

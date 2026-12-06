@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · La table de 9 sur les doigts</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La table de 9 sur les doigts : on plie le n-ième doigt ; à gauche du doigt plié se lisent
+   les dizaines, à droite les unités (9 × 4 : 3 à gauche, 6 à droite → 36). Ça marche parce
+   que 9 = 10 − 1 : 9 × 4 = 40 − 4 = 36. Dernière étape : toucher un doigt le plie.
+   Les comptages s'allument doigt par doigt via l'interpolation d'état (cntL, cntR) ;
+   produit, cases et résultat sont recalculés à chaque image : toujours cohérents. */
+const AX=[87,142,197,252,307,393,446,499,552,606];   // axes des dix doigts, pouces (5 et 6) au centre
+const TH=[0,0,0,0,1,1,0,0,0,0];                       // 1 = pouce (plus large, plus court)
+const K=[0,4,4,4,7,4,6];                              // doigt plié à chaque étape (0 = aucun)
+function mix(a,b,t){                                  // interpolation entre deux couleurs (#rrggbb ou rgb(r,g,b))
+  const P=c=>c[0]==='#'?[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]
+                     :c.slice(4,-1).split(',').map(Number);
+  const A=P(a), B=P(b);
+  return 'rgb('+Math.round(A[0]+(B[0]-A[0])*t)+','+Math.round(A[1]+(B[1]-A[1])*t)+','+Math.round(A[2]+(B[2]-A[2])*t)+')';
+}
+const STEPS=[
+  {caption:'Dix doigts, numérotés de 1 à 10.', dur:4200},
+  {caption:'9 × 4 : on plie le doigt 4.', tag:'exemple', state:{b4:1,pan:1}, dur:4600},
+  {caption:'Compte à gauche : les dizaines.', tag:'règle', state:{cntL:3,formula:1}, tween:2600, cnt:1, dur:5200},
+  {caption:'Puis à droite : les unités. 36 !', tag:'règle', state:{cntR:6,res:1}, tween:2600, cnt:1, dur:5600},
+  {caption:'Autre essai : 9 × 7 = 63.', tag:'exemple', state:{b4:0,b7:1,cntL:6,cntR:3}, dur:5200},
+  {caption:"Pourquoi ? 9, c'est 10 moins 1.", tag:'règle', state:{b7:0,b4:1,cntL:3,cntR:6,why:1}, dur:6200},
+  {caption:'À toi : touche un doigt.', state:{b4:0,b6:1,cntL:5,cntR:4,why:0,handles:1}, hold:true},
+];
+const CUM=[]; { let l=0, r=0; for(const st of STEPS){ const s=st.state||{};
+  if('cntL' in s) l=s.cntL; if('cntR' in s) r=s.cntR; CUM.push({l,r}); } }
+
+VM.run({
+  title:'La table de 9 sur les doigts', level:'Calcul mental',
+  base:{b1:0,b2:0,b3:0,b4:0,b5:0,b6:0,b7:0,b8:0,b9:0,b10:0,cntL:0,cntR:0,pan:0,res:0,why:0,formula:0,handles:0},
+  hint:'✋ touche un doigt pour le plier',
+  formula:'<span>doigts à gauche = <span style="color:var(--c3)">dizaines</span></span><span>·</span><span>doigts à droite = <span style="color:var(--c1)">unités</span></span>',
+  steps:STEPS,
+  split:660,
+  setup(c){
+    const DO=c.layer('doigts'), PA=c.layer('paumes'), CE=c.layer('cercl'), NU=c.layer('numeros'),
+          CO=c.layer('compteur'), PO=c.layer('pourquoi'), PN=c.layer('panneau'), TO=c.layer('toucher');
+    this.kShow=0; this.prevStep=-1;
+    // à chaque étape : doigt plié cible ; comptages figés sauf étapes de comptage (animées par le moteur)
+    addEventListener('vm-step', ()=>{
+      const i=c.step(), fwd=i>this.prevStep; this.prevStep=i;
+      this.kShow=K[i];
+      if(!(STEPS[i].cnt&&fwd)){ c.stop('cntL','cntR'); c.state.cntL=CUM[i].l; c.state.cntR=CUM[i].r; }
+    });
+    // ----- les dix doigts : levés en ink, pliés raccourcis en muted -----
+    this.F=[];
+    for(let i=0;i<10;i++){
+      const w=TH[i]?46:42;
+      const g=c.el(DO,'g',{transform:'translate('+AX[i]+' 332)'});
+      this.F.push({w, tipU:TH[i]?200:155, tipD:TH[i]?259:237,
+        rect:c.el(g,'rect',{x:-w/2,width:w,rx:w/2,fill:c.col.ink})});
+    }
+    // ----- paumes arrondies et poignets -----
+    const main=(x,w,wx)=>{
+      c.el(PA,'rect',{x:x,y:318,width:w,height:96,rx:34,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+      c.el(PA,'rect',{x:wx,y:402,width:150,height:60,rx:24,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    };
+    main(64,269,123); main(367,261,421);
+    // ----- cercle (acc) autour du doigt plié -----
+    this.R=[];
+    for(let i=0;i<10;i++)
+      this.R.push(c.el(CE,'ellipse',{cx:AX[i],cy:TH[i]?300:288,rx:30,ry:TH[i]?44:56,
+        fill:'none',stroke:c.col.acc,'stroke-width':5,opacity:0}));
+    // ----- numéros 1 à 10 au-dessus des doigts -----
+    for(let i=0;i<10;i++){
+      const e=c.el(NU,'text',{x:AX[i],y:84,'font-size':22,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+      e.textContent=i+1;
+    }
+    // ----- chiffres de comptage, au-dessus des doigts comptés -----
+    this.D=[];
+    for(let i=0;i<10;i++)
+      this.D.push(c.el(CO,'text',{x:AX[i],'font-size':26,'font-weight':700,'text-anchor':'middle',opacity:0}));
+    // ----- le pourquoi, en grand sous les mains -----
+    this.W=c.el(PO,'text',{x:350,y:500,'font-size':42,'font-weight':700,'text-anchor':'middle',opacity:0});
+    const wt=(txt,f)=>{ const e=c.el(this.W,'tspan',{fill:f}); e.textContent=txt; };
+    wt('9 × ',c.col.ink); wt('4',c.col.c1); wt(' = ',c.col.ink);
+    wt('40',c.col.c3); wt(' − 4',c.col.c1); wt(' = 36',c.col.good);
+    // ----- panneau : produit, deux cases, résultat -----
+    this.PAN=c.el(PN,'g',{opacity:0});
+    c.el(this.PAN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    const prod=c.el(this.PAN,'text',{x:820,y:130,'font-size':54,'font-weight':700,'text-anchor':'middle'});
+    const pk=c.el(prod,'tspan',{fill:c.col.ink}); pk.textContent='9 × ';
+    this.pK=c.el(prod,'tspan',{fill:c.col.c1});
+    const cas=(x,stroke,lab)=>{
+      c.el(this.PAN,'rect',{x:x,y:178,width:110,height:150,rx:14,fill:c.col.bg,stroke:stroke,'stroke-width':4});
+      const l=c.el(this.PAN,'text',{x:x+55,y:214,'font-size':20,'font-weight':700,'text-anchor':'middle',fill:stroke});
+      l.textContent=lab;
+      return c.el(this.PAN,'text',{x:x+55,y:308,'font-size':56,'font-weight':700,'text-anchor':'middle',fill:stroke});
+    };
+    this.vD=cas(702,c.col.c3,'dizaines');
+    this.vU=cas(828,c.col.c1,'unités');
+    this.resT=c.el(this.PAN,'text',{x:820,y:440,'font-size':60,'font-weight':700,'text-anchor':'middle',opacity:0});
+    const re=c.el(this.resT,'tspan',{fill:c.col.ink}); re.textContent='= ';
+    this.pR=c.el(this.resT,'tspan',{fill:c.col.good});
+    // ----- dernière étape : toucher un doigt le plie (et relève le précédent) -----
+    this.hit=c.el(TO,'rect',{x:62,y:56,width:578,height:412,fill:'transparent'});
+    const pres=x=>{ let j=1, d=1e9;
+      for(let i=0;i<10;i++){ const dd=Math.abs(x-AX[i]); if(dd<d){ d=dd; j=i+1; } } return j; };
+    const plie=j=>{
+      if(j===this.kShow) return;
+      if(this.kShow>0){ c.stop('b'+this.kShow); c.state['b'+this.kShow]=0; }
+      c.stop('b'+j); c.state['b'+j]=1;
+      c.stop('cntL','cntR'); c.state.cntL=j-1; c.state.cntR=10-j;
+      this.kShow=j;
+    };
+    c.drag(this.hit, p=>plie(pres(p.x)), p=>plie(pres(p.x)));
+  },
+  render(c,s,t){
+    const k=this.kShow;
+    // ----- doigts : pliage, allumage à gauche (c3) et à droite (c1) -----
+    for(let i=0;i<10;i++){
+      const j=i+1, F=this.F[i], b=s['b'+j];
+      const tip=F.tipU+(F.tipD-F.tipU)*b;
+      c.set(F.rect,{x:-F.w/2,width:F.w,y:tip-332,height:334-tip});
+      let a3=0, a1=0;
+      if(k>0&&j<k) a3=c.smooth(j-1,j,s.cntL);
+      if(k>0&&j>k) a1=c.smooth(j-k-1,j-k,s.cntR);
+      let f=mix(c.col.ink,c.col.muted,b);
+      if(a3>0) f=mix(f,c.col.c3,a3);
+      if(a1>0) f=mix(f,c.col.c1,a1);
+      F.rect.setAttribute('fill',f);
+      c.set(this.R[i],{opacity:b});
+      const dig=this.D[i], op=1-b;
+      if(k>0&&j<k){ dig.textContent=j; dig.setAttribute('fill',c.col.c3); c.set(dig,{y:F.tipU-24,opacity:a3*op}); }
+      else if(k>0&&j>k){ dig.textContent=j-k; dig.setAttribute('fill',c.col.c1); c.set(dig,{y:F.tipU-24,opacity:a1*op}); }
+      else c.set(dig,{opacity:0});
+    }
+    // ----- panneau : produit, cases, résultat (toujours cohérents entre eux) -----
+    c.set(this.PAN,{opacity:s.pan});
+    this.pK.textContent=k>0?String(k):'';
+    { const dl=Math.max(0,Math.round(s.cntL)); this.vD.textContent=(dl===0&&k>1)?'':dl; } // case vide tant qu'on n'a pas compté
+    { const du=Math.max(0,Math.round(s.cntR)); this.vU.textContent=(du===0&&k<10)?'':du; }
+    this.pR.textContent=9*Math.max(0,k);
+    c.set(this.resT,{opacity:s.res});
+    c.set(this.W,{opacity:s.why});
+    // ----- dernière étape : la zone tactile est active -----
+    const act=s.handles>0.5;
+    this.hit.style.pointerEvents=act?'all':'none';
+    this.hit.style.cursor=act?'pointer':'default';
+  },
+});
+</script></body></html>

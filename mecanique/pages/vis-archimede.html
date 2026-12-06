@@ -1,0 +1,264 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · La vis d'Archimède</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* La vis d'Archimède : cylindre incliné, hélice intérieure à 4 spires (projection 2D).
+   Phase de l'hélice : phi = rot + 0,5·t (en tours). Chaque poche d'eau, bloquée entre
+   deux spires au point bas du tube, avance d'un pas (85 px = 1 tour) et se déverse en haut.
+   Débit = volume d'une poche × tours par seconde (2,0 L × 0,5 tour/s = 1,0 L/s).
+   Au-delà de 45° d'inclinaison (valeur limite choisie ici), l'eau glisse le long de la
+   spire : les poches refluent vers le bassin, le débit s'annule. */
+const TAU=Math.PI*2;
+const P0={x:120,y:432};              // pied de la vis, immergé dans le bassin
+const LT=340, HALF=44, RA=34;        // longueur du tube, demi-largeur, amplitude de l'hélice
+const NT=4, PIT=LT/NT;               // 4 spires, un pas par tour : 85 px
+const RPS=.5, VP=2;                  // 0,5 tour/s, 2,0 L par poche
+const rad=d=>d*Math.PI/180;
+const seg=(...p)=>'M'+p.map(pt=>pt.x.toFixed(1)+' '+pt.y.toFixed(1)).join('L');
+
+VM.run({
+  title:"La vis d'Archimède", level:'Niveau 3',
+  base:{th:30, rot:0, water:0, poches:0, pas:0, spill:0, histo:0, formula:0, handles:0},
+  hint:'✋ tourne la manivelle, règle la pente',
+  formula:'<span>débit = <span style="color:var(--c4)">V<sub>poche</sub></span> × <span style="color:var(--accent)">tours/s</span></span><span>·</span><span id="qf"></span>',
+  steps:[
+    {caption:'Le cylindre tourne.', dur:3800},
+    {caption:'Une poche d\u2019eau se forme.', state:{water:1, poches:1}, dur:5200},
+    {caption:'La spire monte sous l\u2019eau.', tag:'règle', state:{poches:4, pas:1}, tween:2000, dur:7200},
+    {caption:'À chaque tour, une poche se déverse.', tag:'exemple', state:{spill:1, histo:1, formula:1}, dur:6500},
+    {caption:'Trop inclinée : l\u2019eau redescend.', tag:'limite', state:{th:54, pas:0}, tween:2400, dur:7200},
+    {caption:'À toi : tourne la manivelle.', state:{th:30, handles:1}, tween:2400, hold:true},
+  ],
+  setup(c){
+    const col=c.col;
+    const tx=(g,x,y,txt,size,fill,anchor,weight)=>{const e=c.el(g,'text',{x,y,'font-size':size,fill});
+      if(anchor)e.setAttribute('text-anchor',anchor); if(weight)e.setAttribute('font-weight',weight);
+      e.textContent=txt; return e;};
+    this.uv=0; this.lastT=performance.now(); this.lastN=performance.now();
+
+    // ----- repère d'angle (couche du dessous) -----
+    const S=c.layer('sous');
+    this.refLine=c.el(S,'line',{x1:296,y1:432,x2:352,y2:432,stroke:col.muted,'stroke-width':2,'stroke-dasharray':'5 6'});
+    this.arc=c.el(S,'path',{fill:'none',stroke:col.c3,'stroke-width':2.5});
+    this.tAng=tx(S,364,439,'',20,col.c3,'start',700);
+
+    // ----- bassin (bâti fixe, hachures) -----
+    const B=c.layer('bassin');
+    c.el(B,'rect',{x:58,y:402,width:180,height:88,fill:col.c4,opacity:.4});
+    this.surface=c.el(B,'path',{fill:'none',stroke:col.c4,'stroke-width':3,'stroke-linecap':'round',opacity:.9});
+    const wall=(x,y,w,h)=>c.el(B,'rect',{x,y,width:w,height:h,fill:col.panel,stroke:col.line,'stroke-width':3});
+    wall(46,376,12,126); wall(238,376,12,126); wall(46,490,204,12);
+    for(let x=64;x<=244;x+=18) c.el(B,'line',{x1:x,y1:505,x2:x-12,y2:518,stroke:col.line,'stroke-width':2});
+    tx(B,150,478,'bassin',18,col.muted);
+
+    // ----- tube transparent, axe, hélice, poches -----
+    const T=c.layer('tube');
+    this.tubeF=c.el(T,'path',{fill:col.panel,'fill-opacity':.55});
+    this.shaft=c.el(T,'path',{fill:col.acc,'fill-opacity':.45});
+    this.helB=c.el(c.layer('helB'),'path',{fill:'none',stroke:col.acc,'stroke-width':5,'stroke-linecap':'round',opacity:.38});
+    this.pocks=[]; const PK=c.layer('poches');
+    for(let i=0;i<6;i++) this.pocks.push(c.el(PK,'ellipse',{rx:30,ry:12,fill:col.c4,opacity:0}));
+    this.helF=c.el(c.layer('helF'),'path',{fill:'none',stroke:col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    const CT=c.layer('contour');
+    this.w1=c.el(CT,'line',{stroke:col.line,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.w2=c.el(CT,'line',{stroke:col.line,'stroke-width':3.5,'stroke-linecap':'round'});
+    this.mouth=c.el(CT,'ellipse',{rx:12,ry:HALF,fill:'none',stroke:col.line,'stroke-width':2.5});
+    this.cap=c.el(CT,'ellipse',{rx:12,ry:HALF,fill:'none',stroke:col.line,'stroke-width':2.5});
+
+    // ----- canal, jet, annotations, manivelle -----
+    const G=c.layer('annexe');
+    this.canal=c.el(G,'path',{fill:col.panel,stroke:col.line,'stroke-width':3,'stroke-linejoin':'round'});
+    this.eauC=c.el(G,'rect',{fill:col.c4,opacity:0});
+    this.jet=c.el(G,'path',{fill:'none',stroke:col.c4,'stroke-width':5,'stroke-linecap':'round'});
+    this.gouttes=[]; for(let k=0;k<3;k++) this.gouttes.push(c.el(G,'circle',{r:3.5,fill:col.c4,opacity:0}));
+    this.aPas=c.arrow(G,col.c3,4);
+    this.tPas=tx(G,0,0,'1 pas par tour',18,col.c3,'middle',700);
+    this.aR1=c.arrow(G,col.c4,4); this.aR2=c.arrow(G,col.c4,4);
+    this.lSp=c.el(G,'line',{stroke:col.muted,'stroke-width':2});
+    this.tSp=tx(G,0,0,'spire',18,col.acc,'start',700);
+    this.lPo=c.el(G,'line',{stroke:col.c4,'stroke-width':2});
+    this.tPo=tx(G,58,340,'poche d\u2019eau',18,col.c4,'start',700);
+    this.cart=c.el(G,'g',{opacity:0});
+    tx(this.cart,60,84,'Attribuée à Archimède',18,col.muted);
+    tx(this.cart,60,108,'IIIe\u00A0s.\u00A0av.\u00A0J.-C.',18,col.muted);
+    this.axe=c.el(G,'line',{stroke:col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    this.disque=c.el(G,'circle',{r:26,fill:col.panel,stroke:col.acc,'stroke-width':5});
+    this.bout=c.el(G,'circle',{r:14,fill:col.c1,stroke:col.bg,'stroke-width':3});
+
+    // ----- panneau de valeurs -----
+    const PN=c.layer('pan');
+    c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
+    tx(PN,700,80,'pente du cylindre',18,col.muted);
+    this.vTh=tx(PN,940,80,'',22,col.ink,'end',700);
+    c.el(PN,'line',{x1:700,y1:106,x2:940,y2:106,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(PN,'line',{x1:860,y1:96,x2:860,y2:116,stroke:col.c1,'stroke-width':3});
+    tx(PN,860,142,'45°',18,col.c1,'middle',700);
+    this.knobTh=c.el(PN,'circle',{cy:106,r:14,fill:col.bg,stroke:col.c3,'stroke-width':3.5});
+    c.el(PN,'line',{x1:700,y1:168,x2:940,y2:168,stroke:col.line});
+    tx(PN,700,200,'tours effectués',18,col.muted);
+    this.vT=tx(PN,940,200,'',22,col.ink,'end',700);
+    this.gE=c.el(PN,'g',{opacity:0});
+    tx(this.gE,700,244,'volume monté',18,col.muted);
+    this.vV=tx(this.gE,940,244,'',22,col.c4,'end',700);
+    tx(this.gE,700,268,'1\u00A0poche = '+VM.fmt(VP,1)+'\u00A0L',16,col.muted);
+    c.el(this.gE,'line',{x1:700,y1:296,x2:940,y2:296,stroke:col.line});
+    tx(this.gE,700,330,'débit',18,col.muted);
+    this.vQ=tx(this.gE,940,330,'',22,col.c4,'end',700);
+    this.barQ=c.el(this.gE,'rect',{x:700,y:342,width:2,height:12,rx:3,fill:col.c4});
+    tx(PN,700,386,'rotation',18,col.muted);
+    this.vN=tx(PN,940,386,'',18,col.ink,'end',700);
+    tx(PN,700,430,'mécanisme idéal, sans frottement',16,col.muted);
+
+    // ----- poignées -----
+    let prevA=null;
+    const crankC=st=>{const r=rad(st.th);return {x:P0.x+(LT+62)*Math.cos(r), y:P0.y-(LT+62)*Math.sin(r)};};
+    c.drag(this.bout,p=>{
+      const st=c.state; c.stop('rot');
+      const C=crankC(st), a=Math.atan2(p.y-C.y,p.x-C.x);
+      if(prevA!==null){
+        let d=a-prevA; if(d>Math.PI)d-=TAU; if(d<-Math.PI)d+=TAU;
+        const now=performance.now(), dt=(now-this.lastT)/1000;
+        if(dt>.004) this.uv=.6*this.uv+.4*(d/TAU)/dt;
+        this.lastT=now;
+        st.rot+=d/TAU;
+      }
+      prevA=a;
+    },p=>{ const C=crankC(c.state); prevA=Math.atan2(p.y-C.y,p.x-C.x);
+      this.lastT=performance.now(); this.uv=0; });
+    c.drag(this.knobTh,p=>{ const st=c.state; c.stop('th');
+      st.th=Math.round(c.clamp(15+(p.x-700)/240*45,15,60)*2)/2; });
+  },
+  render(c,s,t){
+    const col=c.col, th=s.th, rd=rad(th), cs=Math.cos(rd), sn=Math.sin(rd);
+    const ax={x:cs,y:-sn}, dn={x:sn,y:cs};          // axe (vers le haut) et normale (vers le bas)
+    const P=u=>({x:P0.x+u*cs, y:P0.y-u*sn});
+    const q=(u,o)=>{const b=P(u); return {x:b.x+dn.x*o, y:b.y+dn.y*o};};
+    const E=P(LT);
+    const phi=s.rot+RPS*t;
+    const ex=c.smooth(45,50,th);                     // dépassement de la pente limite
+    const shift=ex*(((t*.35)%1))*PIT;                // reflux : les poches glissent vers le bas
+
+    // tube + axe
+    this.tubeF.setAttribute('d',seg(q(0,HALF),q(LT,HALF),q(LT,-HALF),q(0,-HALF))+'Z');
+    this.shaft.setAttribute('d',seg(q(0,7),q(LT,7),q(LT,-7),q(0,-7))+'Z');
+    c.set(this.mouth,{cx:P0.x,cy:P0.y,transform:`rotate(${-th} ${P0.x} ${P0.y})`});
+    c.set(this.cap,{cx:E.x.toFixed(1),cy:E.y.toFixed(1),transform:`rotate(${-th} ${E.x.toFixed(1)} ${E.y.toFixed(1)})`});
+    c.line(this.w1,q(0,HALF),q(LT,HALF));
+    c.line(this.w2,q(0,-HALF),q(LT,-HALF));
+
+    // hélice projetée : brins de devant et de derrière
+    const M=12, NP=NT*M;
+    let dF='',dB='',lF=false,lB=false;
+    for(let i=0;i<NP;i++){
+      const u0=i*PIT/M, u1=(i+1)*PIT/M;
+      const a0=TAU*(u0/LT*NT-phi), a1=TAU*(u1/LT*NT-phi);
+      const p0={x:P0.x+u0*cs+RA*Math.cos(a0)*sn, y:P0.y-u0*sn+RA*Math.cos(a0)*cs};
+      const p1={x:P0.x+u1*cs+RA*Math.cos(a1)*sn, y:P0.y-u1*sn+RA*Math.cos(a1)*cs};
+      const s12=`${p0.x.toFixed(1)} ${p0.y.toFixed(1)}L${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+      if(Math.sin((a0+a1)/2)>=0){ dF+=(lF?'L':'M')+s12; lF=true; lB=false; }
+      else { dB+=(lB?'L':'M')+s12; lB=true; lF=false; }
+    }
+    this.helF.setAttribute('d',dF);
+    this.helB.setAttribute('d',dB);
+
+    // poches d'eau : une par spire, au point bas, avance d'un pas par tour
+    const list=[];
+    for(let m=-2;m<=NT+1;m++){ const u=(m+.5+phi)*PIT-shift; if(u>-24&&u<LT+24) list.push(u); }
+    list.sort((a,b)=>a-b);
+    const solo=s.poches<1.5;
+    let show;
+    if(s.poches<1||s.water<=0) show=[];
+    else if(solo){ show=list.filter(u=>u>=0).slice(0,1); if(!show.length) show=list.slice(0,1); }
+    else show=list;
+    const w=s.water;
+    this.pocks.forEach((pk,i)=>{
+      if(i<show.length){
+        const u=show[i], b=q(u,26);
+        let al=.85*w*c.smooth(0,16,u)*(1-c.smooth(LT-16,LT,u))*(1-.75*ex);
+        if(solo) al*=1-c.smooth(60,85,u);
+        c.set(pk,{transform:`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)}) rotate(${-th})`,
+          rx:(30*(.4+.6*w)).toFixed(1), opacity:Math.max(0,al).toFixed(3)});
+      } else c.set(pk,{opacity:0});
+    });
+
+    // déversement en haut : jet vers le canal
+    const uTop=show.length?Math.max(...show):0;
+    const oJet=s.spill*(1-ex)*c.smooth(34,8,LT-uTop);
+    const chX=E.x+34, chY=E.y+28;
+    this.canal.setAttribute('d',`M${(chX-4).toFixed(1)} ${(chY-2).toFixed(1)}L${(chX-4).toFixed(1)} ${(chY+28).toFixed(1)}L${(chX+104).toFixed(1)} ${(chY+28).toFixed(1)}L${(chX+104).toFixed(1)} ${(chY-2).toFixed(1)}`);
+    c.set(this.eauC,{x:(chX+2).toFixed(1),y:(chY+14).toFixed(1),width:96,height:12,opacity:(.8*s.spill).toFixed(2)});
+    const J0={x:E.x+2,y:E.y+4}, J1={x:E.x+24*cs,y:E.y-24*sn}, J2={x:chX+40,y:chY+16};
+    this.jet.setAttribute('d',`M${J0.x.toFixed(1)} ${J0.y.toFixed(1)}Q${J1.x.toFixed(1)} ${J1.y.toFixed(1)} ${J2.x.toFixed(1)} ${J2.y.toFixed(1)}`);
+    this.jet.setAttribute('opacity',oJet.toFixed(2));
+    const bez=tt=>({x:(1-tt)*(1-tt)*J0.x+2*(1-tt)*tt*J1.x+tt*tt*J2.x,
+                    y:(1-tt)*(1-tt)*J0.y+2*(1-tt)*tt*J1.y+tt*tt*J2.y});
+    this.gouttes.forEach((g,k)=>{ const tt=(t*1.1+k/3)%1, p=bez(tt);
+      c.set(g,{cx:p.x.toFixed(1),cy:p.y.toFixed(1),opacity:oJet.toFixed(2)}); });
+
+    // manivelle
+    const C={x:E.x+62*cs, y:E.y-62*sn};
+    c.line(this.axe,E,C);
+    c.set(this.disque,{cx:C.x.toFixed(1),cy:C.y.toFixed(1)});
+    const psi=-TAU*phi;
+    c.set(this.bout,{cx:(C.x+26*Math.cos(psi)).toFixed(1),cy:(C.y+26*Math.sin(psi)).toFixed(1)});
+
+    // repère d'angle incliné
+    let da='';
+    for(let i=0;i<=10;i++){ const a=rd*i/10;
+      da+=(i?'L':'M')+(P0.x+190*Math.cos(a)).toFixed(1)+' '+(P0.y-190*Math.sin(a)).toFixed(1); }
+    this.arc.setAttribute('d',da);
+    this.tAng.textContent=VM.fmt(th,0)+'\u00B0';
+
+    // annotation « un pas par tour » (au-dessus du tube)
+    const S1=q(40,-66), S2=q(125,-66);
+    this.aPas.set(S1,S2,s.pas);
+    c.set(this.tPas,{x:((S1.x+S2.x)/2-dn.x*35).toFixed(1),y:((S1.y+S2.y)/2-dn.y*35).toFixed(1),opacity:s.pas});
+
+    // flèches de reflux (trop incliné)
+    this.aR1.set(q(170,-62),q(95,-62),ex);
+    this.aR2.set(q(280,-62),q(205,-62),ex);
+
+    // étiquettes
+    const bSp=q(250,-58), bSp2=q(250,-46);
+    c.set(this.lSp,{x1:(bSp.x+4).toFixed(1),y1:(bSp.y-2).toFixed(1),x2:bSp2.x.toFixed(1),y2:bSp2.y.toFixed(1)});
+    c.set(this.tSp,{x:(bSp.x+14).toFixed(1),y:(bSp.y-6).toFixed(1)});
+    const oPo=s.water*(1-s.pas)*(show.length?1:0);
+    c.set(this.tPo,{opacity:oPo.toFixed(2)});
+    c.set(this.lPo,{opacity:oPo.toFixed(2)});
+    if(show.length){ const b0=q(show[0],26);
+      c.set(this.lPo,{x1:154,y1:334,x2:b0.x.toFixed(1),y2:(b0.y-6).toFixed(1)}); }
+    c.set(this.cart,{opacity:s.histo});
+
+    // eau du bassin (léger clapotis)
+    let dSur='M58 402';
+    for(let x=78;x<=238;x+=20) dSur+=`L${x} ${(402+1.6*Math.sin(t*2+x*.07)).toFixed(1)}`;
+    this.surface.setAttribute('d',dSur);
+
+    // panneau
+    this.vTh.textContent=VM.fmt(th,0)+'\u00B0';
+    c.set(this.knobTh,{cx:(700+(th-15)/45*240).toFixed(1)});
+    const tours=s.rot+RPS*t, tR=Math.round(tours*10)/10;
+    this.vT.textContent=VM.fmt(tR,1)+'\u00A0tours';
+    c.set(this.gE,{opacity:s.formula});
+    this.vV.textContent=VM.fmt(Math.round(VP*tR*(1-ex)*10)/10,1)+'\u00A0L';
+    const nit=Math.max(0,RPS+this.uv), nR=Math.round(nit*10)/10;
+    this.vN.textContent=VM.fmt(nR,1)+'\u00A0tour/s';
+    const Q=VP*nR*(1-ex);
+    this.vQ.textContent=VM.fmt(Q,1)+'\u00A0L/s';
+    c.set(this.barQ,{width:Math.max(2,48*Q).toFixed(1)});
+    const qf=document.getElementById('qf');
+    if(qf) qf.textContent = ex>.02
+      ? 'au-delà de 45°, l\u2019eau redescend'
+      : `${VM.fmt(VP,1)}\u00A0L × ${VM.fmt(nR,1)}\u00A0tour/s = ${VM.fmt(VP*nR,1)}\u00A0L/s`;
+
+    // la vitesse de manivelle retombe quand on lâche
+    const now=performance.now(), dtN=Math.min(.1,(now-this.lastN)/1000); this.lastN=now;
+    if(!c.isDragging()) this.uv*=Math.exp(-2.5*dtN);
+
+    const hp=s.handles>.5;
+    this.bout.style.pointerEvents=hp?'auto':'none';
+    this.knobTh.style.pointerEvents=hp?'auto':'none';
+  },
+});
+</script></body></html>

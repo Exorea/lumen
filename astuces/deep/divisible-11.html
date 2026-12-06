@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Divisible par 11 · Pour aller plus loin · Astuces · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"></head>
+<body>
+<header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Astuces</a><i>·</i><b>Divisible par 11</b></nav><span class="lt-acts"><a href="../pages/divisible-11.html">▶ Animation</a><span class="lvl">Calcul mental</span></span></div></header>
+<article class="deep">
+<h1>Divisible par 11</h1>
+<p class="lede">Deux équipes de chiffres, deux additions, une soustraction : et tu sais si un nombre est un multiple de 11, même à dix chiffres. Cette page montre d'où viennent les équipes, et pourquoi le « ± 1 » des puissances de 10 fait tout marcher.</p>
+
+<h2>L'astuce</h2>
+<p>Pour savoir si un nombre est divisible par 2, par 5 ou par 10, un seul chiffre suffit : le dernier. Pour 11, il faut regarder tous les chiffres, mais sans tous les additionner : on les sépare en deux équipes qui s'affrontent.</p>
+<div class="formula">En partant de la droite, additionne les chiffres de rang impair (1<sup>er</sup>, 3<sup>e</sup>, 5<sup>e</sup>…) puis ceux de rang pair (2<sup>e</sup>, 4<sup>e</sup>…).<br>
+Si la différence des deux sommes vaut 0, 11, 22, 33…, le nombre est divisible par 11.</div>
+
+<h2>Mode d'emploi, pas à pas</h2>
+<figure class="fig">
+<svg viewBox="0 0 640 300" role="img" aria-label="Les chiffres de 2728 rangés en deux équipes : 8 et 7 aux rangs impairs, 2 et 2 aux rangs pairs ; la différence des sommes vaut 11, donc 2728 est divisible par 11 ; dessous, les égalités 10 = 11 − 1, 100 = 99 + 1 et 1000 = 1001 − 1">
+  <text x="110" y="52" text-anchor="middle" font-size="38" fill="#4fd1c5">2</text>
+  <text x="165" y="52" text-anchor="middle" font-size="38" fill="#ffd166">7</text>
+  <text x="220" y="52" text-anchor="middle" font-size="38" fill="#4fd1c5">2</text>
+  <text x="275" y="52" text-anchor="middle" font-size="38" fill="#ffd166">8</text>
+  <text x="110" y="74" text-anchor="middle" font-size="12" fill="#8a95b3">pair</text>
+  <text x="165" y="74" text-anchor="middle" font-size="12" fill="#8a95b3">impair</text>
+  <text x="220" y="74" text-anchor="middle" font-size="12" fill="#8a95b3">pair</text>
+  <text x="275" y="74" text-anchor="middle" font-size="12" fill="#8a95b3">impair</text>
+  <text x="410" y="80" text-anchor="middle" font-size="12" fill="#8a95b3">impairs</text>
+  <rect x="360" y="88" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2"/>
+  <text x="382" y="119" text-anchor="middle" font-size="26" fill="#ffd166">8</text>
+  <rect x="416" y="88" width="44" height="44" rx="8" fill="none" stroke="#ffd166" stroke-width="2"/>
+  <text x="438" y="119" text-anchor="middle" font-size="26" fill="#ffd166">7</text>
+  <text x="486" y="117" font-size="20" fill="#ffd166">8 + 7 = 15</text>
+  <text x="410" y="210" text-anchor="middle" font-size="12" fill="#8a95b3">pairs</text>
+  <rect x="360" y="146" width="44" height="44" rx="8" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="382" y="177" text-anchor="middle" font-size="26" fill="#4fd1c5">2</text>
+  <rect x="416" y="146" width="44" height="44" rx="8" fill="none" stroke="#4fd1c5" stroke-width="2"/>
+  <text x="438" y="177" text-anchor="middle" font-size="26" fill="#4fd1c5">2</text>
+  <text x="486" y="175" font-size="20" fill="#4fd1c5">2 + 2 = 4</text>
+  <text x="200" y="234" text-anchor="middle" font-size="21" fill="#ff7a59">15 − 4 = 11</text>
+  <text x="470" y="234" text-anchor="middle" font-size="21" fill="#6ee7a0">2728 = 11 × 248</text>
+  <text x="110" y="278" text-anchor="middle" font-size="16" fill="#ffd166">10 = 11 − 1</text>
+  <text x="320" y="278" text-anchor="middle" font-size="16" fill="#ffd166">100 = 99 + 1</text>
+  <text x="530" y="278" text-anchor="middle" font-size="16" fill="#ffd166">1000 = 1001 − 1</text>
+</svg>
+<figcaption>Les chiffres de 2728 se rangent en deux équipes, en comptant les rangs depuis la droite : 8 + 7 = 15 contre 2 + 2 = 4. La différence vaut 11, un multiple de 11 : le nombre passe le test.</figcaption>
+</figure>
+<ol>
+  <li>Écris le nombre et numérote les rangs en partant de la droite : les unités sont au rang 1, les dizaines au rang 2, les centaines au rang 3, et ainsi de suite.</li>
+  <li>Forme deux équipes : d'un côté les chiffres de rang impair, de l'autre ceux de rang pair.</li>
+  <li>Additionne les chiffres de chaque équipe.</li>
+  <li>Soustrais la plus petite somme de la plus grande (prends-la dans l'autre sens ne change rien, tu verras pourquoi).</li>
+  <li>Verdict : si la différence vaut 0, 11, 22, 33…, le nombre est divisible par 11 ; sinon, il ne l'est pas.</li>
+</ol>
+<div class="note good"><b>Exemple 1.</b> 2728 : équipe impaire 8 + 7 = 15, équipe paire 2 + 2 = 4, différence 15 − 4 = 11. C'est un multiple de 11 : 2728 = 11 × 248.</div>
+<div class="note good"><b>Exemple 2.</b> 121 : équipe impaire 1 + 1 = 2, équipe paire 2, différence 0 : divisible, car 121 = 11 × 11. De même 7568 : 8 + 5 = 13 contre 6 + 7 = 13, différence 0, et 7568 = 11 × 688.</div>
+
+<h2>Pourquoi ça marche</h2>
+<p>Une seule ligne de calcul suffit à tout comprendre. Décomposons 2728 selon ses rangs :</p>
+<div class="formula">2728 = 2 × 1000 + 7 × 100 + 2 × 10 + 8</div>
+<p>Or 1000 = 1001 − 1, 100 = 99 + 1 et 10 = 11 − 1. Donc :</p>
+<div class="formula">2728 = 2 × 1001 + 7 × 99 + 2 × 11 + (−2 + 7 − 2 + 8)</div>
+<p>Les trois premiers morceaux sont des multiples de 11, car 1001 = 11 × 91 et 99 = 11 × 9 : ils ne changent rien au verdict. Il reste −2 + 7 − 2 + 8 = 11, lui-même multiple de 11 : le nombre entier l'est donc aussi.</p>
+<p>Regarde ce reste : −2, +7, −2, +8. Les signes alternent, et c'est tout le secret : 10 = 11 − 1, 100 = 99 + 1, 1000 = 1001 − 1, 10000 = 9999 + 1… Chaque puissance de 10 est à 1 près d'un multiple de 11, et ce « à 1 près » change de signe à chaque cran. Rang impair : un +. Rang pair : un −. Ce sont exactement les deux équipes de l'astuce : regrouper +8 +7 d'un côté et −2 −2 de l'autre, c'est le calcul des deux sommes.</p>
+<p>C'est la sœur du critère « divisible par 3 ou par 9 » : là aussi, on regarde ce que chaque rang laisse tomber près d'un multiple bien choisi ; pour 11 seulement, ce qui tombe alterne entre +1 et −1.</p>
+
+<h2>Limites et pièges</h2>
+<div class="note pitfall"><b>Compter les rangs depuis la gauche.</b> Les rangs se comptent depuis les unités. En partant de la gauche, tu échanges les deux équipes : la différence change de signe, 4 − 15 = −11 au lieu de 11. Le verdict reste le même, car −11 est encore un multiple de 11 ; mais garde le réflexe « on part de la droite ».</div>
+<div class="note pitfall"><b>Croire que la différence doit valoir 0 ou 11.</b> Elle peut valoir n'importe quel multiple de 11 : 22, 33, jusqu'à 99 pour un très long nombre. Exemple : 93 929 → 9 + 9 + 9 = 27 contre 2 + 3 = 5, différence 22 : divisible, car 93 929 = 11 × 8 539.</div>
+<div class="note"><b>Un doute ? Multiplie.</b> Le test dit si le nombre est divisible, pas par quoi. Pour contrôler, cherche le multiple de 11 voisin : 11 × 248 = 2728 et 11 × 249 = 2739, donc 2729, qui se glisse entre les deux, n'est pas multiple de 11.</div>
+
+<h2>Notions liées</h2>
+<ul class="related">
+  <li><a href="divisible-3-9.html">Divisible par 3 ou par 9</a></li>
+  <li><a href="fois-11.html">Multiplier par 11</a></li>
+  <li><a href="preuve-9.html">La preuve par 9</a></li>
+</ul>
+
+<a class="deep-cta" href="../pages/divisible-11.html">▶ Revoir l'animation</a>
+</article>
+</body></html>

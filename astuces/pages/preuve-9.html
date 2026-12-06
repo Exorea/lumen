@@ -1,0 +1,251 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · La preuve par 9</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La preuve par 9 : chaque nombre s’effondre en somme de ses chiffres (47 → 11 → 2,
+   32 → 5, 1504 → 10 → 1) et remplit une croix grecque ; le centre reçoit la racine
+   du produit r(2 × 5) = 1, égale au 1 du bas : preuve bonne.
+   Pourquoi : additionner les chiffres retire des paquets de 9, le reste ne change pas.
+   Piège puis limite : toute erreur multiple de 9 (inversion de chiffres, ± 9) passe
+   inaperçue ; à la dernière étape, on échange les chiffres du résultat, la croix
+   reste verte alors que le résultat devient faux. */
+VM.run({
+  title:'La preuve par 9', level:'Calcul mental',
+  base:{op:1,chain:0,cross:0,verdict:0,why:0,piege:0,lim:0,jeu:0,formula:0,handles:0},
+  hint:'✋ glisse un chiffre sur un autre',
+  steps:[
+    {caption:'On pose 47 × 32 = 1504.', state:{}, dur:4000},
+    {caption:'On additionne les chiffres, jusqu’à un seul.', tag:'exemple', state:{chain:1}, tween:2400, dur:7800},
+    {caption:'Le centre égale le bas : preuve bonne.', tag:'règle', state:{cross:1,verdict:1,formula:1}, tween:2400, dur:7200},
+    {caption:'Additionner retire des paquets de 9.', tag:'règle', state:{op:0,chain:0,why:1}, tween:1800, dur:7600},
+    {caption:'Chiffres échangés : la croix reste bonne.', tag:'contre-exemple', state:{why:0,piege:1}, tween:1800, dur:8000},
+    {caption:'Erreur multiple de 9 : invisible.', tag:'limite', state:{lim:1}, tween:1800, dur:7600},
+    {caption:'À toi : échange deux chiffres.', state:{piege:0,lim:0,jeu:1,handles:1}, tween:1800, hold:true},
+  ],
+  setup(c){
+    const PA=c.layer('pan'),OP=c.layer('op'),CH=c.layer('chain'),WH=c.layer('why'),
+          PI=c.layer('piege'),LI=c.layer('lim'),JE=c.layer('jeu'),FX=c.layer('fx'),TO=c.layer('touch');
+    this.LOP=OP;this.LCH=CH;this.LWH=WH;this.LPI=PI;this.LLI=LI;this.LJE=JE;
+    const INK=c.col.ink,C1=c.col.c1,C2=c.col.c2,C3=c.col.c3,MU=c.col.muted;
+    const tx=(par,at)=>c.el(par,'text',at);
+    const rich=(par,at,parts)=>{const e=c.el(par,'text',at);
+      parts.forEach(p=>{const sp=c.el(e,'tspan',{fill:p[1],'font-weight':p[2]||400});sp.textContent=p[0];});
+      return e;};
+    /* ---------- panneau de droite : la croix grecque ---------- */
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    const hd=tx(PA,{x:820,y:76,'font-size':19,'text-anchor':'middle',fill:MU}); hd.textContent='la croix';
+    const cell=(cx,cy)=>c.el(PA,'rect',{x:cx-34,y:cy-34,width:68,height:68,rx:12,fill:c.col.bg,stroke:c.col.line,'stroke-width':3});
+    cell(820,146); cell(746,220); cell(894,220); cell(820,220); cell(820,294);
+    this.cAcc=c.el(PA,'rect',{x:786,y:186,width:68,height:68,rx:12,fill:C1,'fill-opacity':.14,stroke:C1,'stroke-width':4,opacity:0});
+    const cv=(cx,cy,v)=>{const e=tx(PA,{x:cx,y:cy+12,'font-size':36,'font-weight':700,'text-anchor':'middle',fill:C1});e.textContent=v;return e;};
+    const clb=(cx,cy,v)=>{const e=tx(PA,{x:cx,y:cy+30,'font-size':18,'text-anchor':'middle',fill:MU});e.textContent=v;return e;};
+    this.cTv=cv(820,146,'2'); this.cTl=clb(820,146,'47');
+    this.cLv=cv(746,220,'5'); this.cLl=clb(746,220,'32');
+    this.cRv=cv(894,220,'10'); this.cRl=clb(894,220,'2 × 5');
+    this.cC=tx(PA,{x:820,y:233,'font-size':44,'font-weight':700,'text-anchor':'middle',fill:C1}); this.cC.textContent='1';
+    this.cBv=cv(820,294,'1'); this.cBl=clb(820,294,'1504');
+    this.vCh=c.el(PA,'path',{d:'M738 388l11 12l24 -27',fill:'none',stroke:c.col.good,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.vT=tx(PA,{x:780,y:396,'font-size':25,'font-weight':700,fill:c.col.good,opacity:0}); this.vT.textContent='preuve bonne';
+    this.v2=tx(PA,{x:820,y:438,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0}); this.v2.textContent='piège : résultat faux';
+    this.v3=tx(PA,{x:820,y:438,'font-size':24,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0});
+    /* ---------- voyageurs : les racines quittent la figure ---------- */
+    const fly0=v=>{const g=c.el(FX,'g',{opacity:0});
+      c.el(g,'circle',{r:14,fill:C1});
+      const te=tx(g,{y:7,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:c.col.bg}); te.textContent=v;
+      return g;};
+    this.tr2=fly0('2'); this.tr5=fly0('5'); this.tr1=fly0('1');
+    /* ---------- opération posée + effondrement en sommes ---------- */
+    this.opL=rich(OP,{x:340,y:145,'font-size':62,'font-weight':700,'text-anchor':'middle'},
+      [['47',C3,700],[' × ',INK,700],['32',C3,700],[' = ',INK,700],['1504',C3,700]]);
+    this.ch1a=rich(CH,{x:150,y:240,'font-size':27,'text-anchor':'middle'},[['4 + 7 = ',INK],['11',INK,700]]);
+    this.ch1b=rich(CH,{x:150,y:284,'font-size':27,'text-anchor':'middle'},[['1 + 1 = ',INK],['2',C1,700]]);
+    this.ch2a=rich(CH,{x:300,y:240,'font-size':27,'text-anchor':'middle'},[['3 + 2 = ',INK],['5',C1,700]]);
+    this.ch3a=rich(CH,{x:480,y:240,'font-size':27,'text-anchor':'middle'},[['1 + 5 + 0 + 4 = ',INK],['10',INK,700]]);
+    this.ch3b=rich(CH,{x:480,y:284,'font-size':27,'text-anchor':'middle'},[['1 + 0 = ',INK],['1',C1,700]]);
+    const badge=(x,v)=>{const g=c.el(CH,'g',{opacity:0});
+      c.el(g,'circle',{cx:x,cy:380,r:30,fill:c.col.panel,stroke:C1,'stroke-width':4});
+      const te=tx(g,{x:x,y:394,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:C1}); te.textContent=v;
+      return g;};
+    this.bg1=badge(150,'2'); this.bg2=badge(300,'5'); this.bg3=badge(480,'1');
+    /* ---------- pourquoi : 47 points, cinq paquets de 9, reste 2 ---------- */
+    this.wTop=rich(WH,{x:340,y:114,'font-size':29,'text-anchor':'middle'},
+      [['47',C3,700],[' → 4 + 7 = ',INK],['11',INK,700],[' → ',INK],['2',C1,700]]);
+    this.dots=[]; this.pk=[];
+    for(let i=0;i<47;i++){
+      const r=(i/9)|0,k=i%9,x=100+k*27,y=210+r*27;
+      const d={row:r,a:c.el(WH,'circle',{cx:x,cy:y,r:8.5,fill:C3,opacity:0})};
+      if(r===5)d.b=c.el(WH,'circle',{cx:x,cy:y,r:8.5,fill:C1,opacity:0});
+      this.dots.push(d);
+    }
+    for(let r=0;r<5;r++)this.pk.push(c.el(WH,'rect',{x:84,y:210+r*27-13.5,width:248,height:27,rx:9,fill:'none',stroke:MU,'stroke-width':3,opacity:0}));
+    this.wR=tx(WH,{x:158,y:352,'font-size':22,'font-weight':700,fill:C1,opacity:0}); this.wR.textContent='reste 2';
+    this.wP=tx(WH,{x:208,y:390,'font-size':19,'text-anchor':'middle',fill:MU,opacity:0}); this.wP.textContent='5 paquets de 9';
+    this.wE1=rich(WH,{x:372,y:258,'font-size':27},[['47',C3,700],[' = 5 × 9 + ',INK],['2',C1,700]]);
+    this.wE2=rich(WH,{x:372,y:312,'font-size':27},[['4 + 7 = 11 = 9 + ',INK],['2',C1,700]]);
+    this.wE3=tx(WH,{x:372,y:370,'font-size':29,'font-weight':700,fill:C1,opacity:0}); this.wE3.textContent='→ même reste : 2';
+    this.wB=tx(WH,{x:340,y:448,'font-size':25,'text-anchor':'middle',fill:INK,opacity:0}); this.wB.textContent='le reste ne change pas';
+    /* ---------- piège : 1540, chiffres échangés ---------- */
+    this.piOp=rich(PI,{x:340,y:145,'font-size':62,'font-weight':700,'text-anchor':'middle'},
+      [['47',C3,700],[' × ',INK,700],['32',C3,700],[' = ',INK,700],['1540',C2,700]]);
+    this.ar1=c.arrow(PI,C2,4); this.ar2=c.arrow(PI,C2,4);
+    this.piLab=tx(PI,{x:453,y:176,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0}); this.piLab.textContent='0 et 4 échangés';
+    this.piR=rich(PI,{x:340,y:240,'font-size':27,'text-anchor':'middle'},
+      [['1 + 5 + 4 + 0 = ',INK],['10',INK,700],[' → ',INK],['1',C1,700]]);
+    this.piN=tx(PI,{x:340,y:312,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:C2,opacity:0}); this.piN.textContent='la croix ne voit rien';
+    this.piV=rich(PI,{x:340,y:398,'font-size':30,'text-anchor':'middle'},
+      [['vrai résultat : ',INK],['1504',c.col.good,700]]);
+    this.piS=tx(PI,{x:340,y:452,'font-size':21,'text-anchor':'middle',fill:MU,opacity:0}); this.piS.textContent='les mêmes chiffres, dans un autre ordre.';
+    /* ---------- limite : trois erreurs multiples de 9 ---------- */
+    this.liH=tx(LI,{x:340,y:96,'font-size':23,'text-anchor':'middle',fill:MU,opacity:0}); this.liH.textContent='Trois erreurs invisibles pour la croix';
+    const row=(y,num,lab)=>{
+      const e=rich(LI,{x:120,y:y,'font-size':38},[[num,C2,700],['  →  ',INK,700],['1',C1,700]]);
+      const l=tx(LI,{x:612,y:y+4,'font-size':19,'text-anchor':'end',fill:MU,opacity:0}); l.textContent=lab;
+      return {e:e,l:l};};
+    const r1=row(160,'1540','chiffres inversés'), r2=row(250,'1513','1504 + 9'), r3=row(340,'1495','1504 − 9');
+    this.li1e=r1.e;this.li1l=r1.l;this.li2e=r2.e;this.li2l=r2.l;this.li3e=r3.e;this.li3l=r3.l;
+    this.liB=tx(LI,{x:340,y:448,'font-size':29,'font-weight':700,'text-anchor':'middle',fill:INK,opacity:0}); this.liB.textContent='un contrôle, pas une preuve';
+    /* ---------- à toi : quatre chiffres du résultat à échanger ---------- */
+    this.jOp=rich(JE,{x:340,y:122,'font-size':46,'font-weight':700,'text-anchor':'middle'},
+      [['47',C3,700],[' × ',INK,700],['32',C3,700],[' = ',INK,700]]);
+    this.slotEls=[];
+    for(let j=0;j<4;j++)this.slotEls.push(c.el(JE,'rect',{x:127+110*j,y:222,width:96,height:96,rx:16,fill:'none',stroke:c.col.line,'stroke-width':3,'stroke-dasharray':'9 9',opacity:0}));
+    this.tile=[]; this.dv=[1,5,0,4];
+    for(let j=0;j<4;j++){
+      const g=c.el(JE,'g',{opacity:0});
+      c.el(g,'rect',{x:-48,y:222,width:96,height:96,rx:16,fill:c.col.panel,stroke:c.col.acc,'stroke-width':4});
+      const te=tx(g,{x:0,y:290,'font-size':58,'font-weight':700,'text-anchor':'middle',fill:C3}); te.textContent=this.dv[j];
+      this.tile.push(g);
+    }
+    this.jL1=rich(JE,{x:340,y:372,'font-size':30,'text-anchor':'middle'},[['',C2,700],[' ≠ ',INK,700],['1504',C3,700]]);
+    this.j1a=this.jL1.firstChild; this.j1m=this.jL1.childNodes[1];
+    this.jL2=rich(JE,{x:340,y:414,'font-size':26,'text-anchor':'middle'},
+      [['',C3,700],[' = ',INK],['10',INK,700],[' → ',INK],['1',C1,700]]);
+    this.j2d=this.jL2.firstChild; this.j2t=this.jL2.childNodes[2]; this.j2r=this.jL2.childNodes[4];
+    this.jL3=tx(JE,{x:340,y:456,'font-size':20,'text-anchor':'middle',fill:MU,opacity:0}); this.jL3.textContent='la somme des chiffres ne change pas';
+    /* ---------- glisser-déposer : échanger deux chiffres ---------- */
+    this.pos=[0,1,2,3]; this.dg=-1; this.dx=340; this.hit=[];
+    this.slotOfLive=()=>{ // échange de deux chiffres : la tuile tirée prend la case visée, celle qui y était prend sa place
+      const k=c.clamp(Math.round((this.dx-175)/110),0,3);
+      const m={}; for(let id=0;id<4;id++) m[id]=this.pos[id];
+      const other=[0,1,2,3].find(id=>this.pos[id]===k);
+      if(other!==this.dg){ m[other]=this.pos[this.dg]; m[this.dg]=k; }
+      return m;
+    };
+    for(let j=0;j<4;j++){
+      const r=c.el(TO,'rect',{x:123+110*j,y:214,width:104,height:112,fill:'transparent'});
+      r.style.pointerEvents='none';
+      this.hit.push(r);
+      c.drag(r,
+        p=>{ if(this.from===j&&this.dg>=0) this.dx=c.clamp(p.x,175,505); },
+        p=>{ this.from=j; this.dg=this.pos.indexOf(j); this.dx=c.clamp(p.x,175,505); }, // la case j contient la tuile affichée, pas forcément la tuile d'origine j
+        ()=>{ if(this.from===j&&this.dg>=0){ const m=this.slotOfLive(); this.pos=[0,1,2,3].map(id=>m[id]); this.dg=-1; this.from=-1; } });
+    }
+    addEventListener('vm-step',()=>{ this.dg=-1; this.from=-1; this.pos=(c.step()===6)?[0,2,1,3]:[0,1,2,3]; });
+    c.formula.innerHTML='<span style="color:'+C1+'">r(a × b)</span>'
+      +'<span>= r(a) × r(b) <span style="color:'+MU+'">(mod 9)</span></span>'
+      +'<span>;</span><span style="color:'+c.col.good+'">2 × 5 → 1 = r(1504)</span>';
+  },
+  render(c,s,t){
+    const sm=c.smooth, INK=c.col.ink, C1=c.col.c1, C2=c.col.c2, C3=c.col.c3;
+    const rv=(e,p,a,b,dy)=>{const q=sm(a,b,p); c.set(e,{opacity:q});
+      if(dy) e.setAttribute('transform','translate(0 '+((1-q)*dy).toFixed(1)+')');};
+    /* calques */
+    c.set(this.LOP,{opacity:s.op}); c.set(this.LCH,{opacity:s.chain});
+    c.set(this.LWH,{opacity:s.why}); c.set(this.LPI,{opacity:s.piege*(1-sm(.02,.42,s.lim))});
+    c.set(this.LLI,{opacity:s.lim}); c.set(this.LJE,{opacity:s.jeu});
+    /* l'opération, posée au centre à l'étape 1, remonte quand les sommes arrivent */
+    const ch=s.chain;
+    this.opL.setAttribute('transform','translate(0 '+((1-sm(0,.30,ch))*130).toFixed(1)+')');
+    /* effondrement en sommes de chiffres */
+    rv(this.ch1a,ch,.32,.46,-16); rv(this.ch1b,ch,.44,.58,-16); rv(this.bg1,ch,.56,.68,-18);
+    rv(this.ch2a,ch,.64,.76,-16); rv(this.bg2,ch,.74,.84,-18);
+    rv(this.ch3a,ch,.80,.90,-16); rv(this.ch3b,ch,.88,.96,-16); rv(this.bg3,ch,.92,1,-18);
+    /* arrangement courant des quatre chiffres (toujours 1, 5, 0, 4) */
+    let slotOf;
+    if(this.dg>=0) slotOf=this.slotOfLive();
+    else { slotOf={}; for(let id=0;id<4;id++) slotOf[id]=this.pos[id]; }
+    const bySlot=[0,0,0,0];
+    for(let id=0;id<4;id++) bySlot[slotOf[id]]=id;
+    const arr=bySlot.map(id=>this.dv[id]).join('');
+    let sum=0; for(let id=0;id<4;id++) sum+=this.dv[id];
+    let rt=sum; while(rt>9){ let u=0; for(const d of String(rt)) u+=+d; rt=u; }
+    const ok=arr==='1504';
+    /* la croix se remplit ; les racines voyagent depuis la figure */
+    const cr=s.cross;
+    const fly=(g,fx,fy,tx2,ty,a,b)=>{
+      const p=sm(a,b,cr), oIn=sm(a,a+.06,cr), oOut=1-sm(b-.06,b,cr);
+      g.setAttribute('transform','translate('+(fx+(tx2-fx)*p).toFixed(1)+' '+(fy+(ty-fy)*p).toFixed(1)+')');
+      c.set(g,{opacity:oIn*oOut});
+    };
+    fly(this.tr2,150,380,820,146,.02,.30);
+    fly(this.tr5,300,380,746,220,.16,.42);
+    fly(this.tr1,480,380,820,294,.30,.56);
+    const cf=(e,a,b)=>c.set(e,{opacity:sm(a,b,cr)});
+    cf(this.cTv,.28,.40); cf(this.cTl,.34,.46);
+    cf(this.cLv,.40,.52); cf(this.cLl,.46,.58);
+    cf(this.cRv,.46,.58); cf(this.cRl,.52,.64);
+    cf(this.cC,.56,.68); c.set(this.cAcc,{opacity:sm(.56,.68,cr)});
+    cf(this.cBv,.54,.66); cf(this.cBl,.60,.72);
+    this.cBv.textContent=rt;
+    /* étiquette du résultat testé, au pied de la croix */
+    let lab='1504', labF=C3;
+    if(s.jeu>.5){ lab=arr; labF=ok?C3:C2; }
+    else if(s.piege>.5||s.lim>.5){ lab='1540'; labF=C2; }
+    this.cBl.textContent=lab; this.cBl.setAttribute('fill',labF);
+    /* verdicts */
+    c.set(this.vCh,{opacity:s.verdict}); c.set(this.vT,{opacity:s.verdict});
+    c.set(this.v2,{opacity:s.piege});
+    this.v3.textContent=ok?'résultat juste':'résultat faux';
+    this.v3.setAttribute('fill',ok?c.col.good:C2);
+    c.set(this.v3,{opacity:s.jeu});
+    /* pourquoi : paquets de 9 et reste 2 */
+    const p=s.why;
+    rv(this.wTop,p,0,.15,-14);
+    const mute=sm(.32,.48,p), hot=sm(.48,.60,p);
+    this.dots.forEach((d,i)=>{
+      const o=sm(.04+.0018*i,.12+.0018*i,p);
+      c.set(d.a,{opacity:o*(d.row<5?(1-.72*mute):(1-hot))});
+      if(d.b) c.set(d.b,{opacity:o*hot});
+    });
+    this.pk.forEach((r,i)=>c.set(r,{opacity:sm(.20+.03*i,.30+.03*i,p)}));
+    rv(this.wP,p,.52,.64); rv(this.wR,p,.56,.68);
+    rv(this.wE1,p,.48,.60,-14); rv(this.wE2,p,.56,.68,-14);
+    rv(this.wE3,p,.66,.78,-14); rv(this.wB,p,.80,.92,-14);
+    /* piège : 1540 */
+    const q=s.piege, ao=sm(.14,.30,q);
+    rv(this.piOp,q,0,.18,-14);
+    this.ar1.set({x:489,y:90},{x:533,y:72},ao);
+    this.ar2.set({x:533,y:90},{x:489,y:72},ao);
+    rv(this.piLab,q,.20,.34,-14);
+    rv(this.piR,q,.36,.50,-14);
+    rv(this.piN,q,.52,.66,-14);
+    rv(this.piV,q,.68,.82,-14);
+    rv(this.piS,q,.78,.90,-14);
+    /* limite : trois erreurs invisibles */
+    const lm=s.lim;
+    rv(this.liH,lm,.44,.56,-12);
+    rv(this.li1e,lm,.52,.62,-14); rv(this.li1l,lm,.57,.67);
+    rv(this.li2e,lm,.62,.72,-14); rv(this.li2l,lm,.67,.77);
+    rv(this.li3e,lm,.72,.82,-14); rv(this.li3l,lm,.77,.87);
+    rv(this.liB,lm,.86,.96,-14);
+    /* à toi : tuiles et valeurs en direct */
+    const j=s.jeu;
+    this.slotEls.forEach(r=>c.set(r,{opacity:sm(.05,.22,j)}));
+    for(let id=0;id<4;id++){
+      const pj=sm(.08+.05*id,.26+.05*id,j);
+      const x=(this.dg===id)?this.dx:175+110*slotOf[id];
+      this.tile[id].setAttribute('transform','translate('+x.toFixed(1)+' '+((1-pj)*-18).toFixed(1)+')');
+      c.set(this.tile[id],{opacity:pj});
+    }
+    rv(this.jL1,j,.34,.48,-14);
+    this.j1a.textContent=arr; this.j1a.setAttribute('fill',ok?c.col.good:C2);
+    this.j1m.textContent=ok?' = ':' ≠ ';
+    rv(this.jL2,j,.44,.58,-14);
+    this.j2d.textContent=arr.split('').join(' + ');
+    this.j2t.textContent=sum; this.j2r.textContent=rt;
+    rv(this.jL3,j,.56,.70,-14);
+    const act=(s.handles>.5&&s.jeu>.5);
+    this.hit.forEach(r=>{r.style.pointerEvents=act?'all':'none'; r.style.cursor=act?'grab':'default';});
+  },
+});
+</script></body></html>

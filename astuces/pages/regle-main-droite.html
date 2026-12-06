@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Astuces · La règle de la main droite</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script>
+/* La règle de la main droite : la main agrippe le fil vertical, pouce (violet) dans le
+   sens du courant (jaune) ; les doigts enroulés donnent le sens des lignes de champ
+   magnétique (anneaux orange) autour du fil. Retourner le courant retourne la main.
+   Limite : le « sens conventionnel » est un choix historique, les électrons circulent
+   en sens inverse — on garde la main droite. */
+const WX=300, RY=[88,140,192], RRX=68, RRY=18, FING=[312,346,380,414];
+const mod=(x,m)=>((x%m)+m)%m;
+
+VM.run({
+  title:'La règle de la main droite', level:'Ciel et sciences',
+  base:{fil:0,main:0,ann:0,ex:0,pos:1,elec:0,formula:0,handles:0},
+  hint:'✋ glisse la poignée',
+  steps:[
+    {caption:'Le courant : le sens des charges positives.', tag:'règle', state:{fil:1}, dur:5600},
+    {caption:'Main droite : le pouce suit le courant.', tag:'règle', state:{main:1}, tween:1300, dur:5600},
+    {caption:'Les doigts s’enroulent : ils donnent le champ.', tag:'règle', state:{ann:1,formula:1}, dur:6200},
+    {caption:'Courant vers le haut : les anneaux suivent.', tag:'exemple', state:{ex:1}, dur:5600},
+    {caption:'On retourne le courant : la main pivote.', tag:'exemple', state:{pos:0}, tween:1700, dur:6200},
+    {caption:'Choix historique : les électrons vont à contre-sens.', tag:'limite', state:{pos:1,elec:1}, tween:1500, dur:7200},
+    {caption:'Glisse la poignée : le courant se retourne.', state:{ex:0,elec:0,handles:1,pos:0.78}, tween:1200, hold:true},
+  ],
+  setup(c){
+    const AR=c.layer('anneauxAr'), FI=c.layer('fil'), AV=c.layer('anneauxAv'),
+          MA=c.layer('main'), GU=c.layer('guide'), ET=c.layer('etiquettes'),
+          PA=c.layer('panneau'), TO=c.layer('touch');
+    const T=(par,x,y,txt,at)=>{const e=c.el(par,'text',Object.assign({x:x,y:y},at||{})); e.textContent=txt; return e;};
+    // ----- anneaux de champ : moitié arrière derrière le fil, moitié avant devant -----
+    this.rFar=[]; this.rNear=[]; this.rAr=[];
+    for(let i=0;i<3;i++){
+      const cy=RY[i], L=WX-RRX, Rr=WX+RRX;
+      this.rFar.push(c.el(AR,'path',{d:'M'+L+' '+cy+' A'+RRX+' '+RRY+' 0 0 1 '+Rr+' '+cy,fill:'none',stroke:c.col.c1,'stroke-width':5}));
+      this.rNear.push(c.el(AV,'path',{d:'M'+L+' '+cy+' A'+RRX+' '+RRY+' 0 0 0 '+Rr+' '+cy,fill:'none',stroke:c.col.c1,'stroke-width':5}));
+      this.rAr.push(c.el(AV,'path',{fill:c.col.c1}));
+    }
+    // ----- fil, flèches de courant, charges (+) et électrons (−) -----
+    this.wire=c.el(FI,'line',{x1:WX,y1:64,x2:WX,y2:486,stroke:c.col.c3,'stroke-width':7,'stroke-linecap':'round'});
+    this.headUp=c.el(FI,'path',{d:'M300 48 L291 64 L309 64 Z',fill:c.col.c3});
+    this.headDn=c.el(FI,'path',{d:'M300 500 L291 484 L309 484 Z',fill:c.col.c3});
+    this.chg=[]; for(let i=0;i<4;i++) this.chg.push(c.el(FI,'circle',{cx:WX,cy:120,r:5.5,fill:c.col.c3}));
+    this.ele=[]; for(let i=0;i<4;i++) this.ele.push(c.el(FI,'circle',{cx:WX,cy:200,r:7.5,fill:c.col.c2}));
+    // ----- la main droite : poignet et paume à gauche, doigts croisent devant, pouce levé -----
+    this.hand=c.el(MA,'g',{});
+    c.el(this.hand,'rect',{x:96,y:322,width:60,height:76,rx:24,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(this.hand,'rect',{x:140,y:292,width:74,height:136,rx:30,fill:c.col.panel,stroke:c.col.line,'stroke-width':3});
+    c.el(this.hand,'rect',{x:196,y:316,width:68,height:34,rx:17,fill:c.col.acc});
+    c.el(this.hand,'rect',{x:256,y:250,width:34,height:104,rx:17,fill:c.col.acc});
+    for(const Yc of FING)
+      c.el(this.hand,'path',{d:'M200 '+Yc+' H360 A16 16 0 0 1 376 '+(Yc+16),fill:'none',stroke:c.col.ink,'stroke-width':26,'stroke-linecap':'round'});
+    // ----- guide : les doigts prolongés deviennent l'anneau -----
+    this.guide=c.el(GU,'path',{d:'M398 354 C436 320 436 258 376 218',fill:'none',stroke:c.col.c1,'stroke-width':4,'stroke-dasharray':'2 11','stroke-linecap':'round'});
+    this.guideH=c.el(GU,'path',{d:'M364 210 L382 212 L373 226 Z',fill:c.col.c1});
+    // ----- étiquettes de la figure -----
+    this.tIu=T(ET,322,58,'I',{'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.tId=T(ET,322,492,'I',{'font-size':30,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.tConv=T(ET,356,96,'sens conventionnel',{'font-size':20,fill:c.col.muted});
+    this.tPu=T(ET,242,266,'pouce',{'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.acc});
+    this.tPd=T(ET,352,448,'pouce',{'font-size':26,'font-weight':700,fill:c.col.acc});
+    this.tDu=T(ET,372,464,'doigts',{'font-size':26,'font-weight':700,'text-anchor':'middle',fill:c.col.ink});
+    this.tDd=T(ET,204,352,'doigts',{'font-size':26,'font-weight':700,'text-anchor':'end',fill:c.col.ink});
+    this.tCh=T(ET,382,200,'champ',{'font-size':26,'font-weight':700,fill:c.col.c1});
+    this.tEl=T(ET,322,234,'électrons',{'font-size':22,'font-weight':700,fill:c.col.c2});
+    // ----- panneau de droite : courant, champ, bascule -----
+    c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
+    this.pArr=c.el(PA,'g',{});
+    c.el(this.pArr,'line',{x1:734,y1:110,x2:734,y2:148,stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(this.pArr,'path',{d:'M734 98 L725 114 L743 114 Z',fill:c.col.c3});
+    T(PA,700,84,'courant',{'font-size':20,fill:c.col.muted});
+    T(PA,702,140,'I',{'font-size':28,'font-weight':700,'text-anchor':'middle',fill:c.col.c3});
+    this.pDir=T(PA,760,140,'vers le haut',{'font-size':22,'font-weight':700,fill:c.col.ink});
+    this.gB2=c.el(PA,'g',{});
+    T(this.gB2,700,212,'champ magnétique',{'font-size':20,fill:c.col.muted});
+    c.el(this.gB2,'path',{d:'M750 262 A60 20 0 0 1 870 262',fill:'none',stroke:c.col.c1,'stroke-width':4});
+    c.el(this.gB2,'line',{x1:810,y1:236,x2:810,y2:288,stroke:c.col.c3,'stroke-width':5,'stroke-linecap':'round'});
+    c.el(this.gB2,'path',{d:'M750 262 A60 20 0 0 0 870 262',fill:'none',stroke:c.col.c1,'stroke-width':4});
+    this.pAb=c.el(this.gB2,'path',{fill:c.col.c1});
+    this.pAt=c.el(this.gB2,'path',{fill:c.col.c1});
+    this.gB3=c.el(PA,'g',{});
+    T(this.gB3,700,340,'bascule du courant',{'font-size':20,fill:c.col.muted});
+    c.el(this.gB3,'line',{x1:734,y1:362,x2:734,y2:458,stroke:c.col.muted,'stroke-width':4,'stroke-linecap':'round'});
+    c.el(this.gB3,'path',{d:'M734 350 L727 360 L741 360 Z',fill:c.col.c3});
+    c.el(this.gB3,'path',{d:'M734 470 L727 460 L741 460 Z',fill:c.col.c3});
+    this.knob=c.el(this.gB3,'circle',{cx:734,cy:362,r:15,fill:c.col.acc,stroke:c.col.panel,'stroke-width':3});
+    this.hit=c.el(TO,'circle',{cx:734,cy:362,r:28,fill:'transparent',style:'pointer-events:none'});
+    c.drag(this.hit,
+      p=>{ c.stop('pos'); c.state.pos=c.clamp((458-p.y)/96,0,1); },
+      ()=>{},
+      ()=>{ c.stop('pos'); c.state.pos=c.state.pos>=0.5?1:0; });
+    // formule
+    c.formula.innerHTML='<span style="color:'+c.col.acc+'">pouce</span>'
+      +'<span>= <span style="color:'+c.col.c3+'">I</span></span>'
+      +'<span>·</span>'
+      +'<span>doigts = <span style="color:'+c.col.c1+'">champ</span></span>';
+  },
+  render(c,s,t){
+    // bascule du courant, fonction pure de pos : 1 → vers le haut (f = 0), 0 → vers le bas (f = 1)
+    const f=c.smooth(0.35,0.65,1-c.clamp(s.pos,0,1));
+    const sg=1-2*f;                              // sens : +1 vers le haut, −1 vers le bas
+    const labU=1-c.smooth(0.04,0.22,f), labD=c.smooth(0.78,0.96,f);
+    // ----- fil, flèches, charges (+) et électrons (−), fonctions pures de t -----
+    c.set(this.wire,{opacity:s.fil});
+    c.set(this.headUp,{opacity:s.fil*(1-f)});
+    c.set(this.headDn,{opacity:s.fil*f});
+    const es=(s.pos>=0.5)?1:-1;                  // électrons : sens réel, inverse du courant
+    for(let i=0;i<4;i++){
+      c.set(this.chg[i],{cy:70+mod(i*104-es*55*t,416),opacity:s.fil});
+      c.set(this.ele[i],{cy:70+mod(i*104+es*55*t,416),opacity:s.elec});
+    }
+    // ----- la main : glisse à l'arrivée, pivote autour du fil quand I se retourne -----
+    const kk=1-0.5*Math.sin(Math.PI*f);
+    this.hand.setAttribute('transform','translate('+(200*(1-s.main))+' 0) translate(300 360) rotate('+(180*f)+') scale('+kk+') translate(-300 -360)');
+    c.set(this.hand,{opacity:s.main});
+    // ----- anneaux et pointes de flèches (le sens traverse zéro à la bascule) -----
+    for(let i=0;i<3;i++){
+      const o=c.smooth(0.18*i,0.18*i+0.5,s.ann);
+      c.set(this.rFar[i],{opacity:o});
+      c.set(this.rNear[i],{opacity:o});
+      const top=(i===1), ds=top?-sg:sg, ay=top?RY[i]-RRY:RY[i]+RRY;
+      c.set(this.rAr[i],{d:'M'+(WX+ds*17)+' '+ay+' L'+(WX-ds*8.5)+' '+(ay-6.5)+' L'+(WX-ds*8.5)+' '+(ay+6.5)+' Z',opacity:o});
+    }
+    // ----- guide et étiquettes -----
+    c.set(this.guide,{opacity:s.ex*labU*(1-s.elec)});
+    c.set(this.guideH,{opacity:s.ex*labU*(1-s.elec)});
+    c.set(this.tIu,{opacity:s.fil*(1-f)});
+    c.set(this.tId,{opacity:s.fil*f});
+    c.set(this.tConv,{opacity:s.fil*(1-s.ann)});
+    c.set(this.tPu,{opacity:s.main*labU});
+    c.set(this.tPd,{opacity:s.main*labD});
+    c.set(this.tDu,{opacity:s.ann*labU});
+    c.set(this.tDd,{opacity:s.ann*labD});
+    c.set(this.tCh,{opacity:s.ann});
+    c.set(this.tEl,{opacity:s.elec});
+    // ----- panneau -----
+    this.pArr.setAttribute('transform','rotate('+(180*f)+' 734 124)');
+    this.pDir.textContent=(s.pos>=0.5)?'vers le haut':'vers le bas';
+    c.set(this.gB2,{opacity:s.ann});
+    c.set(this.pAb,{d:'M'+(810+sg*15)+' 282 L'+(810-sg*7.5)+' 276 L'+(810-sg*7.5)+' 288 Z'});
+    c.set(this.pAt,{d:'M'+(810-sg*15)+' 242 L'+(810+sg*7.5)+' 236 L'+(810+sg*7.5)+' 248 Z'});
+    c.set(this.gB3,{opacity:s.handles});
+    const ky=458-96*c.clamp(s.pos,0,1);
+    c.set(this.knob,{cy:ky,opacity:s.handles});
+    c.set(this.hit,{cy:ky});
+    this.hit.style.pointerEvents=s.handles>0.5?'all':'none';
+    this.hit.style.cursor=s.handles>0.5?'grab':'default';
+  },
+});
+</script></body></html>

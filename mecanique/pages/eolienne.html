@@ -1,0 +1,240 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Mécanique · L’éolienne</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script>
+<script>
+/* L’éolienne — à gauche, la pale vue en coupe : filets d’air (c4), vent relatif =
+   vent + vitesse d’entraînement, portance (c1) perpendiculaire au vent relatif dont la
+   composante (c3) dans le sens de rotation entraîne la pale ; au centre, l’éolienne de
+   face (3 pales acc, tour et nacelle sur le bâti muted) ; en bas, la chaîne de nacelle :
+   arbre lent (n tr/min) → multiplicateur × 100 → arbre rapide (100 n tr/min) → générateur.
+   Panneau : P = ½ ρ S v³ × Cp, plafonnée à 3 MW dès 12 m/s, Cp ≤ 0,59 (limite de Betz),
+   mise en drapeau à 25 m/s. Rotor de 100 m de diamètre. Tout est fonction pure de (s, t) :
+   angles = 360 × ((n/60) t mod 1), la mise en drapeau ramène les pales à 270°. */
+const RHO = 1.2, DIAM = 100;
+const S = Math.PI * DIAM * DIAM / 4;                  // 7 854 m²
+const PN = 3e6;                                       // 3 MW nominaux à 12 m/s
+const CPN = PN / (0.5 * RHO * S * Math.pow(12, 3));   // ≈ 0,37, sous la limite de Betz (0,59)
+const NBSP = '\u00A0';
+const fmtTr = x => { const r = Math.round(x); return r >= 1000 ? Math.floor(r / 1000) + NBSP + String(r % 1000).padStart(3, '0') : String(r); };
+const fmtP = P => P >= 9.5e5 ? VM.fmt(P / 1e6, 1) + NBSP + 'MW' : VM.fmt(P / 1e3, 0) + NBSP + 'kW';
+
+VM.run({
+  title: 'L’éolienne', level: 'Niveau 6', split: 712, // rotor de 110 px de rayon centré en x 585 ; panneau en x 720
+  base: { vent: 0, portance: 0, trans: 0, rapide: 0, cube: 0, formula: 0, betz: 0, drapeau: 0, handles: 0, wind: 6 },
+  hint: '✋ glisse le curseur du vent',
+  formula: '<span style="color:var(--accent)">P = </span><span style="color:var(--muted)">½ ρ S</span><span style="color:var(--c4)"> v³ × </span><span style="color:var(--good)">C<sub>p</sub></span><span>·</span><span id="fval"></span>',
+  steps: [
+    { caption: 'Le vent arrive sur la pale.', state: { vent: 1 }, dur: 4200 },
+    { caption: 'La pale est une aile.', tag: 'règle', state: { portance: 1 }, dur: 6000 },
+    { caption: 'Le rotor tourne lentement.', state: { trans: 1 }, dur: 5000 },
+    { caption: 'Le multiplicateur × 100 entraîne le générateur.', state: { rapide: 1 }, dur: 6000 },
+    { caption: 'Vent doublé : puissance × 8.', tag: 'règle', state: { wind: 12, cube: 1, formula: 1 }, tween: 1800, dur: 7000 },
+    { caption: 'Limite de Betz : 59 % maximum.', tag: 'limite', state: { cube: 0, betz: 1 }, dur: 7000 },
+    { caption: 'Grand vent : mise en drapeau.', tag: 'exemple', state: { drapeau: 1, wind: 25 }, tween: 2400, dur: 6000 },
+    { caption: 'À toi : règle le vent.', state: { drapeau: 0, wind: 3, handles: 1 }, tween: 2000, hold: true },
+  ],
+  setup(c){
+    const col = c.col;
+    const txt = (g, x, y, str, tz, coul, an, fw) => { const e = c.el(g, 'text', { x, y, 'font-size': tz, 'text-anchor': an || 'start', fill: coul, 'font-weight': fw || 400 }); e.textContent = str; return e; };
+
+    // ---- figure de gauche : la pale vue en coupe dans le vent
+    const G = c.layer('profil');
+    txt(G, 44, 322, 'schéma, pas à l’échelle', 16, col.muted);
+    this.flux = [];
+    for (let i = 0; i < 5; i++)
+      this.flux.push(c.el(G, 'path', { fill: 'none', stroke: col.c4, 'stroke-width': 2.5, 'stroke-dasharray': '10 8' }));
+    this.aVent = c.arrow(G, col.c4, 4);
+    this.tVent = txt(G, 52, 66, 'vent', 18, col.c4);
+    this.prof = c.el(G, 'g', {});
+    c.el(this.prof, 'path', { d: 'M -52 2 C -34 -12 10 -12 52 -3 C 20 16 -28 16 -52 2 Z', fill: col.acc, stroke: col.bg, 'stroke-width': 2 });
+
+    const A = c.layer('aero');
+    this.aLift = c.arrow(A, col.c1, 5);
+    this.aRel = c.arrow(A, col.c4, 3.5);
+    this.aMot = c.arrow(A, col.c3, 4);
+    this.proj = c.el(A, 'line', { stroke: col.c3, 'stroke-width': 3, 'stroke-dasharray': '4 6' });
+    this.tLift = txt(A, 312, 245, 'portance', 18, col.c1);
+    this.tRel = txt(A, 234, 168, 'vent relatif', 18, col.c4, 'end');
+    this.tMot = txt(A, 263, 240, 'rotation', 18, col.c3, 'end');
+
+    // ---- figure du centre : l’éolienne de face
+    const T = c.layer('face');
+    c.el(T, 'line', { x1: 452, y1: 452, x2: 718, y2: 452, stroke: col.line, 'stroke-width': 3 });
+    for (let x = 462; x < 712; x += 22)
+      c.el(T, 'line', { x1: x, y1: 454, x2: x - 13, y2: 468, stroke: col.line, 'stroke-width': 2 });
+    // cote du diamètre du rotor
+    c.el(T, 'line', { x1: 475, y1: 52, x2: 695, y2: 52, stroke: col.c3, 'stroke-width': 2.5 });
+    c.el(T, 'line', { x1: 475, y1: 44, x2: 475, y2: 60, stroke: col.c3, 'stroke-width': 2.5 });
+    c.el(T, 'line', { x1: 695, y1: 44, x2: 695, y2: 60, stroke: col.c3, 'stroke-width': 2.5 });
+    txt(T, 467, 57, '100 m', 18, col.c3, 'end');
+    // tour et nacelle (bâti fixe)
+    c.el(T, 'path', { d: 'M 578 186 L 592 186 L 600 452 L 570 452 Z', fill: col.muted, stroke: col.line, 'stroke-width': 3 });
+    c.el(T, 'rect', { x: 596, y: 154, width: 46, height: 32, rx: 7, fill: col.muted, stroke: col.line, 'stroke-width': 3 });
+    c.el(T, 'circle', { cx: 585, cy: 170, r: 110, fill: 'none', stroke: col.line, 'stroke-width': 2, 'stroke-dasharray': '3 9', opacity: 0.7 });
+    this.pale = [];
+    for (let k = 0; k < 3; k++)
+      this.pale.push(c.el(T, 'path', { d: 'M -4 -10 L -9 -60 Q -9 -102 0 -110 Q 9 -102 9 -60 L 4 -10 Z', fill: col.acc, stroke: col.bg, 'stroke-width': 1.5 }));
+    c.el(T, 'circle', { cx: 585, cy: 170, r: 11, fill: col.acc, stroke: col.bg, 'stroke-width': 2 });
+    c.el(T, 'circle', { cx: 585, cy: 170, r: 3.5, fill: col.bg });
+    this.aW = [];
+    for (let i = 0; i < 3; i++) this.aW.push(c.arrow(T, col.c4, 3.5));
+
+    // ---- chaîne de la nacelle (bas gauche)
+    const N = c.layer('nacelle');
+    txt(N, 44, 374, 'dans la nacelle', 16, col.muted);
+    this.gSlow = c.el(N, 'g', {});
+    c.el(this.gSlow, 'line', { x1: 113, y1: 432, x2: 146, y2: 432, stroke: col.muted, 'stroke-width': 3 });
+    c.el(this.gSlow, 'circle', { cx: 85, cy: 432, r: 24, fill: col.panel, stroke: col.acc, 'stroke-width': 3 });
+    this.keyS = c.el(this.gSlow, 'line', { x1: 85, y1: 432, x2: 85, y2: 413, stroke: col.acc, 'stroke-width': 3, 'stroke-linecap': 'round' });
+    c.el(this.gSlow, 'circle', { cx: 85, cy: 432, r: 3.5, fill: col.acc });
+    this.vS = txt(this.gSlow, 85, 490, '', 18, col.acc, 'middle', 700);
+    this.gFast = c.el(N, 'g', {});
+    txt(this.gFast, 195, 390, 'multiplicateur', 16, col.muted, 'middle');
+    txt(this.gFast, 375, 390, 'générateur', 16, col.muted, 'middle');
+    c.el(this.gFast, 'rect', { x: 152, y: 400, width: 86, height: 64, rx: 8, fill: col.panel, stroke: col.line, 'stroke-width': 3 });
+    this.gearS = c.el(this.gFast, 'g', {});
+    c.el(this.gearS, 'circle', { cx: 180, cy: 432, r: 15, fill: 'none', stroke: col.acc, 'stroke-width': 2.5 });
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2;
+      c.el(this.gearS, 'line', { x1: 180 + 4 * Math.cos(a), y1: 432 + 4 * Math.sin(a), x2: 180 + 12 * Math.cos(a), y2: 432 + 12 * Math.sin(a), stroke: col.acc, 'stroke-width': 2.5 }); }
+    this.gearF = c.el(this.gFast, 'g', {});
+    c.el(this.gearF, 'circle', { cx: 204, cy: 432, r: 9, fill: 'none', stroke: col.acc, 'stroke-width': 2.5 });
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2;
+      c.el(this.gearF, 'line', { x1: 204 + 2.5 * Math.cos(a), y1: 432 + 2.5 * Math.sin(a), x2: 204 + 6.5 * Math.cos(a), y2: 432 + 6.5 * Math.sin(a), stroke: col.acc, 'stroke-width': 2.5 }); }
+    txt(this.gFast, 195, 490, '× 100', 18, col.acc, 'middle', 700);
+    c.el(this.gFast, 'line', { x1: 242, y1: 432, x2: 274, y2: 432, stroke: col.muted, 'stroke-width': 3 });
+    c.el(this.gFast, 'circle', { cx: 292, cy: 432, r: 11, fill: col.panel, stroke: col.acc, 'stroke-width': 2.5 });
+    c.el(this.gFast, 'circle', { cx: 292, cy: 432, r: 16, fill: 'none', stroke: col.acc, 'stroke-width': 2, 'stroke-dasharray': '5 9', opacity: 0.45 });
+    this.keyF = c.el(this.gFast, 'line', { x1: 292, y1: 432, x2: 292, y2: 424, stroke: col.acc, 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+    this.vF = txt(this.gFast, 292, 490, '', 18, col.acc, 'middle', 700);
+    c.el(this.gFast, 'line', { x1: 309, y1: 432, x2: 331, y2: 432, stroke: col.muted, 'stroke-width': 3 });
+    c.el(this.gFast, 'rect', { x: 335, y: 400, width: 80, height: 64, rx: 8, fill: col.panel, stroke: col.line, 'stroke-width': 3 });
+    txt(this.gFast, 375, 428, '~', 22, col.acc, 'middle', 700);
+    txt(this.gFast, 375, 454, '3 MW', 18, col.ink, 'middle', 700);
+
+    // ---- panneau de droite
+    const Pn = c.layer('panneau');
+    c.el(Pn, 'rect', { x: 720, y: 40, width: 240, height: 460, rx: 14, fill: col.panel, stroke: col.line });
+    txt(Pn, 740, 84, 'vent', 18, col.c4);
+    this.vV = txt(Pn, 938, 84, '', 21, col.c4, 'end', 700);
+    txt(Pn, 740, 142, 'puissance', 18, col.ink);
+    this.vP = txt(Pn, 938, 142, '', 21, col.acc, 'end', 700);
+    c.el(Pn, 'rect', { x: 740, y: 152, width: 198, height: 12, rx: 4, fill: col.line, opacity: 0.25 });
+    this.gP = c.el(Pn, 'rect', { x: 740, y: 152, width: 2, height: 12, rx: 4, fill: col.acc });
+    this.b8 = txt(Pn, 839, 142, '× 8', 18, col.c3, 'middle', 700);
+    this.gRho = c.el(Pn, 'g', {});
+    txt(this.gRho, 740, 190, 'ρ = 1,2 kg/m³ · S = 7 854 m²', 16, col.muted);
+    this.gCp = c.el(Pn, 'g', {});
+    txt(this.gCp, 740, 218, 'rendement', 18, col.good);
+    this.vC = txt(this.gCp, 938, 218, '', 21, col.good, 'end', 700);
+    c.el(this.gCp, 'rect', { x: 740, y: 228, width: 198, height: 12, rx: 4, fill: col.line, opacity: 0.25 });
+    this.gC = c.el(this.gCp, 'rect', { x: 740, y: 228, width: 2, height: 12, rx: 4, fill: col.good });
+    this.gBetz = c.el(Pn, 'g', {});
+    c.el(this.gBetz, 'line', { x1: 857, y1: 222, x2: 857, y2: 246, stroke: col.ink, 'stroke-width': 3 });
+    txt(this.gBetz, 857, 264, 'Betz 59 %', 16, col.ink, 'middle');
+    this.aB1 = c.arrow(this.gBetz, col.c4, 4);
+    this.aB2 = c.arrow(this.gBetz, col.c4, 4);
+    this.aB1.set({ x: 742, y: 330 }, { x: 798, y: 330 }, 1);
+    this.aB2.set({ x: 864, y: 330 }, { x: 886, y: 330 }, 1);
+    txt(this.gBetz, 770, 314, 'v', 18, col.c4, 'middle');
+    txt(this.gBetz, 875, 314, 'v/3', 18, col.c4, 'middle');
+    c.el(this.gBetz, 'circle', { cx: 832, cy: 330, r: 15, fill: 'none', stroke: col.acc, 'stroke-width': 2.5 });
+    this.bz = [];
+    for (let k = 0; k < 3; k++)
+      this.bz.push(c.el(this.gBetz, 'line', { x1: 832, y1: 330, x2: 832, y2: 318, stroke: col.acc, 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+    txt(this.gBetz, 742, 374, 'sinon l’air s’arrête derrière', 16, col.muted);
+    // curseur du vent (dernière étape)
+    this.gCur = c.el(Pn, 'g', {});
+    c.el(this.gCur, 'line', { x1: 748, y1: 448, x2: 932, y2: 448, stroke: col.c4, 'stroke-width': 6, 'stroke-linecap': 'round' });
+    c.el(this.gCur, 'line', { x1: 836, y1: 456, x2: 836, y2: 464, stroke: col.muted, 'stroke-width': 2 });
+    txt(this.gCur, 748, 484, '0', 16, col.muted, 'middle');
+    txt(this.gCur, 836, 484, '12', 16, col.muted, 'middle');
+    txt(this.gCur, 932, 484, '25' + NBSP + 'm/s', 16, col.muted, 'end');
+    this.poignee = c.el(this.gCur, 'circle', { cx: 770, cy: 448, r: 14, fill: col.ink, stroke: col.bg, 'stroke-width': 3 });
+    c.drag(this.poignee, p => { c.stop('wind'); c.state.wind = c.clamp(Math.round((p.x - 748) / 7.36), 0, 25); });
+  },
+  render(c, s, t){
+    const v = c.clamp(s.wind, 0, 25);
+    const fo = c.clamp(Math.max(s.drapeau, c.smooth(24.5, 25, v)), 0, 1);   // mise en drapeau
+    const spin = c.smooth(0.05, 0.5, s.portance);                           // le rotor démarre avec la portance
+    const nSpin = 15 * c.clamp((v - 2.5) / 9.5, 0, 1) * spin;               // tr/min du rotor
+    const n = nSpin * (1 - fo);
+    const u = 8 * nSpin / 15;                                               // vitesse de la section de pale, m/s
+    const w = Math.max(Math.hypot(v, u), 0.5);
+    const la = s.portance * (1 - fo) * c.smooth(0.3, 1, Math.max(nSpin, 0.001));
+    const fdef = la * (0.45 + 0.55 * Math.min(v / 12, 1));
+    const thDeg = 360 * ((1 - fo) * ((nSpin / 60) * t % 1) + fo * 0.75);
+    // puissance : P = ½ ρ S v³ × Cp, plafond 3 MW, coupure à 25 m/s
+    const pV = 0.5 * RHO * S * v * v * v;
+    const P = (v < 3 ? 0 : Math.min(pV * CPN, PN)) * (1 - fo) * c.clamp(s.rapide, 0, 1);   // production nulle tant que le générateur n’est pas entraîné
+    const cp = (v > 0.5 && P > 0) ? P / pV : 0;
+
+    // ---- pale en coupe
+    const th = Math.atan2(-u, v) * (1 - fo);
+    c.set(this.prof, { transform: 'translate(275 204) rotate(' + (th * 180 / Math.PI).toFixed(2) + ')' });
+    const y0 = [104, 148, 196, 252, 296];
+    for (let i = 0; i < 5; i++) {
+      const dyc = y0[i] - 204;
+      const away = (30 * Math.exp(-dyc * dyc / 4900) + 4) * (dyc < 0 ? -1 : 1);
+      const wake = -14 * fdef * Math.exp(-dyc * dyc / 7225);   // l’air est poussé du côté opposé à la portance
+      let d = '';
+      for (let x = 44; x <= 416; x += 24) {
+        const bulge = c.smooth(175, 235, x) * (1 - c.smooth(320, 400, x));
+        const y = y0[i] + away * bulge * (0.35 + 0.65 * fdef) + wake * c.smooth(320, 430, x);
+        d += (x === 44 ? 'M' : 'L') + x + ' ' + y.toFixed(1);
+      }
+      c.set(this.flux[i], { d, opacity: s.vent, 'stroke-dashoffset': (-(t * 4 * v) % 800).toFixed(1) });
+    }
+    this.aVent.set({ x: 48, y: 84 }, { x: 48 + 6 * v, y: 84 }, s.vent);
+    c.set(this.tVent, { opacity: s.vent });
+    // vent relatif (dir dx,dy) et portance (dir lx,ly), perpendiculaires
+    const dx = v / w, dy = -u / w;
+    const lx = u / w, ly = v / w;
+    const Lr = Math.min(5 * w, 80);
+    const hx = 275 - lx * 38 + dx * 58, hy = 204 - ly * 38 + dy * 58;
+    this.aRel.set({ x: hx - dx * Lr, y: hy - dy * Lr }, { x: hx, y: hy }, la);
+    const Ll = Math.min(5.4 * w, 72, 60 / Math.max(ly, 0.3));
+    const ex = 275 + lx * Ll, ey = 204 + ly * Ll;
+    this.aLift.set({ x: 275, y: 204 }, { x: ex, y: ey }, la);
+    this.aMot.set({ x: 275, y: 204 }, { x: 275, y: ey }, la);   // composante motrice, dans le sens de rotation
+    c.set(this.proj, { x1: ex, y1: ey, x2: 275, y2: ey, opacity: la });
+    c.set(this.tLift, { opacity: la });
+    c.set(this.tRel, { opacity: la });
+    c.set(this.tMot, { opacity: la });
+
+    // ---- éolienne de face
+    for (let k = 0; k < 3; k++)
+      c.set(this.pale[k], { transform: 'rotate(' + (thDeg + k * 120).toFixed(1) + ' 585 170) translate(585 170) scale(' + (1 - 0.7 * fo).toFixed(3) + ' 1)' });
+    for (let i = 0; i < 3; i++)
+      this.aW[i].set({ x: 444, y: 120 + 60 * i }, { x: 444 + Math.min(8 + v, 24), y: 120 + 60 * i }, s.vent);
+
+    // ---- chaîne de la nacelle
+    c.set(this.gSlow, { opacity: s.trans });
+    c.set(this.gFast, { opacity: s.rapide });
+    c.set(this.keyS, { transform: 'rotate(' + thDeg.toFixed(1) + ' 85 432)' });
+    c.set(this.gearS, { transform: 'rotate(' + thDeg.toFixed(1) + ' 180 432)' });
+    c.set(this.gearF, { transform: 'rotate(' + (-4 * thDeg).toFixed(1) + ' 204 432)' });
+    c.set(this.keyF, { transform: 'rotate(' + (-4 * thDeg).toFixed(1) + ' 292 432)' });
+    const dN = Math.abs(n - Math.round(n)) < 0.05 ? 0 : (n < 5 ? 2 : 1);
+    this.vS.textContent = VM.fmt(n, dN) + NBSP + 'tr/min';
+    this.vF.textContent = fmtTr(100 * n) + NBSP + 'tr/min';
+
+    // ---- panneau
+    this.vV.textContent = VM.fmt(v, 0) + NBSP + 'm/s';
+    this.vP.textContent = fmtP(P);
+    c.set(this.gP, { width: Math.max(2, 198 * P / PN) });
+    this.vC.textContent = VM.fmt(cp * 100, 1) + NBSP + '%';
+    c.set(this.gC, { width: Math.max(2, 198 * cp) });
+    c.set(this.gRho, { opacity: s.formula });
+    c.set(this.gCp, { opacity: s.formula });
+    c.set(this.gBetz, { opacity: s.betz });
+    c.set(this.b8, { opacity: s.cube });
+    for (let k = 0; k < 3; k++)
+      c.set(this.bz[k], { transform: 'rotate(' + (thDeg + k * 120).toFixed(1) + ' 832 330)' });
+    c.set(this.gCur, { opacity: s.handles });
+    c.set(this.poignee, { cx: 748 + 184 * v / 25 });
+    this.poignee.style.pointerEvents = s.handles > 0.5 ? 'auto' : 'none';
+    document.getElementById('fval').textContent = 'P = ' + fmtP(P) + ' · Cp = ' + VM.fmt(cp * 100, 1) + NBSP + '%';
+  },
+});
+</script></body></html>
