@@ -33,10 +33,13 @@ VM.run({
     el(g,'circle',{cx:O.x,cy:O.y,r:O.r,fill:'url(#gs)'});
     el(this.sc,'rect',{x:F.x,y:F.y,width:F.w,height:F.h,fill:'none',stroke:col.line,'stroke-width':2});
     this.lp=el(this.sc,'circle',{r:16,fill:'#fff3c4',stroke:col.c3,'stroke-width':4});
+    this.lp.dataset.nom='Lampe de la scène'; this.lp.lumenValeur=()=>`(${Math.round(lamp.x)}, ${Math.round(lamp.y)})`;
     c.drag(this.lp,p=>{ if(c.state.fr<.5) return; lamp={x:c.clamp(p.x,90,910),y:c.clamp(p.y,50,450)}; });
     this.ctl=c.layer('ctl'); el(this.ctl,'rect',{x:300,y:500,width:400,height:10,rx:5,fill:col.line});
     ART.text(c,this.ctl,285,511,'nuit',{'text-anchor':'end'}); ART.text(c,this.ctl,715,511,'jour',{'text-anchor':'start'});
-    this.kn=el(this.ctl,'circle',{cy:505,r:14,fill:col.c3,stroke:col.bg,'stroke-width':3}); c.drag(this.kn,p=>{amb=c.clamp((p.x-300)/400,0,1);});
+    this.kn=el(this.ctl,'circle',{cy:505,r:14,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    this.kn.dataset.nom='Lumière ambiante'; this.kn.lumenValeur=()=>`${Math.round(amb*100)} %`;
+    c.drag(this.kn,p=>{amb=c.clamp((p.x-300)/400,0,1);});
     this.pa=PA.map(p=>{ const L=c.layer(p.k); ART.pic(c,L,p.r,p.f); ART.credit(c,L,p.t);
       const x0=720,w=22,y0=400,m=260; p.h.forEach((v,i)=>el(L,'rect',{x:x0+i*w,y:y0-Math.max(2,m*v),width:w-3,height:Math.max(2,m*v),fill:`hsl(225 12% ${8+i*9}%)`,stroke:col.muted,'stroke-width':1}));
       ART.text(c,L,x0,430,'sombre',{'text-anchor':'start',fill:col.muted}); ART.text(c,L,x0+10*w,430,'clair',{'text-anchor':'end',fill:col.muted});

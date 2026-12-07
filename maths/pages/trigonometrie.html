@@ -55,10 +55,14 @@ VM.run({
     E.pA=el(Lp,'circle',{r:5,fill:col.ink}); E.pB=el(Lp,'circle',{r:5,fill:col.ink}); E.pC=el(Lp,'circle',{r:5,fill:col.ink});
     const mkH=()=>{const g=el(Lh,'g',{opacity:0}); const halo=el(g,'circle',{r:18,fill:col.acc,'fill-opacity':0}); el(g,'circle',{r:8,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'}); return {g,halo};};
     E.hSize=mkH(); E.hAngle=mkH();
+    E.hSize.halo.dataset.nom='Taille du triangle';
+    E.hSize.halo.lumenValeur=()=>`k = ${c.state.k.toFixed(2).replace('.',',')}`;
     c.drag(E.hSize.halo,p=>{
       const ca=Math.cos(c.clamp(c.state.alpha,AMIN,AMAX)*Math.PI/180);
       c.state.k=c.clamp((p.x-A.x)/(R*ca),KMIN,KMAX);
     },()=>{ c.stop('k'); });
+    E.hAngle.halo.dataset.nom='Angle α';
+    E.hAngle.halo.lumenValeur=()=>`α = ${Math.round(c.state.alpha)}°`;
     c.drag(E.hAngle.halo,p=>{
       const dx=p.x-A.x, dy=A.y-p.y;
       if(Math.hypot(dx,dy)<25) return;

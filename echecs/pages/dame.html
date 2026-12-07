@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La dame = tour + fou</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* La dame cumule les déplacements de la tour (c2) et du fou (c4) : depuis d4, 14 + 13 = 27 cases ;
+   dans le coin a1 il en reste 7 + 7 + 7 = 21. Tous les comptages passent par CH.cibles (règles vérifiées). */
+const DEPART='d4', COIN='a1';
+VM.run({
+  title:'La dame = tour + fou', level:'Les pièces',
+  base:{tour:0, fou:0, total:0, coin:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Voici la dame, la plus forte.', state:{}, dur:2800},
+    {caption:'Comme une tour : colonne et rangée.', state:{panel:1, tour:1}, tag:'règle'},
+    {caption:'Comme un fou : les diagonales s’ajoutent.', state:{fou:1}, tag:'règle'},
+    {caption:'Ensemble : une étoile de 27 cases.', state:{total:1, formula:1}, tag:'règle'},
+    {caption:'Coin a1 : 7 + 7 + 7 = 21.', state:{coin:1}, tag:'exemple'},
+    {caption:'À toi : glisse la dame.', state:{coin:0, handles:1}, hold:true}
+  ],
+  formula:'<span>Dame = <span id="f-tour">tour</span> + <span id="f-fou">fou</span></span>',
+  hint:'✋ glisse la dame sur une autre case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.hlTour=B.hl('hl-tour',ctx.col.c2);   // cases « comme une tour »
+    this.hlFouB=B.hl('hl-fou-b',ctx.col.c4);  // cases « comme un fou » en bleu
+    this.hlFouT=B.hl('hl-fou-t',ctx.col.c2);  // les mêmes diagonales, unifiées en turquoise à l’étape « étoile »
+    this.dame=B.piece('wQ',DEPART,'pieces');
+    this.sq=DEPART; this.dragP=null;
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(765 72) scale(1.2)'}); this.ico.innerHTML=ECH.dessin('wQ');
+    this.titre=ctx.el(L,'text',{x:825,y:225,'text-anchor':'middle','font-size':26,'font-weight':700,fill:ctx.col.ink}); this.titre.textContent='la dame';
+    this.lT=ctx.el(L,'text',{x:712,y:268,'font-size':22,fill:ctx.col.ink}); this.lT.textContent='comme une tour';
+    this.nT=ctx.el(L,'text',{x:938,y:268,'text-anchor':'end','font-size':40,'font-weight':700,fill:ctx.col.c2});
+    this.plus=ctx.el(L,'text',{x:938,y:298,'text-anchor':'end','font-size':26,fill:ctx.col.muted}); this.plus.textContent='+';
+    this.lF=ctx.el(L,'text',{x:712,y:330,'font-size':22,fill:ctx.col.ink}); this.lF.textContent='comme un fou';
+    this.nF=ctx.el(L,'text',{x:938,y:330,'text-anchor':'end','font-size':40,'font-weight':700,fill:ctx.col.c4});
+    this.eq=ctx.el(L,'text',{x:938,y:362,'text-anchor':'end','font-size':26,fill:ctx.col.muted}); this.eq.textContent='=';
+    this.dec=ctx.el(L,'text',{x:712,y:424,'font-size':26,'font-weight':700});
+    const t1=ctx.el(this.dec,'tspan',{fill:ctx.col.c2}); t1.textContent='7';
+    const t2=ctx.el(this.dec,'tspan',{fill:ctx.col.ink}); t2.textContent=' + ';
+    const t3=ctx.el(this.dec,'tspan',{fill:ctx.col.c2}); t3.textContent='7';
+    const t4=ctx.el(this.dec,'tspan',{fill:ctx.col.ink}); t4.textContent=' + ';
+    const t5=ctx.el(this.dec,'tspan',{fill:ctx.col.c4}); t5.textContent='7';
+    this.pos=ctx.el(L,'text',{x:712,y:424,'font-size':26,'font-weight':700,fill:ctx.col.acc});
+    this.nTot=ctx.el(L,'text',{x:938,y:424,'text-anchor':'end','font-size':64,'font-weight':700,fill:ctx.col.c2});
+    this.lTot=ctx.el(L,'text',{x:938,y:458,'text-anchor':'end','font-size':22,fill:ctx.col.muted}); this.lTot.textContent='cases possibles';
+    ctx.formula.querySelector('#f-tour').style.color=ctx.col.c2;
+    ctx.formula.querySelector('#f-fou').style.color=ctx.col.c4;
+    const self=this;
+    ctx.drag(this.dame.g,
+      p=>{ self.dragP={x:ctx.clamp(p.x,B.x+1,B.x+B.taille-1), y:ctx.clamp(p.y,B.y+1,B.y+B.taille-1)}; },
+      ()=>{},
+      ()=>{ const pt=self.dragP; self.dragP=null; if(!pt) return;
+            const dest=B.case(pt), pos={}; pos[self.sq]='wQ';
+            if(dest && CH.cibles(pos,self.sq).includes(dest)) self.sq=dest; });
+  },
+  reset(){ this.sq=DEPART; this.dragP=null; },
+  render(ctx,s){
+    const B=this.B, h=s.handles, u=s.coin, inter=h>0.5;
+    const sq=inter?this.sq:(u>0.5?COIN:DEPART);           // case de référence, jamais en dur
+    const fade=(1-h)*Math.abs(2*u-1)+Math.max(0,2*h-1);   // masque les échanges de surlignage
+    const pos={}; pos[sq]='wQ';
+    const tout=CH.cibles(pos,sq);
+    const enT=tout.filter(q=>q[0]===sq[0]||q[1]===sq[1]); // déplacements « comme une tour »
+    const enF=tout.filter(q=>q[0]!==sq[0]&&q[1]!==sq[1]); // déplacements « comme un fou »
+    this.hlTour.set(enT,s.tour*fade);
+    this.hlFouB.set(enF,inter?s.fou*fade:s.fou*(1-s.total+u)*fade);
+    this.hlFouT.set(enF,inter?0:s.fou*s.total*(1-u)*fade);
+    let where;
+    if(inter&&this.dragP) where=this.dragP;
+    else where=ctx.lerp(ctx.lerp(B.pt(DEPART),B.pt(COIN),u),B.pt(this.sq),h);
+    this.dame.set(where,1);
+    const p=s.panel;
+    this.box.setAttribute('opacity',p); this.ico.setAttribute('opacity',p); this.titre.setAttribute('opacity',p);
+    this.lT.setAttribute('opacity',p*s.tour); this.nT.setAttribute('opacity',p*s.tour*fade); this.nT.textContent=enT.length;
+    this.plus.setAttribute('opacity',p*s.fou);
+    this.lF.setAttribute('opacity',p*s.fou); this.nF.setAttribute('opacity',p*s.fou*fade); this.nF.textContent=enF.length;
+    this.eq.setAttribute('opacity',p*s.total);
+    this.dec.setAttribute('opacity',p*s.total*u*(1-h)*fade);
+    this.pos.setAttribute('opacity',p*Math.max(0,2*h-1)); this.pos.textContent=inter?'dame en '+this.sq:'';
+    this.nTot.setAttribute('opacity',p*s.total*fade); this.nTot.textContent=enT.length+enF.length;
+    this.lTot.setAttribute('opacity',p*s.total);
+  }
+});
+</script></body></html>

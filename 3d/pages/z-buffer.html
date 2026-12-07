@@ -129,6 +129,8 @@ VM.run({
     const Lhd=layer('handles');
     E.halo=el(Lhd,'circle',{r:17,fill:col.c2,'fill-opacity':0});
     E.hand=el(Lhd,'circle',{r:9,fill:col.c2,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
+    E.halo.dataset.nom = 'Inclinaison du triangle 2';
+    E.halo.lumenValeur = () => `tilt = ${c.state.tilt<0?'−':'+'}${Math.abs(c.state.tilt).toFixed(2)}`;
     c.drag(E.halo,p=>{
       const tv=c.clamp((p.x-700)/260*2-1,-1,1);
       c.state.tilt=Math.round(tv*50)/50;

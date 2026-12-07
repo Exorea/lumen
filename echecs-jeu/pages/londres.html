@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le système de Londres</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Système de Londres : ligne A = JEU.data('londres') (vérifiée par python-chess) :
+   1.d4 d5 2.Cf3 Cf6 3.Ff4. Aucune position écrite à la main. */
+const L = JEU.data('londres').A, N = L.moves.length;
+VM.run({
+  title:'Le système de Londres', level:'Ouvertures',
+  base:{p:0, plan:0, pyr:0, tri:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c3)">c3</b><b style="color:var(--c1)">-d4-</b><b style="color:var(--c3)">e3</b> : la pyramide.</span>',
+  steps:[
+    {caption:'Toujours d4 d’abord.', tag:'règle', state:{p:1, plan:1, panel:1}, tween:1400, dur:5200},
+    {caption:'Peu importe la réponse.', state:{p:4}, tween:3400, dur:5600},
+    {caption:'Le fou sort au-dessus.', tag:'exemple', state:{p:5, pyr:1}, tween:1400, dur:5200},
+    {caption:'Système, pas surprise.', tag:'limite', state:{tri:1, formula:1}, dur:6400},
+    {caption:'Le même schéma, toujours.', state:{p:2, handles:1}, tween:1400, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlPlan = B.hl('cles', ctx.col.c1);
+    this.hlPyr = B.hl('pyramide', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const a = B.pt('d4'), b = B.pt('c3'), c = B.pt('e3');
+    this.triB = ctx.el(ctx.layer('tri'), 'polygon', {points:`${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y}`,
+      fill:ctx.col.c3, 'fill-opacity':.18, stroke:ctx.col.c3, 'stroke-width':4, 'stroke-dasharray':'10 8', opacity:0});
+    const Pan = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(Pan, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(Pan, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.dg = ctx.el(Pan, 'g', {opacity:0});
+    ctx.el(this.dg, 'line', {x1:780, y1:258, x2:700, y2:334, stroke:ctx.col.line, 'stroke-width':4});
+    ctx.el(this.dg, 'line', {x1:780, y1:258, x2:860, y2:334, stroke:ctx.col.line, 'stroke-width':4});
+    ctx.el(this.dg, 'line', {x1:700, y1:334, x2:860, y2:334, stroke:ctx.col.line, 'stroke-width':4});
+    ctx.el(this.dg, 'circle', {cx:780, cy:258, r:18, fill:ctx.col.c1});
+    ctx.el(this.dg, 'circle', {cx:700, cy:334, r:18, fill:ctx.col.c3});
+    ctx.el(this.dg, 'circle', {cx:860, cy:334, r:18, fill:ctx.col.c3});
+    const lab = (x, y, t, coul) => { const e = ctx.el(this.dg, 'text', {x, y, 'text-anchor':'middle', 'font-size':24, 'font-weight':700, fill:coul}); e.textContent = t; };
+    lab(780, 228, 'd4', ctx.col.c1); lab(700, 380, 'c3', ctx.col.c3); lab(860, 380, 'e3', ctx.col.c3);
+    this.eye = ctx.el(Pan, 'g', {opacity:0});
+    ctx.el(this.eye, 'path', {d:'M660 418 Q700 390 740 418 Q700 446 660 418 Z', fill:'none', stroke:ctx.col.c2, 'stroke-width':4, 'stroke-linejoin':'round'});
+    ctx.el(this.eye, 'circle', {cx:700, cy:418, r:9, fill:ctx.col.c2});
+    const vu = ctx.el(this.eye, 'text', {x:756, y:427, 'font-size':26, 'font-weight':700, fill:ctx.col.c2}); vu.textContent = 'Prévisible';
+    this.v = 2; const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s){
+    const pv = ctx.lerp(s.p, this.v, s.handles), k = Math.round(pv);
+    this.scrub.set(Math.round(pv));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, pv);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(pv + 1e-6)))], pos = CH.pos(fen);
+    const last = JEU.dernier(L, pv);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 : 0);
+    const cases = [];
+    if(pos['d4'] === 'wP') cases.push('d4');
+    if(pos['f4'] === 'wB') cases.push('f4');
+    this.hlPlan.set(cases, s.plan);
+    this.hlPyr.set(['c3', 'e3'], s.pyr);
+    this.triB.setAttribute('opacity', s.tri);
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    this.moveT.setAttribute('opacity', s.panel);
+    this.numT.setAttribute('opacity', s.panel);
+    this.dg.setAttribute('opacity', s.panel * s.pyr);
+    this.eye.setAttribute('opacity', s.panel * s.tri);
+  }
+});
+</script></body></html>

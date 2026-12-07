@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Développer avant d’attaquer</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Développer avant d'attaquer. Ligne lue dans JEU.data('developpement').A (vérifiée par python-chess) :
+   1.e4 e5 2.Dh5 Cf6 3.Df3 Cc6 4.c3 Fc5 5.Dg3 O-O. Aucune position ni aucun coup écrit à la main :
+   compteurs et surlignages calculés depuis ligne.fens à chaque image. */
+const L = JEU.data('developpement').A, N = L.moves.length;
+const HOMES = { bN:['b8','g8'], bB:['c8','f8'], wN:['b1','g1'], wB:['c1','f1'] };
+// seuls les cavaliers et les fous qui ont quitté leur case de départ comptent comme « sortis » :
+// le roi et la tour du roque ne s'ajoutent pas au compteur.
+const hors = (pos, camp) => Object.keys(pos).filter(q => { const x = pos[q]; return x[0] === camp && (x[1] === 'N' || x[1] === 'B') && !HOMES[x].includes(q); });
+const coupsDame = (L, k) => { let n = 0; for(let i = 0; i < k; i++){ if(CH.pos(L.fens[i])[L.moves[i].from] === 'wQ') n++; } return n; };
+VM.run({
+  title:'Développer avant d’attaquer', level:'Principes',
+  base:{p:0, panel:0, prem:0, chase:0, lost:0, safe:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span>Chaque coup compte : <b style="color:var(--c2)">ne les perds pas.</b></span>',
+  steps:[
+    {caption:'Ouverture normale.', state:{p:2, panel:1}, tween:3200, dur:4200},
+    {caption:'La dame sort trop tôt.', tag:'contre-exemple', state:{p:3, prem:1}, tween:1400, dur:4600},
+    {caption:'Un cavalier la chasse.', state:{p:4, prem:0, chase:1}, tween:1400, dur:4600},
+    {caption:'Des temps perdus, des pièces sorties.', tag:'règle', state:{p:9, chase:0, lost:1, formula:1}, tween:5600, dur:6400},
+    {caption:'Les Noirs roquent.', tag:'exemple', state:{p:10, lost:0, safe:1}, tween:2000, dur:5000},
+    {caption:'Rejoue et compte.', state:{handles:1, safe:0}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlErr = B.hl('cles', ctx.col.c2); this.hlOut = B.hl('sorties', ctx.col.good); this.hlSafe = B.hl('refuge', ctx.col.good);
+    this.J = JEU.pieces(B, 'pieces');
+    this.sortieA = B.fleche('fleches', ctx.col.c2); this.chaseA = B.fleche('fleches', ctx.col.c1); this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:250, 'font-size':21, fill:ctx.col.ink}, 'Coups de la dame');
+    T({x:624, y:315, 'font-size':21, fill:ctx.col.ink}, 'Pièces noires sorties');
+    T({x:624, y:380, 'font-size':21, fill:ctx.col.ink}, 'Pièces blanches sorties');
+    this.qnT = T({x:936, y:250, 'text-anchor':'end', 'font-size':34, 'font-weight':700, fill:ctx.col.c2});
+    this.noT = T({x:936, y:315, 'text-anchor':'end', 'font-size':34, 'font-weight':700, fill:ctx.col.good});
+    this.blT = T({x:936, y:380, 'text-anchor':'end', 'font-size':34, 'font-weight':700, fill:ctx.col.c3});
+    const self = this;
+    this.v = 4;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 4; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p), kf = Math.min(N, Math.floor(p + 1e-6));
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[kf]);
+    const qSq = Object.keys(pos).find(q => pos[q] === 'wQ');
+    const last = JEU.dernier(L, p);
+    // coup d'erreur de la dame (s2), puis chasse par le cavalier (s3), dernier coup en relecture (s6)
+    this.sortieA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && s.prem ? s.prem : 0);
+    this.chaseA.set('f6', qSq || 'h5', qSq === 'h5' ? s.chase : 0);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', inter && last ? .8 : 0);
+    this.hlErr.set(qSq ? [qSq] : [], Math.max(s.prem, s.chase, s.lost));
+    // pièces noires sorties : cases calculées depuis la position, jamais écrites à la main
+    const noires = hors(pos, 'b');
+    this.hlOut.set(noires, s.lost);
+    // roque : le roi noir à l'abri derrière ses pions
+    const kSq = CH.roi(pos, 'b');
+    this.hlSafe.set(kSq ? ['f7', 'g7', 'h7', kSq] : [], s.safe);
+    // panneau : le coup en grand, puis les compteurs
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    this.qnT.textContent = coupsDame(L, kf);
+    this.noT.textContent = noires.length;
+    this.blT.textContent = hors(pos, 'w').length;
+    [this.moveT, this.numT, this.qnT, this.noT, this.blT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

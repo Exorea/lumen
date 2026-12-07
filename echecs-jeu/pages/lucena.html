@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La position de Lucena</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La position de Lucena : le pont. Coups lus dans JEU.data('lucena') (vérifiés par python-chess) :
+   1.Td1+ Re7 2.Td4 Tb2 3.Ra7 Ta2+ 4.Rb6 Tb2+ 5.Ra6 Ta2+ 6.Rb5 Tb2+ 7.Tb4. Aucune position écrite à la main. */
+const L = JEU.data('lucena').A, N = L.moves.length;
+VM.run({
+  title:'La position de Lucena', level:'Finales',
+  base:{p:0, panel:0, men:0, colonne:0, key:0, rang:0, zig:0, pont:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour bâtir le pont',
+  formula:'<span>La <b style="color:var(--c3)">4<sup>e</sup> rangée</b> abrite le roi.</span>',
+  steps:[
+    {caption:'La tour noire harcèle.', state:{panel:1, men:1}, dur:5600},
+    {caption:'Td1+ : dégager la colonne.', tag:'règle', state:{p:2, men:0, colonne:1}, tween:2400, dur:5600},
+    {caption:'Td4 : la 4e rangée.', tag:'exemple', state:{p:3, colonne:0, key:1, rang:1}, tween:1400, dur:5200},
+    {caption:'Le roi descend sous les échecs.', tag:'limite', state:{p:12, zig:1}, tween:7000, dur:8200},
+    {caption:'Tb4 : le pont !', tag:'règle', state:{p:13, zig:0, key:0, pont:1, formula:1}, tween:1600, dur:6400},
+    {caption:'Bâtis le pont.', state:{p:6, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlMen = B.hl('menace', ctx.col.c1);
+    this.hlCol = B.hl('colonne', ctx.col.c1);
+    this.hlRang = B.hl('rang', ctx.col.c3);
+    this.hlKey = B.hl('cles', ctx.col.c1);
+    this.hlGood = B.hl('bon', ctx.col.good);
+    this.hlBad = B.hl('echecs', ctx.col.c2);
+    this.DF = []; for(let i = 1; i <= 8; i++) this.DF.push('d' + i);
+    this.R4 = 'abcdefgh'.split('').map(f => f + '4');
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    this.attA = B.fleche('fleches', ctx.col.c1);
+    this.chkA = B.fleche('fleches', ctx.col.c2);
+    this.pontA = B.fleche('fleches', ctx.col.good);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:232, 'font-size':22, fill:ctx.col.muted}, 'La finale');
+    T({x:624, y:280, 'font-size':26, fill:ctx.col.ink}, 'Le pont');
+    this.pontV = T({x:936, y:280, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.muted});
+    T({x:624, y:326, 'font-size':26, fill:ctx.col.ink}, 'Échecs au roi blanc');
+    this.chkV = T({x:936, y:326, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c2});
+    T({x:624, y:372, 'font-size':26, fill:ctx.col.ink}, 'Atout du Blanc');
+    this.atoutV = T({x:936, y:372, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3}, 'pion b7');
+    this.verdict = T({x:780, y:428, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.v = 6;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:466, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+    // échecs donnés par les Noirs, cumulés demi-coup par demi-coup
+    this.cum = [0]; let e = 0;
+    for(let i = 0; i < N; i++){
+      if(L.moves[i].check){ const pc = CH.pos(L.fens[i])[L.moves[i].from]; if(pc && pc[0] === 'b') e++; }
+      this.cum.push(e);
+    }
+  },
+  reset(){ this.v = 6; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    const rB = Object.keys(pos).find(q => pos[q] === 'wR') || 'c1';
+    const kB = Object.keys(pos).find(q => pos[q] === 'wK') || 'b8';
+    const rN = Object.keys(pos).find(q => pos[q] === 'bR') || 'a2';
+    const pont = rB === 'b4' && kB === 'b5';
+    const inChk = CH.echec(pos, 'w');
+    // dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'c1', last ? last.to : 'c1', last ? .8 : 0);
+    // harcèlement : toutes les cases contrôlées par la tour noire
+    this.hlMen.set(s.men > .01 ? CH.attaques(pos, rN) : [], s.men * .8);
+    // Td1+ : la colonne d, et l'échec qui chasse le roi noir de d8
+    this.hlCol.set(s.colonne > .01 ? this.DF : [], s.colonne * .8);
+    this.attA.set('d1', 'd8', s.colonne * .9);
+    // Td4 : la 4e rangée, case clé du futur pont
+    this.hlRang.set(s.rang > .01 ? this.R4 : [], s.rang * .8);
+    this.hlKey.set(s.key > .01 ? [L.moves[2].to] : [], s.key);
+    // sans pont : le roi blanc zigzague sous les échecs
+    this.hlBad.set(s.zig > .01 && inChk ? [rN, kB] : [], s.zig);
+    this.chkA.set(rN, kB, s.zig > .01 && inChk ? s.zig : 0);
+    // le pont : Tb4 abrite le roi venu en b5
+    this.hlGood.set(pont ? ['b4'] : [], pont ? (inter ? 1 : s.pont) : 0);
+    this.pontA.set('b4', 'b5', pont ? (inter ? 1 : s.pont) : 0);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `demi-coup ${k} / ${N}` : '';
+    this.pontV.textContent = pont ? 'b4' : 'à bâtir';
+    this.pontV.setAttribute('fill', pont ? ctx.col.good : ctx.col.muted);
+    const ech = this.cum[Math.min(k, N)];
+    this.chkV.textContent = ech;
+    this.chkV.setAttribute('fill', ech ? ctx.col.c2 : ctx.col.muted);
+    this.verdict.textContent = pont ? 'Position gagnante' : '';
+    [this.moveT, this.numT, this.pontV, this.chkV, this.atoutV, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

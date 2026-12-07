@@ -77,6 +77,8 @@ VM.run({
     this.kdot=c.el(CUR,'circle',{r:6.5,cy:452,fill:c.col.bg,opacity:0});
     const pose=p=>{c.stop('c'); c.state.c=c.clamp(5*Math.round((p.x-90)/26.5),0,100);};
     c.drag(this.hit,pose,pose);
+    this.hit.dataset.nom='Curseur des Celsius';
+    this.hit.lumenValeur=()=>c.state.c+'\u00A0°C';
     // ----- panneau de droite -----
     this.prect=c.el(PAN,'rect',{x:680,y:40,width:280,height:118,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
     this.d1=c.el(PAN,'line',{x1:700,y1:158,x2:940,y2:158,stroke:c.col.line,'stroke-width':2.5,opacity:0});

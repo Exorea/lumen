@@ -63,6 +63,8 @@ VM.run({
     // orbit catcher (active on the last step only)
     E.bg=el(Lbg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
     let last=null;
+    E.bg.dataset.nom='Caméra orbitale';
+    E.bg.lumenValeur=()=>`yaw ${(cam.yaw*180/Math.PI).toFixed(0)}°, pitch ${(cam.pitch*180/Math.PI).toFixed(0)}°`;
     c.drag(E.bg,p=>{ if(last){ cam.yaw=c.clamp(cam.yaw-(p.x-last.x)*.008,-.80,-.25);
                               cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,.20,.38);} last=p; userCam=true; },
       p=>{last=p;}, ()=>{last=null;});
@@ -114,6 +116,8 @@ VM.run({
     // 2D handle on the plane (drags tx, ty)
     E.halo=el(Lhd,'circle',{r:17,fill:col.acc});
     E.grip=el(Lhd,'circle',{r:7.5,fill:col.c3,stroke:col.bg,'stroke-width':2.5,'pointer-events':'none'});
+    E.halo.dataset.nom='Poignée de translation';
+    E.halo.lumenValeur=()=>`tx = ${c.state.tx.toFixed(2)}, ty = ${c.state.ty.toFixed(2)}`;
     c.drag(E.halo,p=>{
       const q=screenToPlane(p,1);
       c.state.tx=c.clamp(q.x-GX,-.6,.6);

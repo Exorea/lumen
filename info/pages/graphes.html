@@ -53,6 +53,8 @@ VM.run({
       const h=c.el(N,'circle',{cx:P[i].x,cy:P[i].y,r:34,fill:'transparent',opacity:0});
       const pick=(p,fresh)=>{ if(c.state.handles<.5||c.dist(p,P[i])>=48) return; if(fresh||src!==i){ src=i; clickT=tNow; } };
       c.drag(h,p=>pick(p,false),p=>pick(p,true));
+      h.dataset.nom='Ville '+L;
+      h.lumenValeur=()=>i===src?'source':'d = '+DISTS[src][i];
       return h;
     });
     // ---- panneau droit : table des distances + légende ----

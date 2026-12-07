@@ -58,6 +58,8 @@ VM.run({
     this.tk5=c.el(F,'text',{x:560,y:96,'font-size':18,'text-anchor':'middle',fill:c.col.muted,opacity:0}); this.tk5.textContent='50 %';
     this.hnd=c.el(F,'circle',{r:15,cx:332,cy:62,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.hnd,pt=>{c.stop('p');c.state.p=Math.round(c.clamp((pt.x-180)/760,0,0.5)*100)/100;});
+    this.hnd.dataset.nom='Taux de variation';
+    this.hnd.lumenValeur=()=>`p = ${VM.fmt(c.state.p*100,0)} %`;
     // panneau de valeurs
     c.el(R,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
     c.el(R,'text',{x:700,y:88,'font-size':18,fill:c.col.muted}).textContent='prix d’arrivée';

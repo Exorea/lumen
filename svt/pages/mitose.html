@@ -149,6 +149,8 @@ VM.run({
     c.el(G,'text',{x:GX.l,y:448,fill:c.col.muted,'font-size':16}).textContent='chromatides par chromosome :';
     this.vChromat=c.el(G,'text',{x:GX.l,y:478,fill:c.col.c3,'font-size':26,'font-weight':700});
     // ---------- poignée interactive : le point sur la courbe ----------
+    this.dot.dataset.nom='Point sur la courbe';
+    this.dot.lumenValeur=()=>`t = ${Math.round(c.state.p*100)} % du cycle`;
     c.drag(this.dot,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-GX.l)/(GX.r-GX.l),0,1); });
   },
   render(c,s){

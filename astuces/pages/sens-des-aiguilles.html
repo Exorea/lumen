@@ -115,6 +115,10 @@ VM.run({
       const u=(c.state.hemi<0.5)?ph/180:((360-ph)%360)/180;
       c.stop('u'); c.state.u=c.clamp(u,0,1);
     });
+    this.hit.dataset.nom='Soleil du cadran';
+    this.hit.lumenValeur=()=>{const d=3+0.5*c.state.u,hm=Math.round(((6+24*d)%24)*60),
+      hI=Math.floor(hm/60)%24,mn=hm%60;
+      return `${hI}\u00A0h\u00A0${mn<10?'0':''}${mn}`;};
     // ----- panneau de droite -----
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
     tx(PA,820,76,'cadran horizontal,',18,c.col.muted);
@@ -139,9 +143,13 @@ VM.run({
     c.drag(this.bN,()=>{c.stop('hemi','flash'); c.state.hemi=0; c.state.flash=1;},
                  ()=>{c.stop('hemi','flash'); c.state.hemi=0; c.state.flash=1;},
                  ()=>{c.stop('flash'); c.state.flash=0;});
+    this.bN.dataset.nom='Bouton Hémisphère nord';
+    this.bN.lumenValeur=()=>`hémisphère ${c.state.hemi<0.5?'nord':'sud'}`;
     c.drag(this.bS,()=>{c.stop('hemi','flash'); c.state.hemi=1; c.state.flash=1;},
                  ()=>{c.stop('hemi','flash'); c.state.hemi=1; c.state.flash=1;},
                  ()=>{c.stop('flash'); c.state.flash=0;});
+    this.bS.dataset.nom='Bouton Hémisphère sud';
+    this.bS.lumenValeur=()=>`hémisphère ${c.state.hemi<0.5?'nord':'sud'}`;
     // formule, mise à jour en direct avec l’hémisphère
     c.formula.innerHTML='<span id="fa-h" style="color:'+c.col.c4+'">Hémisphère nord :</span>'
       +'<span><b style="color:'+c.col.c1+'">l’ombre</b> tourne en sens</span>'

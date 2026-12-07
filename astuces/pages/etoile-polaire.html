@@ -84,6 +84,8 @@ VM.run({
       if(!isFinite(kv)) return;
       c.state.kdrag=c.clamp(Math.round(kv*2)/2,1,7); };
     c.drag(this.hit,pose,pose);
+    this.hit.dataset.nom='Bout de la règle';
+    this.hit.lumenValeur=()=>`× ${VM.fmt(c.state.kdrag,1)}`;
     // ----- la Polaire -----
     this.pGlow=c.el(PO,'circle',{cx:PX,cy:PY,r:24,fill:c.col.good,opacity:0});
     this.pStar=c.el(PO,'circle',{cx:PX,cy:PY,r:10,fill:c.col.good,opacity:0});

@@ -72,6 +72,8 @@ VM.run({
     this.labB=txt(O,0,0,'B',c.col.c1,18,'middle',700); c.set(this.labB,halo);
     this.hnd=c.el(O,'circle',{r:11,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.hnd,p=>{c.stop('p');c.state.p=c.clamp((380-p.x)/7.5,15,44);});
+    this.hnd.dataset.nom='Point B de l’objet';
+    this.hnd.lumenValeur=()=>'p = '+c.clamp(c.state.p,15,44).toFixed(1)+' cm';
 
     // ---------- image A′B′ : A′ sur l’axe, B′ pointe (dessous, renversée) ----------
     const I=this.Limg=c.layer('img');

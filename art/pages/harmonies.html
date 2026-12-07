@@ -16,7 +16,7 @@ ART.run({T:'Les harmonies de couleurs',L:'Couleur',base:{n:0,a:0},
  hint:'✋ tourne la poignée',
  setup(c,m){ const g=m.sc,el=c.el; m.seg=RJB.map((f,i)=>{const P=(r,a)=>`${250+r*Math.sin(a)} ${250-r*Math.cos(a)}`,a=(i-.5)*Math.PI/6,b=(i+.5)*Math.PI/6;return el(g,'path',{d:`M${P(190,a)}A190 190 0 0 1 ${P(190,b)}L${P(110,b)}A110 110 0 0 0 ${P(110,a)}Z`,fill:f,stroke:c.col.bg,'stroke-width':2});});
   m.arm=[0,1,2].map(()=>el(g,'line',{stroke:'#fff','stroke-width':4})); m.dot=[0,1,2].map(()=>el(g,'circle',{r:12,fill:'#fff',stroke:c.col.bg,'stroke-width':3}));
-  m.k=ART.mk(c,g,0,0); c.drag(m.k,p=>{if(c.state.fr>.5)ang=Math.atan2(p.x-250,-(p.y-250))/(Math.PI/6);});
+  m.k=ART.mk(c,g,0,0); c.drag(m.k,p=>{if(c.state.fr>.5)ang=Math.atan2(p.x-250,-(p.y-250))/(Math.PI/6);}); m.k.dataset.nom='Poignée du gabarit'; m.k.lumenValeur=()=>`angle = ${((c.state.fr>.5?ang:0)*30).toFixed(0)}°`;
   m.po=[['rect',{x:540,y:50,width:400,height:400}],['circle',{cx:690,cy:210,r:110}],['path',{d:'M540 450L760 450L940 250L940 130Z'}]].map(x=>el(g,x[0],x[1])); m.nm=ART.text(c,g,740,490,'',{'font-size':24,'font-weight':700}); },
  reset(){ang=2;},
  render(c,s,t,m){ const i=Math.max(0,Math.min(2,Math.round(s.n))),b=s.fr>.5?ang:0, at=k=>c.lerp(SH[Math.floor(Math.min(1.999,s.n))][k],SH[Math.min(2,Math.floor(Math.min(1.999,s.n))+1)][k],Math.min(1,s.n-Math.floor(Math.min(1.999,s.n))));

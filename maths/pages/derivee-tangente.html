@@ -101,6 +101,8 @@ VM.run({
     E.Adot=el(E.A,'circle',{r:6.5,fill:col.acc,'pointer-events':'none'});
     E.Albl=el(E.A,'text',{fill:col.acc,'font-size':22,'font-weight':700,'text-anchor':'middle','pointer-events':'none'});
     E.Albl.textContent='A';
+    E.Ahalo.dataset.nom='Point A sur la courbe';
+    E.Ahalo.lumenValeur=()=>`a = ${fx(c.state.a)}`;
     c.drag(E.Ahalo,p=>{ c.state.a=Math.round(c.clamp((p.x-O.x)/U,-2.3,2.3)*10)/10; /* a au dixième : f′(a) = 0,9a² − 1 exact */ },()=>{ c.stop('a'); });
     // --- panneau de valeurs ---
     const Lb=layer('panel');

@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le zugzwang</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le zugzwang (finales). Positions fixes lues dans JEU.data('zugzwang') (vérifiées par python-chess) :
+   A = trait aux Noirs (tout coup noir cède l'opposition), B = trait aux Blancs (le gain se gâche).
+   Aucune case ni aucune liste écrite à la main : tout vient de CH (roi, cibles, coups) sur ligne.fens[0]. */
+const D = JEU.data('zugzwang'), LA = D.A, LB = D.B;
+
+/* opposition : rois alignés sur une colonne avec un nombre pair de cases d'écart ;
+   elle appartient au camp qui n'a pas le trait. Renvoie la case entre eux, ou null. */
+function opposition(pos){
+  const kw = CH.roi(pos, 'w'), kb = CH.roi(pos, 'b');
+  if(!kw || !kb) return null;
+  const a = CH.fr(kw), b = CH.fr(kb);
+  if(a[0] === b[0] && Math.abs(a[1] - b[1]) >= 2 && Math.abs(a[1] - b[1]) % 2 === 0)
+    return { entre: CH.sq(a[0], (a[1] + b[1]) / 2) };
+  return null;
+}
+
+VM.run({
+  title:'Le zugzwang', level:'Finales',
+  base:{p:0, leg:0, flash:0, e6mark:0, blancs:0, bloc:0, midO:0, vA:0, vB:0, opp:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse la poignée : passe le trait',
+  formula:'<span>Zugzwang : <b style="color:var(--c2)">tout coup empire</b>.</span>',
+  steps:[
+    {caption:'Passer est interdit.', tag:'règle', state:{panel:1, leg:1, midO:1}, dur:5600},
+    {caption:'Tout coup cède du terrain.', tag:'exemple', state:{flash:1, e6mark:1}, dur:6400},
+    {caption:'Aux Blancs de jouer.', tag:'contre-exemple', state:{flash:0, e6mark:0, blancs:1, bloc:1}, dur:6400},
+    {caption:"L'opposition en acte.", tag:'limite', state:{leg:0, bloc:0, midO:0, blancs:0, opp:1, vA:1, vB:1, formula:1}, dur:6800},
+    {caption:'Passe le fardeau.', state:{leg:1, opp:0, midO:1, vB:0, handles:1}, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    this.u = 0.4; /* position de la poignée sur le rail (0 = Noirs, 1 = Blancs) */
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    const pos0 = CH.pos(LA.fens[0]);
+    this.roiB = CH.roi(pos0, 'b'); this.roiW = CH.roi(pos0, 'w');
+    this.pionSq = Object.keys(pos0).find(q => pos0[q] === 'wP');
+    this.entre = (opposition(pos0) || {}).entre;
+    /* marques sous les pièces : cadre pointillé sur la case du roi noir, axe entre les deux rois */
+    const M = ctx.layer('marques'), c = B.c, pb = B.pt(this.roiB);
+    this.cadre = ctx.el(M, 'rect', {x:pb.x - c / 2 + 3, y:pb.y - c / 2 + 3, width:c - 6, height:c - 6, rx:6,
+      fill:'none', stroke:ctx.col.c2, 'stroke-width':4, 'stroke-dasharray':'10 8', opacity:0});
+    this.axe = ctx.el(M, 'line', {stroke:ctx.col.c1, 'stroke-width':3, 'stroke-dasharray':'2 9', opacity:0});
+    this.hlSq = B.hl('cles', ctx.col.c3);
+    this.hlOpp = B.hl('cles', ctx.col.c1);
+    this.J = JEU.pieces(B, 'pieces');
+    /* le pion voudrait avancer d'une case : son propre roi la bouche ; flèche à côté de la colonne */
+    this.arrBloc = B.fleche('fleches', ctx.col.c2);
+    const a3 = B.pt(this.pionSq), a4 = B.pt(this.roiW);
+    this.blocFrom = {x:a3.x - 32, y:a3.y + 12};
+    this.blocTo = {x:a4.x - 32, y:a4.y + 20};
+    /* panneau : trait en grand, coups légaux, verdicts */
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.labT = T({x:624, y:112, 'font-size':18, fill:ctx.col.muted}, 'Trait');
+    this.traitT = T({x:624, y:172, 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.labC = T({x:624, y:240, 'font-size':18, fill:ctx.col.muted}, 'Coups légaux');
+    this.cptT = T({x:624, y:312, 'font-size':64, 'font-weight':700});
+    this.midT = T({x:624, y:376, 'font-size':24, 'font-weight':700});
+    this.vAT = T({x:624, y:402, 'font-size':24, 'font-weight':700});
+    this.vBT = T({x:624, y:444, 'font-size':24, 'font-weight':700});
+    /* rail de bascule du trait (dernière étape) */
+    const R = this.railL = ctx.layer('curseur');
+    ctx.el(R, 'line', {x1:640, y1:468, x2:920, y2:468, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    this.labNo = ctx.el(R, 'text', {x:640, y:446, 'font-size':20, 'font-weight':700}); this.labNo.textContent = 'Noirs';
+    this.labBl = ctx.el(R, 'text', {x:920, y:446, 'font-size':20, 'font-weight':700, 'text-anchor':'end'}); this.labBl.textContent = 'Blancs';
+    this.poignee = ctx.el(R, 'circle', {cx:752, cy:468, r:14, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Changer le trait'});
+    ctx.drag(this.poignee, p => { self.u = ctx.clamp((p.x - 640) / 280, 0, 1); });
+  },
+  reset(){ this.u = 0.4; },
+  render(ctx, s, t){
+    const inter = s.handles > .5;
+    const side = inter ? (this.u < .5 ? 'b' : 'w') : (s.blancs > .5 ? 'w' : 'b');
+    const L = side === 'b' ? LA : LB, fen = L.fens[0], pos = CH.pos(fen);
+    this.J.play(L, s.p);
+    /* le camp au trait : cases légales de son roi, nombre total de coups */
+    const roi = CH.roi(pos, side);
+    const cibles = roi ? CH.cibles(pos, roi) : [];
+    const ncoups = CH.coups(pos, side).length;
+    const colSq = inter ? ctx.col.acc : (s.flash > .5 || s.blancs > .5) ? ctx.col.c2 : ctx.col.c3;
+    /* cases légales : fixes, ou clignotantes quand chaque coup est une concession */
+    const pulse = .3 + .55 * (0.5 + 0.5 * Math.cos(t * 6));
+    this.hlSq.set(s.leg > .01 ? cibles : [], s.leg * (s.flash > .5 ? pulse : .9), colSq);
+    this.cadre.setAttribute('opacity', s.e6mark);
+    /* opposition : la case entre les rois, l'axe qui les relie */
+    const o = this.entre;
+    this.hlOpp.set(o && s.opp > .01 ? [o] : [], s.opp * .9);
+    const kb = this.B.pt(this.roiB), kw = this.B.pt(this.roiW);
+    ctx.set(this.axe, {x1:kb.x, y1:kb.y, x2:kw.x, y2:kw.y, opacity:s.opp * .9});
+    this.arrBloc.set(this.blocFrom, this.blocTo, s.bloc * .9);
+    /* panneau */
+    this.box.setAttribute('opacity', s.panel);
+    [this.labT, this.traitT, this.labC, this.cptT].forEach(e => e.setAttribute('opacity', s.panel));
+    this.traitT.textContent = side === 'b' ? 'Noirs' : 'Blancs';
+    this.cptT.textContent = ncoups;
+    this.cptT.setAttribute('fill', colSq);
+    const pionTxt = !inter && s.bloc > .5;
+    this.midT.textContent = pionTxt ? 'Pion ' + this.pionSq + ' : bloqué' : cibles.slice().sort().join(' · ');
+    this.midT.setAttribute('fill', pionTxt ? ctx.col.c2 : colSq);
+    this.midT.setAttribute('opacity', s.midO * s.panel);
+    this.vAT.textContent = inter ? (side === 'b' ? 'Blancs gagnent' : 'Nulle') : 'Noirs au trait : perdus.';
+    this.vAT.setAttribute('fill', inter && side === 'b' ? ctx.col.good : ctx.col.c2);
+    this.vAT.setAttribute('opacity', s.vA * s.panel);
+    this.vBT.textContent = inter ? '' : 'Blancs au trait : nulle.';
+    this.vBT.setAttribute('fill', ctx.col.c2);
+    this.vBT.setAttribute('opacity', s.vB * s.panel);
+    /* rail : visible et actif à la dernière étape seulement */
+    this.railL.setAttribute('opacity', s.handles);
+    this.railL.setAttribute('pointer-events', s.handles > .5 ? 'auto' : 'none');
+    this.labNo.setAttribute('fill', side === 'b' ? ctx.col.ink : ctx.col.muted);
+    this.labBl.setAttribute('fill', side === 'w' ? ctx.col.ink : ctx.col.muted);
+    this.poignee.setAttribute('cx', 640 + 280 * (inter ? this.u : (side === 'b' ? 0 : 1)));
+  }
+});
+</script></body></html>

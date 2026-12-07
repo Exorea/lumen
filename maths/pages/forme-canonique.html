@@ -139,10 +139,14 @@ VM.run({
     E.rAl=el(E.rows,'text',{x:710,y:408,fill:col.c1,  'font-size':19});
     E.rBe=el(E.rows,'text',{x:710,y:438,fill:col.c2,  'font-size':19});
     // ---------- poignées ----------
+    E.halo.dataset.nom = 'Sommet S';
+    E.halo.lumenValeur = () => `S(${fmt(c.state.al)} ; ${fmt(c.state.be)})`;
     c.drag(E.halo,
       p=>{ c.state.al=Math.round(c.clamp((p.x-X0)/S,-4.6,4.6)*10)/10;   // accroché au dixième
            c.state.be=Math.round(c.clamp((Y0-p.y)/S,-0.9,7.6)*10)/10; },
       ()=>{ c.stop('al','be'); });
+    E.knobHalo.dataset.nom = 'Coefficient a';
+    E.knobHalo.lumenValeur = () => `a = ${fmt(c.state.a)}`;
     c.drag(E.knobHalo,
       p=>{ let a=c.clamp(-3+6*(p.x-TR0)/(TR1-TR0),-3,3);
            a=Math.round(a*10)/10;

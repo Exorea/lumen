@@ -105,6 +105,8 @@ VM.run({
     // poignées interactives
     c.drag(this.hFc,p=>{c.stop('F'); c.state.F=10*Math.round(c.clamp((this.bt-p.y)/FS,500,3000)/10);});
     c.drag(this.hHn,p=>{c.stop('h'); c.state.h=2*Math.round(c.clamp(60+(p.x-700)/205*60,60,120)/2);});
+    this.hFc.dataset.nom='Charge F'; this.hFc.lumenValeur=()=>`F = ${fmtN(c.state.F)}${NB}N`;
+    this.hHn.dataset.nom='Hauteur h de la poutre'; this.hHn.lumenValeur=()=>`h = ${c.state.h}${NB}mm`;
   },
   render(c,s,t){
     const F=s.F*s.charge, h=s.h*(1-s.flat)+40*s.flat, b=40*(1-s.flat)+60*s.flat;

@@ -65,7 +65,11 @@ VM.run({
     const a=S('text',{x:SL.x0-16,y:SL.y+6,fill:col.muted,'font-size':16,'text-anchor':'end'}); a.textContent='0';
     const b=S('text',{x:SL.x1+16,y:SL.y+6,fill:col.muted,'font-size':16}); b.textContent='6'+U+'mmol/L';
     this.k=S('circle',{cy:SL.y,r:12,fill:col.c2,stroke:col.bg,'stroke-width':3});
+    this.k.dataset.nom='Ions au départ';
+    this.k.lumenValeur=()=>`[ions]₀ = ${VM.fmt(c.state.Y,1)} mmol/L`;
     c.drag(this.k,p=>{c.stop('Y'); c.state.Y=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1)*YM;});
+    this.dot.dataset.nom='Point sur la courbe';
+    this.dot.lumenValeur=()=>`t = ${c.state.tt.toFixed(1)}`;
     c.drag(this.dot,p=>{c.stop('tt'); c.state.tt=c.clamp((p.x-G.l)/(G.r-G.l),0,1)*TM;});
   },
   render(c,s,t){

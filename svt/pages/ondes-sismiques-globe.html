@@ -106,6 +106,8 @@ VM.run({
     this.house=c.el(ST,'path',{fill:c.col.c3,stroke:c.col.bg,'stroke-width':2,'stroke-linejoin':'round'});
     this.sLab=txt(ST,0,0,'station',c.col.c3,16,'middle',true);
     this.grip=c.el(ST,'circle',{r:26,fill:c.col.c3,'fill-opacity':0});
+    this.grip.dataset.nom='Station sismique';
+    this.grip.lumenValeur=()=>`θ = ${VM.fmt(180*c.state.p,0)}\u00A0°`;
     c.drag(this.grip,p=>{ const aa=Math.atan2(p.y-C.y,p.x-C.x);
       const th=Math.PI-Math.abs(aa);                       // miroir sur le demi-globe supérieur
       c.stop('p'); c.state.p=c.clamp(th/Math.PI,0,1); });

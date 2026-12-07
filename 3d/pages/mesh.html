@@ -96,6 +96,8 @@ VM.run({
     [sil,edg,fac,dots,hl,pan].forEach(g=>g.setAttribute('pointer-events','none'));
     // orbit: drag anywhere on the empty scene
     E.bg=el(bg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    E.bg.dataset.nom='Orbite de la caméra';
+    E.bg.lumenValeur=()=>`orbite (${(orbit.yaw*180/Math.PI).toFixed(0)}°, ${(orbit.pitch*180/Math.PI).toFixed(0)}°)`;
     let last=null;
     c.drag(E.bg,
       p=>{ if(last){ orbit.yaw-=(p.x-last.x)*.008; orbit.pitch=c.clamp(orbit.pitch+(p.y-last.y)*.006,-.15,1.25); } last=p; orbit.user=true; },
@@ -156,6 +158,10 @@ VM.run({
     E.halo=el(E.slG,'circle',{r:16,fill:col.acc,'fill-opacity':0});
     E.hand=el(E.slG,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2});
     const slide=p=>{ c.state.sub=c.clamp((p.x-696)/244*3,0,3); c.stop('sub'); };
+    E.halo.dataset.nom='Curseur de subdivision';
+    E.halo.lumenValeur=()=>`niveau ${Math.min(3,Math.floor(c.state.sub+1e-9))}`;
+    E.track.dataset.nom='Curseur de subdivision';
+    E.track.lumenValeur=()=>`niveau ${Math.min(3,Math.floor(c.state.sub+1e-9))}`;
     c.drag(E.halo,slide); c.drag(E.track,slide);
     // live formula values
     E.fV=document.getElementById('fV'); E.fE=document.getElementById('fE');

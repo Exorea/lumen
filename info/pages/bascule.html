@@ -91,6 +91,10 @@ VM.run({
     // voile « courant coupé »
     this.veil=c.el(c.layer('veil'),'rect',{x:0,y:0,width:1000,height:540,fill:c.col.bg,opacity:0,'pointer-events':'none'});
     // interactions : appuyer S écrit, appuyer R efface, le relâchement ne change rien
+    this.gS.dataset.nom='Bouton S (Set)';
+    this.gS.lumenValeur=()=>`S = ${Math.round(vpS)}`;
+    this.gR.dataset.nom='Bouton R (Reset)';
+    this.gR.lumenValeur=()=>`R = ${Math.round(vpR)}`;
     c.drag(this.gS, ()=>{}, ()=>{
       if(c.state.handles<.5) return;
       dirty=true; inS=1; if(!inR){ q=1; mem=1; }

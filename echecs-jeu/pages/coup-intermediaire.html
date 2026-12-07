@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le coup intermédiaire</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le coup intermédiaire (zwischenzug). Aucune position écrite à la main : tout vient de
+   JEU.data('coup-intermediaire') (vérifié) — A : 1.Txe8+ Rh7 2.Txd1 ; B : 1.Taxd1 Txe1 2.Txe1. */
+const D = JEU.data('coup-intermediaire'), LA = D.A, LB = D.B;
+VM.run({
+  title:'Le coup intermédiaire', level:'Tactiques',
+  base:{pa:0, pb:0, menace:1, cle:0, gain:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur, bascule A / B',
+  formula:'<span><b style="color:var(--c1)">Zwischenzug</b> : intercaler l’échec.</span>',
+  steps:[
+    {caption:'La dame noire campée en d1.', state:{panel:1}, dur:5200},
+    {caption:'Taxd1 tout de suite.', tag:'contre-exemple', state:{pb:3, menace:0}, tween:3200, dur:5400},
+    {caption:'Txe8+ d’abord !', tag:'règle', state:{pa:1, cle:1}, tween:1700, dur:4800},
+    {caption:'Rh7, Txd1.', tag:'exemple', state:{pa:3, cle:0, gain:1, formula:1}, tween:2600, dur:5400},
+    {caption:'L’échec avant la reprise.', state:{pa:1, gain:0, handles:1}, tween:1500, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.dameHl = B.hl('cles', ctx.col.c3);
+    this.echecHl = B.hl('cles', ctx.col.c1);
+    this.rookHl = B.hl('cles', ctx.col.good);
+    ctx.layer('pieces');
+    this.J = JEU.pieces(B, 'pieces');
+    this.menaceF = B.fleche('fleches', ctx.col.c1);
+    this.cleF = B.fleche('fleches', ctx.col.c1);
+    this.perdF = B.fleche('fleches', ctx.col.c2);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:284, 'font-size':20, fill:ctx.col.muted}, 'Matériel (points)');
+    T({x:624, y:318, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:356, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:318, 'text-anchor':'end', 'font-size':28, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:356, 'text-anchor':'end', 'font-size':28, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:408, 'text-anchor':'middle', 'font-size':28, 'font-weight':700, fill:ctx.col.good});
+    this.li = 0; this.v = 1; this.lastIdx = -1;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:3, color:ctx.col.acc}, v => { this.v = v; });
+    this.scrubL = ctx.layer('curseur');
+    const C = this.scrubL, U = (at, s) => { const e = ctx.el(C, 'text', at); if(s) e.textContent = s; return e; };
+    this.tA = U({x:700, y:192, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.ink}, 'A');
+    this.tB = U({x:860, y:192, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.muted}, 'B');
+    ctx.el(C, 'line', {x1:700, y1:220, x2:860, y2:220, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    ctx.el(C, 'circle', {cx:700, cy:220, r:4, fill:ctx.col.muted});
+    ctx.el(C, 'circle', {cx:860, cy:220, r:4, fill:ctx.col.muted});
+    this.togFill = ctx.el(C, 'line', {x1:700, y1:220, x2:700, y2:220, stroke:ctx.col.acc, 'stroke-width':6, 'stroke-linecap':'round'});
+    this.togH = ctx.el(C, 'circle', {cx:700, cy:220, r:16, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Choisir la ligne'});
+    U({x:700, y:256, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted}, 'l’échec d’abord');
+    U({x:860, y:256, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted}, 'la reprise directe');
+    ctx.drag(this.togH, p => { const nl = p.x < 780 ? 0 : 1; if(nl !== this.li){ this.li = nl; this.v = nl ? 0 : 1; } });
+  },
+  reset(){ this.li = 0; this.v = 1; this.lastIdx = -1; },
+  render(ctx, s){
+    const idx = ctx.step(), last = this.steps.length - 1;
+    if(idx !== this.lastIdx){ this.lastIdx = idx; if(idx === last){ this.li = 0; this.v = 1; } }
+    const inter = s.handles > .99;
+    const L = inter ? (this.li ? LB : LA) : (idx === 1 ? LB : LA);
+    const p = inter ? this.v : (idx === 1 ? s.pb : s.pa);
+    const k = Math.round(p);
+    this.J.play(L, p);
+    // curseur de relecture et bascule A / B
+    this.scrubL.setAttribute('opacity', s.handles);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(idx === 1 ? s.pb : s.pa));
+    ctx.set(this.togH, {cx: this.li ? 860 : 700});
+    ctx.set(this.togFill, {x2: this.li ? 860 : 700});
+    this.tA.setAttribute('fill', this.li ? ctx.col.muted : ctx.col.ink);
+    this.tB.setAttribute('fill', this.li ? ctx.col.ink : ctx.col.muted);
+    // position affichée
+    const fen = L.fens[Math.max(0, Math.min(3, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    // la dame noire menace la tour a1 (étape 1)
+    this.menaceF.set('d1', 'a1', s.menace);
+    this.dameHl.set(s.menace > .01 ? ['d1'] : [], s.menace);
+    // l’échec intermédiaire : flèche e1 → e8 et case du roi noir attaqué
+    const cleOp = inter ? (this.li === 0 && this.v === 1 ? 1 : 0) : (idx === 2 ? s.cle : 0);
+    this.cleF.set('e1', 'e8', cleOp);
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    this.echecHl.set(cleOp > .01 && kSq ? [kSq] : [], cleOp);
+    // contre-exemple : la tour noire prend e1
+    const perdOp = inter ? (this.li === 1 && this.v === 2 ? .9 : 0) : (idx === 1 ? ctx.smooth(1.02, 1.5, s.pb) : 0);
+    this.perdF.set('e8', 'e1', perdOp);
+    // exemple : les deux tours blanches à la fin de la ligne A
+    const finA = CH.pos(LA.fens[3]);
+    const gainOp = inter ? (this.li === 0 && this.v === 3 ? 1 : 0) : s.gain * ctx.smooth(2.97, 3, s.pa);
+    this.rookHl.set(gainOp > .01 ? Object.keys(finA).filter(q => finA[q] === 'wR') : [], gainOp);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    const nom = L === LA ? 'A' : 'B';
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'Ligne ' + nom + ' · coup ' + Math.ceil(k / 2) : 'Aux Blancs de jouer';
+    let w = 0, b = 0; for(const q in pos){ const val = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += val; else b += val; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    let vt = '', vc = ctx.col.good;
+    if(inter){ if(this.li === 0 && this.v === 3) vt = 'Deux tours blanches !';
+      else if(this.li === 1 && this.v >= 3){ vt = 'Une seule tour blanche.'; vc = ctx.col.c2; } }
+    else if(idx === 1 && s.pb > 2.98){ vt = 'Une seule tour blanche.'; vc = ctx.col.c2; }
+    else if(s.gain > .01 && s.pa > 2.98){ vt = 'Deux tours blanches !'; }
+    this.verdict.textContent = vt; this.verdict.setAttribute('fill', vc);
+    [this.moveT, this.numT, this.matW, this.matB, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

@@ -68,6 +68,8 @@ VM.run({
     const st=el(E.sg,'text',{x:SC.x,y:SC.y+R+44,fill:col.muted,'font-size':16,'text-anchor':'middle'}); st.textContent='each patch: max(0, n·L)';
     // handle: end of the surface
     E.h=el(hd,'circle',{r:16,fill:col.c2,'fill-opacity':.25,stroke:col.c2,'stroke-width':2.5});
+    E.h.dataset.nom='Inclinaison de la surface';
+    E.h.lumenValeur=()=>`θ = ${Math.round(Math.abs(c.state.tilt))}° · cos θ = ${Math.cos(c.state.tilt*deg).toFixed(2)}`;
     c.drag(E.h,p=>{ let a=Math.atan2(p.y-S.y,p.x-S.x)/deg; c.state.tilt=c.clamp(a,-170,170); c.stop('tilt'); });
   },
   render(c,s,t){

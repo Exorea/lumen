@@ -113,7 +113,11 @@ VM.run({
     this.handle=c.el(P,'circle',{r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
     const setP=px=>{c.stop('p'); c.state.p=c.clamp((px-GX0)/(GX1-GX0),0,1);};
     c.drag(this.handle,p=>setP(p.x));
+    this.handle.dataset.nom='Curseur du jour';
+    this.handle.lumenValeur=()=>`Jour J${Math.max(1,Math.min(28,Math.round(1+27*c.state.p)))}`;
     c.drag(this.grab,p=>setP(p.x));
+    this.grab.dataset.nom='Curseur du jour';
+    this.grab.lumenValeur=()=>`Jour J${Math.max(1,Math.min(28,Math.round(1+27*c.state.p)))}`;
   },
   render(c,s,t){
     const J=1+27*s.p, x=gx(J);

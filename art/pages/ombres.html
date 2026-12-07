@@ -25,7 +25,8 @@ ART.run({T:'Ombre propre, ombre portée, reflet',L:'Lumière',base:{p:0,o:0,r:0,
  setup(c,m){ c.el(m.sc,'rect',{x:60,y:24,width:880,height:440,fill:'#4a4f5e'}); c.el(m.sc,'rect',{x:60,y:360,width:880,height:104,fill:'#8b8578'}); const cp=c.el(m.defs,'clipPath',{id:'om-sol'}); c.el(cp,'rect',{x:60,y:360,width:880,height:104}); m.oc=c.el(m.sc,'g',{'clip-path':'url(#om-sol)'}); m.o=c.el(m.oc,'g',{}); const fb=c.el(m.defs,'filter',{id:'om-flou',x:'-20%',y:'-50%',width:'140%',height:'200%'}); m.fb=c.el(fb,'feGaussianBlur',{stdDeviation:0}); m.oe=[...Array(OM.N)].map(()=>c.el(m.o,'ellipse',{cy:410,ry:24,fill:'#14161d'}));
   const g=(id,n)=>{const q=c.el(m.defs,'radialGradient',{id,gradientUnits:'userSpaceOnUse'});return{q,s:n.map(o=>c.el(q,'stop',{offset:o}))};}; m.g=g('om',[0,.45,.8,1]); m.b=c.el(m.sc,'circle',{cx:520,cy:290,r:120,fill:'url(#om)'});
   const rg=c.el(m.defs,'linearGradient',{id:'rf',x1:0,y1:0,x2:0,y2:1}); c.el(rg,'stop',{offset:.72,'stop-color':'#c9a77a','stop-opacity':0});c.el(rg,'stop',{offset:1,'stop-color':'#c9a77a','stop-opacity':.75}); m.r=c.el(m.sc,'circle',{cx:520,cy:290,r:119,fill:'url(#rf)'});
-  m.l=ART.mk(c,m.sc,0,0,20); c.drag(m.l,p=>{if(c.state.fr>.5)L={x:c.clamp(p.x,100,900),y:c.clamp(p.y,50,150)};});
+  m.l=ART.mk(c,m.sc,0,0,20); m.l.dataset.nom='Lampe ponctuelle'; m.l.lumenValeur=()=>`Lampe (${Math.round(L.x)}, ${Math.round(L.y)})`;
+  c.drag(m.l,p=>{if(c.state.fr>.5)L={x:c.clamp(p.x,100,900),y:c.clamp(p.y,50,150)};});
   /* étiquettes : trait + texte, repositionnés à chaque image selon la lampe */
   m.t=['ombre propre','ombre portée','reflet'].map(q=>{const G=c.el(m.sc,'g',{}),l=c.el(G,'line',{stroke:'#fff','stroke-width':2}),x=ART.text(c,G,0,0,q,{'font-size':22,'font-weight':700,'paint-order':'stroke',stroke:'#0d1220','stroke-width':5});return {G,l,x};}); },
  reset(){L={x:230,y:90};},

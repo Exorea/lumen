@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le mat du couloir</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le mat du couloir : le roi noir g8, derrière ses pions f7-g7-h7, est mat après Ta1-a8.
+   Position vérifiée du scénario : 6k1/5ppp/8/8/8/8/8/R5K1, trait aux blancs.
+   Échec, mat, pat et sorties du roi : calculés par CH, jamais écrits en dur.
+   Dernière étape : on glisse un pion noir d'une case, en avant ou en arrière (f, g ou h) ;
+   le verdict de Ta8 s'affiche alors en direct : mat, ou échec seulement. */
+const POS0=CH.pos('6k1/5ppp/8/8/8/8/8/R5K1');
+VM.run({
+  title:'Le mat du couloir', level:'Fin de partie',
+  base:{mur:0, panel:0, rook:0, fl:0, cage:0, att:0, ray:0, mat:0, fen:0, formula:0, handles:0},
+  steps:[
+    {caption:'Le roi noir, derrière ses trois pions.', state:{mur:1, panel:1}, dur:3400},
+    {caption:'La tour monte : Ta1-a8, échec !', state:{rook:1, fl:1}, dur:3800, tag:'exemple'},
+    {caption:'Ses pions lui barrent toute sortie.', state:{mur:0, fl:0, cage:1, att:1, ray:1}, dur:5000, tag:'règle'},
+    {caption:'Aucune sortie : échec et mat.', state:{mat:1, formula:1}, dur:4200, tag:'règle'},
+    {caption:'h7-h6 : une fenêtre pour le roi.', state:{fen:1}, dur:5000, tag:'contre-exemple'},
+    {caption:'À toi : bouge un pion noir.', state:{handles:1}, hold:true}
+  ],
+  formula:'<span>Roi enfermé par ses <b style="color:var(--c1)">pions</b> = <b style="color:var(--good)">mat du couloir</b>.</span>',
+  hint:'✋ glisse un pion noir d’une case (f, g ou h)',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    /* surlignages : pions désignés (c3), sorties du roi (c2), cases attaquées (c1) */
+    this.mur=B.hl('mur',ctx.col.c3);
+    this.sortiesH=B.hl('sorties',ctx.col.c2);
+    this.dang=B.hl('dang',ctx.col.c1);
+    for(const n of ['mur','sorties','dang']) ctx.layer(n).setAttribute('pointer-events','none');
+    /* pièces de la position du scénario */
+    this.roiN=B.piece('bK','g8','pieces');
+    this.roiB=B.piece('wK','g1','pieces');
+    this.tour=B.piece('wR','a1','pieces');
+    this.pf=B.piece('bP','f7','pieces');
+    this.pg=B.piece('bP','g7','pieces');
+    this.ph=B.piece('bP','h7','pieces');
+    /* flèches : le coup Ta1-a8 (acc), puis le rayon d'échec de la tour (c1) */
+    this.coup=B.fleche('fleches',ctx.col.acc);
+    this.ray=B.fleche('fleches',ctx.col.c1);
+    ctx.layer('fleches').setAttribute('pointer-events','none');
+    /* anneaux du couloir autour des pions, anneau de glisse, étiquette fenêtre */
+    const MK=ctx.layer('marques'); MK.setAttribute('pointer-events','none');
+    this.anneau={};
+    for(const q of ['f7','g7','h7']){ const c=B.pt(q);
+      this.anneau[q]=ctx.el(MK,'circle',{cx:c.x,cy:c.y,r:B.c*.46,fill:'none',stroke:ctx.col.c1,'stroke-width':5,opacity:0}); }
+    this.lblFen=ctx.el(MK,'text',{x:532,y:136,'font-size':26,'font-weight':700,fill:ctx.col.c2,opacity:0});
+    this.lblFen.textContent='fenêtre';
+    this.ring=ctx.el(MK,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    /* panneau de droite : le roi noir, le verdict en grand, ses sorties */
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(P,'g',{transform:'translate(765 66) scale(1.2)'}); this.ico.innerHTML=ECH.dessin('bK');
+    this.lblRoi=ctx.el(P,'text',{x:825,y:216,'text-anchor':'middle','font-size':26,fill:ctx.col.muted});
+    this.lblRoi.textContent='roi noir';
+    this.vd=ctx.el(P,'text',{x:825,y:300,'text-anchor':'middle','font-size':64,'font-weight':700,fill:ctx.col.c1});
+    this.seul=ctx.el(P,'text',{x:825,y:344,'text-anchor':'middle','font-size':28,'font-weight':700,fill:ctx.col.c1,opacity:0});
+    this.seul.textContent='seulement';
+    this.sep=ctx.el(P,'line',{x1:712,y1:376,x2:938,y2:376,stroke:ctx.col.line,'stroke-width':3});
+    this.lblS=ctx.el(P,'text',{x:825,y:406,'text-anchor':'middle','font-size':26,fill:ctx.col.muted});
+    this.lblS.textContent='sorties du roi';
+    this.nbS=ctx.el(P,'text',{x:825,y:466,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.c2});
+    this.nbS.textContent='2';
+    /* les trois pions noirs se glissent : une case en avant ou en arrière sur leur colonne ;
+       toute autre case les fait revenir à leur place (avancer ou reculer d'une case) */
+    this.pp={f:'f7',g:'g7',h:'h6'};
+    this.wasInter=false; this.dragF=null; this.dragPt=null; this.hover=null;
+    const self=this;
+    const pion=(pc,f)=>{ ctx.drag(pc.g, pt=>{
+        if(ctx.state.handles<.5) return;
+        if(!self.dragF){ self.dragF=f; pc.g.parentNode.appendChild(pc.g); pc.g.focus({preventScroll:true}); }
+        self.dragPt={x:ctx.clamp(pt.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(pt.y,B.y+2,B.y+B.taille-2)};
+        self.hover=B.case(self.dragPt);
+      }, ()=>{}, ()=>{
+        if(ctx.state.handles>=.5 && self.dragF && self.hover && self.hover[0]===self.dragF
+           && (self.hover[1]==='6'||self.hover[1]==='7')) self.pp[self.dragF]=self.hover;
+        self.dragF=null; self.dragPt=null; self.hover=null;
+      }); };
+    pion(this.pf,'f'); pion(this.pg,'g'); pion(this.ph,'h');
+  },
+  reset(){ this.pp={f:'f7',g:'g7',h:'h6'}; this.dragF=null; this.dragPt=null; this.hover=null; },
+  render(ctx,s,t){
+    const B=this.B, inter=s.handles>.5;
+    if(inter && !this.wasInter) this.pp={f:'f7',g:'g7',h:'h6'};
+    this.wasInter=inter;
+    /* position affichée : FEN du scénario, puis le coup Ta1-a8 et la fenêtre h7-h6 */
+    const pos={...POS0};
+    if(inter||s.rook>.5){ delete pos.a1; pos.a8='wR'; }
+    if(inter){ for(const f of ['f','g','h']) delete pos[f+'7'];
+      pos[this.pp.f]='bP'; pos[this.pp.g]='bP'; pos[this.pp.h]='bP'; }
+    else if(s.fen>.5){ delete pos.h7; pos.h6='bP'; }
+    const cibles=CH.cibles(pos,'g8');
+    const etat=CH.etat(pos,'b');
+    /* pièces : la tour monte, le pion h ouvre la fenêtre, le pion glissé suit le doigt */
+    this.roiN.set('g8',1); this.roiB.set('g1',1);
+    this.tour.set(ctx.lerp(B.pt('a1'),B.pt('a8'),inter?1:s.rook),1);
+    if(inter){
+      this.pf.set((this.dragF==='f'&&this.dragPt)?this.dragPt:B.pt(this.pp.f),1,this.dragF==='f'?1.12:1);
+      this.pg.set((this.dragF==='g'&&this.dragPt)?this.dragPt:B.pt(this.pp.g),1,this.dragF==='g'?1.12:1);
+      this.ph.set((this.dragF==='h'&&this.dragPt)?this.dragPt:B.pt(this.pp.h),1,this.dragF==='h'?1.12:1);
+    }else{
+      this.pf.set('f7',1); this.pg.set('g7',1);
+      this.ph.set(ctx.lerp(B.pt('h7'),B.pt('h6'),s.fen),1);
+    }
+    /* surlignages calculés : les trois pions (c3), les sorties du roi (c2), f8-h8 attaquées (c1) */
+    this.mur.set(['f7','g7','h7'], inter?0:s.mur);
+    this.sortiesH.set(cibles, Math.max(s.mur,s.fen));
+    this.dang.set(['f8','h8'], s.att);
+    /* anneaux du couloir : celui du pion h s'efface quand la fenêtre s'ouvre */
+    this.anneau.f7.setAttribute('opacity', inter?0:s.cage);
+    this.anneau.g7.setAttribute('opacity', inter?0:s.cage);
+    this.anneau.h7.setAttribute('opacity', inter?0:s.cage*(1-s.fen));
+    this.coup.set('a1','a8', inter?0:s.fl);
+    this.ray.set('a8','g8', .9*s.ray);
+    this.lblFen.setAttribute('opacity', s.fen*(cibles.includes('h7')?1:0));
+    /* anneau du pion glissé */
+    if(inter && this.dragF && this.dragPt) ctx.set(this.ring,{cx:this.dragPt.x,cy:this.dragPt.y,opacity:1});
+    else this.ring.setAttribute('opacity',0);
+    /* panneau : verdict en direct (mat en vert, échec en orange) et sorties du roi */
+    const p=s.panel;
+    let mot='', coul=ctx.col.c1, seul=0;
+    if(s.mat<.5){ if(CH.echec(pos,'b')) mot='échec'; }
+    else if(etat==='mat'){ mot='mat'; coul=ctx.col.good; }
+    else if(etat==='echec'){ mot='échec'; seul=1; }
+    this.box.setAttribute('opacity',p);
+    this.ico.setAttribute('opacity',p);
+    this.lblRoi.setAttribute('opacity',p);
+    this.vd.textContent=mot; this.vd.setAttribute('fill',coul); this.vd.setAttribute('opacity',p);
+    this.seul.setAttribute('opacity', p*(seul?s.fen:0));
+    this.sep.setAttribute('opacity',p);
+    this.lblS.setAttribute('opacity',p);
+    this.nbS.textContent=cibles.length; this.nbS.setAttribute('opacity',p);
+  }
+});
+</script></body></html>

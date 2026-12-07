@@ -108,6 +108,8 @@ VM.run({
     });
     E.halo=CS.map(ci=>el(Lhd,'circle',{r:18,fill:ci,'fill-opacity':0}));
     E.halo.forEach((h,i)=>{
+      h.dataset.nom='Point P'+i;
+      h.lumenValeur=()=>`P${i} (${pts['P'+i].x.toFixed(0)}, ${pts['P'+i].y.toFixed(0)})`;
       c.drag(h,p=>{
         p={x:c.clamp(p.x,55,625), y:c.clamp(p.y,60,495)};
         const P=[pts.P0,pts.P1,pts.P2,pts.P3];
@@ -153,6 +155,12 @@ VM.run({
       E.sh=el(E.slG,'circle',{r:16,fill:col.c3,'fill-opacity':0});
       E.sk=el(E.slG,'circle',{r:10,fill:col.c3,stroke:col.panel,'stroke-width':2.5});
       const onS=p=>{ c.state.t=c.clamp((p.x-SX0)/(SX1-SX0),0,1); c.stop('t'); };
+      E.sk.dataset.nom='Curseur du paramètre t';
+      E.sk.lumenValeur=()=>`t = ${c.state.t.toFixed(2)}`;
+      E.sh.dataset.nom='Curseur du paramètre t';
+      E.sh.lumenValeur=()=>`t = ${c.state.t.toFixed(2)}`;
+      E.hit.dataset.nom='Curseur du paramètre t';
+      E.hit.lumenValeur=()=>`t = ${c.state.t.toFixed(2)}`;
       c.drag(E.sk,onS);
       c.drag(E.sh,onS);
       c.drag(E.hit,onS);

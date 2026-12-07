@@ -69,6 +69,9 @@ VM.run({
           if(c.dist(p,o1)>60&&c.dist(p,o2)>60&&aire2>6000) pts[n]=p;
         }
       },()=>{ c.state.k=kEff; c.state.wobble=0; c.stop('k','wobble'); });
+      halo.dataset.nom='Point '+n;
+      if(n==='M'||n==='N') halo.lumenValeur=()=>`k = ${Math.abs(c.state.k).toFixed(2).replace('.',',')}`;
+      else halo.lumenValeur=()=>`${n} (${pts[n].x.toFixed(0)}, ${pts[n].y.toFixed(0)})`;
     });
   },
   render(c,s,t){

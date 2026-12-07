@@ -73,6 +73,9 @@ VM.run({
       const lab=el(g,'text',{fill:col.ink,'font-size':19,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central'});
       lab.textContent=n;
       E.V[n]={g,halo,dot,lab};
+      halo.dataset.nom='Sommet '+n;
+      halo.lumenValeur=()=>{ const P=pts[n];
+        return n+' ('+((P.x-GX)/CELL).toFixed(1)+', '+((P.y-GY)/CELL).toFixed(1)+') px'; };
       c.drag(halo,p=>{ pts[n]={x:c.clamp(p.x,GX+8,GX+COLS*CELL-8), y:c.clamp(p.y,GY+8,GY+ROWS*CELL-8)}; });
     });
     // right panel: current pixel, edge values at P (cell units), counters

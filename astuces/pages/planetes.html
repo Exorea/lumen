@@ -154,6 +154,11 @@ VM.run({
       const hit=c.el(TO,'circle',{r:22,fill:'transparent'});
       hit.style.pointerEvents='none';
       this.Q.push({dot,ring,lab,hit});
+      hit.dataset.nom='Planète '+PLAN[i];
+      hit.lumenValeur=()=>{ const q=this.q; if(!q) return '';
+        if(q.pl[i]) return 'posée sur son orbite';
+        if(q.drag===i&&q.cur) return 'en cours de déplacement';
+        return 'à placer'; };
       c.drag(hit,
         p=>{ if(this.q.pl[i]||c.state.handles<0.5) return;
              this.q.cur={x:c.clamp(p.x,44,636),y:c.clamp(p.y,44,496)}; },

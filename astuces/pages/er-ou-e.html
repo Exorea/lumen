@@ -104,6 +104,8 @@ VM.run({
     // ----- glisser les jetons (dernière étape) -----
     this.pe={x:0,y:0}; this.pr={x:0,y:0};
     const zone=p=>(p.x>215&&p.x<395&&p.y>80&&p.y<240);
+    this.gE.dataset.nom='Jeton « é »';
+    this.gE.lumenValeur=()=>c.state.pick===1?'posé dans le trou':'libre';
     c.drag(this.gE,
       p=>{ this.pe=p; c.stop('ex','ey'); c.state.ex=c.clamp(p.x,90,590); c.state.ey=c.clamp(p.y,90,460); },
       p=>{ this.pe=p; },
@@ -112,6 +114,8 @@ VM.run({
                            c.stop('rx','ry'); s.rx=440; s.ry=320; this.tP=this.lastT; }
         else{ c.stop('ex','ey'); s.ex=250; s.ey=320;
               if(s.pick===1){ c.stop('pick'); s.pick=0; } } });
+    this.gR.dataset.nom='Jeton « er »';
+    this.gR.lumenValeur=()=>c.state.pick===2?'posé dans le trou':'libre';
     c.drag(this.gR,
       p=>{ this.pr=p; c.stop('rx','ry'); c.state.rx=c.clamp(p.x,90,590); c.state.ry=c.clamp(p.y,90,460); },
       p=>{ this.pr=p; },

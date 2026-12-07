@@ -99,8 +99,12 @@ VM.run({
     el(E.h2,'tspan',{fill:col.muted}).textContent=', 1, 1)';
     // drags (pointer events enabled only on the last step)
     c.drag(E.planeHalo, p=>{ c.state.d=c.clamp((p.x-EYE.x)/S,DMIN,DMAX); }, ()=>c.stop('d'));
+    E.planeHalo.dataset.nom='Plan d\'image';
+    E.planeHalo.lumenValeur=()=>`d = ${c.state.d.toFixed(2)}`;
     for(let i=0;i<3;i++){ const k='z'+(i+1);
       c.drag(E.halo[i], p=>{ c.state[k]=c.clamp((p.x-EYE.x)/S,ZMIN,ZMAX); }, ()=>c.stop(k));
+      E.halo[i].dataset.nom=`Poteau ${i+1}`;
+      E.halo[i].lumenValeur=()=>`z = ${c.state[k].toFixed(2)}`;
     }
   },
   render(c,s,t){

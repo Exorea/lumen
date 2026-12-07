@@ -76,6 +76,8 @@ VM.run({
     L.cc=c.el(S,'g',{});
     L.cC=PC.map((p,i)=>cardChip(c,L.cc,60,186+i*26,80,22,p[1],p[2]?col.c2:col.c1));
     c.drag(L.cc,p=>{ c.stop('u'); c.state.u=c.clamp((p.x-100)/96,0,0.8); });
+    L.cc.dataset.nom='Programme C';
+    L.cc.lumenValeur=()=>{const n=Math.floor(c.clamp(c.state.u,0,0.8)*10);return n+' case'+(n>1?'s':'')+' écrite'+(n>1?'s':'');};
     // mémoire centrale : 8 cases, adresses 0…7
     const M=c.layer('mem');
     c.el(M,'rect',{x:230,y:120,width:220,height:360,rx:14,fill:col.panel,stroke:col.line,'stroke-width':3});

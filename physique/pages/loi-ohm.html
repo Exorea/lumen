@@ -118,7 +118,9 @@ VM.run({
     this.valR=txt(S,888,449,'100\u00A0Ω',c.col.c3,18,'start',700);
     txt(S,725,466,'50\u00A0Ω',mut,16); txt(S,870,466,'500\u00A0Ω',mut,16);
     this.sliders=S; c.set(S,{opacity:0});
+    this.hU.dataset.nom='Curseur de la tension U'; this.hU.lumenValeur=()=>`U = ${VM.fmt(c.state.u,1)}\u00A0V`;
     c.drag(this.hU,p=>{ c.stop('u'); c.state.u=c.clamp((p.x-725)/145*24,0,24); });
+    this.hR.dataset.nom='Curseur de la résistance R'; this.hR.lumenValeur=()=>`R = ${VM.fmt(c.state.r,0)}\u00A0Ω`;
     c.drag(this.hR,p=>{ c.stop('r'); c.state.r=c.clamp(50+(p.x-725)/145*450,50,500); });
 
     this.fU=c.formula.querySelector('#fU');

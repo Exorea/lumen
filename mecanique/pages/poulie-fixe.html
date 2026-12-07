@@ -90,6 +90,8 @@ VM.run({
     c.el(PA,'text',{x:700,y:468,'font-size':16,fill:c.col.muted}).textContent='poulie sans frottement';
     // poignée de la dernière étape : glisser la main verticalement
     c.drag(this.hHand,p=>{ c.stop('d'); c.state.d=c.clamp((p.y-(HT0+14))/K,0,1); });
+    this.hHand.dataset.nom='Main qui tire la corde';
+    this.hHand.lumenValeur=()=>`d = ${fmtM(c.state.d)}`;
   },
   render(c,s,t){
     const R=R0+s.grow*22, d=s.d, bx=CX-R, hx=CX+R;

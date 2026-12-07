@@ -204,6 +204,8 @@ VM.run({
     E.hYaw=el(Lhd,'circle',{r:16,fill:col.acc,opacity:0});
     E.gYaw=el(Lhd,'circle',{r:7,fill:col.acc,stroke:col.bg,'stroke-width':2.5,'pointer-events':'none',opacity:0});
     E.yawT=el(Lhd,'text',{fill:col.acc,'font-size':15,'font-weight':700,opacity:0}); E.yawT.textContent='yaw';
+    E.hYaw.dataset.nom='Lacet de la maison';
+    E.hYaw.lumenValeur=()=>`lacet = ${c.state.yawObj.toFixed(2)} rad`;
     c.drag(E.hYaw,p=>{
       const q=screenToY0(p,cam1);
       if(q && Math.hypot(q.x,q.z)>0.2) c.state.yawObj=Math.atan2(q.z,q.x);
@@ -215,6 +217,8 @@ VM.run({
     E.slVal=el(E.sl,'text',{x:SL.x1+10,y:SL.y+5,'text-anchor':'start',fill:col.ink,'font-size':16,class:'mono'});
     E.hSl=el(E.sl,'circle',{r:15,fill:col.acc});
     E.gSl=el(E.sl,'circle',{r:7,fill:col.c2,stroke:col.bg,'stroke-width':2.5,'pointer-events':'none'});
+    E.hSl.dataset.nom='Lacet de la caméra';
+    E.hSl.lumenValeur=()=>`camYaw = ${c.state.camYaw.toFixed(2)} rad`;
     c.drag(E.hSl,p=>{
       c.state.camYaw=c.clamp(SL.lo+(p.x-SL.x0)/(SL.x1-SL.x0)*(SL.hi-SL.lo),SL.lo,SL.hi);
     },()=>c.stop('camYaw'));

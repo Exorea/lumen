@@ -113,6 +113,8 @@ VM.run({
     this.vP2=txt(this.sld,940,466,'',c.col.acc,22,'end',700);
     this.gripZone=c.el(this.sld,'rect',{x:690,y:346,width:260,height:72,fill:'transparent'});
     c.drag(this.gripZone,p=>{ c.stop('r2'); c.state.r2=Math.round(10+c.clamp((p.x-SX0)/(SX1-SX0),0,1)*50); });
+    this.gripZone.dataset.nom='Résistance R₂';
+    this.gripZone.lumenValeur=()=>`R₂ = ${c.state.r2} Ω`;
     this.fSer=c.formula.querySelector('#fSer');
     this.fDer=c.formula.querySelector('#fDer');
     this.fSerV=c.formula.querySelector('#fSerV');

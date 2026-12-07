@@ -51,6 +51,8 @@ VM.run({
       const tx=c.el(g,'text',{x:x+w/2,y:79,'font-size':20,'text-anchor':'middle',fill:c.col.muted});
       tx.textContent=b[1];
       c.drag(g,()=>{},()=>{ if(c.state.handles<.5) return; setMode(m); });
+      g.dataset.nom='Bouton '+b[1];
+      g.lumenValeur=()=>MODES[m].tok.length+'\u00A0tokens';
       this.btns.push({m:m,g:g,r:r,t:tx});
     });
     // les morceaux de chaque phrase
@@ -78,7 +80,11 @@ VM.run({
       let x=340-(total+(n-1)*gap)/2;
       items.forEach((it,i)=>{ it.x1=x; it.gap=gap; x+=it.w+gap; });
       this.chips[m]={grp:grp,items:items,n:n};
-      items.forEach(it=>c.drag(it.g,()=>{},()=>{ if(c.state.handles<.5) return; RC.t0=lastT; }));
+      items.forEach(it=>{
+        c.drag(it.g,()=>{},()=>{ if(c.state.handles<.5) return; RC.t0=lastT; });
+        it.g.dataset.nom='Morceau «\u00A0'+it.word.textContent+'\u00A0»';
+        it.g.lumenValeur=()=>'n°\u00A0'+fmtTok(NUM[it.word.textContent]);
+      });
     }
     // flèche et boîte : la suite de numéros reçue par le modèle
     this.ar=c.arrow(L,c.col.muted,3.5);

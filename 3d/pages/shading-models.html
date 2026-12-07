@@ -176,6 +176,8 @@ VM.run({
     E.cLab=el(Llt,'text',{x:LC.x,y:LC.y-LR-14,'text-anchor':'middle','font-size':16,fill:col.muted,opacity:0}); E.cLab.textContent='light';
     E.lDot=el(Llt,'circle',{r:8,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
     E.halo=el(Lh,'circle',{r:16,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2.5,opacity:0});
+    E.halo.dataset.nom='Direction de la lumière';
+    E.halo.lumenValeur=()=>{ let d=c.state.lightA*180/Math.PI; d=((d%360)+360)%360; if(d>180)d-=360; return 'θ = '+Math.round(d)+'°'; };
     c.drag(E.halo,p=>{ c.state.lightA=Math.atan2(p.y-LC.y, p.x-LC.x); c.stop('lightA'); });
     // labels under each sphere
     E.lab=[['flat','per face',col.c1],['Gouraud','per vertex',col.c2],['Phong','per pixel',col.acc]].map(([n,sub,cc],k)=>{

@@ -189,10 +189,16 @@ VM.run({
     E.dv=el(E.slg,'text',{x:940,y:478,'text-anchor':'end',fill:col.ink,'font-size':15,class:'mono'});
     el(E.slg,'line',{x1:700,y1:494,x2:940,y2:494,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
     E.dh=el(E.slg,'circle',{r:9,fill:col.acc,'fill-opacity':.3,stroke:col.acc,'stroke-width':2.5});
+    E.nh.dataset.nom='Indice du verre';
+    E.nh.lumenValeur=()=>`n = ${c.state.n.toFixed(2)}`;
     c.drag(E.nh,p=>{ c.state.n=c.clamp(1+(p.x-700)/240*1.4,1,2.4); c.stop('n'); });
+    E.dh.dataset.nom='Profondeur du tracé';
+    E.dh.lumenValeur=()=>`profondeur = ${c.state.depth.toFixed(1)}`;
     c.drag(E.dh,p=>{ c.state.depth=c.clamp((p.x-700)/240*5,0,5); c.stop('depth'); });
     /* --- eye ray handle --- */
     E.h=el(Lhd,'circle',{r:15,fill:col.c3,'fill-opacity':.2,stroke:col.c3,'stroke-width':2.5,opacity:0});
+    E.h.dataset.nom='Angle du rayon';
+    E.h.lumenValeur=()=>`angle = ${(c.state.ang/D2R).toFixed(0)}°`;
     c.drag(E.h,p=>{ c.state.ang=c.clamp(Math.atan2(p.y-O.y*S,p.x-O.x*S),ANGLO,ANGHI); c.stop('ang'); });
     /* --- formula spans --- */
     E.f=['fS','fT','fV','v1','v2','vc'].map(id=>document.getElementById(id));

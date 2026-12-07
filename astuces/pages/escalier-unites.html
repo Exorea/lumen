@@ -77,6 +77,8 @@ VM.run({
     this.virg.textContent=',';
     this.po=c.el(MAR,'circle',{cx:126,cy:107,r:16,fill:'none',stroke:c.col.acc,'stroke-width':4});
     this.hit=c.el(MAR,'circle',{cx:126,cy:107,r:30,fill:'transparent'});
+    this.hit.dataset.nom='Virgule des unités';
+    this.hit.lumenValeur=()=>'position : '+U[Math.round(c.clamp(c.state.pd,0,6))];
     c.drag(this.hit,
       p=>{ c.stop('pd'); c.state.pd=c.clamp((p.x-126)/82,0,6); },
       ()=>{},

@@ -133,6 +133,8 @@ VM.run({
     E.handS=el(Lh,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
     E.grab=el(Lh,'rect',{x:FX,y:FY,width:FW,height:FH,fill:'none','pointer-events':'all',opacity:0});
     E.grab.style.pointerEvents='none'; E.haloS.style.pointerEvents='none';
+    E.grab.dataset.nom='Pixel sélectionné';
+    E.grab.lumenValeur=()=>`(${c.state.hx}, ${c.state.hy})`;
     c.drag(E.grab,p=>{                        // drag over the grid: snap to the cell under the pointer
       const z=1+2*c.state.zoom, zx=FX+ZC.x, zy=FY+ZC.y;
       const wx=zx+(p.x-zx)/z, wy=zy+(p.y-zy)/z;   // invert the zoom transform
@@ -141,6 +143,8 @@ VM.run({
       c.state.hy=c.clamp(Math.floor((wy-FY)/R.ch),0,R.rows-1);
       c.stop('hx','hy');
     });
+    E.haloS.dataset.nom='Résolution de l’image';
+    E.haloS.lumenValeur=()=>{const G=RES[c.clamp(Math.round(c.state.res),0,3)];return `${G.c}×${G.r} pixels`;};
     c.drag(E.haloS,p=>{ c.state.res=c.clamp(Math.round((p.x-690)/240*3),0,3); c.stop('res'); });
     E.fW=document.getElementById('fW'); E.fH=document.getElementById('fH');
     E.fP=document.getElementById('fP'); E.fR=document.getElementById('fR');

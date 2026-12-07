@@ -153,11 +153,15 @@ VM.run({
     E.lHalo=el(Lhd,'circle',{r:21,fill:col.c3,stroke:col.c3,'stroke-width':2,opacity:0});
     E.sHalo=el(Lhd,'circle',{r:13,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
     const wMax=()=>Math.min(1.1,6.15-c.state.lx,Math.max(0.05,c.state.lx-0.45));
+    E.lHalo.dataset.nom='Lumière L';
+    E.lHalo.lumenValeur=()=>`L (${c.state.lx.toFixed(2)}, ${c.state.ly.toFixed(2)})`;
     c.drag(E.lHalo,p=>{
       c.state.lx=clamp(p.x/S,1.2,5.9); c.state.ly=clamp(p.y/S,0.6,2.4);
       c.state.lsize=clamp(c.state.lsize,0.05,wMax());
       c.stop('lx','ly','lsize');
     });
+    E.sHalo.dataset.nom='Largeur de la lumière';
+    E.sHalo.lumenValeur=()=>`w = ${clamp(c.state.lsize,0.05,wMax()).toFixed(2)}`;
     c.drag(E.sHalo,p=>{
       c.state.lsize=clamp(p.x/S-c.state.lx,0.05,wMax());
       c.stop('lsize');

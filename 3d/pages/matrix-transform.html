@@ -92,6 +92,10 @@ VM.run({
       const ex=c.clamp((p.x-OX)/S,-4,4), ey=c.clamp((OY-p.y)/S,-4,4);
       if(isI){ c.state.a=ex; c.state.c=ey; } else { c.state.b=ex; c.state.d=ey; }
     },()=>c.stop('a','b','c','d'));
+    E.haloI.dataset.nom='Pointe du vecteur i′';
+    E.haloI.lumenValeur=()=>`i′ = (${fmt(c.state.a)}, ${fmt(c.state.c)})`;
+    E.haloJ.dataset.nom='Pointe du vecteur j′';
+    E.haloJ.lumenValeur=()=>`j′ = (${fmt(c.state.b)}, ${fmt(c.state.d)})`;
     bind(E.haloI,true); bind(E.haloJ,false);
     // right panel (x 680–960), all text ≥ 16 px
     const P=layer('panel');

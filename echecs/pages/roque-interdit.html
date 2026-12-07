@@ -1,0 +1,176 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Quand le roque est interdit</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Quand le roque est interdit : une position vérifiée par étape, les deux flèches (petit et grand roque)
+   en c2 si légal, en c1 barrée si interdit. Légalité, échec et cases attaquées : calculés par CH, jamais en dur.
+   Dernière étape : la tour noire se déplace, sa carte d'attaques et les deux flèches se recalculent en direct. */
+const FENS=[
+  'r3k2r/8/8/8/8/8/8/R3K2R',   // le roi a déjà bougé : aucun roque
+  'r3k2r/8/8/8/8/8/8/R3K2R',   // la tour h1 a déjà bougé : petit roque interdit
+  '4k3/8/8/8/8/8/8/R3KB1R',    // un fou sur le chemin
+  '4r1k1/8/8/8/8/8/8/R3K2R',   // le roi est en échec
+  '5rk1/8/8/8/8/8/8/R3K2R',    // f1 attaquée : traversée interdite
+  '6rk/8/8/8/8/8/8/R3K2R',     // g1 attaquée : arrivée interdite
+  '1r2k3/8/8/8/8/8/8/R3K2R'    // b1 attaquée : la tour, elle, peut passer
+];
+const STS=[{roque:''},{roque:'Q'},{roque:'KQ'},{roque:'KQ'},{roque:'KQ'},{roque:'KQ'},{roque:'KQ'}];
+const STD={roque:'KQ'};
+const CONDTXT=['roi jamais bougé','tour jamais bougée','chemin libre','roi pas en échec','route non attaquée'];
+const RAYE=[0,0,0,1,0,0,0,0], RAYF=[0,0,0,0,1,0,0,0], RAYG=[0,0,0,0,0,1,0,0];
+const RING6=[0,0,0,0,0,0,1,0], ACC7=[0,0,0,0,0,0,0,1];
+function conds(pos,st){ // les 5 conditions du roque : vrai = non respectée
+  const dr=st.roque||'';
+  return [
+    !(dr.includes('K')||dr.includes('Q')),
+    dr.includes('K')!==dr.includes('Q'),
+    ['f1','g1','b1','c1','d1'].some(q=>pos[q]),
+    CH.echec(pos,'w'),
+    ['f1','g1','d1','c1'].some(q=>CH.attaquee(pos,q,'b'))
+  ];
+}
+VM.run({
+  title:'Quand le roque est interdit', level:'Règles spéciales',
+  base:{eta:0, deja:0, montre:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Roi déjà bougé : aucun roque.', state:{panel:1, deja:1}, tween:2400, dur:5200, tag:'règle'},
+    {caption:'Tour déjà bougée : petit roque interdit.', state:{eta:1}, dur:4600, tag:'règle'},
+    {caption:'Un fou gêne le passage.', state:{eta:2}, dur:4400, tag:'règle'},
+    {caption:'Roi en échec : aucun roque.', state:{eta:3}, dur:4400, tag:'règle'},
+    {caption:'f1 attaquée : traversée interdite.', state:{eta:4}, dur:4400, tag:'règle'},
+    {caption:'g1 attaquée : arrivée interdite.', state:{eta:5}, dur:4400, tag:'règle'},
+    {caption:'La tour, elle, peut traverser b1.', state:{eta:6, montre:1}, tween:2600, dur:6400, tag:'limite'},
+    {caption:'À toi : déplace la tour noire.', state:{eta:7, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Roque : ni bougé, ni gêné, ni en échec, ni sur case attaquée.</span>',
+  hint:'✋ glisse la tour noire',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.POS=FENS.map(f=>CH.pos(f));
+    this.bsq='f8'; this.hover=null; this.dragP=null;
+    // surlignages des cases attaquées par les noirs (calculés dans render)
+    this.dangA=B.hl('dangA',ctx.col.c1); this.dangB=B.hl('dangB',ctx.col.c1);
+    for(const n of ['dangA','dangB']) ctx.layer(n).setAttribute('pointer-events','none');
+    // anneaux : b1 traversée par la tour (c3), tour manipulée (acc)
+    const M=ctx.layer('marques'); M.setAttribute('pointer-events','none');
+    this.ringB=ctx.el(M,'circle',{cx:B.pt('b1').x,cy:B.pt('b1').y,r:B.c*.38,fill:'none',stroke:ctx.col.c3,'stroke-width':6,opacity:0});
+    this.ringN=ctx.el(M,'circle',{r:B.c*.44,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    // pièces : les deux camps, visibilité par étape ; la tour noire manipulable est au-dessus
+    this.ta1=B.piece('wR','a1','pieces'); this.roi=B.piece('wK','e1','pieces'); this.th1=B.piece('wR','h1','pieces');
+    this.autres=[['wB','f1'],['bR','a8'],['bK','e8'],['bR','h8'],['bR','e8'],['bK','g8'],['bR','g8'],['bK','h8'],['bR','b8']]
+      .map(pair=>({tp:pair[0], sq:pair[1], p:B.piece(pair[0],pair[1],'pieces')}));
+    this.tourN=B.piece('bR','f8','pieces');
+    // flèches des deux roques : c2 si légal, c1 barrée si interdit (légalité calculée par CH.cibles)
+    const F=ctx.layer('fleches'); F.setAttribute('pointer-events','none');
+    this.petC2=B.fleche('fleches',ctx.col.c2); this.petC1=B.fleche('fleches',ctx.col.c1);
+    this.graC2=B.fleche('fleches',ctx.col.c2); this.graC1=B.fleche('fleches',ctx.col.c1);
+    this.barP=ctx.el(F,'line',{x1:B.pt('f1').x,y1:B.pt('f1').y-24,x2:B.pt('f1').x,y2:B.pt('f1').y+24,stroke:ctx.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    this.barG=ctx.el(F,'line',{x1:B.pt('d1').x,y1:B.pt('d1').y-24,x2:B.pt('d1').x,y2:B.pt('d1').y+24,stroke:ctx.col.c1,'stroke-width':6,'stroke-linecap':'round'});
+    this.labP=ctx.el(F,'text',{x:B.pt('g1').x+36,y:B.pt('g1').y-56,'text-anchor':'middle','font-size':19,fill:ctx.col.muted}); this.labP.textContent='petit';
+    this.labG=ctx.el(F,'text',{x:B.pt('c1').x,y:B.pt('c1').y-56,'text-anchor':'middle','font-size':19,fill:ctx.col.muted}); this.labG.textContent='grand';
+    this.rayE=ctx.arrow(F,ctx.col.c1,5); this.rayF=ctx.arrow(F,ctx.col.c1,5); this.rayG=ctx.arrow(F,ctx.col.c1,5);
+    // panneau de droite : les 5 conditions (celle en cause s'allume) et le verdict en grand
+    const L=ctx.layer('panneau'); L.setAttribute('pointer-events','none');
+    this.box=ctx.el(L,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(799 56) scale(0.52)'}); this.ico.innerHTML=ECH.dessin('wK');
+    this.tit=ctx.el(L,'text',{x:825,y:140,'text-anchor':'middle','font-size':26,'font-weight':700,fill:ctx.col.ink}); this.tit.textContent='Les 5 conditions';
+    this.sep=ctx.el(L,'line',{x1:712,y1:370,x2:938,y2:370,stroke:ctx.col.line,'stroke-width':3});
+    this.rows=CONDTXT.map((txt,i)=>{
+      const y=174+i*44;
+      const off=ctx.el(L,'circle',{cx:712,cy:y-8,r:6,fill:ctx.col.line});
+      const on=ctx.el(L,'circle',{cx:712,cy:y-8,r:6,fill:ctx.col.c1});
+      const to=ctx.el(L,'text',{x:730,y,'font-size':24,fill:ctx.col.muted}); to.textContent=txt;
+      const tn=ctx.el(L,'text',{x:730,y,'font-size':24,'font-weight':700,fill:ctx.col.c1}); tn.textContent=txt;
+      return {off,on,to,tn};
+    });
+    this.nb=ctx.el(L,'text',{x:825,y:436,'text-anchor':'middle','font-size':72,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:468,'text-anchor':'middle','font-size':24,fill:ctx.col.ink});
+    // la tour noire suit le doigt, se pose sur une case légale, sinon revient (CH.cibles)
+    const self=this;
+    ctx.drag(this.tourN.g,
+      p=>{ if(ctx.state.handles<.5) return;
+        self.dragP={x:ctx.clamp(p.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(p.y,B.y+2,B.y+B.taille-2)};
+        const c=B.case(self.dragP); if(c) self.hover=c; },
+      ()=>{},
+      ()=>{ if(ctx.state.handles>=.5 && self.hover){
+          if(CH.cibles(self.posI(self.bsq),self.bsq).includes(self.hover)) self.bsq=self.hover; }
+        self.hover=null; self.dragP=null; });
+  },
+  reset(){ this.bsq='f8'; this.hover=null; this.dragP=null; },
+  posI(sq){ const p={a1:'wR',e1:'wK',h1:'wR',g8:'bK'}; p[sq]='bR'; return p; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5;
+    if(!inter && (this.dragP||this.hover)){ this.dragP=null; this.hover=null; }
+    // étapes voisines (eta est interpolé) : tout se fond d'une étape à l'autre
+    const k0=ctx.clamp(Math.floor(s.eta),0,7), k1=Math.min(k0+1,7);
+    const fr=ctx.clamp(s.eta-k0,0,1), f=fr*fr*(3-2*fr);
+    // position interactive : la tour noire là où elle peut aller (case légale la plus proche du doigt)
+    let livePos=null, liveAtt=[];
+    if(k0===7||k1===7||inter){
+      let eff=this.bsq;
+      if(inter && this.dragP && this.hover && CH.cibles(this.posI(this.bsq),this.bsq).includes(this.hover)) eff=this.hover;
+      livePos=this.posI(eff);
+      liveAtt=CH.attaques(livePos,eff);
+    }
+    const posA=(k0===7)?livePos:this.POS[k0], stA=(k0===7)?STD:STS[k0];
+    const posB=(k1===7)?livePos:this.POS[k1], stB=(k1===7)?STD:STS[k1];
+    // légalité des deux roques, calculée par les règles
+    const petA=CH.cibles(posA,'e1',stA).includes('g1')?1:0;
+    const petB=CH.cibles(posB,'e1',stB).includes('g1')?1:0;
+    const graA=CH.cibles(posA,'e1',stA).includes('c1')?1:0;
+    const graB=CH.cibles(posB,'e1',stB).includes('c1')?1:0;
+    const pet=petA+(petB-petA)*f, gra=graA+(graB-graA)*f;
+    const A=ctx.smooth(.55,.95,s.deja)*(1-Math.sin(Math.PI*s.montre));
+    // flèches : c2 si légal, c1 barrée si interdit
+    this.petC2.set('e1','g1',pet*A);
+    this.petC1.set('e1','g1',(1-pet)*A);
+    this.barP.setAttribute('opacity',(1-pet)*A);
+    this.graC2.set('e1','c1',gra*A);
+    this.graC1.set('e1','c1',(1-gra)*A);
+    this.barG.setAttribute('opacity',(1-gra)*A);
+    this.labP.setAttribute('opacity',A); this.labG.setAttribute('opacity',A);
+    // rayons des tours noires vers les cases en cause (échec, f1, g1)
+    const bl=arr=>arr[k0]+(arr[k1]-arr[k0])*f;
+    this.rayE.set(B.pt('e8'),B.pt('e1'),.8*bl(RAYE));
+    this.rayF.set(B.pt('f8'),B.pt('f1'),.55*bl(RAYF));
+    this.rayG.set(B.pt('g8'),B.pt('g1'),.55*bl(RAYG));
+    // cases attaquées par les noirs sur la rangée 1 (calculées), ou carte complète de la tour glissée
+    const R=['e1','f1','g1','d1','c1','b1'];
+    const ctrA=CH.controle(posA,'b'), ctrB=CH.controle(posB,'b');
+    this.dangA.set((k0===7)?liveAtt:R.filter(q=>ctrA.has(q)),1-f);
+    this.dangB.set((k1===7)?liveAtt:R.filter(q=>ctrB.has(q)),f);
+    // anneaux : b1 (c3) à l'étape du grand roque, tour manipulée (acc) à la dernière
+    this.ringB.setAttribute('opacity',bl(RING6));
+    const acc=bl(ACC7);
+    if(acc>0.01){ const q=B.pt(this.bsq); ctx.set(this.ringN,{cx:q.x,cy:q.y,opacity:acc}); }
+    else this.ringN.setAttribute('opacity',0);
+    // pièces : rappel e1-f1-e1 du roi, grand roque animé à l'étape limite, le reste en fondu
+    const e1=B.pt('e1'), f1=B.pt('f1'), c1=B.pt('c1'), a1=B.pt('a1'), d1=B.pt('d1');
+    const kb=VM.tri(2*s.deja,0,1), roq=VM.tri(2*s.montre,0,1);
+    this.roi.set({x:e1.x+(f1.x-e1.x)*kb+(c1.x-e1.x)*roq, y:e1.y},1);
+    this.ta1.set({x:a1.x+(d1.x-a1.x)*roq, y:a1.y},1);
+    this.th1.set('h1',1);
+    for(const o of this.autres){
+      const va=posA[o.sq]===o.tp?1:0, vb=posB[o.sq]===o.tp?1:0;
+      o.p.set(o.sq,va+(vb-va)*f);
+    }
+    const visN=k=> k===7?1:(this.POS[k].f8==='bR'?1:0);
+    this.tourN.set((k0===7||k1===7)?(this.dragP||B.pt(this.bsq)):B.pt('f8'),
+      visN(k0)+(visN(k1)-visN(k0))*f, (this.dragP&&inter)?1.07:1);
+    // panneau : la condition en cause s'allume, le verdict se met à jour en direct
+    const p=s.panel;
+    this.box.setAttribute('opacity',p); this.ico.setAttribute('opacity',p);
+    this.tit.setAttribute('opacity',p); this.sep.setAttribute('opacity',p);
+    const cA=conds(posA,stA), cB=conds(posB,stB);
+    this.rows.forEach((r,i)=>{
+      const v=(cA[i]?1:0)+((cB[i]?1:0)-(cA[i]?1:0))*f;
+      r.off.setAttribute('opacity',(1-v)*p); r.on.setAttribute('opacity',v*p);
+      r.to.setAttribute('opacity',(1-v)*p); r.tn.setAttribute('opacity',v*p);
+    });
+    const n=Math.round(pet+gra);
+    this.nb.textContent=n; this.nb.setAttribute('fill',n>0?ctx.col.c2:ctx.col.c1); this.nb.setAttribute('opacity',p);
+    this.lbl.textContent=n===0?'aucun roque':(n===1?'roque possible':'roques possibles');
+    this.lbl.setAttribute('opacity',p);
+  }
+});
+</script></body></html>

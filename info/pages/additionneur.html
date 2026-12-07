@@ -45,7 +45,11 @@ VM.run({
       this.aD.push(c.el(g,'text',{x:X(i),y:247,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c1,'pointer-events':'none'}));
       const rb=c.el(g,'rect',{x:X(i)-40,y:302,width:80,height:72,rx:12,fill:c.col.bg,stroke:c.col.c2,'stroke-width':3});
       this.bD.push(c.el(g,'text',{x:X(i),y:353,'font-size':42,'font-weight':700,'text-anchor':'middle',fill:c.col.c2,'pointer-events':'none'}));
+      ra.dataset.nom = `Bit A de poids ${1<<i}`;
+      ra.lumenValeur = () => `bit de A : ${(this.uA||A0)[i]}`;
       c.drag(ra,()=>{},()=>this.flip(0,i));
+      rb.dataset.nom = `Bit B de poids ${1<<i}`;
+      rb.lumenValeur = () => `bit de B : ${(this.uB||B0)[i]}`;
       c.drag(rb,()=>{},()=>this.flip(1,i));
     }
     // signe + et trait du résultat

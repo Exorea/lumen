@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le clouage</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le clouage — deux lignes lues dans JEU.data('clouage') (vérifiées par python-chess) :
+   A (absolu) = 1.d4 Cf6 2.c4 e6 3.Cc3 Fb4 : le Fb4 cloue le Cc3 sur le Re1, partir est illégal.
+   B (relatif) = 1.d4 d5 2.c4 e6 3.Cc3 Cf6 4.Fg5 : le Fg5 cloue le Cf6 sur la Dd8, partir coûte la dame.
+   Cases du cavalier et du fou lues dans les coups ; clouage testé par CH (le rayon du fou, la case
+   du cavalier vidée, touche le roi ou la dame) ; destinations légales par CH.cibles.
+   Aucune position ni aucun coup écrit à la main. */
+const D = JEU.data('clouage'), LA = D.A, LB = D.B, NA = LA.moves.length, NB = LB.moves.length;
+const CAV_A = LA.moves[4].to, FOU_A = LA.moves[5].to;  // ligne A : cavalier cloué, fou cloueur
+const CAV_B = LB.moves[5].to, FOU_B = LB.moves[6].to;  // ligne B : cavalier cloué, fou cloueur
+const FR = {K:'R', Q:'D', R:'T', B:'F', N:'C', P:''};
+const clouAbs = pos => pos[FOU_A] === 'bB' && pos[CAV_A] === 'wN' && (() => {
+  const sans = { ...pos }; delete sans[CAV_A];
+  const roi = Object.keys(pos).find(q => pos[q] === 'wK');
+  return !!roi && CH.attaques(sans, FOU_A).includes(roi);
+})();
+const clouRel = pos => pos[FOU_B] === 'wB' && pos[CAV_B] === 'bN' && (() => {
+  const sans = { ...pos }; delete sans[CAV_B];
+  const dame = Object.keys(pos).find(q => pos[q] === 'bQ');
+  return !!dame && CH.attaques(sans, FOU_B).includes(dame);
+})();
+VM.run({
+  title:'Le clouage', level:'Tactiques',
+  base:{pA:0, pB:0, lig:0, clign:0, libre:0, panel:0, formula:0, handles:0},
+  hint:'✋ bascule A/B, puis glisse le curseur',
+  formula:'<span><b style="color:var(--c3)">Roi derrière</b> : <b style="color:var(--c1)">cloué</b>. <b style="color:var(--c2)">Dame</b> : presque.</span>',
+  steps:[
+    {caption:'Fb4 plante le clou.', state:{pA:6, panel:1}, tween:5600, dur:5400},
+    {caption:'Absolu : bouger est illégal.', tag:'règle', state:{clign:1}, tween:900, dur:5600},
+    {caption:'Fg5 cloue aussi f6.', tag:'exemple', state:{clign:0, lig:1, pB:7}, tween:5600, dur:5400},
+    {caption:'Relatif : légal, mais coûteux.', tag:'limite', state:{libre:1, formula:1}, tween:900, dur:5600},
+    {caption:'Regarde derrière.', state:{handles:1}, tween:900, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlPin = B.hl('cles', ctx.col.c1);
+    this.hlDer = B.hl('derriere', ctx.col.c3);
+    this.dots = B.points('dest', ctx.col.good);
+    this.J = JEU.pieces(B, 'pieces');
+    this.pin = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau'), T = (at, x) => { const e = ctx.el(P, 'text', at); if(x) e.textContent = x; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:150, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:192, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.typeT = T({x:780, y:244, 'text-anchor':'middle', 'font-size':28, 'font-weight':700, fill:ctx.col.c3});
+    this.suiteT = T({x:780, y:280, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted});
+    this.rows = [];
+    [['Cloué', 308], ['Derrière', 358], ['Coups légaux', 408]].forEach(r => {
+      this.rows.push(T({x:624, y:r[1], 'font-size':22, fill:ctx.col.muted}, r[0]));
+    });
+    this.val1 = T({x:936, y:308, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c1});
+    this.val2 = T({x:936, y:358, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.val3 = T({x:936, y:408, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c2});
+    this.rows.push(this.val1, this.val2, this.val3);
+    // bascule des lignes A/B : poignée aimantée aux deux extrémités du rail
+    const Lg = ctx.layer('ligne');
+    this.labA = ctx.el(Lg, 'text', {x:660, y:78, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.c3}); this.labA.textContent = 'Absolu';
+    this.labB = ctx.el(Lg, 'text', {x:900, y:78, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.muted}); this.labB.textContent = 'Relatif';
+    ctx.el(Lg, 'line', {x1:660, y1:98, x2:900, y2:98, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    ctx.el(Lg, 'circle', {cx:660, cy:98, r:5, fill:ctx.col.muted});
+    ctx.el(Lg, 'circle', {cx:900, cy:98, r:5, fill:ctx.col.muted});
+    this.pickH = ctx.el(Lg, 'circle', {r:16, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Basculer entre absolu et relatif'});
+    this.px = 660; this.ligne = 0; this.vA = 5; this.vB = 6;
+    ctx.drag(this.pickH, pt => {
+      self.px = ctx.clamp(pt.x, 660, 900);
+      self.ligne = self.px < 780 ? 0 : 1;
+    }, undefined, () => { self.px = self.ligne ? 900 : 660; });
+    this.scrubA = JEU.scrub(ctx, 'curA', {x:640, y:462, w:280, n:NA, color:ctx.col.acc}, v => { self.vA = v; });
+    this.scrubB = JEU.scrub(ctx, 'curB', {x:640, y:462, w:280, n:NB, color:ctx.col.acc}, v => { self.vB = v; });
+  },
+  reset(){ this.px = 660; this.ligne = 0; this.vA = 5; this.vB = 6; },
+  render(ctx, s, t){
+    const inter = s.handles > .5;
+    const lig = inter ? this.ligne : (s.lig > .02 ? 1 : 0);
+    const L = lig ? LB : LA;
+    const p = inter ? (lig ? this.vB : this.vA) : (lig ? s.pB : s.pA);
+    const k = Math.round(p), N = L.moves.length;
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.min(N, Math.max(0, Math.floor(p + 1e-9)))]);
+    const roi = Object.keys(pos).find(q => pos[q] === 'wK') || null;
+    const dame = Object.keys(pos).find(q => pos[q] === 'bQ') || null;
+    const clou = lig ? clouRel(pos) : clouAbs(pos);
+    const show = (lig ? ctx.smooth(6.85, 7, p) : ctx.smooth(5.85, 6, p)) * (clou ? 1 : 0);
+    const blink = .5 + .5 * Math.sin(t * 5);
+    const cav = lig ? CAV_B : CAV_A;
+    const der = lig ? dame : roi;
+    // le rayon du fou traverse le cavalier jusqu'à la pièce derrière
+    if(der) this.pin.set(lig ? FOU_B : FOU_A, der, show * .85);
+    // pièce clouée (orange), clignote quand partir est interdit
+    const opCav = show * ((1 - s.clign) * .9 + s.clign * (.35 + .65 * blink));
+    this.hlPin.set(clou ? [cav] : [], opCav);
+    // pièce derrière : roi (jaune) ou dame livrée (turquoise, clignote à la limite)
+    const opDer = lig ? show * ((1 - s.libre) * .9 + s.libre * (.4 + .6 * blink)) : show * .9;
+    this.hlDer.set(clou && der ? [der] : [], opDer, lig ? ctx.col.c2 : ctx.col.c3);
+    // en relatif, le cavalier peut partir : ses destinations légales
+    const cibles = clou ? CH.cibles(pos, cav) : [];
+    this.dots.set(lig ? cibles : [], show * s.libre);
+    // panneau : coup en grand, type de clouage, trois informations courtes
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.typeT.textContent = lig ? 'Clouage relatif' : 'Clouage absolu';
+    this.typeT.setAttribute('fill', lig ? ctx.col.c2 : ctx.col.c3);
+    this.suiteT.textContent = JEU.texte(L, k);
+    this.suiteT.setAttribute('opacity', s.panel * (1 - show));
+    this.val1.textContent = clou ? FR[pos[cav][1]] + cav : '';
+    this.val2.textContent = clou && der ? FR[pos[der][1]] + der : '';
+    this.val3.textContent = clou ? String(cibles.length) : '';
+    this.val2.setAttribute('fill', lig ? ctx.col.c2 : ctx.col.c3);
+    this.val3.setAttribute('fill', lig ? ctx.col.good : ctx.col.c2);
+    this.rows.forEach(e => e.setAttribute('opacity', s.panel * show));
+    // dernière étape : bascule A/B et curseur de relecture de la ligne active
+    ctx.layer('ligne').setAttribute('opacity', s.handles);
+    ctx.layer('ligne').setAttribute('visibility', inter ? 'visible' : 'hidden');
+    ctx.set(this.pickH, {cx:this.px, cy:98});
+    this.labA.setAttribute('fill', lig ? ctx.col.muted : ctx.col.c3);
+    this.labB.setAttribute('fill', lig ? ctx.col.c2 : ctx.col.muted);
+    ctx.layer('curA').setAttribute('opacity', s.handles * (lig ? 0 : 1));
+    ctx.layer('curB').setAttribute('opacity', s.handles * lig);
+    ctx.layer('curA').setAttribute('visibility', (inter && !lig) ? 'visible' : 'hidden');
+    ctx.layer('curB').setAttribute('visibility', (inter && lig) ? 'visible' : 'hidden');
+    if(inter){ this.scrubA.set(this.vA); this.scrubB.set(this.vB); }
+  }
+});
+</script></body></html>

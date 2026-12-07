@@ -95,6 +95,8 @@ VM.run({
       lab.textContent=k.toUpperCase();
       const val=el(g,'text',{x:x,y:318,fill:cc,'font-size':15,'text-anchor':'middle',class:'mono'});
       val.textContent='255';
+      halo.dataset.nom={r:'Rouge R',g:'Vert G',b:'Bleu B'}[k];
+      halo.lumenValeur=()=>`${k.toUpperCase()} = ${Math.round(c.state[k])}`;
       c.drag(halo,p=>{ c.state[k]=c.clamp((YB-p.y)/(YB-YT),0,1)*255; c.stop(k); });
       return {fill,halo,dot,val,k};
     });

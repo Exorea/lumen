@@ -145,8 +145,14 @@ VM.run({
     const setX1=p=>{ c.stop('x1');
       c.state.x1=Math.round(c.clamp((p.y-(Y1-8))/120,0,1)*20)/20; };
     c.drag(this.knob,setX1); c.drag(this.pist1,setX1);
+    this.knob.dataset.nom='Petit piston';
+    this.knob.lumenValeur=()=>`descente = ${n1(10*c.state.x1)}\u00A0cm`;
+    this.pist1.dataset.nom='Petit piston';
+    this.pist1.lumenValeur=()=>`descente = ${n1(10*c.state.x1)}\u00A0cm`;
     c.drag(this.knobS2,p=>{ c.stop('s2');
       c.state.s2=Math.round(c.clamp(200+(p.x-700)/240*1800,200,2000)/50)*50; });
+    this.knobS2.dataset.nom='Surface S₂';
+    this.knobS2.lumenValeur=()=>`S₂ = ${fmtK(c.state.s2)}\u00A0cm\u00B2`;
 
     this.fv=document.getElementById('fv'); this.flit=document.getElementById('flit');
   },

@@ -76,6 +76,8 @@ VM.run({
     this.dot=c.el(P,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(P,'circle',{r:22,fill:'#000',opacity:0,'pointer-events':'all'});
     const onMove=p=>{ c.stop('p'); c.state.p=c.clamp((p.x-GX.l)/(GX.r-GX.l),0,1); };
+    [this.dot,this.hit].forEach(h=>{ h.dataset.nom='Point sur la courbe';
+      h.lumenValeur=()=>'t = '+fmtT(c.state.p*TMAX)+' ans'; });
     c.drag(this.dot,onMove); c.drag(this.hit,onMove);
     // projection du quart restant (N/N₀ = 0,25 → 11 460 ans)
     const px=gx(11460);

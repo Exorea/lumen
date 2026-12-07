@@ -140,6 +140,8 @@ VM.run({
     E.sknob=el(E.slG,'circle',{r:10,fill:col.c3,stroke:col.panel,'stroke-width':2.5});
     E.sknob.style.pointerEvents='none';
     const onS=p=>{ c.state.samples=c.clamp(Math.round((p.x-SLX0)/SLSTEP),0,2); c.stop('samples'); };
+    const nomSlider=()=>{ for(const h of [E.sknob,E.shalo,E.shit]){ if(h){ h.dataset.nom='Échantillons par pixel'; h.lumenValeur=()=>'N = '+NSLIST[Math.round(c.clamp(c.state.samples,0,2))]; } } };
+    nomSlider();
     c.drag(E.sknob,onS,()=>c.stop('samples'));
     c.drag(E.shalo,onS,()=>c.stop('samples'));
     c.drag(E.shit,onS,()=>c.stop('samples'));
@@ -151,6 +153,8 @@ VM.run({
     E.rhalo.style.pointerEvents='none';
     E.rdot=el(E.rotG,'circle',{r:6.5,fill:col.acc,stroke:col.bg,'stroke-width':2});
     E.rotT=el(E.rotG,'text',{'font-size':15,'class':'mono',fill:col.ink});
+    if(E.rhalo){ E.rhalo.dataset.nom='Angle de l’arête';
+      E.rhalo.lumenValeur=()=>'θ = '+(c.state.angle*180/Math.PI).toFixed(1)+'°'; }
     c.drag(E.rhalo,p=>{
       c.state.angle=c.clamp(Math.atan2(p.y-PV.y,p.x-PV.x),AMIN,AMAX);
       c.stop('angle');

@@ -131,6 +131,8 @@ VM.run({
     pt(940,482,'fixation',c.col.muted,{'text-anchor':'end'});
     this.dot=c.el(P,'circle',{cx:700,cy:458,r:10,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.dot,q=>{ c.stop('p'); c.state.p=c.clamp((q.x-700)/240,0,1); });
+    this.dot.dataset.nom='Curseur du temps';
+    this.dot.lumenValeur=()=>`t ≈ ${(c.state.p*7).toFixed(1)} jours`;
   },
   render(c,s,t){
     const p=s.p;

@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le gambit du roi</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le gambit du roi. Coups lus dans JEU.data('gambit-roi') (vérifiés par python-chess) :
+   1.e4 e5 2.f4 exf4. Aucune position ni aucun coup écrit à la main. */
+const L = JEU.data('gambit-roi').A, N = L.moves.length;
+VM.run({
+  title:'Le gambit du roi', level:'Ouvertures',
+  base:{p:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer l’offre',
+  formula:'<span>Un <b style="color:var(--c2)">pion</b> contre la <b style="color:var(--c1)">colonne f</b>.</span>',
+  steps:[
+    {caption:'Deux pions face à face.', state:{p:2, panel:1}, tween:3000, dur:4600},
+    {caption:'Le pion f est offert.', tag:'règle', state:{p:3}, tween:1400, dur:4600},
+    {caption:'Les Noirs acceptent.', tag:'exemple', state:{p:4}, tween:1400, dur:4600},
+    {caption:'Le pion n’est pas rendu.', tag:'limite', state:{formula:1}, dur:5000},
+    {caption:'Offre pour ouvrir.', state:{p:2, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlOffre = B.hl('cles', ctx.col.c3);
+    this.hlCol = B.hl('colonne', ctx.col.c1);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau');
+    this.panelG = ctx.el(P, 'g', {});
+    const T = (at, s) => { const e = ctx.el(this.panelG, 'text', at); if(s) e.textContent = s; return e; };
+    ctx.el(this.panelG, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':3});
+    this.moveT = T({x:780, y:128, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:170, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:246, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:296, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:348, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:296, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:348, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.deltaG = ctx.el(this.panelG, 'g', {});
+    ctx.el(this.deltaG, 'g', {transform:'translate(628 352) scale(0.5)'}).innerHTML = ECH.dessin('wP');
+    this.deltaT = ctx.el(this.deltaG, 'text', {x:692, y:398, 'font-size':26, 'font-weight':700, fill:ctx.col.c2});
+    this.deltaT.textContent = '−1 pion';
+    this.deltaG.setAttribute('opacity', 0);
+    const self = this;
+    this.v = 2;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p;
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const k = Math.min(N, Math.floor(p + 1e-6)), pos = CH.pos(L.fens[k]);
+    // coup qui vient d'être joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 : 0);
+    // la case f4 offerte, jaune pendant que le pion blanc s'y pose, puis effacée à la prise
+    const offer = ctx.smooth(2.3, 2.9, p) * (1 - ctx.smooth(3.5, 3.9, p));
+    this.hlOffre.set(offer > .01 ? ['f4'] : [], offer);
+    // colonne f à moitié ouverte : cases vides de la colonne, lues dans la position
+    const col = ctx.smooth(3.1, 3.9, p);
+    const vides = col > .01 ? ['f1','f2','f3','f4','f5','f6','f7','f8'].filter(q => !pos[q]) : [];
+    this.hlCol.set(vides, col * .5);
+    // panneau : coup en grand, matériel
+    this.panelG.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.matW.setAttribute('fill', w < b ? ctx.col.c2 : ctx.col.c3);
+    // retard matériel lu dans la position affichée (Noirs − Blancs) : le pion f n'est perdu qu'une fois pris (p ≥ 4)
+    const d = b - w;
+    this.deltaG.setAttribute('opacity', d > 0 ? 1 : 0);
+    this.deltaT.textContent = d > 1 ? `−${d} pions` : '−1 pion';
+  }
+});
+</script></body></html>

@@ -123,6 +123,8 @@ VM.run({
     this.slF=c.el(this.slG,'line',{x1:700,y1:476,x2:700,y2:476,stroke:c.col.c2,'stroke-width':6,'stroke-linecap':'round'});
     this.slH=c.el(this.slG,'circle',{cx:700,cy:476,r:9,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.slH,p=>{ c.stop('x'); c.state.x=c.clamp((p.x-700)/220*0.95,0,0.95); });
+    this.slH.dataset.nom='Absorption x des GES';
+    this.slH.lumenValeur=()=>`x = ${c.state.x.toFixed(2)}`;
 
     this.fS=c.formula.querySelector('#fS');
     this.fE=c.formula.querySelector('#fE');

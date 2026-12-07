@@ -129,6 +129,8 @@ VM.run({
     const e3=c.el(S,'text',{x:630,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e3.textContent='expiré';
     this.handle=c.el(S,'circle',{cx:70,cy:508,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     this.grip=c.el(S,'circle',{cx:70,cy:508,r:24,fill:c.col.c3,'fill-opacity':0});
+    this.grip.dataset.nom='Curseur de respiration';
+    this.grip.lumenValeur=()=>`${(c.state.p*100).toFixed(0)} %`;
     c.drag(this.grip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-70)/560,0,1); });
   },
   render(c,s,t){

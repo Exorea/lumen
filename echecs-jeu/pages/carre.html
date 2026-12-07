@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La règle du carré</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La règle du carré. Coups lus dans JEU.data('carre') (vérifiés par python-chess) :
+   B (trait aux Blancs) : 1.Re4 a4 2.Rd4 a3 3.Rc3 a2 4.Rb2 a1=D+ 5.Rxa1 — le roi rattrape.
+   A (trait aux Noirs)  : 1…a4 2.Re4 a3 3.Rd3 a2 4.Rc2 a1=D — le pion passe.
+   Carré, verdict et case d'entrée recalculés à chaque position, jamais écrits à la main. */
+const DATA = JEU.data('carre'), LB = DATA.B, LA = DATA.A;
+const cheb = (a, b) => { const A = CH.fr(a), C = CH.fr(b);
+  return Math.max(Math.abs(A[0]-C[0]), Math.abs(A[1]-C[1])); };
+VM.run({
+  title:'La règle du carré', level:'Finales',
+  base:{pB:0, pA:0, lin:0, sq:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse un curseur pour rejouer la fin',
+  formula:'<span><b style="color:var(--c3)">Roi dans le carré</b> : <b style="color:var(--good)">rattrapé</b>.</span>',
+  steps:[
+    {caption:'Le carré du pion.', tag:'règle', state:{sq:1, panel:1, formula:1}, dur:5200},
+    {caption:'Les Blancs entrent.', tag:'exemple', state:{pB:3}, tween:2600, dur:6000},
+    {caption:'Rattrapage.', state:{pB:9}, tween:4600, dur:6200},
+    {caption:'Aux Noirs de jouer.', tag:'contre-exemple', state:{pA:7, lin:1}, tween:5200, dur:6800},
+    {caption:'Entre dans le carré.', state:{handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    // carré du pion (sous les pièces), point d'entrée, flèche du dernier coup
+    this.sqR = ctx.el(ctx.layer('carre'), 'rect', {x:60, y:214, width:280, height:280,
+      fill:ctx.col.c3, 'fill-opacity':.16, stroke:ctx.col.c3, 'stroke-width':3.5, opacity:0});
+    this.entree = B.points('entree', ctx.col.c1);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    // panneau de droite
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16,
+      fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2, opacity:0});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.traitT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.lblRest = T({x:624, y:240, 'font-size':22, fill:ctx.col.muted}, 'Le pion promeut en');
+    this.restT = T({x:936, y:240, 'text-anchor':'end', 'font-size':32, 'font-weight':700, fill:ctx.col.c3});
+    this.verdictT = T({x:780, y:316, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.nulleT = T({x:780, y:356, 'text-anchor':'middle', 'font-size':24, fill:ctx.col.good});
+    // deux curseurs : ligne B (trait aux Blancs, demi-coups 3 à 9) et ligne A (trait aux Noirs)
+    const curB = ctx.layer('curB'), curA = ctx.layer('curA');
+    const lb = ctx.el(curB, 'text', {x:624, y:402, 'font-size':20, 'font-weight':700, fill:ctx.col.c1}); lb.textContent = 'Blancs';
+    const la = ctx.el(curA, 'text', {x:790, y:402, 'font-size':20, 'font-weight':700, fill:ctx.col.c2}); la.textContent = 'Noirs';
+    const self = this;
+    this.scrB = JEU.scrub(ctx, 'curB', {x:624, y:432, w:146, n:6, color:ctx.col.c1}, v => { self.active = 'B'; self.pvB = v + 3; });
+    this.scrA = JEU.scrub(ctx, 'curA', {x:790, y:432, w:146, n:7, color:ctx.col.c2}, v => { self.active = 'A'; self.pvA = v; });
+    this.active = 'B'; this.pvB = 5; this.pvA = 4;
+  },
+  reset(){ this.active = 'B'; this.pvB = 5; this.pvA = 4; },
+  render(ctx, s){
+    const inter = s.handles > .5;
+    let L, p;
+    if(inter){ if(this.active === 'B'){ L = LB; p = this.pvB; } else { L = LA; p = this.pvA; } }
+    else if(s.lin < .02){ L = LB; p = s.pB; } else { L = LA; p = s.pA; }
+    this.J.play(L, p);
+    const N = L.moves.length, k = Math.max(0, Math.min(N, Math.round(p)));
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen), trait = fen.split(' ')[1] || 'w';
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .75 : 0);
+    // carré du pion + verdict + case d'entrée, recalculés depuis la position
+    const pawnSq = Object.keys(pos).find(q => pos[q] === 'bP');
+    const kingSq = Object.keys(pos).find(q => pos[q] === 'wK');
+    let verdict = '', vCoul = ctx.col.good, restTxt = '', restCoul = ctx.col.c3, nulle = 0, ent = null;
+    if(pawnSq){
+      const rpi = CH.fr(pawnSq)[1], D = rpi, S = D + 1, c = this.B.c;
+      ctx.set(this.sqR, {x:this.B.x, y:this.B.y + (7 - rpi)*c, width:S*c, height:(rpi + 1)*c, opacity:s.sq});
+      const kf = kingSq ? CH.fr(kingSq)[0] : 8, kr = kingSq ? CH.fr(kingSq)[1] : 8;
+      const dans = kf <= S - 1 && kr >= 0 && kr <= rpi;
+      const peut = trait === 'w' ? (kf <= S && kr <= rpi + 1) : dans;
+      verdict = peut ? 'Rattrape' : 'Passe';
+      vCoul = peut ? ctx.col.good : ctx.col.c2;
+      restTxt = D + '\u00A0' + (D > 1 ? 'coups' : 'coup');
+      if(trait === 'w' && !dans && peut){
+        const cand = [];
+        for(let f = 0; f <= Math.min(S - 1, 7); f++) for(let r = 0; r <= rpi; r++)
+          if(Math.max(Math.abs(f - kf), Math.abs(r - kr)) <= 1) cand.push([f, r]);
+        cand.sort((a, b) => (Math.abs(a[1] - kr) - Math.abs(b[1] - kr)) || (a[0] - b[0]));
+        ent = CH.sq(cand[0][0], cand[0][1]);
+      }
+    } else {
+      ctx.set(this.sqR, {opacity:0});
+      const qSq = Object.keys(pos).find(q => pos[q] === 'bQ');
+      if(qSq){ verdict = (trait === 'w' && kingSq && cheb(kingSq, qSq) <= 1) ? 'Rattrape' : 'Passe';
+        vCoul = verdict === 'Rattrape' ? ctx.col.good : ctx.col.c2;
+        restTxt = 'promu'; restCoul = ctx.col.c2; }
+      else { verdict = 'Rattrape'; vCoul = ctx.col.good; restTxt = 'pris'; restCoul = ctx.col.good; nulle = 1; }
+    }
+    this.entree.set(ent ? [ent] : [], ent ? 1 : 0);
+    // panneau
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.traitT.textContent = 'trait aux ' + (trait === 'w' ? 'Blancs' : 'Noirs');
+    this.restT.textContent = restTxt;
+    this.restT.setAttribute('fill', restCoul);
+    this.verdictT.textContent = verdict;
+    this.verdictT.setAttribute('fill', vCoul);
+    this.nulleT.textContent = nulle ? 'Partie nulle.' : '';
+    [this.box, this.moveT, this.traitT, this.lblRest, this.restT, this.verdictT, this.nulleT]
+      .forEach(e => e.setAttribute('opacity', s.panel));
+    // curseurs : visibles à la dernière étape, la ligne active en pleine lumière
+    if(s.handles > .02){ this.scrB.set(this.pvB - 3); this.scrA.set(this.pvA); }
+    else { this.scrB.set(Math.max(0, Math.min(6, Math.round(s.pB) - 3))); this.scrA.set(Math.max(0, Math.min(7, Math.round(s.pA)))); }
+    ctx.layer('curB').setAttribute('opacity', s.handles * (this.active === 'B' ? 1 : .45));
+    ctx.layer('curA').setAttribute('opacity', s.handles * (this.active === 'A' ? 1 : .45));
+  }
+});
+</script></body></html>

@@ -152,7 +152,11 @@ VM.run({
     const Lhd=layer('handles');
     E.hO=el(Lhd,'circle',{r:14,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,'stroke-dasharray':'4 4',opacity:0});
     E.hT=el(Lhd,'circle',{r:14,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,'stroke-dasharray':'4 4',opacity:0});
+    E.hO.dataset.nom='Origine du rayon';
+    E.hO.lumenValeur=()=>`(${Math.round(c.state.rx)}, ${Math.round(c.state.ry)}) px`;
     c.drag(E.hO,p=>{ c.state.rx=c.clamp(p.x,SC.x0+10,SC.x1-10); c.state.ry=c.clamp(p.y,SC.y0+10,SC.y1-10); c.stop('rx','ry'); });
+    E.hT.dataset.nom='Direction du rayon';
+    E.hT.lumenValeur=()=>`θ = ${Math.round(c.state.rang*180/Math.PI)}°`;
     c.drag(E.hT,p=>{ const qx=c.clamp(p.x,SC.x0+10,SC.x1-10), qy=c.clamp(p.y,SC.y0+10,SC.y1-10);
       const dx=qx-c.state.rx, dy=qy-c.state.ry;
       if(Math.hypot(dx,dy)>12) c.state.rang=Math.atan2(dy,dx); c.stop('rang'); });

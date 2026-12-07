@@ -151,7 +151,11 @@ VM.run({
     this.valT=txt(S,888,413,'',c.col.c2,17,'start',700);
     txt(S,725,429,'5\u00A0min',mut,16); txt(S,870,429,'60\u00A0min',mut,16,'end');
     c.set(S,{opacity:0}); this.sliders=S;
+    this.hU.dataset.nom='Curseur de tension U';
+    this.hU.lumenValeur=()=>`U = ${VM.fmt(c.state.u,1)}\u00A0V`;
     c.drag(this.hU,p=>{ c.stop('u'); c.state.u=c.clamp((p.x-725)/145*6,0,6); });
+    this.hT.dataset.nom='Curseur de durée t';
+    this.hT.lumenValeur=()=>`t = ${VM.fmt(c.state.tmin,0)}\u00A0min`;
     c.drag(this.hT,p=>{ c.stop('tmin'); c.state.tmin=c.clamp(5+(p.x-725)/145*55,5,60); });
 
     this.fm=c.formula.querySelector('#fm');

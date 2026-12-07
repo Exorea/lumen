@@ -100,6 +100,8 @@ VM.run({
     txt(PA,726,475,'0,5',c.col.muted,{'text-anchor':'end','font-size':16});
     txt(PA,944,475,'3',c.col.muted,{'text-anchor':'start','font-size':16});
     E.handle=c.el(PA,'circle',{cx:773,cy:470,r:10,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    E.handle.dataset.nom='Vitesse d’érosion v';
+    E.handle.lumenValeur=()=>`v = ${VM.fmt(c.state.v,1)}\u00A0mm/an`;
     c.drag(E.handle,pt=>{ c.stop('v'); c.state.v=c.clamp(0.5+(pt.x-732)/206*2.5,0.5,3); });
   },
   render(c,s,t){

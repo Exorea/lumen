@@ -142,9 +142,13 @@ VM.run({
     vP=pr(398,26,700,c.col.ink);
     pl(470,'idéal : sans frottement',16);
     // poignées : pédale (glisser) et levier (glisser) ; on ne passe qu'embrayage enfoncé
+    padRing.dataset.nom='Pédale d\'embrayage';
+    padRing.lumenValeur=()=>Math.round(c.state.ped*100)+'%';
     c.drag(padRing,p=>{ c.stop('ped');
       const a=Math.atan2(468-p.y,p.x-100)*180/Math.PI;
       c.state.ped=c.clamp((65-a)/45,0,1); });
+    knob.dataset.nom='Levier de vitesses';
+    knob.lumenValeur=()=>['point mort','1re','2e','3e'][Math.round(c.clamp(c.state.bal,0,3))];
     c.drag(knob,p=>{ dragX=c.clamp(p.x,300,540); dragging=true;
       if(c.state.ped>.5){ c.stop('bal'); c.state.bal=(dragX-300)/80; } },
       ()=>{ dragging=true; },

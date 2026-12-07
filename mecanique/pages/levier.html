@@ -75,8 +75,12 @@ VM.run({
     // poignées
     this.hE=c.el(A,'circle',{r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.tri,p=>{ c.stop('xf'); c.state.xf=Math.round(c.clamp((p.x-X0)/K,.3,2.25)*20)/20; });
+    this.tri.dataset.nom='Appui du levier';
+    this.tri.lumenValeur=()=>`xf = ${VM.fmt(c.state.xf,2)} m`;
     c.drag(this.hE,p=>{ c.stop('th'); const s=c.state, arm=(s.xe-s.xf)*K; if(Math.abs(arm)<20) return;
       s.th=Math.asin(c.clamp((p.y-PY)/arm,-.99,.99)); });
+    this.hE.dataset.nom='Bout de la barre';
+    this.hE.lumenValeur=()=>`θ = ${VM.fmt(c.state.th*180/Math.PI,1)}°`;
   },
   render(c,s,t){
     const xf=s.xf, xl=s.xl, xe=s.xe, F=force(xf,xl,xe);

@@ -114,6 +114,8 @@ VM.run({
     this.hnd=c.el(this.gHnd,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(this.gHnd,'circle',{r:34,fill:'transparent'});
     this.hit.style.pointerEvents='none';
+    this.hit.dataset.nom="Sommet de l'angle";
+    this.hit.lumenValeur=()=>`θ = ${VM.fmt(c.state.th,1)}°`;
     c.drag(this.hit,p=>{c.stop('th');
       const d=Math.atan2(480-p.y,p.x-130)*180/Math.PI;
       c.state.th=c.clamp(d,20,70);});

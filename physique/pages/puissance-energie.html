@@ -119,6 +119,8 @@ VM.run({
     txt(this.gSld,230,500,'0\u00A0W',mut,15,'start');
     txt(this.gSld,500,500,'2000\u00A0W',mut,15,'end');
     this.zone=c.el(this.gSld,'rect',{x:222,y:442,width:296,height:62,fill:'transparent'});
+    this.zone.dataset.nom='Curseur de puissance P\u2083';
+    this.zone.lumenValeur=()=>`P\u2083 = ${VM.fmt(c.clamp(c.state.p3,0,2000),0)}\u00A0W`;
     c.drag(this.zone,p=>{ c.stop('p3'); c.state.p3=Math.round(c.clamp((p.x-230)/270,0,1)*200)*10; });
     this.fP=c.formula.querySelector('#fP');
     this.fE=c.formula.querySelector('#fE');

@@ -92,6 +92,8 @@ VM.run({
     txt(SL,940,508,'50\u00A0Ma',c.col.muted,{'text-anchor':'end'});
     this.handle=c.el(SL,'circle',{cx:60,cy:522,r:13,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-60)/880,0,1); });
+    this.handle.dataset.nom='Curseur d’âge';
+    this.handle.lumenValeur=()=>{ let s=VM.fmt(50*c.state.p,1); if(s.slice(-2)==',0') s=s.slice(0,-2); return 'âge = '+s+' Ma'; };
     // ---------- panneau de droite (x 680–960) ----------
     const PA=c.layer('panel');
     c.el(PA,'rect',{x:680,y:40,width:280,height:448,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});

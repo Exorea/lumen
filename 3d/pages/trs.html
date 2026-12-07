@@ -62,6 +62,8 @@ VM.run({
     E.faceCol=[col.c1, col.c4, col.muted, col.c3, col.c2, col.acc]; // x-, x+, y-, y+, z-, z+
     // orbit catcher: drag the empty background (active on the last step only)
     E.bg=el(Lbg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
+    E.bg.dataset.nom='Orbite de la caméra';
+    E.bg.lumenValeur=()=>`θ = ${(cam.yaw*180/Math.PI).toFixed(0)}°, φ = ${(cam.pitch*180/Math.PI).toFixed(0)}°`;
     let last=null;
     c.drag(E.bg,p=>{ if(last){ cam.yaw=c.clamp(cam.yaw-(p.x-last.x)*.008,-.55,-.05);
                                cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,.27,.57);} last=p; userCam=true; },
@@ -108,6 +110,9 @@ VM.run({
       const halo=el(g,'circle',{r:16,fill:sl.col,'fill-opacity':0});
       const knob=el(g,'circle',{r:9,fill:sl.col,stroke:col.panel,'stroke-width':2.5});
       const val=el(g,'text',{x:952,y:sl.y+6,'text-anchor':'end',fill:sl.col,'font-size':17,'font-weight':600,class:'mono'});
+      const hNom={tx:'Translation en x',ry:'Rotation autour de y',su:'Échelle uniforme'}[sl.key];
+      const hVal={tx:()=>`x = ${c.state.tx.toFixed(2)}`,ry:()=>`θ = ${Math.round(c.state.ry)}°`,su:()=>`×${c.state.su.toFixed(2)}`}[sl.key];
+      [halo,knob,hit].forEach(h=>{ h.dataset.nom=hNom; h.lumenValeur=hVal; });
       const onM=p=>{ const f=c.clamp((p.x-700)/220,0,1); c.state[sl.key]=sl.min+f*(sl.max-sl.min); };
       c.drag(halo,onM,()=>c.stop(sl.key));
       c.drag(knob,onM,()=>c.stop(sl.key));

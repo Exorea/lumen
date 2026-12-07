@@ -87,6 +87,8 @@ VM.run({
     const hg=el(Ls,'g');
     E.halo=el(hg,'circle',{r:16,fill:col.acc,'fill-opacity':0});
     E.core=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    E.halo.dataset.nom = 'Curseur de largeur';
+    E.halo.lumenValeur = () => `ℓ = ${fmt(c.state.l)}`;
     c.drag(E.halo,p=>{ c.state.l=Math.round(c.clamp(1+(p.x-SX0)/(SX1-SX0)*8,1,9)*10)/10; },()=>{ c.stop('l'); });
   },
   render(c,s,t){

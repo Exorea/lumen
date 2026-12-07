@@ -168,7 +168,12 @@ VM.run({
       cn.textContent = counts[i];
       tiles.push({ g, rect });
     }
-    for (let i = 0; i < 5; i++) c.drag(tiles[i].g, p => pickTile(c, p), p => pickTile(c, p));
+    for (let i = 0; i < 5; i++){
+      const g = tiles[i].g;
+      g.dataset.nom = 'Caractère ' + CH[i].g;
+      g.lumenValeur = () => (c.state.sel === i ? 'choisi' : 'non choisi');
+      c.drag(g, p => pickTile(c, p), p => pickTile(c, p));
+    }
 
     // panneau droit : tables ASCII et Unicode côte à côte, x 680–960
     const TB = c.layer('tables');

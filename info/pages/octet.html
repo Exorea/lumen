@@ -67,8 +67,10 @@ VM.run({
     c.el(S,'line',{x1:SL.l,y1:SL.y,x2:SL.r,y2:SL.y,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
     [['0',SL.l],['128',(SL.l+SL.r)/2],['255',SL.r]].forEach(([s2,x])=>{
       c.el(S,'text',{x,y:268,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=s2;});
-    this.knob=c.el(S,'circle',{r:13,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
-    c.drag(this.knob,p=>{ c.stop('v'); c.state.v=Math.round(c.clamp((p.x-SL.l)/(SL.r-SL.l),0,1)*255); });
+    const K=this.knob=c.el(S,'circle',{r:13,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    K.dataset.nom='Curseur de valeur';
+    K.lumenValeur=()=>`v = ${Math.round(c.clamp(c.state.v,0,255))}`;
+    c.drag(K,p=>{ c.stop('v'); c.state.v=Math.round(c.clamp((p.x-SL.l)/(SL.r-SL.l),0,1)*255); });
     // échelle ko → Mo → Go → To
     const D=this.ld=c.layer('ladder');
     this.bar=c.el(D,'rect',{x:694,width:248,height:38,rx:10,fill:c.col.c3,opacity:0});

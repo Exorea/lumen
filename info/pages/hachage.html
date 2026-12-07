@@ -99,6 +99,8 @@ VM.run({
       this.tileCh.push(c.el(g,'text',{x:241.5+idx*49,y:483,'font-size':28,'font-weight':700,'font-family':MONO,'text-anchor':'middle',fill:col.ink}));
       this.tiles.push(g);
       let sy=0, sc=0, moved=false, last=0;
+      g.dataset.nom = 'Lettre '+(idx+1)+' du texte';
+      g.lumenValeur = () => `« ${cur[idx]} »`;
       c.drag(g,
         p=>{ const st=Math.round((sy-p.y)/24); if(st!==last){ last=st; moved=true; setLetter(idx, sc+st); } },
         p=>{ sy=p.y; sc=cur[idx].charCodeAt(0); moved=false; last=0; },

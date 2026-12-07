@@ -1,0 +1,144 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Bien commencer la partie</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script>
+<script>
+/* Bien commencer la partie — trois principes d'ouverture sur la ligne vérifiée 1.e4 e5 2.Cf3 Cc6
+   3.Fc4 Fc5 4.O-O Cf6 (jouée par CH.jouer, positions et cartes de contrôle recalculées par CH,
+   jamais en dur). Erreur fréquente : Dh5 ?! en dame fantôme. Dernière étape : un curseur parcourt
+   les 8 demi-coups ; toute la figure est une fonction pure de l'état, revenir en arrière reste juste. */
+const FEN0='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+const COUPS=[['e2','e4'],['e7','e5'],['g1','f3'],['b8','c6'],['f1','c4'],['f8','c5'],['e1','g1'],['g8','f6']];
+const NOT=['1.e4','1…e5','2.Cf3','2…Cc6','3.Fc4','3…Fc5','4.O-O','4…Cf6'];
+const T0=716, T1=934, DX=(T1-T0)/8;
+VM.run({
+  title:'Bien commencer la partie', level:'Premiers réflexes',
+  base:{hv:0, mapW:0, mapB:0, panel:0, rings:0, abri:0, ghost:0, formula:0, handles:0},
+  steps:[
+    {caption:'Départ : les blancs contrôlent 22 cases.', state:{mapW:1, mapB:1, panel:1}, dur:4600},
+    {caption:'Principe 1 : prendre le centre.', state:{hv:2, rings:1}, tween:2400, dur:5000, tag:'règle'},
+    {caption:'Principe 2 : sortir ses pièces.', state:{hv:6, rings:0}, tween:2800, dur:5200, tag:'règle'},
+    {caption:'Principe 3 : roquer, roi à l’abri.', state:{hv:8, abri:1}, tween:2200, dur:5000, tag:'règle'},
+    {caption:'Erreur : la dame sort trop tôt.', state:{hv:2, abri:0, ghost:1}, tween:2000, dur:5200, tag:'contre-exemple'},
+    {caption:'À toi : glisse le curseur des demi-coups.', state:{ghost:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>centre · pièces dehors · roque</span>',
+  hint:'✋ glisse le curseur',
+  setup(ctx){
+    const self=this, col=ctx.col;
+    // la ligne vérifiée, jouée par le moteur ; POS[k] = position après k demi-coups
+    const P0=CH.pos(FEN0);
+    this.POS=[P0];
+    const ST={roque:'KQkq'};
+    for(let i=0;i<8;i++) this.POS.push(CH.jouer(this.POS[i],COUPS[i][0],COUPS[i][1],ST));
+    this.POSG=CH.jouer(this.POS[2],'d1','h5',ST);   // 2.Dh5 ?! : position de l'erreur fréquente
+    // identités (case de départ) et coups animés, demi-coup par demi-coup
+    this.ID=[]; this.MV=[];
+    const ident={}; for(const s in P0) ident[s]=s;
+    this.ID.push({...ident});
+    for(let i=0;i<8;i++){
+      const de=COUPS[i][0], vers=COUPS[i][1];
+      const qui=Object.keys(ident).find(k=>ident[k]===de);
+      const mv=[{id:qui, de, vers}];
+      ident[qui]=vers;
+      if(P0[qui][1]==='K'&&Math.abs(CH.fr(vers)[0]-CH.fr(de)[0])===2){   // roque : la tour suit
+        const rt=vers[0]==='g'?['h'+de[1],'f'+de[1]]:['a'+de[1],'d'+de[1]];
+        const tr=Object.keys(ident).find(k=>ident[k]===rt[0]);
+        mv.push({id:tr, de:rt[0], vers:rt[1]});
+        ident[tr]=rt[1];
+      }
+      this.MV.push(mv);
+      this.ID.push({...ident});
+    }
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.mapW=B.hl('mapW',col.c4);   // carte de contrôle : blancs en bleu pâle
+    this.mapB=B.hl('mapB',col.c1);   // noirs en orange pâle
+    const LA=ctx.layer('anneaux');   // les quatre cases du centre, cerclées
+    this.rings=['d4','d5','e4','e5'].map(s=>{ const q=B.pt(s);
+      return ctx.el(LA,'circle',{cx:q.x,cy:q.y,r:B.c*.42,fill:'none',stroke:col.c3,'stroke-width':5}); });
+    this.abriHl=B.hl('abri',col.good);   // pions devant le roi roqué
+    this.pieces=B.pieces(P0,'pieces');
+    this.dameG=B.piece('wQ','h5','fantome');   // dame fantôme de l'erreur fréquente
+    this.fDame=B.fleche('flecheDame',col.c1);
+    const LB=ctx.layer('badge');      // point d'interrogation près de h5
+    this.badge=ctx.el(LB,'g',{});
+    ctx.el(this.badge,'circle',{cx:552,cy:212,r:22,fill:col.c1});
+    const qm=ctx.el(this.badge,'text',{x:552,y:224,'text-anchor':'middle','font-size':34,'font-weight':700,fill:'#ffffff'});
+    qm.textContent='?';
+    // panneau de droite : trois principes cochés, compteur, curseur des demi-coups
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:44,width:270,height:456,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const G=this.pgroup=ctx.el(L,'g',{});
+    const head=ctx.el(G,'text',{x:706,y:84,'font-size':22,fill:col.muted}); head.textContent='principes';
+    this.rows=[['centre','wP',112],['pièces dehors','wN',166],['roque','wK',220]].map(r=>{
+      const y=r[2];
+      const ico=ctx.el(G,'g',{transform:`translate(706 ${y-22.5}) scale(0.45)`}); ico.innerHTML=ECH.dessin(r[1]);
+      const txt=ctx.el(G,'text',{x:760,y:y+9,'font-size':26,fill:col.ink}); txt.textContent=r[0];
+      ctx.el(G,'circle',{cx:930,cy:y,r:14,fill:'none',stroke:col.line,'stroke-width':3});
+      const ok=ctx.el(G,'g',{opacity:0});
+      ctx.el(ok,'circle',{cx:930,cy:y,r:14,fill:col.good});
+      ctx.el(ok,'path',{d:`M924 ${y} L928 ${y+5} L937 ${y-6}`,fill:'none',stroke:'#ffffff','stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'});
+      return {ok};
+    });
+    this.nb=ctx.el(G,'text',{x:825,y:340,'text-anchor':'middle','font-size':84,'font-weight':700,fill:col.c4});
+    const nbl=ctx.el(G,'text',{x:825,y:372,'text-anchor':'middle','font-size':24,fill:col.ink}); nbl.textContent='cases des blancs';
+    this.warn=['mais elle sera chassée :','Cc6, Cf6…'].map((tx,i)=>{   // pourquoi Dh5 ?! est un piège
+      const w=ctx.el(G,'text',{x:825,y:399+i*23,'text-anchor':'middle','font-size':20,fill:col.c1,opacity:0});
+      w.textContent=tx; return w; });
+    ctx.el(G,'line',{x1:T0,y1:444,x2:T1,y2:444,stroke:col.line,'stroke-width':5,'stroke-linecap':'round'});
+    for(let i=0;i<=8;i++) ctx.el(G,'circle',{cx:T0+i*DX,cy:444,r:3.5,fill:col.muted});
+    this.dot=ctx.el(G,'circle',{cy:444,r:8,fill:col.muted,opacity:0});
+    this.not=ctx.el(G,'text',{x:825,y:486,'text-anchor':'middle','font-size':26,fill:col.ink});
+    this.knob=ctx.el(G,'g',{opacity:0,style:'cursor:grab'});
+    ctx.el(this.knob,'circle',{r:15,fill:col.acc,stroke:'#ffffff','stroke-width':3});
+    ctx.el(this.knob,'circle',{r:5,fill:'#ffffff'});
+    ctx.drag(this.knob,
+      p=>{ if(ctx.state.handles<.5) return;
+        self.hv=ctx.clamp((p.x+(self.dec||0)-T0)/DX,0,8); },
+      p=>{ self.dec=(ctx.state.handles>=.5)?(T0+self.hv*DX-p.x):0; },
+      ()=>{ self.dec=0; });
+    this.reset();
+  },
+  reset(){ this.hv=5; this.dec=0; },
+  render(ctx,s){
+    const B=this.B, col=ctx.col;
+    const inter=s.handles>=1;
+    const hvE=inter?this.hv:ctx.lerp(s.hv,this.hv,s.handles);   // demi-coups joués
+    const k=Math.max(0,Math.min(8,Math.floor(hvE))), e=ctx.ease(hvE-k);
+    const mv=k<8?this.MV[k]:null;
+    // pièces : chacune à sa case calculée, celle qui joue glisse (roque : roi et tour ensemble)
+    for(const id in this.pieces){
+      const m=mv&&mv.find(x=>x.id===id);
+      this.pieces[id].set(m?ctx.lerp(B.pt(m.de),B.pt(m.vers),e):this.ID[k][id],1);
+    }
+    // dame fantôme en h5 (2.Dh5 ?!) : visible seulement sur la position après 1.e4 e5
+    const gop=s.ghost*(1-ctx.smooth(2.6,4.2,hvE));
+    this.pieces['d1'].set('d1',1-gop);
+    this.dameG.set('h5',gop*0.55);
+    const d1=B.pt('d1'), h5=B.pt('h5'), dd=ctx.dist(d1,h5)||1;
+    const ux=(h5.x-d1.x)/dd, uy=(h5.y-d1.y)/dd;
+    this.fDame.set({x:d1.x+ux*20,y:d1.y+uy*20},{x:h5.x-ux*34,y:h5.y-uy*34},gop*0.95);
+    this.badge.setAttribute('opacity',gop);
+    // carte de contrôle et abri du roi : calculés sur la position la plus proche
+    const kh=Math.max(0,Math.min(8,Math.round(hvE)));
+    const cw=CH.controle(this.POS[kh],'w'), cb=CH.controle(this.POS[kh],'b');
+    this.mapW.set([...cw],s.mapW*0.5);
+    this.mapB.set([...cb],s.mapB*0.45);
+    this.rings.forEach(r=>r.setAttribute('opacity',s.rings));
+    this.abriHl.set(['f2','g2','h2'], inter?ctx.smooth(7.5,8,hvE):s.abri);
+    // panneau : principes cochés au fur et à mesure, compteur et coup en direct
+    const okOp=[ctx.smooth(1.5,2,hvE),ctx.smooth(5.5,6,hvE),ctx.smooth(7.5,8,hvE)];
+    this.rows.forEach((r,i)=>r.ok.setAttribute('opacity',okOp[i]));
+    this.nb.textContent=gop>0.5?CH.controle(this.POSG,'w').size:cw.size;
+    this.not.textContent=gop>0.5?'2.Dh5 ?!':(kh>=1?NOT[kh-1]:'départ');
+    this.warn.forEach(w=>w.setAttribute('opacity',gop));
+    const kx=T0+hvE*DX;
+    this.dot.setAttribute('cx',kx);
+    this.dot.setAttribute('opacity',1-s.handles);
+    this.knob.setAttribute('transform',`translate(${kx} 444)`);
+    this.knob.setAttribute('opacity',s.handles);
+    this.pgroup.setAttribute('opacity',s.panel);
+    this.box.setAttribute('opacity',s.panel);
+  }
+});
+</script></body></html>

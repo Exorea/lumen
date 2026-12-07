@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le roi</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le roi : un seul pas dans les huit directions, jamais sur une case attaquée.
+   Cases possibles et interdites calculées par CH (règles vérifiées), jamais écrites en dur. */
+const DEPART='d4';
+VM.run({
+  title:'Le roi', level:'Les pièces',
+  base:{essaie:0, tour:0, bord:0, cas:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Voici le roi, la pièce à protéger.', state:{}, dur:2600},
+    {caption:'Un seul pas, dans huit directions.', state:{cas:1, panel:1}, tag:'règle'},
+    {caption:'Une tour noire attaque la rangée 5.', state:{tour:1}, tag:'règle'},
+    {caption:'Jamais sur une case attaquée.', state:{essaie:1}, tag:'contre-exemple'},
+    {caption:'Au bord : trois cases seulement.', state:{tour:0, essaie:0, bord:1}, tag:'exemple'},
+    {caption:'À toi : glisse le roi.', state:{tour:1, bord:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Roi : un pas, jamais sur une case attaquée.</span>',
+  hint:'✋ glisse le roi sur une autre case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.cases=B.hl('cases',ctx.col.c2);
+    this.prises=B.hl('prises',ctx.col.good);
+    this.dang=B.hl('danger',ctx.col.c1);
+    this.noir=B.piece('bK','e8','autres');
+    this.tourN=B.piece('bR','h5','autres');
+    this.roi=B.piece('wK',DEPART,'roi');
+    this.sq=DEPART; this.hover=null; this.dragPt=null; this.tourPrise=false; this.stepVu=0;
+    // croix posées sur les cases voisines interdites (attaquées ou contrôlées)
+    const gx=ctx.el(ctx.layer('croix'),'g'); const pool={};
+    this.croix={set(list,op){ const on=new Set(list||[]);
+      for(const sq of on){ if(!pool[sq]){ const q=B.pt(sq), k=B.c*.2;
+        const g=ctx.el(gx,'g',{stroke:ctx.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+        ctx.el(g,'line',{x1:q.x-k,y1:q.y-k,x2:q.x+k,y2:q.y+k});
+        ctx.el(g,'line',{x1:q.x-k,y1:q.y+k,x2:q.x+k,y2:q.y-k});
+        pool[sq]=g; } }
+      for(const sq in pool) pool[sq].setAttribute('opacity',on.has(sq)?op:0); }};
+    this.essai=ctx.arrow(ctx.layer('essai'),ctx.col.c1,5);
+    this.rayon=ctx.arrow(ctx.layer('rayon'),ctx.col.c1,5);
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82) scale(1)'}); this.ico.innerHTML=ECH.dessin('wK');
+    this.nb=ctx.el(L,'text',{x:825,y:290,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:336,'text-anchor':'middle','font-size':26,fill:ctx.col.ink}); this.lbl.textContent='cases possibles';
+    this.interd=ctx.el(L,'text',{x:825,y:400,'text-anchor':'middle','font-size':26,fill:ctx.col.c1});
+    this.ou=ctx.el(L,'text',{x:825,y:446,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    const self=this;
+    ctx.drag(this.roi.g, p=>{
+      if(ctx.state.handles<.5) return;
+      self.dragPt={x:ctx.clamp(p.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(p.y,B.y+2,B.y+B.taille-2)};
+      const c=B.case(self.dragPt); if(c) self.hover=c;
+    }, ()=>{}, ()=>{
+      if(ctx.state.handles>=.5 && self.hover){
+        const pos=self.position(self.sq,!self.tourPrise);
+        if(CH.cibles(pos,self.sq).includes(self.hover)){ self.sq=self.hover; if(self.sq==='h5') self.tourPrise=true; }
+      }
+      self.hover=null; self.dragPt=null;
+    });
+  },
+  reset(){ this.sq=DEPART; this.hover=null; this.dragPt=null; this.tourPrise=false; },
+  position(sq, avecTour){ const pos={e8:'bK'}; if(avecTour) pos.h5='bR'; pos[sq]='wK'; return pos; },
+  render(ctx,s,t){
+    const B=this.B;
+    const st=ctx.step();
+    if(st!==this.stepVu){ this.stepVu=st; this.tourPrise=false; if(this.sq==='h5') this.sq=DEPART; }
+    const inter=s.handles>.5;                            // étape interactive
+    const actif=ctx.isDragging() && inter;               // le roi suit le doigt
+    const opDanger=Math.max(s.tour, s.handles);          // cases interdites visibles
+    // carré de référence du roi (pour les règles) et position de la tour noire
+    const ksq = actif ? (this.hover||this.sq) : (inter ? this.sq : (s.bord>.5 ? 'a1' : 'd4'));
+    const avecTour = inter ? !this.tourPrise : s.tour>.5;
+    const pos=this.position(ksq, avecTour);
+    const cibles=CH.cibles(pos,ksq);
+    const enEchec=CH.echec(pos,'w');
+    // voisines géométriques du roi : légales, interdites, prises
+    const [f,r]=CH.fr(ksq); const voisines=[];
+    for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q=CH.sq(f+a,r+b); if(q) voisines.push(q); }
+    const interdites=voisines.filter(q=>!cibles.includes(q)&&!pos[q]);
+    const prises=cibles.filter(q=>pos[q]&&pos[q][0]==='b'&&pos[q][1]!=='K');
+    // surlignages calculés
+    this.cases.set(cibles, s.cas);
+    this.prises.set(prises, s.cas);
+    this.dang.set(actif&&enEchec?interdites.concat([ksq]):interdites, opDanger);
+    this.croix.set(interdites, opDanger);
+    // pièces : essai de d5 (out and back, fonction pure de l'état et du temps)
+    const u=s.essaie*VM.tri(t*0.4,0,1);
+    let kpt;
+    if(actif) kpt=this.dragPt||B.pt(this.sq);
+    else{
+      const d4=B.pt('d4'), a1=B.pt('a1'), d5=B.pt('d5'), dest=B.pt(this.sq);
+      const bx=ctx.lerp(d4.x,a1.x,s.bord), by=ctx.lerp(d4.y,a1.y,s.bord);
+      const ix=ctx.lerp(bx,dest.x,s.handles), iy=ctx.lerp(by,dest.y,s.handles);
+      kpt={x:ctx.lerp(ix,d5.x,u), y:ctx.lerp(iy,d5.y,u)};
+    }
+    this.roi.set(kpt,1);
+    this.noir.set('e8',1);
+    const h1=B.pt('h1'), h5=B.pt('h5');
+    this.tourN.set(inter?h5:{x:ctx.lerp(h1.x,h5.x,s.tour), y:ctx.lerp(h1.y,h5.y,s.tour)}, inter?(this.tourPrise?0:1):s.tour);
+    // flèches : le coup interdit d4-d5, le rayon de la tour sur la rangée 5
+    const d4=B.pt('d4'), d5=B.pt('d5');
+    this.essai.set(d4,{x:ctx.lerp(d4.x,d5.x,.62), y:ctx.lerp(d4.y,d5.y,.62)}, s.essaie);
+    this.rayon.set(h5,B.pt('a5'), .45*ctx.smooth(.5,1,opDanger)*(inter&&this.tourPrise?0:1));
+    // panneau de droite
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    this.nb.textContent=cibles.length; this.nb.setAttribute('opacity',s.panel);
+    this.lbl.setAttribute('opacity',s.panel);
+    this.interd.textContent=interdites.length===0?'':(interdites.length===1?'dont 1 interdite':'dont '+interdites.length+' interdites');
+    this.interd.setAttribute('opacity',s.panel*Math.min(1,opDanger));
+    if(actif&&enEchec){ this.ou.textContent='échec !'; this.ou.setAttribute('fill',ctx.col.c1); }
+    else if(inter){ this.ou.textContent='roi en '+ksq; this.ou.setAttribute('fill',ctx.col.acc); }
+    else this.ou.textContent='';
+    this.ou.setAttribute('opacity',s.handles);
+  }
+});
+</script></body></html>

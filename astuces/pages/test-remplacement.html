@@ -120,6 +120,8 @@ VM.run({
     this.hit=c.el(HI,'rect',{x:274,y:56,width:132,height:80,fill:'transparent'});
     this.hit.style.pointerEvents='none';
     this.clickT=-9;
+    this.hit.dataset.nom='Mot douteux';
+    this.hit.lumenValeur=()=>((c.state.sel>.5)?'est':'et');
     c.drag(this.hit,
       ()=>{},
       ()=>{ c.stop('sel'); c.state.sel=(c.state.sel>.5)?0:1; this.clickT=this.lastT; });

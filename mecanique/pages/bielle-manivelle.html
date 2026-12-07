@@ -113,7 +113,12 @@ VM.run({
     this.knob=c.el(this.sl,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     this.hPin=c.el(H,'circle',{r:26,fill:c.col.ink,opacity:0});
     c.drag(this.hPin,p=>{ c.stop('a'); c.state.a=Math.atan2(CY-p.y,p.x-CX)/(2*Math.PI); });
+    this.hPin.dataset.nom='Maneton de la manivelle';
+    this.hPin.lumenValeur=()=>{ const thm=(((2*Math.PI*c.state.a)%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+      return 'θ = '+VM.fmt(thm*180/Math.PI,0)+'°'; };
     c.drag(this.knob,p=>{ c.stop('r'); c.state.r=c.clamp(RMIN+(p.x-64)/126*(RMAX-RMIN),RMIN,RMAX); });
+    this.knob.dataset.nom='Rayon R';
+    this.knob.lumenValeur=()=>`R = ${cm(c.state.r*100)}`;
     this.fval=document.getElementById('fval');
   },
   render(c,s,t){

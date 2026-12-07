@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Quatre mats types</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Quatre mats types — lignes A (Anastasie), B (arabe), C (Boden), D (épaulette) lues dans
+   JEU.data('quatre-mats') (vérifiées par python-chess : 1.Th1#, 1.Th7#, 1.Fa6#, 1.De6#).
+   Aucun coup ni aucune case écrit à la main : cases couvertes et pièces bloquantes calculées
+   par CH.attaquee sur la position finale, verdict par CH.etat, texte du coup par JEU.coup. */
+const D = JEU.data('quatre-mats'), LIGNES = [D.A, D.B, D.C, D.D];
+const NOMS = ['Anastasie', 'Arabe', 'Boden', 'Épaulette'];
+const VOIS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+VM.run({
+  title: 'Quatre mats types', level: 'Mats types',
+ 
+  base: {pA:0, pB:0, pC:0, pD:0, a:0, b:0, c:0, d:0, formula:0, handles:0},
+  hint: '✋ touche un motif pour le revoir',
+  formula: '<span><b>Quatre mats</b> à connaître par cœur.</span>',
+  steps: [
+    {caption: 'Anastasie : colonne h.', tag: 'règle', state: {pA:1, a:1}, tween: 1900, dur: 5400},
+    {caption: 'Arabe : le coin.', tag: 'exemple', state: {pB:1, b:1}, tween: 1900, dur: 5400},
+    {caption: 'Boden : fous croisés.', tag: 'exemple', state: {pC:1, c:1}, tween: 1900, dur: 5400},
+    {caption: 'Épaulette : ses tours le coincent.', tag: 'limite', state: {pD:1, d:1}, tween: 1900, dur: 5400},
+    {caption: 'Quatre motifs, un réflexe.', state: {handles:1, formula:1}, hold: true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlRoi = B.hl('roi', ctx.col.c1);
+    this.hlCouv = B.hl('couvertes', ctx.col.c3);
+    this.hlBloq = B.hl('bloquees', ctx.col.c2);
+    this.J = JEU.pieces(B, 'pieces');
+    this.fMv = B.fleche('fleches', ctx.col.c1);
+    this.fChk = B.fleche('fleches', ctx.col.c1);
+    this.fCouv = B.fleche('fleches', ctx.col.c3);
+    // panneau droit : nom du mat en grand, coup, verdict, puis les quatre motifs
+    const P = ctx.layer('panneau'), T = (at, txt) => { const e = ctx.el(P, 'text', at); if (txt !== undefined) e.textContent = txt; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.nameT = T({x:780, y:130, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.moveT = T({x:780, y:184, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.c1});
+    this.verdictT = T({x:780, y:238, 'text-anchor':'middle', 'font-size':30, 'font-weight':700, fill:ctx.col.good}, 'Échec et mat');
+    const ys = this.ys = [296, 352, 408, 464];
+    this.rows = NOMS.map((nm, i) => ({
+      node: ctx.el(P, 'circle', {cx:648, cy:ys[i], r:15, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':3}),
+      lit: ctx.el(P, 'circle', {cx:648, cy:ys[i], r:15, fill:ctx.col.c1, stroke:ctx.col.ink, 'stroke-width':3, opacity:0}),
+      lbl: T({x:684, y:ys[i]+9, 'font-size':26, 'font-weight':700, fill:ctx.col.ink}, nm)
+    }));
+    // pick : toucher un motif choisit la finale à rejouer (le plus proche suit le doigt)
+    this.v = 1; this.pickAt = -9; this.tNow = 0;
+    const self = this;
+    const plusProche = p => { let best = 0, bd = 1e9;
+      ys.forEach((y, i) => { const dd = Math.abs(p.y - y); if (dd < bd) { bd = dd; best = i; } }); return best; };
+    this.rows.forEach((r, i) => {
+      const hit = ctx.el(P, 'circle', {cx:648, cy:ys[i], r:24, fill:'#fff', 'fill-opacity':0, 'pointer-events':'all', 'aria-label':'Revoir le mat ' + NOMS[i]});
+      ctx.drag(hit, p => { const b = plusProche(p); if (b !== self.v) { self.v = b; self.pickAt = self.tNow; } },
+                   p => { self.v = plusProche(p); self.pickAt = self.tNow; });
+    });
+  },
+  reset(){ this.v = 1; this.pickAt = -9; },
+  render(ctx, s, t){
+    this.tNow = t;
+    const step = ctx.step(), inter = s.handles > .5;
+    const k = step >= 4 ? this.v : step;
+    const L = LIGNES[k];
+    const p = step >= 4 ? ctx.ease(ctx.clamp((t - this.pickAt) / .9, 0, 1)) : [s.pA, s.pB, s.pC, s.pD][k];
+    this.J.play(L, p);
+    // position finale : le mat livré ; les fuites du roi noir sont calculées par CH
+    const pos = CH.pos(L.fens[1]), mv = L.moves[0], mate = ctx.smooth(.82, 1, p);
+    const kSq = CH.roi(pos, 'b');
+    const voisins = [];
+    if (kSq){ const [f, r] = CH.fr(kSq);
+      for (const [a, b] of VOIS){ const q = CH.sq(f + a, r + b); if (q) voisins.push(q); } }
+    const couv = [], bloq = [];
+    for (const q of voisins){
+      if (pos[q] && pos[q][0] === 'b') bloq.push(q);
+      else if (CH.attaquee(pos, q, 'w')) couv.push(q);
+    }
+    this.hlRoi.set(kSq ? [kSq] : [], mate);
+    this.hlCouv.set(couv, mate);
+    this.hlBloq.set(bloq, k === 3 ? mate : 0);
+    // flèches : le coup clé, l'échec qui suit, la diagonale qui verrouille (Boden)
+    this.fMv.set(mv.from, mv.to, .8 * ctx.smooth(.02, .3, p));
+    this.fChk.set(mv.to, kSq, .55 * mate);
+    let couvArr = null;
+    for (const sq in pos){ const x = pos[sq];
+      if (x[0] !== 'w' || x[1] === 'K' || sq === mv.to || !'RBQ'.includes(x[1])) continue;
+      const cibles = couv.filter(q => CH.attaques(pos, sq).includes(q));
+      if (cibles.length){ const far = cibles.reduce((u, w) => ctx.dist(this.B.pt(sq), this.B.pt(u)) >= ctx.dist(this.B.pt(sq), this.B.pt(w)) ? u : w);
+        couvArr = {de: sq, vers: far}; } }
+    this.fCouv.set(couvArr ? couvArr.de : 'a1', couvArr ? couvArr.vers : 'a1', couvArr ? .55 * mate : 0);
+    // panneau
+    this.nameT.textContent = NOMS[k];
+    this.moveT.textContent = JEU.coup(L, 1);
+    this.moveT.setAttribute('opacity', ctx.smooth(.02, .3, p));
+    const etat = CH.etat(pos, 'b');
+    this.verdictT.textContent = etat === 'mat' ? 'Échec et mat' : (etat === 'echec' ? 'Échec' : '');
+    this.verdictT.setAttribute('opacity', mate);
+    // liste des motifs : allumage cumulé, puis menu à l'étape interactive
+    const lits = [s.a, s.b, s.c, s.d], cols = [ctx.col.c1, ctx.col.c1, ctx.col.c1, ctx.col.c2];
+    this.rows.forEach((r, i) => {
+      r.lit.setAttribute('fill', inter ? ctx.col.acc : cols[i]);
+      r.lit.setAttribute('opacity', inter ? (i === this.v ? 1 : 0) : lits[i]);
+    });
+  }
+});
+</script></body></html>

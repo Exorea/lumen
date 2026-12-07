@@ -68,6 +68,8 @@ VM.run({
     this.hTE=c.el(W,'circle',{r:15,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.hTE,p=>{ c.stop('a');
       c.state.a=Math.round(c.clamp(Math.atan2(p.y-YW,p.x-280)*180/Math.PI,-5,20)*2)/2; });
+    this.hTE.dataset.nom='Bord de fuite';
+    this.hTE.lumenValeur=()=>`α = ${c.state.a.toFixed(1)} °`;
     // portance
     this.aL=c.arrow(FO,c.col.c1,6);
     // tourbillons de décrochage

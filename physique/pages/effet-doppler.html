@@ -114,6 +114,8 @@ VM.run({
     txt(this.slG,SL.x0,SL.y+26,'0',mut,16,'middle');
     txt(this.slG,SL.x1,SL.y+26,'400',mut,16,'middle');
     const setVs=p=>{c.stop('vs'); c.state.vs=Math.round(c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1)*SL.vmax/5)*5;};
+    this.slH.dataset.nom='Vitesse de la source'; this.slH.lumenValeur=()=>`vₛ = ${c.state.vs} m/s`;
+    this.slHF.dataset.nom='Vitesse de la source'; this.slHF.lumenValeur=()=>`vₛ = ${c.state.vs} m/s`;
     c.drag(this.slH,setVs); c.drag(this.slHF,setVs);
 
     this.fmr=c.formula.querySelector('#fmr'); this.fms=c.formula.querySelector('#fms');

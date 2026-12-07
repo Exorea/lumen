@@ -161,6 +161,8 @@ VM.run({
     // poignée : le vilebrequin se tourne à la main
     this.pg=c.el(Ld,'circle',{class:'handle',r:26,fill:col.acc,'fill-opacity':.15,stroke:col.acc,
       'stroke-width':3,'stroke-dasharray':'6 6',opacity:0});
+    this.pg.dataset.nom = 'Vilebrequin du moteur';
+    this.pg.lumenValeur = () => `a = ${Math.round(c.state.a)}°`;
     c.drag(this.pg,p=>{
       const thNow=Math.atan2(p.x-CX,-(p.y-CY))/D;
       const prev=c.state.a, prevTh=((prev%360)+360)%360;

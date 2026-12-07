@@ -14,7 +14,7 @@ ART.run({T:'Format et proportions',L:'Cadrage',base:{w:400,h:400},
   ['Étire le cadre.',0,{hi:0,sc:1,fr:1,handles:1}]],
  hint:'✋ tire le coin',
  setup(c,m){ m.f={w:560,h:320}; m.cl=c.el(c.el(m.defs,'clipPath',{id:'fo'}),'rect',{}); const g=c.el(m.sc,'g',{'clip-path':'url(#fo)'}),e=(t,a)=>c.el(g,t,a); e('rect',{x:0,y:0,width:1000,height:540,fill:'#2b4a78'});e('circle',{cx:640,cy:150,r:40,fill:c.col.c3});e('path',{d:'M0 300L180 210L330 290L620 180L1000 310L1000 540L0 540Z',fill:'#3c5a66'});e('path',{d:'M0 330Q500 290 1000 330L1000 540L0 540Z',fill:'#2f5d4a'});e('rect',{x:478,y:200,width:44,height:170,rx:20,fill:c.col.c1});e('circle',{cx:500,cy:170,r:30,fill:'#f0c9a8'});
-  m.fr=c.el(m.sc,'rect',{fill:'none',stroke:'#fff','stroke-width':4}); m.k=ART.mk(c,m.ctl,0,0); c.drag(m.k,p=>{m.f={w:c.clamp((p.x-500)*2,160,860),h:c.clamp((p.y-250)*2,140,450)};}); },
+  m.fr=c.el(m.sc,'rect',{fill:'none',stroke:'#fff','stroke-width':4}); m.k=ART.mk(c,m.ctl,0,0); m.k.dataset.nom='Coin du cadre'; m.k.lumenValeur=()=>`Cadre ${m.f.w.toFixed(0)} × ${m.f.h.toFixed(0)}`; c.drag(m.k,p=>{m.f={w:c.clamp((p.x-500)*2,160,860),h:c.clamp((p.y-250)*2,140,450)};}); },
  reset(m){m.f={w:560,h:320};},
  render(c,s,t,m){ const w=c.lerp(s.w,m.f.w,s.fr),h=c.lerp(s.h,m.f.h,s.fr),a={x:500-w/2,y:250-h/2,width:w,height:h}; c.set(m.cl,a);c.set(m.fr,a);c.set(m.k,{cx:500+w/2,cy:250+h/2}); }});
 </script></body></html>

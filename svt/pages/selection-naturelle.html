@@ -137,6 +137,9 @@ VM.run({
       b.val.textContent=txt;
     };
     c.drag(this.hnd,pt=>{ const u=c.clamp((pt.x-SLX)/SLL,0,1); c.stop('p'); c.state.p=u; });
+    this.hnd.dataset.nom='Curseur de génération';
+    this.hnd.lumenValeur=()=>{ const g=4*c.clamp(c.state.p,0,1);
+      return 'g = '+(Math.abs(g-Math.round(g))<.04?Math.round(g):VM.fmt(g,1)); };
   },
   render(c,s,t){
     const p=c.clamp(s.p,0,1), g=4*p;

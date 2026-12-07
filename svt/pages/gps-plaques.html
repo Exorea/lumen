@@ -96,6 +96,8 @@ VM.run({
     txt(P,940,482,'10'+NB+'ans',c.col.muted,{'text-anchor':'end'});
     this.handle=c.el(P,'circle',{cx:700,cy:458,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-700)/240,0,1); });
+    this.handle.dataset.nom='Curseur de durée';
+    this.handle.lumenValeur=()=>`t = ${VM.fmt(10*c.state.p,1)} ans`;
     this.fD=document.getElementById('fD'); this.fT=document.getElementById('fT');
     this.gD=GD; this.gF=GF;
   },

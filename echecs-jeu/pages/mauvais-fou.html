@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le fou de la mauvaise couleur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Finale du « mauvais fou » : le fou blanc parcourt les cases claires, le coin h8 est sombre.
+   Coups lus dans JEU.data('mauvais-fou') (vérifiés par python-chess) :
+   1.h6 Rh7 2.Rg5 Rh8 3.Rh5 Rh7 4.Fd3+ Rh8. Aucune position écrite à la main. */
+const L = JEU.data('mauvais-fou').A, N = L.moves.length;
+VM.run({
+  title:'Le fou de la mauvaise couleur', level:'Finales',
+  base:{p:0, diag:0, coin:0, tint:0, panel:0, arrow:0, verdict:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la finale',
+  formula:'<span><b>Mauvais fou</b> : <b style="color:var(--c1)">coin inatteignable</b>, <b style="color:var(--good)">nulle</b>.</span>',
+  steps:[
+    {caption:'h8 est de l’autre couleur.', tag:'règle', state:{diag:1, coin:1, panel:1}, dur:5600},
+    {caption:'Le roi tient le coin.', tag:'exemple', state:{p:4, diag:0}, tween:4400, dur:5200},
+    {caption:'L’échec ne change rien.', tag:'limite', state:{p:8, arrow:1, diag:1}, tween:4400, dur:5600},
+    {caption:'Nulle malgré tout.', state:{arrow:0, verdict:1, formula:1}, dur:5600},
+    {caption:'Regarde la couleur du coin.', state:{handles:1, tint:1, diag:0}, tween:1000, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlFou = B.hl('cles', ctx.col.c3);
+    this.hlTint = B.hl('teinte', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.chkA = B.fleche('fleches', ctx.col.c1);
+    // le coin h8, marqué d'un contour pointillé au-dessus des pièces
+    const q = B.pt('h8');
+    this.coin = ctx.el(ctx.layer('coin'), 'rect', {x:q.x-B.c/2+2, y:q.y-B.c/2+2, width:B.c-4, height:B.c-4, rx:4, fill:'none', stroke:ctx.col.c1, 'stroke-width':4, 'stroke-dasharray':'10 7'});
+    // toutes les cases claires de l'échiquier : le domaine entier du fou
+    this.clares = [];
+    for(let f=0; f<8; f++) for(let r=0; r<8; r++) if((f+r)%2===1) this.clares.push(CH.sq(f,r));
+    // panneau droit : coup en grand, couleur du coin, verdict
+    const P = ctx.layer('panneau'), T = (par, at, s) => { const e = ctx.el(par, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':3});
+    this.moveT = T(P, {x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T(P, {x:780, y:158, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.swG = ctx.el(P, 'g', {});
+    T(this.swG, {x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'La case du coin');
+    ctx.el(this.swG, 'rect', {x:624, y:262, width:30, height:30, rx:4, fill:ECH.CLAIR, stroke:ctx.col.c3, 'stroke-width':3});
+    T(this.swG, {x:670, y:284, 'font-size':24, fill:ctx.col.ink}, 'Fou : cases claires');
+    ctx.el(this.swG, 'rect', {x:624, y:310, width:30, height:30, rx:4, fill:ECH.FONCE, stroke:ctx.col.c1, 'stroke-width':3});
+    T(this.swG, {x:670, y:332, 'font-size':24, fill:ctx.col.ink}, 'h8 : case sombre');
+    this.verdict = T(P, {x:780, y:424, 'text-anchor':'middle', 'font-size':46, 'font-weight':700, fill:ctx.col.good});
+    const self = this;
+    this.v = 4;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 4; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    const fSq = Object.keys(pos).find(q => pos[q] === 'wB');
+    // cases contrôlées par le fou : sa diagonale s'arrête avant h8
+    this.hlFou.set(s.diag > .01 && fSq ? CH.attaques(pos, fSq) : [], s.diag);
+    this.hlTint.set(s.tint > .01 ? this.clares : [], s.tint * .45);
+    this.coin.setAttribute('opacity', s.coin);
+    this.chkA.set('d3', 'h7', fSq === 'd3' ? s.arrow : 0);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    this.verdict.textContent = k === N ? 'Nulle' : '';
+    this.swG.setAttribute('opacity', s.panel);
+    [this.moveT, this.numT, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

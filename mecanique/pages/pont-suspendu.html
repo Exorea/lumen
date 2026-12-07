@@ -70,6 +70,9 @@ VM.run({
     c.el(this.truck,'circle',{cx:17,cy:358,r:5,fill:c.col.ink});
     c.el(this.truck,'rect',{x:-36,y:313,width:76,height:56,fill:'transparent'});
     c.drag(this.truck,p=>{ c.stop('xt'); c.state.xt=c.clamp(p.x,128,552); });
+    this.truck.dataset.nom='Camion de 40\u00A0t';
+    this.truck.lumenValeur=()=>{ const u=c.clamp((c.state.xt-150)/380,0,1);
+      return 'travée\u00A0: '+Math.round(u*100)+'\u00A0%'; };
     // forces
     this.aP=c.arrow(gF,c.col.c1,5);
     this.tP=c.el(gF,'text',{'font-size':18,'font-weight':700,fill:c.col.c1,opacity:0});

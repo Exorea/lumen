@@ -89,6 +89,8 @@ VM.run({
     this.pct=c.el(this.ui,'text',{x:575,y:489,'font-size':20,'font-weight':700,fill:c.col.c4});
     this.poig=c.el(this.ui,'circle',{r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,'class':'handle'});
     c.drag(this.poig,p=>{ c.stop('f'); c.state.f=Math.round(c.clamp((p.x-150)/410,0,1)*100)/100; });
+    this.poig.dataset.nom='Remplissage des ballasts';
+    this.poig.lumenValeur=()=>fr(c.state.f*100,0)+'\u00A0%';
     // panneau de valeurs
     c.el(PN,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
     const lab=(y,txt,col,size)=>{ const e=c.el(PN,'text',{x:694,y:y,'font-size':size||18,fill:col}); e.textContent=txt; return e; };

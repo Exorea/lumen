@@ -28,6 +28,9 @@ VM.run({
     this.xa=ax(g); this.xb=ax(h);
     this.na=ART.text(c,g,0,478,'',{'font-size':22,'font-weight':700}); this.nb=ART.text(c,h,735,478,'',{'font-size':22,'font-weight':700});
     this.ta=ART.text(c,g,0,30,'peintre (RJB)',{'font-size':20,fill:col.muted}); ART.text(c,h,735,30,'écran (RVB)',{'font-size':20,fill:col.muted});
+    const deg=()=>{ const d=Math.round((c.state.fr>.5?ang:0)*180/Math.PI); return ((d%360)+360)%360; };
+    this.xa.k.dataset.nom='Axe du peintre'; this.xa.k.lumenValeur=()=>`α = ${deg()}°`;
+    this.xb.k.dataset.nom='Axe de l’écran'; this.xb.k.lumenValeur=()=>`α = ${deg()}°`;
     const dr=(k,cx)=>c.drag(k,p=>{ if(c.state.fr>.5) ang=Math.atan2(p.x-cx(),-(p.y-250)); }); dr(this.xa.k,()=>c.state.cx); dr(this.xb.k,()=>735);
   },
   reset(){ang=0;},

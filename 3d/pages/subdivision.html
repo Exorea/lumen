@@ -163,6 +163,8 @@ VM.run({
     const bg=layer('bg');
     E.bg=el(bg,'rect',{x:0,y:0,width:660,height:540,fill:'transparent'});
     let last=null;
+    E.bg.dataset.nom='Vue 3D';
+    E.bg.lumenValeur=()=>`lacet ${(orbit.yaw*180/Math.PI).toFixed(0)}° · tangage ${(orbit.pitch*180/Math.PI).toFixed(0)}°`;
     c.drag(E.bg,
       p=>{ if(last){ orbit.yaw-=(p.x-last.x)*.008; orbit.pitch=c.clamp(orbit.pitch+(p.y-last.y)*.006,-1.25,-.06); } last=p; orbit.user=true; },
       p=>{ last=p; }, ()=>{ last=null; });
@@ -226,7 +228,11 @@ VM.run({
     E.halo=el(hd,'circle',{r:17,fill:col.acc,'fill-opacity':0});
     E.hand=el(hd,'circle',{r:10,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0});
     const slide=p=>{ c.state.sub=c.clamp((p.x-696)/244*3,0,3); };
+    E.hit.dataset.nom='Niveau de subdivision';
+    E.hit.lumenValeur=()=>`niveau ${Math.floor(c.clamp(c.state.sub,0,3))}`;
     c.drag(E.hit, slide, ()=>{ c.stop('sub'); });
+    E.halo.dataset.nom='Curseur du niveau';
+    E.halo.lumenValeur=()=>`niveau ${Math.floor(c.clamp(c.state.sub,0,3))}`;
     c.drag(E.halo, slide, ()=>{ c.stop('sub'); });
   },
   render(c,s,t){

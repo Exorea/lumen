@@ -124,6 +124,8 @@ VM.run({
     this.sVal=c.el(this.sG,'text',{x:SL.x1,y:496,fill:c.col.c3,'font-size':18,'font-weight':700,'text-anchor':'end'});
     this.sH=c.el(this.sG,'circle',{cx:SL.x0,cy:SL.y,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     this.sGrip=c.el(this.sG,'circle',{cx:SL.x0,cy:SL.y,r:22,fill:c.col.c3,'fill-opacity':0});
+    this.sGrip.dataset.nom='Curseur des gaz dissous';
+    this.sGrip.lumenValeur=()=>VM.fmt(1+5*c.state.p,1)+'\u00A0%';
     c.drag(this.sGrip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-SL.x0)/(SL.x1-SL.x0),0,1); });
     // ---------- formule ----------
     this.fg=document.getElementById('f-gaz');

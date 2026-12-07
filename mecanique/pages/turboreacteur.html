@@ -78,6 +78,8 @@ VM.run({
     const ml=c.el(mq,'text',{x:100,y:186,'font-size':18,'text-anchor':'middle',fill:c.col.muted}); ml.textContent='manette des gaz';
     leverE=c.el(mq,'line',{x1:100,y1:110,x2:101.9,y2:55,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
     knobE=c.el(mq,'circle',{cx:101.9,cy:55,r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    knobE.dataset.nom='Manette des gaz';
+    knobE.lumenValeur=()=>grp(3000+9000*c.state.man)+' tr/min';
     c.drag(knobE,p=>{ c.stop('man');
       const a=Math.atan2(p.x-100,110-p.y)*180/Math.PI;
       c.state.man=c.clamp((a+50)/80,0,1); });

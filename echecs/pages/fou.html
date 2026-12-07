@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le fou</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le fou : glisse en diagonale, toujours sur la même couleur de case. Cibles calculées par CH (règles vérifiées). */
+const DEPART='d4';
+VM.run({
+  title:'Le fou', level:'Les pièces',
+  base:{ray:0, cercles:0, ami:0, ennemi:0, deux:0, droit:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Voici le fou.', state:{}, dur:2600},
+    {caption:'En diagonale, dans les quatre directions.', state:{ray:4, panel:1}, tag:'règle', tween:2000},
+    {caption:'Toujours la même couleur de case.', state:{ray:0, cercles:1}, tag:'règle'},
+    {caption:'Un ami bloque, un ennemi se prend.', state:{cercles:0, ray:4, ami:1, ennemi:1}, tag:'exemple'},
+    {caption:'Deux fous : cases claires, cases foncées.', state:{ami:0, ennemi:0, deux:1}, tag:'règle'},
+    {caption:'Jamais tout droit : ni colonne, ni rangée.', state:{deux:0, droit:1}, tag:'contre-exemple'},
+    {caption:'À toi : déplace le fou.', state:{droit:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Fou : diagonales, toujours la même couleur.</span>',
+  hint:'✋ glisse le fou sur une autre case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.rayons=[B.hl('cases',ctx.col.c2),B.hl('cases',ctx.col.c2),B.hl('cases',ctx.col.c2),B.hl('cases',ctx.col.c2)];
+    this.bleus=B.hl('cases',ctx.col.c4);
+    this.prises=B.hl('prises',ctx.col.good);
+    this.croix=B.hl('croix',ctx.col.c1);
+    this.dots=B.points('points',ctx.col.good);
+    this.fou=B.piece('wB',DEPART,'fou');
+    this.amiP=B.piece('wP','f6','autres'); this.ennP=B.piece('bN','b2','autres');
+    this.fou2=B.piece('wB','e4','fou2');
+    this.sq=DEPART; this.pt=null; this.dec=null;
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82) scale(1)'}); this.ico.innerHTML=ECH.dessin('wB');
+    this.nb=ctx.el(L,'text',{x:825,y:288,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:330,'text-anchor':'middle','font-size':26,fill:ctx.col.ink}); this.lbl.textContent='cases possibles';
+    this.pr=ctx.el(L,'text',{x:825,y:376,'text-anchor':'middle','font-size':26,fill:ctx.col.good});
+    this.cl=ctx.el(L,'text',{x:825,y:414,'text-anchor':'middle','font-size':26,fill:ctx.col.c4});
+    this.coul=ctx.el(L,'text',{x:825,y:414,'text-anchor':'middle','font-size':30,'font-weight':700,fill:ctx.col.c2});
+    this.ou=ctx.el(L,'text',{x:825,y:452,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    const self=this;
+    ctx.drag(this.fou.g,
+      p=>{ if(!self.dec) self.dec={x:0,y:0};
+        self.pt={x:ctx.clamp(p.x+self.dec.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                 y:ctx.clamp(p.y+self.dec.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
+      p=>{ const c=B.pt(self.sq); self.dec={x:c.x-p.x,y:c.y-p.y}; },
+      ()=>{ const c=self.pt?B.case(self.pt):null; self.pt=null;
+        if(c&&ctx.state.handles>.5&&CH.cibles({[self.sq]:'wB'},self.sq).includes(c)) self.sq=c; });
+  },
+  reset(){ this.sq=DEPART; this.pt=null; this.dec=null; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5, sq=inter?this.sq:DEPART;
+    const pos={}; pos[sq]='wB';
+    if(!inter){ if(s.ami>.5)pos.f6='wP'; if(s.ennemi>.5)pos.b2='bN'; if(s.deux>.5)pos.e4='wB'; }
+    const cibles=CH.cibles(pos,sq), [f,r]=CH.fr(sq);
+    // quatre rayons diagonaux, allumés un par un (ray = 0 → 4)
+    const ray={NE:[],NW:[],SE:[],SW:[]};
+    for(const q of cibles){ const [qf,qr]=CH.fr(q), df=Math.sign(qf-f), dr=Math.sign(qr-r);
+      ray[(df>0?(dr>0?'NE':'SE'):(dr>0?'NW':'SW'))].push(q); }
+    ['NE','NW','SE','SW'].forEach((d,i)=>this.rayons[i].set(ray[d].filter(q=>!pos[q]), ctx.clamp(s.ray-i,0,1)));
+    const prises=cibles.filter(q=>pos[q]);
+    this.prises.set(prises, s.ennemi);
+    const claires=pos.e4?CH.cibles(pos,'e4'):[];
+    this.bleus.set(claires, s.deux);
+    const droites=[]; for(let k=0;k<8;k++){ if(k!==f){ droites.push(CH.sq(k,r)); droites.push(CH.sq(f,k)); } }
+    this.croix.set(droites, s.droit);
+    this.dots.set(cibles.filter(q=>!pos[q]), s.cercles);
+    this.fou.set(this.pt||sq, 1);
+    this.amiP.set('f6', inter?0:s.ami); this.ennP.set('b2', inter?0:s.ennemi); this.fou2.set('e4', inter?0:s.deux);
+    // panneau : compteur, prises, couleur des cases, verdict en direct
+    const toutDroit=s.droit>.5;
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    this.nb.textContent=toutDroit?'0':cibles.length;
+    this.nb.setAttribute('fill',toutDroit?ctx.col.c1:ctx.col.c2);
+    this.nb.setAttribute('opacity',s.panel);
+    this.lbl.textContent=toutDroit?'tout droit':'cases possibles';
+    this.lbl.setAttribute('opacity',s.panel);
+    let g='';
+    if(s.cercles>.5) g='toutes foncées';
+    else if(prises.length&&!toutDroit) g=(prises.length===1?'dont 1 prise':'dont '+prises.length+' prises');
+    this.pr.textContent=g; this.pr.setAttribute('opacity',s.panel);
+    this.cl.textContent=(claires.length&&!inter)?('l’autre fou : '+claires.length+' claires'):'';
+    this.cl.setAttribute('opacity',s.panel);
+    if(inter){ const [vf,vr]=CH.fr(sq); this.coul.textContent=(vf+vr)%2?'cases claires':'cases foncées'; }
+    else this.coul.textContent='';
+    this.coul.setAttribute('opacity',s.panel);
+    this.ou.textContent=inter?'fou en '+sq:'';
+    this.ou.setAttribute('opacity',s.panel);
+  }
+});
+</script></body></html>

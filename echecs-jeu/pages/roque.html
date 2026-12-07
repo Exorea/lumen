@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Roquer tôt</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Série Échecs avancés — roquer tôt. Coups lus dans JEU.data('roque') (vérifiés par python-chess) :
+   ligne A : 1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 4.O-O ;
+   ligne B : 1.e4 e5 2.Cf3 Cc6 3.d4 exd4 4.Fc4 Cf6 5.O-O Cxe4 6.Te1 d5 7.Fxd5 Dxd5 8.Cc3.
+   Aucune position écrite à la main. */
+const LA = JEU.data('roque').A, LB = JEU.data('roque').B, NB = LB.moves.length;
+VM.run({
+  title:'Roquer tôt', level:'Principes',
+  base:{pA:0, pB:0, b:0, mur:0, ctr:0, fleche:0, colonne:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la partie',
+  formula:'<span><b style="color:var(--good)">Roi caché</b>, tours reliées.</span>',
+  steps:[
+    {caption:'Deux camps symétriques.', state:{pA:6}, tween:5200, dur:6400},
+    {caption:'O-O : le roi se cache.', tag:'règle', state:{pA:7, mur:1}, tween:1600, dur:5200},
+    {caption:'Le roi noir reste au centre.', tag:'contre-exemple', state:{mur:0, b:1, pB:10, ctr:1}, tween:4400, dur:6400},
+    {caption:'La tour fonce.', tag:'exemple', state:{ctr:0, pB:11, fleche:1}, tween:1400, dur:5200},
+    {caption:'Le centre s’ouvre.', state:{fleche:0, pB:15, colonne:1, formula:1}, tween:2800, dur:5600},
+    {caption:'Roquer tôt.', state:{colonne:0, handles:1, pB:9}, tween:900, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlMur = B.hl('cles', ctx.col.c1);
+    this.hlBon = B.hl('bon', ctx.col.good);
+    this.hlPiege = B.hl('piege', ctx.col.c2);
+    this.hlDonn = B.hl('donn', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.fMenace = B.fleche('fleches', ctx.col.c1);
+    this.fLast = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, txt) => { const e = ctx.el(P, 'text', at); if(txt) e.textContent = txt; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':3});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Rois');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Roi blanc');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Roi noir');
+    this.sqW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.muted});
+    this.sqB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.ink});
+    this.traitT = T({x:780, y:420, 'text-anchor':'middle', 'font-size':26, fill:ctx.col.ink});
+    const self = this;
+    this.v = 9;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:NB, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 9; },
+  render(ctx, s){
+    const inter = s.handles > .98;
+    const line = s.b > .001 ? LB : LA;
+    const p = inter ? this.v : (line === LB ? s.pB : s.pA);
+    const k = Math.round(p);
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.scrub.set(inter ? this.v : (line === LB ? Math.round(s.pB) : 0));
+    this.J.play(line, p);
+    const n = line.moves.length, kf = Math.min(n, Math.round(p));
+    const pos = CH.pos(line.fens[kf]);
+    // dernier coup joué : le plateau se lit grâce à la flèche discrète
+    const last = JEU.dernier(line, p);
+    this.fLast.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? (1 - Math.max(s.fleche, s.mur)) * (inter ? .7 : .55) : 0);
+    // menace : la tour de e1 vise le cavalier égaré en e4
+    this.fMenace.set('e1', 'e4', s.fleche);
+    // règle : mur de pions f2, g2, h2 ; case du roi blanc devenue sûre
+    this.hlMur.set(s.mur > .01 ? ['f2', 'g2', 'h2'] : [], s.mur);
+    const kSqW = Object.keys(pos).find(q => pos[q] === 'wK'), kSqB = Object.keys(pos).find(q => pos[q] === 'bK');
+    this.hlBon.set(s.mur > .01 && kSqW ? [kSqW] : [], s.mur);
+    // contre-exemple : les pièces qui encombrent la colonne e du roi noir
+    this.hlPiege.set(s.ctr > .01 ? ['e1','e2','e3','e4','e5','e6','e7','e8'].filter(q => pos[q]) : [], s.ctr);
+    // colonne d ouverte vers le roi noir : cases de la file attaquées par la dame noire
+    const qSq = Object.keys(pos).find(q => pos[q] === 'bQ');
+    this.hlDonn.set(s.colonne > .01 && qSq ? CH.attaques(pos, qSq).filter(q => q[0] === 'd' && +q[1] > +qSq[1]) : [], s.colonne);
+    // panneau : coup en grand, numéro, cases des rois, trait
+    this.moveT.textContent = k ? JEU.coup(line, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    this.sqW.textContent = kSqW || '';
+    this.sqW.setAttribute('fill', kSqW && kSqW !== 'e1' ? ctx.col.good : ctx.col.muted);
+    this.sqB.textContent = kSqB || '';
+    this.sqB.setAttribute('fill', s.ctr > .5 ? ctx.col.c2 : ctx.col.ink);
+    this.traitT.textContent = 'trait aux ' + (JEU.trait(line, k) === 'w' ? 'Blancs' : 'Noirs');
+  }
+});
+</script></body></html>

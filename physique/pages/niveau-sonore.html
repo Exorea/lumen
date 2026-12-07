@@ -90,6 +90,8 @@ VM.run({
     txt(this.sld,940,480,'10\u00A0000',c.col.muted,16,'end');
     txt(this.sld,800,480,'échelle non linéaire',c.col.muted,16);
     this.gripZone=c.el(this.sld,'rect',{x:688,y:424,width:264,height:60,fill:'transparent'});
+    this.gripZone.dataset.nom='Curseur du nombre de sources';
+    this.gripZone.lumenValeur=()=>`N = ${fmtInt(Math.round(c.state.n))}`;
     c.drag(this.gripZone,p=>{ c.stop('n'); const u=c.clamp((p.x-700)/240,0,1); c.state.n=Math.pow(10,4*u); });
     this.fI=c.formula.querySelector('#fI');
     this.fL=c.formula.querySelector('#fL');

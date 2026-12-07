@@ -122,6 +122,11 @@ VM.run({
     this.handle=c.el(R,'circle',{cx:628,cy:118,r:11,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
     const onMove=p=>{ c.stop('p'); c.state.p=c.clamp((p.y-90)/350,0,1); };
     c.drag(this.handle,onMove); c.drag(this.hit,onMove);
+    const coucheAt=()=>{ const y=90+350*c.state.p; let i=0; while(i<4&&y>=BND[i+1]) i++; return LAYERS[i].L; };
+    this.handle.dataset.nom='Ligne de lecture';
+    this.handle.lumenValeur=()=>`couche ${coucheAt()}`;
+    this.hit.dataset.nom='Ligne de lecture';
+    this.hit.lumenValeur=()=>`couche ${coucheAt()}`;
     // ---------- panneau de droite ----------
     const P=c.layer('panel');
     c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});

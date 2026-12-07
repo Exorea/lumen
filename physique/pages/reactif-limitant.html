@@ -104,6 +104,9 @@ VM.run({
     c.set(S,{opacity:0});
     const onH=p=>{ c.stop('nH2'); c.state.nH2=2+2*Math.round(c.clamp((p.x-768)/150,0,1)*3); };
     const onO=p=>{ c.stop('nO2'); c.state.nO2=1+Math.round(c.clamp((p.x-768)/150,0,1)*4); };
+    const nomH=h=>{ h.dataset.nom='Curseur n₀(H₂)'; h.lumenValeur=()=>`n₀(H₂) = ${VM.fmt(c.state.nH2,0)} molécules`; };
+    const nomO=h=>{ h.dataset.nom='Curseur n₀(O₂)'; h.lumenValeur=()=>`n₀(O₂) = ${VM.fmt(c.state.nO2,0)} molécules`; };
+    nomH(this.sH.h); nomH(this.sH.hf); nomO(this.sO.h); nomO(this.sO.hf);
     c.drag(this.sH.h,onH); c.drag(this.sH.hf,onH); c.drag(this.sO.h,onO); c.drag(this.sO.hf,onO);
 
     this.fx=c.formula.querySelector('#fx');

@@ -105,6 +105,8 @@ VM.run({
       const act=()=>{ if(c.state.handles<.5) return; holes[j]=1-holes[j]; };
       r.style.cursor='default';
       c.drag(r,()=>{},act);
+      r.dataset.nom=`Case ${j+1} de la carte`;
+      r.lumenValeur=()=>holes[j]?`bit = 1 (trou)`:`bit = 0 (plein)`;
       this.hit.push(r);
     }
   },

@@ -111,7 +111,11 @@ VM.run({
     };
     this.ndA=mkNode({x:110,y:130},'A'); this.ndB=mkNode({x:110,y:410},'B');
     const tog=k=>()=>{ if(c.state.handles<.5) return; c.stop(k); c.state[k]=1-Math.round(c.state[k]); };
+    this.ndA.circ.dataset.nom='Entrée A';
+    this.ndA.circ.lumenValeur=()=>`A = ${Math.round(c.state.xorA)}`;
     c.drag(this.ndA.circ,()=>{},tog('xorA'));
+    this.ndB.circ.dataset.nom='Entrée B';
+    this.ndB.circ.lumenValeur=()=>`B = ${Math.round(c.state.xorB)}`;
     c.drag(this.ndB.circ,()=>{},tog('xorB'));
     // panneau droit : la table de la porte en cours seulement
     const Lt=c.layer('tables');

@@ -85,6 +85,8 @@ VM.run({
     this.vD=c.el(U,'line',{x1:L,y1:B,x2:L,y2:B,stroke:c.col.c2,'stroke-width':2.5,'stroke-dasharray':'6 6',opacity:0});
     this.dot=c.el(U,'circle',{r:9,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3,opacity:0});
     this.hit=c.el(U,'circle',{r:20,fill:'#fff','fill-opacity':0});
+    this.hit.dataset.nom='Absorbance A';
+    this.hit.lumenValeur=()=>`A = ${VM.fmt(c.state.aU,2)}, C = ${VM.fmt(c.state.aU*1e5/2.5e4,1)}×10⁻⁵ mol·L⁻¹`;
     c.drag(this.hit,p=>{ const a=c.clamp((B-p.y)/((B-T)/2),0,2); c.stop('aU'); c.state.aU=c.clamp(Math.round(a/0.05)*0.05,0,2); });
     // lectures
     this.rA=txt(P,700,450,'',c.col.c3,22,'start',700);

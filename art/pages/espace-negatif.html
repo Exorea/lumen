@@ -12,7 +12,7 @@ ART.run({T:'L’espace négatif',L:'Cadrage',base:{k:1,n:0},
   ['Rousseau : presque tout est plein.','contre-exemple',{de:0,ro:1},5200],
   ['Place l’oiseau.',0,{ro:0,sc:1,k:1,n:0,fr:1,handles:1}]],
  hint:'✋ glisse l’oiseau',
- setup(c,m){ m.bg=c.el(m.sc,'rect',{x:100,y:30,width:800,height:430}); m.o=c.el(m.sc,'path',{d:'M-120 10Q-60-10-30-10Q0-95 85-105Q45-50 45-15Q80-18 100-35L130-28L104-14Q90 25 30 32Q-40 38-120 10Z'}); m.p={x:660,y:190}; c.drag(m.o,q=>{if(c.state.fr>.5)m.p={x:c.clamp(q.x,235,760),y:c.clamp(q.y,150,410)};}); },
+ setup(c,m){ m.bg=c.el(m.sc,'rect',{x:100,y:30,width:800,height:430}); m.o=c.el(m.sc,'path',{d:'M-120 10Q-60-10-30-10Q0-95 85-105Q45-50 45-15Q80-18 100-35L130-28L104-14Q90 25 30 32Q-40 38-120 10Z'}); m.p={x:660,y:190}; c.drag(m.o,q=>{if(c.state.fr>.5)m.p={x:c.clamp(q.x,235,760),y:c.clamp(q.y,150,410)};}); m.o.dataset.nom='Oiseau'; m.o.lumenValeur=()=>`(${Math.round(m.p.x)}, ${Math.round(m.p.y)})`; },
  reset(m){m.p={x:660,y:190};},
  render(c,s,t,m){ m.bg.setAttribute('fill',`rgb(${[[38,255],[52,209],[86,102]].map(v=>Math.round(c.lerp(v[0],v[1],s.n)))})`); m.o.setAttribute('fill',s.k<.5?c.col.bg:'#e8ecf6'); m.o.setAttribute('transform',`translate(${m.p.x} ${m.p.y})`); m.o.setAttribute('opacity',c.lerp(1,1,s.k)); }});
 </script></body></html>

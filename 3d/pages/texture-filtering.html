@@ -108,6 +108,8 @@ VM.run({
     E.tR=el(E.togG,'rect',{x:810,y:490,width:110,height:26,rx:8,fill:col.bg,stroke:col.line,'stroke-width':1.5});
     const tl=el(E.togG,'text',{x:755,y:508,'text-anchor':'middle',fill:col.ink,'font-size':15,'pointer-events':'none'}); tl.textContent='nearest';
     const tr=el(E.togG,'text',{x:865,y:508,'text-anchor':'middle',fill:col.ink,'font-size':15,'pointer-events':'none'}); tr.textContent='bilinear';
+    E.tL.dataset.nom='Filtre nearest'; E.tL.lumenValeur=()=>`filtre : ${c.state.filt<.5?'nearest':'bilinear'}`;
+    E.tR.dataset.nom='Filtre bilinear'; E.tR.lumenValeur=()=>`filtre : ${c.state.filt<.5?'nearest':'bilinear'}`;
     c.drag(E.tL,()=>{},()=>{ if(c.state.handles>.5){ c.state.filt=0; c.stop('filt'); } });
     c.drag(E.tR,()=>{},()=>{ if(c.state.handles>.5){ c.state.filt=1; c.stop('filt'); } });
     // ---- magnified view: 48x48 cells (both filter results precomputed once) ----
@@ -146,6 +148,8 @@ VM.run({
     }
     E.dotS=el(Ls,'circle',{r:6,fill:col.acc,stroke:col.bg,'stroke-width':2,opacity:0});
     E.halo=el(Lh,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    E.halo.dataset.nom="Point d'échantillonnage";
+    E.halo.lumenValeur=()=>`u = ${(U0+c.state.sx).toFixed(1)}, v = ${(V0+c.state.sy).toFixed(1)} texels`;
     c.drag(E.halo,p=>{
       c.state.sx=c.clamp((p.x-GX0)/(GN*CELL)*4,0,4);
       c.state.sy=c.clamp((p.y-GY0)/(GN*CELL)*4,0,4);

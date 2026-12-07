@@ -103,6 +103,8 @@ VM.run({
         c.state[key]=Math.round(c.clamp((KB-p.y)/U,1,6));
         const ok=X.every((_,j)=>Math.round(c.state['h'+(j+1)])===REQ[j]);
         c.stop('turn');c.state.turn=ok?1:0;});
+      k.dataset.nom='Dent '+(i+1)+' de la clé';
+      k.lumenValeur=()=>MM(c.state['h'+(i+1)])+' mm';
       this.knob[i]=k;}
   },
   render(c,s,t){

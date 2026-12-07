@@ -1,0 +1,197 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La prise en passant</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* La prise en passant : le pion noir fait son pas double juste à côté du pion blanc (d7-d5) ;
+   s’il ne faisait qu’un pas, le blanc le prendrait normalement — un fantôme semi-transparent en d6
+   (contour c3) montre cette case. Le blanc prend en diagonale e5-d6 : le vrai pion d5 disparaît.
+   Conditions (un pion, un pas double tout frais, 5ᵉ rangée cerclée c3), notation exd6 e.p.,
+   puis à toi : le noir choisit d6 ou d5, le blanc joue — cases et prises calculées par CH
+   (CH.cibles/CH.jouer avec st.ep), jamais écrites en dur ; coup illégal ou hors tour :
+   la pièce suit le doigt puis revient à sa case. */
+VM.run({
+  title:'La prise en passant', level:'Règles spéciales',
+  base:{dep:0, double:0, fantome:0, prise:0, rang5:0, note:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Pion blanc e5, pion noir d7.', state:{dep:1}, dur:2600},
+    {caption:'Le pion noir avance deux cases : d7-d5.', state:{double:1, panel:1}, tag:'exemple', dur:4400, tween:1500},
+    {caption:'Un pas seulement : le blanc l’aurait pris.', state:{fantome:1}, tag:'règle', dur:4600},
+    {caption:'Prise en passant : la diagonale e5-d6.', state:{fantome:0, prise:1}, tag:'règle', dur:4600, tween:1800},
+    {caption:'Un pion, sur sa 5ᵉ rangée.', state:{prise:0, rang5:1}, tag:'règle', dur:4800},
+    {caption:'On le note : exd6 e.p.', state:{prise:1, rang5:0, note:1}, dur:4600},
+    {caption:'À toi : noirs, puis blancs.', state:{prise:0, note:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Pas double voisin : prise en diagonale, tout de suite.</span>',
+  hint:'✋ glisse le pion noir, puis le blanc',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // surlignages calculés (sous les pièces, jamais cliquables)
+    this.hCN=B.hl('cn',ctx.col.c2);    // cases du pion noir (interactif)
+    this.hCB=B.hl('cb',ctx.col.c2);   // avancées du pion blanc (interactif)
+    this.hPB=B.hl('pb',ctx.col.good); // prises du pion blanc (interactif)
+    this.hCap=B.hl('cap',ctx.col.good); // case de la prise (scénario)
+    [this.hCN,this.hCB,this.hPB,this.hCap].forEach(h=>h.g.setAttribute('pointer-events','none'));
+    // fantôme du pas simple : pion noir semi-transparent en d6, contour c3 pointillé
+    const Lf=ctx.layer('fantome'); Lf.setAttribute('pointer-events','none');
+    const [gf,gr]=CH.fr('d6');
+    this.ghRect=ctx.el(Lf,'rect',{x:B.x+gf*B.c+2,y:B.y+(7-gr)*B.c+2,width:B.c-4,height:B.c-4,rx:8,fill:'none',stroke:ctx.col.c3,'stroke-width':5,'stroke-dasharray':'12 9',opacity:0});
+    this.ghost=B.piece('bP','d6','fantome');
+    // flèches : le pas double (gris), la diagonale hypothétique (c3)
+    this.fDouble=B.fleche('fd',ctx.col.muted); this.fDouble.g.setAttribute('pointer-events','none');
+    this.fHyp=B.fleche('fh',ctx.col.c3);       this.fHyp.g.setAttribute('pointer-events','none');
+    // marques : anneaux acc des pièces à glisser, rangée 5 cerclée c3
+    const Lm=ctx.layer('marques'); Lm.setAttribute('pointer-events','none');
+    this.ringN=ctx.el(Lm,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    this.ringB=ctx.el(Lm,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    this.rang=ctx.el(Lm,'rect',{x:B.x+3,y:B.y+3*B.c+3,width:B.taille-6,height:B.c-6,rx:10,fill:'none',stroke:ctx.col.c3,'stroke-width':5,opacity:0});
+    this.rangLbl=ctx.el(Lm,'text',{x:B.x+B.taille+14,y:B.pt('e5').y+8,'font-size':22,'font-weight':700,fill:ctx.col.c3,opacity:0});
+    this.rangLbl.textContent='5ᵉ rangée';
+    // pièces (rois fixes, jamais cliquables)
+    this.roiW=B.piece('wK','e1','pieces'); this.roiW.g.setAttribute('pointer-events','none');
+    this.roiB=B.piece('bK','e8','pieces'); this.roiB.g.setAttribute('pointer-events','none');
+    this.pionBlanc=B.piece('wP','e5','pieces');
+    this.pionNoir=B.piece('bP','d7','pieces');
+    // panneau de droite : verdict en grand + icône du pion
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82)'}); this.ico.innerHTML=ECH.dessin('wP');
+    this.big=ctx.el(L,'text',{x:825,y:280,'text-anchor':'middle','font-size':80,'font-weight':700,fill:ctx.col.ink});
+    this.big2=ctx.el(L,'text',{x:825,y:360,'text-anchor':'middle','font-size':80,'font-weight':700,fill:ctx.col.good});
+    this.lbl=ctx.el(L,'text',{x:825,y:336,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.ou=ctx.el(L,'text',{x:825,y:454,'text-anchor':'middle','font-size':26,fill:ctx.col.acc});
+    // les 3 conditions de la prise en passant, en petit dans le panneau (étape « 5ᵉ rangée »)
+    this.conds=[];
+    [['pion blanc','sur sa 5ᵉ rangée'],['pion voisin qui vient','de faire un pas double'],['au coup suivant','seulement']].forEach((c,i)=>{
+      c.forEach((ligne,j)=>{ const e=ctx.el(L,'text',{x:825,y:256+i*70+j*26,'text-anchor':'middle','font-size':20,'font-weight':600,fill:ctx.col.ink,opacity:0}); e.textContent=ligne; this.conds.push(e); });
+    });
+    // position du scénario (FEN vérifié) et état interactif
+    this.P0=CH.pos('4k3/3p4/8/4P3/8/8/8/4K3');
+    this.initInter=()=>{
+      this.pos={...this.P0};
+      this.turn='b'; this.ep=null; this.epAvail=false; this.finEp=false;
+      this.noirSq='d7'; this.blancSq='e5';
+      this.blackMoved=false; this.whiteMoved=false;
+      this.ptN=null; this.ptB=null; this.decN=null; this.decB=null;
+      this.lastNoir=null; this.lastBlanc=null;
+      this.foutT=null; this.foutPending=false;
+    };
+    this.initInter();
+    const self=this;
+    // glisser le pion noir : d6 ou d5, sinon il revient (CH.cibles)
+    ctx.drag(this.pionNoir.g,
+      p=>{ if(ctx.state.handles<.5||!self.decN) return;
+        self.ptN={x:ctx.clamp(p.x+self.decN.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                  y:ctx.clamp(p.y+self.decN.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
+      p=>{ self.ptN=null; self.decN=null;
+        if(ctx.state.handles<.5) return;
+        self.decN={x:B.pt(self.noirSq).x-p.x,y:B.pt(self.noirSq).y-p.y}; },
+      ()=>{ const c=self.ptN?B.case(self.ptN):null; self.ptN=null; self.decN=null;
+        if(!c||ctx.state.handles<.5||self.turn!=='b') return;
+        if(!CH.cibles(self.pos,self.noirSq).includes(c)) return;
+        self.pos=CH.jouer(self.pos,self.noirSq,c);
+        self.noirSq=c; self.blackMoved=true; self.lastNoir=c;
+        self.ep=(c==='d5')?'d6':null; self.turn='w'; });
+    // glisser le pion blanc : avancer, ou prendre (en passant si le noir est allé en d5)
+    ctx.drag(this.pionBlanc.g,
+      p=>{ if(ctx.state.handles<.5||!self.decB) return;
+        self.ptB={x:ctx.clamp(p.x+self.decB.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                  y:ctx.clamp(p.y+self.decB.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
+      p=>{ self.ptB=null; self.decB=null;
+        if(ctx.state.handles<.5) return;
+        self.decB={x:B.pt(self.blancSq).x-p.x,y:B.pt(self.blancSq).y-p.y}; },
+      ()=>{ const c=self.ptB?B.case(self.ptB):null; self.ptB=null; self.decB=null;
+        if(!c||ctx.state.handles<.5) return;
+        if(self.turn!=='w') return; // les noirs choisissent d'abord : le pion blanc revient en e5
+        const st=self.ep?{ep:self.ep}:{};
+        if(!CH.cibles(self.pos,self.blancSq,st).includes(c)) return;
+        const capture=!!self.pos[c]||c===self.ep;
+        self.pos=CH.jouer(self.pos,self.blancSq,c,st);
+        self.finEp=(c===self.ep&&!!self.ep);
+        self.epAvail=!!self.ep;
+        self.lastBlanc=c; self.blancSq=c; self.whiteMoved=true;
+        self.ep=null; self.turn='fin';
+        if(capture) self.foutPending=true; });
+  },
+  reset(){ this.initInter(); },
+  render(ctx,s,t){
+    const B=this.B, inter=s.handles>.5;
+    if(s.handles<.02 && (this.turn!=='b'||this.blackMoved||this.whiteMoved)) this.initInter();
+    if(s.handles<.5){ this.ptN=null; this.ptB=null; this.decN=null; this.decB=null; }
+    if(this.foutPending){ this.foutT=t; this.foutPending=false; }
+    const kE=i=>ctx.clamp((s.dep-i*0.05)*2.2,0,1);
+    const kn=kE(0), kb=kE(1), kw=kE(2), kd=kE(3);
+    // ---- surlignages calculés par CH ----
+    this.hCap.set(['d6'], s.prise*(1-s.handles));
+    if(inter){
+      if(this.turn==='b') this.hCN.set(CH.cibles(this.pos,this.noirSq), s.handles);
+      else this.hCN.set([],0);
+      if(this.turn==='w'){
+        const st=this.ep?{ep:this.ep}:{};
+        const cib=CH.cibles(this.pos,this.blancSq,st);
+        this.hCB.set(cib.filter(q=>!this.pos[q]&&q!==this.ep), s.handles);
+        this.hPB.set(cib.filter(q=>!!this.pos[q]||q===this.ep), s.handles);
+      } else { this.hCB.set([],0); this.hPB.set([],0); }
+    } else { this.hCN.set([],0); this.hCB.set([],0); this.hPB.set([],0); }
+    // ---- fantôme, flèches, rangée 5 ----
+    this.ghost.set('d6', .4*s.fantome);
+    this.ghRect.setAttribute('opacity', s.fantome);
+    this.fHyp.set('e5','d6', s.fantome);
+    if(inter && this.blackMoved) this.fDouble.set('d7', this.noirSq, s.handles);
+    else this.fDouble.set('d7','d5', s.double*(1-s.fantome)*(1-s.handles));
+    this.rang.setAttribute('opacity', s.rang5);
+    this.rangLbl.setAttribute('opacity', s.rang5);
+    // ---- pièces : positions fonction pure de l’état (retour arrière juste) ----
+    const pe=B.pt('e1'), pk=B.pt('e8');
+    this.roiW.set({x:pe.x,y:pe.y+(1-kw)*34}, kw, .55+.45*kw);
+    this.roiB.set({x:pk.x,y:pk.y+(1-kd)*34}, kd, .55+.45*kd);
+    let ptN, opN=1, scN=1;
+    if(inter && this.blackMoved){
+      if(!this.pos[this.noirSq]||this.pos[this.noirSq][0]!=='b'){
+        const u=this.foutT==null?1:ctx.clamp((t-this.foutT)/.6,0,1);
+        ptN=B.pt(this.noirSq); opN=1-u; scN=1-.3*ctx.ease(u);
+      } else if(this.ptN){ ptN=this.ptN; scN=1.08; }
+      else ptN=B.pt(this.noirSq);
+    } else if(this.ptN){ ptN=this.ptN; scN=1.08; }
+    else { ptN=ctx.lerp(B.pt('d7'),B.pt('d5'),s.double*(1-s.handles)); opN=(1-s.prise)*(1-s.fantome); }
+    this.pionNoir.set({x:ptN.x,y:ptN.y+(1-kn)*34}, kn*opN, (.55+.45*kn)*scN);
+    let ptB_, scB=1;
+    if(this.ptB){ ptB_=this.ptB; scB=1.08; }
+    else if(inter && this.whiteMoved) ptB_=B.pt(this.blancSq);
+    else ptB_=ctx.lerp(B.pt('e5'),B.pt('d6'),s.prise);
+    this.pionBlanc.set({x:ptB_.x,y:ptB_.y+(1-kb)*34}, kb, (.55+.45*kb)*scB);
+    // ---- anneaux acc des pièces à glisser ----
+    if(inter && (this.turn==='b'||this.ptN)){ const q=this.ptN||ptN; ctx.set(this.ringN,{cx:q.x,cy:q.y,opacity:s.handles}); }
+    else this.ringN.setAttribute('opacity',0);
+    if(inter && (this.turn==='w'||this.ptB)){ const q=this.ptB||ptB_; ctx.set(this.ringB,{cx:q.x,cy:q.y,opacity:s.handles}); }
+    else this.ringB.setAttribute('opacity',0);
+    // ---- panneau de droite ----
+    const p=s.panel;
+    [this.box,this.ico,this.big,this.big2,this.lbl,this.ou].forEach(e=>e.setAttribute('opacity',p));
+    let big='', big2='', bf=ctx.col.ink, lbl='', ly=336, ou='', oc=ctx.col.acc;
+    if(inter){
+      lbl='en passant';
+      if(this.turn==='b'){ big='0'; bf=ctx.col.muted; ou='noirs : d6 ou d5';
+        if(this.ptB){ ou='les noirs d’abord'; oc=ctx.col.c1; } }
+      else if(this.turn==='w'){
+        if(this.ep){ big='1'; bf=ctx.col.good; ou='blancs : exd6 e.p.'; }
+        else { big='0'; bf=ctx.col.muted; ou='exd6 sans e.p.'; }
+        if(this.ptN){ ou='aux blancs de jouer'; oc=ctx.col.c1; }
+      } else {
+        if(this.finEp){ big='exd6'; big2='e.p.'; bf=ctx.col.good; lbl='prise en passant'; ly=414; ou='le pion d5 est pris'; oc=ctx.col.good; }
+        else if(this.lastBlanc==='d6'){ big='exd6'; bf=ctx.col.good; lbl='prise normale'; ou='pas d’en passant'; oc=ctx.col.good; }
+        else if(this.epAvail){ big='0'; bf=ctx.col.c1; ou='perdue : trop tard'; oc=ctx.col.c1; }
+        else { big='0'; bf=ctx.col.muted; ou='jamais possible ici'; oc=ctx.col.muted; }
+      }
+    } else if(s.note>.5){ big='exd6'; big2='e.p.'; bf=ctx.col.good; lbl='en passant'; ly=414; ou='le x : une prise'; oc=ctx.col.good; }
+    else if(s.rang5>.5){ lbl='3 conditions'; ly=214; ou='vérifiées ici'; oc=ctx.col.muted; }
+    else if(s.prise>.5){ big='exd6'; bf=ctx.col.good; lbl='en passant'; ou='le pion d5 est pris'; oc=ctx.col.good; }
+    else if(s.fantome>.5){ big='exd6'; bf=ctx.col.c3; lbl='prise normale'; }
+    else if(s.double>.5){ big='d7-d5'; lbl='le pas double'; }
+    this.big.textContent=big; this.big.setAttribute('fill',bf);
+    this.big2.textContent=big2; this.big2.setAttribute('fill',bf);
+    this.lbl.textContent=lbl; this.lbl.setAttribute('y',ly);
+    this.ou.textContent=ou; this.ou.setAttribute('fill',oc);
+    this.conds.forEach(e=>e.setAttribute('opacity', p*s.rang5*(1-s.note)));
+  }
+});
+</script></body></html>

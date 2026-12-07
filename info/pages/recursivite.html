@@ -113,6 +113,8 @@ VM.run({
       const v=Math.round(1+7*c.clamp((p.x-SLX)/SLW,0,1));
       if(v!==Math.round(c.state.n)){ c.stop('n'); c.stop('nT'); c.state.n=v; c.state.nT=-2; }
     });
+    this.knob.dataset.nom='Curseur du nombre n';
+    this.knob.lumenValeur=()=>`n = ${Math.round(c.clamp(c.state.n,1,8))}`;
     document.getElementById('fdef').style.color=c.col.c1;
     document.getElementById('fbase').style.color=c.col.c2;
   },

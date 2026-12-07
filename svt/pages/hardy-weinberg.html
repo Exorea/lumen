@@ -64,6 +64,10 @@ VM.run({
     this.hnd=c.el(this.sl,'circle',{cx:SLX0,cy:SLY,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(this.sl,'rect',{x:SLX0-14,y:SLY-16,width:(SLX1-SLX0)+28,height:32,fill:'#000','fill-opacity':0});
     const setP=p=>{ const u=c.clamp((p.x-SLX0)/(SLX1-SLX0),0,1); c.stop('p'); c.state.p=u; };
+    this.hnd.dataset.nom="Fréquence de l’allèle A";
+    this.hnd.lumenValeur=()=> 'p = '+VM.fmt(c.state.p,2);
+    this.hit.dataset.nom="Fréquence de l’allèle A";
+    this.hit.lumenValeur=()=> 'p = '+VM.fmt(c.state.p,2);
     c.drag(this.hnd,setP); c.drag(this.hit,setP);
   },
   render(c,s,t){

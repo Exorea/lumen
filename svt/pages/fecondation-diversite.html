@@ -80,6 +80,8 @@ VM.run({
       c.el(P,'line',{x1:760,y1:y,x2:930,y2:y,stroke:c.col.line,'stroke-width':4,'stroke-linecap':'round'});
       [1,2,3,4].forEach(i=>tx(P,760+(i-1)*170/3,y-14,String(i),c.col.muted,{'font-size':14}));
       const h=c.el(P,'circle',{cy:y,r:11,fill:f,stroke:c.col.bg,'stroke-width':3,class:'handle'});
+      h.dataset.nom='Tirage du '+n;
+      h.lumenValeur=()=>'n° '+Math.round(Math.max(1,Math.min(4,c.state[k])));
       c.drag(h,q=>{c.stop(k);c.state[k]=Math.round(c.clamp(1+(q.x-760)/(170/3),1,4));});
       this.sl[k]={h,y};
     });

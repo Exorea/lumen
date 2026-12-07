@@ -124,6 +124,10 @@ VM.run({
     this.hitR.style.pointerEvents='all';
     const setA=p=>{c.stop('a'); c.state.a=1+Math.round(c.clamp((p.x-716)/26,0,8));};
     c.drag(this.hitR,setA); c.drag(rl,setA);
+    this.hitR.dataset.nom='Chiffre des dizaines a';
+    this.hitR.lumenValeur=()=>`a = ${Math.round(c.state.a)}`;
+    rl.dataset.nom='Chiffre des dizaines a';
+    rl.lumenValeur=()=>`a = ${Math.round(c.state.a)}`;
     // formule : le littéral, puis l'exemple numérique en direct
     c.formula.innerHTML='<span style="color:'+c.col.c3+'">(10a + 5)²</span>'
       +'<span>= 100 · </span>'

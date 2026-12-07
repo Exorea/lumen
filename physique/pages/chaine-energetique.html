@@ -97,6 +97,10 @@ VM.run({
     c.el(this.gCur,'text',{x:TRACK.x1,y:468,'text-anchor':'end',fill:c.col.muted,'font-size':16}).textContent='60 %';
     this.pVal=c.el(this.gCur,'text',{x:820,y:494,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c3});
     const onMove=p=>{ c.stop('p'); c.state.p=P_MIN+c.clamp((p.x-TRACK.x0)/(TRACK.x1-TRACK.x0),0,1)*(P_MAX-P_MIN); };
+    this.hDot.dataset.nom='Curseur de la part utile';
+    this.hDot.lumenValeur=()=>`p = ${VM.fmt(c.state.p*100,0)} %`;
+    this.hFat.dataset.nom='Curseur de la part utile';
+    this.hFat.lumenValeur=()=>`p = ${VM.fmt(c.state.p*100,0)} %`;
     c.drag(this.hDot,onMove); c.drag(this.hFat,onMove);
     this.live=c.formula.querySelector('#vm-live');
   },

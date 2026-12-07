@@ -13,7 +13,8 @@ ART.run({T:'Équilibre et poids visuel',L:'Cadrage',base:{x1:-170,x2:170,r1:50,r
   ['Déplace les poids.',0,{va:0,sc:1,x1:-170,x2:170,r1:60,r2:50,fr:1,handles:1}]],
  hint:'✋ glisse les disques',
  setup(c,m){ const e=(t,a)=>c.el(m.sc,t,a); e('path',{d:'M500 340L440 450L560 450Z',fill:c.col.line}); m.g=e('g',{}); c.el(m.g,'rect',{x:80,y:332,width:840,height:14,rx:7,fill:'#c9d3ec'}); m.a=c.el(m.g,'circle',{fill:c.col.c1}); m.b=c.el(m.g,'circle',{fill:c.col.c2}); m.p=[-170,170];
-  c.drag(m.a,p=>{if(c.state.fr>.5)m.p[0]=c.clamp(p.x-500,-380,-60);}); c.drag(m.b,p=>{if(c.state.fr>.5)m.p[1]=c.clamp(p.x-500,60,380);}); },
+ m.a.dataset.nom='Poids de gauche'; m.a.lumenValeur=()=>`x = ${Math.round(m.p[0])}`; c.drag(m.a,p=>{if(c.state.fr>.5)m.p[0]=c.clamp(p.x-500,-380,-60);});
+  m.b.dataset.nom='Poids de droite'; m.b.lumenValeur=()=>`x = ${Math.round(m.p[1])}`; c.drag(m.b,p=>{if(c.state.fr>.5)m.p[1]=c.clamp(p.x-500,60,380);}); },
  reset(m){m.p=[-170,170];},
  render(c,s,t,m){ const a=c.lerp(s.x1,m.p[0],s.fr),b=c.lerp(s.x2,m.p[1],s.fr); c.set(m.a,{cx:500+a,cy:332-s.r1,r:s.r1});c.set(m.b,{cx:500+b,cy:332-s.r2,r:s.r2});
   const M=s.r1*s.r1*a+s.r2*s.r2*b; m.g.setAttribute('transform',`rotate(${c.clamp(M/60000,-1,1)*10} 500 340)`); }});

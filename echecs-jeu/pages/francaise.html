@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La défense française</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La défense française, ligne A = 1.e4 e6 2.d4 d5. Coups lus dans JEU.data('francaise') (vérifiés par
+   python-chess). Aucune position écrite à la main : cases contrôlées du pion e6, chaîne e6-d5 et
+   diagonale du fou c8 calculées par CH à chaque image. */
+const L = JEU.data('francaise').A, N = L.moves.length;
+VM.run({
+  title:'La défense française', level:'Ouvertures',
+  base:{p:0, sup:0, chaine:0, fou:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c1)">La chaîne tient</b>, <b style="color:var(--c2)">le fou c8 dort</b>.</span>',
+  steps:[
+    {caption:'e6 prépare d5.', tag:'règle', state:{p:2, panel:1, sup:1}, tween:2800, dur:5600},
+    {caption:'La chaîne se forme.', tag:'exemple', state:{p:4, sup:0, chaine:1}, tween:2600, dur:5600},
+    {caption:'Le fou c8 attend.', tag:'contre-exemple', state:{fou:1}, dur:5600},
+    {caption:'Solide, mais passive.', state:{formula:1}, dur:5200},
+    {caption:'Solide ou coincé ?', state:{handles:1}, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlSup = B.hl('controlees', ctx.col.c3);
+    this.hlChaine = B.hl('cles', ctx.col.c1);
+    this.hlFou = B.hl('fou', ctx.col.c2);
+    this.J = JEU.pieces(B, 'pieces');
+    this.flecheFou = B.fleche('fleches', ctx.col.c2);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.labLigne = T({x:624, y:238, 'font-size':22, fill:ctx.col.muted}, 'Ligne');
+    this.ligneT = T({x:624, y:278, 'font-size':24, fill:ctx.col.ink});
+    this.labFou = T({x:624, y:338, 'font-size':22, fill:ctx.col.muted}, 'Fou c8');
+    this.fouT = T({x:624, y:380, 'font-size':28, 'font-weight':700, fill:ctx.col.c2});
+    const self = this;
+    this.v = 2;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s, t){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.max(0, Math.min(N, Math.round(s.p))));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.min(N, Math.max(0, Math.floor(p + 1e-6)))]);
+    // dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .7 : 0);
+    // soutien : les cases contrôlées par le pion e6 (d5 et f5), calculées par CH
+    const e6 = pos['e6'] === 'bP';
+    const supOp = inter ? (e6 && pos['d5'] !== 'bP' ? .9 : 0) : s.sup;
+    this.hlSup.set(e6 ? CH.attaques(pos, 'e6') : [], supOp);
+    // la chaîne de pions noirs e6-d5 tient le centre
+    const chaine = e6 && pos['d5'] === 'bP';
+    this.hlChaine.set(chaine ? ['e6', 'd5'] : [], inter ? (chaine ? .9 : 0) : s.chaine, ctx.col.c1);
+    // le fou c8 : sa diagonale c8-h3 se ferme sur la première pièce rencontrée (ici le pion e6)
+    const fou = pos['c8'] === 'bB';
+    let blockSq = null;
+    if(fou){ const [f0, r0] = CH.fr('c8');
+      for(let i = 1; i <= 5; i++){ const q = CH.sq(f0 + i, r0 - i); if(!q) break; if(pos[q]){ blockSq = q; break; } } }
+    const bloque = fou && blockSq !== null && blockSq !== 'h3';
+    const cible = blockSq || 'h3';
+    const blink = ctx.clamp(.62 + .38 * Math.sin(t * 5), 0, 1);
+    this.hlFou.set(['c8'], inter ? (bloque ? .55 : 0) : s.fou * (bloque ? blink : 0), ctx.col.c2);
+    this.flecheFou.set('c8', cible, inter ? (bloque ? .8 : 0) : s.fou * (bloque ? 1 : 0));
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.ligneT.textContent = JEU.texte(L, k);
+    this.fouT.textContent = fou ? (bloque ? 'bloqué sur ' + blockSq : 'diagonale libre') : '';
+    this.fouT.setAttribute('fill', bloque ? ctx.col.c2 : ctx.col.good);
+    [this.moveT, this.numT, this.labLigne, this.ligneT, this.labFou, this.fouT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

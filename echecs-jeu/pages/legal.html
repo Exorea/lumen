@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le mat de Légal</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Page pilote de la série Échecs avancés. Coups lus dans JEU.data('legal') (vérifiés par python-chess) :
+   1.e4 e5 2.Cf3 d6 3.Fc4 Fg4 4.Cc3 g6 5.Cxe5 Fxd1 6.Fxf7+ Re7 7.Cd5#. Aucune position écrite à la main. */
+const L = JEU.data('legal').A, N = L.moves.length;
+VM.run({
+  title:'Le mat de Légal', level:'Pièges',
+  base:{p:0, pin:0, hang:0, trap:0, mate:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la partie',
+  formula:'<span><b style="color:var(--c2)">Prendre la dame</b> n’est pas toujours <b style="color:var(--good)">gagner</b>.</span>',
+  steps:[
+    {caption:'Une ouverture tranquille.', state:{p:8, panel:1}, tween:5200, dur:6400},
+    {caption:'Le fou noir cloue le cavalier sur la dame.', tag:'règle', state:{pin:1}, dur:5200},
+    {caption:'Le cavalier part quand même !', tag:'exemple', state:{p:9, pin:0, hang:1}, tween:1400, dur:5200},
+    {caption:'Les Noirs prennent la dame…', tag:'contre-exemple', state:{p:10, hang:0, trap:1}, tween:1400, dur:5200},
+    {caption:'Échec : le roi doit avancer.', state:{p:12, trap:0}, tween:2400, dur:5200},
+    {caption:'Mat avec trois petites pièces.', tag:'règle', state:{p:13, mate:1, formula:1}, tween:1400, dur:6400},
+    {caption:'À toi : rejoue la partie.', state:{p:10, mate:0, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlKey = B.hl('cles', ctx.col.c1); this.hlKing = B.hl('roi', ctx.col.c2); this.dots = B.points('fuites', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.pinA = B.fleche('fleches', ctx.col.c1); this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:420, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.self = this; const self = this;
+    this.v = 10;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 10; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    // dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && !s.pin ? .8 : 0);
+    // clouage : flèche du fou g4 vers la dame d1 à travers le cavalier f3
+    this.pinA.set('g4', 'd1', s.pin);
+    this.hlKey.set(s.pin > .01 ? ['f3', 'd1'] : s.hang > .01 ? ['d1'] : s.trap > .01 ? ['d1'] : [], Math.max(s.pin, s.hang, s.trap), s.trap > .01 ? ctx.col.c2 : ctx.col.c1);
+    // mat : roi noir, cases de fuite toutes contrôlées ou occupées
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const showMate = (inter && k === N) ? 1 : s.mate;
+    this.hlKing.set(showMate > .01 && kSq ? [kSq] : [], showMate);
+    let fuites = [];
+    if(kSq && showMate > .01){ const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q = CH.sq(f+a, r+b); if(q) fuites.push(q); } }
+    this.dots.set(fuites, showMate);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.matB.setAttribute('fill', b > w ? ctx.col.c2 : ctx.col.c3);
+    this.verdict.textContent = k === N ? 'Échec et mat' : '';
+    [this.moveT, this.numT, this.matW, this.matB, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

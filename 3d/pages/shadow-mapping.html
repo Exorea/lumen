@@ -217,11 +217,15 @@ VM.run({
     E.arc=el(Lhd,'path',{d:ad,fill:'none',stroke:col.muted,'stroke-width':1.5,'stroke-dasharray':'4 6',opacity:0});
     E.lHalo=el(Lhd,'circle',{r:22,fill:col.c3,stroke:col.c3,'stroke-width':2,opacity:0});
     E.slHalo=el(Lhd,'circle',{r:16,fill:col.c1,stroke:col.c1,'stroke-width':2,opacity:0});
+    E.lHalo.dataset.nom = 'Lumière';
+    E.lHalo.lumenValeur = () => `angle = ${c.state.lightAng.toFixed(2)} rad`;
     c.drag(E.lHalo,p=>{
       const a=Math.atan2(p.y-AC.y*S, p.x-AC.x*S);
       c.state.lightAng=c.clamp(a,AMIN,AMAX);
       c.stop('lightAng');
     });
+    E.slHalo.dataset.nom = 'Biais de profondeur';
+    E.slHalo.lumenValeur = () => `bias = ${c.state.bias.toFixed(2)}`;
     c.drag(E.slHalo,p=>{
       c.state.bias=Math.round(c.clamp((p.x-688)/264,0,1)*200)/1000;   // 0..0.2, 3 decimals
       c.stop('bias');

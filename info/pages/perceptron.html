@@ -120,7 +120,11 @@ VM.run({
     };
     this.s1=slider(SL.y1,col.c1,'1'); this.s2=slider(SL.y2,col.c2,'2');
     c.drag(this.s1.knob,p=>{ if(c.state.handles<.5) return; c.stop('w1'); c.state.w1=r2(c.clamp((p.x-SL.l)/105-1,-1,1)); });
+    this.s1.knob.dataset.nom='Poids w₁';
+    this.s1.knob.lumenValeur=()=>`w₁ = ${f2(c.state.w1)}`;
     c.drag(this.s2.knob,p=>{ if(c.state.handles<.5) return; c.stop('w2'); c.state.w2=r2(c.clamp((p.x-SL.l)/105-1,-1,1)); });
+    this.s2.knob.dataset.nom='Poids w₂';
+    this.s2.knob.lumenValeur=()=>`w₂ = ${f2(c.state.w2)}`;
     this.fx=document.getElementById('fx');
   },
   render(c,s,t){

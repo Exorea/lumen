@@ -142,6 +142,8 @@ VM.run({
     this.knob=c.el(this.vol,'circle',{cx:315,cy:419,r:15,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.knob, p=>{ const a=Math.atan2(p.x-315, 445-p.y); const phi=c.clamp(a,0,2.1);
       c.stop('R'); c.state.R=Math.round((12-10*phi/2.1)*10)/10; });
+    this.knob.dataset.nom='Volant du virage';
+    this.knob.lumenValeur=()=>'R = '+c.state.R.toFixed(1)+NB+'m';
   },
   render(c,s,t){
     const dt=c.clamp(t-this.lt,0,.1); this.lt=t;

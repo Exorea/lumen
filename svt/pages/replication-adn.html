@@ -70,6 +70,8 @@ VM.run({
     c.el(SL,'text',{x:XC,y:410,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='avancement →';
     this.handle=c.el(SL,'circle',{r:12,cy:360,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-X0)/(X1-X0),0,1); });
+    this.handle.dataset.nom='Curseur d’avancement';
+    this.handle.lumenValeur=()=>fr(6000*c.state.p)+'\u00a0pb';
     // ---------- deux ADN filles ----------
     this.filles=c.el(c.layer('filles'),'g',{opacity:0});
     const mol=(a,b,colT,colB,lab)=>{

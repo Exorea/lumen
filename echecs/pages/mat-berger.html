@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le coup du berger</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le coup du berger : 1.e4 e5 2.Dh5 Cc6 3.Fc4 Cf6?? 4.Dxf7# (coups vérifiés du scénario).
+   Rayons, bloqueurs, légalité des coups glissés et verdict du test Dxf7 : tout est calculé par CH. */
+const DEPART=CH.pos('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+const LETTRES={Q:'D',R:'T',B:'F',N:'C',K:'R'};
+const NOIRS=['a8','b8','c8','d8','e8','f8','g8','h8','a7','b7','c7','d7','e7','f7','g7','h7'];
+
+/* case logique de la pièce partie de la case de départ k, selon l'état s */
+function sqLog(k,s){
+  switch(k){
+    case 'e2': return s.ouv>.5?'e4':'e2';
+    case 'e7': return s.ouv>.75?'e5':'e7';
+    case 'f1': return s.fou>.5?'c4':'f1';
+    case 'b8': return s.att>.75?'c6':'b8';
+    case 'd8': return s.de7>.5?'e7':'d8';
+    case 'g7': return s.defense>.75?'g6':'g7';
+    case 'g8': return s.erreur>.25?'f6':'g8';
+    case 'd1': return s.erreur>.75?'f7':(s.att>.5?'h5':'d1');
+    case 'f7': return s.erreur>.75?null:'f7';
+  }
+  return k;
+}
+/* position logique (pièces sur des cases), avec le coup joué par l'utilisateur */
+function posL(s,um){ const p={};
+  for(const k in DEPART){ let q=sqLog(k,s); if(um&&um.key===k) q=um.vers; if(q) p[q]=DEPART[k]; }
+  return p; }
+/* première case occupée sur le chemin de→vers : la diagonale s'arrête là */
+function chemin(p,de,vers){
+  const A=CH.fr(de), Z=CH.fr(vers), df=Math.sign(Z[0]-A[0]), dr=Math.sign(Z[1]-A[1]);
+  const n=Math.max(Math.abs(Z[0]-A[0]),Math.abs(Z[1]-A[1]));
+  for(let i=1;i<=n;i++){ const q=CH.sq(A[0]+df*i,A[1]+dr*i); if(q&&p[q]) return q; }
+  return vers; }
+/* point d'arrivée d'une flèche, légèrement en retrait de la case visée */
+const tire=(ctx,a,b)=>{ const d=ctx.dist(a,b)||1; return {x:b.x+(a.x-b.x)*12/d,y:b.y+(a.y-b.y)*12/d}; };
+
+VM.run({
+  title:'Le coup du berger', level:'Fin de partie',
+  base:{ouv:0, att:0, fou:0, roi:0, erreur:0, defense:0, de7:0, verdict:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'1.\u00A0e4 e5\u00A0: la partie commence.', state:{ouv:1, panel:1}, dur:3600},
+    {caption:'2.\u00A0Dh5 Cc6\u00A0: la dame vise f7.', state:{att:1}, dur:4600},
+    {caption:'3.\u00A0Fc4\u00A0: deux attaquants, un défenseur.', state:{fou:1, roi:1}, tag:'règle', dur:5200},
+    {caption:'3…\u00A0Cf6\u00A0?? Erreur\u00A0: 4.\u00A0Dxf7, mat\u00A0!', state:{erreur:1, verdict:1}, tag:'exemple', tween:1600, dur:6000},
+    {caption:'On rejoue\u00A0: 3…\u00A0g6\u00A0! ferme la diagonale.', state:{erreur:0, defense:1}, tag:'contre-exemple', tween:1600, dur:5400},
+    {caption:'Ou 3…\u00A0De7\u00A0! protège f7.', state:{defense:0, de7:1}, tag:'exemple', dur:5000},
+    {caption:'À toi\u00A0: défends f7\u00A0!', state:{de7:0, handles:1, formula:1}, hold:true}
+  ],
+  formula:'',
+  hint:'✋ glisse une pièce noire',
+  setup(ctx){
+    ctx.formula.innerHTML=`<span>Dame + fou sur <b style="color:${ctx.col.c3}">f7</b> · défense : <b style="color:${ctx.col.good}">g6 ou De7</b></span>`;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    /* surlignages et pastilles (calque sous les pièces) */
+    this.hlF7=B.hl('marques',ctx.col.c3);      /* f7, la case visée */
+    this.hlEchec=B.hl('marques',ctx.col.c1);   /* le roi en échec */
+    this.hlG6=B.hl('marques',ctx.col.good);    /* le bon coup g6 */
+    this.dest=B.points('marques',ctx.col.c2);  /* destinations légales pendant la glisse */
+    /* pièces, clé = case de départ */
+    this.pc={};
+    for(const k in DEPART) this.pc[k]=B.piece(DEPART[k],k,'pieces');
+    ctx.layer('pieces').appendChild(this.pc['d1'].g);   /* la dame passe au-dessus */
+    /* rayons (danger) et gardes (défense) */
+    const M=ctx.layer('marques');
+    this.rayD=ctx.arrow(M,ctx.col.c1,6);   /* la dame tire vers f7 */
+    this.rayF=ctx.arrow(M,ctx.col.c1,6);   /* le fou tire vers f7 */
+    this.defR=ctx.arrow(M,ctx.col.good,4); /* le roi garde f7 */
+    this.defD=ctx.arrow(M,ctx.col.good,4); /* la dame noire garde f7 */
+    this.atqG=ctx.arrow(M,ctx.col.good,4); /* le pion g6 attaque la dame */
+    /* anneau de la pièce glissée */
+    const S=ctx.layer('dessus'); S.setAttribute('pointer-events','none');
+    this.ring=ctx.el(S,'circle',{r:30,fill:'none',stroke:ctx.col.acc,'stroke-width':4,opacity:0});
+    /* panneau : liste des coups puis verdict du test Dxf7 */
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:60,width:270,height:440,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2,opacity:0});
+    this.titre=ctx.el(P,'text',{x:716,y:98,'font-size':22,'font-weight':700,fill:ctx.col.muted,opacity:0});
+    this.titre.textContent='Coups';
+    const ligne=(y,n,fs)=>{ const tx=ctx.el(P,'text',{x:716,y,'font-size':fs,'font-weight':600,fill:ctx.col.ink,opacity:0});
+      const sp=[]; for(let i=0;i<n;i++) sp.push(ctx.el(tx,'tspan',{}));
+      return {tx,sp}; };
+    this.l1=ligne(140,3,27); this.l2=ligne(176,3,27); this.l3=ligne(212,2,27); this.l4=ligne(252,4,20);
+    this.l1.sp[0].textContent='1.\u00A0'; this.l1.sp[0].setAttribute('fill',ctx.col.muted);
+    this.l1.sp[1].textContent='e4'; this.l1.sp[2].textContent='\u00A0e5';
+    this.l2.sp[0].textContent='2.\u00A0'; this.l2.sp[0].setAttribute('fill',ctx.col.muted);
+    this.l2.sp[1].textContent='Dh5'; this.l2.sp[2].textContent='\u00A0Cc6';
+    this.l3.sp[0].textContent='3.\u00A0'; this.l3.sp[0].setAttribute('fill',ctx.col.muted);
+    this.l3.sp[1].textContent='Fc4';
+    this.l4.sp[0].textContent='3…\u00A0'; this.l4.sp[0].setAttribute('fill',ctx.col.muted);
+    this.ico=ctx.el(P,'g',{transform:'translate(785 300) scale(0.8)',opacity:0}); this.ico.innerHTML=ECH.dessin('wQ');
+    this.vd=ctx.el(P,'text',{x:825,y:438,'text-anchor':'middle','font-size':60,'font-weight':800,fill:ctx.col.c1,opacity:0});
+    this.sb=ctx.el(P,'text',{x:825,y:472,'text-anchor':'middle','font-size':20,fill:ctx.col.muted,opacity:0});
+    this.sb.textContent='après le coup Dxf7';
+    /* glisser une pièce noire : coup légal sinon retour à la case (CH.cibles) */
+    this.userMove=null; this.drag=null; this.t=0; this.carres={}; this.posBase={};
+    const self=this;
+    const dans=p=>({x:ctx.clamp(p.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                    y:ctx.clamp(p.y,B.y+B.c/2,B.y+B.taille-B.c/2)});
+    this.lacher=()=>{
+      const d=self.drag; self.drag=null;
+      if(!d||ctx.state.handles<.5) return;
+      const from=self.carres[d.key], c=B.case(d.p);
+      if(from&&c&&c!==from&&CH.cibles(self.posBase,from).includes(c))
+        self.userMove={key:d.key, de:from, vers:c, t0:self.t};
+    };
+    NOIRS.forEach(k=>{
+      ctx.drag(this.pc[k].g, p=>{ if(ctx.state.handles<.5) return;
+        self.drag={key:k, p:dans(p)}; },
+        p=>{ if(ctx.state.handles<.5) return;
+          self.userMove=null; self.drag={key:k, p:dans(p)}; },
+        ()=>self.lacher());
+    });
+  },
+  reset(){ this.userMove=null; this.drag=null; },
+  render(ctx,s,t){
+    const B=this.B, col=ctx.col;
+    this.t=t;
+    const inter=s.handles>.5;
+    if(!inter){ this.drag=null; if(s.handles<.05) this.userMove=null; }
+    const um=inter?this.userMove:null;
+    const matP=Math.max(0,s.erreur*2-1);   /* la dame prend f7 */
+    const pos=posL(s,null);                /* position de référence */
+    const posJ=posL(s,um);                 /* position affichée */
+    this.posBase=pos;
+    this.carres={}; for(const k in DEPART){ const q=sqLog(k,s); if(q) this.carres[k]=q; }
+    /* pièces : chaque mouvement est une fonction pure de l'état */
+    for(const k in this.pc){
+      let pt, op=1;
+      if(this.drag&&this.drag.key===k){ pt=this.drag.p; }
+      else if(um&&um.key===k){ const pr=Math.min(1,(t-um.t0)/.35);
+        pt=pr>=1?B.pt(um.vers):ctx.lerp(B.pt(um.de),B.pt(um.vers),ctx.ease(pr)); }
+      else switch(k){
+        case 'e2': pt=ctx.lerp(B.pt('e2'),B.pt('e4'),Math.min(1,s.ouv*2)); break;
+        case 'e7': pt=ctx.lerp(B.pt('e7'),B.pt('e5'),ctx.clamp(s.ouv*2-1,0,1)); break;
+        case 'd1': pt=ctx.lerp(ctx.lerp(B.pt('d1'),B.pt('h5'),Math.min(1,s.att*2)),B.pt('f7'),matP); break;
+        case 'b8': pt=ctx.lerp(B.pt('b8'),B.pt('c6'),ctx.clamp(s.att*2-1,0,1)); break;
+        case 'f1': pt=ctx.lerp(B.pt('f1'),B.pt('c4'),s.fou); break;
+        case 'g8': pt=ctx.lerp(B.pt('g8'),B.pt('f6'),Math.min(1,s.erreur*2)); break;
+        case 'g7': pt=ctx.lerp(B.pt('g7'),B.pt('g6'),ctx.clamp(s.defense*2-1,0,1)); break;
+        case 'd8': pt=ctx.lerp(B.pt('d8'),B.pt('e7'),s.de7); break;
+        case 'f7': pt=B.pt('f7'); op=1-matP; break;
+        default: pt=B.pt(k);
+      }
+      this.pc[k].set(pt,op);
+    }
+    /* surlignages */
+    this.hlF7.set(['f7'],ctx.smooth(.5,.8,s.att));
+    this.hlEchec.set(['e8'],ctx.smooth(.85,1,matP));
+    this.hlG6.set(['g6'],ctx.smooth(.85,1,s.defense));
+    /* rayons de la dame et du fou vers f7, arrêtés par le premier bloqueur */
+    const finD=chemin(posJ,'h5','f7'), finF=chemin(posJ,'c4','f7');
+    this.rayD.set(B.pt('h5'),tire(ctx,B.pt('h5'),B.pt(finD)),
+      (posJ['h5']==='wQ')?ctx.smooth(.6,.85,s.att)*(1-ctx.smooth(.5,.8,matP)):0);
+    this.rayF.set(B.pt('c4'),tire(ctx,B.pt('c4'),B.pt(finF)),
+      (posJ['c4']==='wB')?ctx.smooth(.6,.85,s.fou):0);
+    /* les gardiens de f7 : le roi, la dame noire, et le pion qui chasse la dame */
+    this.defR.set(B.pt('e8'),tire(ctx,B.pt('e8'),B.pt('f7')),
+      ctx.smooth(.6,.9,s.roi)*(1-ctx.smooth(.6,.9,matP)));
+    this.defD.set(B.pt('e7'),tire(ctx,B.pt('e7'),B.pt('f7')),ctx.smooth(.85,1,s.de7));
+    this.atqG.set(B.pt('g6'),tire(ctx,B.pt('g6'),B.pt('h5')),ctx.smooth(.85,1,s.defense));
+    /* pendant la glisse : destinations légales et anneau */
+    let cibs=[];
+    if(this.drag){ const from=this.carres[this.drag.key]; if(from) cibs=CH.cibles(pos,from); }
+    this.dest.set(cibs,this.drag?1:0);
+    if(this.drag) ctx.set(this.ring,{cx:this.drag.p.x,cy:this.drag.p.y,opacity:1});
+    else this.ring.setAttribute('opacity',0);
+    /* verdict : que donne le coup testé Dxf7 ? (calculé par CH) */
+    let mateV=false, vOp=s.verdict;
+    if(posJ['f7']==='wQ'){ mateV=(CH.etat(posJ,'b')==='mat'); vOp=s.verdict*ctx.smooth(.8,.95,matP); }
+    else if(posJ['h5']==='wQ'){
+      mateV=CH.cibles(posJ,'h5').includes('f7')&&(CH.etat(CH.jouer(posJ,'h5','f7'),'b')==='mat');
+    }
+    this.vd.textContent=mateV?'mat':'défendu';
+    this.vd.setAttribute('fill',mateV?col.c1:col.good);
+    this.vd.setAttribute('opacity',vOp);
+    this.sb.setAttribute('opacity',vOp);
+    this.ico.setAttribute('opacity',ctx.smooth(.5,.8,s.att));
+    /* panneau : la liste des coups, le dernier joué en jaune */
+    this.box.setAttribute('opacity',s.panel);
+    this.titre.setAttribute('opacity',s.panel);
+    const dernier=ok=>ok?col.c3:col.ink;
+    this.l1.tx.setAttribute('opacity',s.panel*ctx.smooth(.45,.6,s.ouv));
+    ctx.set(this.l1.sp[1],{fill:(s.ouv>.25&&s.ouv<=.75)?col.c3:col.ink});
+    ctx.set(this.l1.sp[2],{fill:dernier(s.ouv>.75&&s.att<.5)});
+    this.l2.tx.setAttribute('opacity',s.panel*ctx.smooth(.5,.7,s.att));
+    ctx.set(this.l2.sp[1],{fill:(s.att>.25&&s.att<=.75)?col.c3:col.ink});
+    ctx.set(this.l2.sp[2],{fill:dernier(s.att>.75&&s.fou<.5)});
+    this.l3.tx.setAttribute('opacity',s.panel*ctx.smooth(.5,.7,s.fou));
+    ctx.set(this.l3.sp[1],{fill:dernier(s.fou>.75&&s.erreur<.5&&s.defense<.5&&s.de7<.5&&s.handles<.5)});
+    this.l4.tx.setAttribute('opacity',s.panel*ctx.smooth(.5,.7,Math.max(s.erreur,s.defense,s.de7,s.handles)));
+    let a='',b='',c='',fa=col.ink,fb=col.muted,fc=col.ink;
+    if(s.erreur>.5){ a='Cf6\u00A0??'; b='\u00A04.\u00A0'; c='Dxf7\u00A0#'; fa=col.c1; fc=col.c1; }
+    else if(s.defense>.5){ a='g6\u00A0!'; fa=col.good; }
+    else if(s.de7>.5){ a='De7\u00A0!'; fa=col.good; }
+    else if(s.handles>.5){
+      if(um){ const p=DEPART[um.key], prise=!!pos[um.vers];
+        a=(p[1]==='P')?(prise?um.de[0]+'x'+um.vers:um.vers):(LETTRES[p[1]]+(prise?'x':'')+um.vers);
+        fa=col.c3; }
+      else { a='?'; fa=col.muted; }
+    }
+    this.l4.sp[1].textContent=a; this.l4.sp[2].textContent=b; this.l4.sp[3].textContent=c;
+    ctx.set(this.l4.sp[1],{fill:fa}); ctx.set(this.l4.sp[2],{fill:fb}); ctx.set(this.l4.sp[3],{fill:fc});
+  }
+});
+</script></body></html>

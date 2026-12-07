@@ -58,7 +58,12 @@ VM.run({
       lb.textContent=RN[k];
       this.hnd.push(c.el(this.rails,'circle',{r:14,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0}));
     }
-    this.hnd.forEach((h,k)=>c.drag(h,p=>{c.stop(KEYS[k]); c.state[KEYS[k]]=1+Math.round(c.clamp((p.x-this.X0[k])/15,0,8));}));
+    const HN=['Dizaines du premier nombre','Unités du premier nombre','Dizaines du second nombre','Unités du second nombre'];
+    this.hnd.forEach((h,k)=>{
+      h.dataset.nom=HN[k];
+      h.lumenValeur=()=>`${RN[k]} = ${c.state[KEYS[k]]}`;
+      c.drag(h,p=>{c.stop(KEYS[k]); c.state[KEYS[k]]=1+Math.round(c.clamp((p.x-this.X0[k])/15,0,8));});
+    });
     // figure limite : 123 × 45 (traits serrés, zones enchevêtrées)
     const LX=[150,230,270,350,390,430], LY=[120,160,200,240,260,300,340,380,420];
     this.lvl=[]; this.lhl=[]; this.lpts=[];

@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L'enfilade</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L'enfilade : la dame noire est alignée derrière son roi sur la colonne c. Coups lus dans JEU.data('enfilade')
+   (vérifiés par python-chess) : 1.Tc1+ Rb4 2.Txc8. Aucune position ni aucun coup écrit à la main :
+   cases et flèches sortent de la ligne (L.moves, CH.pos, CH.valeur). */
+const L = JEU.data('enfilade').A, N = L.moves.length;
+VM.run({
+  title:'L’enfilade', level:'Tactiques',
+  base:{p:0, col:0, ligne:0, menace:0, perdue:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span>L’enfilade : <b style="color:var(--c1)">le clouage inversé</b>.</span>',
+  steps:[
+    {caption:'La dame derrière son roi.', state:{p:0, panel:1, col:1}, dur:4600},
+    {caption:'Tc1+ : roi devant, dame derrière.', tag:'règle', state:{p:1, col:0, ligne:1}, tween:1600, dur:5200},
+    {caption:'Le roi s’écarte.', tag:'exemple', state:{p:2, ligne:0, menace:1}, tween:1400, dur:5200},
+    {caption:'Elle n’avait pas de défenseur.', tag:'limite', state:{p:3, menace:0, perdue:1}, tween:1400, dur:5200},
+    {caption:'Valeur devant, échec derrière.', state:{p:1, perdue:0, handles:1, formula:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlCol = B.hl('surligne', ctx.col.c3); this.hlMen = B.hl('surligne', ctx.col.c1); this.hlPerd = B.hl('surligne', ctx.col.c2);
+    this.J = JEU.pieces(B, 'pieces');
+    this.ligneA = B.fleche('fleches', ctx.col.c1); this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:420, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.v = 1; const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 1; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    const roiSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const dameSq = Object.keys(pos).find(q => pos[q] === 'bQ') || L.moves[N - 1].to;
+    // surlignages : en mode libre, chaque demi-coup rejoue la figure de l'étape correspondante
+    const dCol = inter ? (k === 0 ? 1 : 0) : s.col;
+    const dLigne = inter ? (k === 1 ? 1 : 0) : s.ligne;
+    const dMenace = inter ? (k === 2 ? 1 : 0) : s.menace;
+    const dPerdue = inter ? (k === 3 ? 1 : 0) : s.perdue;
+    this.hlCol.set(dCol > .01 ? [roiSq, dameSq] : [], dCol);
+    this.hlMen.set(dMenace > .01 ? [dameSq] : [], dMenace);
+    this.hlPerd.set(dPerdue > .01 ? [dameSq] : [], dPerdue);
+    this.ligneA.set(L.moves[0].to, dameSq, dLigne * .9);
+    // dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && dLigne < .5 ? .8 : 0);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.matB.setAttribute('fill', b > w ? ctx.col.c2 : ctx.col.c3);
+    this.verdict.textContent = k === N ? 'Dame capturée' : '';
+    [this.moveT, this.numT, this.matW, this.matB, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

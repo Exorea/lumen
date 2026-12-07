@@ -111,6 +111,8 @@ VM.run({
     E.ptG=el(Lp,'g',{opacity:0});
     E.ptDot=el(E.ptG,'circle',{r:6.5,fill:col.acc});
     E.halo=el(E.ptG,'circle',{r:16,fill:col.acc,'fill-opacity':0});
+    E.halo.dataset.nom='Point M sur l’axe des x';
+    E.halo.lumenValeur=()=>`x = ${fr(c.state.x)}`;
     c.drag(E.halo,p=>{ c.state.x=Math.round(c.clamp((p.x-O.x)/U,-XMAX,XMAX)*10)/10; /* accroché au dixième : x² exact */ },()=>{ c.stop('x'); });
     // --- panneau de valeurs ---
     const Lb=layer('panel');

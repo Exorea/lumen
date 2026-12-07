@@ -1,0 +1,105 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L'échec double</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L'échec double : ligne A lue dans JEU.data('echec-double') (vérifiée par python-chess) :
+   1.Cd6+ Rd7 2.Cxf7. Aucune position ni aucun coup écrit à la main : tout vient de ligne.fens /
+   ligne.moves / CH (cases attaquées, réponses légales au double échec, valeur de la dame). */
+const L = JEU.data('echec-double').A, N = L.moves.length, DAME = CH.valeur('bQ');
+VM.run({
+  title:'L’échec double', level:'Tactiques',
+  base:{p:0, masque:0, dbl:0, lim:0, perdue:0, prise:0, gain:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span>Deux échecs : <b style="color:var(--c1)">seul le roi bouge</b>.</span>',
+  steps:[
+    {caption:'Le cavalier masque la tour.', state:{panel:1, masque:1}, dur:4600},
+    {caption:'Cd6+ : échec double.', tag:'règle', state:{p:1, masque:0, dbl:1, formula:1}, tween:1600, dur:5200},
+    {caption:'Seul le roi peut répondre.', tag:'limite', state:{p:2, dbl:0, lim:1, perdue:1}, tween:1600, dur:5200},
+    {caption:'La dame f7 tombe.', tag:'exemple', state:{p:3, lim:0, perdue:0, prise:1, gain:DAME}, tween:1600, dur:5200},
+    {caption:'Double la menace.', state:{p:1, prise:0, gain:0, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlCav = B.hl('cav', ctx.col.acc);
+    this.hlRoi = B.hl('roi', ctx.col.c1);
+    this.hlDame = B.hl('dame', ctx.col.c2);
+    this.hlPrise = B.hl('prise', ctx.col.good);
+    this.dots = B.points('reponses', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.arrMask = B.fleche('fleches', ctx.col.c1);
+    this.arrCav = B.fleche('fleches', ctx.col.c1);
+    this.arrTour = B.fleche('fleches', ctx.col.c1);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.lblRep = T({x:624, y:240, 'font-size':22, fill:ctx.col.muted}, 'Réponses noires');
+    this.valRep = T({x:624, y:292, 'font-size':32, 'font-weight':700, fill:ctx.col.ink});
+    this.lblButin = T({x:624, y:336, 'font-size':22, fill:ctx.col.muted}, 'Butin des Blancs');
+    this.gainT = T({x:624, y:388, 'font-size':36, 'font-weight':700, fill:ctx.col.good});
+    this.v = 1; const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+    // réponses légales à l'échec double (calculées par CH, jamais écrites à la main)
+    this.rep = null;
+    for(let j = 0; j <= N && !this.rep; j++){
+      const q = CH.pos(L.fens[j]);
+      if(JEU.trait(L, j) === 'b' && CH.echec(q, 'b')){
+        const kc = Object.keys(q).find(x => q[x] === 'bK');
+        const ms = CH.coups(q, 'b');
+        this.rep = { total: ms.length,
+          nRoi: ms.filter(m => m.de === kc).length,
+          replis: ms.filter(m => m.de === kc).map(m => m.vers) };
+      }
+    }
+  },
+  reset(){ this.v = 1; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const i0 = Math.min(N, Math.floor(p + 1e-6)), i1 = Math.min(N, Math.ceil(p - 1e-6));
+    const posA = CH.pos(L.fens[i0]), posV = CH.pos(L.fens[i1]);
+    const sq = (pos, x) => Object.keys(pos).find(q => pos[q] === x) || null;
+    const nA = sq(posA, 'wN'), nV = sq(posV, 'wN'), rA = sq(posA, 'wR'), rV = sq(posV, 'wR');
+    const kV = sq(posV, 'bK'), qV = sq(posV, 'bQ');
+    // figures d'étape ; en mode libre, chaque demi-coup rejoue la figure de l'étape correspondante
+    const dMasque = inter ? (k === 0 ? 1 : 0) : s.masque;
+    const dDbl = inter ? (k === 1 ? 1 : 0) : s.dbl;
+    const dLim = inter ? (k === 2 ? 1 : 0) : s.lim;
+    const dPerdue = inter ? (k === 2 ? 1 : 0) : s.perdue;
+    const dPrise = inter ? (k === 3 ? 1 : 0) : s.prise;
+    // masque : le rayon de la tour s'arrête sur le cavalier
+    this.hlCav.set(nA ? [nA] : [], dMasque);
+    this.arrMask.set(rA || 'a1', nA || 'a1', nA && rA ? .9 * dMasque : 0);
+    // échec double : deux pièces visent le roi à la fois
+    const attN = !!(nV && kV && CH.attaques(posV, nV).includes(kV));
+    const attR = !!(rV && kV && CH.attaques(posV, rV).includes(kV));
+    this.arrCav.set(nV || 'a1', kV || 'a1', attN ? .9 * dDbl : 0);
+    this.arrTour.set(rV || 'a1', kV || 'a1', attR ? .9 * dDbl : 0);
+    this.hlRoi.set(kV ? [kV] : [], dDbl);
+    // limite : au double échec, seules les cases du roi répondent
+    this.dots.set(this.rep ? this.rep.replis : [], dLim);
+    this.hlDame.set(qV ? [qV] : [], dPerdue);
+    // la dame est prise
+    const cap = L.moves.find(m => m.cap);
+    this.hlPrise.set(cap && dPrise > .01 ? [cap.to] : [], dPrise);
+    // dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && dDbl < .5 && dMasque < .5 ? .8 : 0);
+    // panneau
+    const g = inter ? (k === 3 ? DAME : 0) : s.gain;
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    [this.moveT, this.numT].forEach(e => e.setAttribute('opacity', s.panel));
+    this.valRep.textContent = this.rep ? (this.rep.total === this.rep.nRoi ? this.rep.total + ', toutes du roi' : this.rep.nRoi + ' du roi sur ' + this.rep.total) : '';
+    [this.lblRep, this.valRep].forEach(e => e.setAttribute('opacity', dLim));
+    this.gainT.textContent = VM.fmt(g, 0) + ' ' + (Math.round(g) < 2 ? 'point' : 'points');
+    this.gainT.setAttribute('fill', g > .5 ? ctx.col.good : ctx.col.muted);
+    [this.lblButin, this.gainT].forEach(e => e.setAttribute('opacity', dPrise));
+  }
+});
+</script></body></html>

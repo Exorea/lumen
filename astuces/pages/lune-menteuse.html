@@ -118,10 +118,14 @@ VM.run({
     this.tS.textContent='Sud';
     // ----- zones tactiles : Lune voyageuse et bascule -----
     this.kHit=c.el(TU,'circle',{r:30,fill:'transparent'});
+    this.kHit.dataset.nom='Lune sur le cycle';
+    this.kHit.lumenValeur=()=>`cycle : ${(c.state.u*100).toFixed(0)} %`;
     const pose=p=>{const dx=p.x-WC.x,dy=p.y-WC.y; if(dx*dx+dy*dy<180)return;
       c.stop('u'); c.state.u=((Math.atan2(dx,dy)/(2*Math.PI))+1)%1;};
     c.drag(this.kHit,pose,pose);
     this.tHit=c.el(TU,'rect',{x:696,y:440,width:248,height:50,fill:'transparent'});
+    this.tHit.dataset.nom='Bascule de l’hémisphère';
+    this.tHit.lumenValeur=()=>`hémisphère : ${(c.state.hemis>0.5)?'Sud':'Nord'}`;
     const basc=p=>{c.stop('hemis'); c.state.hemis=(p.x<820)?0:1;};
     c.drag(this.tHit,basc,basc);
     // ----- formule -----

@@ -116,6 +116,8 @@ VM.run({
     /* poignée : on glisse la masse horizontalement, bornée à ±12 cm */
     c.drag(this.hit,p=>{ c.stop('x0');
       c.state.x0=c.clamp(Math.round((p.x-EQ)/SCALE*1000)/1000,-XMAX,XMAX); });
+    this.hit.dataset.nom='Masse du ressort';
+    this.hit.lumenValeur=()=>`x = ${(c.state.x0*100).toFixed(1)} cm`;
   },
   render(c,s,t){
     const regime = s.osc<0.5 ? 'held' : (s.res>0.5 ? 'res' : (s.damp>0.5 ? 'damp' : 'pure'));

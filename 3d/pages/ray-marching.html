@@ -234,8 +234,14 @@ VM.run({
     E.hRay=el(Lh,'circle',{r:16,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
     E.hCir=el(Lh,'circle',{r:20,fill:col.c4,'fill-opacity':0,stroke:col.c4,'stroke-width':2,opacity:0});
     E.hK=el(Lh,'circle',{r:16,fill:col.acc,'fill-opacity':0,opacity:0});
+    E.hRay.dataset.nom='Direction du rayon A';
+    E.hRay.lumenValeur=()=>`θ = ${Math.round(c.state.ang*180/Math.PI)}°`;
     c.drag(E.hRay,p=>{ c.state.ang=clamp(Math.atan2(WY(p.y)-O.y,WX(p.x)-O.x),-1.1,1.1); },()=>{ c.stop('ang'); });
+    E.hCir.dataset.nom='Centre du cercle';
+    E.hCir.lumenValeur=()=>`(${C1.x.toFixed(2)}, ${C1.y.toFixed(2)})`;
     c.drag(E.hCir,p=>{ C1={x:clamp(WX(p.x),1.0,5.2), y:clamp(WY(p.y),0.85,4.0)}; });
+    E.hK.dataset.nom='Paramètre de lissage k';
+    E.hK.lumenValeur=()=>`k = ${c.state.k.toFixed(2)}`;
     c.drag(E.hK,p=>{ c.state.k=Math.round(clamp((p.x-700)/250,0,1)*50)/100; },()=>{ c.stop('k'); });
     /* ---- formula spans ---- */
     E.fT=document.getElementById('ft'); E.fS=document.getElementById('fs');

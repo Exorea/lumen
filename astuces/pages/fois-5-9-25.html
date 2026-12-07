@@ -63,6 +63,8 @@ VM.run({
     this.hd=c.el(this.railG,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(this.railG,'circle',{r:20,fill:'transparent',opacity:0});
     c.drag(this.hit,p=>{c.stop('n'); c.state.n=c.clamp(Math.round(1+(p.x-X0)*98/555),1,99);});
+    this.hit.dataset.nom='Nombre n';
+    this.hit.lumenValeur=()=>`n = ${c.state.n}`;
     // panneau de droite : n, sélecteur, passage, résultat
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
     const nT=c.el(PA,'text',{x:820,y:100,'font-size':34,'text-anchor':'middle'});
@@ -76,6 +78,8 @@ VM.run({
       e.textContent=txt; e.style.pointerEvents='none';
       this.sel.push({r,e});
       c.drag(r,()=>{},()=>{c.stop('mk'); c.state.mk=k;});
+      r.dataset.nom=`Multiplicateur ${txt}`;
+      r.lumenValeur=()=>(c.state.mk===k)?'sélectionné':'';
     });
     const chainTxt=(y,f0,f1,f2)=>{
       const e=c.el(PA,'text',{x:820,y:y,'font-size':24,'text-anchor':'middle',opacity:0});

@@ -173,6 +173,8 @@ VM.run({
       g.addEventListener('pointerdown',act);
       g.style.cursor='pointer';
       c.drag(g,()=>{},act);
+      g.dataset.nom='Dents du pignon B';
+      g.lumenValeur=()=>z+'\u00A0dents';
       btns.push({z,r:rc,t:tx}); });
     // ----- poignée de rotation : l'angle de saisie est mémorisé au départ, chaque déplacement compte -----
     const axOf=st=>300-st.handles*(2.5*Math.round(st.zb)+5);
@@ -188,6 +190,8 @@ VM.run({
       if(!isFinite(d)) d=0;
       c.stop('ang'); st.ang=grabA.ang+d/(2*Math.PI); };
     c.drag(pA,onMove,onStart); c.drag(handleA,onMove,onStart);
+    pA.dataset.nom='Roue A'; handleA.dataset.nom='Roue A';
+    pA.lumenValeur=handleA.lumenValeur=()=>VM.fmt(rnd1(c.state.ang),1)+unitTour(c.state.ang);
     fg=document.getElementById('fg'); fr=document.getElementById('fr'); fw=document.getElementById('fw');
     zbden=document.getElementById('zbden');
   },

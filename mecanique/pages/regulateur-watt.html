@@ -188,6 +188,8 @@ VM.run({
     z(SL,700,418,16,c.col.muted).textContent='0\u00A0% : 122\u00A0tr/min';
     z(SL,700,444,16,c.col.muted).textContent='150\u00A0% : 71\u00A0tr/min';
     z(SL,700,470,16,c.col.muted).textContent='la vanne compense la charge.';
+    sHand.dataset.nom='Curseur de charge';
+    sHand.lumenValeur=()=>`charge = ${VM.fmt(150*c.state.load,0)} %`;
     c.drag(sHand,p=>{c.stop('load');c.state.load=c.clamp((p.x-710)/220,0,1);});
     // couleurs de la formule
     const q=id=>document.getElementById(id);

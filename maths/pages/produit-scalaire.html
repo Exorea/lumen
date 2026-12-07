@@ -80,6 +80,8 @@ VM.run({
     E.tU=mkVec(T,'u',col.c1);
     E.tV=mkVec(T,'v',col.c2);
     E.halo=el(T,'circle',{r:18,fill:col.acc,'fill-opacity':0});
+    E.halo.dataset.nom = 'Angle du vecteur v';
+    E.halo.lumenValeur = () => `θ = ${Math.round(c.state.theta*180/Math.PI)}°`;
     c.drag(E.halo,
       p=>{ const a=Math.atan2(p.y-O.y,p.x-O.x); const d=Math.round(c.clamp(a-ANG_U,-3.12,3.12)*180/Math.PI); c.state.theta=d*Math.PI/180; },
       ()=>{ c.stop('theta'); });

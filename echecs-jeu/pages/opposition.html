@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L’opposition</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L’opposition (finales). Toutes les positions viennent de JEU.data('opposition') (vérifiées par python-chess) :
+   A, trait aux Noirs, les Blancs gagnent : 1…Rf6 2.Rd5 Re7 3.Re5 Rf7 4.Rd6 Re8 5.e4 Rd8 6.e5 Re8 7.Re6
+   B, trait aux Blancs, nulle : 1.Rd4 Rd6 2.Rc4 Re5 3.Rc3 Re6 4.e4 Re5. Aucune position écrite à la main. */
+const DA = JEU.data('opposition'), LA = DA.A, LB = DA.B;
+
+function lireRois(pos){
+  const kw = CH.roi(pos,'w'), kb = CH.roi(pos,'b');
+  return (kw && kb) ? {kw, kb, a:CH.fr(kw), b:CH.fr(kb)} : null;
+}
+/* opposition : rois alignés (colonne ou rangée) avec un nombre impair de cases entre eux ;
+   elle appartient au camp qui n’a pas le trait. Renvoie la case entre eux, ou null. */
+function opposition(pos, trait){
+  const r = lireRois(pos); if(!r) return null;
+  if(r.a[0] === r.b[0] && Math.abs(r.a[1] - r.b[1]) >= 2 && Math.abs(r.a[1] - r.b[1]) % 2 === 0)
+    return {entre:CH.sq(r.a[0], (r.a[1] + r.b[1]) / 2), camp:trait === 'w' ? 'b' : 'w'};
+  if(r.a[1] === r.b[1] && Math.abs(r.a[0] - r.b[0]) >= 2 && Math.abs(r.a[0] - r.b[0]) % 2 === 0)
+    return {entre:CH.sq((r.a[0] + r.b[0]) / 2, r.a[1]), camp:trait === 'w' ? 'b' : 'w'};
+  return null;
+}
+/* écart : nombre de cases entre les rois quand ils sont alignés, sinon null */
+function ecart(pos){
+  const r = lireRois(pos); if(!r) return null;
+  if(r.a[0] === r.b[0] && r.a[1] !== r.b[1]) return Math.abs(r.a[1] - r.b[1]) - 1;
+  if(r.a[1] === r.b[1] && r.a[0] !== r.b[0]) return Math.abs(r.a[0] - r.b[0]) - 1;
+  return null;
+}
+/* curseur de relecture (même géométrie que JEU.scrub) adapté aux deux lignes :
+   le nombre de demi-coups n change avec la ligne choisie (12 en A, 8 en B),
+   donc une seule poignée scrube toujours la ligne affichée. */
+function curseur(ctx, calque, o, fn){
+  const L = ctx.layer(calque), x = o.x, y = o.y, w = o.w, nMax = o.nMax, col = o.color;
+  ctx.el(L, 'line', {x1:x, y1:y, x2:x+w, y2:y, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+  const dots = [];
+  for(let k=0; k<=nMax; k++) dots.push(ctx.el(L, 'circle', {cx:x, cy:y, r:4, fill:ctx.col.muted}));
+  const fill = ctx.el(L, 'line', {x1:x, y1:y, x2:x, y2:y, stroke:col, 'stroke-width':6, 'stroke-linecap':'round'});
+  const h = ctx.el(L, 'circle', {cx:x, cy:y, r:16, fill:col, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Rejouer les coups'});
+  const api = {v:0, n:nMax, set(v){
+    v = Math.max(0, Math.min(api.n, Math.round(v))); api.v = v;
+    const px = x + w*v/api.n;
+    ctx.set(h, {cx:px}); ctx.set(fill, {x2:px});
+    dots.forEach((d, k) => ctx.set(d, {cx:x + w*k/api.n, opacity:k <= api.n ? 1 : 0}));
+  }};
+  ctx.drag(h, p => { const v = Math.round(Math.max(0, Math.min(1, (p.x - x)/w))*api.n); api.set(v); fn(v); });
+  return api;
+}
+
+VM.run({
+  title:'L’opposition', level:'Finales',
+  base:{pa:0, pb:0, panel:0, face:0, flank:0, cede:0, formula:0, handles:0},
+  hint:'✋ bascule la ligne et glisse le curseur',
+  formula:'<span>Pas le trait : <b style="color:var(--c3)">l’opposition</b> pour toi.</span>',
+  steps:[
+    {caption:'Face à face, une case.', tag:'règle', state:{panel:1, face:1}, dur:5200},
+    {caption:'Noirs au trait : ils cèdent.', tag:'exemple', state:{pa:2, face:0, flank:1}, tween:2600, dur:5600},
+    {caption:'Marche forcée.', state:{pa:12, flank:0, formula:1}, tween:6600, dur:6600},
+    {caption:'Blancs au trait : nulle.', tag:'contre-exemple', state:{pb:8, cede:1}, tween:5000, dur:6400},
+    {caption:'Compte la case d’écart.', state:{handles:1}, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    this.ligne = 0; this.vA = 6; this.vB = 2;
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlMid = B.hl('cles', ctx.col.c1);
+    this.arr = B.fleche('cles', ctx.col.c1);
+    this.ln = ctx.el(ctx.layer('cles'), 'line', {'stroke-width':3, 'stroke-linecap':'round', 'stroke-dasharray':'2 9', opacity:0});
+    this.J = JEU.pieces(B, 'pieces');
+    /* case clé : la case entre les rois au départ ; case d’arrivée du roi blanc après 2.Rd5 */
+    const d0 = opposition(CH.pos(LA.fens[0]), LA.fens[0].split(' ')[1]);
+    this.cle = d0.entre;
+    this.contourne = CH.roi(CH.pos(LA.fens[2]), 'w');
+    /* panneau */
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.recA = ctx.el(P, 'rect', {x:624, y:72, width:150, height:52, rx:12, fill:'none', stroke:ctx.col.line, 'stroke-width':2});
+    this.txtA = T({x:699, y:104, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.muted, 'pointer-events':'none'}, 'Ligne A');
+    this.recB = ctx.el(P, 'rect', {x:786, y:72, width:150, height:52, rx:12, fill:'none', stroke:ctx.col.line, 'stroke-width':2});
+    this.txtB = T({x:861, y:104, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.muted, 'pointer-events':'none'}, 'Ligne B');
+    this.subA = T({x:699, y:146, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted, 'pointer-events':'none'}, 'trait aux Noirs');
+    this.subB = T({x:861, y:146, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted, 'pointer-events':'none'}, 'trait aux Blancs');
+    this.labT = T({x:624, y:182, 'font-size':18, fill:ctx.col.muted, 'pointer-events':'none'}, 'Trait');
+    this.traitT = T({x:624, y:230, 'font-size':44, 'font-weight':700, fill:ctx.col.ink, 'pointer-events':'none'});
+    this.labO = T({x:624, y:274, 'font-size':18, fill:ctx.col.muted, 'pointer-events':'none'}, 'Opposition');
+    this.oppT = T({x:624, y:322, 'font-size':40, 'font-weight':700, fill:ctx.col.c3, 'pointer-events':'none'});
+    this.whoT = T({x:624, y:350, 'font-size':20, fill:ctx.col.ink, 'pointer-events':'none'});
+    this.labE = T({x:624, y:386, 'font-size':18, fill:ctx.col.muted, 'pointer-events':'none'}, 'Entre les rois');
+    this.ecT = T({x:624, y:416, 'font-size':28, 'font-weight':700, fill:ctx.col.c1, 'pointer-events':'none'});
+    this.verdictT = T({x:780, y:446, 'text-anchor':'middle', 'font-size':30, 'font-weight':700, fill:ctx.col.good, 'pointer-events':'none'});
+    this.pano = [this.recA, this.txtA, this.recB, this.txtB, this.subA, this.subB, this.labT, this.traitT,
+                 this.labO, this.oppT, this.whoT, this.labE, this.ecT, this.verdictT];
+    /* bascule A/B : glisser ou presser une pastille */
+    const choix = px => { if(ctx.state.handles > .5) self.ligne = px < 780 ? 0 : 1; };
+    ctx.drag(this.recA, p => choix(p.x), p => choix(p.x));
+    ctx.drag(this.recB, p => choix(p.x), p => choix(p.x));
+    /* curseur de relecture : une seule poignée, elle défile la ligne affichée (A ou B) */
+    this.scr = curseur(ctx, 'curseur', {x:640, y:466, w:280, nMax:Math.max(LA.moves.length, LB.moves.length), color:ctx.col.acc}, v => { if(self.ligne) self.vB = v; else self.vA = v; });
+    this.layS = ctx.layer('curseur');
+    /* à chaque étape : la ligne à montrer (B au contre-exemple, A pour la dernière) */
+    this.sel = [0, 0, 0, 1, 0];
+    addEventListener('vm-step', () => {
+      const i = Math.max(0, Math.min(4, ctx.step()));
+      self.ligne = self.sel[i];
+      if(i === 4){ self.vA = 6; self.vB = 2; }
+    });
+  },
+  reset(){ this.ligne = 0; this.vA = 6; this.vB = 2; },
+  render(ctx, s){
+    const inter = s.handles > .5, ligne = this.ligne, L = ligne ? LB : LA;
+    const p = inter ? (ligne ? this.vB : this.vA) : (ligne ? s.pb : s.pa);
+    const n = L.moves.length, k = Math.min(n, Math.floor(p + 1e-6));
+    this.J.play(L, p);
+    const fen = L.fens[k], pos = CH.pos(fen), trait = fen.split(' ')[1];
+    const o = opposition(pos, trait), ec = ecart(pos);
+    /* marqueurs : la case entre les rois (règle), ou l’opposition cédée (contre-exemple, ligne B) */
+    let mOp = 0, mCol = ctx.col.c1;
+    if(o && s.face > .01) mOp = s.face;
+    else if(o && s.cede > .01 && ligne === 1 && trait === 'w'){ mOp = s.cede; mCol = ctx.col.c2; }
+    this.hlMid.set(o && mOp > .01 ? [o.entre] : [], mOp, mCol);
+    if(o && mOp > .01){
+      const a = this.B.pt(CH.roi(pos, 'b')), b = this.B.pt(CH.roi(pos, 'w'));
+      ctx.set(this.ln, {x1:a.x, y1:a.y, x2:b.x, y2:b.y, stroke:mCol, opacity:mOp * .9});
+    } else ctx.set(this.ln, {opacity:0});
+    this.arr.set(this.contourne, this.cle, s.flank * .85);
+    /* panneau */
+    const surA = ligne === 0;
+    ctx.set(this.recA, {fill:surA ? ctx.col.acc : 'none', stroke:surA ? ctx.col.acc : ctx.col.line, 'stroke-width':surA ? 3 : 2});
+    ctx.set(this.recB, {fill:surA ? 'none' : ctx.col.acc, stroke:surA ? ctx.col.line : ctx.col.acc, 'stroke-width':surA ? 2 : 3});
+    ctx.set(this.txtA, {fill:surA ? ctx.col.bg : ctx.col.muted});
+    ctx.set(this.txtB, {fill:surA ? ctx.col.muted : ctx.col.bg});
+    this.traitT.textContent = trait === 'w' ? 'Blancs' : 'Noirs';
+    this.oppT.textContent = o ? 'oui' : 'non';
+    this.oppT.setAttribute('fill', o ? ctx.col.c3 : ctx.col.muted);
+    this.whoT.textContent = o ? (o.camp === 'w' ? 'aux Blancs' : 'aux Noirs') : '';
+    this.ecT.textContent = ec === null ? '—' : ec + (ec > 1 ? ' cases' : ' case');
+    this.ecT.setAttribute('fill', ec === null ? ctx.col.muted : ctx.col.c1);
+    const fin = (k >= n) ? (ligne === 0 ? 'Blancs gagnent' : 'Nulle') : '';
+    this.verdictT.textContent = fin;
+    this.verdictT.setAttribute('fill', ligne === 1 ? ctx.col.c2 : ctx.col.good);
+    this.box.setAttribute('opacity', s.panel);
+    this.pano.forEach(e => e.setAttribute('opacity', s.panel));
+    /* curseur de relecture : visible et actif seulement à la dernière étape, sur la ligne choisie */
+    this.layS.setAttribute('opacity', s.handles);
+    this.layS.setAttribute('pointer-events', s.handles > .5 ? 'auto' : 'none');
+    if(inter){ this.scr.n = n; this.scr.set(p); }
+  }
+});
+</script></body></html>

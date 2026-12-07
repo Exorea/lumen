@@ -25,6 +25,7 @@ VM.run({
     this.cl=el(el(el(c.svg,'defs'),'clipPath',{id:'cs'}),'rect',{y:G.y,height:G.h});
     this.sp=ART.pic(c,el(this.ga,'g',{'clip-path':'url(#cs)'}),G,'delaunay-political-drama-gris.jpg');
     this.bar=el(this.ga,'line',{y1:G.y,y2:G.y+G.h,stroke:'#fff','stroke-width':4}); this.k=el(this.ga,'circle',{cy:G.y+G.h/2,r:20,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    this.k.dataset.nom='Barre de comparaison'; this.k.lumenValeur=()=>`coupe à ${Math.round(cut*100)} %`;
     c.drag(this.k,p=>{cut=c.clamp((p.x-G.x)/G.w,.03,.97);});
   },
   reset(){cut=.5;},

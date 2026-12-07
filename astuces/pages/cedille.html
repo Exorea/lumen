@@ -127,7 +127,11 @@ VM.run({
     this.ZV.style.pointerEvents='none'; this.ZL.style.pointerEvents='none';
     const pickV=p=>{ c.stop('vx'); c.state.vx=c.clamp((p.x-90)/100,0,5); };
     c.drag(this.ZV,pickV,pickV);
+    this.ZV.dataset.nom='Voyelle devant la lettre';
+    this.ZV.lumenValeur=()=>`${VOW[Math.round(c.state.vx)]}`;
     c.drag(this.ZL,()=>{},()=>{ c.stop('gm'); c.state.gm=c.state.gm>0.5?0:1; });
+    this.ZL.dataset.nom='Lettre C ou G';
+    this.ZL.lumenValeur=()=>`${c.state.gm>0.5?'g':'c'}`;
     c.formula.innerHTML='<span style="color:'+c.col.c1+'">a o u</span><span>→ dur</span>'
       +'<span>·</span><span style="color:'+c.col.c2+'">e i y</span><span>→ doux</span>';
   },

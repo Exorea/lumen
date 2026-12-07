@@ -72,6 +72,8 @@ VM.run({
       const h=c.el(RA,'circle',{r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
       const ht=c.el(RA,'text',{x:XC[i],'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
       this.hnd.push(h); this.hTx.push(ht);
+      h.dataset.nom=['Chiffre des milliers','Chiffre des centaines','Chiffre des dizaines','Chiffre des unités'][i];
+      h.lumenValeur=()=>`= ${Math.round(c.state['d'+i])}`;
       c.drag(h,p=>{const v=c.clamp(Math.round((485-p.y)/31.11),0,9); c.stop('d'+i); c.state['d'+i]=v;});
     }
     // ----- panneau de droite : sommes, différence, verdict -----

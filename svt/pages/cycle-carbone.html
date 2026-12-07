@@ -120,6 +120,8 @@ VM.run({
     c.el(this.handle,'circle',{cx:0,cy:0,r:20,fill:'transparent'});
     c.el(this.handle,'circle',{cx:0,cy:0,r:11,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.handle,p=>{ c.stop('p'); c.state.p=c.clamp((p.x-700)/240,0,1); });
+    this.handle.dataset.nom='Curseur des années';
+    this.handle.lumenValeur=()=>`t = ${VM.fmt(50*c.state.p,1)} ans`;
     txt(P,700,484,'1 ppm CO₂ ≈ 2,12 GtC',c.col.muted);
   },
   render(c,s,t){

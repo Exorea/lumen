@@ -76,6 +76,8 @@ VM.run({
     this.track=c.el(this.gB,'line',{x1:700,y1:104,x2:940,y2:104,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
     this.handle=c.el(this.gB,'circle',{cx:929,cy:104,r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.handle,p=>{ c.stop('p'); c.state.p=c.clamp(0.5+(p.x-700)/240*0.42,0.5,0.92); });
+    this.handle.dataset.nom='Part de carburant';
+    this.handle.lumenValeur=()=>`part = ${VM.fmt(c.state.p*100,0)} %`;
     lab(this.gB,140,'masse finale'); this.vMf=val(this.gB,140,c.col.ink);
     lab(this.gB,174,'rapport de masse'); this.vR=val(this.gB,174,c.col.ink);
     // jauge de vitesse 0 à 10 km/s

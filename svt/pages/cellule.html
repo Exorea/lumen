@@ -137,6 +137,8 @@ VM.run({
     c.el(this.gSlide,'text',{x:150,y:495,fill:mut,'font-size':16,'text-anchor':'end'}).textContent='animale';
     c.el(this.gSlide,'text',{x:530,y:495,fill:mut,'font-size':16,'text-anchor':'start'}).textContent='végétale';
     const onDrag=p=>{ c.stop('a'); c.state.a=c.clamp((p.x-170)/340,0,1); };
+    this.sHandle.dataset.nom='Curseur animale / végétale';
+    this.sHandle.lumenValeur=()=>'végétale : '+(c.clamp(c.state.a,0,1)*100).toFixed(0)+' %';
     c.drag(this.sHandle,onDrag);
   },
   render(c,s,t){

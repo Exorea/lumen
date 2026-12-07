@@ -34,6 +34,8 @@ function make1(c){
   const chA=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
   const ref=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
   const th=txt(c,g,'h',c.col.c3,'middle');
+  hand.dataset.nom='Main qui tire';
+  hand.lumenValeur=()=> 'h = '+c.state.h.toFixed(2)+'\u00A0m';
   c.drag(hand,p=>{ c.stop('h'); c.state.h=c.clamp((p.y-Y0)/S,0,hmax(1)); });
   hands[1]=hand;
   return (op,F,dEff,hEff,dD,hD)=>{
@@ -100,6 +102,8 @@ function makeK(c,k){
   const chA=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
   const ref=c.el(g,'line',{stroke:c.col.c3,'stroke-width':3.5});
   const th=txt(c,g,'h',c.col.c3,'middle');
+  hand.dataset.nom='Main qui tire';
+  hand.lumenValeur=()=> 'h = '+c.state.h.toFixed(2)+'\u00A0m';
   c.drag(hand,p=>{ c.stop('h'); const s=c.state, ncv=nOf(s);
     s.h=c.clamp((p.y-Y0)/(ncv*S),0,hmax(ncv)); });
   hands[2*k]=hand;

@@ -260,6 +260,8 @@ VM.run({
       const k=clamp(Math.round((p.x-SL0)/((SL1-SL0)/4)),0,4);
       c.state.spp=SPP[k]; c.stop('spp');
     });
+    E.halo.dataset.nom='Curseur d\u2019échantillons';
+    E.halo.lumenValeur=()=>`N = ${clamp(Math.round(c.state.spp),1,MAXS)} échantillons/pixel`;
     E.rstG=el(Lhd,'g',{opacity:0});
     el(E.rstG,'circle',{cx:940,cy:SLY,r:15,fill:col.panel,stroke:col.line,'stroke-width':1.5});
     const rt=el(E.rstG,'text',{x:940,y:SLY+6,'text-anchor':'middle',fill:col.ink,'font-size':17}); rt.textContent='↺';

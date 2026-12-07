@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le mat de l'escalier</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le mat de l'escalier. Coups lus dans JEU.data('escalier') (vérifiés par python-chess) :
+   1.Tb5+ Re6 2.Ta6+ Re7 3.Tb7+ Re8 4.Ta8#. Aucune position écrite à la main :
+   la rangée tenue vient de CH.controle / des coups de la ligne, la zone du roi de CH.controle. */
+const L = JEU.data('escalier').A, N = L.moves.length;
+VM.run({
+  title:'Le mat de l’escalier', level:'Mats types',
+  base:{p:0, rang:0, zone:0, tours:0, bar:0, mate:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur, marche après marche',
+  formula:'<span><b style="color:var(--c1)">Une tour</b> tient, <b style="color:var(--acc)">l’autre</b> pousse.</span>',
+  steps:[
+    {caption:'Deux tours contre un roi seul.', state:{rang:1, zone:1, tours:1, panel:1}, dur:5600},
+    {caption:'Tb5+ coupe la rangée.', tag:'règle', state:{p:2, rang:0, zone:0, tours:0, bar:1}, tween:2800, dur:5200},
+    {caption:'Ta6+ : l’autre grimpe.', tag:'exemple', state:{p:4}, tween:2800, dur:5200},
+    {caption:'L’escalier monte.', state:{p:7, mate:1, formula:1}, tween:3600, dur:6400},
+    {caption:'Marche après marche.', state:{p:2, mate:0, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlRang = B.hl('rang', ctx.col.c3);
+    this.rgA = B.fleche('rang', ctx.col.c3);
+    this.hlZone = B.hl('zone', ctx.col.c2);
+    this.hlTours = B.hl('tours', ctx.col.acc);
+    this.hlBar = B.hl('cles', ctx.col.c1);
+    this.J = JEU.pieces(B, 'pieces');
+    this.hlKing = B.hl('mat', ctx.col.good);
+    this.dots = B.points('mat', ctx.col.c3);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:130, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:172, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:240, 'font-size':22, fill:ctx.col.muted}, 'La partie');
+    this.line1 = T({x:624, y:280, 'font-size':24, 'font-weight':600, fill:ctx.col.ink});
+    this.line2 = T({x:624, y:316, 'font-size':24, 'font-weight':600, fill:ctx.col.ink});
+    this.infoT = T({x:624, y:376, 'font-size':22, 'font-weight':600, fill:ctx.col.c1});
+    this.verdict = T({x:780, y:436, 'text-anchor':'middle', 'font-size':38, 'font-weight':700, fill:ctx.col.good});
+    this.v = 2; const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const kk = Math.min(N, Math.floor(p + 1e-6)), pos = CH.pos(L.fens[kk]);
+    const ks = Object.keys(pos).find(q => pos[q] === 'bK'), rk = ks ? +ks[1] : 0;
+    // dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .85 : 0);
+    // étape limite : la rangée du roi pointée, sa zone de contrôle, les deux tours
+    const rangee = rk ? [...Array(8)].map((_, f) => CH.sq(f, rk - 1)) : [];
+    this.hlRang.set(rangee, s.rang);
+    this.rgA.set(rk ? CH.sq(7, rk - 1) : 'a1', rk ? CH.sq(5, rk - 1) : 'a1', s.rang);
+    this.hlZone.set(ks ? [...CH.controle(pos, 'b')] : [], s.zone);
+    this.hlTours.set(Object.keys(pos).filter(q => pos[q] === 'wR'), s.tours);
+    // la marche : en lecture, la rangée coupée par la dernière tour blanche ; au curseur, la rangée interdite au roi
+    let row = 0;
+    if(inter){
+      if(rk > 1){
+        const ctrl = CH.controle(pos, 'w'); let tenu = true;
+        for(let f = 0; f < 8; f++) if(!ctrl.has(CH.sq(f, rk - 2))){ tenu = false; break; }
+        if(tenu) row = rk - 1;
+      }
+    } else {
+      for(let j = kk - 1; j >= 0; j--) if(j % 2 === 0){ row = +L.moves[j].to[1]; break; }
+    }
+    this.hlBar.set(row ? [...Array(8)].map((_, f) => CH.sq(f, row - 1)) : [], s.bar);
+    this.infoT.textContent = row ? (inter ? `Rangée ${row} interdite.` : `Rangée ${row} tenue.`) : '';
+    // mat : roi au bord, cases de fuite verrouillées
+    const etat = CH.etat(pos, 'b');
+    const mateOp = inter ? (etat === 'mat' ? 1 : 0) : s.mate * ctx.smooth(6.8, 7, p);
+    this.hlKing.set(ks && mateOp > .01 ? [ks] : [], mateOp);
+    const fuites = [];
+    if(ks && mateOp > .01){ const [f, r] = CH.fr(ks);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q = CH.sq(f + a, r + b); if(q) fuites.push(q); } }
+    this.dots.set(fuites, mateOp);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `demi-coup ${k} sur ${N}` : 'position de départ';
+    const full = JEU.texte(L, kk), t1 = JEU.texte(L, Math.min(kk, 4));
+    this.line1.textContent = t1;
+    this.line2.textContent = kk > 4 ? full.slice(t1.length).trim() : '';
+    this.verdict.textContent = etat === 'mat' ? 'Échec et mat' : '';
+    [this.moveT, this.numT, this.line1, this.line2, this.infoT, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

@@ -116,6 +116,11 @@ VM.run({
       const sy=170+(1-c.state.lvl)*195;
       c.state.oy=c.clamp(p.y, sy-31, 430);
     });
+    this.hOut.dataset.nom='Sortie du tuyau';
+    this.hOut.lumenValeur=()=>{
+      const sy=170+(1-c.state.lvl)*195, h=(c.state.oy-sy)/K;
+      return 'h = '+VM.fmt(h,2)+'\u00A0m';
+    };
     // panneau droit
     const P=c.layer('panneau');
     c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:C.panel,stroke:C.line});

@@ -71,6 +71,8 @@ VM.run({
     this.rTwin=c.el(HI,'rect',{width:CS+3,height:CS+3,rx:8,fill:'none',stroke:c.col.acc,'stroke-width':4,'stroke-dasharray':'6 6',opacity:0});
     this.sTwin=c.el(SEG,'line',{stroke:c.col.acc,'stroke-width':3.5,'stroke-dasharray':'7 6',opacity:0});
     this.cur=c.el(CU,'circle',{r:17,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3.5,opacity:0});
+    this.cur.dataset.nom='Curseur de la table';
+    this.cur.lumenValeur=()=>`${Math.round(c.state.ca)} × ${Math.round(c.state.cb)}`;
     c.drag(this.cur,p=>{
       c.stop('ca'); c.stop('cb');
       c.state.ca=c.clamp(Math.round((p.x-CX0-CS/2)/CS)+1,1,10);

@@ -12,7 +12,7 @@ ART.run({T:'Composition en triangle',L:'Regard',base:{k:0,r:0},
   ['Manet : une frise de têtes.','contre-exemple',{al:0,alo:0,mu:1,muo:1},5200],
   ['Bouge les sommets.',0,{mu:0,muo:0,sc:1,r:0,fr:1,handles:1}]],
  hint:'✋ glisse une figure',
- setup(c,m){ m.g=c.el(m.sc,'g',{}); m.P=[{x:500,y:100},{x:290,y:390},{x:710,y:390}]; m.t=c.el(m.g,'path',{fill:c.col.c4,'fill-opacity':.25,stroke:c.col.c4,'stroke-width':5}); m.d=m.P.map((p,i)=>{const d=c.el(m.g,'circle',{r:42,fill:[c.col.c1,c.col.c2,c.col.c3][i]}); c.drag(d,q=>{if(c.state.fr>.5)m.P[i]={x:c.clamp(q.x,110,890),y:c.clamp(q.y,70,430)};}); return d;}); },
+ setup(c,m){ m.g=c.el(m.sc,'g',{}); m.P=[{x:500,y:100},{x:290,y:390},{x:710,y:390}]; m.t=c.el(m.g,'path',{fill:c.col.c4,'fill-opacity':.25,stroke:c.col.c4,'stroke-width':5}); m.d=m.P.map((p,i)=>{const d=c.el(m.g,'circle',{r:42,fill:[c.col.c1,c.col.c2,c.col.c3][i]}); d.dataset.nom='Sommet '+'ABC'[i]; d.lumenValeur=()=>`${'ABC'[i]} (${Math.round(m.P[i].x)}, ${Math.round(m.P[i].y)})`; c.drag(d,q=>{if(c.state.fr>.5)m.P[i]={x:c.clamp(q.x,110,890),y:c.clamp(q.y,70,430)};}); return d;}); },
  reset(m){m.P=[{x:500,y:100},{x:290,y:390},{x:710,y:390}];},
  render(c,s,t,m){ m.g.setAttribute('transform',`rotate(${s.r} 500 250)`); m.P.forEach((p,i)=>c.set(m.d[i],{cx:p.x,cy:p.y})); m.t.setAttribute('d','M'+m.P.map(p=>p.x+' '+p.y).join('L')+'Z'); ART.op(m.t,s.k); }});
 </script></body></html>

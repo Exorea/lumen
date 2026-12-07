@@ -115,6 +115,10 @@ VM.run({
     E.han=el(E.sl,'circle',{r:10, fill:col.acc,stroke:col.bg,'stroke-width':2});
     E.track=el(E.sl,'line',{x1:SL.x0,y1:SL.y,x2:SL.x1,y2:SL.y,stroke:col.acc,'stroke-opacity':0,'stroke-width':28});
     const setK=p=>{ c.state.k=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1); c.stop('k'); };
+    E.halo.dataset.nom='Distance de l’œil';
+    E.halo.lumenValeur=()=>`k = ${c.state.k.toFixed(2)} · D = ${Dof(c.state.k).toFixed(2)}`;
+    E.track.dataset.nom='Distance de l’œil';
+    E.track.lumenValeur=()=>`k = ${c.state.k.toFixed(2)} · D = ${Dof(c.state.k).toFixed(2)}`;
     c.drag(E.halo,setK); c.drag(E.track,setK);
   },
   render(c,s,t){

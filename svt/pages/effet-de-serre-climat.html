@@ -103,6 +103,8 @@ VM.run({
     this.handle=c.el(P,'g',{opacity:.35,transform:'translate(700 448)'});
     c.el(this.handle,'circle',{cx:0,cy:0,r:20,fill:'transparent'});
     c.el(this.handle,'circle',{cx:0,cy:0,r:12,fill:c.col.c4,stroke:c.col.bg,'stroke-width':3});
+    this.handle.dataset.nom='Curseur de CO₂';
+    this.handle.lumenValeur=()=>`C = ${fmtC(c.clamp(c.state.co2,280,1120))}${NB}ppm`;
     c.drag(this.handle,p=>{ c.stop('co2'); const q=c.clamp((p.x-700)/240,0,1); c.state.co2=280+840*q; });
   },
   render(c,s,t){

@@ -137,6 +137,10 @@ VM.run({
         P1=g;
       }
     }
+    E.end[0].halo.dataset.nom='Point P0';
+    E.end[0].halo.lumenValeur=()=>`P0 (${P0.x}, ${P0.y})`;
+    E.end[1].halo.dataset.nom='Point P1';
+    E.end[1].halo.lumenValeur=()=>`P1 (${P1.x}, ${P1.y})`;
     c.drag(E.end[0].halo,p=>place(0,p),()=>c.stop('progress'));
     c.drag(E.end[1].halo,p=>place(1,p),()=>c.stop('progress'));
 
@@ -152,6 +156,8 @@ VM.run({
     E.sh=el(E.ctG,'circle',{r:16,fill:col.c3,'fill-opacity':0});
     E.sk=el(E.ctG,'circle',{r:10,fill:col.c3,stroke:col.panel,'stroke-width':2.5});
     const onS=p=>{ c.state.progress=c.clamp((p.x-SX0)/(SX1-SX0),0,1); c.stop('progress'); };
+    const valS=()=>{ const N=Math.max(0,P1.x-P0.x)+1, k=c.clamp(Math.floor(c.state.progress*N+1e-6),0,N); return `step ${k} / ${N}`; };
+    [E.sk,E.sh,E.hit].forEach(h=>{ h.dataset.nom='Curseur d\u2019étape'; h.lumenValeur=valS; });
     c.drag(E.sk,onS,()=>c.stop('progress'));
     c.drag(E.sh,onS,()=>c.stop('progress'));
     c.drag(E.hit,onS,()=>c.stop('progress'));

@@ -124,6 +124,8 @@ VM.run({
       E.sph.push(el(Lsc,'circle',{fill:col[sp.col],'fill-opacity':.85,stroke:col.bg,'stroke-width':1.5,opacity:0}));
       E.sDot.push(el(Lsc,'circle',{r:3,fill:col.bg,opacity:0}));
       E.halo.push(el(Lhd,'circle',{fill:col[sp.col],'fill-opacity':0,stroke:col[sp.col],'stroke-width':2,opacity:0}));
+      E.halo[k].dataset.nom = 'Sphère ' + (k + 1);
+      E.halo[k].lumenValeur = () => `x = ${sp.x.toFixed(1)}, z = ${sp.z.toFixed(1)}`;
       c.drag(E.halo[k],p=>{
         sp.x=clamp((p.x-OX)/SC,-(5.5-sp.r),5.5-sp.r);
         sp.z=clamp((OY-p.y)/SC,0.2,7.5-sp.r);

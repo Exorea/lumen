@@ -100,7 +100,11 @@ VM.run({
         c.state.tx=tx; c.state.ty=ty;
       };
       c.drag(g.vknob, onT, ()=>c.stop('tx','ty'));
+      g.vknob.dataset.nom='Vecteur T';
+      g.vknob.lumenValeur=()=>`T = (${c.state.tx.toFixed(1)}, ${c.state.ty.toFixed(1)})`;
       c.drag(g.vhalo, onT, ()=>c.stop('tx','ty'));
+      g.vhalo.dataset.nom='Vecteur T';
+      g.vhalo.lumenValeur=()=>`T = (${c.state.tx.toFixed(1)}, ${c.state.ty.toFixed(1)})`;
       g.dot=el(Lres,'circle',{r:3.5, fill:col.ink, opacity:0});   // origin, drawn above the house
       E.P.push(g);
     });
@@ -161,8 +165,14 @@ VM.run({
     E.knob=el(cg,'circle',{r:9, fill:col.c1, stroke:col.panel, 'stroke-width':2.5});
     const onA=(p)=>{ c.state.angle=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0), 0, 1)*180; };
     c.drag(E.knob, onA, ()=>c.stop('angle'));
+    E.knob.dataset.nom='Angle θ';
+    E.knob.lumenValeur=()=>`θ = ${c.state.angle.toFixed(0)}°`;
     c.drag(E.khalo, onA, ()=>c.stop('angle'));
+    E.khalo.dataset.nom='Angle θ';
+    E.khalo.lumenValeur=()=>`θ = ${c.state.angle.toFixed(0)}°`;
     c.drag(E.hit, onA, ()=>c.stop('angle'));
+    E.hit.dataset.nom='Angle θ';
+    E.hit.lumenValeur=()=>`θ = ${c.state.angle.toFixed(0)}°`;
     E.angT=el(cg,'text',{x:965, y:470, 'text-anchor':'end', fill:col.c1, 'font-size':18, 'font-weight':600, 'class':'mono'});
     E.disT=el(cg,'text',{x:820, y:521, 'text-anchor':'middle', fill:col.acc, 'font-size':17, 'font-weight':600, 'class':'mono'});
   },

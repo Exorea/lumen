@@ -69,7 +69,11 @@ VM.run({
     };
     E.hD=mkH('↔',col.c1);
     E.hM=mkH('↕',col.c2);
+    E.hD.halo.dataset.nom='Inclinaison du parallélogramme';
+    E.hD.halo.lumenValeur=()=>`d = ${fmt(c.state.d/CELL)} carreaux`;
     c.drag(E.hD.halo,p=>{ c.state.d=c.clamp(p.x-AX,0,BPX-90); });
+    E.hM.halo.dataset.nom='Hauteur du parallélogramme';
+    E.hM.halo.lumenValeur=()=>`h = ${fmt(c.state.hpx/CELL)} carreaux`;
     c.drag(E.hM.halo,p=>{ c.state.hpx=c.clamp(Math.round((YB-p.y)/(CELL/10))*(CELL/10),CELL,9*CELL); });
     // panneau de valeurs (à droite)
     const P=layer('panel');

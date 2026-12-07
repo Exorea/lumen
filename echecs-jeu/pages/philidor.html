@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La position de Philidor</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La position de Philidor : la tour noire tient la 6e rangée devant le pion, puis passe derrière
+   quand le pion avance et harcèle le roi d'échecs sans fin. Coups lus dans JEU.data('philidor').A
+   (vérifiés par python-chess) : 1…Tc6 2.e6 Tc1 3.Rf6 Tf1+ 4.Re5 Te1+.
+   Aucune position ni aucun coup écrit à la main : la 6e rangée est calculée par CH.sq,
+   le faisceau d'échec entre la tour noire et le roi blanc est calculé depuis la position. */
+const L = JEU.data('philidor').A, N = L.moves.length;
+const RANG6 = []; for(let f = 0; f < 8; f++) RANG6.push(CH.sq(f, 5));
+VM.run({
+  title:'La position de Philidor', level:'Finales',
+  base:{p:0, mur:0, arr:0, ech:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c1)">Devant</b>, puis <b style="color:var(--c4)">derrière</b> : <b style="color:var(--good)">nulle</b>.</span>',
+  steps:[
+    {caption:'La tour garde la 6e rangée.', tag:'règle', state:{mur:1, panel:1}, dur:5200},
+    {caption:'Tc6 : rester devant.', tag:'exemple', state:{p:1}, tween:2400, dur:5600},
+    {caption:'e6 : passer derrière.', tag:'règle', state:{p:3, arr:1}, tween:4200, dur:6400},
+    {caption:'Échecs sans fin : nulle.', tag:'limite', state:{p:7, arr:0, ech:1, formula:1}, tween:5600, dur:6800},
+    {caption:'Tiens la sixième.', state:{handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlMur = B.hl('mur', ctx.col.c1);
+    this.hlChk = B.hl('echecs', ctx.col.c2);
+    this.arrA = B.fleche('fleches', ctx.col.c4);
+    this.J = JEU.pieces(B, 'pieces');
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:232, 'font-size':22, fill:ctx.col.muted}, 'La tour noire');
+    this.tourT = T({x:624, y:282, 'font-size':32, 'font-weight':700, fill:ctx.col.c1});
+    T({x:624, y:340, 'font-size':22, fill:ctx.col.muted}, 'Échecs');
+    this.echT = T({x:624, y:390, 'font-size':32, 'font-weight':700, fill:ctx.col.c2});
+    this.nulleT = T({x:780, y:434, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good}, 'Nulle');
+    const self = this;
+    this.v = 2;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:468, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.max(0, Math.min(N, Math.round(p)));
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    // le mur : la 6e rangée, calculée par CH.sq
+    this.hlMur.set(RANG6, s.mur);
+    // passer derrière : flèche c6 → c1
+    this.arrA.set('c6', 'c1', s.arr * .85);
+    // échec : faisceau de la tour noire vers le roi blanc, calculé depuis la position
+    const last = JEU.dernier(L, p);
+    let beam = [];
+    if(s.ech > .01 && last && last.check){
+      const rSq = Object.keys(pos).find(q => pos[q] === 'bR');
+      const kSq = Object.keys(pos).find(q => pos[q] === 'wK');
+      if(rSq && kSq){
+        const rf = CH.fr(rSq)[0], rr = CH.fr(rSq)[1], kf = CH.fr(kSq)[0], kr = CH.fr(kSq)[1];
+        if(rf === kf){ for(let r = Math.min(rr, kr); r <= Math.max(rr, kr); r++) beam.push(CH.sq(rf, r)); }
+        else if(rr === kr){ for(let f = Math.min(rf, kf); f <= Math.max(rf, kf); f++) beam.push(CH.sq(f, rr)); }
+      }
+    }
+    this.hlChk.set(beam, s.ech);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    const rSq = Object.keys(pos).find(q => pos[q] === 'bR');
+    const rang = rSq ? +rSq[1] : 0;
+    this.tourT.textContent = rang === 6 ? 'devant' : (rang === 1 ? 'derrière' : '');
+    this.tourT.setAttribute('fill', rang === 6 ? ctx.col.c1 : ctx.col.c4);
+    let ech = 0; for(let j = 0; j < k; j++) if(L.moves[j].check) ech++;
+    this.echT.textContent = ech;
+    this.nulleT.setAttribute('opacity', s.panel * (k === N ? 1 : 0));
+    [this.moveT, this.numT, this.tourT, this.echT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

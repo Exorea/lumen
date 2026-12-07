@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le grand roque</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le grand roque (O-O-O) : le roi glisse de deux cases vers l'aile dame, la tour saute de trois.
+   Légalité et cases cibles calculées par CH (règles vérifiées) ; à la dernière étape, le roi se joue à la main. */
+const FEN='r3kbnr/ppp1pppp/2nq4/3p1b2/3P1B2/2NQ4/PPP1PPPP/R3KBNR';
+const SC=44; /* côté d'une mini-case du schéma de panneau */
+function mini(ctx,parent,x,y,files){ /* trois cases de la rangée 1 ; renvoie les centres */
+  const cs=files.map((f,i)=>({f:CH.fr(f+'1')[0],c:{x:x+SC*(i+.5),y:y+SC/2}}));
+  cs.forEach((o,i)=>ctx.el(parent,'rect',{x:x+SC*i,y:y,width:SC,height:SC,fill:(o.f%2)?ECH.CLAIR:ECH.FONCE}));
+  ctx.el(parent,'rect',{x:x,y:y,width:3*SC,height:SC,fill:'none',stroke:ctx.col.line,'stroke-width':3});
+  return cs;
+}
+function miniPiece(ctx,parent,c,type){ /* pièce miniature posée au centre c d'une mini-case */
+  const g=ctx.el(parent,'g',{}); g.innerHTML=ECH.dessin(type); const k=SC/100*.94;
+  g.setAttribute('transform','translate('+(c.x-50*k)+' '+(c.y-49*k)+') scale('+k+')'); return g;
+}
+VM.run({
+  title:'Le grand roque', level:'Règles spéciales',
+  base:{panel:0,cercl:0,roi:0,fleche:0,tourmv:0,compte:0,comp:0,notat:0,formula:0,handles:0},
+  steps:[
+    {caption:'b1, c1, d1 : trois cases vides.', state:{panel:1,cercl:1}, dur:3800},
+    {caption:'Côté dame, le roi glisse à c1.', state:{roi:1,fleche:1}, tag:'règle', dur:4400},
+    {caption:'La tour saute de a1 en d1.', state:{fleche:0,tourmv:1,compte:1}, tag:'règle', dur:4400},
+    {caption:'Compare les deux roques.', state:{comp:1}, tag:'exemple', dur:4400},
+    {caption:'On le note : O-O-O.', state:{notat:1}, tag:'règle', dur:4400},
+    {caption:'À toi : glisse le roi.', state:{roi:0,tourmv:0,compte:0,comp:0,notat:0,formula:1,handles:1}, hold:true}
+  ],
+  formula:'<span>Grand roque : roi en <b style="color:#ffd166">c1</b>, tour en <b style="color:#ffd166">d1</b> · <b style="color:#7ee787">O-O-O</b></span>',
+  hint:'✋ glisse le roi sur c1 ou d1',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    const pos=CH.pos(FEN);
+    this.sans={...pos}; delete this.sans.e1; delete this.sans.a1;
+    this.cases=B.hl('cases',ctx.col.c2);
+    this.fait=B.hl('fait',ctx.col.good);
+    this.anneaux=['b1','c1','d1'].map(s=>{ const q=B.pt(s);
+      return ctx.el(ctx.layer('cercles'),'circle',{cx:q.x,cy:q.y,r:B.c*.42,fill:'none',stroke:ctx.col.c3,'stroke-width':5}); });
+    this.flecheRoi=B.fleche('fleches',ctx.col.c2);
+    this.halo=ctx.el(ctx.layer('halo'),'circle',{cx:0,cy:0,r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':4,opacity:0});
+    B.pieces(this.sans,'autres');
+    this.tour=B.piece('wR','a1','pieceT');
+    this.roi=B.piece('wK','e1','pieceR');
+    this.roiSq='e1'; this.tourSq='a1'; this.roqueOK=true; this.dragPt=null; this.hover=null;
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.icoR=ctx.el(L,'g',{transform:'translate(728 88) scale(.72)'}); this.icoR.innerHTML=ECH.dessin('wK');
+    this.icoT=ctx.el(L,'g',{transform:'translate(850 88) scale(.72)'}); this.icoT.innerHTML=ECH.dessin('wR');
+    this.nb1=ctx.el(L,'text',{x:764,y:222,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.c3});
+    this.u1=ctx.el(L,'text',{x:764,y:258,'text-anchor':'middle','font-size':22,fill:ctx.col.muted});
+    this.nb2=ctx.el(L,'text',{x:886,y:222,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.c3});
+    this.u2=ctx.el(L,'text',{x:886,y:258,'text-anchor':'middle','font-size':22,fill:ctx.col.muted});
+    const G=this.compG=ctx.el(L,'g',{opacity:0});
+    this.letA=ctx.el(G,'text',{x:825,y:292,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    const sA=mini(ctx,G,756,300,['e','f','g']);
+    miniPiece(ctx,G,sA[1].c,'wR'); miniPiece(ctx,G,sA[2].c,'wK');
+    sA.forEach((o,i)=>{ const t=ctx.el(G,'text',{x:o.c.x,y:360,'text-anchor':'middle','font-size':21,fill:ctx.col.muted}); t.textContent=['e','f','g'][i]; });
+    this.letB=ctx.el(G,'text',{x:825,y:392,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    const sB=mini(ctx,G,756,400,['c','d','e']);
+    miniPiece(ctx,G,sB[0].c,'wK'); miniPiece(ctx,G,sB[1].c,'wR');
+    sB.forEach((o,i)=>{ const t=ctx.el(G,'text',{x:o.c.x,y:460,'text-anchor':'middle','font-size':21,fill:ctx.col.muted}); t.textContent=['c','d','e'][i]; });
+    this.verd=ctx.el(L,'text',{x:825,y:366,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.acc,opacity:0});
+    this.verdS=ctx.el(L,'text',{x:825,y:406,'text-anchor':'middle','font-size':26,fill:ctx.col.muted,opacity:0});
+    const self=this;
+    ctx.drag(this.roi.g, p=>{
+      if(ctx.state.handles<.5) return;
+      self.dragPt={x:ctx.clamp(p.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(p.y,B.y+2,B.y+B.taille-2)};
+      self.hover=B.case(self.dragPt);
+    }, ()=>{}, ()=>{
+      if(ctx.state.handles>=.5 && self.hover){
+        const cibles=CH.cibles(self.position(),self.roiSq,self.etat());
+        if(cibles.includes(self.hover)){
+          if(self.hover==='c1' && self.roiSq==='e1' && self.roqueOK){ self.roiSq='c1'; self.tourSq='d1'; self.roqueOK=false; }
+          else { if(self.roiSq==='e1') self.roqueOK=false; self.roiSq=self.hover; }
+        }
+      }
+      self.hover=null; self.dragPt=null;
+    });
+  },
+  reset(){ this.roiSq='e1'; this.tourSq='a1'; this.roqueOK=true; this.dragPt=null; this.hover=null; },
+  position(){ const p={...this.sans}; p[this.roiSq]='wK'; p[this.tourSq]='wR'; return p; },
+  etat(){ return {roque:this.roqueOK?'KQkq':'kq'}; },
+  render(ctx,s,t){
+    const B=this.B, inter=s.handles>.5;
+    const e1=B.pt('e1'), c1=B.pt('c1'), a1=B.pt('a1'), d1=B.pt('d1'), kp=B.pt(this.roiSq), tp=B.pt(this.tourSq);
+    /* pièces : roi et tour, fonctions pures de l'état (la tour saute par-dessus le roi) */
+    const u=s.tourmv;
+    const kx=ctx.lerp(e1.x,c1.x,s.roi), ky=ctx.lerp(e1.y,c1.y,s.roi);
+    const tx=ctx.lerp(a1.x,d1.x,u), ty=ctx.lerp(a1.y,d1.y,u)-Math.sin(Math.PI*u)*B.c*1.1;
+    const actif=inter&&this.dragPt;
+    const roiPt=actif?this.dragPt:{x:ctx.lerp(kx,kp.x,s.handles), y:ctx.lerp(ky,kp.y,s.handles)};
+    const tourPt={x:ctx.lerp(tx,tp.x,s.handles), y:ctx.lerp(ty,tp.y,s.handles)};
+    this.roi.set(roiPt,1);
+    this.tour.set(tourPt,1);
+    this.halo.setAttribute('cx',roiPt.x.toFixed(1));
+    this.halo.setAttribute('cy',roiPt.y.toFixed(1));
+    this.halo.setAttribute('opacity',(s.handles*.9).toFixed(3));
+    /* cases cibles calculées par les règles ; c1 et d1 validées quand le roque est fait */
+    const cibles=inter?CH.cibles(this.position(),this.roiSq,this.etat()):[];
+    this.cases.set(cibles,s.handles);
+    this.fait.set((this.roiSq==='c1'&&this.tourSq==='d1')?['c1','d1']:[],s.handles);
+    this.anneaux.forEach(a=>a.setAttribute('opacity',s.cercl.toFixed(3)));
+    this.flecheRoi.set('e1','c1',s.fleche);
+    /* panneau de droite */
+    this.box.setAttribute('opacity',s.panel.toFixed(3));
+    this.icoR.setAttribute('opacity',s.panel.toFixed(3));
+    this.icoT.setAttribute('opacity',s.panel.toFixed(3));
+    const niv=inter?2:(s.compte>.5?1:0);
+    if(niv===2){ this.nb1.textContent=this.roiSq; this.u1.textContent='roi'; this.nb2.textContent=this.tourSq; this.u2.textContent='tour'; }
+    else if(niv===1){ this.nb1.textContent='2'; this.u1.textContent='cases'; this.nb2.textContent='3'; this.u2.textContent='cases'; }
+    else { this.nb1.textContent='e1'; this.u1.textContent='roi'; this.nb2.textContent='a1'; this.u2.textContent='tour'; }
+    [this.nb1,this.u1,this.nb2,this.u2].forEach(e=>e.setAttribute('opacity',s.panel.toFixed(3)));
+    /* schéma comparatif petit / grand roque, puis notation */
+    this.compG.setAttribute('opacity',s.comp.toFixed(3));
+    if(s.notat>.5){ this.letA.textContent='O-O · 2 cases'; this.letA.setAttribute('fill',ctx.col.muted);
+                    this.letB.textContent='O-O-O · 3 cases'; this.letB.setAttribute('fill',ctx.col.c3); }
+    else { this.letA.textContent='petit roque'; this.letA.setAttribute('fill',ctx.col.ink);
+           this.letB.textContent='grand roque'; this.letB.setAttribute('fill',ctx.col.ink); }
+    /* verdict en direct */
+    const vop=ctx.smooth(.55,1,s.handles);
+    let v='O-O-O ?', vc=ctx.col.acc, vs='roi en e1', vsc=ctx.col.muted;
+    const fait=this.roiSq==='c1'&&this.tourSq==='d1';
+    if(actif&&this.hover&&cibles.includes(this.hover)){
+      v=this.hover; vc=ctx.col.c2; vs='';
+      if(this.hover==='c1'&&this.roiSq==='e1'&&this.roqueOK){ vs='la tour suit'; vsc=ctx.col.good; }
+    } else if(fait){ v='O-O-O'; vc=ctx.col.good; vs='roi c1 · tour d1'; }
+    else if(this.roiSq!=='e1'){ v=this.roiSq; vc=ctx.col.c3; vs='roque perdu'; vsc=ctx.col.c1; }
+    else if(!this.roqueOK){ v='perdu !'; vc=ctx.col.c1; vs='le roi a bougé'; vsc=ctx.col.c1; }
+    this.verd.textContent=v; this.verd.setAttribute('fill',vc); this.verd.setAttribute('opacity',vop.toFixed(3));
+    this.verdS.textContent=vs; this.verdS.setAttribute('fill',vsc); this.verdS.setAttribute('opacity',vop.toFixed(3));
+  }
+});
+</script></body></html>

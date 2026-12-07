@@ -1,0 +1,97 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le gambit dame</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le gambit dame. Coups lus dans JEU.data('gambit-dame') (vérifiés par python-chess) :
+   ligne A (refus) : 1.d4 d5 2.c4 e6 ; ligne B (acceptation) : 1.d4 d5 2.c4 dxc4.
+   Les deux lignes partagent leurs trois premiers demi-coups : la bascule A→B se fait à p = 3, sans coupure.
+   Aucune position ni aucun coup écrit à la main. */
+const DATA = JEU.data('gambit-dame'), LA = DATA.A, LB = DATA.B, N = LA.moves.length;
+VM.run({
+  title:'Le gambit dame', level:'Ouvertures',
+  base:{p:0, lig:0, refus:0, perdu:0, centre:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur, bascule la réponse',
+  formula:'<span><b style="color:var(--c3)">c4</b> offert, <b style="color:var(--c2)">presque toujours repris</b>.</span>',
+  steps:[
+    {caption:'Deux pions au centre.', state:{p:3, panel:1}, tween:4200, dur:5800},
+    {caption:'Refuser : e6 tient d5.', tag:'règle', state:{p:4, refus:1}, tween:1400, dur:5000},
+    {caption:'Même position, autre réponse.', state:{p:3, refus:0, lig:1}, tween:1000, dur:3600},
+    {caption:'Accepter : dxc4.', tag:'exemple', state:{p:4}, tween:1400, dur:5000},
+    {caption:'Pas un vrai gambit.', tag:'limite', state:{perdu:1, centre:1, formula:1}, tween:900, dur:5600},
+    {caption:'Offre le centre.', state:{perdu:0, centre:0, p:2, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlOffre = B.hl('cles', ctx.col.c3);
+    this.hlRefus = B.hl('refus', ctx.col.good);
+    this.hlPerdu = B.hl('perdu', ctx.col.c2);
+    this.hlCentre = B.hl('centre', ctx.col.c1);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    this.J = JEU.pieces(B, 'pieces');
+    this.J.pos(LA.fens[0]);
+    const c4 = B.pt('c4');
+    this.croixG = ctx.el(ctx.layer('marque'), 'g', {opacity:0});
+    ctx.el(this.croixG, 'line', {x1:c4.x-20, y1:c4.y-20, x2:c4.x+20, y2:c4.y+20, stroke:ctx.col.c2, 'stroke-width':7, 'stroke-linecap':'round'});
+    ctx.el(this.croixG, 'line', {x1:c4.x-20, y1:c4.y+20, x2:c4.x+20, y2:c4.y-20, stroke:ctx.col.c2, 'stroke-width':7, 'stroke-linecap':'round'});
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':3});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:224, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:268, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:312, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:268, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:312, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    const C = ctx.layer('curseur'), TC = (at, s) => { const e = ctx.el(C, 'text', at); if(s) e.textContent = s; return e; };
+    TC({x:780, y:356, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted}, 'Réponse noire');
+    this.tglG = TC({x:724, y:390, 'text-anchor':'middle', 'font-size':22, fill:ctx.col.muted}, 'Refuser');
+    this.tglD = TC({x:836, y:390, 'text-anchor':'middle', 'font-size':22, fill:ctx.col.acc}, 'Accepter');
+    ctx.el(C, 'line', {x1:724, y1:414, x2:836, y2:414, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    ctx.el(C, 'circle', {cx:724, cy:414, r:5, fill:ctx.col.muted});
+    ctx.el(C, 'circle', {cx:836, cy:414, r:5, fill:ctx.col.muted});
+    this.tglH = ctx.el(C, 'circle', {cx:836, cy:414, r:15, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3, 'class':'handle', 'aria-label':'Refuser ou accepter'});
+    ctx.drag(this.tglH, p => { if(ctx.state.handles < .5) return; this.tgl = p.x < 780 ? 0 : 1; });
+    const self = this;
+    this.v = 2; this.tgl = 1;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:456, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; this.tgl = 1; },
+  render(ctx, s){
+    const inter = s.handles > .5;
+    const lig = inter ? this.tgl : (s.lig > .999 ? 1 : 0);
+    const Lg = lig ? LB : LA;
+    const p = inter ? this.v : s.p;
+    const k = Math.min(Lg.moves.length, Math.floor(p + 1e-6));
+    this.scrubL.setAttribute('opacity', s.handles);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    ctx.set(this.tglH, {cx: 724 + 112 * this.tgl});
+    this.tglG.setAttribute('fill', this.tgl ? ctx.col.muted : ctx.col.acc);
+    this.tglD.setAttribute('fill', this.tgl ? ctx.col.acc : ctx.col.muted);
+    this.J.play(Lg, p);
+    const pos = CH.pos(Lg.fens[k]);
+    const last = JEU.dernier(Lg, p);
+    const finA = (inter && !lig && k === Lg.moves.length) ? 1 : 0;
+    const finB = (inter && lig && k === Lg.moves.length) ? 1 : 0;
+    const refus = Math.max(s.refus * ctx.smooth(3.5, 3.9, p), finA);
+    const perdu = Math.max(s.perdu, finB);
+    const centre = Math.max(s.centre, finB);
+    const offre = ctx.smooth(2.3, 2.9, p) * (lig ? 1 - ctx.smooth(3.5, 3.9, p) : 1);
+    this.hlOffre.set(offre > .01 ? ['c4'] : [], offre);
+    this.hlRefus.set(refus > .01 ? ['d5', 'e6'] : [], refus);
+    this.hlPerdu.set(perdu > .01 ? ['c4'] : [], perdu);
+    this.hlCentre.set(centre > .01 ? ['d4', 'd5', 'e4', 'e5'] : [], centre * .8);
+    this.croixG.setAttribute('opacity', perdu);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 * (1 - perdu) : 0);
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(Lg, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    let w = 0, b = 0;
+    for(const q in pos){ const val = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += val; else b += val; }
+    this.matW.textContent = w;
+    this.matB.textContent = b;
+    this.matB.setAttribute('fill', perdu > .5 && b > w ? ctx.col.c2 : ctx.col.c3);
+    [this.moveT, this.numT, this.matW, this.matB].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

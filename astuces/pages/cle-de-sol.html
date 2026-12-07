@@ -72,6 +72,8 @@ VM.run({
     this.hand=c.el(PA,'circle',{cx:TRK,cy:TRKY,r:15,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3.5});
     this.grabH=c.el(PA,'circle',{cx:TRK,cy:TRKY,r:26,fill:'transparent'});
     const setDie=p=>{c.stop('die'); c.state.die=c.clamp((p.x-TRK)/STEP,0,7);};
+    this.grabH.dataset.nom='Compteur d’altérations';
+    this.grabH.lumenValeur=()=>`${Math.round(c.clamp(c.state.die,0,7))} altérations`;
     c.drag(this.grabH,setDie,setDie,()=>{c.stop('die'); c.state.die=Math.round(c.clamp(c.state.die,0,7));});
     // mini-portée : l'armure dessinée, avec sa clé
     for(const y of [192,216,240,264,288]) c.el(PA,'line',{x1:700,y1:y,x2:940,y2:y,stroke:c.col.c3,'stroke-width':3});
@@ -103,7 +105,11 @@ VM.run({
     this.btD.textContent='dièses';
     this.btB=c.el(PA,'text',{x:882,y:460,'font-size':21,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
     this.btB.textContent='bémols';
+    this.btnD.dataset.nom='Bouton Dièses';
+    this.btnD.lumenValeur=()=>c.state.bem<0.5?'sélectionné':'non sélectionné';
     c.drag(this.btnD,p=>{},()=>{c.stop('bem'); c.state.bem=0;});
+    this.btnB.dataset.nom='Bouton Bémols';
+    this.btnB.lumenValeur=()=>c.state.bem>0.5?'sélectionné':'non sélectionné';
     c.drag(this.btnB,p=>{},()=>{c.stop('bem'); c.state.bem=1;});
     // ----- bande d'exemples : chaque armure reprend la liste depuis le début -----
     this.mir=c.el(ST,'line',{x1:130,y1:447,x2:552,y2:447,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'10 8',opacity:0});

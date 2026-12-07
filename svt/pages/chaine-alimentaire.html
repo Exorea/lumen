@@ -124,6 +124,8 @@ VM.run({
     this.handle=c.el(this.sliderG,'circle',{cx:724,cy:440,r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     c.el(this.sliderG,'text',{x:700,y:470,'font-size':16,fill:c.col.muted}).textContent='1\u00A0%';
     c.el(this.sliderG,'text',{x:940,y:470,'text-anchor':'end','font-size':16,fill:c.col.muted}).textContent='20\u00A0%';
+    this.handle.dataset.nom = 'Curseur % transmis';
+    this.handle.lumenValeur = () => f2(100*c.state.r)+' %';
     c.drag(this.handle,pt=>{
       const u=c.clamp((pt.x-700)/240,0,1);
       c.stop('r');

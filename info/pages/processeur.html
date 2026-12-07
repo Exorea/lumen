@@ -117,6 +117,8 @@ VM.run({
     // clic sur R1 ou R2 : valeur suivante (0–9)
     [0,1].forEach(i=>{
       const g=this.regs[i].g;
+      g.dataset.nom='Registre R'+SUB[i];
+      g.lumenValeur=()=>`R${SUB[i]} = ${Math.round(c.state['v'+(i+1)])}`;
       c.drag(g,()=>{},()=>{
         if(c.state.handles<0.5||this.rep0!=null) return;
         const k='v'+(i+1);
@@ -127,6 +129,8 @@ VM.run({
       });
     });
     // clic sur l'horloge : le cycle rejoue lire – décoder – exécuter
+    this.clkG.dataset.nom='Horloge du processeur';
+    this.clkG.lumenValeur=()=>`cycle ${Math.max(1,this.userCyc==null?Math.round(c.state.cyc):this.userCyc)}`;
     c.drag(this.clkG,()=>{},()=>{
       if(c.state.handles<0.5||this.rep0!=null) return;
       this.pend0=true;

@@ -106,6 +106,8 @@ VM.run({
     // poignée de traction
     this.hand=c.el(F,'circle',{r:14,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3,opacity:0});
     c.drag(this.hand, p=>{ c.stop('bx'); c.state.bx=c.clamp(p.x-69,160,270); });
+    this.hand.dataset.nom='Poignée de traction';
+    this.hand.lumenValeur=()=>`x = ${Math.round(c.state.bx)}${NB}px`;
     this.hand.style.cursor='grab';
     // panneau des forces
     c.el(P,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});

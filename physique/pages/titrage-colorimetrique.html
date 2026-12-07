@@ -121,6 +121,8 @@ VM.run({
       c.state.cb=cb;
       c.state.v=VE(cb);   // V_B versé suit V_E : le mélange reste « juste viré »
     });
+    this.slHit.dataset.nom='Concentration de la soude';
+    this.slHit.lumenValeur=()=>`C_B = ${VM.fmt(c.state.cb,2)} mol/L`;
   },
   render(c,s,t){
     const ve=VE(s.cb), yv=yV(s.v), ym=yV(ve);

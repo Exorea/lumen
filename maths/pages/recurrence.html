@@ -109,6 +109,8 @@ VM.run({
     E.sHalo=el(hg,'circle',{r:18,fill:col.acc,'fill-opacity':0});
     E.sCore=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
     const setN=p=>{ c.state.n=c.clamp(Math.round(1+(p.x-TX0)/(TX1-TX0)*(MAXN-1)),1,MAXN); };
+    E.sHalo.dataset.nom='Curseur de n'; E.sHalo.lumenValeur=()=>`n = ${c.state.n}`;
+    E.sHit.dataset.nom='Curseur de n'; E.sHit.lumenValeur=()=>`n = ${c.state.n}`;
     c.drag(E.sHalo,setN,()=>c.stop('n'));
     c.drag(E.sHit,setN,()=>c.stop('n'));
   },

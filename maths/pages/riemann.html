@@ -93,6 +93,8 @@ VM.run({
     });
     E.halo=el(E.slG,'circle',{r:20,fill:col.c3,'fill-opacity':0});
     E.hnd=el(E.slG,'circle',{r:11,fill:col.c3,stroke:col.bg,'stroke-width':2,opacity:0});
+    E.halo.dataset.nom='Curseur du nombre de rectangles';
+    E.halo.lumenValeur=()=>`n = ${c.clamp(Math.round(c.state.n),2,NMAX)}`;
     c.drag(E.halo,p=>{
       const k=Math.round((c.clamp(p.x,SL.x0,SL.x1)-SL.x0)/(SL.x1-SL.x0)*(NS.length-1));
       c.state.n=NS[c.clamp(k,0,NS.length-1)];

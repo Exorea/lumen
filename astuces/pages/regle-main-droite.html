@@ -85,6 +85,8 @@ VM.run({
     c.el(this.gB3,'path',{d:'M734 470 L727 460 L741 460 Z',fill:c.col.c3});
     this.knob=c.el(this.gB3,'circle',{cx:734,cy:362,r:15,fill:c.col.acc,stroke:c.col.panel,'stroke-width':3});
     this.hit=c.el(TO,'circle',{cx:734,cy:362,r:28,fill:'transparent',style:'pointer-events:none'});
+    this.hit.dataset.nom='Bascule du courant';
+    this.hit.lumenValeur=()=>{const p=c.clamp(c.state.pos,0,1);return 'courant '+(p>=0.5?'vers le haut':'vers le bas');};
     c.drag(this.hit,
       p=>{ c.stop('pos'); c.state.pos=c.clamp((458-p.y)/96,0,1); },
       ()=>{},

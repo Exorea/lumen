@@ -103,8 +103,14 @@ VM.run({
     E.hU=c.el(H,'circle',{r:11,fill:c.col.c1,stroke:bg,'stroke-width':3,opacity:0});
     E.hL=c.el(H,'circle',{r:11,fill:c.col.c1,stroke:bg,'stroke-width':3,opacity:0});
     c.drag(E.hU,p=>{c.stop('d');c.state.d=c.clamp(Math.abs(YC-p.y)/150,0.10,0.60);});
+    E.hU.dataset.nom='Fente S1';
+    E.hU.lumenValeur=()=>`d = ${VM.fmt(c.state.d,2)}\u00A0mm`;
     c.drag(E.hL,p=>{c.stop('d');c.state.d=c.clamp(Math.abs(YC-p.y)/150,0.10,0.60);});
+    E.hL.dataset.nom='Fente S2';
+    E.hL.lumenValeur=()=>`d = ${VM.fmt(c.state.d,2)}\u00A0mm`;
     c.drag(E.hP,p=>{c.stop('x');c.state.x=c.clamp((YC-p.y)/SC,-18,18);});
+    E.hP.dataset.nom='Point P';
+    E.hP.lumenValeur=()=>`x = ${VM.fmt(c.clamp(c.state.x,-18,18),2)}\u00A0mm`;
 
     // ---------- panneau de valeurs (x 680–960) ----------
     const P=c.layer('panneau');

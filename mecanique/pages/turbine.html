@@ -193,6 +193,8 @@ VM.run({
     this.poign=c.el(S1,'circle',{r:14,fill:col.ink,stroke:col.bg,'stroke-width':3,opacity:0});
     c.drag(this.poign,p=>{ c.stop('u'); const raw=(p.x-724)/10.8;
       c.state.u=c.clamp(Math.round(raw*2)/2,0,20); });
+    this.poign.dataset.nom='Vitesse des augets';
+    this.poign.lumenValeur=()=>`u = ${c.state.u.toFixed(1)}${NB}m/s`;
   },
   render(c,s,t){
     const u=s.u, w=2*u-V, P=PkW(u), d=KROT*u*t;

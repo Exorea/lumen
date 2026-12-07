@@ -96,6 +96,8 @@ VM.run({
     this.moonLab=c.el(M,'text',{fill:c.col.ink,'font-size':17,'font-weight':700,'text-anchor':'middle'});
     this.moonLab.textContent='Lune';
     this.hit=c.el(M,'circle',{r:28,fill:'#000','fill-opacity':0});
+    this.hit.dataset.nom='Lune sur son orbite';
+    this.hit.lumenValeur=()=>{const pd=pMod(c.state.p);return 'jour = '+VM.fmt(29.5*pd,1)+NB+'j';};
     c.drag(this.hit,pt=>{                                                        // glisse la Lune sur son orbite
       const a=Math.atan2(pt.y-EC.y,EC.x-pt.x);
       c.stop('p');
@@ -140,6 +142,8 @@ VM.run({
     [0.25,0.5,0.75].forEach(pp=>c.el(dyn,'circle',{cx:gx(pp),cy:gy(fOf(pp)),r:4.5,fill:c.col.c1}));
     this.dot=c.el(dyn,'circle',{r:9,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     this.dyn=dyn;
+    this.dot.dataset.nom='Point sur la courbe';
+    this.dot.lumenValeur=()=>{const pd=pMod(c.state.p);return 'jour = '+VM.fmt(29.5*pd,1)+NB+'j';};
     c.drag(this.dot,pt=>{                                                        // ou glisse le point sur la courbe
       c.stop('p');
       c.state.p=c.clamp((pt.x-GX0)/(GX1-GX0),0,1);

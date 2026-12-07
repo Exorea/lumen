@@ -1,0 +1,134 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L’arbre des ouvertures</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L’arbre des ouvertures — quatre premiers coups courants, lus dans JEU.data('arbre') (lignes A, B, C, D
+   vérifiées par python-chess : 1.e4, 1.d4, 1.Cf3, 1.c4). Aucun coup ni aucune case écrit à la main :
+   les cases visées viennent de CH.attaques, les textes des coups de JEU.texte et JEU.coup. */
+const D = JEU.data('arbre'), LIGNES = [D.A, D.B, D.C, D.D];
+const CENTRE = ['d4', 'd5', 'e4', 'e5'];
+// cases visées par le premier coup d’une ligne (Cf3 et c4 : filtrées sur le centre, les plus discrets)
+const vises = L => {
+  const pos1 = CH.pos(L.fens[1]), to = L.moves[0].to, atk = CH.attaques(pos1, to);
+  return (L === LIGNES[2] || L === LIGNES[3]) ? atk.filter(q => CENTRE.includes(q)) : atk;
+};
+VM.run({
+  title: 'L’arbre des ouvertures', level: 'Ouvertures',
+ 
+  base: {tree: 0, pa: 0, pb: 0, p4: 0, la: 0, lb: 0, lc: 0, ld: 0, vis: 0, formula: 0, handles: 0},
+  hint: '✋ touche une branche pour rejouer son coup',
+  formula: '<span>Quatre premiers coups courants : <b style="color:var(--c1)">e4, d4</b>, <b style="color:var(--c2)">Cf3, c4</b>.</span>',
+  steps: [
+    {caption: 'Le départ se ramifie.', state: {tree: 1}, dur: 4200},
+    {caption: 'e4 : le pion du roi.', tag: 'règle', state: {pa: 1, la: 1, vis: 1}, tween: 1400, dur: 4600},
+    {caption: 'd4 : le pion de la dame.', tag: 'exemple', state: {pa: 0, la: 0, pb: 1, lb: 1}, tween: 1400, dur: 4600},
+    {caption: 'Cf3 et c4 : plus discrets.', tag: 'limite', state: {pb: 0, lb: 0, p4: 1, lc: 1, ld: 1, formula: 1}, tween: 1600, dur: 5200},
+    {caption: 'Explore les branches.', state: {lc: 0, ld: 0, p4: 0, handles: 1}, tween: 1200, hold: true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x: 60, y: 46, taille: 448});
+    this.hl = B.hl('vises', ctx.col.c3);
+    this.J = JEU.pieces(B, 'joueur');
+    this.cp = B.pieces(CH.pos(LIGNES[0].fens[0]), 'compose');
+    this.cJoueur = ctx.layer('joueur');
+    this.cCompose = ctx.layer('compose');
+    this.faM = [B.fleche('fleches', ctx.col.c1), B.fleche('fleches', ctx.col.c1)];
+    this.faA = [B.fleche('fleches', ctx.col.c3), B.fleche('fleches', ctx.col.c3), B.fleche('fleches', ctx.col.c3)];
+    this.mc = LIGNES[2].moves[0]; this.md = LIGNES[3].moves[0];
+    this.kC = vises(LIGNES[2]); this.kD = vises(LIGNES[3]);
+    this.glisse = (a, b, e) => { const A = B.pt(a), C = B.pt(b); return {x: A.x + (C.x - A.x) * e, y: A.y + (C.y - A.y) * e}; };
+    // arbre des premiers coups (panneau droit)
+    const A = ctx.layer('arbre'), T = (at, txt) => { const e = ctx.el(A, 'text', at); if (txt !== undefined) e.textContent = txt; return e; };
+    this.treeBox = ctx.el(A, 'rect', {x: 600, y: 46, width: 360, height: 448, rx: 16, fill: ctx.col.panel, stroke: ctx.col.line, 'stroke-width': 3});
+    this.treeTitle = T({x: 780, y: 84, 'text-anchor': 'middle', 'font-size': 20, fill: ctx.col.muted}, 'Le premier coup des Blancs');
+    this.readout = T({x: 780, y: 150, 'text-anchor': 'middle', 'font-size': 40, 'font-weight': 700, fill: ctx.col.c1});
+    this.rootDot = ctx.el(A, 'circle', {cx: 664, cy: 330, r: 10, fill: ctx.col.ink});
+    this.rootLbl = T({x: 664, y: 296, 'text-anchor': 'middle', 'font-size': 18, fill: ctx.col.muted}, 'Départ');
+    const ys = [200, 288, 376, 464];
+    this.branches = LIGNES.map((L, i) => {
+      const y = ys[i], d = `M664 330 Q790 330 828 ${y}`;
+      return {
+        y,
+        base: ctx.el(A, 'path', {d, fill: 'none', stroke: ctx.col.line, 'stroke-width': 5, 'stroke-linecap': 'round'}),
+        lit: ctx.el(A, 'path', {d, fill: 'none', stroke: ctx.col.c1, 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0}),
+        node: ctx.el(A, 'circle', {cx: 828, cy: y, r: 15, fill: ctx.col.panel, stroke: ctx.col.ink, 'stroke-width': 3}),
+        nlit: ctx.el(A, 'circle', {cx: 828, cy: y, r: 15, fill: ctx.col.c1, stroke: ctx.col.ink, 'stroke-width': 3, opacity: 0}),
+        lbl: T({x: 856, y: y + 9, 'font-size': 26, 'font-weight': 700, fill: ctx.col.ink}, JEU.texte(L, 1))
+      };
+    });
+    // poignées : toucher une branche choisit le coup à rejouer (le plus proche suit le doigt)
+    this.v = 1; this.pickAt = -9; this.tNow = 0;
+    const self = this;
+    const plusProche = p => { let best = 0, bd = 1e9;
+      self.branches.forEach((br, i) => { const dd = Math.abs(p.y - br.y); if (dd < bd) { bd = dd; best = i; } });
+      return best; };
+    this.branches.forEach((br, i) => {
+      const hit = ctx.el(A, 'circle', {cx: 828, cy: br.y, r: 22, fill: '#fff', 'fill-opacity': 0, 'pointer-events': 'all', 'aria-label': 'Rejouer ' + JEU.texte(LIGNES[i], 1)});
+      ctx.drag(hit, p => { const b = plusProche(p); if (b !== self.v) { self.v = b; self.pickAt = self.tNow; } },
+                   p => { self.v = plusProche(p); self.pickAt = self.tNow; });
+    });
+  },
+  reset(){ this.v = 1; this.pickAt = -9; },
+  render(ctx, s, t){
+    this.tNow = t;
+    const inter = s.handles > .5;
+    // calques de pièces : fondu entre la ligne seule et le plateau composé (Cf3 et c4 ensemble)
+    this.cJoueur.setAttribute('opacity', 1 - s.p4);
+    this.cCompose.setAttribute('opacity', s.p4);
+    // ligne jouée sur le plateau
+    let line, prog;
+    if (inter) { line = LIGNES[this.v]; prog = ctx.ease(ctx.clamp((t - this.pickAt) / .9, 0, 1)); }
+    else if (s.pb > .001) { line = LIGNES[1]; prog = s.pb; }
+    else { line = LIGNES[0]; prog = s.pa; }
+    this.J.play(line, prog);
+    // plateau composé : les deux coups discrets glissent depuis la position de départ
+    if (s.p4 > .001) {
+      const e = s.p4;
+      for (const q in this.cp) this.cp[q].set(q, 1);
+      this.cp[this.mc.from].set(this.glisse(this.mc.from, this.mc.to, e), 1);
+      this.cp[this.md.from].set(this.glisse(this.md.from, this.md.to, e), 1);
+    }
+    // cases visées (c3) et flèches de coup (c1)
+    let pairs = [], mvs = [], aOp = 0, mOp = 0;
+    if (!inter && s.p4 > .001) {
+      this.kC.forEach(q => pairs.push([this.mc.to, q]));
+      this.kD.forEach(q => pairs.push([this.md.to, q]));
+      aOp = s.vis * ctx.smooth(.45, .9, s.p4);
+      mvs = [[this.mc.from, this.mc.to], [this.md.from, this.md.to]];
+      mOp = .6 * s.p4;
+    } else {
+      vises(line).forEach(q => pairs.push([line.moves[0].to, q]));
+      aOp = s.vis * ctx.smooth(.45, .95, prog);
+      mvs = [[line.moves[0].from, line.moves[0].to]];
+      mOp = .65 * s.vis * ctx.smooth(.05, .5, prog);
+    }
+    this.hl.set(pairs.map(pr => pr[1]), aOp);
+    for (let i = 0; i < 3; i++) { const pr = pairs[i]; this.faA[i].set(pr ? pr[0] : 'a1', pr ? pr[1] : 'a1', pr ? aOp : 0); }
+    for (let i = 0; i < 2; i++) { const m = mvs[i]; this.faM[i].set(m ? m[0] : 'a1', m ? m[1] : 'a1', m ? mOp : 0); }
+    // arbre : la ou les branches de l’étape s’allument
+    const lits = [s.la, s.lb, s.lc, s.ld];
+    if (inter) lits[this.v] = Math.max(lits[this.v], s.handles);
+    const cols = [ctx.col.c1, ctx.col.c1, ctx.col.c2, ctx.col.c2];
+    this.branches.forEach((br, i) => {
+      const c = inter ? ctx.col.acc : cols[i];
+      br.lit.setAttribute('stroke', c); br.lit.setAttribute('opacity', lits[i]);
+      br.nlit.setAttribute('fill', c); br.nlit.setAttribute('opacity', lits[i]);
+      br.base.setAttribute('opacity', s.tree);
+      br.node.setAttribute('opacity', s.tree);
+      br.lbl.setAttribute('opacity', s.tree);
+    });
+    this.treeBox.setAttribute('opacity', s.tree);
+    this.treeTitle.setAttribute('opacity', s.tree);
+    this.rootDot.setAttribute('opacity', s.tree);
+    this.rootLbl.setAttribute('opacity', s.tree);
+    // coup affiché en grand
+    let txt = '', coul = ctx.col.c1, op = 0;
+    if (inter) { txt = JEU.coup(line, 1); coul = ctx.col.acc; op = s.handles; }
+    else if (s.p4 > .001) { txt = JEU.coup(LIGNES[2], 1) + ' · ' + JEU.coup(LIGNES[3], 1); coul = ctx.col.c2; op = Math.max(s.lc, s.ld); }
+    else { txt = JEU.coup(line, 1); coul = ctx.col.c1; op = line === LIGNES[1] ? s.lb : s.la; }
+    this.readout.textContent = txt;
+    this.readout.setAttribute('fill', coul);
+    this.readout.setAttribute('opacity', op);
+  }
+});
+</script></body></html>

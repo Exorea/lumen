@@ -58,7 +58,11 @@ VM.run({
     let grab=0;
     const onStart=p=>{ grab=p.x-(X1+PX(c.state.d)); };
     const onMove=p=>{ const x2=c.clamp(p.x-grab,X1+PXMIN,X1+PXMAX); c.stop('d'); c.state.d=DMIN+(x2-X1-PXMIN)/(PXMAX-PXMIN)*(DMAX-DMIN); };
+    if(this.hnd){ this.hnd.dataset.nom='Poignée de la distance d';
+      this.hnd.lumenValeur=()=>`d = ${VM.fmt(Math.max(c.state.d,0.05),1)} m`; }
     c.drag(this.hnd,onMove,onStart);
+    if(this.b2){ this.b2.dataset.nom='Sphère m₂';
+      this.b2.lumenValeur=()=>`d = ${VM.fmt(Math.max(c.state.d,0.05),1)} m`; }
     c.drag(this.b2,onMove,onStart);
     // ----- panneau de valeurs -----
     c.el(P,'rect',{x:680,y:60,width:280,height:410,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});

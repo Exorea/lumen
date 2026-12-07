@@ -105,6 +105,10 @@ VM.run({
     this.hnd=c.el(this.sl,'circle',{cx:SX0,cy:SY,r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(this.sl,'rect',{x:SX0-14,y:SY-16,width:(SX1-SX0)+28,height:32,fill:'#000','fill-opacity':0});
     const setT=p=>{ c.stop('tm'); c.state.tm=c.clamp((p.x-SX0)/(SX1-SX0),0,1); };
+    this.hnd.dataset.nom='Curseur du temps';
+    this.hnd.lumenValeur=()=>`T = ${Math.round(60*c.clamp(c.state.tm,0,1))} mois`;
+    this.hit.dataset.nom='Curseur du temps';
+    this.hit.lumenValeur=()=>`T = ${Math.round(60*c.clamp(c.state.tm,0,1))} mois`;
     c.drag(this.hnd,setT); c.drag(this.hit,setT);
   },
   render(c,s,t){

@@ -127,6 +127,8 @@ VM.run({
     c.el(btnG, 'rect', { x: 60, y: 412, width: 190, height: 62, rx: 14, fill: col.c2 });
     const bt = c.el(btnG, 'text', { x: 155, y: 452, 'font-size': 26, 'font-weight': 700, 'text-anchor': 'middle', fill: col.bg });
     bt.textContent = 'Tirer';
+    btnG.dataset.nom = 'Bouton Tirer';
+    btnG.lumenValeur = () => Math.round(c.state.n) + '\u00A0/ 100 tirages';
     c.drag(btnG, () => {}, () => {
       const n = Math.round(c.state.n);
       if (n < 100) { c.stop('n'); c.state.n = n + 1; }

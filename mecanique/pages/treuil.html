@@ -123,10 +123,14 @@ VM.run({
       c.stop('phi');
       c.state.phi=c.clamp(a,0,phiMax);
     });
+    this.poign.dataset.nom='Poignée de la manivelle';
+    this.poign.lumenValeur=()=>`${Math.round(c.state.phi*180/Math.PI)}\u00B0`;
     c.drag(this.kR,p=>{
       c.stop('Rcm');
       c.state.Rcm=Math.round(c.clamp((p.x-724)/192,0,1)*40)+20;
     });
+    this.kR.dataset.nom='Curseur du rayon R';
+    this.kR.lumenValeur=()=>`R = ${Math.round(c.state.Rcm)}\u00A0cm`;
   },
   render(c,s,t){
     const R=PXCM*s.Rcm, r=PXCM*s.rcm, th=PHI0+s.phi;

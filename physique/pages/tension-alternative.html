@@ -91,6 +91,10 @@ VM.run({
     c.el(this.slideG,'text',{x:TRACK.x1,y:460,fill:c.col.muted,'font-size':16,'text-anchor':'end'}).textContent=FMAX+' Hz';
     c.el(this.slideG,'text',{x:820,y:486,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='si f diminue, T augmente';
     const onMove=p=>{ c.stop('f'); c.state.f=c.clamp(Math.round(FMIN+(p.x-TRACK.x0)/(TRACK.x1-TRACK.x0)*(FMAX-FMIN)),FMIN,FMAX); };
+    this.handle.dataset.nom='Curseur de fréquence';
+    this.handle.lumenValeur=()=>`f = ${VM.fmt(Math.round(c.clamp(c.state.f,FMIN,FMAX)),0)}\u00A0Hz`;
+    this.hfat.dataset.nom='Curseur de fréquence';
+    this.hfat.lumenValeur=()=>`f = ${VM.fmt(Math.round(c.clamp(c.state.f,FMIN,FMAX)),0)}\u00A0Hz`;
     c.drag(this.handle,onMove); c.drag(this.hfat,onMove);
     this.live=c.formula.querySelector('#vm-live');
   },

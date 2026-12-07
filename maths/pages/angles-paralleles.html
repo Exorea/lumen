@@ -70,6 +70,8 @@ VM.run({
     const hg=el(E.fig,'g');
     E.halo=el(hg,'circle',{r:18,fill:col.acc,'fill-opacity':0});
     E.hcore=el(hg,'circle',{r:7,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    E.halo.dataset.nom = 'Sécante pivotante';
+    E.halo.lumenValeur = () => `a = ${Math.round(c.state.ang)}°`;
     c.drag(E.halo,p=>{
       p.x=c.clamp(p.x,35,640); p.y=c.clamp(p.y,35,150);
       let a=Math.atan2(A0.y-p.y,A0.x-p.x)*180/Math.PI; if(a<0)a+=180;

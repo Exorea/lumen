@@ -52,6 +52,7 @@ VM.run({
     // poignée : la pointe de la flèche F règle son intensité (10 px par newton)
     this.hnd=c.el(H,'circle',{r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.hnd,p=>{ const py=this._py||400; c.stop('F'); c.state.F=c.clamp((py-p.y)/10,0,10); });
+    if(this.hnd){ this.hnd.dataset.nom='Pointe de la force F'; this.hnd.lumenValeur=()=>`F = ${VM.fmt(c.state.F,1)}\u00A0N`; }
     // panneau de valeurs
     c.el(P,'rect',{x:680,y:56,width:280,height:408,rx:16,fill:c.col.panel,stroke:c.col.line,'stroke-width':2});
     this.pT=txt(P,820,94,'Valeurs',c.col.muted,17);

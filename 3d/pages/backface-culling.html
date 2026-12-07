@@ -77,6 +77,8 @@ VM.run({
     // orbit: drag the empty scene (active on the last step)
     E.bg=el(Lbg,'rect',{x:0,y:0,width:664,height:540,fill:'transparent'});
     let last=null;
+    E.bg.dataset.nom='Orbite de la caméra';
+    E.bg.lumenValeur=()=>`yaw ${(orbit.yaw*180/Math.PI).toFixed(0)}° · pitch ${(orbit.pitch*180/Math.PI).toFixed(0)}°`;
     c.drag(E.bg,
       p=>{ if(last){ orbit.yaw-=(p.x-last.x)*.008; orbit.pitch=c.clamp(orbit.pitch+(p.y-last.y)*.006,-.55,.95); } last=p; orbit.user=true; },
       p=>{ last=p; }, ()=>{ last=null; });
@@ -130,6 +132,8 @@ VM.run({
     E.chipR=el(E.chip,'rect',{x:56,y:494,width:212,height:34,rx:17,fill:col.panel,stroke:col.line,'stroke-width':2});
     E.chipT=el(E.chip,'text',{x:88,y:517,'font-size':16,fill:col.ink}); E.chipT.textContent='culled wireframe';
     E.knob=el(E.chip,'circle',{r:9,cy:511,fill:col.muted});
+    E.chip.dataset.nom='Filaire des faces masquées';
+    E.chip.lumenValeur=()=>`fil : ${c.state.wire>.5?'affiché':'masqué'}`;
     c.drag(E.chip,()=>{},()=>{ c.state.wire=c.state.wire>.5?0:1; c.stop('wire'); });
   },
   render(c,s,t){

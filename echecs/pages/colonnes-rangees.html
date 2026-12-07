@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Colonnes, rangées, diagonales</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le terrain : une colonne = une lettre, une rangée = un chiffre, une diagonale = des cases de même couleur.
+   Dernière étape : une poignée à glisser de case en case ; colonne, rangée et diagonales se recalculent en direct. */
+const LETTRES='abcdefgh';
+const A1H8=['a1','b2','c3','d4','e5','f6','g7','h8'];
+const H1A8=['h1','g2','f3','e4','d5','c6','b7','a8'];
+VM.run({
+  title:'Colonnes, rangées, diagonales', level:'Le terrain',
+  base:{panel:0,col:0,row:0,diag:0,diag2:0,letE:0,num4:0,handles:0,formula:0},
+  steps:[
+    {caption:'L\u2019échiquier\u00A0: 64 cases.', state:{panel:1}, dur:3400},
+    {caption:'Une colonne = une lettre.', state:{col:1,letE:1}, tag:'règle'},
+    {caption:'Une rangée = un chiffre.', state:{col:0,row:1,letE:0,num4:1}, tag:'règle'},
+    {caption:'Une diagonale\u00A0: des cases de même couleur.', state:{row:0,diag:1,num4:0}, tag:'règle'},
+    {caption:'Des diagonales de 1 à 8 cases.', state:{diag:0,diag2:1}, tag:'exemple'},
+    {caption:'À toi\u00A0: glisse le point.', state:{diag2:0,handles:1,formula:1}, hold:true}
+  ],
+  formula:'<span>Colonne = une lettre · rangée = un chiffre</span>',
+  hint:'✋ glisse le point de case en case',
+  setup(ctx){
+    const col=ctx.col;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // surligneur à opacité par case (mêmes traits que B.hl) : pour les allumages progressifs
+    const surligneur=coul=>{
+      const g=ctx.el(ctx.layer('cases'),'g',{}), pool={};
+      for(let f=0;f<8;f++) for(let r=0;r<8;r++){
+        const q=CH.sq(f,r), p=B.pt(q);
+        pool[q]=ctx.el(g,'rect',{x:p.x-B.c/2+2,y:p.y-B.c/2+2,width:B.c-4,height:B.c-4,rx:4,fill:coul,opacity:0});
+      }
+      return { set(op){ for(const q in pool) pool[q].setAttribute('opacity',(op[q]||0)*.62); } };
+    };
+    this.surC2=surligneur(col.c2);
+    this.surC4=surligneur(col.c4);
+    // pastilles des deux grandes diagonales + liseré sur a8 (la plus petite diagonale)
+    this.pA=B.points('marques',col.good);
+    this.pH=B.points('marques',col.good);
+    const M=ctx.layer('marques'), pa=B.pt('a8');
+    this.ringA8=ctx.el(M,'rect',{x:pa.x-26,y:pa.y-26,width:52,height:52,rx:7,fill:'none',stroke:col.c3,'stroke-width':6});
+    // poignée : un point à glisser de case en case
+    this.hg=ctx.el(ctx.layer('poignee'),'g',{opacity:0});
+    ctx.el(this.hg,'circle',{r:30,fill:'none','pointer-events':'all'});
+    ctx.el(this.hg,'circle',{r:16,fill:col.acc});
+    ctx.el(this.hg,'circle',{r:5,fill:col.panel});
+    // coordonnées du plateau : la lettre e et le chiffre 4 s'agrandissent
+    const reps=Array.from(ctx.layer('plateau').querySelectorAll('text'));
+    this.tE=reps[8]; this.t4=reps[7];
+    // panneau de droite : trois lignes, la ligne active en grand
+    const P=this.PG=ctx.el(ctx.layer('panneau'),'g',{});
+    ctx.el(P,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:col.panel,stroke:col.line,'stroke-width':2});
+    const ligne=(y,trace,coul,lab,vcoul)=>{
+      const ic=ctx.el(P,'path',{d:trace,stroke:coul,'stroke-width':5,'stroke-linecap':'round',fill:'none'});
+      const lb=ctx.el(P,'text',{x:748,y:y,'font-size':20,fill:col.ink}); lb.textContent=lab;
+      const vl=ctx.el(P,'text',{x:825,y:y+44,'text-anchor':'middle','font-size':22,'font-weight':700,fill:vcoul});
+      return {ic,lb,vl};
+    };
+    this.rCol=ligne(110,'M724 88 L724 112',col.c2,'colonne',col.c3);
+    this.rRang=ligne(218,'M712 208 L736 208',col.c2,'rangée',col.c3);
+    this.rDiag=ligne(326,'M712 328 L736 304',col.c4,'diagonale',col.c4);
+    // étape 5 : la famille des diagonales, de 1 à 8 cases
+    this.famille=ctx.el(P,'g',{opacity:0});
+    for(let k=1;k<=8;k++){
+      const xm=710+(k-1)*31.5;
+      for(let j=0;j<k;j++) ctx.el(this.famille,'rect',{x:xm-5.5-j*6,y:400+j*6,width:5.5,height:5.5,fill:col.c4});
+      const n=ctx.el(this.famille,'text',{x:xm-((k-1)*6+5.5)/2,y:466,'text-anchor':'middle','font-size':22,fill:col.muted});
+      n.textContent=k;
+    }
+    // étape 6 : le nom de la case, calculé en direct
+    this.nomG=ctx.el(P,'g',{opacity:0});
+    const nl=ctx.el(this.nomG,'text',{x:825,y:414,'text-anchor':'middle','font-size':20,fill:col.muted}); nl.textContent='case';
+    this.nom=ctx.el(this.nomG,'text',{x:825,y:466,'text-anchor':'middle','font-size':62,'font-weight':700,fill:col.c3});
+    this.nom.textContent='e4';
+    // glisser : la case vient de B.case, le point reste dans le plateau
+    this.sq='e4'; this.dragP=null;
+    const self=this;
+    ctx.drag(this.hg, p=>{
+      if(ctx.step()<5) return;
+      const x=ctx.clamp(p.x,B.x+18,B.x+B.taille-18), y=ctx.clamp(p.y,B.y+18,B.y+B.taille-18);
+      self.dragP={x:x,y:y};
+      const cs=B.case({x:x,y:y}); if(cs) self.sq=cs;
+    });
+  },
+  reset(){ this.sq='e4'; this.dragP=null; },
+  render(ctx,s){
+    const col=ctx.col, B=this.B, live=s.handles;
+    // 1. surlignages calculés : colonne e, rangée 4, diagonales a1-h8 et h1-a8, puis la case courante
+    const op2={}, op4={}, maj=(o,q,v)=>{ if(v>(o[q]||0)) o[q]=v; };
+    if(s.col>0) for(let i=1;i<=8;i++) maj(op2,'e'+i,ctx.smooth((i-1)/8,i/8,s.col));
+    if(s.row>0) for(let j=0;j<8;j++) maj(op2,LETTRES[j]+'4',ctx.smooth(j/8,(j+1)/8,s.row));
+    if(s.diag>0) for(let k=0;k<8;k++) maj(op2,A1H8[k],ctx.smooth(k/8,(k+1)/8,s.diag));
+    if(s.diag2>0) for(let k=0;k<8;k++) maj(op2,H1A8[k],ctx.smooth(k/8,(k+1)/8,s.diag2));
+    if(live>0){
+      const fr=CH.fr(this.sq);
+      for(let i=0;i<8;i++){ maj(op2,LETTRES[fr[0]]+(i+1),live); maj(op2,LETTRES[i]+(fr[1]+1),live); }
+      for(let k=-7;k<=7;k++){
+        const a=CH.sq(fr[0]+k,fr[1]+k), b=CH.sq(fr[0]+k,fr[1]-k);
+        if(a) maj(op4,a,live); if(b) maj(op4,b,live);
+      }
+    }
+    this.surC2.set(op2); this.surC4.set(op4);
+    this.pA.set(A1H8.slice(0,Math.max(1,Math.round(s.diag*8))),s.diag);
+    this.pH.set(H1A8.slice(0,Math.max(1,Math.round(s.diag2*8))),s.diag2);
+    this.ringA8.setAttribute('opacity',s.diag2);
+    // 2. la lettre e et le chiffre 4 s'agrandissent
+    ctx.set(this.tE,{'font-size':22+18*s.letE,fill:s.letE>.5?col.c3:col.muted,'font-weight':s.letE>.5?700:400});
+    ctx.set(this.t4,{'font-size':22+18*s.num4,x:60+8*s.num4,fill:s.num4>.5?col.c3:col.muted,'font-weight':s.num4>.5?700:400});
+    // 3. poignée : suit le doigt, se pose au centre de la case
+    const pos=(live>.5&&ctx.isDragging()&&this.dragP)?this.dragP:B.pt(this.sq);
+    this.hg.setAttribute('transform','translate('+pos.x+' '+pos.y+')');
+    this.hg.setAttribute('opacity',live);
+    // 4. panneau : colonne, rangée, diagonale ; la ligne active en grand
+    this.PG.setAttribute('opacity',s.panel);
+    const aC=Math.max(s.col,live), aR=Math.max(s.row,live), aD=Math.max(s.diag,s.diag2,live);
+    const majLigne=(r,act,val)=>{
+      r.ic.setAttribute('opacity',.35+.65*act);
+      r.lb.setAttribute('font-size',20+10*act);
+      r.lb.setAttribute('opacity',.55+.45*act);
+      r.vl.setAttribute('font-size',22+12*act);
+      r.vl.setAttribute('opacity',.45+.55*act);
+      r.vl.textContent=val;
+    };
+    majLigne(this.rCol,aC,live>.5?this.sq[0]:'e');
+    majLigne(this.rRang,aR,live>.5?this.sq[1]:'4');
+    let dVal='8 cases';
+    if(live>.5){
+      const fr=CH.fr(this.sq);
+      const n1=Math.min(fr[0],fr[1])+Math.min(7-fr[0],7-fr[1])+1;
+      const n2=Math.min(fr[0],7-fr[1])+Math.min(7-fr[0],fr[1])+1;
+      dVal=Math.min(n1,n2)+' et '+Math.max(n1,n2)+' cases';
+    } else if(s.diag2>.5) dVal='1 à 8 cases';
+    majLigne(this.rDiag,aD,dVal);
+    this.famille.setAttribute('opacity',s.diag2*(1-live));
+    this.nomG.setAttribute('opacity',live);
+    this.nom.textContent=this.sq;
+  }
+});
+</script></body></html>

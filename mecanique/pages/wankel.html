@@ -134,6 +134,8 @@ VM.run({
     // poignée : maneton de l'arbre
     this.hH=c.el(LHd,'circle',{r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
     this.hH.style.cursor='grab';
+    this.hH.dataset.nom = "Maneton de l'arbre";
+    this.hH.lumenValeur = () => `${c.state.ang.toFixed(1)} tours`;
     c.drag(this.hH, p=>{
       const a=Math.atan2(p.y-CY,p.x-CX); if(this._la===undefined) this._la=a;
       let dd=a-this._la; dd=Math.atan2(Math.sin(dd),Math.cos(dd));

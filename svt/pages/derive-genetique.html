@@ -86,6 +86,9 @@ VM.run({
     this.hnd=c.el(this.sl,'circle',{cx:SLX0,cy:SLY,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(this.sl,'rect',{x:SLX0-14,y:SLY-16,width:(SLX1-SLX0)+28,height:32,fill:'#000','fill-opacity':0});
     const setN=p=>{ const u=c.clamp((p.x-SLX0)/(SLX1-SLX0),0,1); c.stop('n'); c.state.n=Math.round(u*3); };
+    this.hnd.dataset.nom='Effectif N de départ'; this.hit.dataset.nom='Effectif N de départ';
+    const valN=()=>'N = '+NS_N[Math.round(c.clamp(c.state.n,0,3))]+' individus';
+    this.hnd.lumenValeur=valN; this.hit.lumenValeur=valN;
     c.drag(this.hnd,setN); c.drag(this.hit,setN);
   },
   render(c,s,t){

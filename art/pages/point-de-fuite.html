@@ -40,6 +40,7 @@ VM.run({
     el(this.sc,'rect',{x:F.x,y:F.y,width:F.w,height:F.h,fill:'none',stroke:col.line,'stroke-width':2});
     this.dot=el(this.sc,'circle',{r:12,fill:col.c3,stroke:col.bg,'stroke-width':3});
     this.hl=ART.text(c,this.sc,0,0,'horizon',{fill:col.c2,'text-anchor':'end','paint-order':'stroke',stroke:'#20365c','stroke-width':6});
+    this.dot.dataset.nom='Point de fuite'; this.dot.lumenValeur=()=>`(${Math.round(vp.x)}, ${Math.round(vp.y)}) px`;
     c.drag(this.dot,p=>{ if(c.state.fr<.5) return; vp={x:c.clamp(p.x,160,840),y:c.clamp(p.y,90,400)}; });
     const paint=(n,R,f,lines,t)=>{ const p=c.layer(n); ART.pic(c,p,R,f); ART.credit(c,p,t);
       const cl=el(el(defs,'clipPath',{id:'c'+n}),'rect',{x:R.x,y:R.y,width:R.w,height:R.h}); const o=el(p,'g',{'clip-path':`url(#c${n})`});

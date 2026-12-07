@@ -186,12 +186,22 @@ VM.run({
       const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;
       const r=c.el(HT,'rect',{x:-len/2,y:-14,width:len,height:28,fill:'transparent',
         transform:'translate('+((a.x+b.x)/2)+' '+((a.y+b.y)/2)+') rotate('+ang.toFixed(2)+')'});
+      r.dataset.nom='Lien '+LN[e2[0]]+'–'+LN[e2[1]];
+      r.lumenValeur=()=>S?(bOf(S,tNow)[i]>0.5?'coupé':'intact'):'';
       c.drag(r,()=>{},()=>toggle(i));
       return r;
     });
     nhit=LN.map((lb,i)=>{
       const h=c.el(HT,'circle',{cx:P[i].x,cy:P[i].y,r:30,fill:'transparent'});
       const pick=()=>{sel=i;};
+      h.dataset.nom='Routeur '+lb;
+      h.lumenValeur=()=>{
+        if(i===REC) return 'récepteur';
+        if(!ROd||!ROd.cost[i]||!ROd.cost[i].length) return '';
+        let d=Infinity;
+        for(const e of ROd.cost[i]) if(e.cost<d) d=e.cost;
+        return d===Infinity?'\u221E':d+'\u00A0'+(d>1?'sauts':'saut');
+      };
       h.addEventListener('pointerenter',pick);
       c.drag(h,()=>{},pick);
       return h;

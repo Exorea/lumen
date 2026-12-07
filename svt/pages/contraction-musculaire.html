@@ -121,6 +121,8 @@ VM.run({
     this.sfill=c.el(P,'rect',{x:PX0,y:480,width:0,height:10,rx:5,fill:c.col.c1});
     [0,.5,1].forEach(f=>c.el(P,'line',{x1:PX0+(PX1-PX0)*f,y1:474,x2:PX0+(PX1-PX0)*f,y2:480,stroke:c.col.line,'stroke-width':1.5}));
     this.sh=c.el(P,'circle',{r:12,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
+    this.sh.dataset.nom='Contraction du sarcomère';
+    this.sh.lumenValeur=()=>`${Math.round(100*c.state.p)} %`;
     c.drag(this.sh,pt=>{ const q=c.clamp((pt.x-PX0)/(PX1-PX0),0,1); c.stop('p'); c.state.p=q; });
   },
   render(c,s,t){

@@ -106,6 +106,8 @@ VM.run({
       c.stop('cntL','cntR'); c.state.cntL=j-1; c.state.cntR=10-j;
       this.kShow=j;
     };
+    this.hit.dataset.nom = 'Doigt plié';
+    this.hit.lumenValeur = () => { const k = this.kShow; return k > 0 ? `9 × ${k} = ${9 * k}` : 'aucun doigt plié'; };
     c.drag(this.hit, p=>plie(pres(p.x)), p=>plie(pres(p.x)));
   },
   render(c,s,t){

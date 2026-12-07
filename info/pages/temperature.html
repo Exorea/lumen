@@ -83,6 +83,8 @@ VM.run({
       const x=SL.l+(v-SL.min)/(SL.max-SL.min)*(SL.r-SL.l);
       const e=c.el(R.sl,'text',{x,y:SL.y+34,'font-size':17,'text-anchor':'middle',fill:c.col.muted}); e.textContent=s; });
     R.knob=c.el(R.sl,'circle',{cx:820,cy:SL.y,r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    R.knob.dataset.nom='Curseur de température';
+    R.knob.lumenValeur=()=>`T = ${VM.fmt(c.state.Tlow,1)}`;
     c.drag(R.knob,p=>{ c.stop('Tlow');
       c.state.Tlow=Math.round(c.clamp(SL.min+(p.x-SL.l)/(SL.r-SL.l)*(SL.max-SL.min),SL.min,SL.max)*100)/100; });
     R.pp=NAMES.map((n,i)=>{

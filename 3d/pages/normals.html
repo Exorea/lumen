@@ -72,6 +72,8 @@ VM.run({
     let last=null;
     c.drag(E.bg,p=>{ if(last){ cam.yaw-=(p.x-last.x)*.008; cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,-.45,.55); } last=p; },
       p=>{ last=p; }, ()=>{ last=null; });
+    E.bg.dataset.nom='Caméra orbitale';
+    E.bg.lumenValeur=()=>`azimut ${(cam.yaw*180/Math.PI).toFixed(0)}°, élévation ${(cam.pitch*180/Math.PI).toFixed(0)}°`;
     // faces (painter-sorted in render)
     E.faces=FACES.map(()=>el(Lf,'polygon',{stroke:col.bg,'stroke-width':1.5,'stroke-linejoin':'round',opacity:0}));
     // small normal arrow on every face: a BACK copy (below the faces, faded) and a FRONT copy
@@ -115,6 +117,8 @@ VM.run({
         const d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y); if(d<bd){bd=d;best=a;} }
       c.state.lightA=best; c.stop('lightA');
     });
+    E.sun.dataset.nom='Direction de la lumière';
+    E.sun.lumenValeur=()=>`angle ${(c.state.lightA*180/Math.PI).toFixed(0)}°`;
     // right panel: values of the picked face
     E.pG=el(Lp,'g',{opacity:0});
     el(E.pG,'rect',{x:682,y:64,width:276,height:296,rx:10,fill:col.panel,stroke:col.line,'stroke-width':1.5});

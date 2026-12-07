@@ -139,6 +139,8 @@ VM.run({
       c.stop('r');
       c.state.r=(1+Math.round(u*19))/100;   // de 1 % à 20 %, par pas de 1 %
     });
+    this.handle.dataset.nom='Curseur du rendement';
+    this.handle.lumenValeur=()=>`r = ${fPc(c.state.r)}`;
   },
   render(c,s,t){
     const p=s.p, r=s.r;

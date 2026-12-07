@@ -147,6 +147,8 @@ VM.run({
       const lb=c.el(this.QG,'text',{x:800,y:236+64*k+37,'font-size':30,'font-weight':700,'text-anchor':'middle',fill:FCOL[k]});
       lb.textContent=FLAB[k];
       r.style.pointerEvents='none';
+      r.dataset.nom = 'Fin ' + FLAB[k];
+      r.lumenValeur = () => c.state.qs === k ? 'choisie' : 'non choisie';
       this.btn.push(r);
       c.drag(r,function(){},function(){choisir(k);});
     }
@@ -162,6 +164,8 @@ VM.run({
       const r=c.el(HI,'rect',{x:hb[0],y:hb[1],width:hb[2],height:hb[3],fill:'transparent',opacity:0});
       r.style.pointerEvents='none';
       const ii=i;
+      r.dataset.nom = 'Mot ' + Q[ii].w;
+      r.lumenValeur = () => c.state.qw === ii ? 'mot choisi' : 'non choisi';
       const sel=()=>{ if(c.state.jeu<.5) return; c.state.qw=ii; c.state.qs=-1; };
       c.drag(r,function(){sel();},function(){sel();});
       this.Hits.push(r);

@@ -56,6 +56,8 @@ VM.run({
         dig.textContent=NB[i];
         const hit=c.el(HI,'rect',{x:x-9,y:ly-42,width:wd+18,height:54,fill:'transparent'});
         hit.style.pointerEvents='none';
+        hit.dataset.nom = `Mot « ${MOTS[i]} »`;
+        hit.lumenValeur = () => `${NB[i]} lettres, ${c.state['w'+i] > 0.5 ? 'posé' : 'non posé'}`;
         c.drag(hit, ()=>{},
           ()=>{ if(c.state.handles<0.5) return;
                 c.stop('w'+i);

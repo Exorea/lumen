@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L'échec perpétuel</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L'échec perpétuel : la navette de la dame. Ligne lue dans JEU.data('perpetuel').A (vérifiée par python-chess) :
+   1.Dh5+ Rg8 2.De8+ Rh7 3.Dh5+ Rg8 4.De8+ Rh7 (fens[2]=fens[6], fens[4]=fens[8]).
+   Aucune position ni aucun coup écrit à la main : tout vient de la ligne ; les cases contrôlées
+   autour du roi sont calculées par CH.attaques, le compteur de répétitions en comparant les FEN. */
+const L = JEU.data('perpetuel').A, N = L.moves.length;
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+VM.run({
+  title:'L’échec perpétuel', level:'Tactiques',
+  base:{p:0, panel:0, nav:0, abri:0, nulle:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour faire tourner la navette',
+  formula:'<span><b style="color:var(--c3)">Deux cases</b>, <b>trois fois</b> : <b style="color:var(--good)">nulle réclamable</b>.</span>',
+  steps:[
+    {caption:'Dame d1, roi noir h7.', state:{panel:1, nav:1}, dur:4400},
+    {caption:'Dh5+ Rg8.', tag:'règle', state:{p:2}, tween:2800, dur:4800},
+    {caption:'De8+ Rh7.', tag:'exemple', state:{p:4}, tween:2800, dur:4800},
+    {caption:'Le manège tourne.', state:{p:8}, tween:5600, dur:6400},
+    {caption:'Trois fois : nulle réclamable.', tag:'limite', state:{p:12, abri:1, nulle:1, formula:1}, tween:5600, dur:7400},
+    {caption:'Fais tourner la navette.', state:{handles:1}, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlNav = B.hl('navette', ctx.col.c3);
+    this.hlQ = B.hl('abri', ctx.col.c3);
+    this.hlBloc = B.hl('bloc', ctx.col.c2);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':3});
+    this.moveT = T({x:780, y:112, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:154, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.repL = T({x:624, y:216, 'font-size':22, fill:ctx.col.muted}, 'Position vue');
+    this.repV = T({x:624, y:268, 'font-size':44, 'font-weight':700, fill:ctx.col.c3});
+    this.dots3 = [0,1,2].map(i => ctx.el(P, 'circle', {cx:630 + i*32, cy:312, r:12, fill:'none', stroke:ctx.col.muted, 'stroke-width':3}));
+    this.echT = T({x:624, y:368, 'font-size':26, fill:ctx.col.c1});
+    this.nulleT = T({x:780, y:424, 'text-anchor':'middle', 'font-size':32, 'font-weight':700, fill:ctx.col.good}, 'Nulle réclamable');
+    const self = this;
+    this.v = 4;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:464, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 4; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const kf = Math.min(N, Math.floor(p + 1e-6)), fen = L.fens[kf], pos = CH.pos(fen);
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .85 : 0);
+    this.hlNav.set(s.nav > .01 ? ['h5', 'e8'] : [], s.nav);
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const qSq = Object.keys(pos).find(q => pos[q] === 'wQ');
+    let ctrl = [];
+    if(s.abri > .01 && kSq && qSq){
+      const [f, r] = CH.fr(kSq), atq = CH.attaques(pos, qSq);
+      for(const [a, b] of DIRS){ const q = CH.sq(f + a, r + b); if(q && atq.includes(q)) ctrl.push(q); }
+    }
+    this.hlQ.set(ctrl, s.abri);
+    this.hlBloc.set(s.abri > .01 ? ['g7', 'a2', 'b2'] : [], s.abri);
+    const cle = fen.split(' ')[0] + fen.split(' ')[1];
+    let occ = 0;
+    for(let j = 0; j <= kf; j++){ const f2 = L.fens[j]; if(f2.split(' ')[0] + f2.split(' ')[1] === cle) occ++; }
+    let ech = 0;
+    for(let j = 0; j < kf; j++) if(L.moves[j].check) ech++;
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    this.repV.textContent = occ + ' fois';
+    this.dots3.forEach((d, i) => d.setAttribute('fill', i < occ ? ctx.col.c3 : 'none'));
+    this.echT.textContent = 'Échecs : ' + ech;
+    const vu = (occ >= 3 ? 1 : 0) * (inter ? 1 : s.nulle);
+    this.nulleT.setAttribute('opacity', s.panel * vu);
+    [this.moveT, this.numT, this.repL, this.repV, this.echT].concat(this.dots3).forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

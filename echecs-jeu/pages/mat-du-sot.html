@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le mat du sot</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le mat du sot : le plus court mat possible. Coups lus dans JEU.data('mat-du-sot') (vérifiés par python-chess) :
+   1.f3 e5 2.g4 Dh4#. Aucune position écrite à la main : les cases affaiblies, occupées ou couvertes
+   sont calculées par CH (diagonale du roi, voisins du roi, attaques, échec et mat). */
+const L = JEU.data('mat-du-sot').A, N = L.moves.length;
+const ADJ = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const voisinsRoi = (pos, roi) => { const camp = pos[roi][0], adv = camp === 'w' ? 'b' : 'w', [f, r] = CH.fr(roi), own = [], cov = [];
+  for (const [a, b] of ADJ){ const q = CH.sq(f + a, r + b); if (!q) continue;
+    if (pos[q]) { if (pos[q][0] === camp) own.push(q); }
+    else if (CH.attaquee(pos, q, adv)) cov.push(q); }
+  return { own, cov }; };
+const diagonaleRoi = (pos, roi) => { const [f, r] = CH.fr(roi), out = [];
+  for (let i = 1; ; i++){ const q = CH.sq(f + i, r + i); if (!q) break; out.push(q); if (pos[q]) break; }
+  return out; };
+VM.run({
+  title:'Le mat du sot', level:'Pièges',
+  base:{p:0, open:0, weak:0, mate:0, block:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c2)">f3 et g4</b> : <b style="color:var(--good)">mat en 2 coups</b>.</span>',
+  steps:[
+    {caption:'f3 : déjà louche.', state:{p:2, open:1, panel:1}, tween:5200, dur:6200},
+    {caption:'g4?? : le coffre ouvert.', tag:'contre-exemple', state:{p:3, open:0, weak:1}, tween:2200, dur:5600},
+    {caption:'Dh4# : mat en deux.', tag:'règle', state:{p:4, weak:0, mate:1, formula:1}, tween:2600, dur:6200},
+    {caption:'Le roi étouffé par les siens.', tag:'exemple', state:{mate:0, block:1}, dur:6200},
+    {caption:'Ne touche pas à ces pions.', state:{mate:0, block:0, handles:1, p:2}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlJaune = B.hl('jaune', ctx.col.c3);
+    this.hlBleu = B.hl('bleu', ctx.col.c4);
+    this.hlOrange = B.hl('attaque', ctx.col.c1);
+    this.hlTurq = B.hl('faibles', ctx.col.c2);
+    this.diag = ctx.el(ctx.layer('diag'), 'line', {stroke:ctx.col.c3, 'stroke-width':6, 'stroke-linecap':'round', opacity:0});
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    this.errA = B.fleche('fleches', ctx.col.c2);
+    this.atkA = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if (s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:128, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:170, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.labT = T({x:780, y:238, 'text-anchor':'middle', 'font-size':22, fill:ctx.col.muted}, 'Notation');
+    this.notaT = T({x:780, y:286, 'text-anchor':'middle', 'font-size':26, fill:ctx.col.ink});
+    this.verdictT = T({x:780, y:420, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.v = 2;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { this.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if (inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))]);
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && s.weak < .01 ? .8 : 0);
+    this.errA.set('g2', 'g4', s.weak);
+    const roi = Object.keys(pos).find(q => pos[q] === 'wK') || 'e1';
+    const chk = Math.max(s.mate, s.block, inter && k === N ? 1 : 0);
+    const verif = chk > .01 && pos['h4'] === 'bQ' && CH.echec(pos, 'w') ? chk : 0;
+    this.atkA.set('h4', 'e1', verif);
+    this.hlOrange.set(verif > .01 ? [roi] : [], verif);
+    const v2 = voisinsRoi(pos, roi);
+    this.hlJaune.set(s.open > .01 ? diagonaleRoi(pos, roi) : (verif > .01 ? v2.cov : []), Math.max(s.open, verif));
+    this.hlBleu.set(s.open > .01 ? ['g1'] : (s.block > .01 ? v2.own : []), Math.max(s.open, s.block));
+    this.hlTurq.set(s.weak > .01 ? ['f2', 'g3'] : [], s.weak);
+    ctx.line(this.diag, this.B.pt(roi), this.B.pt('h4'));
+    this.diag.setAttribute('opacity', s.open * .85);
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.notaT.textContent = k ? JEU.texte(L, k) : '';
+    this.verdictT.textContent = k === N && CH.etat(pos, 'w') === 'mat' ? 'Échec et mat' : '';
+    [this.moveT, this.numT, this.notaT, this.verdictT, this.labT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

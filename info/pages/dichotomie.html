@@ -130,6 +130,8 @@ VM.run({
         if(c.state.uT<0 || NOW-c.state.uT>3.4) c.state.uT=NOW;
       }
     };
+    this.hit.dataset.nom='Pile des pages';
+    this.hit.lumenValeur=()=>`cible : page ${c.clamp(Math.round(c.state.target),1,128)}`;
     c.drag(this.hit, pick, pick);
     // panneau des valeurs
     const P=c.layer('panneau');

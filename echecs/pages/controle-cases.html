@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Qui contrôle quelle case ?</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Qui contrôle quelle case ? — cartes de contrôle recalculées à chaque image par CH.controle (règles vérifiées), jamais en dur. */
+const FEN='r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R';
+VM.run({
+  title:'Qui contrôle quelle case ?', level:'Les pièces',
+  base:{cav:0, blancs:0, noirs:0, disputes:0, panel:0, pW:0, pN:0, pD:0, formula:0, handles:0},
+  steps:[
+    {caption:'Position après deux coups de chaque côté.', state:{}, dur:3200},
+    {caption:'Le cavalier f3 attaque huit cases.', state:{cav:1, panel:1, pW:1}, tag:'exemple'},
+    {caption:'Toutes les cases contrôlées par les blancs.', state:{cav:0, blancs:1}, tag:'règle'},
+    {caption:'Et toutes celles contrôlées par les noirs.', state:{blancs:0, noirs:1, pN:1}, tag:'règle'},
+    {caption:'e5 : attaquée par les deux camps.', state:{noirs:0, disputes:1, pD:1}, tag:'exemple'},
+    {caption:'À toi : déplace le cavalier blanc.', state:{disputes:0, blancs:1, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Contrôler une case, c’est pouvoir y prendre.</span>',
+  hint:'✋ glisse le cavalier blanc',
+  setup(ctx){
+    this.P=CH.pos(FEN);
+    this.pos=this.P; this.sq='f3'; this.dragP=null; this.hover=null;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.hCav=B.hl('cavMap',ctx.col.c4);      // cases attaquées par le cavalier seul
+    this.hBlancs=B.hl('blancsMap',ctx.col.c4); // carte complète des blancs
+    this.hNoirs=B.hl('noirsMap',ctx.col.c1);   // carte complète des noirs
+    this.hAcc=B.hl('disputees',ctx.col.acc);   // attaquées par les deux camps
+    const LF=ctx.layer('fleches');
+    this.arrW=ctx.arrow(LF,ctx.col.c4,7);      // Cf3 attaque e5
+    this.arrB=ctx.arrow(LF,ctx.col.c1,7);      // Cc6 défend e5
+    this.hGood=B.hl('prise',ctx.col.good);    // prise possible (étape interactive)
+    this.pts=B.points('dest',ctx.col.c2);      // destinations légales du cavalier
+    this.pieces=B.pieces(this.P,'pieces');
+    this.pieces.f3.g.setAttribute('opacity',0); // le cavalier actif est dessiné à part, au-dessus
+    this.cav=B.piece('wN','f3','cav');
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(785 66) scale(0.8)'}); this.ico.innerHTML=ECH.dessin('wN');
+    this.nbW=ctx.el(L,'text',{x:825,y:232,'text-anchor':'middle','font-size':76,'font-weight':700,fill:ctx.col.c4});
+    this.lbW=ctx.el(L,'text',{x:825,y:268,'text-anchor':'middle','font-size':24,fill:ctx.col.ink});
+    this.nbN=ctx.el(L,'text',{x:825,y:342,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.c1});
+    this.lbN=ctx.el(L,'text',{x:825,y:376,'text-anchor':'middle','font-size':22,fill:ctx.col.ink}); this.lbN.textContent='cases des noirs';
+    this.nbD=ctx.el(L,'text',{x:825,y:438,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.acc});
+    this.lbD=ctx.el(L,'text',{x:825,y:472,'text-anchor':'middle','font-size':22,fill:ctx.col.ink}); this.lbD.textContent='cases disputées';
+    const self=this;
+    ctx.drag(this.cav.g,
+      p=>{ if(ctx.state.handles<.5) return;
+        self.dragP={x:ctx.clamp(p.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(p.y,B.y+2,B.y+B.taille-2)};
+        const c=B.case(self.dragP); if(c) self.hover=c; },
+      ()=>{},
+      ()=>{ if(ctx.state.handles>=.5 && self.hover && CH.cibles(self.pos,self.sq).includes(self.hover)){
+          self.pos=CH.jouer(self.pos,self.sq,self.hover); self.sq=self.hover; }
+        self.hover=null; self.dragP=null; });
+  },
+  reset(){ this.pos=this.P; this.sq='f3'; this.dragP=null; this.hover=null; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5;
+    const pos=inter?this.pos:this.P, sq=inter?this.sq:'f3';
+    const attCav=CH.attaques(pos,sq);
+    const cw=CH.controle(pos,'w'), cb=CH.controle(pos,'b');
+    const dis=[...cw].filter(q=>cb.has(q));
+    const cib=CH.cibles(pos,sq), capt=inter?cib.filter(q=>pos[q]):[];
+    // cartes calculées : cavalier seul, puis chaque camp, puis les disputées
+    this.hCav.set(attCav,s.cav);
+    this.hBlancs.set([...cw].filter(q=>!capt.includes(q)),s.blancs);
+    this.hNoirs.set([...cb],s.noirs);
+    this.hAcc.set(dis,s.disputes);
+    this.pts.set(cib.filter(q=>!pos[q]),s.handles);
+    this.hGood.set(capt,s.handles);
+    // e5 : attaquée par le cavalier f3, défendue par le cavalier c6
+    const seg=(a,b)=>{ const p1=B.pt(a), p2=B.pt(b), d=ctx.dist(p1,p2), u={x:(p2.x-p1.x)/d,y:(p2.y-p1.y)/d}, k=B.c*.42;
+      return [{x:p1.x+u.x*k,y:p1.y+u.y*k},{x:p2.x-u.x*k,y:p2.y-u.y*k}]; };
+    const se1=seg('f3','e5'); this.arrW.set(se1[0],se1[1],s.disputes);
+    const se2=seg('c6','e5'); this.arrB.set(se2[0],se2[1],s.disputes);
+    // pièces : les prises disparaissent, le cavalier suit le doigt puis se pose au centre
+    for(const k in this.pieces){ if(k==='f3') continue; this.pieces[k].set(k,pos[k]===this.P[k]?1:0); }
+    this.cav.set(this.dragP||sq,1,this.dragP?1.07:1);
+    // panneau : les trois compteurs, recalculés en direct
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    const oW=s.pW*s.panel, oN=s.pN*s.panel, oD=s.pD*s.panel;
+    this.nbW.textContent=Math.round(attCav.length*s.cav+cw.size*(1-s.cav));
+    this.lbW.textContent=s.cav>.5?'cases du cavalier':'cases des blancs';
+    this.nbN.textContent=cb.size;
+    this.nbD.textContent=dis.length;
+    this.nbW.setAttribute('opacity',oW); this.lbW.setAttribute('opacity',oW);
+    this.nbN.setAttribute('opacity',oN); this.lbN.setAttribute('opacity',oN);
+    this.nbD.setAttribute('opacity',oD); this.lbD.setAttribute('opacity',oD);
+  }
+});
+</script></body></html>

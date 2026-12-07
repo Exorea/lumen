@@ -176,6 +176,10 @@ VM.run({
     this.gCurve=c.el(GG,'path',{d,fill:'none',stroke:c.col.c3,'stroke-width':3.5,'stroke-linecap':'round'});
     this.gDot=c.el(GG,'circle',{r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     const setA=p=>{ c.stop('a'); c.state.a=c.clamp(AMIN+(p.x-GX0)/(GX1-GX0)*(AMAX-AMIN),AMIN,AMAX); };
+    this.gDot.dataset.nom='Point du graphe T(a)';
+    this.gDot.lumenValeur=()=>`a = ${fmtN(c.state.a,0)}\u00A0km`;
+    this.gCurve.dataset.nom='Courbe T(a)';
+    this.gCurve.lumenValeur=()=>`a = ${fmtN(c.state.a,0)}\u00A0km`;
     c.drag(this.gDot,setA); c.drag(this.gCurve,setA);
     this.fK=c.formula.querySelector('#fK');
   },

@@ -108,6 +108,8 @@ VM.run({
     c.el(E.sl,'text',{x:924,y:436,'font-size':16,'text-anchor':'middle',fill:col.muted}).textContent='20';
     E.knob=c.el(E.sl,'circle',{cy:406,r:11,fill:col.ink,stroke:col.bg,'stroke-width':3});
     E.knob.style.cursor='grab';
+    E.knob.dataset.nom='Curseur du nombre de tours';
+    E.knob.lumenValeur=()=>`${Math.round(c.state.tours)} tours`;
     c.drag(E.knob,p=>{ c.stop('tours'); c.state.tours=Math.round(c.clamp(1+(p.x-716)/208*19,1,20)); });
     // boutons de mode
     E.bt=c.el(P,'g',{opacity:0});

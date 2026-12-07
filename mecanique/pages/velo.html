@@ -113,6 +113,8 @@ VM.run({
       return h;});
     // poignée pédale
     this.hPed=c.el(HG,'circle',{r:15,fill:CO.ink,stroke:CO.bg,'stroke-width':3,opacity:0});
+    this.hPed.dataset.nom='Pédale du vélo';
+    this.hPed.lumenValeur=()=>`${(this.pth*180/Math.PI).toFixed(0)}°`;
     c.drag(this.hPed,
       p=>{this.dragA=Math.atan2(p.y-C1.y,p.x-C1.x); this.draging=true;},
       ()=>{this.draging=true;},

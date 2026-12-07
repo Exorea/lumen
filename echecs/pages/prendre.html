@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Prendre une pièce</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script>
+<script>
+/* Prendre une pièce : le fou vise le cavalier sur sa diagonale, le prend et occupe sa place ;
+   le cavalier sort du plateau et se pose dans la boîte du panneau, le score matériel (CH.valeur) monte.
+   Contre-exemple (pion ami en e3), limite du saut (tour bloquée en a5, seul le cavalier saute),
+   prise jamais obligatoire, puis plateau libre : le fou se glisse et chaque prise noire rejoint la boîte.
+   Toutes les cases et prises sont calculées par CH (cibles, valeur), jamais écrites en dur. */
+VM.run({
+  title:'Prendre une pièce', level:'Les pièces',
+  base:{vise:0, prise:0, ami:0, saut:0, libre:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Le fou blanc vise le cavalier noir.', state:{vise:1, panel:1}, dur:3800, tag:'exemple'},
+    {caption:'Prendre, c’est prendre sa place.', state:{prise:1, formula:1}, dur:5200, tween:1900, tag:'règle'},
+    {caption:'Un ami en e3 bloque la route.', state:{prise:0, vise:0, ami:1}, dur:4600, tag:'contre-exemple'},
+    {caption:'Personne ne saute, sauf le cavalier.', state:{ami:0, saut:1}, dur:5400, tag:'règle'},
+    {caption:'Jamais obligé de prendre (pas comme au jeu de dames).', state:{saut:0, libre:1}, dur:4800, tag:'limite'},
+    {caption:'À toi : glisse le fou blanc.', state:{libre:0, handles:1}, hold:true}
+  ],
+  formula:'<span>Prendre = prendre la place.</span>',
+  hint:'✋ glisse le fou blanc',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.SLOT=[{x:785,y:372},{x:865,y:372}];
+    // positions du scénario (FEN donnés, coups vérifiés par CH)
+    this.P=CH.pos('4k3/8/8/6n1/8/8/8/2B1K3');
+    this.PA={...this.P,e3:'wP'};
+    this.PS={...this.P}; delete this.PS.c1; this.PS.a5='wR'; this.PS.c5='bP';
+    this.P6=CH.pos('4k3/8/1p6/6n1/8/4P3/8/2B1K3');
+    // surligneurs : un par figure, pour que les transitions se fondent (listes distinctes)
+    this.hV=B.hl('hv',ctx.col.c2);
+    this.hA=B.hl('ha',ctx.col.c2);
+    this.hS=B.hl('hs',ctx.col.c2);
+    this.hI=B.hl('hi',ctx.col.c2);
+    this.pVL=B.hl('pg',ctx.col.good);
+    this.pS=B.hl('ps',ctx.col.good);
+    this.pI=B.hl('pi',ctx.col.good);
+    this.hX=B.hl('ix',ctx.col.c1);
+    this.mo=B.hl('mo',ctx.col.acc);
+    const e3=B.pt('e3');
+    this.cercle=ctx.el(ctx.layer('bloc'),'circle',{cx:e3.x,cy:e3.y,r:27,fill:'none',stroke:ctx.col.c1,'stroke-width':6,opacity:0});
+    this.fL=B.fleche('fL',ctx.col.acc);
+    this.fS=B.fleche('fS',ctx.col.muted);
+    // panneau de droite : score matériel + boîte des prises
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(724 74) scale(0.5)'}); this.ico.innerHTML=ECH.dessin('wB');
+    this.titre=ctx.el(L,'text',{x:786,y:106,'font-size':24,fill:ctx.col.muted}); this.titre.textContent='Les prises';
+    this.nb=ctx.el(L,'text',{x:825,y:230,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.muted}); this.nb.textContent='0';
+    this.pts=ctx.el(L,'text',{x:825,y:264,'text-anchor':'middle','font-size':26,fill:ctx.col.ink}); this.pts.textContent='points';
+    this.etiq=ctx.el(L,'text',{x:825,y:292,'text-anchor':'middle','font-size':20,fill:ctx.col.muted}); this.etiq.textContent='boîte des prises';
+    this.tray=ctx.el(L,'rect',{x:710,y:300,width:230,height:116,rx:14,fill:'none',stroke:ctx.col.line,'stroke-width':3});
+    this.ou=ctx.el(L,'text',{x:825,y:452,'text-anchor':'middle','font-size':26,fill:ctx.col.acc});
+    // pièces
+    this.roiW=B.piece('wK','e1','pieces'); this.roiB=B.piece('bK','e8','pieces');
+    this.fou=B.piece('wB','c1','pieces');
+    this.cav=B.piece('bN','g5','pieces'); this.cav.type='bN';
+    this.amiP=B.piece('wP','e3','pieces');
+    this.tourR=B.piece('wR','a5','pieces');
+    this.pionC=B.piece('bP','c5','pieces');
+    this.pionB6=B.piece('bP','b6','pieces'); this.pionB6.type='bP';
+    this.obj={g5:this.cav,b6:this.pionB6};
+    // partie interactive de la dernière étape
+    this.pos={...this.P6}; this.fouSq='c1'; this.prises=[]; this.pt=null; this.dec=null; this.fly=null;
+    const self=this;
+    ctx.drag(this.fou.g,
+      p=>{ if(ctx.state.handles<.5) return; if(!self.dec) self.dec={x:0,y:0};
+        self.pt={x:ctx.clamp(p.x+self.dec.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                 y:ctx.clamp(p.y+self.dec.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
+      p=>{ const q=B.pt(self.fouSq); self.dec={x:q.x-p.x,y:q.y-p.y}; },
+      ()=>{ const c=self.pt?B.case(self.pt):null; self.pt=null; self.dec=null;
+        if(!c||ctx.state.handles<.5) return;
+        if(!CH.cibles(self.pos,self.fouSq).includes(c)) return;
+        if(self.pos[c]){ const obj=self.obj[c]; self.prises.push(obj); self.fly={obj,de:B.pt(c)}; delete self.pos[c]; }
+        delete self.pos[self.fouSq]; self.pos[c]='wB'; self.fouSq=c; });
+  },
+  reset(){ this.pos={...this.P6}; this.fouSq='c1'; this.prises=[]; this.pt=null; this.dec=null; this.fly=null; },
+  render(ctx,s,t){
+    const B=this.B, sm=ctx.smooth, inter=s.handles>.5;
+    // ---- figures scriptées : surlignages calculés par CH ----
+    const ray=[]; { const [f,r]=CH.fr('c1'); for(let k=1;k<8;k++){ const q=CH.sq(f+k,r+k); if(!q) break; ray.push(q); if(this.P[q]) break; } }
+    const cib1=CH.cibles(this.P,'c1');
+    this.hV.set(ray.filter(q=>cib1.includes(q)&&!this.P[q]), s.vise);
+    this.pVL.set(ray.filter(q=>cib1.includes(q)&&!!this.P[q]), Math.max(s.vise,s.libre));
+    const cibA=CH.cibles(this.PA,'c1');
+    this.hA.set(cibA.filter(q=>!this.PA[q]), s.ami);
+    this.cercle.setAttribute('opacity',s.ami);
+    const cibS=CH.cibles(this.PS,'a5');
+    this.hS.set(cibS.filter(q=>!this.PS[q]), s.saut);
+    this.pS.set(cibS.filter(q=>!!this.PS[q]), s.saut);
+    this.fS.set('g5','e4', s.saut);
+    this.fL.set('c1','d2', s.libre);
+    this.hX.set(['g5'], Math.max(s.ami,s.saut));
+    // ---- étape interactive : cases et prises de la vraie position ----
+    if(s.handles>.02){
+      const cib=CH.cibles(this.pos,this.fouSq);
+      this.hI.set(cib.filter(q=>!this.pos[q]), s.handles);
+      this.pI.set(cib.filter(q=>!!this.pos[q]), s.handles);
+    } else { this.hI.set([],0); this.pI.set([],0); }
+    this.mo.set(inter?[this.fouSq]:[], s.handles);
+    // ---- pièces ----
+    this.roiW.set('e1',1); this.roiB.set('e8',1);
+    this.amiP.set('e3', Math.max(s.ami,s.handles));
+    this.tourR.set('a5', s.saut); this.pionC.set('c5', s.saut);
+    if(inter) this.fou.set(this.pt||B.pt(this.fouSq), 1);
+    else this.fou.set(ctx.lerp(B.pt('c1'),B.pt('g5'),sm(0,.55,s.prise)), 1-s.saut);
+    const place=(obj,sq,op)=>{
+      const i=this.prises.indexOf(obj);
+      if(i<0){ obj.set(sq,op); return; }
+      if(this.fly&&this.fly.obj===obj){
+        if(this.fly.t0===undefined) this.fly.t0=t;
+        const u=Math.min(1,(t-this.fly.t0)/.7);
+        obj.set(ctx.lerp(this.fly.de,this.SLOT[i],ctx.ease(u)), 1, 1-.34*ctx.ease(u));
+        if(u>=1) this.fly=null;
+        return;
+      }
+      obj.set(this.SLOT[i],1,.66);
+    };
+    if(inter){ place(this.cav,'g5',1); place(this.pionB6,'b6',s.handles); }
+    else{
+      this.pionB6.set('b6', s.handles);
+      if(s.prise>.001){
+        const g=B.pt('g5'), t1=sm(.58,.8,s.prise), t2=sm(.8,1,s.prise);
+        this.cav.set(ctx.lerp(ctx.lerp(g,{x:B.x+B.taille+26,y:g.y},t1),this.SLOT[0],t2), 1, 1-.34*sm(.58,1,s.prise));
+      } else this.cav.set('g5',1);
+    }
+    // ---- panneau : score matériel (CH.valeur) et boîte des prises ----
+    [this.box,this.ico,this.titre,this.nb,this.pts,this.etiq,this.tray].forEach(e=>e.setAttribute('opacity',s.panel));
+    let total;
+    if(inter) total=this.prises.reduce((a,o)=>a+CH.valeur(o.type),0);
+    else total = s.prise>.98 ? CH.valeur('bN') : 0;
+    this.nb.textContent=total;
+    this.nb.setAttribute('fill', total>0?ctx.col.good:ctx.col.muted);
+    this.ou.textContent= inter ? 'fou en '+(this.pt?(B.case(this.pt)||this.fouSq):this.fouSq) : '';
+    this.ou.setAttribute('opacity', s.handles);
+  }
+});
+</script></body></html>

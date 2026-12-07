@@ -98,6 +98,8 @@ VM.run({
     knob=c.el(sliderG,'circle',{cx:843,cy:474,r:14,fill:c.col.panel,stroke:c.col.ink,'stroke-width':3});
     knobDot=c.el(sliderG,'circle',{cx:843,cy:474,r:5,fill:c.col.c3,'pointer-events':'none'});
     c.drag(knob,p=>{ c.stop('L'); c.state.L=0.25+(c.clamp(p.x,706,934)-706)*1.25/228; });
+    knob.dataset.nom='Longueur L du pendule';
+    knob.lumenValeur=()=>`L = ${VM.fmt(c.state.L,2)}\u00A0m`;
     tT=document.getElementById('tT');
     const note=c.el(c.svg,'text',{x:956,y:524,'font-size':16,fill:c.col.muted,'text-anchor':'end'});
     note.textContent='g = 9,81\u00A0m/s² · schéma, pas à l\u2019échelle';

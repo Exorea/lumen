@@ -1,6 +1,6 @@
 # Lumen
 
-Animations interactives pour comprendre les notions de mathématiques, physique-chimie, mécanique, SVT, informatique, art, infographie 3D, et des astuces du quotidien.
+Animations interactives pour comprendre les notions de mathématiques, physique-chimie, mécanique, SVT, informatique, art, infographie 3D, échecs, et des astuces du quotidien.
 
 Site : https://exorea.github.io/lumen/
 

@@ -95,6 +95,11 @@ VM.run({
         const aire2=Math.abs((o1.x-p.x)*(o2.y-p.y)-(o1.y-p.y)*(o2.x-p.x));   // jamais de triangle aplati
         if(c.dist(p,o1)>60&&c.dist(p,o2)>60&&aire2>6000) pts[n]=p;
       });
+      halo.dataset.nom='Sommet '+n;
+      halo.lumenValeur=()=>{
+        const [o1,o2]=['A','B','C'].filter(m=>m!==n).map(m=>pts[m]);
+        return n.toLowerCase()+' = '+ang(o1,pts[n],o2).toFixed(1).replace('.',',')+'°';
+      };
     });
     const pb=layer('panel');
     E.hd=el(pb,'text',{x:690,y:92,fill:col.muted,'font-size':17});

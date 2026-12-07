@@ -116,6 +116,8 @@ VM.run({
       const tx=el(E.sliderG,'text',{x,y:SL.y+26,'text-anchor':'middle','font-size':12,fill:col.muted}); tx.textContent=s;});
     E.halo=el(E.sliderG,'circle',{cx:SL.x0,cy:SL.y,r:20,fill:col.acc,'fill-opacity':0});
     E.grip=el(E.sliderG,'circle',{cx:SL.x0,cy:SL.y,r:11,fill:col.acc,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    E.halo.dataset.nom='Curseur de probabilité p';
+    E.halo.lumenValeur=()=>`p = ${fmt(c.state.p,2)}`;
     c.drag(E.halo,pt=>{
       const x=c.clamp(pt.x,SL.x0,SL.x1);
       c.state.p=.05+(x-SL.x0)/(SL.x1-SL.x0)*.9;

@@ -157,9 +157,11 @@ VM.run({
     this.hKd=c.el(G,'circle',{r:4,fill:C.c2,opacity:0});
     c.drag(this.hC,p=>{ if(c.state.handles<.5) return; c.stop('kc');
       c.state.kc=c.clamp(Math.round(((p.x-730)/35-3)*20)/20,-2,2); });
+    this.hC.dataset.nom='Coude c'; this.hC.lumenValeur=()=>`c = ${fmtS(c.state.kc)}`;
     c.drag(this.hK,p=>{ if(c.state.handles<.5) return; c.stop('kk');
       const yu=(460-p.y)/(130/18);
       c.state.kk=c.clamp(Math.round(yu/(2.6-c.state.kc)*10)/10,3,12); });
+    this.hK.dataset.nom='Pente k'; this.hK.lumenValeur=()=>`k = ${fmtS(c.state.kk)}`;
     // couleurs de la formule
     const q=id=>document.getElementById(id);
     const eF=q('flin'); if(eF) eF.style.color=C.c1;

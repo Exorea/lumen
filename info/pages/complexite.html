@@ -146,6 +146,8 @@ VM.run({
       c.el(this.slG, 'text', { x: x, y: 479, 'font-size': 16, fill: c.col.muted, 'text-anchor': 'middle' }).textContent = String(v);
     });
     this.knob = c.el(this.slG, 'circle', { cx: 857, cy: 445, r: 12, fill: c.col.c4, stroke: c.col.bg, 'stroke-width': 3 });
+    this.knob.dataset.nom = 'Taille des données n';
+    this.knob.lumenValeur = () => `n = ${c.state.n}`;
     c.drag(this.knob, p => {
       c.stop('n');
       c.state.n = Math.round(c.clamp(1 + (p.x - 724) / 214 * 39, 1, 40));

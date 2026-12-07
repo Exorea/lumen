@@ -115,6 +115,8 @@ VM.run({
     E.arrow=el(pn,'line',{stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'});
     E.head=el(pn,'polygon',{fill:col.c3});
     E.hLight=el(hd,'circle',{r:14,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2.5});
+    E.hLight.dataset.nom='Lumière directionnelle';
+    E.hLight.lumenValeur=()=>{ const L=V.norm({x:c.state.lx,y:c.state.ly,z:c.state.lz}); return `L = (${f2(L.x)}, ${f2(L.y)}, ${f2(L.z)})`; };
     c.drag(E.hLight,p=>{
       let ux=(p.x-LC.x)/LR, uy=-(p.y-LC.y)/LR;      // screen y down -> world y up
       const q=ux*ux+uy*uy;

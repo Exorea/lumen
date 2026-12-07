@@ -83,6 +83,8 @@ VM.run({
     const mvB=p=>{ const g=c.clamp((p.y-Y0)/S,.02,.98), A=c.clamp(Math.round(c.state.a),1,6);
       c.stop('b'); c.state.b=c.clamp(Math.round(A*(1-g)/g),1,6); };
     c.drag(this.hA,mvA); c.drag(this.hB,mvB);
+    this.hA.dataset.nom='Côté a'; this.hA.lumenValeur=()=>`a = ${Math.round(c.state.a)}`;
+    this.hB.dataset.nom='Côté b'; this.hB.lumenValeur=()=>`b = ${Math.round(c.state.b)}`;
     // ----- panneau de droite : les aires -----
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:col.panel,stroke:col.line});
     const ti=txt(PA,{x:820,y:76,'font-size':19,'text-anchor':'middle',fill:col.muted});

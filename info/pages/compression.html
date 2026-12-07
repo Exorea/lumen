@@ -168,6 +168,8 @@ VM.run({
     c.el(D.slid,'line',{x1:694,y1:468,x2:946,y2:468,stroke:col.line,'stroke-width':6,'stroke-linecap':'round'});
     D.knob=c.el(D.slid,'circle',{cx:694,cy:468,r:13,fill:col.c3,stroke:col.bg,'stroke-width':3});
     c.drag(D.knob,p=>{ if(c.state.handles<.5) return; c.stop('sm'); c.state.sm=c.clamp((p.x-694)/252,0,1); });
+    D.knob.dataset.nom='Curseur de lissage';
+    D.knob.lumenValeur=()=>VM.fmt(c.clamp(c.state.sm,0,1)*100,0)+'\u00A0%';
   },
   render(c,s,t){
     const col=c.col;

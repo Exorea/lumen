@@ -123,6 +123,8 @@ VM.run({
     // ---------- curseur sur le spectre (étape interactive) ----------
     const UI=c.layer('ui');
     this.cursor=c.el(UI,'circle',{r:13,fill:'#fff',stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.cursor.dataset.nom='Curseur de longueur d’onde';
+    this.cursor.lumenValeur=()=>`λ = ${VM.fmt(c.state.lam,0)}\u00A0nm`;
     c.drag(this.cursor,p=>{ c.stop('lam'); c.state.lam=c.clamp(lamOfY(p.y),400,700); });
 
     // ---------- étiquettes fixes + panneau de relevés (zone panneau, x ≥ 680) ----------

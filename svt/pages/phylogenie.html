@@ -95,6 +95,10 @@ VM.run({
     c.el(P,'text',{x:820,y:468,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent='comparaison des séquences d’ADN';
     // ---------- interaction : on glisse la ligne de balayage ----------
     const setP=pt=>{ c.stop('p'); c.state.p=c.clamp((Y0-pt.y)/(Y0-Y1),0,1); };
+    const valP=()=>`p = ${(c.state.p*100).toFixed(0)} %`;
+    this.sweep.dataset.nom='Ligne de balayage'; this.sweep.lumenValeur=valP;
+    this.hnd.dataset.nom='Poignée du balayage'; this.hnd.lumenValeur=valP;
+    this.hit.dataset.nom='Ligne de balayage'; this.hit.lumenValeur=valP;
     c.drag(this.sweep,setP); c.drag(this.hnd,setP); c.drag(this.hit,setP);
   },
   render(c,s,t){

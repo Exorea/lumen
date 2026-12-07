@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La fourchette</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La fourchette : ligne A lue dans JEU.data('fourchette') (vérifiée par python-chess) :
+   1.Cc7+ Rd7 2.Cxa8. Aucune position ni aucun coup écrit à la main : tout vient de ligne.fens /
+   ligne.moves / CH (cases attaquées, réponses légales, valeur de la tour). */
+const L = JEU.data('fourchette').A, N = L.moves.length, TOUR = CH.valeur('bR');
+VM.run({
+  title:'La fourchette', level:'Tactiques',
+  base:{p:0, atk:0, arr:0, lim:0, take:0, gain:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span>Un cavalier, <b style="color:var(--c1)">deux cibles</b>.</span>',
+  steps:[
+    {caption:'Un cavalier au centre.', state:{atk:1, panel:1}, dur:4600},
+    {caption:'Cc7+ : deux cibles.', tag:'règle', state:{p:1, atk:0, arr:1, formula:1}, tween:1600, dur:5200},
+    {caption:'L’échec passe d’abord.', tag:'limite', state:{p:2, arr:0, lim:1}, tween:1400, dur:5200},
+    {caption:'La tour tombe.', tag:'exemple', state:{p:3, lim:0, take:1, gain:TOUR}, tween:1600, dur:5200},
+    {caption:'Cherche la fourchette.', state:{p:1, take:0, gain:0, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlZones = B.hl('zones', ctx.col.c3);
+    this.hlCav = B.hl('cav', ctx.col.acc);
+    this.dots = B.points('reponses', ctx.col.c3);
+    this.hlTour = B.hl('piege', ctx.col.c2);
+    this.hlPrise = B.hl('prise', ctx.col.good);
+    this.J = JEU.pieces(B, 'pieces');
+    this.arrRoi = B.fleche('fleches', ctx.col.c1);
+    this.arrTour = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau'), T = (at, txt) => { const e = ctx.el(P, 'text', at); if(txt) e.textContent = txt; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.lblButin = T({x:624, y:240, 'font-size':22, fill:ctx.col.muted}, 'Butin des Blancs');
+    this.gainT = T({x:624, y:302, 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.lblSuite = T({x:624, y:360, 'font-size':20, fill:ctx.col.muted}, 'Suite');
+    this.suiteT = T({x:624, y:396, 'font-size':26, fill:ctx.col.ink});
+    this.v = 1;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { this.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 1; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const i0 = Math.min(N, Math.floor(p + 1e-6)), i1 = Math.min(N, Math.ceil(p - 1e-6));
+    const posA = CH.pos(L.fens[i0]), posV = CH.pos(L.fens[i1]);
+    const sq = (pos, x) => Object.keys(pos).find(q => pos[q] === x) || null;
+    const nA = sq(posA, 'wN'), nV = sq(posV, 'wN'), kV = sq(posV, 'bK'), rV = sq(posV, 'bR');
+    // étape 1 : les cases contrôlées par le cavalier
+    this.hlZones.set(nA ? CH.attaques(posA, nA) : [], .8 * s.atk);
+    this.hlCav.set(nA ? [nA] : [], s.atk);
+    // fourchette : flèches quand le cavalier attaque roi et tour à la fois
+    const att = nV ? CH.attaques(posV, nV) : [];
+    const fork = !!(kV && rV && att.includes(kV) && att.includes(rV));
+    const aOp = inter ? (fork ? .9 : 0) : s.arr;
+    this.arrRoi.set(nV || 'a1', kV || 'a1', nV && kV ? aOp : 0);
+    this.arrTour.set(nV || 'a1', rV || 'a1', nV && rV ? aOp : 0);
+    // limite : aux échecs, seules les cases du roi répondent ; la tour reste
+    let replis = [], rSqC = null;
+    if(s.lim > .01){
+      for(let j = 0; j <= N && !rSqC; j++){
+        const q = CH.pos(L.fens[j]);
+        if(JEU.trait(L, j) === 'b' && CH.echec(q, 'b')){
+          const kc = sq(q, 'bK');
+          replis = CH.coups(q, 'b').filter(m => m.de === kc).map(m => m.vers);
+          rSqC = sq(q, 'bR');
+        }
+      }
+    }
+    this.dots.set(replis, s.lim);
+    this.hlTour.set(rSqC ? [rSqC] : [], s.lim);
+    // la tour est prise
+    const cap = L.moves.find(m => m.cap);
+    this.hlPrise.set(cap && s.take > .01 ? [cap.to] : [], s.take);
+    // panneau
+    const g = inter ? (rV ? 0 : TOUR) : s.gain;
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.gainT.textContent = VM.fmt(g, 0) + ' ' + (Math.round(g) < 2 ? 'point' : 'points');
+    this.gainT.setAttribute('fill', g > .5 ? ctx.col.good : ctx.col.muted);
+    this.suiteT.textContent = JEU.texte(L, k);
+    [this.moveT, this.numT, this.lblButin, this.gainT, this.lblSuite, this.suiteT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

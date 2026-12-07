@@ -81,11 +81,15 @@ VM.run({
       tx.textContent=n; E.P[n]={g:gg,halo,dot,tx};
     });
     const angOf=p=>Math.atan2(p.y-O.y,p.x-O.x);
+    E.P.M.halo.dataset.nom='Point M';
+    E.P.M.halo.lumenValeur=()=>`∠AMB = ${fmt(deg(mod(c.state.b-c.state.a,TAU))/2)}`;
     c.drag(E.P.M.halo,p=>{
       p.x=c.clamp(p.x,40,640); p.y=c.clamp(p.y,40,500);
       const delta=mod(c.state.b-c.state.a,TAU);
       c.state.m=snapDeg(alongArc(snapDeg(angOf(p)),c.state.a,c.state.b));
     },()=>c.stop('m'));
+    E.P.A.halo.dataset.nom='Point A';
+    E.P.A.halo.lumenValeur=()=>`∠AOB = ${fmt(deg(mod(c.state.b-c.state.a,TAU)))}`;
     c.drag(E.P.A.halo,p=>{
       p.x=c.clamp(p.x,40,640); p.y=c.clamp(p.y,40,500);
       const na=snapDeg(clampAng(snapDeg(angOf(p)),c.state.b-Math.PI,Math.PI-0.35));
@@ -93,6 +97,8 @@ VM.run({
       const delta=mod(c.state.b-na,TAU);
       c.state.m=snapDeg(clampAng(c.state.m,na+delta+0.12,TAU-delta-0.24));
     },()=>c.stop('a','m'));
+    E.P.B.halo.dataset.nom='Point B';
+    E.P.B.halo.lumenValeur=()=>`∠AOB = ${fmt(deg(mod(c.state.b-c.state.a,TAU)))}`;
     c.drag(E.P.B.halo,p=>{
       p.x=c.clamp(p.x,40,640); p.y=c.clamp(p.y,40,500);
       const nb=snapDeg(clampAng(snapDeg(angOf(p)),c.state.a+0.35,Math.PI-0.35));

@@ -112,6 +112,8 @@ VM.run({
     const hg=el(Lp,'g');
     E.halo=el(hg,'circle',{r:16,fill:col.acc,'fill-opacity':0});
     E.core=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none',opacity:0});
+    E.halo.dataset.nom = 'Curseur de x';
+    E.halo.lumenValeur = () => `x = ${fmt(c.state.x)}`;
     c.drag(E.halo,p=>{ const raw=c.clamp((p.x-SX0)/(SX1-SX0)*10,0,10); c.state.x=Math.round(raw*10)/10; },()=>{ c.stop('x'); });
   },
   render(c,s,t){

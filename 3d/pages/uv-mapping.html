@@ -80,6 +80,8 @@ VM.run({
     let last=null;
     c.drag(EL.bg,p=>{ if(last){ cam.yaw-=(p.x-last.x)*.008; cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,-.15,1.25);} last=p; userCam=true; },
       p=>{last=p;}, ()=>{last=null;});
+    EL.bg.dataset.nom='Vue orbitale';
+    EL.bg.lumenValeur=()=>`yaw ${cam.yaw.toFixed(2)} · pitch ${cam.pitch.toFixed(2)}`;
     // mesh: one group per face (base fill, checker sub-quads, shading overlay, outline, name)
     EL.faces=FACES.map(f=>{
       const g=el(mesh,'g');
@@ -136,6 +138,8 @@ VM.run({
     // draggable UV corner (front face, corner pG)
     EL.hUV=el(hd,'circle',{r:14,fill:col.c1,'fill-opacity':.25,stroke:col.c1,'stroke-width':2.5});
     c.drag(EL.hUV,p=>{ c.state.gu=c.clamp((p.x-SX0)/SS,0,1); c.state.gv=c.clamp((SY1-p.y)/SS,0,1); c.stop('gu','gv'); });
+    EL.hUV.dataset.nom='Coin UV avant';
+    EL.hUV.lumenValeur=()=>`(u, v) = (${c.state.gu.toFixed(2)}, ${c.state.gv.toFixed(2)})`;
   },
   render(c,s,t){
     const {set,col,lerp}=c, V=c.v3;

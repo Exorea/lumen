@@ -103,6 +103,8 @@ VM.run({
     c.el(gVC,'line',{x1:275,y1:174,x2:275,y2:206,stroke:col.c1,'stroke-width':3});
     c.el(gV,'circle',{cx:275,cy:190,r:5,fill:col.c1});
     c.drag(gV,p=>{ c.stop('vanne'); c.state.vanne=c.clamp((250-p.y)/160,0,1); });
+    gV.dataset.nom='Vanne d’admission';
+    gV.lumenValeur=()=>`vanne = ${VM.fmt(c.state.vanne*100,0)} %`;
     // étiquettes
     c.el(M,'text',{x:40,y:70,fill:col.muted,'font-size':18}).textContent='schéma sans frottement';
     c.el(M,'text',{x:124,y:182,fill:col.muted,'font-size':18}).textContent='chaudière';

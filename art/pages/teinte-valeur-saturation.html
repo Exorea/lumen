@@ -28,7 +28,11 @@ VM.run({
       ART.text(c,p,X,YS[i]-28,n,{'font-size':22,'text-anchor':'start'});
       el(p,'rect',{x:X,y:YS[i]-14,width:W,height:28,rx:14,fill:`url(#g${i})`,stroke:col.line});
       const up=el(p,'circle',{cy:YS[i],r:18,fill:'none',stroke:'#fff','stroke-width':5});
-      const hit=el(p,'circle',{cy:YS[i],r:24,fill:'#fff','fill-opacity':.01}); c.drag(hit,q=>{ if(c.state.fr>.5) u[i]=c.clamp((q.x-X)/W,0,1); });
+      const hit=el(p,'circle',{cy:YS[i],r:24,fill:'#fff','fill-opacity':.01});
+      hit.dataset.nom=['Curseur de teinte','Curseur de saturation','Curseur de luminosité'][i];
+      hit.lumenValeur=()=>{const sa=c.state,h=c.lerp(sa.h,u[0]*360,sa.fr),S=c.lerp(sa.s,u[1],sa.fr),l=c.lerp(sa.l,.04+.92*u[2],sa.fr);
+        return i===0?`h = ${h.toFixed(0)} °`:i===1?`S = ${(S*100).toFixed(0)} %`:`l = ${((l-.04)/.92*100).toFixed(0)} %`;};
+      c.drag(hit,q=>{ if(c.state.fr>.5) u[i]=c.clamp((q.x-X)/W,0,1); });
       return {p,st,up,hit}; });
     this.two=c.layer('two'); this.ty=el(this.two,'rect',{x:120,y:90,width:350,height:330,rx:18}); this.tb=el(this.two,'rect',{x:530,y:90,width:350,height:330,rx:18});
     this.tl=[295,705].map(x=>ART.text(c,this.two,x,470,'',{'font-size':26,'font-weight':700}));

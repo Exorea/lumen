@@ -93,6 +93,8 @@ VM.run({
     this.curDot=c.el(GC,'circle',{r:8,fill:c.col.c4,stroke:bg,'stroke-width':3});
     this.hit=c.el(GC,'circle',{r:22,fill:'transparent'});
     c.drag(this.hit,p=>{ c.stop('t'); c.state.t=c.clamp((p.x-L)/(R-L)*TMAX,0,TMAX); });
+    this.hit.dataset.nom='Curseur du temps';
+    this.hit.lumenValeur=()=>`t = ${VM.fmt(c.clamp(c.state.t,0,TMAX),2)}${U}j`;
     // marque t₁/₂ (orange) : lecture à mi-hauteur
     const x12=X(T12), y12=Y(0.5);
     const GM=c.layer('marks'); this.gM=GM;

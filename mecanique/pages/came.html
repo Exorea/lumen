@@ -62,7 +62,9 @@ VM.run({
     let aOff=0;
     c.drag(this.came,(p)=>{ c.stop('ang'); c.state.ang=aOff+Math.atan2(p.x-CX,CY-p.y)*180/Math.PI; },
       (p)=>{ aOff=((c.state.ang%360)+360)%360-Math.atan2(p.x-CX,CY-p.y)*180/Math.PI; });
+    this.came.dataset.nom='Came'; this.came.lumenValeur=()=>`angle = ${Math.round(((c.state.ang%360)+360)%360)}°`;
     c.drag(this.poignee,(p)=>{ c.stop('hLobe'); c.state.hLobe=Math.round(c.clamp(c.dist(p,{x:CX,y:CY})-RBASE,6,40)*2)/2; });
+    this.poignee.dataset.nom='Hauteur de la bosse'; this.poignee.lumenValeur=()=>`levée max = ${VM.fmt(c.state.hLobe,1)} mm`;
     this.profil(26);
   },
   profil(h){

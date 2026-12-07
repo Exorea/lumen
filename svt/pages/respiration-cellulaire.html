@@ -96,6 +96,8 @@ VM.run({
     this.sFill=c.el(PAN,'line',{x1:730,y1:470,x2:730,y2:470,stroke:c.col.acc,'stroke-width':6,'stroke-linecap':'round'});
     this.sH=c.el(PAN,'circle',{cx:730,cy:470,r:10,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
     this.sGrip=c.el(PAN,'circle',{cx:730,cy:470,r:22,fill:c.col.acc,'fill-opacity':0});
+    this.sGrip.dataset.nom='Nombre de glucoses';
+    this.sGrip.lumenValeur=()=>`g = ${Math.round(c.state.g)} glucoses`;
     c.drag(this.sGrip,pt=>{ c.stop('g'); c.state.g=c.clamp((pt.x-730)/207*10,0,10); });
   },
   render(c,s,t){

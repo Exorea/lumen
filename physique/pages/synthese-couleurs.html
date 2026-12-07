@@ -141,6 +141,8 @@ VM.run({
       const val=txt(SL,940,o.y+6,'0',o.col,16,'end',700); val.setAttribute('font-family','ui-monospace,Menlo,monospace');
       txt(SL,740,o.y+18,'0',c.col.muted,16,'middle');
       txt(SL,900,o.y+18,'255',c.col.muted,16,'middle');
+      h.dataset.nom='Curseur '+(o.lab==='R'?'rouge':o.lab==='V'?'vert':'bleu');
+      h.lumenValeur=()=>`${o.lab} = ${Math.round(c.state[o.k])}`;
       c.drag(h,p=>{ c.stop(o.k); c.state[o.k]=Math.round(c.clamp((p.x-740)/160,0,1)*255); });
       return {fill,h,val,k:o.k}; });
     c.set(SL,{opacity:0});

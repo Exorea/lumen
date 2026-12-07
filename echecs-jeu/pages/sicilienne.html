@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La défense sicilienne</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La défense sicilienne, ligne A = la Najdorf. Coups lus dans JEU.data('sicilienne') (vérifiés par python-chess) :
+   1.e4 c5 2.Cf3 d6 3.d4 cxd4 4.Cxd4 Cf6 5.Cc3 a6. Aucune position écrite à la main :
+   pions centraux, cases attaquées et majorités calculées par CH à chaque image. */
+const L = JEU.data('sicilienne').A, N = L.moves.length;
+VM.run({
+  title:'La défense sicilienne', level:'Ouvertures',
+  base:{p:0, asym:0, centre:0, ech:0, maj:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b>Sicilienne :</b> échanger <b style="color:var(--c2)">c</b> contre <b style="color:var(--c4)">d</b>.</span>',
+  steps:[
+    {caption:'c5 : réponse asymétrique.', tag:'règle', state:{p:2, panel:1, asym:1}, tween:4600, dur:6000},
+    {caption:'Le centre se prépare.', state:{p:5, asym:0, centre:1}, tween:3600, dur:5600},
+    {caption:'L’échange c contre d.', tag:'exemple', state:{p:7, centre:0, ech:1}, tween:2600, dur:5600},
+    {caption:'Chaque camp sa majorité.', tag:'limite', state:{p:10, ech:0, maj:1, formula:1}, tween:3200, dur:6400},
+    {caption:'À toi : assume le déséquilibre.', state:{p:5, handles:1}, tween:1600, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlKey = B.hl('cles', ctx.col.c1);
+    this.hlCentre = B.hl('centre', ctx.col.c3);
+    this.hlMajW = B.hl('majW', ctx.col.c4);
+    this.hlMajB = B.hl('majB', ctx.col.c2);
+    this.dots = B.points('controlees', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.echA = B.fleche('fleches', ctx.col.c1);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Pions au centre');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.valW = T({x:936, y:286, 'text-anchor':'end', 'font-size':28, 'font-weight':700, fill:ctx.col.c4});
+    this.valN = T({x:936, y:336, 'text-anchor':'end', 'font-size':28, 'font-weight':700, fill:ctx.col.c2});
+    this.labMaj = T({x:624, y:366, 'font-size':22, fill:ctx.col.muted}, 'Majorités');
+    this.labDame = T({x:624, y:398, 'font-size':22, fill:ctx.col.ink}, 'Aile dame');
+    this.labRoi = T({x:624, y:430, 'font-size':22, fill:ctx.col.ink}, 'Aile roi');
+    this.valMajW = T({x:936, y:398, 'text-anchor':'end', 'font-size':22, 'font-weight':700, fill:ctx.col.c4});
+    this.tMajWw = ctx.el(this.valMajW, 'tspan', {fill:ctx.col.c4});
+    this.tMajWs = ctx.el(this.valMajW, 'tspan', {fill:ctx.col.muted});
+    this.tMajWb = ctx.el(this.valMajW, 'tspan', {fill:ctx.col.c2});
+    this.valMajB = T({x:936, y:430, 'text-anchor':'end', 'font-size':22, 'font-weight':700, fill:ctx.col.c4});
+    this.tMajBw = ctx.el(this.valMajB, 'tspan', {fill:ctx.col.c4});
+    this.tMajBs = ctx.el(this.valMajB, 'tspan', {fill:ctx.col.muted});
+    this.tMajBb = ctx.el(this.valMajB, 'tspan', {fill:ctx.col.c2});
+    const self = this;
+    this.v = 5;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:470, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 5; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.max(0, Math.min(N, Math.round(s.p))));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))]);
+    // étape 1 : e4 et c5 ; le pion noir vise le flanc (b4, d4), jamais e4
+    this.hlKey.set(s.asym > .01 ? ['e4', 'c5'] : [], s.asym);
+    this.dots.set(pos['c5'] === 'bP' ? CH.attaques(pos, 'c5') : [], s.asym);
+    // étape 2 : le carré central c5 d6 d4 e4
+    this.hlCentre.set(s.centre > .01 ? ['c5', 'd6', 'd4', 'e4'] : [], s.centre);
+    // étape 3 : le pion c part contre le pion d
+    this.echA.set('c5', 'd4', s.ech);
+    // étape 4 : majorités calculées depuis la position (Blancs aile dame, Noirs aile roi)
+    const pions = c => Object.keys(pos).filter(q => pos[q] === c + 'P');
+    const fl = (list, files) => list.filter(q => files.indexOf(q[0]) >= 0);
+    const w = pions('w'), b = pions('b');
+    this.hlMajW.set(fl(w, 'abc'), s.maj);
+    this.hlMajB.set(fl(b, 'defgh'), s.maj);
+    // manipulation : le dernier coup joué
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .7 * s.handles : 0);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.valW.textContent = fl(w, 'de').sort().join(' ') || '—';
+    this.valN.textContent = fl(b, 'de').sort().join(' ') || '—';
+    this.tMajWw.textContent = 'Blancs ' + fl(w, 'abc').length;
+    this.tMajWs.textContent = ' · ';
+    this.tMajWb.textContent = 'Noirs ' + fl(b, 'abc').length;
+    this.tMajBw.textContent = 'Blancs ' + fl(w, 'defgh').length;
+    this.tMajBs.textContent = ' · ';
+    this.tMajBb.textContent = 'Noirs ' + fl(b, 'defgh').length;
+    [this.moveT, this.numT, this.valW, this.valN].forEach(e => e.setAttribute('opacity', s.panel));
+    [this.labMaj, this.labDame, this.labRoi, this.valMajW, this.valMajB].forEach(e => e.setAttribute('opacity', s.maj));
+  }
+});
+</script></body></html>

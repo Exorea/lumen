@@ -96,6 +96,8 @@ VM.run({
     E.sVal=el(Lp0,'text',{x:818,y:418,'text-anchor':'middle','font-size':16,class:'mono',fill:col.acc,opacity:0});
     E.sKnob=el(Lp0,'circle',{r:9,fill:col.acc,stroke:col.bg,'stroke-width':2,opacity:0});
     E.sHalo=el(Lh,'circle',{r:18,fill:col.acc,'fill-opacity':0,stroke:col.acc,'stroke-width':2,opacity:0});
+    E.sHalo.dataset.nom='Curseur de brillance n';
+    E.sHalo.lumenValeur=()=>`n = ${Math.round(c.state.shin)}`;
     c.drag(E.sHalo,p=>{const t=c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1);c.state.shin=Math.pow(2,1+6*t);c.stop('shin');});
     /* ---- big sphere: static geometry, precompute screen points, visibility, painter order ---- */
     const big=spherePatches(NLON,NLAT,1);
@@ -117,6 +119,8 @@ VM.run({
     E.lRay=el(Ls,'line',{stroke:col.c3,'stroke-width':1.6,'stroke-dasharray':'5 6',opacity:0});
     E.lDot=el(Ls,'circle',{r:7,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
     E.lHalo=el(Lh,'circle',{r:18,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
+    E.lHalo.dataset.nom='Lumière sur la sphère';
+    E.lHalo.lumenValeur=()=>`L (y = ${c.state.ly.toFixed(2)}, z = ${c.state.lz.toFixed(2)})`;
     c.drag(E.lHalo,p=>{                                   // unproject pointer onto the yz-plane
       p={x:c.clamp(p.x,700,945),y:c.clamp(p.y,100,470)};
       let y=c.state.ly,z=c.state.lz;
@@ -148,6 +152,8 @@ VM.run({
     E.arcLab=el(Ld,'text',{fill:col.ink,'font-size':18,'font-style':'italic','text-anchor':'middle',opacity:0}); E.arcLab.textContent='α';
     E.dlDot=el(Ld,'circle',{r:7,fill:col.c3,stroke:col.bg,'stroke-width':1.5,opacity:0});
     E.dlHalo=el(Lh,'circle',{r:18,fill:col.c3,'fill-opacity':0,stroke:col.c3,'stroke-width':2,opacity:0});
+    E.dlHalo.dataset.nom='Lumière en vue de côté';
+    E.dlHalo.lumenValeur=()=>`L (y = ${c.state.ly.toFixed(2)}, z = ${c.state.lz.toFixed(2)})`;
     c.drag(E.dlHalo,p=>{                                   // drag inside the diagram plane
       let a=c.clamp((p.x-C2.x)/S,LZMIN,LZMAX), b=c.clamp(-(p.y-C2.y)/S,LYMIN,LYMAX);  // a=z, b=y
       let r=Math.hypot(a,b); if(r>RMAX){a*=RMAX/r;b*=RMAX/r;} if(r<RMIN&&r>1e-6){a*=RMIN/r;b*=RMIN/r;}

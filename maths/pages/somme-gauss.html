@@ -80,6 +80,8 @@ VM.run({
     E.pvList=el(E.panelG,'text',{x:820,y:432,fill:col.muted,'font-size':18,'text-anchor':'middle',class:'mono'});
     E.handle=el(E.panelG,'circle',{r:11,fill:col.c3,stroke:col.bg,'stroke-width':2});
     E.halo=el(E.panelG,'circle',{r:20,fill:col.c3,'fill-opacity':0});
+    E.halo.dataset.nom='Curseur du nombre n';
+    E.halo.lumenValeur=()=>`n = ${c.state.n}`;
     c.drag(E.halo,p=>{
       const n=Math.round(2+(c.clamp(p.x,SL.x0,SL.x1)-SL.x0)/(SL.x1-SL.x0)*(NMAX-2));
       c.state.n=c.clamp(n,2,NMAX);

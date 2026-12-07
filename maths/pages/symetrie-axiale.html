@@ -70,6 +70,9 @@ VM.run({
       ti.textContent=NOMS[i]+'′'; E.ilab.push(ti);
       const h=el(Lh,'circle',{r:16,fill:col.acc,'fill-opacity':0});
       E.halos.push(h);
+      h.dataset.nom=`Sommet ${NOMS[i]}`;
+      h.lumenValeur=()=>{ const n=nrm(clampAng(c.state.ang));
+        return `${NOMS[i]} à ${(Math.abs((pts[i].x-O.x)*n.x+(pts[i].y-O.y)*n.y)/ECHELLE).toFixed(1).replace('.',',')} cm de (d)`; };
       c.drag(h,p=>{ // déplace le sommet i : l'image suit en direct
         let q={x:c.clamp(p.x,60,300),y:c.clamp(p.y,60,480)};
         const nn=nrm(clampAng(c.state.ang));
@@ -102,6 +105,8 @@ VM.run({
     E.rotCore=el(Lh,'circle',{r:7,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
     E.rotLab=el(Lh,'text',{fill:col.acc,'font-size':24,'font-weight':700,'pointer-events':'none','text-anchor':'middle','dominant-baseline':'central'});
     E.rotLab.textContent='↻';
+    E.rotHalo.dataset.nom='Inclinaison de l\'axe (d)';
+    E.rotHalo.lumenValeur=()=>(clampAng(c.state.ang)*180/Math.PI).toFixed(1).replace('.',',')+'°';
     c.drag(E.rotHalo,p=>{ c.state.ang=clampAng(Math.atan2(p.x-O.x,p.y-O.y)); },()=>{ c.stop('ang'); });
   },
   render(c,s,t){

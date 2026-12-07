@@ -81,6 +81,9 @@ VM.run({
       if(!isFinite(u)) return;
       c.stop('udrag'); c.state.udrag=c.clamp(u,0,1);
     };
+    this.hit.dataset.nom='Soleil dans le ciel';
+    this.hit.lumenValeur=()=>{const st=c.state,az=90+180*st.udrag*(1-2*st.hemi);
+      return 'azimut '+Math.round(((az%360)+360)%360)+'\u00B0';};
     c.drag(this.hit,pose,pose);
     // ----- le marcheur, vu de dessus (tourné vers le haut par défaut) -----
     this.walk=c.el(MA,'g',{opacity:0});
@@ -157,6 +160,8 @@ VM.run({
     this.btnT.style.pointerEvents='none';
     this.btnT.textContent='hémisphère\u00A0: nord';
     const flip=()=>{ c.stop('hemi'); c.state.hemi=(c.state.hemi>0.5)?0:1; };
+    this.btn.dataset.nom='Bascule d\u2019h\u00E9misph\u00E8re';
+    this.btn.lumenValeur=()=>'h\u00E9misph\u00E8re '+(c.state.hemi>0.5?'sud':'nord');
     c.drag(this.btn,()=>{},flip);
     // ----- formule -----
     c.formula.innerHTML='<span>midi\u00A0:\u00A0</span>'

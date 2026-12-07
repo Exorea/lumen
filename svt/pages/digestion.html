@@ -107,6 +107,8 @@ VM.run({
     c.drag(this.grip,pt=>{let bi=0,bd=1e18;
       for(let i=0;i<this.samples.length;i++){const s=this.samples[i],d=(s.x-pt.x)*(s.x-pt.x)+(s.y-pt.y)*(s.y-pt.y);if(d<bd){bd=d;bi=i;}}
       c.stop('p'); c.state.p=c.clamp(this.lToP(this.samples[bi].L),0,1);});
+    this.grip.dataset.nom='Bouchée dans le tube digestif';
+    this.grip.lumenValeur=()=>this.organ(this.paramToL(c.state.p)).nom;
 
     // ---------- zoom : villosités (x 400–640) ----------
     const Z=c.layer('zoom');

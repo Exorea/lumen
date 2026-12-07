@@ -73,6 +73,12 @@ VM.run({
     this.dayT=c.el(LP,'text',{'font-size':24,'font-weight':700,'text-anchor':'middle',fill:c.col.acc,opacity:0});
     this.dayT.textContent='15';
     this.hitLp=c.el(LP,'circle',{r:26,fill:'transparent'});
+    this.hitLp.dataset.nom='Loupe de la date';
+    this.hitLp.lumenValeur=()=>{
+      const S=c.clamp(Math.round(c.state.sel),1,365);
+      let mm=0; for(let m=11;m>=0;m--){ if(CUM[m]<S){mm=m;break;} }
+      return (S-CUM[mm])+'/'+(mm+1);
+    };
     c.drag(this.hitLp, p=>{
       const col=c.clamp(Math.floor((p.x-42)/149.5),0,3);
       const row=c.clamp(Math.floor((p.y-40)/153),0,2);

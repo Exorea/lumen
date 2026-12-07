@@ -78,6 +78,8 @@ VM.run({
     c.drag(this.ld,p=>{ c.stop('alpha');
       const phi=Math.atan2(CY-p.y,p.x-CX)*180/Math.PI;
       c.state.alpha=c.clamp(180-phi,26,154); });
+    this.ld.dataset.nom='Charge sur la voûte';
+    this.ld.lumenValeur=()=>`γ = ${VM.fmt(Math.min(c.state.alpha,180-c.state.alpha),0)}\u00A0°`;
     // exemples (étape 6) : pont du Gard en trois rangées d’arches, cathédrale gothique
     const E=c.layer('ex'); this.exl=E;
     const arc=(x,y,r)=>`M${x-r} ${y} A${r} ${r} 0 0 1 ${x+r} ${y}`;

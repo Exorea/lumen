@@ -119,6 +119,8 @@ VM.run({
     balVal=txt(B,892,410,'0'+NB+'g',c.col.muted,{'font-size':20,'font-weight':700});
 
     // poignée : u = (506 − x)/400, borné dans [0 ; 1] → piston entre x = 120 et x = 520
+    grab.dataset.nom='Poignée du piston';
+    grab.lumenValeur=()=>`V = ${VM.fmt(60-45*c.state.u,0)}${NB}mL`;
     c.drag(grab,
       p=>{ c.stop('u'); c.state.u=c.clamp((506-p.x+grabDx)/400,0,1); },
       p=>{ grabDx=p.x-(506-400*c.state.u); });

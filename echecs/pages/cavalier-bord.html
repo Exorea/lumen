@@ -1,0 +1,91 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le cavalier au centre ou au bord</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le cavalier au centre ou au bord : 8 cases en d4, 4 au bord, 2 au coin, puis la carte des sauts
+   (une couleur et un nombre par case, calculés par CH.cibles sur un plateau vide, jamais en dur). */
+function mix(a,b,t){ const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
+  const c=i=>Math.round(((pa>>i)&255)+(((pb>>i)&255)-((pa>>i)&255))*t).toString(16).padStart(2,'0');
+  return '#'+c(16)+c(8)+c(0); }
+VM.run({
+  title:'Le cavalier au centre ou au bord', level:'Les pièces',
+  base:{edge:0, coin:0, cav:0, moves:0, panel:0, map:0, ghost:0, formula:0, handles:0},
+  steps:[
+    {caption:'Au centre : 8 cases possibles.', state:{cav:1, moves:1, panel:1}, dur:3600},
+    {caption:'Au bord : 4 cases seulement.', state:{edge:1}, dur:4600, tag:'exemple'},
+    {caption:'Au coin a1 : 2 cases.', state:{coin:1}, dur:4600, tag:'exemple'},
+    {caption:'Chaque case, son nombre de sauts.', state:{cav:0, moves:0, map:1, formula:1}, dur:7000, tag:'règle'},
+    {caption:'« Cavalier au bord, cavalier mort. »', state:{cav:1, coin:0, map:.35, ghost:1, moves:1}, dur:6000, tag:'limite'},
+    {caption:'À toi : glisse le cavalier.', state:{ghost:0, handles:1}, hold:true}
+  ],
+  formula:'<span>Centre : 8 cases · bord : 4 · coin : 2</span>',
+  hint:'✋ glisse le cavalier sur une autre case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // carte des sauts : nombre de sauts depuis chaque case (CH.cibles, plateau vide)
+    const Lc=ctx.layer('carte');
+    this.gRects=ctx.el(Lc,'g',{opacity:0});
+    this.gTxt=ctx.el(Lc,'g',{opacity:0});
+    for(let f=0;f<8;f++) for(let r=0;r<8;r++){
+      const sq=CH.sq(f,r), pos={}; pos[sq]='wN';
+      const n=CH.cibles(pos,sq).length, x=B.x+f*B.c, y=B.y+(7-r)*B.c;
+      ctx.el(this.gRects,'rect',{x:x,y:y,width:B.c,height:B.c,fill:mix(ctx.col.muted,ctx.col.c2,(n-2)/6)});
+      const tx=ctx.el(this.gTxt,'text',{x:x+B.c/2,y:y+B.c/2+7,'text-anchor':'middle','font-size':21,'font-weight':700,fill:ctx.col.ink});
+      tx.textContent=n;
+    }
+    this.centre=CH.cibles({d4:'wN'},'d4'); // les 8 cases qu'il aurait au centre
+    this.cases=B.hl('cases',ctx.col.c2);
+    this.ombres=B.hl('ombres',ctx.col.c2);
+    this.ghost=B.piece('wN','d4','pieces');
+    this.cav=B.piece('wN','d4','pieces');
+    this.sq='a4'; this.pt=null; this.dec=null;
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82) scale(1)'}); this.ico.innerHTML=ECH.dessin('wN');
+    this.nb=ctx.el(L,'text',{x:825,y:288,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:332,'text-anchor':'middle','font-size':26,fill:ctx.col.ink}); this.lbl.textContent='cases possibles';
+    this.lbl2=ctx.el(L,'text',{x:825,y:366,'text-anchor':'middle','font-size':26,fill:ctx.col.c2});
+    this.ou=ctx.el(L,'text',{x:825,y:450,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    const self=this;
+    ctx.drag(this.cav.g,
+      p=>{ if(ctx.state.handles<.5) return; if(!self.dec) self.dec={x:0,y:0};
+        self.pt={x:ctx.clamp(p.x+self.dec.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                 y:ctx.clamp(p.y+self.dec.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
+      p=>{ const q=B.pt(self.sq); self.dec={x:q.x-p.x,y:q.y-p.y}; },
+      ()=>{ const c=self.pt?B.case(self.pt):null; self.pt=null; if(c) self.sq=c; });
+  },
+  reset(){ this.sq='a4'; this.pt=null; this.dec=null; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5;
+    const sq=inter?this.sq:(s.coin>.5?'a1':(s.edge>.5?'a4':'d4'));
+    let survol=null;
+    if(inter&&this.pt){ const c=B.case(this.pt); if(c) survol=c; }
+    const eff=survol||sq;
+    const cibles=CH.cibles({[eff]:'wN'},eff);
+    // carte de chaleur en fond (pleine à l'étape 4, pâle ensuite)
+    this.gRects.setAttribute('opacity',.8*s.map);
+    this.gTxt.setAttribute('opacity',s.map);
+    // cases possibles du cavalier, et le rappel du centre pour le dicton
+    this.cases.set(cibles, inter?1:s.moves);
+    this.ombres.set(this.centre,.5*s.ghost);
+    this.ghost.set('d4',.35*s.ghost);
+    // position du cavalier : le doigt, ou le vol d4 → a4 → a1 avec un saut
+    let pt,k=1;
+    if(inter) pt=this.pt||B.pt(this.sq);
+    else{ const a=B.pt('d4'), b=B.pt('a4'), c=B.pt('a1');
+      const w=Math.sin(Math.PI*s.edge)+Math.sin(Math.PI*s.coin);
+      pt={x:ctx.lerp(ctx.lerp(a.x,b.x,s.edge),c.x,s.coin),
+          y:ctx.lerp(ctx.lerp(a.y,b.y,s.edge),c.y,s.coin)-26*w};
+      k=1+.28*w; }
+    this.cav.set(pt,s.cav,k);
+    // panneau : compteur en grand, position en direct
+    const dic=s.ghost>.5;
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    this.nb.textContent=cibles.length;
+    this.nb.setAttribute('fill',dic?ctx.col.c1:ctx.col.c2); this.nb.setAttribute('opacity',s.panel);
+    this.lbl.textContent=dic?'cases au bord':'cases possibles'; this.lbl.setAttribute('opacity',s.panel);
+    this.lbl2.textContent=dic?this.centre.length+' au centre':''; this.lbl2.setAttribute('opacity',s.panel);
+    this.ou.textContent='cavalier en '+eff; this.ou.setAttribute('opacity',s.panel*s.cav);
+  }
+});
+</script></body></html>

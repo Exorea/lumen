@@ -93,6 +93,8 @@ VM.run({
     [['évaporation',0.125,450],['condensation',0.35,468],['précipitations',0.55,450],['ruissellement',0.75,468],['infiltration',0.925,450]]
       .forEach(([n,q,y])=>txt(SL,60+560*q,y,n,c.col.muted,{'text-anchor':'middle'}));
     this.handle=c.el(SL,'circle',{cx:60,cy:482,r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    this.handle.dataset.nom='Curseur du cycle de l’eau';
+    this.handle.lumenValeur=()=>`p = ${(c.state.p*100).toFixed(0)}\u00A0%`;
     c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-60)/560,0,1); });
     // ---------- panneau ----------
     const PA=c.layer('panel');

@@ -136,6 +136,8 @@ VM.run({
     txt(S,735,476,'0,05'+NB+'A',mut,16,'start');
     txt(S,855,476,'0,50'+NB+'A',mut,16,'end');
     c.set(S,{opacity:0});
+    this.hI.dataset.nom='Curseur d’intensité I';
+    this.hI.lumenValeur=()=>`I = ${VM.fmt(Math.max(c.state.ival,0.05),2)}${NB}A`;
     c.drag(this.hI,p=>{c.stop('ival');
       const v=0.05+c.clamp((p.x-735)/120,0,1)*0.45;
       c.state.ival=Math.round(v*100)/100;});

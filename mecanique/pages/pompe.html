@@ -87,6 +87,8 @@ VM.run({
     this.tS=c.el(G,'text',{x:445,y:215,'font-size':18,'font-weight':700,'text-anchor':'middle',fill:c.col.bg,opacity:0});
     this.tS.textContent='20\u00a0cm²';
     // ----- poignée interactive -----
+    this.poignee.dataset.nom='Poignée du piston';
+    this.poignee.lumenValeur=()=>`V pompé = ${c.state.cum.toFixed(0)} cm³`;
     c.drag(this.poignee,p=>{
       c.stop('pist','asp','ref');
       const st=c.state, hy=c.clamp(p.y-grab,56,176);

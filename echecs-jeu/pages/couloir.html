@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le mat du couloir</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le mat du couloir. Aucun coup ni position écrits à la main : tout vient de JEU.data('couloir'),
+   vérifié par python-chess. Ligne A : 1.Te8# (le mur). Ligne B : 1…h6 2.Te8+ Rh7 (le trou).
+   q = scénario continu, fonction pure de l'état : 0→1 la ligne A joue Te8# ; 1→2 retour au départ ;
+   2→3 la ligne B joue h6 ; 3→5 Te8+ puis Rh7. */
+const DATA = JEU.data('couloir'), LA = DATA.A, LB = DATA.B, NB = LB.moves.length;
+const VOIS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+function voisinsRoi(pos){
+  const k = CH.roi(pos, 'b'); if(!k) return [];
+  const [f, r] = CH.fr(k);
+  return VOIS.map(([a, b]) => CH.sq(f+a, r+b)).filter(Boolean);
+}
+function couvertes(pos){
+  // voisines vides du roi couvertes par les Blancs, même derrière lui (rayon X de la tour)
+  const k = CH.roi(pos, 'b'); if(!k) return [];
+  const sans = { ...pos }; delete sans[k];
+  return voisinsRoi(pos).filter(q => !pos[q] && CH.attaquee(sans, q, 'w'));
+}
+const posMat = CH.pos(LA.fens[LA.moves.length]); // position du mat (après Te8#)
+const roiMat = CH.roi(posMat, 'b');
+const attMat = Object.keys(posMat).find(q => posMat[q][0] === 'w' && CH.attaques(posMat, q).includes(roiMat)) || LA.moves[0].to;
+const COUVMAT = couvertes(posMat); // f8 et h8, calculées
+const mvFuite = LB.moves[NB-1]; // la fuite du roi noir
+const PORTE = mvFuite.to; // la case libérée par h6
+function scene(q){
+  if(q <= 1) return { L: LA, p: q };
+  if(q <= 2) return { L: LA, p: 2-q };
+  return { L: LB, p: q-2 };
+}
+VM.run({
+  title:'Le mat du couloir', level:'Mats types',
+  base:{q:0, mur:0, mat:0, trou:0, fuite:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur, bascule A / B',
+  formula:'<span><b style="color:var(--c3)">Mur</b> sans <b style="color:var(--c2)">trou</b> : couloir <b style="color:var(--c1)">fatal</b>.</span>',
+  steps:[
+    {caption:'Le roi derrière son mur.', state:{panel:1, mur:1}, dur:4200},
+    {caption:'Te8# : couloir.', tag:'règle', state:{q:1, mat:1}, tween:1800, dur:5200},
+    {caption:'h6 : le trou de fuite.', tag:'contre-exemple', state:{q:3, mat:0, trou:1}, tween:2400, dur:5200},
+    {caption:'Te8+ Rh7.', tag:'exemple', state:{q:5, fuite:1}, tween:3000, dur:5200},
+    {caption:'Fais toujours un trou.', state:{q:2, trou:0, fuite:0, handles:1, formula:1}, tween:2200, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlMur = B.hl('surligne', ctx.col.c3);     // le mur de pions
+    this.hlPorte = B.hl('surligne', ctx.col.c2);   // le trou
+    this.hlRoi = B.hl('surligne', ctx.col.good);   // roi mat ou sauvé
+    this.hCouv = B.hl('surligne', ctx.col.c1);     // cases couvertes pendant l'échec
+    this.hCouvMat = B.hl('surligne', ctx.col.c1);  // cases couvertes au mat
+    this.J = JEU.pieces(B, 'pieces');
+    this.fCoup = B.fleche('fleches', ctx.col.c1);   // le coup de la tour
+    this.fAtt = B.fleche('fleches', ctx.col.c1);   // l'attaque sur le roi
+    this.fTrou = B.fleche('fleches', ctx.col.c2);  // le pion qui ouvre
+    this.fFuite = B.fleche('fleches', ctx.col.good); // la fuite du roi
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:124, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:166, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.traitT = T({x:780, y:216, 'text-anchor':'middle', 'font-size':24, fill:ctx.col.ink});
+    this.verdict = T({x:780, y:268, 'text-anchor':'middle', 'font-size':32, 'font-weight':700, fill:ctx.col.good});
+    const C = ctx.layer('curseur'), U = (at, s) => { const e = ctx.el(C, 'text', at); if(s) e.textContent = s; return e; };
+    this.labA = U({x:720, y:322, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.muted}, 'A · le mur');
+    this.labB = U({x:860, y:322, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.ink}, 'B · le trou');
+    ctx.el(C, 'line', {x1:700, y1:352, x2:880, y2:352, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    ctx.el(C, 'circle', {cx:720, cy:352, r:7, fill:ctx.col.muted});
+    ctx.el(C, 'circle', {cx:860, cy:352, r:7, fill:ctx.col.muted});
+    this.togH = ctx.el(C, 'circle', {cx:860, cy:352, r:16, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3});
+    this.v = 0; this.lin = LB;
+    const choisi = pt => { self.lin = pt.x < 780 ? LA : LB; self.v = Math.min(self.v, self.lin.moves.length); };
+    ctx.drag(this.togH, choisi, choisi);
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:NB, color:ctx.col.acc},
+      v => { self.v = Math.min(v, self.lin.moves.length); self.scrub.set(self.v); });
+    this.scrubL = C;
+  },
+  reset(){ this.v = 0; this.lin = LB; },
+  render(ctx, s){
+    const inter = s.handles > .5;
+    const sc = inter ? { L: this.lin, p: this.v } : scene(Math.max(0, Math.min(5, s.q)));
+    const L = sc.L, N = L.moves.length, p = sc.p;
+    this.J.play(L, p);
+    const k = Math.min(N, Math.floor(p + 1e-6));
+    this.scrub.set(inter ? this.v : Math.min(N, Math.round(p)));
+    this.scrubL.setAttribute('opacity', s.handles);
+    const pos = CH.pos(L.fens[k]), trait = JEU.trait(L, k);
+    const etat = CH.etat(pos, trait), kSq = CH.roi(pos, 'b');
+    const enEchec = CH.echec(pos, 'b');
+    const matOp = inter ? (etat === 'mat' ? 1 : 0) : s.mat;
+    const checkOp = (enEchec && matOp < .5) ? 1 : 0;
+    const fuiteOp = inter ? (kSq === mvFuite.to ? 1 : 0) : s.fuite;
+    const porteOp = inter ? (this.lin === LB && this.v >= 1 && this.v <= 2 ? 1 : 0) : s.trou;
+    // surlignages, tous calculés sur la position courante
+    this.hlMur.set(voisinsRoi(pos).filter(q => pos[q] && pos[q][0] === 'b'), s.mur);
+    this.hCouv.set(couvertes(pos), checkOp);
+    this.hCouvMat.set(COUVMAT, matOp);
+    this.hlPorte.set(porteOp > .02 ? [PORTE] : [], porteOp);
+    const roiL = [];
+    if(matOp > .02) roiL.push(roiMat);
+    if(fuiteOp > .02) roiL.push(mvFuite.to);
+    this.hlRoi.set(roiL, Math.max(matOp, fuiteOp));
+    // flèches
+    const att = kSq ? Object.keys(pos).find(q => pos[q][0] === 'w' && CH.attaques(pos, q).includes(kSq)) : null;
+    const mvChk = (att && L.moves.find(m => m.to === att)) || LA.moves[0];
+    this.fCoup.set(mvChk.from, mvChk.to, Math.max(matOp, checkOp));
+    if(matOp > .02) this.fAtt.set(attMat, roiMat, matOp);
+    else this.fAtt.set(att || attMat, kSq || roiMat, att ? checkOp : 0);
+    this.fTrou.set(LB.moves[0].from, LB.moves[0].to, porteOp);
+    this.fFuite.set(mvFuite.from, mvFuite.to, fuiteOp);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    this.traitT.textContent = trait === 'w' ? 'Trait aux Blancs' : 'Trait aux Noirs';
+    let vt = '', vc = ctx.col.good;
+    if(etat === 'mat') vt = 'Échec et mat';
+    else if(enEchec){ vt = 'Échec'; vc = ctx.col.c1; }
+    else if(kSq === mvFuite.to) vt = 'Le roi s’échappe';
+    this.verdict.textContent = vt;
+    this.verdict.setAttribute('fill', vc);
+    [this.moveT, this.numT, this.traitT, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+    // bascule A / B
+    const a = this.lin === LA;
+    ctx.set(this.togH, { cx: a ? 720 : 860 });
+    this.labA.setAttribute('fill', a ? ctx.col.ink : ctx.col.muted);
+    this.labB.setAttribute('fill', a ? ctx.col.muted : ctx.col.ink);
+  }
+});
+</script></body></html>

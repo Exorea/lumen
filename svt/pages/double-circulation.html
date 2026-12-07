@@ -195,6 +195,8 @@ VM.run({
     txt(S,350,530,"circuit du sang",c.col.muted,{"text-anchor":"middle"});
     this.handle=c.el(S,"circle",{cx:70,cy:508,r:11,fill:c.col.c3,stroke:"#ffffff","stroke-width":3});
     this.grip=c.el(S,"circle",{cx:70,cy:508,r:26,fill:c.col.c3,"fill-opacity":0});
+    this.grip.dataset.nom='Curseur du circuit';
+    this.grip.lumenValeur=()=>`p = ${(((c.state.p%1)+1)%1).toFixed(2)}`;
     c.drag(this.grip,pt=>{ c.stop("p"); let v=c.clamp((pt.x-70)/560,0,1); if(c.state.p>=1) v+=1; c.state.p=v; });
   },
   render(c,s,t){

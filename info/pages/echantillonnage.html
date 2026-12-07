@@ -57,6 +57,8 @@ VM.run({
     const st=c.el(slider,'text',{x:XS,y:490,'font-size':16,'text-anchor':'middle',fill:c.col.c4}); st.textContent='seuil';
     knob=c.el(p,'circle',{r:12,cy:506,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(knob,q=>{ c.stop('f'); const u=c.clamp((q.x-PX0)/(PX1-PX0),0,1); c.state.f=Math.round(FMIN+(FMAX-FMIN)*u*u); });
+    knob.dataset.nom='Fréquence de mesure';
+    knob.lumenValeur=()=>`${fr(c.state.f)}\u00A0Hz`;
   },
   render(c,s,t){
     const f=Math.max(FMIN,s.f), mpp=f/F0, phi=2*Math.PI*V*SPD*t;

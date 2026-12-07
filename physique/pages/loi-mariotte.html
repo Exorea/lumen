@@ -99,8 +99,14 @@ VM.run({
     const pxOf=vv=>206+(vv-10)*10;
     const setVpx=(cc,px)=>{ cc.stop('v'); cc.state.v=cc.clamp(10+(px-206)/10,10,40); };
     const onStart=p=>{ grab=p.x-pxOf(c.state.v); };
+    this.handle.dataset.nom='Poignée du piston';
+    this.handle.lumenValeur=()=>`V = ${VM.fmt(c.state.v,0)}\u00A0L`;
     c.drag(this.handle,p=>setVpx(c,p.x-grab),onStart);
+    this.piston.dataset.nom='Piston';
+    this.piston.lumenValeur=()=>`V = ${VM.fmt(c.state.v,0)}\u00A0L`;
     c.drag(this.piston,p=>setVpx(c,p.x-grab),onStart);
+    this.dot.dataset.nom='Point sur la courbe';
+    this.dot.lumenValeur=()=>`V = ${VM.fmt(c.state.v,0)}\u00A0L, P = ${VM.fmt(40/c.state.v,2)}\u00A0bar`;
     c.drag(this.dot,p=>{ c.stop('v'); c.state.v=c.clamp((p.x-692)/236*50,10,40); });
 
     this.fP=c.formula.querySelector('#fP');

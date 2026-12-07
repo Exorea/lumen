@@ -68,6 +68,8 @@ VM.run({
       const t=el(g,'text',{fill:col.ink,'font-size':23,'font-weight':600,'text-anchor':'middle','dominant-baseline':'central','pointer-events':'none'});
       t.textContent=n;
       E.P[n]={g:g,halo:halo,dot:dot,t:t,off:off[n]};
+      halo.dataset.nom='Point '+n;
+      halo.lumenValeur=()=>n+' ( '+fmt(pts[n].x)+' ; '+fmt(pts[n].y)+' )';
       c.drag(halo,p=>{ pts[n]={x:Math.round(c.clamp(p.x,60,600)/3)*3, y:Math.round(c.clamp(540-p.y,60,470)/3)*3}; /* accroché au 0,1 : les sommes affichées tombent juste */ });
     });
     // panneau de coordonnées (à droite)

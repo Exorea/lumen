@@ -107,6 +107,10 @@ VM.run({
     const onDrag=p=>{ c.stop('sy'); const st=c.state, ny=c.clamp(p.y,SYMIN,SYMAX);
       if(ny<st.sy-1){ st.press=1; st.wedge=0; } else if(ny>st.sy+1){ st.wedge=1; st.press=0; }
       st.sy=ny; };
+    const nomC='Curseur de la fermeture éclair';
+    const valC=()=>{ let n=0; for(let i=0;i<NT;i++){ if(Y0+i*PIT>c.state.sy+1) n++; } return n+' dents fermées'; };
+    this.body.dataset.nom=nomC; this.body.lumenValeur=valC;
+    this.tab.dataset.nom=nomC; this.tab.lumenValeur=valC;
     c.drag(this.body,onDrag); c.drag(this.tab,onDrag);
     this.hits=[this.body,this.tab];
   },

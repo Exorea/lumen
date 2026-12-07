@@ -94,6 +94,9 @@ VM.run({
     const pose=p=>{ c.stop('m'); c.state.m=invX(c.clamp(p.x,40,640)); };
     const lache=()=>{ c.stop('m'); c.state.m=Math.round(c.clamp(c.state.m,0,11)); };
     c.drag(this.hit,pose,pose,lache);
+    this.hit.dataset.nom='Doigt du mois';
+    this.hit.lumenValeur=()=>{ const mi=Math.round(c.clamp(c.state.m,0,11));
+      return this.MOIS[mi]+' : '+this.JOURS[mi]+' jours'; };
     // ----- panneau de droite -----
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
     const tp=c.el(PA,'text',{x:700,y:84,'font-size':20,fill:c.col.muted}); tp.textContent='Mois pointé';

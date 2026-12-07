@@ -151,7 +151,11 @@ VM.run({
     txt(S,740,474,'10\u00A0µF',mut,16); txt(S,880,474,'470\u00A0µF',mut,16);
     c.set(S,{opacity:0});
     c.drag(this.hR,p=>{ c.stop('r'); c.state.r=Math.round(c.clamp(1+(p.x-740)/140*49,1,50)); });
+    this.hR.dataset.nom='Résistance R';
+    this.hR.lumenValeur=()=>`${VM.fmt(c.state.r,0)}\u00A0kΩ`;
     c.drag(this.hC,p=>{ c.stop('cap'); c.state.cap=Math.round(c.clamp(10+(p.x-740)/140*460,10,470)); });
+    this.hC.dataset.nom='Capacité C';
+    this.hC.lumenValeur=()=>`${VM.fmt(c.state.cap,0)}\u00A0µF`;
 
     this.fR=c.formula.querySelector('#fR');
     this.fC=c.formula.querySelector('#fC');

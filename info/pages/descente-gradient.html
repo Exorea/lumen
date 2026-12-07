@@ -153,6 +153,8 @@ VM.run({
         this.drag=true; },
       ()=>{ if(c.state.handles<0.5) return; this.drag=true; },
       ()=>{ this.drag=false; this.t0=NOW; });
+    this.knob.dataset.nom='Curseur du pas';
+    this.knob.lumenValeur=()=>`pas = ${c.state.pas.toFixed(2)}`;
     // éléments de la formule
     this.fE=document.getElementById('fE'); this.fW=document.getElementById('fW');
     this.fWl=document.getElementById('fWl'); this.fN=document.getElementById('fN');

@@ -118,7 +118,11 @@ VM.run({
     this.labA=txt(CT,0,424,'+3',{'font-size':32,'font-weight':700,fill:c.col.c1});
     this.labB=txt(CT,0,424,'−2',{'font-size':32,'font-weight':700,fill:c.col.acc});
     c.drag(this.hitA,p=>{c.state.ha=c.clamp((p.x-130)/200,0,1);});
+    this.hitA.dataset.nom='Signe du premier nombre';
+    this.hitA.lumenValeur=()=>fmtS(3*(c.state.ha>=0.5?1:-1));
     c.drag(this.hitB,p=>{c.state.hb=c.clamp((p.x-390)/200,0,1);});
+    this.hitB.dataset.nom='Signe du second nombre';
+    this.hitB.lumenValeur=()=>fmtS(2*(c.state.hb>=0.5?1:-1));
     /* ----- panneau de droite ----- */
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line});
     this.dial=c.el(PA,'g',{});

@@ -84,6 +84,9 @@ VM.run({
     this.dot=c.el(C,'circle',{r:9,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3,opacity:0});
     this.hit=c.el(C,'circle',{r:24,fill:'#fff','fill-opacity':0});
     c.drag(this.hit,p=>{ c.stop('iLog'); c.state.iLog=c.clamp(-12+(p.x-PL.l)/(PL.r-PL.l)*12,-12,0); });
+    this.hit.dataset.nom='Point sur la droite';
+    this.hit.lumenValeur=()=>{ const e=c.clamp(c.state.iLog,-12,0);
+      return `I = ${sci(Math.pow(10,e))}\u00A0W·m⁻², L = ${VM.fmt(10*(e+12),1)}\u00A0dB`; };
 
     // ---------- panneau droit x 680–960 : repères puis curseur ----------
     const Q=c.layer('panel');
@@ -117,6 +120,9 @@ VM.run({
     this.rI=txt(this.curG,700,480,'',c.col.c2,16,'start');
     this.rL=txt(this.curG,946,480,'',c.col.c1,17,'end',700);
     c.drag(this.gripHit,p=>{ c.stop('iLog'); c.state.iLog=c.clamp(-12+(p.x-SL.x0)/(SL.x1-SL.x0)*12,-12,0); });
+    this.gripHit.dataset.nom='Curseur de l\u2019intensité I';
+    this.gripHit.lumenValeur=()=>{ const e=c.clamp(c.state.iLog,-12,0);
+      return `I = ${sci(Math.pow(10,e))}\u00A0W·m⁻², L = ${VM.fmt(10*(e+12),1)}\u00A0dB`; };
     // spans de la formule (valeurs en direct)
     this.fNum=c.formula.querySelector('#fNum');
     this.fI=c.formula.querySelector('#fI');

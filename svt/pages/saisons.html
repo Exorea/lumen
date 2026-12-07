@@ -64,6 +64,9 @@ VM.run({
     c.el(this.earthG,'line',{x1:0,y1:-46,x2:0,y2:46,stroke:c.col.ink,'stroke-width':4,'stroke-linecap':'round'});
     c.el(this.earthG,'text',{x:-11,y:53,'text-anchor':'end','font-size':18,'font-weight':700,fill:c.col.ink}).textContent='N';
     this.hit=c.el(this.earthG,'circle',{r:46,fill:c.col.c4,'fill-opacity':0.02});
+    this.hit.dataset.nom = 'Terre sur l’orbite';
+    this.hit.lumenValeur = () => { const p=c.clamp(c.state.p,0,1);
+      return `${VM.fmt(365.25*p,p>0.995?2:1)}${NB}j écoulés, ${VM.fmt(Dof(p),1)}${NB}h de jour`; };
     c.drag(this.hit,pt=>{
       const raw=((Math.atan2(CY-pt.y,pt.x-CX)/(2*Math.PI))%1+1)%1;
       let best=raw, bd=Math.abs(raw-c.state.p);

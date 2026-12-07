@@ -1,0 +1,214 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Avant de jouer : que menace-t-il ?</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Menaces : 1.e4 e5 2.Dh5 (coups vérifiés du scénario). Avant de répondre, on regarde ce que la pièce
+   qui vient de bouger attaque. Rayons, cibles, défenseurs de e5, attaquants de f7 et légalité des coups
+   glissés : tout est calculé par CH à chaque image, rien n'est écrit en dur. */
+const DEPART=CH.pos('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+const NOIRS=['a8','b8','c8','d8','e8','f8','g8','h8','a7','b7','c7','d7','e7','f7','g7','h7'];
+const LETTRES={Q:'D',R:'T',B:'F',N:'C',K:'R'};
+
+/* case logique de la pièce partie de la case de départ k, selon l'état s */
+function sqLog(k,s){
+  switch(k){
+    case 'e2': return s.ouv>.5?'e4':'e2';
+    case 'e7': return s.ouv>.75?'e5':'e7';
+    case 'd1': return s.dame>.5?'h5':'d1';
+    case 'b8': return s.defense>.5?'c6':'b8';
+  }
+  return k;
+}
+/* point d'arrivée d'une flèche, en retrait de ret pixels vers l'origine */
+const tire=(ctx,a,b,ret)=>{ const d=ctx.dist(a,b)||1; return {x:b.x+(a.x-b.x)*ret/d, y:b.y+(a.y-b.y)*ret/d}; };
+
+VM.run({
+  title:'Avant de jouer\u00A0: que menace-t-il\u00A0?', level:'Premiers réflexes',
+  base:{ouv:0, dame:0, rayons:0, cibles:0, menace:0, defense:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'1.\u00A0e4 e5\u00A0: la partie commence.', state:{ouv:1, panel:1}, dur:3600},
+    {caption:'2.\u00A0Dh5\u00A0: que menace la dame\u00A0?', state:{dame:1, rayons:1}, tag:'règle', dur:5600},
+    {caption:'Deux cibles\u00A0: e5 et f7.', state:{cibles:1}, tag:'exemple', dur:4800},
+    {caption:'e5 est seul\u00A0: menace Dxe5+\u00A0!', state:{menace:1}, tag:'règle', dur:5600},
+    {caption:'2…\u00A0Cc6 protège e5.', state:{menace:0, defense:1}, tag:'exemple', dur:5000},
+    {caption:'À toi\u00A0: trouve un bon coup\u00A0!', state:{defense:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'',
+  hint:'✋ glisse une pièce noire',
+  setup(ctx){
+    ctx.formula.innerHTML=`<span>Avant chaque coup\u00A0: <b style="color:${ctx.col.c1}">qu\u2019attaque-t-il\u00A0?</b></span>`;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    /* calque des marques, sous les pièces */
+    const M=ctx.layer('marques');
+    this.rays=[]; for(let i=0;i<16;i++) this.rays.push(ctx.arrow(M,ctx.col.c1,3.5));
+    this.arrMen=ctx.arrow(M,ctx.col.c1,7);
+    this.arrDef=[]; for(let i=0;i<2;i++) this.arrDef.push(ctx.arrow(M,ctx.col.good,5));
+    this.dest=B.points('marques',ctx.col.c2);
+    /* pièces, clé = case de départ */
+    this.pc=B.pieces(DEPART,'pieces');
+    ctx.layer('pieces').appendChild(this.pc['d1'].g);   /* la dame passe au-dessus */
+    /* anneaux des cibles (e5, f7) et de la pièce glissée */
+    const S=ctx.layer('dessus'); S.setAttribute('pointer-events','none');
+    const RE=B.pt('e5'), RF=B.pt('f7');
+    this.ringE=ctx.el(S,'circle',{cx:RE.x,cy:RE.y,r:38,fill:'none',stroke:ctx.col.c1,'stroke-width':6,opacity:0});
+    this.ringF=ctx.el(S,'circle',{cx:RF.x,cy:RF.y,r:38,fill:'none',stroke:ctx.col.c1,'stroke-width':6,opacity:0});
+    this.ringD=ctx.el(S,'circle',{r:30,fill:'none',stroke:ctx.col.acc,'stroke-width':4,opacity:0});
+    /* panneau de droite : coups, compteurs puis verdicts */
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:44,width:270,height:436,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2,opacity:0});
+    this.tC=ctx.el(P,'text',{x:716,y:76,'font-size':20,'font-weight':700,fill:ctx.col.muted,opacity:0}); this.tC.textContent='Coups';
+    const ligne=(y,n,fs)=>{ const tx=ctx.el(P,'text',{x:716,y,'font-size':fs,'font-weight':600,fill:ctx.col.ink,opacity:0});
+      const sp=[]; for(let i=0;i<n;i++) sp.push(ctx.el(tx,'tspan',{}));
+      return {tx,sp}; };
+    this.l1=ligne(108,3,25); this.l2=ligne(140,2,25);
+    this.l1.sp[0].textContent='1.\u00A0'; this.l1.sp[0].setAttribute('fill',ctx.col.muted);
+    this.l1.sp[1].textContent='e4'; this.l1.sp[2].textContent='\u00A0e5';
+    this.l2.sp[0].textContent='2.\u00A0'; this.l2.sp[0].setAttribute('fill',ctx.col.muted);
+    this.l2.sp[1].textContent='Dh5';
+    this.l3=ctx.el(P,'text',{x:716,y:176,'font-size':22,'font-weight':600,fill:ctx.col.c1,opacity:0}); this.l3.textContent='menace\u00A0: Dxe5+';
+    this.l4=ctx.el(P,'text',{x:716,y:206,'font-size':22,'font-weight':600,fill:ctx.col.good,opacity:0}); this.l4.textContent='2…\u00A0Cc6 protège e5';
+    /* zone dame (étape 2) : cases attaquées */
+    this.icoQ=ctx.el(P,'g',{transform:'translate(762 222) scale(1.05)',opacity:0}); this.icoQ.innerHTML=ECH.dessin('wQ');
+    this.nbQ=ctx.el(P,'text',{x:825,y:390,'text-anchor':'middle','font-size':76,'font-weight':700,fill:ctx.col.c1,opacity:0});
+    this.lblQ=ctx.el(P,'text',{x:825,y:418,'text-anchor':'middle','font-size':20,fill:ctx.col.ink,opacity:0}); this.lblQ.textContent='cases attaquées';
+    /* zone pion e5 (étapes 3-5) : défenseurs de e5 et garde de f7 */
+    this.icoD=ctx.el(P,'g',{transform:'translate(762 224) scale(0.95)',opacity:0}); this.icoD.innerHTML=ECH.dessin('bP');
+    this.nbD=ctx.el(P,'text',{x:825,y:390,'text-anchor':'middle','font-size':76,'font-weight':700,fill:ctx.col.c1,opacity:0});
+    this.lblD=ctx.el(P,'text',{x:825,y:418,'text-anchor':'middle','font-size':20,fill:ctx.col.ink,opacity:0}); this.lblD.textContent='défenseur de e5';
+    this.f7l=ctx.el(P,'text',{x:825,y:448,'text-anchor':'middle','font-size':19,fill:ctx.col.ink,opacity:0}); this.f7l.textContent='f7\u00A0: défendu par le roi';
+    this.coche=ctx.el(P,'path',{d:'M-16 2 L-5 13 L17 -12',transform:'translate(910 372)',fill:'none',stroke:ctx.col.good,'stroke-width':9,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    /* zone verdicts (étape interactive) */
+    this.tV=ctx.el(P,'text',{x:825,y:78,'text-anchor':'middle','font-size':26,'font-weight':700,fill:ctx.col.muted,opacity:0}); this.tV.textContent='2…\u00A0?';
+    this.icoE=ctx.el(P,'g',{transform:'translate(724 94) scale(0.68)',opacity:0}); this.icoE.innerHTML=ECH.dessin('bP');
+    this.lblE=ctx.el(P,'text',{x:810,y:134,'font-size':28,'font-weight':700,fill:ctx.col.c3,opacity:0}); this.lblE.textContent='e5';
+    this.vdE=ctx.el(P,'text',{x:825,y:228,'text-anchor':'middle','font-size':60,'font-weight':800,opacity:0});
+    this.ctE=ctx.el(P,'text',{x:825,y:258,'text-anchor':'middle','font-size':19,fill:ctx.col.muted,opacity:0});
+    this.icoF=ctx.el(P,'g',{transform:'translate(724 288) scale(0.68)',opacity:0}); this.icoF.innerHTML=ECH.dessin('bK');
+    this.lblF=ctx.el(P,'text',{x:810,y:328,'font-size':28,'font-weight':700,fill:ctx.col.c3,opacity:0}); this.lblF.textContent='f7';
+    this.vdF=ctx.el(P,'text',{x:825,y:426,'text-anchor':'middle','font-size':60,'font-weight':800,opacity:0});
+    this.ctF=ctx.el(P,'text',{x:825,y:456,'text-anchor':'middle','font-size':19,fill:ctx.col.muted,opacity:0});
+    /* glisser une pièce noire : coup légal sinon retour à la case (CH.cibles) */
+    this.userMove=null; this.drag=null; this.t=0; this.carres={}; this.posBase={};
+    const self=this;
+    const dans=p=>({x:ctx.clamp(p.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                    y:ctx.clamp(p.y,B.y+B.c/2,B.y+B.taille-B.c/2)});
+    this.lacher=()=>{
+      const d=self.drag; self.drag=null;
+      if(!d||ctx.state.handles<.5) return;
+      const from=self.carres[d.key], c=B.case(d.p);
+      if(from&&c&&c!==from&&CH.cibles(self.posBase,from).includes(c))
+        self.userMove={key:d.key, de:from, vers:c, t0:self.t};
+    };
+    NOIRS.forEach(k=>{
+      ctx.drag(this.pc[k].g, p=>{ if(ctx.state.handles<.5) return;
+        self.drag={key:k, p:dans(p)}; },
+        p=>{ if(ctx.state.handles<.5) return;
+          self.userMove=null; self.drag={key:k, p:dans(p)}; },
+        ()=>self.lacher());
+    });
+  },
+  reset(){ this.userMove=null; this.drag=null; },
+  render(ctx,s,t){
+    const B=this.B, col=ctx.col;
+    this.t=t;
+    const inter=s.handles>.5;
+    if(!inter){ this.drag=null; if(s.handles<.05) this.userMove=null; }
+    const drag=this.drag, um=inter?this.userMove:null;
+    /* positions logiques : script + coup joué (posJ), script seul (posBase) */
+    this.carres={}; const posB={};
+    for(const k in DEPART){ const q=sqLog(k,s); this.carres[k]=q; if(q) posB[q]=DEPART[k]; }
+    this.posBase=posB;
+    const posJ={...posB};
+    if(um){ delete posJ[um.de]; posJ[um.vers]=DEPART[um.key]; }
+    if(drag){ const c=B.case(drag.p), from=this.carres[drag.key];
+      if(c&&from&&c!==from){ delete posJ[from]; posJ[c]=DEPART[drag.key]; } }
+    /* pièces : chaque mouvement est une fonction pure de l'état */
+    for(const k in this.pc){
+      let pt;
+      if(drag&&drag.key===k){ pt=drag.p; }
+      else if(um&&um.key===k){ const pr=Math.min(1,(t-um.t0)/.35);
+        pt=pr>=1?B.pt(um.vers):ctx.lerp(B.pt(um.de),B.pt(um.vers),ctx.ease(pr)); }
+      else switch(k){
+        case 'e2': pt=ctx.lerp(B.pt('e2'),B.pt('e4'),Math.min(1,s.ouv*2)); break;
+        case 'e7': pt=ctx.lerp(B.pt('e7'),B.pt('e5'),ctx.clamp(s.ouv*2-1,0,1)); break;
+        case 'd1': pt=ctx.lerp(B.pt('d1'),B.pt('h5'),s.dame); break;
+        case 'b8': pt=ctx.lerp(B.pt('b8'),B.pt('c6'),s.defense); break;
+        default: pt=B.pt(k);
+      }
+      this.pc[k].set(pt,1);
+    }
+    /* règles calculées : rayons de la dame, défenseurs de e5, attaquants et gardiens de f7 */
+    const atq=posJ['h5']==='wQ'?CH.attaques(posJ,'h5'):[];
+    const PH=B.pt('h5');
+    this.rays.forEach((r,i)=>{ if(i<atq.length){ const c=B.pt(atq[i]);
+        r.set(PH,tire(ctx,PH,c,34),.38*s.rayons); } else r.set(PH,PH,0); });
+    const defE=[], atqF=[], defF=[];
+    for(const q in posJ){ const c=posJ[q][0], a=CH.attaques(posJ,q);
+      if(c==='b'&&a.includes('e5')) defE.push(q);
+      if(a.includes('f7')) (c==='w'?atqF:defF).push(q); }
+    const nbDef=defE.length, e5p=posJ['e5']==='bP', protE=e5p&&nbDef>0;
+    const dangerF=atqF.length>defF.length, atkF=atqF.length>0;
+    /* anneaux des cibles : clignote quand la pièce n'est pas protégée (fonction pure du temps) */
+    const pulse=.35+.65*(.5+.5*Math.sin(t*5.5));
+    const blinkMix=Math.max(s.menace,s.handles);
+    this.ringE.setAttribute('opacity', s.cibles*(e5p?1:0)*(protE?.95:ctx.lerp(1,pulse,blinkMix)));
+    this.ringF.setAttribute('stroke', atkF?col.c1:col.good);
+    this.ringF.setAttribute('opacity', s.cibles*(atkF?(dangerF?ctx.lerp(1,pulse,s.handles):.95):.85));
+    /* la menace Dxe5+ : visible tant que la dame vise le pion de e5 */
+    const menOk=e5p&&atq.includes('e5');
+    const menOp=menOk?Math.max(s.menace,(inter&&!protE)?(.8+.2*pulse):0):0;
+    this.arrMen.set(PH,tire(ctx,PH,B.pt('e5'),22),menOp);
+    /* les gardiens de e5 (flèches vertes) */
+    const dOp=s.cibles*ctx.smooth(.5,.7,Math.max(s.defense,s.handles))*(nbDef>0?1:0);
+    this.arrDef.forEach((a,i)=>{ if(i<nbDef){ const Q=B.pt(defE[i]);
+        a.set(Q,tire(ctx,Q,B.pt('e5'),22),dOp); } else a.set(B.pt('e5'),B.pt('e5'),0); });
+    /* pendant la glisse : destinations légales et anneau */
+    let cibs=[]; if(drag){ const from=this.carres[drag.key]; if(from) cibs=CH.cibles(posB,from); }
+    this.dest.set(cibs,drag?1:0);
+    if(drag) ctx.set(this.ringD,{cx:drag.p.x,cy:drag.p.y,opacity:1}); else this.ringD.setAttribute('opacity',0);
+    /* panneau */
+    const kPan=s.panel, noH=1-s.handles;
+    this.box.setAttribute('opacity',s.panel);
+    this.tC.setAttribute('opacity',kPan*noH);
+    this.l1.tx.setAttribute('opacity',kPan*ctx.smooth(.45,.6,s.ouv)*noH);
+    ctx.set(this.l1.sp[1],{fill:(s.ouv>.25&&s.ouv<=.75)?col.c3:col.ink});
+    ctx.set(this.l1.sp[2],{fill:(s.ouv>.75&&s.dame<.5)?col.c3:col.ink});
+    this.l2.tx.setAttribute('opacity',kPan*ctx.smooth(.5,.7,s.dame)*noH);
+    ctx.set(this.l2.sp[1],{fill:(s.dame>.25&&s.dame<=.75)?col.c3:col.ink});
+    this.l3.setAttribute('opacity',kPan*ctx.smooth(.5,.7,s.menace)*noH);
+    this.l4.setAttribute('opacity',kPan*ctx.smooth(.5,.7,s.defense)*noH);
+    /* zone dame : les cases attaquées */
+    const zQ=ctx.smooth(.55,.75,s.dame)*(1-ctx.smooth(.4,.6,s.cibles))*kPan;
+    this.icoQ.setAttribute('opacity',zQ);
+    this.nbQ.setAttribute('opacity',zQ); this.nbQ.textContent=String(atq.length);
+    this.lblQ.setAttribute('opacity',zQ);
+    /* zone pion : les défenseurs de e5 et la garde de f7 */
+    const zD=ctx.smooth(.4,.6,s.cibles)*noH*kPan;
+    this.icoD.setAttribute('opacity',zD);
+    this.nbD.setAttribute('opacity',zD); this.nbD.textContent=String(nbDef);
+    this.nbD.setAttribute('fill',protE?col.good:col.c1);
+    this.lblD.setAttribute('opacity',zD);
+    this.f7l.setAttribute('opacity',zD);
+    this.coche.setAttribute('opacity',kPan*ctx.smooth(.6,.85,s.defense)*noH);
+    /* zone verdicts : e5 protégé ? f7 plus attaqué que défendu ? */
+    const zV=ctx.smooth(.3,.75,s.handles)*kPan;
+    let note='2…\u00A0?', noteC=col.muted;
+    if(um){ const p=DEPART[um.key], prise=!!posB[um.vers];
+      note=(p[1]==='P'?(prise?um.de[0]+'x':''):LETTRES[p[1]]+(prise?'x':''))+um.vers; noteC=col.c3; }
+    this.tV.setAttribute('opacity',zV); this.tV.textContent=note; this.tV.setAttribute('fill',noteC);
+    this.icoE.setAttribute('opacity',zV); this.lblE.setAttribute('opacity',zV);
+    this.vdE.setAttribute('opacity',zV);
+    this.vdE.textContent=!e5p?'sauvé':(protE?'protégé':'seul');
+    this.vdE.setAttribute('fill',(!e5p||protE)?col.good:col.c1);
+    this.ctE.setAttribute('opacity',zV);
+    this.ctE.textContent=e5p?String(nbDef)+' défenseur'+(nbDef>1?'s':''):'';
+    this.icoF.setAttribute('opacity',zV); this.lblF.setAttribute('opacity',zV);
+    this.vdF.setAttribute('opacity',zV);
+    this.vdF.textContent=dangerF?'menacé':'défendu';
+    this.vdF.setAttribute('fill',dangerF?col.c1:col.good);
+    this.ctF.setAttribute('opacity',zV);
+    this.ctF.textContent=String(atqF.length)+' attaque'+(atqF.length>1?'s':'')
+      +'\u00A0· '+String(defF.length)+' défense'+(defF.length>1?'s':'');
+  }
+});
+</script></body></html>

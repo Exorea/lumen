@@ -113,6 +113,10 @@ VM.run({
     this.hnd=c.el(this.sl,'circle',{cx:SLX,cy:SLY,r:8,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     for(let g=0;g<=5;g++) c.el(this.sl,'text',{x:SLX+g/5*SLL,y:464,'text-anchor':'middle',fill:c.col.muted,'font-size':16}).textContent=g;
     c.drag(this.hnd,pt=>{ const u=c.clamp((pt.x-SLX)/SLL,0,1); c.stop('p'); c.state.p=Math.round(u*5)/5; });
+    if(this.hnd){ this.hnd.dataset.nom='Curseur de génération';
+      this.hnd.lumenValeur=()=>{ const g=5*c.clamp(c.state.p,0,1);
+        const G=Math.abs(g-Math.round(g))<.04?Math.round(g):VM.fmt(g,1);
+        return 'g = '+G; }; }
   },
   render(c,s,t){
     const p=c.clamp(s.p,0,1), g=5*p, n=nDom(g);

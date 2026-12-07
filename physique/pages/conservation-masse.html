@@ -81,7 +81,12 @@ VM.run({
     c.el(this.cursorG,'text',{x:TRACK.x1-12,y:480,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='20 g';
     this.curVal=c.el(this.cursorG,'text',{x:820,y:482,'text-anchor':'middle','font-size':20,'font-weight':700,fill:c.col.c1});
     const onMove=p=>{ c.stop('msel'); c.state.msel=c.clamp((p.x-TRACK.x0)/(TRACK.x1-TRACK.x0),0,1)*M_STOCK; };
-    c.drag(this.handle,onMove); c.drag(this.handleFat,onMove);
+    this.handle.dataset.nom='Curseur de sel versé';
+    this.handle.lumenValeur=()=>`m_sel = ${VM.fmt(c.state.msel,1)} g`;
+    c.drag(this.handle,onMove);
+    this.handleFat.dataset.nom='Curseur de sel versé';
+    this.handleFat.lumenValeur=()=>`m_sel = ${VM.fmt(c.state.msel,1)} g`;
+    c.drag(this.handleFat,onMove);
     this.live=c.formula.querySelector('#vm-live');
   },
   render(c,s,t){

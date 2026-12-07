@@ -91,6 +91,8 @@ VM.run({
     const e2=c.el(PN,'text',{x:704,y:478,'font-size':18,fill:c.col.muted}); e2.textContent='route en lacets.';
     // poignée : pied de la rampe
     this.poignee=c.el(PO,'circle',{cx:-30,cy:GY,r:16,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.poignee.dataset.nom='Pied de la rampe';
+    this.poignee.lumenValeur=()=>`L = ${c.state.L.toFixed(1)}\u00A0m`;
     c.drag(this.poignee,p=>{ c.stop('L'); const px=c.clamp(p.x,LXMIN,LXMAX);
       c.state.L=Math.round(Math.sqrt(((QX-px)/SC)**2+1)*10)/10; });
     this.fF=c.formula.querySelector('#fF'); this.fW=c.formula.querySelector('#fW');

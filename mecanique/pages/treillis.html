@@ -96,6 +96,8 @@ VM.run({
     this.boxT=c.el(this.ldg,'text',{y:390,'font-size':19,'font-weight':700,'text-anchor':'middle',fill:col.bg});
     this.boxT.textContent='1,2 t';
     this.aW=c.arrow(this.ldg,col.c2,5);
+    this.ldg.dataset.nom='Charge P';
+    this.ldg.lumenValeur=()=>'nœud '+(Math.round(c.state.lpos)+1)+' / 5';
     c.drag(this.ldg,p=>{ c.stop('lpos'); c.state.lpos=c.clamp(Math.round((p.x-X0)/D),0,4); });
 
     // ---- panneau droit ----

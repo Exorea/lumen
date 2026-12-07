@@ -80,6 +80,8 @@ VM.run({
     this.knobA=c.el(this.ui,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3,cy:SLY});
     c.drag(this.knobA,p=>{ c.stop('A'); const v=Math.round(c.clamp((p.x-SX0)/(SX1-SX0)*98+1,1,99));
       if(Math.round(c.state.A)!==v){ c.state.A=v; c.stop('uT'); c.state.uT=performance.now()/1000; } });
+    this.knobA.dataset.nom='Curseur de a';
+    this.knobA.lumenValeur=()=>`a = ${Math.round(c.state.A)}`;
     c.el(this.ui,'line',{x1:SX0,y1:SLB,x2:SX1,y2:SLB,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
     c.el(this.ui,'text',{x:SX0,y:SLB+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='1';
     c.el(this.ui,'text',{x:SX1,y:SLB+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='99';
@@ -88,6 +90,8 @@ VM.run({
     this.knobB=c.el(this.ui,'circle',{r:14,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3,cy:SLB});
     c.drag(this.knobB,p=>{ c.stop('B'); const v=Math.round(c.clamp((p.x-SX0)/(SX1-SX0)*98+1,1,99));
       if(Math.round(c.state.B)!==v){ c.state.B=v; c.stop('uT'); c.state.uT=performance.now()/1000; } });
+    this.knobB.dataset.nom='Curseur de b';
+    this.knobB.lumenValeur=()=>`b = ${Math.round(c.state.B)}`;
     // couleurs de la formule
     document.getElementById('fA').style.color=c.col.c1;
     document.getElementById('fB').style.color=c.col.c2;

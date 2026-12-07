@@ -42,6 +42,8 @@ VM.run({
     // orbit: drag anywhere on the background (top layer, below the two point handles)
     E.bg=el(hd,'rect',{x:0,y:0,width:1000,height:540,fill:'transparent'});
     let last=null;
+    E.bg.dataset.nom='Fond (orbite caméra)';
+    E.bg.lumenValeur=()=>`yaw = ${((YAW0+(c.state?c.state.orbit:0)*ORBIT+userYaw)*180/Math.PI).toFixed(0)}°, pitch = ${((PITCH0+userPitch)*180/Math.PI).toFixed(0)}°`;
     c.drag(E.bg,p=>{ if(last){ userYaw=c.clamp(userYaw-(p.x-last.x)*.008,-UYAW,UYAW);
                            userPitch=c.clamp(userPitch+(p.y-last.y)*.006,-.1,UPIT); } last=p; },
       p=>{last=p;}, ()=>{last=null;});
@@ -81,6 +83,8 @@ VM.run({
     E.hP=el(hd,'circle',{r:17,fill:col.acc,'fill-opacity':0});
     // drag handles: solve numerically (Gauss-Newton on the screen position), valid for any camera
     const scr=(x,y,z)=>V.toScreen({x,y,z},curCam(c.state));
+    E.hShadow.dataset.nom='Ombre de P';
+    E.hShadow.lumenValeur=()=>`x = ${c.state.px.toFixed(2)}, z = ${c.state.pz.toFixed(2)}`;
     c.drag(E.hShadow,p=>{                       // move the floor shadow: solve for (x, z) on y = 0
       let x=c.state.px, z=c.state.pz;
       for(let it=0;it<6;it++){
@@ -92,6 +96,8 @@ VM.run({
       }
       c.state.px=c.clamp(x,-3.4,3.4); c.state.pz=c.clamp(z,-3.4,3.4); c.stop('px','pz');
     });
+    E.hP.dataset.nom='Point P';
+    E.hP.lumenValeur=()=>`y = ${c.state.py.toFixed(2)}`;
     c.drag(E.hP,p=>{                            // move P vertically: solve for y
       let y=c.state.py;
       for(let it=0;it<6;it++){

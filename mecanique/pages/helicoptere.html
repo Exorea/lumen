@@ -143,6 +143,8 @@ VM.run({
     this.vT=c.el(this.gS,'text',{x:946,y:450,'font-size':18,'font-weight':700,'text-anchor':'end',fill:c.col.c1});
     this.hS=c.el(this.gS,'circle',{r:14,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.hS,p=>{ c.stop('slider'); c.state.slider=Math.round(c.clamp((p.x-700)/220,0,1)*100)/100; });
+    this.hS.dataset.nom='Poussée du rotor de queue';
+    this.hS.lumenValeur=()=>`T = ${VM.fmt(c.state.slider*CMAX,0)} N`;
   },
   render(c,s,t){
     const T=s.slider*CMAX, net=CMAX-BRAS*T;

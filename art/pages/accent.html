@@ -15,7 +15,7 @@ ART.run({T:'Dominante et accent',L:'Couleur',base:{r:0},
  hint:'✋ accent et taille',
  setup(c,m){ const g=c.el(m.sc,'g',{'clip-path':'url(#ac)'}); c.el(c.el(m.defs,'clipPath',{id:'ac'}),'rect',{x:60,y:24,width:880,height:440}); c.el(g,'rect',{x:60,y:24,width:880,height:440,fill:'#5c6b74'});
   const R=VM.rng(7); for(let i=0;i<26;i++){const a=60+R()*880,b=24+R()*440,w=60+R()*120;c.el(g,'rect',{x:a-w/2,y:b-w/3,width:w,height:w*.66,fill:`hsl(${195+R()*30} ${8+R()*10}% ${32+R()*18}%)`});}
-  m.p={x:640,y:190}; m.d=c.el(g,'circle',{fill:'#ff3b2f'}); c.drag(m.d,q=>{if(c.state.fr>.5)m.p={x:c.clamp(q.x,90,910),y:c.clamp(q.y,55,435)};});
+  m.p={x:640,y:190}; m.d=c.el(g,'circle',{fill:'#ff3b2f'}); m.d.dataset.nom='Accent rouge'; m.d.lumenValeur=()=>`(${Math.round(m.p.x)}, ${Math.round(m.p.y)}) — r = ${Math.max(0,c.lerp(c.state.r,14+u*300,c.state.fr)).toFixed(0)} px`; c.drag(m.d,q=>{if(c.state.fr>.5)m.p={x:c.clamp(q.x,90,910),y:c.clamp(q.y,55,435)};});
   ART.text(c,m.ctl,285,506,'petit',{'text-anchor':'end'});ART.text(c,m.ctl,715,506,'grand',{'text-anchor':'start'}); m.up=ART.slider(c,m.ctl,300,500,400,()=>u,v=>{u=v;}); },
  reset(m){u=.35;m.p={x:640,y:190};},
  render(c,s,t,m){ c.set(m.d,{cx:m.p.x,cy:m.p.y,r:Math.max(0,c.lerp(s.r,14+u*300,s.fr))}); m.up(); }});

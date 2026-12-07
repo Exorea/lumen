@@ -127,6 +127,10 @@ VM.run({
 
     const mapV=p=>{c.stop('v'); c.state.v=Math.round(c.clamp(1+(p.x-764)/164*3,1,4)*10)/10;};
     const mapF=p=>{c.stop('f'); c.state.f=Math.round(c.clamp(0.8+(p.x-764)/164*3.2,0.8,4)*10)/10;};
+    this.hV.dataset.nom='Célérité v du milieu'; this.hV.lumenValeur=()=>`v = ${VM.fmt(c.state.v,1)}\u00A0m·s⁻¹`;
+    this.hVfat.dataset.nom='Célérité v du milieu'; this.hVfat.lumenValeur=()=>`v = ${VM.fmt(c.state.v,1)}\u00A0m·s⁻¹`;
+    this.hF.dataset.nom='Fréquence f de la source'; this.hF.lumenValeur=()=>`f = ${VM.fmt(c.state.f,1)}\u00A0Hz`;
+    this.hFfat.dataset.nom='Fréquence f de la source'; this.hFfat.lumenValeur=()=>`f = ${VM.fmt(c.state.f,1)}\u00A0Hz`;
     c.drag(this.hV,mapV); c.drag(this.hVfat,mapV);
     c.drag(this.hF,mapF); c.drag(this.hFfat,mapF);
 

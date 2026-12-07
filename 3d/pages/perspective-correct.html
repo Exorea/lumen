@@ -78,6 +78,8 @@ VM.run({
     el(E.sl,'line',{x1:90,x2:570,y1:500,y2:500,stroke:col.line,'stroke-width':4,'stroke-linecap':'round'});
     const st=el(E.sl,'text',{x:80,y:506,'text-anchor':'end','font-size':16,fill:col.muted}); st.textContent='tilt';
     E.knob=el(E.sl,'circle',{cy:500,r:12,fill:col.acc});
+    E.knob.dataset.nom='Curseur d’inclinaison';
+    E.knob.lumenValeur=()=>`t = ${c.state.tilt.toFixed(2)}`;
     c.drag(E.knob,p=>{ c.state.tilt=c.clamp((p.x-90)/480,0,1); c.stop('tilt'); });
   },
   render(c,s){

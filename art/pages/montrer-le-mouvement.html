@@ -34,6 +34,7 @@ VM.run({
     ART.text(c,this.duo,500,528,'Eadweard Muybridge, The Horse in Motion, 1878. National Gallery of Art, Washington, open access',{'font-size':16,fill:col.muted});
     this.ctl=G('ctl'); el(this.ctl,'rect',{x:R.x+20,y:430,width:R.w-40,height:10,rx:5,fill:col.line});
     this.kn=el(this.ctl,'circle',{cy:435,r:15,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    this.kn.dataset.nom='Curseur de l’instant'; this.kn.lumenValeur=()=>`vue ${sel+1} sur ${N}`;
     c.drag(this.kn,p=>{sel=Math.round(c.clamp((p.x-R.x-20)/(R.w-40),0,1)*(N-1));});
   },
   reset(){sel=6;},

@@ -125,6 +125,8 @@ VM.run({
     c.el(st,'line',{x1:700,y1:467,x2:700,y2:483,stroke:c.col.line,'stroke-width':3});
     c.el(st,'line',{x1:940,y1:467,x2:940,y2:483,stroke:c.col.line,'stroke-width':3});
     this.knob=c.el(R,'circle',{cx:829,cy:475,r:14,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,opacity:0});
+    this.knob.dataset.nom='Curseur du travail W';
+    this.knob.lumenValeur=()=>`W = ${c.state.W} J`;
     c.drag(this.knob,p=>{ c.stop('W'); c.state.W=Math.round(c.clamp(30+(p.x-700)*130/240,30,160)); });
   },
   render(c,s,t){

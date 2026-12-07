@@ -66,6 +66,8 @@ VM.run({
     E.halo=el(pg,'circle',{cx:TX0,cy:TY,r:24,fill:col.acc,'fill-opacity':0});
     E.hnd=el(pg,'circle',{cx:TX0,cy:TY,r:13,fill:col.acc,stroke:'#0d1220','stroke-width':2.5});
     const t2=el(pg,'text',{x:825,y:392,'text-anchor':'middle','font-size':15,fill:col.muted}); t2.textContent='k de 1 à 5';
+    E.halo.dataset.nom = 'Curseur du multiplicateur k';
+    E.halo.lumenValeur = () => `k = ${c.state.k}`;
     c.drag(E.halo,p=>{
       const x=c.clamp(p.x,TX0,TX1);
       c.state.k=c.clamp(Math.round(1+(x-TX0)/(TX1-TX0)*4),1,5);

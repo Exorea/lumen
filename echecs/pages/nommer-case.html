@@ -1,0 +1,130 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Nommer une case</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script>
+<script>
+/* Nommer une case : lettre de la colonne (c3) + chiffre de la rangée (c4), sur un plateau vide. */
+const EX=['a1','h8','b7'];
+VM.run({
+  title:'Nommer une case', level:'Le terrain',
+  base:{coords:0,panel:0,let:0,chif:0,bv:0,bh:0,crois:0,ex:0,handles:0,formula:0},
+  steps:[
+    {caption:'Lettres en bas, chiffres à gauche.', state:{coords:1}, dur:2800, tween:900},
+    {caption:'La lettre « e » descend sa colonne.', state:{panel:1,let:1,bv:1}, tag:'règle', dur:4200, tween:1800},
+    {caption:'Le chiffre « 4 » parcourt sa rangée.', state:{chif:1,bh:1}, dur:4200, tween:1800},
+    {caption:'Les deux bandes se croisent : e4.', state:{crois:1}, tag:'règle', dur:4600, tween:1200},
+    {caption:'Autres exemples : a1, h8, b7.', state:{let:0,chif:0,bv:0,bh:0,crois:0,ex:3}, tag:'exemple', dur:5600, tween:4000},
+    {caption:'Glisse le cadre : trouve d4.', state:{ex:0,bv:1,bh:1,handles:1,formula:1}, hold:true, tween:900}
+  ],
+  formula:'<span>case = <span style="color:var(--c3)">lettre</span> de la colonne + <span style="color:var(--c4)">chiffre</span> de la rangée</span>',
+  hint:'✋ glisse le cadre',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448,coords:false});
+    this.EX=EX;
+    // étiquettes des colonnes (c3, en bas) et des rangées (c4, à gauche)
+    const Lb=ctx.layer('bords');
+    this.lets=[]; this.nums=[];
+    for(let i=0;i<8;i++){
+      const a=ctx.el(Lb,'text',{x:70+(i+.5)*56,y:526,'text-anchor':'middle','font-size':26,'font-weight':700,fill:ctx.col.c3,opacity:0});
+      a.textContent='abcdefgh'[i]; this.lets.push(a);
+      const b=ctx.el(Lb,'text',{x:54,y:44+(7.5-i)*56+9,'text-anchor':'end','font-size':26,'font-weight':700,fill:ctx.col.c4,opacity:0});
+      b.textContent=i+1; this.nums.push(b);
+    }
+    // bandes : colonne (c3 pâle) et rangée (c4 pâle)
+    const Ld=ctx.layer('bandes');
+    this.bandV=ctx.el(Ld,'rect',{x:70+4*56,y:44,width:56,height:448,fill:ctx.col.c3,opacity:0});
+    this.bandH=ctx.el(Ld,'rect',{x:70,y:44+(7-3)*56,width:448,height:56,fill:ctx.col.c4,opacity:0});
+    // surlignages des cases
+    this.hlE=B.hl('hlE',ctx.col.c3);
+    this.hlX=B.hl('hlX',ctx.col.c3);
+    // glyphes mobiles « e » et « 4 »
+    const Lm=ctx.layer('marques');
+    this.glE=ctx.el(Lm,'text',{'text-anchor':'middle','font-size':46,'font-weight':700,fill:ctx.col.c3,stroke:ctx.col.panel,'stroke-width':6,'paint-order':'stroke',opacity:0});
+    this.glE.textContent='e';
+    this.glQ=ctx.el(Lm,'text',{'text-anchor':'middle','font-size':46,'font-weight':700,fill:ctx.col.c4,stroke:ctx.col.panel,'stroke-width':6,'paint-order':'stroke',opacity:0});
+    this.glQ.textContent='4';
+    // noms posés sur les cases : pastille + lettre (c3) puis chiffre (c4)
+    const Ln=ctx.layer('noms');
+    const mkNom=()=>{
+      const g=ctx.el(Ln,'g',{opacity:0});
+      ctx.el(g,'rect',{x:-23,y:-23,width:46,height:46,rx:9,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+      const t=ctx.el(g,'text',{'text-anchor':'middle',y:12,'font-size':34,'font-weight':700});
+      const tl=ctx.el(t,'tspan',{fill:ctx.col.c3});
+      const tc=ctx.el(t,'tspan',{fill:ctx.col.c4});
+      return {set(sq,cL,cC,o,oL,oC){
+        const p=B.pt(sq);
+        g.setAttribute('transform','translate('+p.x+' '+p.y+')');
+        g.setAttribute('opacity',o);
+        tl.textContent=sq[0]; tc.textContent=sq[1];
+        tl.setAttribute('fill',cL); tc.setAttribute('fill',cC);
+        tl.setAttribute('opacity',oL===undefined?1:oL);
+        tc.setAttribute('opacity',oC===undefined?1:oC);
+      }};
+    };
+    this.nE4=mkNom(); this.nX=EX.map(()=>mkNom()); this.nL=mkNom();
+    // cadre interactif (acc) que l'on glisse
+    const Lc=ctx.layer('cadre');
+    this.cadreG=ctx.el(Lc,'g',{opacity:0});
+    ctx.el(this.cadreG,'rect',{x:-26,y:-26,width:52,height:52,rx:7,fill:'transparent',stroke:ctx.col.acc,'stroke-width':4});
+    // panneau de droite : nom en très grand
+    const Lp=ctx.layer('panneau');
+    this.box=ctx.el(Lp,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.pL=ctx.el(Lp,'text',{x:800,y:200,'text-anchor':'end','font-size':80,'font-weight':700,fill:ctx.col.c3});
+    this.pC=ctx.el(Lp,'text',{x:850,y:200,'text-anchor':'start','font-size':80,'font-weight':700,fill:ctx.col.c4});
+    this.etL=ctx.el(Lp,'text',{x:779,y:250,'text-anchor':'middle','font-size':24,fill:ctx.col.muted}); this.etL.textContent='lettre';
+    this.etC=ctx.el(Lp,'text',{x:872,y:250,'text-anchor':'middle','font-size':24,fill:ctx.col.muted}); this.etC.textContent='chiffre';
+    this.q=ctx.el(Lp,'text',{x:825,y:345,'text-anchor':'middle','font-size':30,fill:ctx.col.ink,opacity:0});
+    this.q.textContent='Trouve ';
+    const qt=ctx.el(this.q,'tspan',{fill:ctx.col.c3,'font-weight':700}); qt.textContent='d4';
+    this.br=ctx.el(Lp,'text',{x:825,y:432,'text-anchor':'middle','font-size':62,'font-weight':700,fill:ctx.col.good,opacity:0});
+    this.br.textContent='Bravo !';
+    // glisser du cadre : la case suit le doigt, sans sortir du plateau
+    const self=this; this.sq='c6';
+    const d0=B.pt('c6'); this.px=d0.x; this.py=d0.y;
+    ctx.drag(this.cadreG,p=>{
+      const q={x:ctx.clamp(p.x,B.x+28,B.x+B.taille-28),y:ctx.clamp(p.y,B.y+28,B.y+B.taille-28)};
+      const c=B.case(q); if(c) self.sq=c;
+      self.px=q.x; self.py=q.y;
+    });
+  },
+  reset(){ const d0=this.B.pt('c6'); this.sq='c6'; this.px=d0.x; this.py=d0.y; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5, sm=ctx.smooth;
+    const foc=inter?this.sq:'e4';
+    const ff=CH.fr(foc)[0], fr=CH.fr(foc)[1];
+    // étiquettes du bord
+    for(const a of this.lets) a.setAttribute('opacity',s.coords);
+    for(const a of this.nums) a.setAttribute('opacity',s.coords);
+    // bandes : colonne de la case visée (c3), rangée de la case visée (c4)
+    ctx.set(this.bandV,{x:70+ff*56,opacity:s.bv*.2});
+    ctx.set(this.bandH,{y:44+(7-fr)*56,opacity:s.bh*.2});
+    // glyphes : « e » descend sa colonne, « 4 » parcourt sa rangée
+    ctx.set(this.glE,{x:322,y:38+(464-38)*s.let,opacity:Math.min(1,s.let*3)*(1-s.crois)});
+    ctx.set(this.glQ,{x:20+(490-20)*s.chif,y:296,opacity:Math.min(1,s.chif*3)*(1-s.crois)});
+    // surlignages : cases désignées en c3, réussite en good
+    const visX=this.EX.filter((sq,k)=>s.ex>k+.2);
+    this.hlX.set(visX,1-s.handles);
+    this.hlE.set(inter?[this.sq]:['e4'], inter?1:s.crois, inter&&this.sq==='d4'?ctx.col.good:ctx.col.c3);
+    // noms sur les cases : e4 (lettre d'abord, puis chiffre), exemples, nom en direct
+    this.nE4.set('e4',ctx.col.c3,ctx.col.c4, s.crois*(1-s.handles), sm(0,.5,s.crois), sm(.5,1,s.crois));
+    this.EX.forEach((sq,k)=>{ this.nX[k].set(sq,ctx.col.c3,ctx.col.c4, sm(k+.2,k+.55,s.ex)*(1-s.handles)); });
+    const gagne=inter&&this.sq==='d4';
+    this.nL.set(this.sq, gagne?ctx.col.good:ctx.col.c3, gagne?ctx.col.good:ctx.col.c4, s.handles);
+    // panneau : nom en très grand, lettre c3 puis chiffre c4
+    this.box.setAttribute('opacity',s.panel);
+    let L,C,oL,oC,cL=ctx.col.c3,cC=ctx.col.c4;
+    if(inter){ L=this.sq[0]; C=this.sq[1]; oL=1; oC=1; if(gagne){ cL=ctx.col.good; cC=ctx.col.good; } }
+    else if(s.ex>.2){ const q=this.EX[Math.min(2,Math.floor(s.ex-.2))]; L=q[0]; C=q[1]; oL=1; oC=1; }
+    else { L='e'; C='4'; oL=Math.min(1,s.let*3); oC=Math.min(1,s.chif*3); }
+    this.pL.textContent=L; this.pC.textContent=C;
+    ctx.set(this.pL,{fill:cL,opacity:oL*s.panel});
+    ctx.set(this.pC,{fill:cC,opacity:oC*s.panel});
+    this.etL.setAttribute('opacity',s.panel); this.etC.setAttribute('opacity',s.panel);
+    this.q.setAttribute('opacity',s.handles);
+    this.br.setAttribute('opacity',gagne?1:0);
+    // cadre : suit le doigt pendant le glissement, sinon posé au centre de sa case
+    const fp=ctx.isDragging()?{x:this.px,y:this.py}:B.pt(this.sq);
+    ctx.set(this.cadreG,{transform:'translate('+fp.x+' '+fp.y+')',opacity:s.handles,'pointer-events':inter?'auto':'none'});
+  }
+});
+</script></body></html>

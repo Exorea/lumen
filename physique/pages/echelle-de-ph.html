@@ -69,7 +69,11 @@ VM.run({
     this.stripLayer=ST;
     const onStart=p=>{ this.grab=p.x-xOf(c.state.ph); };
     const onMove=p=>{ const x=c.clamp(p.x-(this.grab||0),SX0,SX1); c.stop('ph'); c.state.ph=(x-X0)/PW*14; };
+    this.strip.dataset.nom='Bandelette de pH';
+    this.strip.lumenValeur=()=>`pH = ${VM.fmt(c.clamp(c.state.ph,0,14),1)}`;
     c.drag(this.strip,onMove,onStart);
+    this.hit.dataset.nom='Bandelette de pH';
+    this.hit.lumenValeur=()=>`pH = ${VM.fmt(c.clamp(c.state.ph,0,14),1)}`;
     c.drag(this.hit,onMove,onStart);
 
     // ---------- béchers ----------

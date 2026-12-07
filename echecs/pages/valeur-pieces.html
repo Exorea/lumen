@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La valeur des pièces</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script>
+<script>
+/* La valeur des pièces : une grande balance compare les forces en présence. Le barème (1, 3, 3, 5, 9)
+   vient de CH.valeur ; le fléau penche selon la différence des totaux (±12° au plus) ; le roi reste
+   hors de la balance ; à la fin, des boutons composent le plateau de gauche contre une dame fixe. */
+const VAL=t=>CH.valeur('w'+t);
+VM.run({
+  title:'La valeur des pièces', level:'Le terrain',
+  base:{e1:0,e2:0,e3:0,e4:0,e5:0,e6:0,handles:0,formula:0},
+  steps:[
+    {caption:'Un barème pour comparer, pas une règle.', state:{e1:1}, tag:'règle', dur:5600, tween:1600},
+    {caption:'3 pions contre 1 cavalier.', state:{e2:1}, tag:'exemple'},
+    {caption:'Cavalier contre fou\u00A0: presque égaux.', state:{e3:1}},
+    {caption:'Tour contre fou et 2 pions.', state:{e4:1}, tag:'exemple'},
+    {caption:'Dame contre tour, fou et pion.', state:{e5:1}, tag:'exemple'},
+    {caption:'Le roi n’a pas de prix.', state:{e6:1}, tag:'limite'},
+    {caption:'À toi\u00A0: fais pencher la balance.', state:{handles:1,formula:1}, hold:true, tween:900}
+  ],
+  formula:`<span>pion ${VAL('P')} · cavalier ${VAL('N')} · fou ${VAL('B')} · tour ${VAL('R')} · dame ${VAL('Q')}</span>`,
+  hint:'✋ touche les boutons pour ajouter des pièces',
+  setup(ctx){
+    const self=this, TYP=['P','N','B','R','Q'];
+    this.gauche=['N','R'];
+    this.scenes={2:{G:['P','P','P'],D:['N']},3:{G:['N'],D:['B']},4:{G:['R'],D:['B','P','P']},5:{G:['Q'],D:['R','B','P']}};
+    // ---- la balance : socle, fléau, liens, plateaux (pans plats, suspendus près de la verticale) ----
+    const F=this.fig=ctx.layer('balance');
+    ctx.el(F,'polygon',{points:'252,442 428,442 392,424 288,424',fill:ctx.col.muted,stroke:ctx.col.line,'stroke-width':3});
+    ctx.el(F,'polygon',{points:'332,130 348,130 354,424 326,424',fill:ctx.col.muted,stroke:ctx.col.line,'stroke-width':3});
+    this.beamG=ctx.el(F,'g',{});
+    ctx.el(this.beamG,'line',{x1:95,y1:130,x2:585,y2:130,stroke:ctx.col.ink,'stroke-width':10,'stroke-linecap':'round'});
+    ctx.el(this.beamG,'circle',{cx:95,cy:130,r:6,fill:ctx.col.ink});
+    ctx.el(this.beamG,'circle',{cx:585,cy:130,r:6,fill:ctx.col.ink});
+    ctx.el(F,'circle',{cx:340,cy:130,r:11,fill:ctx.col.panel,stroke:ctx.col.ink,'stroke-width':4});
+    this.chaines=[]; this.pans=[];
+    for(let k=0;k<2;k++){
+      this.chaines.push([ctx.el(F,'line',{stroke:ctx.col.line,'stroke-width':3}),ctx.el(F,'line',{stroke:ctx.col.line,'stroke-width':3})]);
+      const pan=ctx.el(F,'g',{});
+      ctx.el(pan,'path',{d:'M -80 0 H 80 L 72 15 Q 0 26 -72 15 Z',fill:ctx.col.panel,stroke:ctx.col.ink,'stroke-width':3,'stroke-linejoin':'round'});
+      ctx.el(pan,'circle',{cx:-80,cy:0,r:4,fill:ctx.col.ink});
+      ctx.el(pan,'circle',{cx:80,cy:0,r:4,fill:ctx.col.ink});
+      this.pans.push(pan);
+    }
+    // ---- réserve de pièces (ECH.dessin, taille 70 px) ----
+    const PL=ctx.layer('pieces');
+    this.pool={};
+    for(const t of TYP){ this.pool[t]=[];
+      for(let i=0;i<9;i++){ const g=ctx.el(PL,'g',{opacity:0,'pointer-events':'none'}); g.innerHTML=ECH.dessin('w'+t); this.pool[t].push(g); } }
+    // ---- le roi, hors de la balance, avec son cadenas ----
+    const RO=this.roiG=ctx.el(ctx.layer('roi'),'g',{});
+    ctx.el(RO,'line',{x1:66,y1:442,x2:146,y2:442,stroke:ctx.col.line,'stroke-width':3});
+    const rp=ctx.el(RO,'g',{transform:'translate(71 379) scale(0.7)'}); rp.innerHTML=ECH.dessin('wK');
+    ctx.el(RO,'path',{d:'M 98 356 V 346 A 8 8 0 0 1 114 346 V 356',fill:'none',stroke:ctx.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+    ctx.el(RO,'rect',{x:94,y:356,width:24,height:20,rx:4,fill:ctx.col.c1});
+    ctx.el(RO,'circle',{cx:106,cy:363.5,r:2.6,fill:ctx.col.panel});
+    // ---- totaux sous la balance et verdict ----
+    const TX=ctx.layer('textes');
+    this.tG=ctx.el(TX,'text',{x:175,y:486,'text-anchor':'middle','font-size':26,'font-weight':600,fill:ctx.col.ink,opacity:0});
+    this.tD=ctx.el(TX,'text',{x:505,y:486,'text-anchor':'middle','font-size':26,'font-weight':600,fill:ctx.col.ink,opacity:0});
+    this.egal=ctx.el(TX,'text',{x:340,y:492,'text-anchor':'middle','font-size':46,'font-weight':700,fill:ctx.col.good,opacity:0});
+    this.egal.textContent='égal';
+    // ---- panneau de droite : le barème (valeurs calculées par CH.valeur) ----
+    const PA=ctx.layer('panneau');
+    this.boxP=ctx.el(PA,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2,opacity:0});
+    this.titreP=ctx.el(PA,'text',{x:710,y:97,'font-size':24,'font-weight':700,fill:ctx.col.muted,opacity:0});
+    this.titreP.textContent='Barème';
+    this.rows=TYP.map((t,k)=>{
+      const y=132+52*k, g=ctx.el(PA,'g',{opacity:0});
+      const bg=ctx.el(g,'rect',{x:700,y:y-25,width:250,height:50,rx:10,fill:ctx.col.c3,opacity:0});
+      const ic=ctx.el(g,'g',{transform:'translate(709 '+(y-20.6)+') scale(0.42)'}); ic.innerHTML=ECH.dessin('w'+t);
+      const nm=ctx.el(g,'text',{x:772,y:y+9,'font-size':26,fill:ctx.col.ink}); nm.textContent=CH.nom('w'+t);
+      const vl=ctx.el(g,'text',{x:930,y:y+10,'text-anchor':'end','font-size':34,'font-weight':700,fill:ctx.col.ink}); vl.textContent=CH.valeur('w'+t);
+      return {t,g,bg,nm,vl};
+    });
+    // ---- boutons de la dernière étape : cinq pièces et « vider » ----
+    const BO=ctx.layer('boutons');
+    this.btnG=ctx.el(BO,'g',{opacity:0});
+    this.btns=TYP.map((t,i)=>{
+      const g=ctx.el(this.btnG,'g',{transform:'translate('+(728+i*45)+' 402)','style':'cursor:pointer'});
+      ctx.el(g,'circle',{r:18,fill:ctx.col.acc});
+      const ic=ctx.el(g,'g',{transform:'translate(-15 -14.7) scale(0.3)'}); ic.innerHTML=ECH.dessin('w'+t);
+      ctx.drag(g,()=>{},()=>{ if(ctx.state.handles>.5&&self.gauche.length<3) self.gauche.push(t); });
+      return g;
+    });
+    this.vidG=ctx.el(this.btnG,'g',{transform:'translate(825 447)','style':'cursor:pointer'});
+    ctx.el(this.vidG,'rect',{x:-60,y:-19,width:120,height:38,rx:19,fill:'transparent',stroke:ctx.col.acc,'stroke-width':3});
+    const vt=ctx.el(this.vidG,'text',{y:8,'text-anchor':'middle','font-size':24,'font-weight':700,fill:ctx.col.acc});
+    vt.textContent='vider';
+    ctx.drag(this.vidG,()=>{},()=>{ if(ctx.state.handles>.5) self.gauche.length=0; });
+  },
+  reset(){ this.gauche=['N','R']; },
+  render(ctx,s){
+    const sm=ctx.smooth;
+    // scène dominante (2 à 5) et opacités échelonnées : l'ancienne s'efface, la nouvelle apparaît
+    const cur=s.e5>.5?5:s.e4>.5?4:s.e3>.5?3:s.e2>.5?2:(s.e2>0?2:0);
+    const ek={2:s.e2,3:s.e3,4:s.e4,5:s.e5}, nx={2:s.e3,3:s.e4,4:s.e5,5:s.e6};
+    const inter=s.handles>.5, hOp=sm(.45,1,s.handles);
+    let GL=[],DR=[],op=0;
+    if(inter){ GL=this.gauche; DR=['Q']; op=hOp; }
+    else if(cur){ const sc=this.scenes[cur]; GL=sc.G; DR=sc.D; op=sm(.45,1,ek[cur])*(1-sm(0,.5,nx[cur])); }
+    const val=list=>list.reduce((a,t)=>a+CH.valeur('w'+t),0);
+    const L=val(GL), R=val(DR);
+    const ang=12*ctx.clamp((R-L)/3,-1,1), A=ang*Math.PI/180, tan=Math.tan(A);
+    // fléau, liens et plateaux suivent l'angle ; les plateaux restent horizontaux
+    this.fig.setAttribute('opacity',s.e1);
+    this.beamG.setAttribute('transform','rotate('+ang+' 340 130)');
+    const tops=[0,0];
+    for(let k=0;k<2;k++){
+      const cx=k?505:175, dir=k?1:-1, pt=130+(cx-340)*tan+95;
+      const ex=340+dir*245*Math.cos(A), ey=130+dir*245*Math.sin(A);
+      const ix=cx-dir*80, iy=130+(ix-340)*tan;
+      const c=this.chaines[k];
+      c[0].setAttribute('x1',ex); c[0].setAttribute('y1',ey);
+      c[0].setAttribute('x2',cx+dir*80); c[0].setAttribute('y2',pt);
+      c[1].setAttribute('x1',ix); c[1].setAttribute('y1',iy);
+      c[1].setAttribute('x2',ix); c[1].setAttribute('y2',pt);
+      this.pans[k].setAttribute('transform','translate('+cx+' '+pt+')');
+      tops[k]=pt;
+    }
+    // pièces posées sur les plateaux (une file par plateau, taille 70 px)
+    for(const t of ['P','N','B','R','Q']) for(const g of this.pool[t]) g.setAttribute('opacity',0);
+    const used={P:0,N:0,B:0,R:0,Q:0};
+    const pose=(list,cx,pt,o)=>{
+      const n=list.length; if(o<=0||!n) return;
+      const sp=Math.min(50,152/Math.max(1,n-1));
+      for(let i=0;i<n;i++){
+        const t=list[i], g=this.pool[t][used[t]++];
+        g.setAttribute('transform','translate('+(cx+(i-(n-1)/2)*sp-35)+' '+(pt-63)+') scale(0.7)');
+        g.setAttribute('opacity',o);
+      }
+    };
+    pose(GL,175,tops[0],op); pose(DR,505,tops[1],op);
+    // totaux en direct et verdict « égal »
+    const pts=n=>n+(n>1?' points':' point');
+    if(op>0){ this.tG.textContent=pts(L); this.tD.textContent=pts(R); }
+    this.tG.setAttribute('opacity',op); this.tD.setAttribute('opacity',op);
+    this.egal.setAttribute('opacity',(inter&&L===R)?s.handles:0);
+    // le roi et son cadenas (étape limite)
+    this.roiG.setAttribute('opacity',s.e6*(1-sm(0,.5,s.handles)));
+    // panneau : apparition en cascade, ligne c3 pour la pièce en jeu
+    this.boxP.setAttribute('opacity',s.e1);
+    this.titreP.setAttribute('opacity',s.e1);
+    const hl=Math.max(op,inter?hOp:0);
+    const pres=t=>GL.includes(t)||DR.includes(t);
+    this.rows.forEach((r,k)=>{
+      r.g.setAttribute('opacity',ctx.clamp(s.e1*6-k,0,1));
+      const on=pres(r.t)&&hl>.05;
+      r.bg.setAttribute('opacity',on?hl*.3:0);
+      r.nm.setAttribute('fill',on?ctx.col.c3:ctx.col.ink);
+      r.vl.setAttribute('fill',on?ctx.col.c3:ctx.col.ink);
+    });
+    // boutons : visibles et actifs à la dernière étape, atténués quand le plateau est plein (3 pièces)
+    this.btnG.setAttribute('opacity',s.handles);
+    this.btnG.setAttribute('pointer-events',inter?'auto':'none');
+    const plein=inter&&this.gauche.length>=3;
+    this.btns.forEach(b=>b.setAttribute('opacity',plein?.45:1));
+  }
+});
+</script></body></html>

@@ -81,7 +81,11 @@ VM.run({
     this.curT=c.el(CU,'circle',{r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
     this.curU=c.el(CU,'circle',{r:16,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.curT,p=>{c.stop('da'); c.state.da=1+Math.round(c.clamp((p.x-60)/20,0,8));});
+    this.curT.dataset.nom='Chiffre des dizaines';
+    this.curT.lumenValeur=()=>`dizaines = ${c.state.da}`;
     c.drag(this.curU,p=>{c.stop('db'); c.state.db=Math.round(c.clamp((p.x-400)/20,0,9));});
+    this.curU.dataset.nom='Chiffre des unités';
+    this.curU.lumenValeur=()=>`unités = ${c.state.db}`;
   },
   render(c,s,t){
     const A=Math.round(s.da), B=Math.round(s.db), SUM=A+B, HAS=SUM>=10, MID=SUM%10;

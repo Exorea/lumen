@@ -112,6 +112,8 @@ VM.run({
       else if(p.x>483){lo=okAv?(okAm?88:354):540;hi=612;}
       else{lo=okAm?88:354;hi=okAv?612:426;}
       s.bx=c.clamp(p.x,lo,hi); c.stop('bx'); });
+    this.bato.dataset.nom='Bateau';
+    this.bato.lumenValeur=()=>`x = ${Math.round(c.state.bx)} px`;
   },
   render(c,s,t){
     TT=t;

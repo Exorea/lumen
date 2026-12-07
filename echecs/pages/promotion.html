@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La promotion</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* La promotion : arrivé sur la dernière rangée, le pion devient dame, tour, fou ou cavalier —
+   jamais roi, jamais pion. Position, cases légales et cibles calculées par CH (règles vérifiées) ;
+   la roue du panneau offre les quatre formes, la dernière étape les fait essayer. */
+const FEN='8/4P3/k7/8/8/8/8/4K3';
+const FORMES=['Q','R','B','N'];
+const LETTRE={Q:'D',R:'T',B:'F',N:'C'};
+VM.run({
+  title:'La promotion', level:'Règles spéciales',
+  base:{arrivee:0, avance:0, roue:0, interdit:0, dame:0, deux:0, handles:0, formula:0},
+  steps:[
+    {caption:'Le pion blanc est presque au bout.', state:{arrivee:1}, dur:3200},
+    {caption:'Il atteint la dernière rangée.', state:{avance:1}, tag:'règle'},
+    {caption:'Il doit se transformer.', state:{roue:1, interdit:1}, tag:'règle', dur:5600, tween:2600},
+    {caption:'Presque toujours : une dame.', state:{dame:1}, tag:'exemple'},
+    {caption:'Même deux dames, ou plus.', state:{deux:1}, tag:'exemple'},
+    {caption:'À toi : touche la roue.', state:{handles:1, formula:1}, hold:true}
+  ],
+  formula:'<span>dernière rangée : <b style="color:var(--good)">dame</b>, tour, fou ou cavalier</span>',
+  hint:'✋ touche une pièce de la roue',
+  setup(ctx){
+    const POS=this.POS=CH.pos(FEN);
+    this.kW=CH.roi(POS,'w'); this.kN=CH.roi(POS,'b');
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // surlignages (sous les pièces) : case e8 (c2), dernière rangée (c3), promotion réussie (good),
+    // dame déjà présente (c3), pièce manipulée (acc)
+    this.arrHl=B.hl('arrivee',ctx.col.c2);
+    this.rangHl=B.hl('rang',ctx.col.c3);
+    this.goodHl=B.hl('good',ctx.col.good);
+    this.deuxHl=B.hl('deux',ctx.col.c3);
+    this.accHl=B.hl('acc',ctx.col.acc);
+    // pièces fixes, puis le pion, les quatre formes en e8 et la dame déjà présente en d1
+    const SANS={...POS}; delete SANS.e7;
+    B.pieces(SANS,'autres');
+    this.pion=B.piece('wP','e7','pion');
+    this.promo={}; for(const t of FORMES) this.promo[t]=B.piece('w'+t,'e8','promo');
+    this.d1=B.piece('wQ','d1','extra');
+    // ---- panneau : la roue des quatre formes ----
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.WC={x:825,y:160}; this.WR=56; this.ANG={Q:-90,R:0,B:90,N:180};
+    this.roueG=ctx.el(L,'g',{});
+    ctx.el(this.roueG,'circle',{cx:825,cy:160,r:56,fill:'none',stroke:ctx.col.line,'stroke-width':3,'pointer-events':'none'});
+    ctx.el(this.roueG,'circle',{cx:825,cy:160,r:7,fill:ctx.col.muted,'pointer-events':'none'});
+    this.rayons=FORMES.map(()=>ctx.el(this.roueG,'line',{stroke:ctx.col.line,'stroke-width':3,'pointer-events':'none'}));
+    this.icone={};
+    const self=this;
+    for(const t of FORMES){
+      const g=ctx.el(this.roueG,'g',{'style':'cursor:pointer'});
+      g.innerHTML=ECH.dessin('w'+t);
+      this.icone[t]=g;
+      ctx.drag(g,()=>{},()=>{ if(ctx.state.handles>.5) self.sel=t; });
+    }
+    this.anneau=ctx.el(this.roueG,'circle',{fill:'none','stroke-width':4,r:32,'pointer-events':'none'});
+    // verdict en grand et étiquette
+    this.big=ctx.el(L,'text',{x:825,y:300,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.ink});
+    this.lbl=ctx.el(L,'text',{x:825,y:338,'text-anchor':'middle','font-size':24,fill:ctx.col.muted});
+    // jamais roi, jamais rester pion : deux icônes barrées en c1
+    this.interdG=ctx.el(L,'g',{});
+    for(const [nm,x,t] of [['roi',780,'wK'],['pion',870,'wP']]){
+      const g=ctx.el(this.interdG,'g',{});
+      ctx.el(g,'circle',{cx:x,cy:388,r:21,fill:'none',stroke:ctx.col.c1,'stroke-width':4});
+      const ic=ctx.el(g,'g',{transform:'translate('+(x-15)+' '+(388-14.7)+') scale(0.3)'}); ic.innerHTML=ECH.dessin(t);
+      ctx.el(g,'line',{x1:x-14.5,y1:373.5,x2:x+14.5,y2:402.5,stroke:ctx.col.c1,'stroke-width':5,'stroke-linecap':'round'});
+      const lb=ctx.el(g,'text',{x:x,y:432,'text-anchor':'middle','font-size':20,fill:ctx.col.c1}); lb.textContent=nm;
+    }
+    const jm=ctx.el(this.interdG,'text',{x:825,y:458,'text-anchor':'middle','font-size':26,'font-weight':700,fill:ctx.col.c1}); jm.textContent='jamais';
+    this.reset();
+  },
+  reset(){ this.sel='Q'; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5, sel=inter?this.sel:'Q';
+    // cases légales calculées par CH : la case devant le pion, puis les cibles de la forme choisie
+    const cibles1=CH.cibles(this.POS,'e7');
+    const P6={}; P6[this.kW]='wK'; P6[this.kN]='bK'; if(s.deux>.5) P6.d1='wQ'; P6.e8='w'+sel;
+    const cibles6=CH.cibles(P6,'e8');
+    // surlignages
+    this.arrHl.set(inter?cibles6:cibles1, inter?1:s.arrivee*(1-s.avance));
+    this.rangHl.set(['a8','b8','c8','d8','e8','f8','g8','h8'], s.avance*(1-s.handles));
+    this.goodHl.set(['e8'], inter?0:s.dame);
+    this.deuxHl.set(['d1'], s.deux*(1-s.handles));
+    this.accHl.set(['e8'], s.handles);
+    // pièces : le pion glisse e7→e8, puis laisse place à la forme choisie
+    const e7=B.pt('e7'), e8=B.pt('e8');
+    this.pion.set({x:ctx.lerp(e7.x,e8.x,s.avance),y:ctx.lerp(e7.y,e8.y,s.avance)}, inter?0:1-s.dame);
+    for(const t of FORMES) this.promo[t].set('e8', inter?(t===sel?1:0):(t==='Q'?s.dame:0));
+    this.d1.set('d1', s.deux);
+    // la roue : un tour complet pendant l'étape 3 (dame, tour, fou, cavalier passent en haut)
+    const opR=s.roue;
+    this.box.setAttribute('opacity',opR);
+    this.roueG.setAttribute('opacity',opR);
+    const centre={};
+    for(const t of FORMES){
+      const a=(this.ANG[t]-360*s.roue)*Math.PI/180;
+      const x=this.WC.x+this.WR*Math.cos(a), y=this.WC.y+this.WR*Math.sin(a);
+      centre[t]={x,y};
+      this.icone[t].setAttribute('transform','translate('+(x-27.5)+' '+(y-27)+') scale(0.55)');
+      ctx.line(this.rayons[FORMES.indexOf(t)],
+        {x:this.WC.x+9*Math.cos(a),y:this.WC.y+9*Math.sin(a)},
+        {x:this.WC.x+(this.WR-32)*Math.cos(a),y:this.WC.y+(this.WR-32)*Math.sin(a)});
+    }
+    const rt=inter?sel:'Q';
+    this.anneau.setAttribute('cx',centre[rt].x); this.anneau.setAttribute('cy',centre[rt].y);
+    this.anneau.setAttribute('stroke',inter?ctx.col.acc:ctx.col.good);
+    this.anneau.setAttribute('opacity',inter?1:s.dame);
+    // verdict : 4 formes, puis dame, puis notation e8=D, puis le choix en direct
+    let big='4', lbl='formes possibles', coul=ctx.col.ink, lc=ctx.col.muted;
+    if(inter){ big='e8='+LETTRE[sel]; lbl=cibles6.length+' cases possibles'; coul=ctx.col.acc; lc=ctx.col.c2; }
+    else if(s.deux>.5){ big='e8=D'; lbl='deux dames'; coul=ctx.col.good; }
+    else if(s.dame>.5){ big='dame'; lbl='presque toujours'; coul=ctx.col.good; }
+    this.big.textContent=big; this.big.setAttribute('fill',coul); this.big.setAttribute('opacity',opR);
+    this.lbl.textContent=lbl; this.lbl.setAttribute('fill',lc); this.lbl.setAttribute('opacity',opR);
+    this.interdG.setAttribute('opacity',s.interdit);
+  }
+});
+</script></body></html>

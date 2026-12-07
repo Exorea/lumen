@@ -118,7 +118,11 @@ VM.run({
     this.hV=c.el(S,'circle',{cx:730,cy:454,r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     this.sV=txt(S,876,460,'',c.col.c1,17,'start',700);
     txt(S,716,478,'5 m/s',c.col.muted,16,'start'); txt(S,864,478,'30 m/s',c.col.muted,16,'end');
+    this.hA.dataset.nom='Angle de lancer α';
+    this.hA.lumenValeur=()=>`${VM.fmt(c.state.alpha,0)}°`;
     c.drag(this.hA,p=>{ c.stop('alpha'); c.state.alpha=c.clamp(1+(p.x-730)/120*88,1,89); });
+    this.hV.dataset.nom='Vitesse initiale v₀';
+    this.hV.lumenValeur=()=>`${VM.fmt(c.state.v0,0)}\u00A0m/s`;
     c.drag(this.hV,p=>{ c.stop('v0'); c.state.v0=c.clamp(5+(p.x-730)/120*25,5,30); });
   },
   render(c,s,t){

@@ -96,7 +96,12 @@ VM.run({
     c.el(this.slideG,'text',{x:TRACK.x0,y:412,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='10\u00A0g';
     c.el(this.slideG,'text',{x:TRACK.x1,y:412,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}).textContent='400\u00A0g';
     const onMove=p=>{ c.stop('m'); c.state.m=c.clamp((p.x-TRACK.x0)/(TRACK.x1-TRACK.x0),0,1)*(MMAX-MMIN)+MMIN; };
-    c.drag(this.handle,onMove); c.drag(this.hfat,onMove);
+    this.handle.dataset.nom='Curseur de masse';
+    this.handle.lumenValeur=()=>`m = ${VM.fmt(c.state.m,1)}\u00A0g`;
+    c.drag(this.handle,onMove);
+    this.hfat.dataset.nom='Curseur de masse';
+    this.hfat.lumenValeur=()=>`m = ${VM.fmt(c.state.m,1)}\u00A0g`;
+    c.drag(this.hfat,onMove);
     // unités en pied de panneau, à l'écart des valeurs
     this.note=c.el(P,'g',{opacity:0});
     c.el(this.note,'text',{x:820,y:466,fill:c.col.muted,'font-size':15,'text-anchor':'middle'}).textContent='1\u00A0mL = 1\u00A0cm³';

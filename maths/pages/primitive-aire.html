@@ -127,7 +127,11 @@ VM.run({
     E.haloBot=el(E.ptBot,'circle',{r:17,fill:col.acc,'fill-opacity':0});
     E.dotBot=el(E.ptBot,'circle',{r:6,fill:col.acc,'pointer-events':'none'});
     const setX=p=>{ c.state.x=c.clamp((p.x-OX)/U,-2.3,2.3); };
+    E.haloTop.dataset.nom = 'Point x sur f';
+    E.haloTop.lumenValeur = () => `x = ${fr(c.state.x)}`;
     c.drag(E.haloTop,p=>setX(p),()=>c.stop('x'));
+    E.haloBot.dataset.nom = 'Point F(x)';
+    E.haloBot.lumenValeur = () => `x = ${fr(c.state.x)}`;
     c.drag(E.haloBot,p=>setX(p),()=>c.stop('x'));
     // --- panneau de valeurs ---
     const Lb=layer('panel');

@@ -121,6 +121,8 @@ VM.run({
     const k2=c.el(UI.S,'text',{x:TR,y:474,'font-size':16,'text-anchor':'middle',fill:c.col.muted}); k2.textContent='5'+NBSP+'000';
     c.el(UI.S,'line',{x1:TL,y1:TY,x2:TR,y2:TY,stroke:c.col.line,'stroke-width':6,'stroke-linecap':'round'});
     UI.knob=c.el(UI.S,'circle',{cx:TL,cy:TY,r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    UI.knob.dataset.nom='Curseur du nombre de points';
+    UI.knob.lumenValeur=()=>fmtInt(Math.max(0,Math.min(NBMAX,Math.round(c.state.n))))+' points';
     c.drag(UI.knob,p=>{ c.stop('n');
       c.state.n=Math.round(10+c.clamp((p.x-TL)/(TR-TL),0,1)*(NBMAX-10)); });
   },

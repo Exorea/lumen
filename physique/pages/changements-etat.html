@@ -87,6 +87,8 @@ VM.run({
     this.tT=txt(830,502,'',c.col.c3,{'font-size':28,'font-weight':700});
     // ---------- poignée : on suit la courbe horizontalement ----------
     c.drag(this.dot,p=>{ const q=c.clamp((p.x-GX.l)/(GX.r-GX.l),0,1); c.stop('q','heat','rev'); if(Math.abs(q-c.state.q)>.002) c.state.heat=q>c.state.q?1:-1; c.state.q=q; });
+    this.dot.dataset.nom='Point sur la courbe';
+    this.dot.lumenValeur=()=>`T = ${VM.fmt(temp(c.state.q),0)} °C`;
   },
   render(c,s,t){
     const q=s.q, T=temp(q), m=part(q,Q[1],Q[2]), v=part(q,Q[3],Q[4]);

@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La pièce clouée</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* La pièce clouée : le fou b4 vise le cavalier d2, qui cache son roi e1.
+   Position vérifiée 4k3/8/8/8/1b6/8/3N4/4K3 : le cavalier d2 n'a aucun coup légal.
+   Envies, échec et cases possibles : calculées par CH, jamais écrites en dur.
+   Dernière étape : on glisse le roi blanc ; les cases du cavalier (CH.cibles) suivent en direct. */
+const FEN='4k3/8/8/8/1b6/8/3N4/4K3';
+const POS0=CH.pos(FEN);                    // roi blanc e1, cavalier d2, fou b4, roi noir e8
+const SANS={...POS0}; delete SANS.e1;      // même position sans le roi blanc (suivi à part)
+const posRoi=sq=>{ const p={...SANS}; if(sq) p[sq]='wK'; return p; };
+VM.run({
+  title:'La pièce clouée', level:'Fin de partie',
+  base:{ray:0, pts:0, ghost:0, danger:0, pin:0, kr:0, k2:0, libre:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Le fou noir vise le cavalier.', state:{ray:1}, dur:3400},
+    {caption:'Le cavalier veut partir : six cases.', state:{pts:1}, dur:3800, tag:'règle'},
+    {caption:'S’il bouge : échec, donc interdit.', state:{pts:0, ghost:1, danger:1}, tween:1500, dur:5600, tag:'contre-exemple'},
+    {caption:'Cloué : il protège son roi.', state:{ghost:0, danger:0, ray:0, pin:1, panel:1}, tween:1500, dur:5600, tag:'règle'},
+    {caption:'Roi ailleurs : le cavalier est libre !', state:{pin:0, kr:1, libre:1}, tween:1600, dur:5200, tag:'exemple'},
+    {caption:'À toi : glisse le roi blanc.', state:{k2:1, handles:1, formula:1}, tween:1600, hold:true}
+  ],
+  formula:'<span><b style="color:var(--c1)">Cloué</b> : bouger mettrait son roi en échec.</span>',
+  hint:'✋ glisse le roi blanc',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.p={e1:B.pt('e1'), e2:B.pt('e2'), d2:B.pt('d2'), f3:B.pt('f3'), b4:B.pt('b4')};
+    this.envies=CH.attaques(POS0,'d2').sort();   // les cases voulues par le cavalier (calculées)
+    // l'épingle : la diagonale b4-e1 devient un clou violet
+    const CL=ctx.layer('clou');
+    this.ligne=ctx.el(CL,'line',{x1:this.p.b4.x,y1:this.p.b4.y,x2:this.p.e1.x,y2:this.p.e1.y,
+      stroke:ctx.col.acc,'stroke-width':12,'stroke-linecap':'round','stroke-dasharray':238,'stroke-dashoffset':238,opacity:0});
+    // surlignages
+    this.hDanger=B.hl('danger',ctx.col.c1);
+    this.hCible=B.hl('cible',ctx.col.c3);
+    this.hRoi=B.hl('roiS',ctx.col.acc);
+    this.pCibles=B.points('points',ctx.col.c2);
+    // cases voulues : anneaux en pointillés (c2)
+    this.anneaux=this.envies.map(q=>{ const c=B.pt(q);
+      return ctx.el(ctx.layer('envies'),'circle',{cx:c.x,cy:c.y,r:19,fill:'none',stroke:ctx.col.c2,
+        'stroke-width':5,'stroke-dasharray':'0.1 13','stroke-linecap':'round',opacity:0}); });
+    for(const n of ['clou','danger','cible','roiS','points','envies']) ctx.layer(n).setAttribute('pointer-events','none');
+    // pièces
+    this.fou=B.piece('bB','b4','pieces');
+    this.roiN=B.piece('bK','e8','pieces');
+    this.cav=B.piece('wN','d2','pieces');
+    this.roi=B.piece('wK','e1','pieces');
+    this.fant=B.piece('wN','d2','fantome');
+    ctx.layer('fantome').setAttribute('pointer-events','none');
+    // rayon du fou : au-dessus des pièces, sa pointe vise le cavalier puis le roi
+    this.ray=B.fleche('rayons',ctx.col.c1);
+    ctx.layer('rayons').setAttribute('pointer-events','none');
+    // marques : croix du coup interdit, clou planté, mots
+    const M=ctx.layer('marques'); M.setAttribute('pointer-events','none');
+    this.croix1=ctx.el(M,'line',{x1:this.p.f3.x-26,y1:this.p.f3.y-26,x2:this.p.f3.x+26,y2:this.p.f3.y+26,
+      stroke:ctx.col.c1,'stroke-width':8,'stroke-linecap':'round',opacity:0});
+    this.croix2=ctx.el(M,'line',{x1:this.p.f3.x+26,y1:this.p.f3.y-26,x2:this.p.f3.x-26,y2:this.p.f3.y+26,
+      stroke:ctx.col.c1,'stroke-width':8,'stroke-linecap':'round',opacity:0});
+    this.clouG=ctx.el(M,'g',{opacity:0});
+    ctx.el(this.clouG,'line',{x1:238,y1:380,x2:280,y2:422,stroke:ctx.col.acc,'stroke-width':7,'stroke-linecap':'round'});
+    ctx.el(this.clouG,'line',{x1:247,y1:371,x2:229,y2:389,stroke:ctx.col.acc,'stroke-width':10,'stroke-linecap':'round'});
+    this.tClou=ctx.el(M,'text',{x:280,y:348,'text-anchor':'middle','font-size':30,'font-weight':700,fill:ctx.col.acc,opacity:0});
+    this.tClou.textContent='cloué !';
+    this.tEchec=ctx.el(M,'text',{x:358,y:474,'font-size':28,'font-weight':700,fill:ctx.col.c1,opacity:0});
+    this.tEchec.textContent='échec !';
+    this.ring=ctx.el(M,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    // panneau de droite : compteur et verdict en grand
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none'); this.panG=P;
+    this.box=ctx.el(P,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    const ic=ctx.el(P,'g',{transform:'translate(775 84)'}); ic.innerHTML=ECH.dessin('wN');
+    const lb=ctx.el(P,'text',{x:825,y:224,'text-anchor':'middle','font-size':26,fill:ctx.col.ink}); lb.textContent='le cavalier d2';
+    this.nb=ctx.el(P,'text',{x:825,y:318,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(P,'text',{x:825,y:352,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.verdict=ctx.el(P,'text',{x:825,y:424,'text-anchor':'middle','font-size':60,'font-weight':700,fill:ctx.col.c2});
+    this.ouR=ctx.el(P,'text',{x:825,y:458,'text-anchor':'middle','font-size':24,fill:ctx.col.acc,opacity:0});
+    // glissement du roi blanc (dernière étape) ; une case illégale le fait revenir (CH.cibles)
+    this.sq='f1'; this.dragKey=false; this.dragPt=null; this.hover=null;
+    const self=this;
+    ctx.drag(this.roi.g, pt=>{
+      if(ctx.state.handles<.5) return;
+      self.dragKey=true;
+      self.dragPt={x:ctx.clamp(pt.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                   y:ctx.clamp(pt.y,B.y+B.c/2,B.y+B.taille-B.c/2)};
+      self.hover=B.case(self.dragPt);
+    }, ()=>{}, ()=>{
+      if(ctx.state.handles>=.5 && self.hover && self.hover!==self.sq && !SANS[self.hover]
+         && CH.cibles(posRoi(self.sq),self.sq).includes(self.hover)) self.sq=self.hover;
+      self.dragKey=false; self.dragPt=null; self.hover=null;
+    });
+  },
+  reset(){ this.sq='f1'; this.dragKey=false; this.dragPt=null; this.hover=null; },
+  render(ctx,s,t){
+    const B=this.B, p=this.p;
+    const inter=s.handles>.5;
+    // pièces fixes
+    this.fou.set('b4',1); this.roiN.set('e8',1); this.cav.set('d2',1);
+    // roi blanc et cases du cavalier : tout est calculé par CH
+    let ks, roiPt, cibs;
+    if(inter){
+      ks=this.sq;
+      if(this.dragKey&&this.hover&&this.hover!==ks&&!SANS[this.hover]
+         &&CH.cibles(posRoi(ks),ks).includes(this.hover)) ks=this.hover;
+      cibs=CH.cibles(posRoi(ks),'d2');
+      roiPt=(this.dragKey&&this.dragPt)?this.dragPt:ctx.lerp(p.e2,B.pt(ks),s.k2);
+      this.hRoi.set([this.sq],.55*s.handles);
+      this.hCible.set(ks!==this.sq?[ks]:[], s.handles);
+    }else{
+      ks=s.kr>.5?'e2':'e1';
+      cibs=CH.cibles(posRoi(ks),'d2');
+      roiPt=ctx.lerp(p.e1,p.e2,s.kr);
+      this.hRoi.set([],0);
+      this.hCible.set(ks==='e2'?['e2']:[], .85*s.libre);
+    }
+    this.roi.set(roiPt,1,this.dragKey?1.06:1);
+    this.pCibles.set(cibs, Math.max(s.libre,s.handles));
+    const n=cibs.length;
+    // cases voulues du cavalier : anneaux pointillés en cascade
+    this.anneaux.forEach((a,i)=>a.setAttribute('opacity', ctx.smooth(i*.09, i*.09+.4, s.pts)));
+    // rayon du fou : il vise d2 (pâle), puis traverse jusqu'au roi (net)
+    this.ray.set('b4', ctx.lerp(p.d2,p.e1,s.danger), s.ray*(.45+.5*s.danger));
+    // scène de l'échec : case du roi en danger, fantôme vers f3, croix du coup interdit
+    this.hDanger.set(['e1'], s.danger);
+    this.tEchec.setAttribute('opacity', s.danger*ctx.smooth(.6,1,s.danger));
+    this.fant.set(ctx.lerp(p.d2,p.f3,s.ghost), .5*s.ghost);
+    const cop=s.ghost*ctx.smooth(.55,1,s.danger);
+    this.croix1.setAttribute('opacity',cop); this.croix2.setAttribute('opacity',cop);
+    // le clou : en étape 4, et en direct si le roi glissé revient derrière le cavalier
+    const pinV=Math.max(s.pin, (inter&&n===0)?s.handles:0);
+    this.ligne.setAttribute('stroke-dashoffset', 238*(1-pinV));
+    this.ligne.setAttribute('opacity', .8*pinV);
+    this.clouG.setAttribute('opacity', pinV);
+    this.clouG.setAttribute('transform', 'translate('+(-(1-pinV)*30)+' '+(-(1-pinV)*30)+')');
+    this.tClou.setAttribute('opacity', pinV);
+    // anneau de la pièce glissée
+    if(this.dragKey&&this.dragPt) ctx.set(this.ring,{cx:this.dragPt.x,cy:this.dragPt.y,opacity:1});
+    else this.ring.setAttribute('opacity',0);
+    // panneau : compteur et verdict en direct
+    const pan=s.panel;
+    this.panG.setAttribute('opacity',pan);
+    this.nb.textContent=n;
+    this.nb.setAttribute('fill', n?ctx.col.c2:ctx.col.c1);
+    this.lbl.textContent=n>1?'cases possibles':'case possible';
+    this.verdict.textContent=n?'LIBRE':'CLOUÉ';
+    this.verdict.setAttribute('fill', n?ctx.col.c2:ctx.col.c1);
+    this.ouR.textContent='roi en '+this.sq;
+    this.ouR.setAttribute('opacity', s.handles);
+  }
+});
+</script></body></html>

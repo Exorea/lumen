@@ -156,7 +156,11 @@ VM.run({
     E.kM=el(Lhd,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,opacity:0,'pointer-events':'none'});
     const setP=p=>{ const x=c.clamp(p.x,SLOT[0],948); c.state.pitch=PITCH_LO+(x-SLOT[0])/TRK*(PITCH_HI-PITCH_LO); c.stop('pitch'); };
     const setM=p=>{ const x=c.clamp(p.x,SLOT[0],948); c.state.mode=c.clamp(Math.round((x-SLOT[0])/134),0,2); c.stop('mode'); };
+    E.hP.dataset.nom='Inclinaison de la caméra';
+    E.hP.lumenValeur=()=>(-c.state.pitch*180/Math.PI).toFixed(0)+'°';
     c.drag(E.hP,setP,setP);
+    E.hM.dataset.nom='Échantillonnage des texels';
+    E.hM.lumenValeur=()=>['L0','par niveau','mips'][Math.round(c.clamp(c.state.mode,0,2))];
     c.drag(E.hM,setM,setM);
   },
   render(c,s,t){

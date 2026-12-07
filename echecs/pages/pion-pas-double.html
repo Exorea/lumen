@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le premier pas du pion</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le pion : au premier coup une case ou deux, ensuite une seule ; le pas double exige deux cases libres.
+   Toutes les cases sont calculées par CH (règles vérifiées), jamais écrites en dur.
+   Dernière étape : toucher un pion de la 2ᵉ rangée (acc), puis une case c2 pour le jouer — ou le glisser. */
+VM.run({
+  title:'Le premier pas du pion', level:'Les pièces',
+  base:{dep:0, choix:0, avance:0, apres:0, cavop:0, cavpos:0, bloque:0, d3ok:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Les huit pions démarrent en 2ᵉ rangée.', state:{dep:1}, dur:3200},
+    {caption:'Au premier coup : une ou deux cases.', state:{choix:1, panel:1}, tag:'règle', dur:4800},
+    {caption:'Il joue e2-e4 : ensuite, une seule case.', state:{choix:0, avance:1, apres:1}, tag:'règle', dur:4800},
+    {caption:'Cavalier en d3 : le pion bloqué.', state:{apres:0, cavop:1, bloque:1}, tag:'contre-exemple', dur:4800},
+    {caption:'Cavalier en d4 : une case reste.', state:{bloque:0, cavpos:1, d3ok:1}, tag:'exemple', dur:4800},
+    {caption:'À toi : touche un pion, puis joue.', state:{cavop:0, d3ok:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>premier coup : 1 ou 2 cases</span><span> · </span><span>ensuite 1</span>',
+  hint:'✋ touche un pion, puis une case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // surlignages c2 des cases possibles (ne pas intercepter les touches)
+    this.cases=B.hl('cases',ctx.col.c2);  this.cases.g.setAttribute('pointer-events','none');
+    this.hApres=B.hl('apres',ctx.col.c2); this.hApres.g.setAttribute('pointer-events','none');
+    this.hD3=B.hl('cible',ctx.col.c2);   this.hD3.g.setAttribute('pointer-events','none');
+    // cercles c1 sur les deux cases du pas double quand tout est bloqué
+    const Lc=ctx.layer('cercl'); Lc.setAttribute('pointer-events','none');
+    this.cercles=['d3','d4'].map(sq=>{ const q=B.pt(sq);
+      return ctx.el(Lc,'circle',{cx:q.x,cy:q.y,r:B.c*.4,fill:'none',stroke:ctx.col.c1,'stroke-width':6}); });
+    // flèches c2 des coups possibles
+    this.f1=B.fleche('fl1',ctx.col.c2); this.f1.g.setAttribute('pointer-events','none');
+    this.f2=B.fleche('fl2',ctx.col.c2); this.f2.g.setAttribute('pointer-events','none');
+    this.f3=B.fleche('fl3',ctx.col.c2); this.f3.g.setAttribute('pointer-events','none');
+    // anneaux : pion sélectionné (acc), case visée pendant le glissement (c3)
+    const Lm=ctx.layer('marques'); Lm.setAttribute('pointer-events','none');
+    this.selRing=ctx.el(Lm,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    this.visRing=ctx.el(Lm,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.c3,'stroke-width':6,opacity:0});
+    // zone tactile : au-dessus des surlignages, sous les pièces
+    this.zone=ctx.el(ctx.layer('toucher'),'rect',{x:B.x,y:B.y,width:B.taille,height:B.taille,fill:'#fff','fill-opacity':0,'pointer-events':'all'});
+    // pièces : les 8 pions blancs + le cavalier noir (jamais interactif)
+    this.pos={}; this.pions=[];
+    for(let i=0;i<8;i++){ const f='abcdefgh'[i]; this.pos[f+'2']='wP';
+      const pc=B.piece('wP',f+'2','pions'); pc.L=f; this.pions.push(pc); }
+    delete this.pos.e2; this.pos.e4='wP';   // le pion e a déjà joué e2-e4 (étape 3)
+    this.sel=null; this.pressSq=null; this.pressPt=null; this.dragPt=null;
+    this.moved=false; this.tapPt=null; this.lastMove=null;
+    this.cav=B.piece('bN','d3','autres'); this.cav.g.setAttribute('pointer-events','none');
+    // panneau de droite : compteur ou verdict en grand, icône du pion
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82)'}); this.ico.innerHTML=ECH.dessin('wP');
+    this.nb=ctx.el(L,'text',{x:825,y:292,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:338,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.t1=ctx.el(this.lbl,'tspan',{x:825,y:338});
+    this.t2=ctx.el(this.lbl,'tspan',{x:825,y:368});
+    this.ou=ctx.el(L,'text',{x:825,y:448,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    // interactions
+    const self=this;
+    this.carre=Ltr=>{ for(const k in self.pos) if(k[0]===Ltr) return k; return null; };
+    this.jouer=(de,vers)=>{ self.pos=CH.jouer(self.pos,de,vers); self.lastMove=de+'-'+vers; };
+    const jouable=(de,vers)=>CH.cibles(self.pos,de).includes(vers);
+    for(const pc of this.pions){
+      ctx.drag(pc.g,
+        p=>{ if(!self.pressSq) return;
+          if(!self.pressPt) self.pressPt=p;
+          self.dragPt={x:ctx.clamp(p.x,B.x+4,B.x+B.taille-4), y:ctx.clamp(p.y,B.y+4,B.y+B.taille-4)};
+          if(Math.hypot(p.x-self.pressPt.x,p.y-self.pressPt.y)>12) self.moved=true; },
+        p=>{ self.pressPt=p; self.moved=false; self.dragPt=null;
+          if(ctx.state.handles<.5){ self.pressSq=null; return; }
+          const sq=self.carre(pc.L);
+          if(sq && sq[1]==='2'){ self.sel=sq; self.pressSq=sq; }
+          else { self.sel=null; self.pressSq=null; } },
+        ()=>{ if(self.pressSq && self.moved && self.dragPt){
+            const c=B.case(self.dragPt);
+            if(c && jouable(self.pressSq,c)) self.jouer(self.pressSq,c); }
+          self.pressSq=null; self.dragPt=null; self.moved=false; });
+    }
+    const tapAt=p=>{ if(ctx.state.handles<.5) return;
+      const c=B.case(p); if(!c){ self.sel=null; return; }
+      if(self.sel && jouable(self.sel,c)){ self.jouer(self.sel,c); self.sel=null; return; }
+      if(self.pos[c]==='wP' && c[1]==='2'){ self.sel=c; return; }
+      self.sel=null; };
+    ctx.drag(this.zone, p=>{ self.tapPt=p; }, p=>{ self.tapPt=p; tapAt(p); },
+      ()=>{ if(self.tapPt) tapAt(self.tapPt); self.tapPt=null; });
+  },
+  reset(){
+    this.pos={}; for(const f of 'abcdefgh') this.pos[f+'2']='wP';
+    delete this.pos.e2; this.pos.e4='wP';
+    this.sel=null; this.pressSq=null; this.pressPt=null; this.dragPt=null;
+    this.moved=false; this.tapPt=null; this.lastMove=null;
+  },
+  render(ctx,s,t){
+    const B=this.B, inter=s.handles>.5;
+    if(!inter && (this.pressSq||this.dragPt)){ this.pressSq=null; this.dragPt=null; this.moved=false; }
+    // positions scriptées (étapes 1 à 5) : 8 pions en rangée 2, puis e2-e4, puis le cavalier noir
+    const pos2={}; for(const f of 'abcdefgh') pos2[f+'2']='wP';
+    const posA={...pos2}; delete posA.e2; posA.e4='wP';
+    const posD={...posA, d3:'bN'};
+    const posE={...posA, d4:'bN'};
+    // cases calculées par les règles
+    const ciE2=CH.cibles(pos2,'e2'), ciE4=CH.cibles(posA,'e4');
+    const ciBlo=CH.cibles(posD,'d2'), ciLib=CH.cibles(posE,'d2');
+    // surlignages c2
+    this.cases.set(inter?(this.sel?CH.cibles(this.pos,this.sel):[]):ciE2, inter?s.handles:s.choix);
+    this.hApres.set(ciE4, s.apres);
+    this.hD3.set(ciLib, s.d3ok);
+    // cercles c1 : les deux cases du pas double sont interdites
+    for(const c of this.cercles) c.setAttribute('opacity',s.bloque);
+    // flèches
+    this.f1.set('e2','e3',s.choix);
+    this.f2.set('e2','e4',s.choix);
+    this.f3.set('e4','e5',s.apres);
+    // cavalier noir : d3, puis glissé en d4
+    const kn=ctx.lerp(B.pt('d3'),B.pt('d4'),s.cavpos);
+    this.cav.set(kn,s.cavop);
+    // les 8 pions (entrée en scène décalée à l'étape 1, fonction pure de l'état)
+    for(let i=0;i<8;i++){
+      const pc=this.pions[i];
+      let pt;
+      if(inter){ const sq=this.carre(pc.L); pt=sq?B.pt(sq):B.pt(pc.L+'2');
+        if(sq && this.pressSq===sq && this.dragPt) pt=this.dragPt; }
+      else if(pc.L==='e') pt=ctx.lerp(B.pt('e2'),B.pt('e4'),s.avance);
+      else pt=B.pt(pc.L+'2');
+      const k=ctx.clamp((s.dep-i*0.05)*2.2,0,1);
+      pc.set({x:pt.x, y:pt.y+(1-k)*34}, k, .55+.45*k);
+    }
+    // anneaux : sélection (acc), case visée pendant le glissement (c3)
+    if(inter && this.sel){ const q=B.pt(this.sel); ctx.set(this.selRing,{cx:q.x,cy:q.y,opacity:1}); }
+    else this.selRing.setAttribute('opacity',0);
+    let vis=null;
+    if(inter && this.pressSq && this.moved && this.dragPt && this.sel){
+      const c=B.case(this.dragPt);
+      if(c && CH.cibles(this.pos,this.sel).includes(c)) vis=c; }
+    if(vis){ const q=B.pt(vis); ctx.set(this.visRing,{cx:q.x,cy:q.y,opacity:1}); }
+    else this.visRing.setAttribute('opacity',0);
+    // panneau de droite
+    const p=s.panel;
+    const rest=Object.keys(this.pos).filter(k=>k[1]==='2'&&this.pos[k]==='wP').length;
+    this.box.setAttribute('opacity',p); this.ico.setAttribute('opacity',p);
+    if(inter){ this.nb.textContent=rest; this.nb.setAttribute('fill',ctx.col.c2); }
+    else if(s.bloque>.5){ this.nb.textContent=ciBlo.length; this.nb.setAttribute('fill',ctx.col.c1); }
+    else if(s.choix>.5){ this.nb.textContent=ciE2.length; this.nb.setAttribute('fill',ctx.col.c2); }
+    else { this.nb.textContent=Math.max(ciE4.length,ciLib.length); this.nb.setAttribute('fill',ctx.col.c2); }
+    this.nb.setAttribute('opacity',p);
+    if(inter){
+      this.t1.setAttribute('y',328); this.t2.setAttribute('y',358);
+      if(rest===0){ this.t1.textContent='plus de pas double'; this.t2.textContent=''; }
+      else { this.t1.textContent=rest===1?'pas double':'pas doubles';
+        this.t2.textContent=rest===1?'encore possible':'encore possibles'; }
+    } else if(s.choix>.5){
+      this.t1.setAttribute('y',338); this.t1.textContent='cases possibles'; this.t2.textContent='';
+    } else {
+      this.t1.setAttribute('y',338); this.t1.textContent='case possible'; this.t2.textContent='';
+    }
+    this.lbl.setAttribute('opacity',p);
+    let vd='';
+    if(inter) vd=this.sel?('pion choisi : '+this.sel):(this.lastMove?('coup joué : '+this.lastMove):'');
+    else if(s.choix>.5) vd='pion en e2';
+    else if(s.apres>.5) vd='pion en e4';
+    else if(s.bloque>.5||s.d3ok>.5) vd='pion en d2';
+    this.ou.textContent=vd; this.ou.setAttribute('opacity',p);
+  }
+});
+</script></body></html>

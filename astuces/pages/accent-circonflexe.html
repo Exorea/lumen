@@ -157,6 +157,8 @@ VM.run({
     this.jhit=c.el(LJ,'circle',{r:30,fill:'transparent'});
     this.jhit.style.pointerEvents='none';
     const setH=p=>{c.stop('hx','hy');c.state.hx=c.clamp(p.x,55,600);c.state.hy=c.clamp(p.y,80,460);};
+    this.jhit.dataset.nom='Lettre s à glisser';
+    this.jhit.lumenValeur=()=>`s (${c.state.hx.toFixed(0)}, ${c.state.hy.toFixed(0)})`;
     c.drag(this.jhit,
       p=>{if(c.state.handles<0.5)return;setH(p);},
       p=>{if(c.state.handles<0.5)return;setH(p);});
@@ -176,6 +178,8 @@ VM.run({
       const rl=c.el(resp,'text',{x:cx,y:446,'font-size':25,'font-weight':700,'text-anchor':'middle',fill:C2});
       rl.textContent='pas de s ici';
       this.pills.push({hit,resp});
+      hit.dataset.nom='Mot '+w;
+      hit.lumenValeur=()=>(Math.round(c.state.sel)===i)?'choisi':'non choisi';
       c.drag(hit,
         ()=>{},
         ()=>{if(c.state.handles<0.5)return;c.stop('sel');

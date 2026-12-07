@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Trois façons de parer un échec</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Parer un échec : fuir, s'interposer ou prendre — puis la limite face au cavalier.
+   Position vérifiée R3r1k1/5ppp/8/8/8/8/3B4/4K3, trait aux blancs (coups légaux : Fe3, Rd1, Rf1, Rf2, Txe8).
+   Échec, mat et coups légaux : calculés par CH, jamais écrits en dur.
+   Dernière étape : on glisse n'importe quelle pièce blanche, seuls les coups légaux (CH.cibles) sont acceptés. */
+const FEN='R3r1k1/5ppp/8/8/8/8/3B4/4K3';
+const FENCAV='4k3/8/8/8/8/3n4/8/4K3';
+VM.run({
+  title:'Trois façons de parer un échec', level:'Fin de partie',
+  base:{echec:0, fuir:0, interpose:0, prendre:0, cav:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Le roi blanc est en échec.', state:{panel:1, echec:1}, tag:'règle'},
+    {caption:'Fuir : le roi quitte le rayon.', state:{echec:0, fuir:1}, tween:1200, dur:4600, tag:'exemple'},
+    {caption:'S’interposer : une pièce coupe le rayon.', state:{fuir:0, interpose:1}, tween:1600, dur:4800, tag:'exemple'},
+    {caption:'Prendre : la tour capture, échec et mat !', state:{interpose:0, prendre:1}, tween:1800, dur:5600, tag:'exemple'},
+    {caption:'Impossible de s’interposer contre le cavalier.', state:{prendre:0, cav:1}, tween:1400, dur:5400, tag:'limite'},
+    {caption:'À toi : glisse une pièce blanche.', state:{cav:0, formula:1, handles:1}, tween:1400, hold:true}
+  ],
+  formula:'<span><b style="color:var(--c2)">fuir</b> · <b style="color:var(--c3)">s’interposer</b> · <b style="color:var(--good)">prendre</b></span>',
+  hint:'✋ glisse une pièce blanche',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.pos=CH.pos(FEN); this.CAV=CH.pos(FENCAV);
+    this.FUITES=CH.cibles(this.pos,'e1');   // cases de fuite du roi (calculées)
+    this.FUITESC=CH.cibles(this.CAV,'e1');  // idem face au cavalier
+    this.sqOf=(pos,t)=>{ for(const k in pos) if(pos[k]===t) return k; return null; };
+    this.last=null; this.dragKey=null; this.dragSq=null; this.dragPt=null; this.hover=null;
+    // surlignages calculés (couleurs de la série : c2 fuir, c3 interposer, good prendre, c1 danger)
+    this.dang=B.hl('dang',ctx.col.c1);
+    this.dangB=B.hl('dangB',ctx.col.c1);
+    this.fuites=B.hl('fuites',ctx.col.c2);
+    this.fuitesC=B.hl('fuitesC',ctx.col.c2);
+    this.bloc=B.hl('bloc',ctx.col.c3);
+    this.priseH=B.hl('priseH',ctx.col.good);
+    for(const n of ['dang','dangB','fuites','fuitesC','bloc','priseH'])
+      ctx.layer(n).setAttribute('pointer-events','none');
+    // pièces (plateau et cases : uniquement ECH)
+    this.roi=B.piece('wK','e1','pieces');
+    this.fou=B.piece('wB','d2','pieces');
+    this.tourB=B.piece('wR','a8','pieces');
+    this.tourN=B.piece('bR','e8','pieces');
+    this.roiN=B.piece('bK','g8','pieces');
+    this.roiC=B.piece('bK','e8','pieces');   // roi noir de la scène cavalier
+    this.cavalier=B.piece('bN','d3','pieces');
+    this.pions={}; for(const q of ['f7','g7','h7']) this.pions[q]=B.piece('bP',q,'pieces');
+    // rayons : l'échec de la tour, puis l'échec et mat après la prise
+    this.rayE=B.fleche('rayons',ctx.col.c1);
+    this.rayM=B.fleche('rayons',ctx.col.c1);
+    ctx.layer('rayons').setAttribute('pointer-events','none');
+    // marques : le L du cavalier, l'anneau de la pièce manipulée
+    const MK=ctx.layer('marques'); MK.setAttribute('pointer-events','none');
+    this.saute=ctx.el(MK,'path',{fill:'none',stroke:ctx.col.c1,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',opacity:0});
+    this.sauteT=ctx.el(MK,'polygon',{fill:ctx.col.c1,opacity:0});
+    this.ring=ctx.el(MK,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    // panneau de droite : les trois parades, puis le verdict en grand
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    const CARTES=[
+      {mot:'fuir', sub:'le roi s’échappe', ico:'wK', coul:ctx.col.c2},
+      {mot:'s’interposer', sub:'une pièce bloque', ico:'wB', coul:ctx.col.c3},
+      {mot:'prendre', sub:'l’attaquant est pris', ico:'wR', coul:ctx.col.good}
+    ];
+    this.card=CARTES.map((c,i)=>{
+      const y0=58+i*108;
+      const r0=ctx.el(P,'rect',{x:706,y:y0,width:238,height:100,rx:12,fill:'none',stroke:ctx.col.line,'stroke-width':2});
+      const r1=ctx.el(P,'rect',{x:706,y:y0,width:238,height:100,rx:12,fill:'none',stroke:c.coul,'stroke-width':4});
+      const rC=ctx.el(P,'rect',{x:706,y:y0,width:238,height:100,rx:12,fill:'none',stroke:ctx.col.c1,'stroke-width':4,opacity:0});
+      const ic=ctx.el(P,'g',{transform:'translate(714 '+(y0+28)+') scale(0.44)'}); ic.innerHTML=ECH.dessin(c.ico);
+      const t0=ctx.el(P,'text',{x:766,y:y0+50,'font-size':26,'font-weight':700,fill:ctx.col.ink}); t0.textContent=c.mot;
+      const t1=ctx.el(P,'text',{x:766,y:y0+50,'font-size':26,'font-weight':700,fill:c.coul}); t1.textContent=c.mot;
+      const sb=ctx.el(P,'text',{x:766,y:y0+78,'font-size':20,fill:ctx.col.muted}); sb.textContent=c.sub;
+      const tx=ctx.el(P,'text',{x:766,y:y0+78,'font-size':19,'font-weight':700,fill:ctx.col.c1,opacity:0}); tx.textContent='impossible !';
+      return {r0,r1,rC,ic,t0,t1,sb,tx};
+    });
+    this.sep=ctx.el(P,'line',{x1:712,y1:396,x2:938,y2:396,stroke:ctx.col.line,'stroke-width':3,opacity:0});
+    this.vE=ctx.el(P,'text',{x:825,y:452,'text-anchor':'middle','font-size':62,'font-weight':700,fill:ctx.col.c1}); this.vE.textContent='échec !';
+    this.vP=ctx.el(P,'text',{x:825,y:452,'text-anchor':'middle','font-size':62,'font-weight':700,fill:ctx.col.good}); this.vP.textContent='paré !';
+    this.vM=ctx.el(P,'text',{x:825,y:452,'text-anchor':'middle','font-size':62,'font-weight':700,fill:ctx.col.good}); this.vM.textContent='mat !';
+    // les trois pièces blanches se glissent ; une case illégale fait revenir la pièce (CH.cibles)
+    const self=this;
+    const bricole=(pc,type)=>{
+      ctx.drag(pc.g, pt=>{
+        if(ctx.state.handles<.5) return;
+        if(!self.dragKey){ self.dragKey=type; self.dragSq=self.sqOf(self.pos,type); }
+        self.dragPt={x:ctx.clamp(pt.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(pt.y,B.y+2,B.y+B.taille-2)};
+        const c=B.case(self.dragPt); if(c) self.hover=c;
+      }, ()=>{}, ()=>{
+        if(ctx.state.handles>=.5 && self.hover && self.dragSq && CH.cibles(self.pos,self.dragSq).includes(self.hover)){
+          const pce=self.pos[self.dragSq], capt=!!self.pos[self.hover], etait=CH.echec(self.pos,'w');
+          self.pos=CH.jouer(self.pos,self.dragSq,self.hover);
+          self.last={vers:self.hover, parade: etait ? (pce[1]==='K'?'fuir':(capt?'prendre':'interposer')) : null};
+        }
+        self.dragKey=null; self.dragSq=null; self.dragPt=null; self.hover=null;
+      });
+    };
+    bricole(this.roi,'wK'); bricole(this.fou,'wB'); bricole(this.tourB,'wR');
+  },
+  reset(){ this.pos=CH.pos(FEN); this.last=null; this.dragKey=null; this.dragSq=null; this.dragPt=null; this.hover=null; },
+  render(ctx,s,t){
+    const B=this.B;
+    const inter=s.handles>.5;
+    const M=Math.max(1-s.cav, s.handles);      // visibilité de la scène principale
+    const K=Math.min(s.cav, 1-s.handles);     // visibilité de la scène cavalier
+    const e1=B.pt('e1'), f1=B.pt('f1'), d2=B.pt('d2'), e3=B.pt('e3');
+    const a8=B.pt('a8'), e8=B.pt('e8'), g8=B.pt('g8'), d3=B.pt('d3');
+    // état interactif (tout est calculé par CH)
+    const wKs=inter?(this.sqOf(this.pos,'wK')||'e1'):null;
+    const inChk=inter?CH.echec(this.pos,'w'):false;
+    const matN=inter?(CH.etat(this.pos,'b')==='mat'):false;
+    const chkN=inter?CH.echec(this.pos,'b'):false;
+    const bs=inter?(this.sqOf(this.pos,'bK')||'g8'):'g8';
+    const parade=inter&&this.last?this.last.parade:null;
+    // pièces
+    if(inter){
+      this.roi.set((this.dragKey==='wK'&&this.dragPt)?this.dragPt:B.pt(wKs),1,this.dragKey==='wK'?1.06:1);
+      const fs=this.sqOf(this.pos,'wB')||'d2';
+      this.fou.set((this.dragKey==='wB'&&this.dragPt)?this.dragPt:B.pt(fs),M,this.dragKey==='wB'?1.06:1);
+      const ts=this.sqOf(this.pos,'wR')||'a8';
+      this.tourB.set((this.dragKey==='wR'&&this.dragPt)?this.dragPt:B.pt(ts),M,this.dragKey==='wR'?1.06:1);
+      const ns=this.sqOf(this.pos,'bR');
+      if(ns) this.tourN.set(ns,M); else this.tourN.set(e8,0);
+      this.roiN.set(bs,M);
+    }else{
+      this.roi.set(ctx.lerp(e1,f1,s.fuir),1);
+      this.fou.set(ctx.lerp(d2,e3,s.interpose),M);
+      this.tourB.set(ctx.lerp(a8,e8,s.prendre),M);
+      this.tourN.set(e8,M*(1-ctx.smooth(.5,1,s.prendre)));
+      this.roiN.set(g8,M);
+    }
+    this.roiC.set(e8,K);
+    this.cavalier.set(d3,K);
+    for(const q of ['f7','g7','h7']) this.pions[q].set(q,this.pos[q]==='bP'?M:0);
+    // surlignages calculés
+    if(inter){
+      this.dang.set(inChk?[wKs]:[], inChk?1:0);
+      this.dangB.set(chkN?[bs]:[], chkN?1:0);
+      if(this.dragKey&&this.dragSq){
+        const cs=CH.cibles(this.pos,this.dragSq);
+        this.fuites.set(cs.filter(q=>!this.pos[q]),1);
+        this.priseH.set(cs.filter(q=>this.pos[q]),1);
+      }else{
+        this.fuites.set(parade==='fuir'?[this.last.vers]:[], parade==='fuir'?1:0);
+        this.priseH.set(parade==='prendre'?[this.last.vers]:[], parade==='prendre'?1:0);
+      }
+      this.bloc.set(parade==='interposer'?[this.last.vers]:[], parade==='interposer'?1:0);
+    }else{
+      this.dang.set(['e1'], Math.max(s.echec,K));
+      this.dangB.set(['g8'], s.prendre);
+      this.fuites.set(this.FUITES, s.fuir);
+      this.bloc.set(['e3'], s.interpose);
+      this.priseH.set(['e8'], s.prendre);
+    }
+    this.fuitesC.set(this.FUITESC, K);
+    // rayons : l'échec sur la colonne e, puis l'échec et mat sur la rangée 8
+    if(inter){
+      let chk=null;
+      if(inChk) for(const q in this.pos){ if(this.pos[q][0]==='b'&&CH.attaques(this.pos,q).includes(wKs)){ chk=q; break; } }
+      if(chk) this.rayE.set(chk,wKs,.75); else this.rayE.set(e8,e1,0);
+      this.rayM.set(e8,g8,0);
+    }else{
+      this.rayE.set(e8, ctx.lerp(e1,e3,s.interpose), .75*Math.max(s.echec,s.fuir,s.interpose)*(1-s.prendre));
+      this.rayM.set(e8, g8, .75*ctx.smooth(.6,1,s.prendre));
+    }
+    // le L du cavalier : aucun interposition possible
+    if(K>.01){
+      const fin=e1.y-B.c*.5;
+      this.saute.setAttribute('d','M'+d3.x+' '+d3.y+'L'+e3.x+' '+d3.y+'L'+e3.x+' '+(fin-10));
+      this.saute.setAttribute('opacity',K);
+      this.sauteT.setAttribute('points',e3.x+','+fin+' '+(e3.x-9)+','+(fin-10)+' '+(e3.x+9)+','+(fin-10));
+      this.sauteT.setAttribute('opacity',K);
+    }else{ this.saute.setAttribute('opacity',0); this.sauteT.setAttribute('opacity',0); }
+    // anneau de la pièce manipulée
+    if(inter&&this.dragKey&&this.dragPt) ctx.set(this.ring,{cx:this.dragPt.x,cy:this.dragPt.y,opacity:1});
+    else this.ring.setAttribute('opacity',0);
+    // panneau : la parade utilisée s'allume, la carte interposer marquée impossible face au cavalier
+    const p=s.panel;
+    this.box.setAttribute('opacity',p);
+    this.sep.setAttribute('opacity',p);
+    const lit=inter?[parade==='fuir'?1:0, parade==='interposer'?1:0, parade==='prendre'?1:0]
+                    :[Math.max(s.fuir,K), s.interpose, s.prendre];
+    this.card.forEach((cd,i)=>{
+      const l=lit[i], dim=(i===1)?(1-.65*K):1;
+      cd.r0.setAttribute('opacity',(1-l)*p*dim);
+      cd.r1.setAttribute('opacity',l*p*dim);
+      cd.ic.setAttribute('opacity',p*dim);
+      cd.t0.setAttribute('opacity',(1-l)*p*dim);
+      cd.t1.setAttribute('opacity',l*p*dim);
+      if(i===1){
+        cd.sb.setAttribute('opacity',p*dim*(1-K));
+        cd.tx.setAttribute('opacity',p*K);
+        cd.rC.setAttribute('opacity',p*K);
+      }else cd.sb.setAttribute('opacity',p*dim);
+    });
+    // verdict en grand
+    if(inter){
+      this.vE.setAttribute('opacity',inChk?p:0);
+      this.vP.setAttribute('opacity',(!inChk&&!matN)?p:0);
+      this.vM.setAttribute('opacity',matN?p:0);
+    }else{
+      this.vE.setAttribute('opacity',p*Math.max(s.echec,K)*(1-s.prendre));
+      this.vP.setAttribute('opacity',p*ctx.smooth(.35,1,Math.max(s.fuir,s.interpose))*(1-s.prendre));
+      this.vM.setAttribute('opacity',p*ctx.smooth(.35,1,s.prendre));
+    }
+  }
+});
+</script></body></html>

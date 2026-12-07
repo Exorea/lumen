@@ -80,6 +80,8 @@ VM.run({
     this.vD=ligne(456,'portée',c.col.c3);
     this.vR=ligne(484,'rendement',c.col.ink);
     c.drag(this.han, p=>{ c.stop('alpha'); c.state.alpha=c.clamp(Math.round(Math.atan2(P0.y-p.y,p.x-P0.x)/DEG),20,70); });
+    this.han.dataset.nom='Angle de tir';
+    this.han.lumenValeur=()=>`\u03B1 = ${c.state.alpha}\u00B0`;
   },
   render(c,s,t){
     const al=s.alpha*DEG;

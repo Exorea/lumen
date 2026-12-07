@@ -70,6 +70,8 @@ VM.run({
       const r=c.el(HI,'rect',{x:AX[i]-36,y:60,width:72,height:440,fill:'transparent'});
       r.style.pointerEvents='none';
       this.Hit.push(r);
+      r.dataset.nom='Doigt '+ANG[i]+'°';
+      r.lumenValeur=()=> c.state['f'+ANG[i]]>0.5?'plié':'tendu';
       c.drag(r,
         p=>{ if(ok(p)) plier(pick(p)); },
         p=>{ if(!ok(p)) return; const k=pick(p);

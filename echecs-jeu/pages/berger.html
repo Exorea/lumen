@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le coup du berger</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le coup du berger. Aucune position ni aucun coup écrit à la main : tout vient de JEU.data('berger')
+   (lignes vérifiées par python-chess) : A = le piège 1.e4 e5 2.Fc4 Cc6 3.Dh5 Cf6?? 4.Dxf7#,
+   B = parade 3…g6, C = parade 3…De7. Flèches et cases contrôlées vérifiées par CH.attaques. */
+const D = JEU.data('berger'), LA = D.A, LB = D.B, LC = D.C, NA = LA.moves.length;
+VM.run({
+  title:'Le coup du berger', level:'Pièges',
+  base:{p:0, pB:5, pC:5, s1:0, s2:0, s3:0, s4:0, s5:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer le piège',
+  formula:'<span><b style="color:var(--c1)">Menace f7</b> : <b style="color:var(--good)">deux parades</b>.</span>',
+  steps:[
+    {caption:'Dame et fou visent f7.', state:{p:5, s1:1, panel:1}, tween:3400, dur:5600},
+    {caption:'Cf6?? ignore la menace.', tag:'contre-exemple', state:{s1:0, s2:1, p:6}, tween:1400, dur:5200},
+    {caption:'Dxf7# : mat.', tag:'règle', state:{s2:0, s3:1, p:7}, tween:1400, dur:5600},
+    {caption:'Parade 1 : g6.', tag:'exemple', state:{s3:0, s4:1, pB:6, formula:1}, tween:1900, dur:5200},
+    {caption:'Parade 2 : De7.', state:{s4:0, s5:1, pC:6}, tween:1900, dur:5200},
+    {caption:'Vérifie tes menaces.', state:{s5:0, handles:1, p:5}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlF7 = B.hl('cles', ctx.col.c1);
+    this.hlG6 = B.hl('parade', ctx.col.good);
+    this.hlKing = B.hl('roi', ctx.col.good);
+    this.hlFuites = B.hl('fuites', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.arrQ = B.fleche('fleches', ctx.col.c1);
+    this.arrF = B.fleche('fleches', ctx.col.c1);
+    this.arrG = B.fleche('fleches', ctx.col.c1);
+    this.arrP = B.fleche('fleches', ctx.col.c3);
+    this.arrD = B.fleche('fleches', ctx.col.good);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.labT = [
+      T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Matériel'),
+      T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs'),
+      T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs')];
+    this.matW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:420, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.v = 5;
+    const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:NA, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 5; },
+  render(ctx, s, t){
+    const inter = s.handles > .5, blink = .5 + .5*Math.sin(t*5);
+    const lid = s.s5 > .5 ? 3 : s.s4 > .5 ? 2 : 1;
+    const L = lid === 3 ? LC : lid === 2 ? LB : LA;
+    const p = lid === 3 ? s.pC : lid === 2 ? s.pB : (inter ? this.v : s.p);
+    const k = Math.round(p), N = L.moves.length;
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.min(N, Math.max(0, Math.floor(p + 1e-6)))]);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    // visuels de la scène courante (opacités nulles par défaut, remises à zéro à chaque image)
+    let oQ = 0, oF = 0, oG = 0, oP = 0, oD = 0, oF7 = 0, oG6 = 0, oK = 0, oFt = 0;
+    let cF7 = ctx.col.c1, voisins = [];
+    if(lid === 1){
+      const gate = ctx.smooth(4.55, 5, p);
+      if(inter){
+        if(this.v >= 5 && this.v <= 6 && pos['h5'] === 'wQ' && CH.attaques(pos, 'h5').includes('f7')){ oQ = oF = .75; }
+        if(this.v === 5){ oF7 = .9; }
+        if(this.v === 6){ oF7 = .35 + .65*blink; cF7 = ctx.col.c2; }
+        if(this.v === N){ oK = oFt = 1; if(pos['c4'] === 'wB' && CH.attaques(pos, 'c4').includes('f7')) oP = .85; }
+      } else {
+        oQ = oF = Math.max(s.s1, s.s2)*(1 - s.s3)*gate*.8;
+        oF7 = Math.max(s.s1, s.s2)*(1 - s.s3)*gate;
+        cF7 = s.s2 > .5 ? ctx.col.c2 : ctx.col.c1;
+        if(s.s2 > .5) oF7 *= .35 + .65*blink;
+        const mv = s.s3*ctx.smooth(6.6, 7, p);
+        oK = oFt = mv;
+        if(pos['c4'] === 'wB' && CH.attaques(pos, 'c4').includes('f7')) oP = mv*.85;
+      }
+    } else if(lid === 2){
+      // le pion g6 coupe la diagonale h5-f7 : la menace tombe quand il atterrit
+      oQ = oF = s.s3*(1 - ctx.smooth(5.65, 6, s.pB))*1.1;
+      oG6 = s.s4;
+      const posB = CH.pos(LB.fens[6]);
+      if(posB['g6'] === 'bP' && CH.attaques(posB, 'g6').includes('h5')) oG = s.s4*ctx.smooth(5.8, 6, s.pB)*.85;
+    } else {
+      // la dame noire défend f7, la menace reste mais est parée
+      oQ = oF = s.s5*.6;
+      const posC = CH.pos(LC.fens[6]);
+      if(posC['e7'] === 'bQ' && CH.attaques(posC, 'e7').includes('f7')) oD = s.s5*ctx.smooth(5.8, 6, s.pC)*.9;
+    }
+    // mat : le roi est surligné, toutes ses cases de fuite sont couvertes
+    const roi = (oK > .01 || oFt > .01) ? Object.keys(pos).find(q => pos[q] === 'bK') : null;
+    if(roi){ const [f, r] = CH.fr(roi);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q = CH.sq(f+a, r+b); if(q) voisins.push(q); } }
+    this.arrQ.set('h5', 'f7', oQ);
+    this.arrF.set('c4', 'f7', oF);
+    this.arrG.set('g6', 'h5', oG);
+    this.arrP.set('c4', 'f7', oP);
+    this.arrD.set('e7', 'f7', oD);
+    this.hlF7.set(['f7'], oF7, cF7);
+    this.hlG6.set(['g6'], oG6);
+    this.hlKing.set(roi ? [roi] : [], oK);
+    this.hlFuites.set(voisins, oFt, ctx.col.c3);
+    // panneau : coup en grand, numéro, matériel, verdict
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.verdict.textContent = (lid === 1 && k === N) ? 'Échec et mat' : '';
+    [this.moveT, this.numT, this.matW, this.matB, this.verdict, ...this.labT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

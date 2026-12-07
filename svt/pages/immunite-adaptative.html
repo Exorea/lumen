@@ -164,6 +164,8 @@ VM.run({
     this.fat=c.el(PN,'rect',{x:GX0-13,y:GY1,width:26,height:GY0-GY1,fill:'#ffffff','fill-opacity':0.06});
     this.grip=c.el(PN,'circle',{cx:GX0,cy:GY0,r:8,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.fat,p=>{ c.stop('j'); c.state.j=c.clamp((p.x-GX0)/(GX1-GX0),0,1); });
+    this.fat.dataset.nom='Ligne des jours';
+    this.fat.lumenValeur=()=>'J\u00A0'+VM.fmt(30*c.state.j,0);
     this.fat.style.pointerEvents='none';
     // ligne du bas : antigènes et plasmocytes comptés
     c.el(PN,'line',{x1:700,y1:462,x2:940,y2:462,stroke:c.col.line,'stroke-width':1.5});

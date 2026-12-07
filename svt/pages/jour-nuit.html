@@ -102,11 +102,15 @@ VM.run({
     T(BAR.x+BAR.w*0.75,474,'18\u00A0h',c.col.muted,{'text-anchor':'middle'});
     T(BAR.x+BAR.w,474,'24\u00A0h',c.col.muted,{'text-anchor':'end'});
     // ---------- poignées interactives ----------
+    this.hitPt.dataset.nom='Point sur l\u2019équateur';
+    this.hitPt.lumenValeur=()=>fmtH(24*c.state.p)+'\u00A0h';
     c.drag(this.hitPt,pt=>{ // le point sur l'équateur : p déduit de l'angle autour du pôle
       const a=Math.atan2(pt.y-CY,pt.x-CX);
       let q=-a/(2*Math.PI)%1; if(q<0) q+=1;
       c.stop('p'); c.state.p=c.clamp(q,0,1);
     });
+    this.hitCur.dataset.nom='Curseur de l\u2019heure';
+    this.hitCur.lumenValeur=()=>VM.fmt(360*c.state.p,0)+'°';
     c.drag(this.hitCur,pt=>{ // le curseur de la barre 0–24 h
       c.stop('p'); c.state.p=c.clamp((pt.x-BAR.x)/BAR.w,0,1);
     });

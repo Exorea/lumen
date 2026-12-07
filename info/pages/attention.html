@@ -124,6 +124,8 @@ VM.run({
       const txt=c.el(g,'text',{x:P[i].x,y:YC+7,'font-size':18,'font-weight':600,'text-anchor':'middle',fill:c.col.c4});
       txt.textContent=TOK[i];
       c.drag(g,p=>this.pickSel(c,p),p=>this.pickSel(c,p));
+      g.dataset.nom='Token « '+TOK[i]+' »';
+      g.lumenValeur=()=>Math.round(c.state.sel)===i?'sélectionné':'non sélectionné';
       this.tokens.push({g:g,rect:rect,txt:txt});
     }
     // anneau exact autour de « renard » (étape exemple)

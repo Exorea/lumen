@@ -101,6 +101,8 @@ VM.run({
     E.y0dot=el(E.y0g,'circle',{r:6.5,fill:col.c3,'pointer-events':'none'});
     E.y0lbl=el(E.y0g,'text',{fill:col.c3,'font-size':20,'font-weight':700,'font-style':'italic','pointer-events':'none'});
     E.y0lbl.textContent='y'; el(E.y0lbl,'tspan',{dy:4,'font-size':14}).textContent='0';
+    E.y0halo.dataset.nom='Condition initiale y(0)';
+    E.y0halo.lumenValeur=()=>`y(0) = ${fr(c.state.y0)}`;
     c.drag(E.y0halo,p=>{ c.state.y0=c.clamp((O.y-p.y)/U,-2.6,2.6); },()=>{ c.stop('y0'); });
     // --- panneau de valeurs + curseur k ---
     const Lb=layer('panel');
@@ -119,6 +121,8 @@ VM.run({
       const t=el(E.panelG,'text',{x:x,y:322,'text-anchor':'middle','font-size':11,fill:col.muted}); t.textContent=fr1(v); });
     E.khalo=el(E.panelG,'circle',{r:17,fill:col.acc,'fill-opacity':0});
     E.kdot=el(E.panelG,'circle',{r:9,fill:col.acc,'pointer-events':'none'});
+    E.khalo.dataset.nom='Coefficient k';
+    E.khalo.lumenValeur=()=>`k = ${fr(c.state.k)}`;
     c.drag(E.khalo,p=>{ c.state.k=c.clamp(TR.kmin+(p.x-TR.x0)/TR.w*(TR.kmax-TR.kmin),TR.kmin,TR.kmax); },()=>{ c.stop('k'); });
     // --- formule ---
     E.fArrow=document.getElementById('fArrow'); E.fSol=document.getElementById('fSol'); E.fC=document.getElementById('fC');

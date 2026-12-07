@@ -202,6 +202,8 @@ VM.run({
     this.hit=c.el(SL,'circle',{cy:316,r:28,fill:'transparent'});
     const pose=p=>{c.stop('an'); c.state.an=c.clamp(Math.round(1896+(p.x-708)*208/228),1896,2104);};
     c.drag(this.hit,pose,pose);
+    this.hit.dataset.nom='Année à tester';
+    this.hit.lumenValeur=()=>`année = ${Math.round(c.state.an)}`;
     // formule
     c.formula.innerHTML='<span>bissextile : <span style="color:'+c.col.c1+'">par 4</span>'
       +', <span style="color:'+c.col.c2+'">sauf par 100</span>'

@@ -166,6 +166,8 @@ setup(c){
   const l3=c.el(this.jeuG,'text',{x:700,y:448,'font-size':34,'font-weight':700,fill:c.col.c3}); l3.textContent='30°';
   // ---------- poignée : la roue entière ----------
   const st=c.state; let prev=0;
+  this.wheelG.dataset.nom='Roue à cliquet';
+  this.wheelG.lumenValeur=()=>`angle = ${st.a.toFixed(1)} °`;
   c.drag(this.wheelG,p=>{
       if(st.hands<.5) return;
       const a=Math.atan2(p.y-310,p.x-330)/D2R;

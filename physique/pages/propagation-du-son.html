@@ -78,6 +78,8 @@ VM.run({
     this.dh2=c.el(this.rul,'path',{fill:c.col.c2});
     this.dlab=txt(this.rul,X0,478,'d',c.col.c2,18,'middle',700);
     const mv=p=>{c.stop('d2'); c.state.d2=Math.round(c.clamp((p.x-X0)/PX,1,10)*10)/10;};
+    this.m2g.dataset.nom='Micro M2'; this.m2g.lumenValeur=()=>'d\u2082 = '+VM.fmt(c.state.d2,1)+'\u00A0m';
+    this.m2h.dataset.nom='Micro M2'; this.m2h.lumenValeur=()=>'d\u2082 = '+VM.fmt(c.state.d2,1)+'\u00A0m';
     c.drag(this.m2g,mv); c.drag(this.m2h,mv);
 
     /* ---------- panneau de valeurs (droite) ---------- */

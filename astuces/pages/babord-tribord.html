@@ -65,6 +65,8 @@ VM.run({
     // ----- poignée de rotation (à la proue) -----
     this.knob=c.el(TO,'circle',{r:15,fill:c.col.acc,stroke:c.col.panel,'stroke-width':3,opacity:0,'pointer-events':'none'});
     this.hit=c.el(TO,'circle',{r:26,fill:'transparent',style:'pointer-events:none'});
+    this.hit.dataset.nom='Poignée du cap';
+    this.hit.lumenValeur=()=>`cap = ${Math.round(-150+300*c.clamp(c.state.cap,0,1))}°`;
     c.drag(this.hit,
       p=>{const ang=Math.atan2(p.y-CY,p.x-CX)*180/Math.PI+90;
           let a2=((ang+540)%360)-180; a2=c.clamp(a2,-150,150);

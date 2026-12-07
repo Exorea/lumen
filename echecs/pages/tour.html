@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La tour</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Page de référence de la série Échecs : plateau, pièces, surlignage des cases calculé par CH (règles vérifiées). */
+const DEPART='d4';
+VM.run({
+  title:'La tour', level:'Les pièces',
+  base:{col:0, row:0, ami:0, ennemi:0, diag:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Voici la tour.', state:{}, dur:2600},
+    {caption:'Elle glisse tout droit, en colonne.', state:{col:1, panel:1}, tag:'règle'},
+    {caption:'Ou en rangée, aussi loin qu’elle veut.', state:{row:1}, tag:'règle'},
+    {caption:'Une pièce amie lui barre la route.', state:{ami:1}, tag:'exemple'},
+    {caption:'Une pièce ennemie : elle peut la prendre.', state:{ennemi:1}, tag:'exemple'},
+    {caption:'Jamais en diagonale.', state:{diag:1}, tag:'contre-exemple'},
+    {caption:'À toi : déplace la tour.', state:{diag:0, ami:0, ennemi:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Tour : colonnes et rangées, sans sauter.</span>',
+  hint:'✋ glisse la tour sur une autre case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.cases=B.hl('cases',ctx.col.c2);
+    this.prises=B.hl('prises',ctx.col.good);
+    this.croix=B.hl('croix',ctx.col.c1);
+    this.amiP=B.piece('wP','d7','autres'); this.ennP=B.piece('bN','g4','autres');
+    this.tour=B.piece('wR',DEPART,'tour');
+    this.sq=DEPART;
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82) scale(1)'}); this.ico.innerHTML=ECH.dessin('wR');
+    this.nb=ctx.el(L,'text',{x:825,y:290,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:336,'text-anchor':'middle','font-size':26,fill:ctx.col.ink}); this.lbl.textContent='cases possibles';
+    this.pr=ctx.el(L,'text',{x:825,y:400,'text-anchor':'middle','font-size':26,fill:ctx.col.good});
+    this.ou=ctx.el(L,'text',{x:825,y:446,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    const self=this;
+    ctx.drag(this.tour.g, p=>{ const s=B.case({x:ctx.clamp(p.x,B.x+1,B.x+B.taille-1), y:ctx.clamp(p.y,B.y+1,B.y+B.taille-1)}); if(s) self.sq=s; });
+  },
+  reset(){ this.sq=DEPART; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5, sq=inter?this.sq:DEPART;
+    const pos={}; pos[sq]='wR';
+    if(!inter){ if(s.ami>.5) pos.d7='wP'; if(s.ennemi>.5) pos.g4='bN'; }
+    // cases : rayons calculés par les règles (CH), colonne puis rangée
+    const tout=CH.cibles(pos,sq), [f,r]=CH.fr(sq);
+    const enCol=tout.filter(q=>q[0]===sq[0]), enRang=tout.filter(q=>q[1]===sq[1]);
+    const vides=[...(s.col>.5||inter?enCol:[]),...(s.row>.5||inter?enRang:[])].filter(q=>!pos[q]);
+    const prises=tout.filter(q=>pos[q]);
+    this.cases.set(vides, inter?1:Math.max(s.col>.5?s.col:0,s.row>.5?s.row:0));
+    this.prises.set(prises,1);
+    const diag=[]; for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]) for(let k=1;k<8;k++){ const q=CH.sq(f+a*k,r+b*k); if(q) diag.push(q); }
+    this.croix.set(diag,s.diag);
+    this.tour.set(sq,1);
+    this.amiP.set('d7',inter?0:s.ami); this.ennP.set('g4',inter?0:s.ennemi);
+    // panneau
+    const n=(s.col>.5||inter?enCol.length:0)+(s.row>.5||inter?enRang.length:0);
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    this.nb.textContent=s.diag>.5?'0':n; this.nb.setAttribute('fill',s.diag>.5?ctx.col.c1:ctx.col.c2); this.nb.setAttribute('opacity',s.panel);
+    this.lbl.textContent=s.diag>.5?'en diagonale':'cases possibles'; this.lbl.setAttribute('opacity',s.panel);
+    this.pr.textContent=(prises.length&&s.diag<.5)?(prises.length===1?'dont 1 prise':`dont ${prises.length} prises`):''; this.pr.setAttribute('opacity',s.panel);
+    this.ou.textContent=inter?'tour en '+sq:'';
+  }
+});
+</script></body></html>

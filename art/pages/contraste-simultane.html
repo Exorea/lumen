@@ -29,8 +29,12 @@ VM.run({
     const grad=el(el(c.svg,'defs'),'linearGradient',{id:'hg'}); for(let i=0;i<=12;i++) el(grad,'stop',{offset:i/12,'stop-color':`hsl(${i*30} 60% 50%)`});
     B.forEach((b,i)=>{ el(this.ctl,'rect',{x:b.x+40,y:478,width:b.w-80,height:16,rx:8,fill:'url(#hg)'});
       const k=el(this.ctl,'circle',{cy:486,r:14,fill:'#fff',stroke:col.bg,'stroke-width':3}); this.kn.push(k);
+      k.dataset.nom=i?'Teinte du fond droit':'Teinte du fond gauche';
+      k.lumenValeur=()=>`teinte = ${Math.round(hue[i])}°`;
       c.drag(k,p=>{hue[i]=c.clamp((p.x-b.x-40)/(b.w-80),0,1)*360;}); });
     this.pk=el(this.ctl,'circle',{cy:CY,r:16,fill:col.c3,stroke:col.bg,'stroke-width':3});
+    this.pk.dataset.nom='Curseur du pont';
+    this.pk.lumenValeur=()=>`pont = ${Math.round(this.pull*100)} %`;
     c.drag(this.pk,p=>{this.pull=c.clamp((p.x-(CX[0]+S/2))/(CX[1]-CX[0]-S),0,1);});
     this.d=c.layer('de'); ART.pic(c,this.d,D,'delaunay-political-drama.jpg');
     ART.credit(c,this.d,'Robert Delaunay, Political Drama, 1914. National Gallery of Art, Washington, open access');

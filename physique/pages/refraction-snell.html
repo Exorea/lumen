@@ -73,6 +73,8 @@ VM.run({
       const a=Math.atan2(-(p.x-O.x),-(p.y-O.y))/D2R;   // angle depuis la verticale (normale)
       c.stop('i1'); c.state.i1=c.clamp(a,0,80);
     });
+    this.hit.dataset.nom='Angle incident i₁';
+    this.hit.lumenValeur=()=> 'i₁ = '+VM.fmt(c.clamp(c.state.i1,0,80),0)+'°';
 
     // ---------- panneau de valeurs (x 680–960) ----------
     const P=c.layer('panneau');

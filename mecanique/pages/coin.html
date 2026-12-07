@@ -70,6 +70,8 @@ VM.run({
       c.stop('al');
       c.state.al=Math.round(c.clamp(2*Math.atan((p.x-340)/110)*180/Math.PI,10,80));
     });
+    this.poig.dataset.nom='Angle du coin';
+    this.poig.lumenValeur=()=>`α = ${c.state.al}°`;
   },
   render(c,s,t){
     const CX=340, beta=s.al*Math.PI/360, pen=s.pen*10;   // 10 px par cm (schéma)

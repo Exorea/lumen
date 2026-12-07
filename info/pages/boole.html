@@ -125,7 +125,12 @@ VM.run({
     const tog=k=>{ if(c.state.handles<.5) return; c.stop(k); c.state[k]=1-Math.round(c.state[k]); };
     E.linked=false;
     E.link=()=>{ if(E.linked) return; E.linked=true;
-      c.drag(E.swA.g,()=>{},()=>tog('a')); c.drag(E.swB.g,()=>{},()=>tog('b')); c.drag(E.swC.g,()=>{},()=>tog('c')); };
+      E.swA.g.dataset.nom='Interrupteur A'; E.swA.g.lumenValeur=()=>`A = ${Math.round(c.state.a)}`;
+      c.drag(E.swA.g,()=>{},()=>tog('a'));
+      E.swB.g.dataset.nom='Interrupteur B'; E.swB.g.lumenValeur=()=>`B = ${Math.round(c.state.b)}`;
+      c.drag(E.swB.g,()=>{},()=>tog('b'));
+      E.swC.g.dataset.nom='Interrupteur C'; E.swC.g.lumenValeur=()=>`C = ${Math.round(c.state.c)}`;
+      c.drag(E.swC.g,()=>{},()=>tog('c')); };
     E.fSer=document.getElementById('fSer'); E.fPar=document.getElementById('fPar'); E.fFull=document.getElementById('fFull');
     E.memo={};
   },

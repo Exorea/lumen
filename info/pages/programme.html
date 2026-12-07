@@ -117,6 +117,8 @@ VM.run({
       return {g,glows}; };
     d1=makeCard(); d2=makeCard(); uA=makeCard(); uB=makeCard();
     [uA,uB].forEach((u,i)=>{
+      u.g.dataset.nom = i ? 'Carte programme 2' : 'Carte programme 1';
+      u.g.lumenValeur = () => (engaged===i+1 ? 'dans le lecteur : ' : '') + (i ? '(205 + 98) × 2' : '12 × 3 + 4');
       c.drag(u.g, p=>{ const q={x:c.clamp(p.x,110,610)};
         q.y=q.x<440?c.clamp(p.y,420,500):c.clamp(p.y,110,500);
         const PP=i?posB:posA; PP.x=q.x; PP.y=q.y; dragCard=i+1; },

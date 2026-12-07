@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La partie italienne</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La partie italienne — coups lus dans JEU.data('italienne').A (vérifiés par python-chess) :
+   1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5. Aucune position, aucun coup ni aucune case cible écrits à la main :
+   les fous et leurs cases visées (f7, f2) sont calculés par CH.pos et CH.attaques. */
+const L = JEU.data('italienne').A, N = L.moves.length;
+/* case visée : première case occupée par l'adversaire parmi celles attaquées par la pièce posée sur sq */
+function cible(pos, sq){
+  for(const q of CH.attaques(pos, sq)) if(pos[q] && pos[q][0] !== pos[sq][0]) return q;
+  return null;
+}
+/* cases vides entre la pièce et sa cible, sur la diagonale qui les relie */
+function rayon(pos, sq, but){
+  if(!but) return [];
+  const [f0, r0] = CH.fr(sq), [f1, r1] = CH.fr(but);
+  const df = Math.sign(f1 - f0), dr = Math.sign(r1 - r0), out = [];
+  for(let f = f0 + df, r = r0 + dr; f !== f1 || r !== r1; f += df, r += dr) out.push(CH.sq(f, r));
+  return out;
+}
+VM.run({
+  title:'La partie italienne', level:'Ouvertures',
+  base:{p:0, panel:0, mirror:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span>Les fous regardent <b style="color:var(--c1)">f7</b> et <b style="color:var(--c2)">f2</b>.</span>',
+  steps:[
+    {caption:'Deux cavaliers sortent.', state:{p:4, panel:1}, tween:4600, dur:5600},
+    {caption:'Le fou blanc vise f7.', tag:'règle', state:{p:5}, tween:1600, dur:5600},
+    {caption:'Le fou noir rend la pareille.', tag:'contre-exemple', state:{p:6}, tween:1600, dur:5600},
+    {caption:'Deux cases faibles en miroir.', tag:'exemple', state:{mirror:1, formula:1}, dur:5600},
+    {caption:'Vise la case faible.', state:{p:3, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    /* positions réelles de la ligne : après 5 demi-coups le fou blanc est sorti, après 6 le fou noir */
+    const pos5 = CH.pos(L.fens[5]), pos6 = CH.pos(L.fens[6]);
+    /* le fou sortant : celui qui attaque une pièce adverse (l'autre fou est encore chez lui) */
+    this.sqW = Object.keys(pos5).find(s => pos5[s] === 'wB' && cible(pos5, s));
+    this.sqB = Object.keys(pos6).find(s => pos6[s] === 'bB' && cible(pos6, s));
+    this.cibleW = cible(pos5, this.sqW);
+    this.cibleB = cible(pos6, this.sqB);
+    this.diagW = rayon(pos5, this.sqW, this.cibleW);
+    this.diagB = rayon(pos6, this.sqB, this.cibleB);
+    this.hlW = B.hl('surlignages', ctx.col.c3);
+    this.hlB = B.hl('surlignages', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    ctx.layer('pieces');
+    /* anneaux autour des cases visées, au-dessus des pièces */
+    const c = B.c, anneau = (sq, coul) => { const q = B.pt(sq);
+      return ctx.el(ctx.layer('cles'), 'rect', {x:q.x - c/2 + 3, y:q.y - c/2 + 3, width:c - 6, height:c - 6, rx:7, fill:'none', stroke:coul, 'stroke-width':5}); };
+    this.ringW = anneau(this.cibleW, ctx.col.c1);
+    this.ringB = anneau(this.cibleB, ctx.col.c2);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    this.arrW = B.fleche('fleches', ctx.col.c1);
+    this.arrB = B.fleche('fleches', ctx.col.c2);
+    /* panneau de droite */
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.pan = P;
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    ctx.el(P, 'line', {x1:624, y1:206, x2:936, y2:206, stroke:ctx.col.line, 'stroke-width':2});
+    T({x:624, y:242, 'font-size':20, fill:ctx.col.muted}, 'La ligne');
+    this.lineT = T({x:624, y:278, 'font-size':20, fill:ctx.col.ink});
+    this.dotW = ctx.el(P, 'rect', {x:624, y:318, width:16, height:16, rx:4, fill:ctx.col.c1});
+    this.infoW = T({x:652, y:333, 'font-size':22, fill:ctx.col.ink}, 'Fou blanc → ' + this.cibleW);
+    this.dotB = ctx.el(P, 'rect', {x:624, y:364, width:16, height:16, rx:4, fill:ctx.col.c2});
+    this.infoB = T({x:652, y:379, 'font-size':22, fill:ctx.col.ink}, 'Fou noir → ' + this.cibleB);
+    this.v = 3;
+    const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 3; },
+  render(ctx, s, t){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    this.scrub.set(inter ? this.v : Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    /* apparitions indexées sur la position : p = 5 le fou blanc est en place, p = 6 le fou noir aussi */
+    const wOn = ctx.smooth(4.9, 5, p), bOn = ctx.smooth(5.9, 6, p);
+    const mirOn = s.mirror * ctx.smooth(5.99, 6, p);
+    this.hlW.set(this.diagW, wOn);
+    this.hlB.set(this.diagB, bOn);
+    const pulse = .5 + .5 * Math.sin(t * 5);
+    this.ringW.setAttribute('opacity', wOn * (1 - mirOn) + mirOn * (.35 + .65 * pulse));
+    this.ringB.setAttribute('opacity', bOn * (1 - mirOn) + mirOn * (.35 + .65 * pulse));
+    this.arrW.set(this.sqW, this.cibleW, mirOn);
+    this.arrB.set(this.sqB, this.cibleB, mirOn);
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 * (1 - mirOn) : 0);
+    /* panneau */
+    this.pan.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.lineT.textContent = k ? JEU.texte(L, k) : 'position de départ';
+    this.infoW.setAttribute('opacity', wOn);
+    this.infoB.setAttribute('opacity', bOn);
+    this.dotW.setAttribute('opacity', wOn);
+    this.dotB.setAttribute('opacity', bOn);
+  }
+});
+</script></body></html>

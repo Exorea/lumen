@@ -51,6 +51,8 @@ VM.run({
       this.cum.push(this.cum[i-1]+c.dist({x:tx(PTS[i-1][0]),y:gy(PTS[i-1][1])},{x:tx(PTS[i][0]),y:gy(PTS[i][1])}));
     this.dot=c.el(G,'circle',{r:10,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     // poignée : on glisse le point horizontalement, t reste borné à 0–6 h
+    this.dot.dataset.nom='Point sur la courbe';
+    this.dot.lumenValeur=()=>`t = ${VM.fmt(6*c.state.p,1)} h`;
     c.drag(this.dot,p=>{ const h=c.clamp((p.x-GL)/(GR-GL)*TMAX,0,TMAX); c.stop('p'); c.state.p=h/TMAX; });
 
     // ---------- pancréas, foie et hormones (y 450–500) ----------

@@ -52,6 +52,8 @@ VM.run({
     this.target=c.el(SH,'circle',{cx:T1.x,cy:T1.y,r:16,fill:'none',stroke:c.col.acc,'stroke-width':3,'stroke-dasharray':'5 6',opacity:0});
     this.handle=c.el(SH,'circle',{r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
     c.drag(this.handle,p=>{ c.stop('hx','hy'); c.state.hx=c.clamp(p.x,300,560); c.state.hy=c.clamp(p.y,300,420); });
+    this.handle.dataset.nom='Extrémité du fil de dérivation';
+    this.handle.lumenValeur=()=>`extrémité (${Math.round(c.state.hx)}, ${Math.round(c.state.hy)})`;
     this.wireLab=txt(SH,0,0,'fil de dérivation',c.col.acc,16,'start');
     this.wireLab.setAttribute('opacity',0);
     // ----- courant figuré par des points (c1) -----

@@ -76,8 +76,12 @@ VM.run({
         d=(q.x-p.x)*(q.x-p.x)+(q.y-p.y)*(q.y-p.y); if(d<bd){ bd=d; bi=i; } }
       c.state.u=bi/(this.tSamp.length-1); };
     c.drag(this.hitL,poseL,poseL);
+    this.hitL.dataset.nom='Pointe du lapin';
+    this.hitL.lumenValeur=()=>`avancée = ${(c.state.u*100).toFixed(0)} %`;
     const poseP=p=>{ c.stop('pull'); c.state.pull=c.clamp((112-p.y)/56,0,1); };
     c.drag(this.hitP,poseP,poseP);
+    this.hitP.dataset.nom='Traction du brin dormant';
+    this.hitP.lumenValeur=()=>`traction = ${(c.state.pull*100).toFixed(0)} %`;
     // ----- panneau de droite : les trois temps, le test, la boucle -----
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,
       stroke:c.col.line,'stroke-width':2.5});

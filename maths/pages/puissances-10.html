@@ -144,6 +144,8 @@ VM.run({
     E.obSci=el(E.objBlock,'text',{x:704,y:454,'font-size':17});
     // zone de drag : toute la figure fait défiler la règle
     E.dragZone=el(Lt,'rect',{x:40,y:64,width:600,height:412,fill:col.ink,'fill-opacity':0,'pointer-events':'all'});
+    E.dragZone.dataset.nom='Curseur de la règle';
+    E.dragZone.lumenValeur=()=>`n = ${Math.round(c.state.n)}`;
     c.drag(E.dragZone,
       p=>{ if(drag0) c.state.n=c.clamp(drag0.n+(p.x-drag0.x)/SMAX,NMIN,NMAX); },
       p=>{ c.stop('n'); drag0={x:p.x,n:c.state.n}; });

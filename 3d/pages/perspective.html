@@ -49,6 +49,8 @@ VM.run({
     const bg=layer('bg'), sc=layer('scene'), pn=layer('panel'), hd=layer('handles');
     // orbit: drag the empty background
     E.bg=el(bg,'rect',{x:0,y:0,width:650,height:540,fill:'transparent'});
+    E.bg.dataset.nom='Caméra orbitale';
+    E.bg.lumenValeur=()=>`orbite ${(cam.yaw*180/Math.PI).toFixed(0)}°, vue plongée ${(cam.pitch*180/Math.PI).toFixed(0)}°`;
     let last=null;
     c.drag(E.bg,p=>{ if(last){ cam.yaw-=(p.x-last.x)*.008; cam.pitch=c.clamp(cam.pitch+(p.y-last.y)*.006,-.2,1.2);} last=p; userCam=true; },
       p=>{last=p;}, ()=>{last=null;});
@@ -79,7 +81,9 @@ VM.run({
       const a=V.toScreen(V.sub(EYE,CTR),cam), b=V.toScreen(V.sub({x:EYE.x+10,y:0,z:0},CTR),cam);
       const vx=b.x-a.x, vy=b.y-a.y, l2=vx*vx+vy*vy||1, t=((p.x-a.x)*vx+(p.y-a.y)*vy)/l2;
       return c.clamp(t,0,1)*10; };
+    E.hCube.dataset.nom='Profondeur z du cube'; E.hCube.lumenValeur=()=>`z = ${c.state.D.toFixed(2)}`;
     c.drag(E.hCube,p=>{ c.state.D=c.clamp(along(p),Math.max(2.6,c.state.d+1.4),9); c.stop('D'); });
+    E.hScr.dataset.nom="Distance d de l'écran"; E.hScr.lumenValeur=()=>`d = ${c.state.d.toFixed(2)}`;
     c.drag(E.hScr, p=>{ c.state.d=c.clamp(along(p),.5,Math.min(2.2,c.state.D-1.4)); c.stop('d'); });
   },
   render(c,s,t){

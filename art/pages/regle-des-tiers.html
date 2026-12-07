@@ -69,6 +69,8 @@ VM.run({
     this.hm=el(f,'circle',{r:24,fill:'none','stroke-width':4});
     credit(f,'John Constable, Wivenhoe Park, Essex, 1816 (recadrée). National Gallery of Art, Washington, open access');
     let off={x:0,y:0};
+    this.box.dataset.nom = 'Cadre de recadrage';
+    this.box.lumenValeur = () => { const u=(CO.hx-crop.l)/CW, v=(CO.hy-crop.t)/CH; return `maison (${pct(u)}, ${pct(v)})`; };
     c.drag(this.box,p=>{ crop.l=c.clamp((p.x-off.x-L.x)/L.w,CO.hx-.92*CW,CO.hx-.08*CW); crop.t=c.clamp((p.y-off.y-L.y)/L.h,0,1-CH); },
       p=>{ off={x:p.x-(L.x+crop.l*L.w),y:p.y-(L.y+crop.t*L.h)}; });
   },

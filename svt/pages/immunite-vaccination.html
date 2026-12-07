@@ -124,6 +124,8 @@ VM.run({
     this.handle=c.el(PN,'circle',{cx:700,cy:424,r:10,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     this.grip=c.el(PN,'circle',{cx:700,cy:424,r:22,fill:c.col.ink,'fill-opacity':0});
     txt(PN,700,482,'lymphocytes B → anticorps',c.col.muted,{'font-size':16});
+    this.grip.dataset.nom='Curseur du jour';
+    this.grip.lumenValeur=()=>VM.fmt(60*c.state.p,0)+'\u00A0j';
     c.drag(this.grip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-700)/240,0,1); });
   },
   render(c,s,t){

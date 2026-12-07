@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le pion</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le pion : avance tout droit, prend en diagonale. Toutes les cases affichées sont calculées par CH (règles vérifiées). */
+VM.run({
+  title:'Le pion', level:'Les pièces',
+  base:{avant:0, arriere:0, bloc:0, prise:0, droit:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Voici le pion.', state:{}, dur:2600},
+    {caption:'Il avance d’une case, tout droit.', state:{avant:1, panel:1}, tag:'règle'},
+    {caption:'Jamais en arrière.', state:{arriere:1}, tag:'contre-exemple'},
+    {caption:'Bloqué par la pièce ennemie devant lui.', state:{bloc:1}, tag:'règle'},
+    {caption:'Il prend en diagonale, vers l’avant.', state:{prise:1}, tag:'règle'},
+    {caption:'Il ne prend jamais tout droit.', state:{prise:0, droit:1}, tag:'contre-exemple'},
+    {caption:'À toi : déplace le cavalier noir.', state:{bloc:0, droit:0, arriere:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Le pion avance <b style="color:var(--c2)">tout droit</b> · prend <b style="color:var(--good)">en diagonale</b>.</span>',
+  hint:'✋ glisse le cavalier noir',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.nq='d5';
+    this.cases=B.hl('cases',ctx.col.c2);
+    this.prises=B.hl('prises',ctx.col.good);
+    const Lx=ctx.layer('croix'), q3=B.pt('e3'), r=18;
+    this.x1=ctx.el(Lx,'line',{stroke:ctx.col.c1,'stroke-width':9,'stroke-linecap':'round'});
+    this.x2=ctx.el(Lx,'line',{stroke:ctx.col.c1,'stroke-width':9,'stroke-linecap':'round'});
+    ctx.line(this.x1,{x:q3.x-r,y:q3.y-r},{x:q3.x+r,y:q3.y+r});
+    ctx.line(this.x2,{x:q3.x-r,y:q3.y+r},{x:q3.x+r,y:q3.y-r});
+    const q5=B.pt('e5');
+    this.cercle=ctx.el(ctx.layer('cercle'),'rect',{x:q5.x-24,y:q5.y-24,width:48,height:48,rx:9,fill:'none',stroke:ctx.col.c1,'stroke-width':7});
+    this.pion=B.piece('wP','e4','pieces'); this.pb=B.piece('bP','e5','pieces');
+    this.cav=B.piece('bN','d5','pieces'); this.fou=B.piece('bB','f5','pieces');
+    this.arr=B.fleche('fleche',ctx.col.c2);
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 100)'}); this.ico.innerHTML=ECH.dessin('wP');
+    this.nb=ctx.el(L,'text',{x:825,y:300,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:346,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.pr=ctx.el(L,'text',{x:825,y:402,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.ou=ctx.el(L,'text',{x:825,y:448,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    const self=this;
+    ctx.drag(this.cav.g, p=>{ const q={x:ctx.clamp(p.x,B.x+1,B.x+B.taille-1), y:ctx.clamp(p.y,B.y+1,B.y+B.taille-1)};
+      const c=B.case(q); if(c && c!=='e4') self.nq=c; });
+  },
+  reset(){ this.nq='d5'; },
+  render(ctx,s){
+    const B=this.B, inter=s.handles>.5, nq=inter?this.nq:'d5';
+    const pos={e4:'wP'};
+    if(inter) pos[nq]='bN';
+    else { if(s.bloc>.5) pos.e5='bP'; if(s.prise>.5){ pos.d5='bN'; pos.f5='bB'; } }
+    const cibles=CH.cibles(pos,'e4');
+    const avancees=cibles.filter(q=>!pos[q]), prises=cibles.filter(q=>pos[q]);
+    this.cases.set(avancees, inter?1:s.avant);
+    this.prises.set(prises, inter?1:s.prise);
+    this.arr.set('e4','e5', s.avant*(pos.e5?(inter?0:1-s.bloc):1));
+    ctx.set(this.x1,{opacity:s.arriere}); ctx.set(this.x2,{opacity:s.arriere});
+    this.cercle.setAttribute('opacity',s.droit);
+    this.pion.set('e4',1);
+    this.pb.set('e5',s.bloc);
+    this.cav.set(nq, Math.max(s.prise, s.handles));
+    this.fou.set('f5',s.prise);
+    // panneau : compteur puis verdict, déduits des cases calculées
+    let big, small, sub, coul;
+    if(inter){
+      if(prises.length){ big='prise'; small='en diagonale'; sub='vers '+prises[0]; coul=ctx.col.good; }
+      else if(avancees.length){ big='avance'; small='tout droit'; sub='vers '+avancees[0]; coul=ctx.col.c2; }
+      else { big='bloqué'; small='case occupée'; sub=''; coul=ctx.col.c1; }
+    } else if(s.droit>.5){ big='0'; small='prise tout droit'; sub=''; coul=ctx.col.c1; }
+    else if(prises.length){ big=String(prises.length); small=prises.length===1?'prise possible':'prises possibles'; sub='vers '+prises.join(' et '); coul=ctx.col.good; }
+    else if(avancees.length){ big=String(avancees.length); small=avancees.length===1?'case possible':'cases possibles'; sub='vers '+avancees.join(' et '); coul=ctx.col.c2; }
+    else { big='0'; small='bloqué'; sub=''; coul=ctx.col.c1; }
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    this.nb.textContent=big; this.nb.setAttribute('font-size',inter?64:96); this.nb.setAttribute('fill',coul); this.nb.setAttribute('opacity',s.panel);
+    this.lbl.textContent=small; this.lbl.setAttribute('fill',coul); this.lbl.setAttribute('opacity',s.panel);
+    this.pr.textContent=sub; this.pr.setAttribute('fill',coul); this.pr.setAttribute('opacity',s.panel);
+    this.ou.textContent=inter?'cavalier en '+nq:''; this.ou.setAttribute('opacity',s.panel);
+  }
+});
+</script></body></html>

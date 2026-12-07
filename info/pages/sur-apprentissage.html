@@ -96,6 +96,8 @@ VM.run({
     this.sfill = c.el(this.sl,'line',{x1:706,y1:462,x2:706,y2:462,'stroke-width':6,'stroke-linecap':'round'});
     this.knob = c.el(this.sl,'circle',{cy:462,r:13,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.knob, p => { c.stop('mod'); c.state.mod = c.clamp((p.x - 706) / 220, 0, 1); });
+    this.knob.dataset.nom = 'Curseur de complexité';
+    this.knob.lumenValeur = () => `complexité : ${(c.clamp(c.state.mod, 0, 1) * 100).toFixed(0)} %`;
   },
   render(c,s,t){
     const k = c.clamp(s.mod, 0, 1);

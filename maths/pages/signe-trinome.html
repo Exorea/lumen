@@ -167,10 +167,14 @@ VM.run({
 
     const landing=layer('drag');
     E.dragRect=el(landing,'rect',{x:PX0,y:PY0,width:PX1-PX0,height:PY1-PY0,fill:'#fff','fill-opacity':0});
+    E.shalo.dataset.nom='Curseur du coefficient a';
+    E.shalo.lumenValeur=()=>`a = ${unicode(String(c.state.a))}`;
     c.drag(E.shalo,p=>{
       const raw=c.clamp((p.x-SL0)/(SL1-SL0)*6-3,-3,3);
       c.state.a=Math.round(coefficient(raw)*10)/10;
     },()=>c.stop('a'));
+    E.dragRect.dataset.nom='Courbe du trinôme';
+    E.dragRect.lumenValeur=()=>`c = ${unicode(String(c.state.c))}`;
     c.drag(E.dragRect,p=>{
       const next=c.clamp(dragC0+(dragY0-p.y)/SY,-2,6);
       c.state.c=Math.round(next*1000)/1000;

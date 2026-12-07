@@ -157,6 +157,8 @@ VM.run({
       const v=p.y<136?0:1;
       if(v!==c.state.sel) c.state.sel=v;
     };
+    hit.dataset.nom='Choix de la phase';
+    hit.lumenValeur=()=>'Phase '+(c.state.sel>.5?2:1);
     c.drag(hit,pick,pick);
     c.el(PG,'line',{x1:704,y1:184,x2:936,y2:184,stroke:col.line,'stroke-width':1.5,'stroke-opacity':.7});
     const l1=c.el(PG,'text',{x:704,y:212,'font-size':16,fill:col.muted}); l1.textContent='textes vus';

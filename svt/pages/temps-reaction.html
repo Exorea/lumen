@@ -139,6 +139,8 @@ VM.run({
       txt(P,x,474,['0','0,5','1\u00A0g/L'][i],c.col.ink,{'font-size':16,'text-anchor':'middle'});});
     this.sHandle=c.el(P,'circle',{cx:705,cy:444,r:11,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
     this.sGrip=c.el(P,'circle',{cx:705,cy:444,r:24,fill:c.col.acc,'fill-opacity':0});
+    this.sGrip.dataset.nom='Alcoolémie';
+    this.sGrip.lumenValeur=()=>VM.fmt(c.state.a,2)+'\u00A0g/L';
     c.drag(this.sGrip,pt=>{c.stop('a'); c.state.a=c.clamp((pt.x-705)/232,0,1);});
 
     this.fProc=document.getElementById('f-proc');

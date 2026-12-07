@@ -114,6 +114,8 @@ VM.run({
     for(let i=0;i<5;i++){
       const r=c.el(HI,'rect',{x:ZX[i],y:60,width:ZW[i],height:440,fill:'transparent'});
       r.style.pointerEvents='none'; this.Hit.push(r);
+      r.dataset.nom=['Auriculaire (valeur 1)','Annulaire (valeur 2)','Majeur (valeur 4)','Index (valeur 8)','Pouce (valeur 16)'][i];
+      r.lumenValeur=()=>c.state['f'+VX[i]]>.5?'levé (1)':'baissé (0)';
       c.drag(r, ()=>{}, p=>toggle(pick(p.x)));
     }
     // formule : littéral puis exemple numérique en direct

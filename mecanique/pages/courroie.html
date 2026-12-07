@@ -197,6 +197,8 @@ VM.run({
       const act=()=>{ if(c.state.handles<.5) return; c.stop('crossed'); c.state.crossed=b.v; };
       g.addEventListener('pointerdown',act);
       c.drag(g,()=>{},act);
+      g.dataset.nom='Courroie '+b.t;
+      g.lumenValeur=()=>`courroie ${c.state.crossed>.5?'croisée':'droite'}`;
       g.style.cursor='pointer';
       btns.push({v:b.v,rc,tx});
     });
@@ -207,6 +209,10 @@ VM.run({
     // poignée : bord de la poulie menée → rayon (40–120), par pas de 5 mm
     const onR2=p=>{ c.stop('r2'); c.state.r2=c.clamp(Math.round(c.dist(p,{x:X2,y:CY})/5)*5,40,120); };
     c.drag(p2,onR2); c.drag(handle,onR2);
+    p2.dataset.nom='Rayon de la poulie menée';
+    p2.lumenValeur=()=>`r₂ = ${c.state.r2}\u00A0mm`;
+    handle.dataset.nom='Poignée du rayon r₂';
+    handle.lumenValeur=()=>`r₂ = ${c.state.r2}\u00A0mm`;
   },
   render(c,s,t){
     const r2=s.r2, re2=r2+BE;

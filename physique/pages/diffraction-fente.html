@@ -111,6 +111,8 @@ VM.run({
     txt(this.gSlide,940,412,'0,50\u00A0mm',c.col.muted,16,'end');
     this.mk=c.el(this.gSlide,'circle',{r:8,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     c.drag(this.mk,p=>{ c.stop('a'); c.state.a=c.clamp(this.AMIN+(p.x-700)/240*(this.AMAX-this.AMIN),this.AMIN,this.AMAX); });
+    this.mk.dataset.nom='Largeur de la fente a';
+    this.mk.lumenValeur=()=>`a = ${VM.fmt(c.state.a,2)}\u00A0mm`;
     // à retenir
     this.gTake=c.el(P,'g',{});
     txt(this.gTake,704,448,'Plus a est petit,',c.col.ink,17,'start');

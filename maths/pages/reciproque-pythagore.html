@@ -59,6 +59,8 @@ VM.run({
     const hg=el(fig,'g');
     E.halo=el(hg,'circle',{r:20,fill:col.acc,'fill-opacity':0});
     E.hcore=el(hg,'circle',{r:9,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
+    E.halo.dataset.nom='Curseur d’angle';
+    E.halo.lumenValeur=()=>`θ = ${Math.round(c.clamp(c.state.theta,THMIN,THMAX))}°`;
     c.drag(E.halo,p=>{
       let v=THMIN+c.clamp((p.x-SL.x0)/(SL.x1-SL.x0),0,1)*(THMAX-THMIN);
       if(Math.abs(v-90)<2) v=90;               // aimant sur l'angle droit

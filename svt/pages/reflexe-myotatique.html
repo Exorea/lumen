@@ -165,6 +165,8 @@ VM.run({
     this.sHandle=c.el(P,'circle',{cx:706,cy:448,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     this.sGrip=c.el(P,'circle',{cx:706,cy:448,r:24,fill:c.col.c3,'fill-opacity':0});
     c.drag(this.sGrip,pt=>{c.stop('p'); c.state.p=c.clamp((pt.x-706)/230,0,1);});
+    this.sGrip.dataset.nom='Curseur du temps';
+    this.sGrip.lumenValeur=()=>`t = ${VM.fmt(60*c.state.p,0)}\u00A0ms`;
   },
   render(c,s,t){
     const ms=60*s.p;

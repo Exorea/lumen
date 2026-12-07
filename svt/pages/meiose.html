@@ -98,6 +98,8 @@ VM.run({
     this.dot=c.el(P,'circle',{r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     this.hit=c.el(P,'rect',{x:688,y:446,width:264,height:44,fill:c.col.ink,'fill-opacity':0.001});
     c.drag(this.hit,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-700)/240,0,1); });
+    this.hit.dataset.nom='Avancement de la méiose';
+    this.hit.lumenValeur=()=>`p = ${Math.round(c.state.p*100)} %`;
   },
   render(c,s){
     const p=s.p;

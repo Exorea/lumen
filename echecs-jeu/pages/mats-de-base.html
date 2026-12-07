@@ -1,0 +1,121 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Les mats de base</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Les mats de base : finale roi et tour, la méthode de la boîte. Ligne lue dans JEU.data('mats-de-base')
+   (vérifiée par python-chess) : 1.Tb1 Rd4 2.Rd2 Rc4 3.Tb2 Rd4 4.Tb4+ Rd5 5.Re3 Rd6 6.Re4 Rc5 7.Td4 Rc6
+   8.Re5 Rc5 9.Tf4 Rc6 10.Tc4+ Rb5 11.Rd5 Rb6 12.Rd6 Rb5 13.Te4 Rb6 14.Tb4+ Ra5 15.Rc5 Ra6 16.Rc6 Ra7
+   17.Ta4+ Rb8 18.Ta1 Rc8 19.Ta8#. Aucune position ni aucun coup écrit à la main : le plateau vient de
+   ligne.fens, la boîte (rectangle laissé au roi noir par les lignes de la tour) est recalculée par CH. */
+const L = JEU.data('mats-de-base').A, N = L.moves.length;
+
+/* boîte : rectangle de cases laissé au roi noir par les deux lignes de la tour, du côté où est le roi.
+   Si le roi est sur une ligne de la tour (échec), le côté est celui de ses fuites légales ;
+   en cas d'égalité, celui qui fuit le roi blanc ; sans fuite (mat ou pat), la ligne du roi lui-même. */
+function boite(pos, rSq, kSq, wSq, ds){
+  const [fr, rr] = CH.fr(rSq), [fk, rk] = CH.fr(kSq), [fw, rw] = CH.fr(wSq);
+  const df = ds.map(q => CH.fr(q)[0]), dr = ds.map(q => CH.fr(q)[1]);
+  const cote = (k, r, list, w) => {
+    if(k > r) return [r + 1, 7];
+    if(k < r) return [0, r - 1];
+    if(!list.length) return [k, k];
+    const plus = list.filter(d => d > r).length, moins = list.filter(d => d < r).length;
+    if(plus > moins) return [r + 1, 7];
+    if(moins > plus) return [0, r - 1];
+    return w > r ? [0, r - 1] : [r + 1, 7];
+  };
+  const [x0, x1] = cote(fk, fr, df, fw), [y0, y1] = cote(rk, rr, dr, rw);
+  return {x0, x1, y0, y1};
+}
+
+VM.run({
+  title:'Les mats de base', level:'Finales',
+  base:{p:0, box:0, pat:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur : la boîte suit',
+  formula:'<span><b style="color:var(--c3)">Tour barre</b>, <b style="color:var(--c4)">roi pousse</b>, <b style="color:var(--good)">au bord</b>.</span>',
+  steps:[
+    {caption:'La boîte se referme.', tag:'règle', state:{box:1, panel:1}, dur:4600},
+    {caption:'Tb4+ verrouille la rangée.', tag:'exemple', state:{p:7}, tween:5600, dur:6400},
+    {caption:'Le roi blanc approche.', state:{p:19}, tween:6600, dur:6800},
+    {caption:'Jusqu’au bord.', tag:'règle', state:{p:37, formula:1}, tween:7200, dur:7200},
+    {caption:'Piège : le pat.', tag:'limite', state:{pat:1}, dur:6400},
+    {caption:'Referme la boîte.', state:{pat:0, p:12, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.boxL = ctx.layer('boite');
+    this.boxRect = ctx.el(this.boxL, 'rect', {rx:6, fill:ctx.col.c3, 'fill-opacity':.1, stroke:ctx.col.c3, 'stroke-width':5, 'stroke-dasharray':'12 9'});
+    this.hlMat = B.hl('surlignages', ctx.col.good);
+    this.hlRoi = B.hl('surlignages', ctx.col.c2);
+    this.hlCtrl = B.hl('surlignages', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mv = B.fleche('fleches', ctx.col.acc);
+    this.att = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Boîte');
+    this.boxSz = T({x:936, y:236, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    T({x:624, y:296, 'font-size':22, fill:ctx.col.muted}, 'Roi noir');
+    this.fuitesT = T({x:936, y:296, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.ink});
+    this.matT = T({x:780, y:386, 'text-anchor':'middle', 'font-size':30, 'font-weight':700, fill:ctx.col.good});
+    this.patT = T({x:780, y:426, 'text-anchor':'middle', 'font-size':30, 'font-weight':700, fill:ctx.col.c2});
+    const self = this;
+    this.v = 12;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 12; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const kr = Math.min(N, Math.round(p));
+    const pos = CH.pos(L.fens[kr]);
+    const rSq = Object.keys(pos).find(q => pos[q] === 'wR');
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const wSq = Object.keys(pos).find(q => pos[q] === 'wK');
+    const ds = kSq ? CH.cibles(pos, kSq) : [];
+    const echec = kSq ? CH.echec(pos, 'b') : false;
+    // dernier coup joué (violet) et échec de la tour (orange)
+    const last = JEU.dernier(L, p);
+    this.mv.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .75 : 0);
+    this.att.set(rSq || 'a1', kSq || 'a1', echec && rSq && kSq ? .9 : 0);
+    // boîte jaune, recalculée à chaque position
+    const bt = (rSq && kSq && wSq) ? boite(pos, rSq, kSq, wSq, ds) : null;
+    if(bt){
+      const c = this.B.c;
+      ctx.set(this.boxRect, {x:this.B.x + bt.x0*c, y:this.B.y + (7 - bt.y1)*c,
+        width:(bt.x1 - bt.x0 + 1)*c, height:(bt.y1 - bt.y0 + 1)*c, opacity:s.box});
+    } else this.boxRect.setAttribute('opacity', 0);
+    // surlignages : mat (vert), piège du pat (turquoise), cases voisines barrées (jaune)
+    const mate = kr === N && echec;
+    const mateOp = mate ? Math.max(0, s.panel - s.pat) : 0;
+    this.hlMat.set(mateOp > .01 && kSq ? [kSq] : [], mateOp);
+    this.hlRoi.set(s.pat > .01 && kSq ? [kSq] : [], s.pat);
+    const barrees = [];
+    if(kSq){
+      const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const q = CH.sq(f + a, r + b);
+        if(q && !pos[q] && !ds.includes(q)) barrees.push(q);
+      }
+    }
+    this.hlCtrl.set(s.pat > .01 ? barrees : [], s.pat);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    this.boxSz.textContent = bt ? (bt.x1 - bt.x0 + 1) + ' × ' + (bt.y1 - bt.y0 + 1) + ' cases' : '';
+    this.fuitesT.textContent = ds.length + ' ' + (ds.length > 1 ? 'fuites' : 'fuite');
+    this.fuitesT.setAttribute('fill', ds.length ? ctx.col.ink : ctx.col.c2);
+    this.matT.textContent = s.pat > .5 ? 'avec échec : mat' : (mate ? 'Échec et mat' : '');
+    this.matT.setAttribute('opacity', (mate || s.pat > .5) ? s.panel : 0);
+    this.patT.textContent = 'sans échec : pat';
+    this.patT.setAttribute('opacity', s.pat * s.panel);
+    [this.moveT, this.numT, this.boxSz, this.fuitesT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

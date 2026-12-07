@@ -137,6 +137,8 @@ VM.run({
       return {bar,val};
     });
     // la fenêtre est déplaçable (dernière étape)
+    winG.dataset.nom='Fenêtre 3 × 3';
+    winG.lumenValeur=()=>`position (${c.state.wx}, ${c.state.wy})`;
     c.drag(winG,p=>{
       if(c.state.handles<.5) return;
       c.stop('wx','wy');

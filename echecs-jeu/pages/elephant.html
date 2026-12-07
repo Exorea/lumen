@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le piège de l'éléphant</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le piège de l'éléphant : 1.d4 d5 2.c4 e6 3.Cc3 Cf6 4.Fg5 Cbd7 5.cxd5 exd5 6.Cxd5 Cxd5
+   7.Fxd8 Fb4+ 8.Dd2 Fxd2+ 9.Rxd2 Rxd8. Coups lus dans JEU.data('elephant') (vérifiés par
+   python-chess) : aucune position ni aucun coup écrit à la main. */
+const L = JEU.data('elephant').A, N = L.moves.length;
+VM.run({
+  title:'Le piège de l’éléphant', level:'Pièges',
+  base:{p:0, diag:0, libre:0, piege:0, attaque:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la partie',
+  formula:'<span>Le <b style="color:var(--c2)">cloué</b> n’était pas <b style="color:var(--good)">cloué</b>.</span>',
+  steps:[
+    {caption:'Fg5 semble clouer f6.', state:{p:8, panel:1, diag:1}, tween:5600, dur:6200},
+    {caption:'Un clouage exige le roi.', tag:'règle', state:{libre:1}, dur:5600},
+    {caption:'Cxd5?? Cxd5!', tag:'contre-exemple', state:{p:12, diag:0, libre:0, piege:1}, tween:3000, dur:6400},
+    {caption:'Fxd8, Fb4+.', tag:'exemple', state:{p:14, piege:0, attaque:1}, tween:2600, dur:6000},
+    {caption:'Le compte final.', state:{p:18, attaque:0}, tween:3600, dur:6400},
+    {caption:'Vérifie avant de croire.', state:{p:10, handles:1, formula:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlDiag = B.hl('cles', ctx.col.c3);
+    this.hlDame = B.hl('cles', ctx.col.c2);
+    this.hlPiege = B.hl('cles', ctx.col.c2);
+    this.hlPrise = B.hl('cles', ctx.col.c1);
+    this.dots = B.points('fuites', ctx.col.good);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    this.chkA = B.fleche('fleches', ctx.col.c1);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:400, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    this.detail = T({x:780, y:432, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    const self = this;
+    this.v = 10;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 10; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    // dernier coup joué, masqué quand une explication s'affiche
+    const last = JEU.dernier(L, p);
+    const focus = Math.max(s.diag, s.libre, s.attaque);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && focus < .05 ? .8 : 0);
+    // la diagonale g5-f6-e7-d8 (d8 passe à la dame à l'étape « règle »)
+    this.hlDiag.set(s.diag > .01 ? (s.libre > .05 ? ['g5','f6','e7'] : ['g5','f6','e7','d8']) : [], s.diag * ctx.smooth(7.2, 8, p));
+    // derrière f6 : la dame d8, pas le roi — le cavalier a le droit de bouger
+    this.hlDame.set(s.libre > .01 ? ['d8'] : [], s.libre);
+    this.dots.set(s.libre > .05 ? CH.cibles(pos, 'f6') : [], s.libre);
+    // le « cloué » riposte et capture le cavalier d5
+    this.hlPiege.set(s.piege > .01 ? ['d5'] : [], s.piege);
+    // Fxd8 enlève la dame, Fb4+ échec au roi e1
+    this.hlPrise.set(s.attaque > .01 ? ['d8'] : [], s.attaque);
+    this.chkA.set('b4', 'e1', s.attaque * ctx.smooth(13, 14, p));
+    // panneau : coup en grand, matériel, avance en direct
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.matB.setAttribute('fill', b > w ? ctx.col.c2 : ctx.col.c3);
+    const d = b - w;
+    this.verdict.textContent = d > 0 ? `Noirs +${d}` : d < 0 ? `Blancs +${-d}` : '';
+    this.verdict.setAttribute('fill', d >= 0 ? ctx.col.good : ctx.col.c1);
+    this.detail.textContent = k === 18 ? 'Un cavalier contre un pion.' : '';
+    [this.moveT, this.numT, this.matW, this.matB, this.verdict, this.detail].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

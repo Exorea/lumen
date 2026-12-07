@@ -105,7 +105,11 @@ VM.run({
     E.valn=mk(E.panelG,(SL.x0+SL.x1)/2,SL.yn+50,'n = 4',18,col.c4,true); E.valn.setAttribute('text-anchor','middle');
     const n0=mk(E.panelG,SL.x0,SL.yn+24,'0',12,col.muted); n0.setAttribute('text-anchor','middle');
     const n20=mk(E.panelG,SL.x1,SL.yn+24,'20',12,col.muted); n20.setAttribute('text-anchor','end');
+    E.haloq.dataset.nom='Curseur de la raison q';
+    E.haloq.lumenValeur=()=>`q = ${c.state.q.toFixed(2).replace('.',',')}`;
     c.drag(E.haloq,p=>{const px=c.clamp(p.x,SL.x0+2,SL.x1-2); c.state.q=Math.round((0.1+(px-SL.x0)/(SL.x1-SL.x0)*0.8)*100)/100;},()=>c.stop('q'));
+    E.halon.dataset.nom='Curseur du nombre de termes';
+    E.halon.lumenValeur=()=>`n = ${Math.round(c.state.n)}`;
     c.drag(E.halon,p=>{const px=c.clamp(p.x,SL.x0+2,SL.x1-2); c.state.n=Math.round(c.clamp((px-SL.x0)/(SL.x1-SL.x0)*20,0,20));},()=>c.stop('n'));
   },
   render(c,s,t){

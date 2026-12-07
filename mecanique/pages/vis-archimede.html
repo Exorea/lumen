@@ -113,6 +113,8 @@ VM.run({
     // ----- poignées -----
     let prevA=null;
     const crankC=st=>{const r=rad(st.th);return {x:P0.x+(LT+62)*Math.cos(r), y:P0.y-(LT+62)*Math.sin(r)};};
+    this.bout.dataset.nom='Manivelle de la vis';
+    this.bout.lumenValeur=()=>`tours = ${c.state.rot.toFixed(1)}`;
     c.drag(this.bout,p=>{
       const st=c.state; c.stop('rot');
       const C=crankC(st), a=Math.atan2(p.y-C.y,p.x-C.x);
@@ -126,6 +128,8 @@ VM.run({
       prevA=a;
     },p=>{ const C=crankC(c.state); prevA=Math.atan2(p.y-C.y,p.x-C.x);
       this.lastT=performance.now(); this.uv=0; });
+    this.knobTh.dataset.nom='Curseur de pente';
+    this.knobTh.lumenValeur=()=>`pente = ${Math.round(c.state.th)}\u00B0`;
     c.drag(this.knobTh,p=>{ const st=c.state; c.stop('th');
       st.th=Math.round(c.clamp(15+(p.x-700)/240*45,15,60)*2)/2; });
   },

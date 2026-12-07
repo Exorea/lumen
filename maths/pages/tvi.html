@@ -121,7 +121,9 @@ VM.run({
     E.kDot=el(Lk,'circle',{r:6.5,fill:col.acc,'pointer-events':'none',opacity:0});
     E.kHalo=el(Lk,'circle',{r:17,fill:col.acc,'fill-opacity':0});
     const onK=p=>{ c.state.k=c.clamp((O.y-p.y)/U, f(a)+.04, f(b)-.04); };
+    E.kHalo.dataset.nom='Droite y = k'; E.kHalo.lumenValeur=()=>`k = ${fr(c.state.k)}`;
     c.drag(E.kHalo,onK,()=>{ c.stop('k'); });
+    E.kGrab.dataset.nom='Droite y = k'; E.kGrab.lumenValeur=()=>`k = ${fr(c.state.k)}`;
     c.drag(E.kGrab,onK,()=>{ c.stop('k'); });
     // --- solutions c (pool de 4) ---
     const Ls=layer('sol');

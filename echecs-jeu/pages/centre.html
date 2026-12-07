@@ -1,0 +1,87 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Occuper le centre</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Occuper le centre — un cavalier central voit 8 cases, au coin il n'en voit que 2.
+   Positions lues dans JEU.data('centre') (vérifiées) : ligne A = cavalier en e4, ligne B = cavalier en a1.
+   Aucune case d'attaque écrite à la main : tout vient de CH.attaques. */
+const DA = JEU.data('centre').A, DB = JEU.data('centre').B;
+const posA = CH.pos(DA.fens[0]), posB = CH.pos(DB.fens[0]);
+const sqA = Object.keys(posA).find(q => posA[q][1] === 'N');
+const sqB = Object.keys(posB).find(q => posB[q][1] === 'N');
+const NPC = posA[sqA];
+const atkA = CH.attaques(posA, sqA), atkB = CH.attaques(posB, sqB);
+const MAXC = atkA.length;
+const DEPART = 'b2'; /* pièce seule sur plateau vide : départ du doigt, valeur intermédiaire */
+let B, hlAtk, hlCav, pc, hit, poigneeL, CTX, box, labelT, subT, numT, sqT, barF, ksq = DEPART, kpt = null;
+VM.run({
+  title:'Occuper le centre', level:'Principes',
+  base:{b:0, lit:0, cnt:0, panel:0, bon:0, handles:0, formula:0},
+  hint:'✋ glisse le cavalier sur l’échiquier',
+  formula:'<span>' + sqA + ' : <b>' + atkA.length + '</b> cases · ' + sqB + ' : <b>' + atkB.length + '</b> cases.</span>',
+  steps:[
+    {caption:'Le cavalier regarde.', state:{panel:1, lit:1}, tween:900, dur:4600},
+    {caption:'Huit cases en e4.', tag:'règle', state:{cnt:1}, tween:900, dur:4600},
+    {caption:'Au coin : deux.', tag:'contre-exemple', state:{b:1}, tween:1700, dur:5200},
+    {caption:'Le centre voit double.', tag:'exemple', state:{b:0, bon:1}, tween:1700, dur:5200},
+    {caption:'Déplace le cavalier.', state:{bon:0, handles:1, formula:1}, tween:1400, hold:true}
+  ],
+  setup(ctx){
+    CTX = ctx;
+    B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    hlAtk = B.hl('attaques', ctx.col.c3);
+    hlCav = B.hl('piece', ctx.col.acc);
+    pc = B.piece(NPC, sqA, 'pieces');
+    poigneeL = ctx.layer('poignee');
+    hit = ctx.el(poigneeL, 'circle', {r:30, class:'handle', fill:ctx.col.acc, 'fill-opacity':.16, stroke:ctx.col.acc, 'stroke-width':4, 'pointer-events':'all'});
+    ctx.drag(hit, p => {
+      if(CTX.state.handles < .5) return;
+      const c = B.c;
+      kpt = {x:ctx.clamp(p.x, B.x + c/2, B.x + B.taille - c/2), y:ctx.clamp(p.y, B.y + c/2, B.y + B.taille - c/2)};
+      ksq = B.case(kpt) || ksq;
+    }, () => {}, () => { kpt = B.pt(ksq); });
+    kpt = B.pt(ksq);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    labelT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':30, 'font-weight':600, fill:ctx.col.muted}, 'Cases vues');
+    subT = T({x:780, y:150, 'text-anchor':'middle', 'font-size':22, fill:ctx.col.muted}, 'par le cavalier');
+    numT = T({x:780, y:278, 'text-anchor':'middle', 'font-size':150, 'font-weight':800, fill:ctx.col.c3});
+    sqT = T({x:780, y:334, 'text-anchor':'middle', 'font-size':42, 'font-weight':700, fill:ctx.col.ink});
+    ctx.el(P, 'rect', {x:624, y:376, width:312, height:20, rx:10, fill:ctx.col.line});
+    barF = ctx.el(P, 'rect', {x:624, y:376, width:0, height:20, rx:10, fill:ctx.col.c3});
+    T({x:624, y:428, 'font-size':20, fill:ctx.col.muted}, '0');
+    T({x:936, y:428, 'text-anchor':'end', 'font-size':20, fill:ctx.col.muted}, String(MAXC));
+  },
+  reset(){ ksq = DEPART; kpt = B.pt(ksq); },
+  render(ctx, s){
+    const inter = s.handles > .5;
+    const movB = 1 - 4*s.b*(1 - s.b);
+    const movH = 1 - 4*s.handles*(1 - s.handles);
+    const vis = Math.min(movB, movH);
+    const curSq = inter ? ksq : (s.b < .5 ? sqA : sqB);
+    const atk = inter ? CH.attaques({[curSq]:NPC}, curSq) : (s.b < .5 ? atkA : atkB);
+    const fix = ctx.lerp(B.pt(sqA), B.pt(sqB), s.b);
+    const pt = ctx.lerp(fix, kpt, s.handles);
+    pc.set(pt, 1);
+    ctx.set(hit, {cx:pt.x, cy:pt.y});
+    poigneeL.setAttribute('opacity', s.handles);
+    hlAtk.set(atk, s.lit * vis);
+    const coin = ctx.clamp((s.b - .5)*2, 0, 1);
+    let cavOp = 0, cavC = ctx.col.acc;
+    if(inter){ cavOp = s.handles; }
+    else if(coin > .01){ cavOp = coin; cavC = ctx.col.c2; }
+    else if(s.bon > .01){ cavOp = s.bon; cavC = ctx.col.good; }
+    hlCav.set([curSq], cavOp * vis, cavC);
+    box.setAttribute('opacity', s.panel);
+    labelT.setAttribute('opacity', s.panel);
+    subT.setAttribute('opacity', s.panel);
+    const cntOp = s.cnt * vis;
+    numT.textContent = atk.length;
+    numT.setAttribute('opacity', cntOp);
+    sqT.textContent = 'en ' + curSq;
+    sqT.setAttribute('opacity', cntOp);
+    barF.setAttribute('width', 312 * atk.length / MAXC);
+    barF.setAttribute('opacity', cntOp);
+  }
+});
+</script></body></html>

@@ -111,6 +111,7 @@ VM.run({
     const e1=c.el(S,'text',{x:TR.x0,y:414,'text-anchor':'middle','font-size':16,fill:c.col.muted}); e1.textContent='1 kg';
     const e2=c.el(S,'text',{x:TR.x1,y:414,'text-anchor':'middle','font-size':16,fill:c.col.muted}); e2.textContent='50 kg';
     const onMove=p=>{ const u=c.clamp((p.x-TR.x0)/(TR.x1-TR.x0),0,1); c.stop('m'); c.state.m=MMIN+Math.round(u*(MMAX-MMIN)); };
+    [this.handle,this.handleFat,this.trackFat].forEach(h=>{ if(h){ h.dataset.nom='Curseur de masse'; h.lumenValeur=()=>'m = '+Math.round(c.state.m)+' kg'; } });
     c.drag(this.handle,onMove); c.drag(this.handleFat,onMove); c.drag(this.trackFat,onMove);
     this.live=c.formula.querySelector('#vm-live');
   },

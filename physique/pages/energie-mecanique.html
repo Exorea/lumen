@@ -149,6 +149,8 @@ VM.run({
       c.stop('th0');
       c.state.th0=c.clamp(Math.abs(Math.atan2(p.x-PX,p.y-PY))*180/Math.PI,0,THMAX);
     });
+    this.hit.dataset.nom='Masse du pendule';
+    this.hit.lumenValeur=()=>`θ₀ = ${Math.round(c.state.th0)}\u00A0°`;
 
     /* table RK4 initiale (recalculée dans render à chaque changement de θ₀) */
     TB=buildTable(0); lastTh=0; lastSw=0;

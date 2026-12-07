@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La défense Caro-Kann</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La défense Caro-Kann — deux lignes lues dans JEU.data('caro-kann') (vérifiées par python-chess) :
+   A = 1.e4 c6 2.d4 d5 (la Caro-Kann, plateau gauche), B = 1.e4 e6 2.d4 d5 (la Française, plateau droit).
+   Aucune position, aucun coup ni aucune case écrits à la main : la diagonale du fou c8 est calculée par CH
+   sur les positions finales des lignes (cases libres jusqu'à la première pièce rencontrée). */
+const D = JEU.data('caro-kann'), LA = D.A, LB = D.B, NA = LA.moves.length, NB = LB.moves.length;
+
+function rayon(pos, from){
+  const out = { libres:[from], bloc:null }; const [f, r] = CH.fr(from);
+  for(let i = 1; i < 8; i++){ const q = CH.sq(f + i, r - i); if(!q) break; if(pos[q]){ out.bloc = q; break; } out.libres.push(q); }
+  return out;
+}
+
+VM.run({
+  title:'La défense Caro-Kann', level:'Ouvertures', split:false,
+  base:{p:0, arr:0, resp:0, bloc:0, handles:0, formula:0},
+  hint:'✋ glisse l’interrupteur sous les plateaux',
+  formula:'<span><b id="f-c6" style="color:var(--good)">c6</b> sort le fou, <b id="f-e6" style="color:var(--c2)">e6</b> l’enferme.</span>',
+  steps:[
+    {caption:'Même but : d5.', state:{p:4, arr:1}, tween:6400, dur:6800},
+    {caption:'Caro : le fou respire.', tag:'règle', state:{arr:0, resp:1}, dur:5600},
+    {caption:'Française : fou bloqué.', tag:'contre-exemple', state:{resp:0, bloc:1}, dur:5600},
+    {caption:'Une case, deux destins.', tag:'exemple', state:{resp:1, formula:1}, dur:6200},
+    {caption:'Compare les fous.', state:{resp:0, bloc:0, handles:1}, tween:900, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    this.BG = ECH.plateau(ctx, {x:70, y:70, taille:380, calque:'plg', coords:false});
+    this.BD = ECH.plateau(ctx, {x:570, y:70, taille:380, calque:'pld', coords:false});
+    this.JG = JEU.pieces(this.BG, 'pcg');
+    this.JD = JEU.pieces(this.BD, 'pcd');
+    const cas = 380 / 8;
+    const coord = (x0, calque) => { const Lq = ctx.layer(calque);
+      for(let i = 0; i < 8; i++){
+        const a = ctx.el(Lq, 'text', {x:x0 + (i + .5) * cas, y:70 + 380 + 24, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted}); a.textContent = CH.sq(i, 0)[0];
+        const b = ctx.el(Lq, 'text', {x:x0 - 12, y:70 + (7.5 - i) * cas + 6, 'text-anchor':'end', 'font-size':18, fill:ctx.col.muted}); b.textContent = i + 1;
+      } };
+    coord(70, 'plg'); coord(570, 'pld');
+    // diagonale du fou noir c8, calculée par CH sur les positions finales des deux lignes
+    this.rayG = rayon(CH.pos(LA.fens[NA]), 'c8');
+    this.rayD = rayon(CH.pos(LB.fens[NB]), 'c8');
+    // surbrillances et flèches (cases et coups issus des lignes, jamais écrits à la main)
+    this.hlLibreG = this.BG.hl('hllibreg', ctx.col.good);
+    this.arrG = this.BG.fleche('arrg', ctx.col.c1);
+    this.hlLibreD = this.BD.hl('hllibred', ctx.col.good);
+    this.arrD = this.BD.fleche('arrd', ctx.col.c1);
+    this.hlBlocD = this.BD.hl('hlblocd', ctx.col.c2);
+    this.flecheBloc = this.BD.fleche('arrblocd', ctx.col.c2);
+    // légendes au-dessus des plateaux, suites des deux lignes dessous
+    const TX = ctx.layer('textes'), T = (at, st) => { const e = ctx.el(TX, 'text', at); if(st !== undefined) e.textContent = st; return e; };
+    this.labG = T({x:260, y:52, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.good}, 'Caro-Kann');
+    this.labD = T({x:760, y:52, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.c2}, 'Française');
+    this.movG = T({x:260, y:498, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.ink}, LA.text);
+    this.movD = T({x:760, y:498, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.ink}, LB.text);
+    // interrupteur : 0 = Caro-Kann, 1 = Française
+    const SI = ctx.layer('inter');
+    ctx.el(SI, 'line', {x1:380, y1:522, x2:620, y2:522, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    ctx.el(SI, 'circle', {cx:380, cy:522, r:5, fill:ctx.col.good});
+    ctx.el(SI, 'circle', {cx:620, cy:522, r:5, fill:ctx.col.c2});
+    this.swFill = ctx.el(SI, 'line', {x1:380, y1:522, x2:500, y2:522, stroke:ctx.col.acc, 'stroke-width':6, 'stroke-linecap':'round'});
+    this.swLabG = ctx.el(SI, 'text', {x:352, y:528, 'text-anchor':'end', 'font-size':22, 'font-weight':700, fill:ctx.col.good}); this.swLabG.textContent = 'Caro-Kann';
+    this.swLabD = ctx.el(SI, 'text', {x:648, y:528, 'font-size':22, 'font-weight':700, fill:ctx.col.c2}); this.swLabD.textContent = 'Française';
+    this.hSw = ctx.el(SI, 'circle', {cx:500, cy:522, r:16, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Basculer entre la Caro-Kann et la Française'});
+    ctx.drag(this.hSw, p => { self.sw = ctx.clamp((p.x - 380) / 240, 0, 1); }, undefined, () => { self.sw = self.sw < .5 ? 0 : 1; });
+    this.sw = .5;
+    this.fG = document.getElementById('f-c6');
+    this.fD = document.getElementById('f-e6');
+  },
+  reset(){ this.sw = .5; },
+  render(ctx, s){
+    // les deux lignes avancent ensemble
+    this.JG.play(LA, s.p);
+    this.JD.play(LB, s.p);
+    // interrupteur : vers la Caro-Kann (0) ou la Française (1)
+    const litG = s.handles * ctx.smooth(.42, .12, this.sw);
+    const litD = s.handles * ctx.smooth(.58, .88, this.sw);
+    // coup clé d5 : la flèche apparaît quand le pion atterrit
+    const land = ctx.smooth(3.7, 4, s.p), kG = LA.moves[NA - 1], kD = LB.moves[NB - 1];
+    this.arrG.set(kG.from, kG.to, s.arr * land * .9);
+    this.arrD.set(kD.from, kD.to, s.arr * land * .9);
+    // Caro-Kann : la diagonale c8-h3 du fou est libre
+    this.hlLibreG.set(this.rayG.libres, Math.max(s.resp, litG));
+    // Française : la même diagonale se coupe sur le pion e6
+    const bloc = Math.max(s.bloc, litD);
+    this.hlLibreD.set(this.rayD.libres, bloc);
+    this.hlBlocD.set(this.rayD.bloc ? [this.rayD.bloc] : [], bloc);
+    const a8 = this.BD.pt('c8'), bb = this.rayD.bloc ? this.BD.pt(this.rayD.bloc) : a8;
+    this.flecheBloc.set(a8, {x:a8.x + (bb.x - a8.x) * .75, y:a8.y + (bb.y - a8.y) * .75}, bloc * .9);
+    // mise en avant : le plateau non choisi passe en retrait
+    const dimG = 1 - .5 * litD, dimD = 1 - .5 * litG;
+    ctx.layer('plg').setAttribute('opacity', dimG);
+    ctx.layer('pcg').setAttribute('opacity', dimG);
+    ctx.layer('pld').setAttribute('opacity', dimD);
+    ctx.layer('pcd').setAttribute('opacity', dimD);
+    this.labG.setAttribute('opacity', dimG);
+    this.labD.setAttribute('opacity', dimD);
+    const txt = ctx.smooth(3.6, 4, s.p);
+    this.movG.setAttribute('opacity', txt * dimG);
+    this.movD.setAttribute('opacity', txt * dimD);
+    // interrupteur : poignée, rail, étiquettes
+    ctx.layer('inter').setAttribute('opacity', s.handles);
+    const hx = 380 + 240 * this.sw;
+    this.hSw.setAttribute('cx', hx);
+    this.swFill.setAttribute('x2', hx);
+    this.swLabG.setAttribute('opacity', .55 + .45 * litG);
+    this.swLabD.setAttribute('opacity', .55 + .45 * litD);
+    // la formule suit la comparaison
+    if(this.fG) this.fG.style.opacity = (.55 + .45 * Math.max(s.resp, litG)).toFixed(3);
+    if(this.fD) this.fD.style.opacity = (.55 + .45 * Math.max(s.bloc, litD)).toFixed(3);
+  }
+});
+</script></body></html>

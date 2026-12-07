@@ -135,6 +135,8 @@ VM.run({
     e=c.el(gS,'text',{x:450,y:508,'font-size':17,'text-anchor':'middle',fill:C.muted}); e.textContent='12';
     knob=c.el(gS,'circle',{cx:250,cy:524,r:13,fill:C.ink,stroke:C.bg,'stroke-width':3});
     c.drag(knob,p=>{ c.stop('n'); c.state.n=Math.round(1+c.clamp((p.x-150)/300,0,1)*11); });
+    knob.dataset.nom='Nombre de blocs';
+    knob.lumenValeur=()=>`${Math.round(c.state.n)} blocs`;
     pvs=document.getElementById('pv'); pns=document.getElementById('pn'); pus=document.getElementById('pu');
   },
   render(c,s,t){

@@ -152,6 +152,8 @@ VM.run({
     txt(this.gCur, 932, 484, '25' + NBSP + 'm/s', 16, col.muted, 'end');
     this.poignee = c.el(this.gCur, 'circle', { cx: 770, cy: 448, r: 14, fill: col.ink, stroke: col.bg, 'stroke-width': 3 });
     c.drag(this.poignee, p => { c.stop('wind'); c.state.wind = c.clamp(Math.round((p.x - 748) / 7.36), 0, 25); });
+    this.poignee.dataset.nom = 'Curseur du vent';
+    this.poignee.lumenValeur = () => `${c.state.wind} m/s`;
   },
   render(c, s, t){
     const v = c.clamp(s.wind, 0, 25);

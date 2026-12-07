@@ -133,6 +133,9 @@ VM.run({
       g.grip=el(LH,'circle',{r:8.5,fill:'none',stroke:CC[n],'stroke-width':4,opacity:0,'pointer-events':'none'});
       E.han.push(g);
       const jn=n+1;
+      g.halo.dataset.nom = jn===1?'Angle de l\'épaule':jn===2?'Angle du coude':'Angle du poignet';
+      const aKey=jn===1?'a1':jn===2?'a2':'a3';
+      g.halo.lumenValeur = () => `θ${jn} = ${c.state[aKey].toFixed(0)}°`;
       c.drag(g.halo,p=>{
         p.x=c.clamp(p.x,50,630); p.y=c.clamp(p.y,50,490);
         const st=c.state, F=fk(st.a1,st.a2,st.a3);

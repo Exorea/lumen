@@ -240,6 +240,8 @@ VM.run({
       ht.textContent=st.n; E.hand.push(h);
       const halo=el(hd,'circle',{r:19,fill:col[st.col],'fill-opacity':0});
       E.halo.push(halo);
+      halo.dataset.nom='Profondeur barre '+st.n;
+      halo.lumenValeur=()=>`z = ${c.state['c'+st.n].toFixed(1)}`;
       c.drag(halo,p=>{
         p.y=c.clamp(p.y,SL.y0,SL.y1);
         c.state['c'+st.n]=c.clamp(ZMAX-(p.y-SL.y0)/(SL.y1-SL.y0)*(ZMAX-ZMIN),ZMIN,ZMAX);

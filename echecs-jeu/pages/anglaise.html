@@ -1,0 +1,122 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La partie anglaise</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La partie anglaise — deux lignes lues dans JEU.data('anglaise') (vérifiées par python-chess) :
+   B = 1.e4 c5 (la Sicilienne, plateau gauche), A = 1.c4 e5 (l'Anglaise, plateau droit).
+   Aucune position, aucun coup ni aucune case clé écrits à la main : tout vient des lignes. */
+const DA = JEU.data('anglaise'), LB = DA.B, LA = DA.A;
+const KEY_B = LB.moves[1].to, KEY_A = LA.moves[0].to, REP_A = LA.moves[1].to;
+const NB = LB.moves.length, NA = LA.moves.length;
+VM.run({
+  title:'La partie anglaise', level:'Ouvertures', split:510,
+  base:{pL:0, pR:0, dimR:1, sic:0, ang:0, labL:0, labR:0, tempo:0, miroir:0, formula:0, handles:0},
+  hint:'✋ glisse les pastilles sur c4 ou c5',
+  formula:'<span><b style="color:var(--c1)">L’Anglaise</b> : une <b style="color:var(--c4)">Sicilienne</b> inversée.</span>',
+  steps:[
+    {caption:'La Sicilienne.', tag:'règle', state:{pL:2, sic:1, labL:1}, tween:4600, dur:6400},
+    {caption:'La même idée, inversée.', tag:'exemple', state:{pR:2, ang:1, labR:1, dimR:0}, tween:4600, dur:6400},
+    {caption:'Un temps d’avance.', tag:'limite', state:{tempo:1, formula:1}, dur:6200},
+    {caption:'Pas un miroir.', state:{ang:0, tempo:0, miroir:1}, dur:6200},
+    {caption:'À toi : inverse les couleurs.', state:{sic:0, miroir:0, handles:1}, tween:900, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    this.Bg = ECH.plateau(ctx, {x:70, y:70, taille:380, calque:'plg', coords:false});
+    this.Bd = ECH.plateau(ctx, {x:570, y:70, taille:380, calque:'pld', coords:false});
+    this.JL = JEU.pieces(this.Bg, 'pcg');
+    this.JR = JEU.pieces(this.Bd, 'pcd');
+    const cas = 380/8;
+    const coord = (x0, calque) => { const Lq = ctx.layer(calque);
+      for(let i=0;i<8;i++){
+        const a = ctx.el(Lq, 'text', {x:x0+(i+.5)*cas, y:70+380+24, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.muted}); a.textContent = CH.sq(i,0)[0];
+        const b = ctx.el(Lq, 'text', {x:x0-12, y:70+(7.5-i)*cas+6, 'text-anchor':'end', 'font-size':18, fill:ctx.col.muted}); b.textContent = i+1;
+      } };
+    coord(70, 'plg'); coord(570, 'pld');
+    // surbrillances, pastilles et flèches (cases lues dans les lignes, jamais à la main)
+    this.hlSic = this.Bg.hl('hlsic', ctx.col.c1);
+    this.arrSic = this.Bg.fleche('arsic', ctx.col.c1);
+    this.dotsL = this.Bg.points('dotsL', ctx.col.c3);
+    this.hlAng = this.Bd.hl('hlang', ctx.col.c1);
+    this.arrAng = this.Bd.fleche('arang', ctx.col.c1);
+    this.dotsR = this.Bd.points('dotsR', ctx.col.c3);
+    this.hlMir = this.Bd.hl('hlmir', ctx.col.acc);
+    this.arrMir = this.Bd.fleche('armir', ctx.col.acc);
+    this.hlPickL = this.Bg.hl('hlpickL', ctx.col.acc);
+    this.hlColL = this.Bg.hl('hlcolL', ctx.col.c3);
+    this.hlPickR = this.Bd.hl('hlpickR', ctx.col.acc);
+    this.hlColR = this.Bd.hl('hlcolR', ctx.col.c3);
+    this.colC = []; for(let r=0;r<8;r++) this.colC.push(CH.sq(2, r));
+    // textes
+    const TX = ctx.layer('textes'), T = (at, s) => { const e = ctx.el(TX, 'text', at); if(s !== undefined) e.textContent = s; return e; };
+    this.labLT = T({x:260, y:52, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.c4}, 'La Sicilienne');
+    this.labRT = T({x:760, y:52, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.c1}, 'L’Anglaise');
+    this.movLT = T({x:260, y:498, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.ink}, LB.text);
+    this.movRT = T({x:760, y:498, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.ink}, LA.text);
+    this.tempoLT = T({x:260, y:528, 'text-anchor':'middle', 'font-size':22, fill:ctx.col.ink}, 'Les Noirs jouent ' + KEY_B + ' en réponse.');
+    this.tempoRT = T({x:760, y:528, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.good}, 'Les Blancs jouent ' + KEY_A + ' en premier.');
+    this.mirLT = T({x:260, y:528, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.c1}, KEY_B + ' : le flanc dame.');
+    this.mirRT = T({x:760, y:528, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.acc}, REP_A + ' : le centre.');
+    this.pickLT = T({x:260, y:528, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.c1}, '');
+    this.pickRT = T({x:760, y:528, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.c1}, '');
+    // poignées : une pastille par plateau, aimantée aux cases
+    const PK = ctx.layer('poignees');
+    this.hL = ctx.el(PK, 'circle', {r:16, fill:ctx.col.acc, 'fill-opacity':.55, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Choisir une case du plateau gauche'});
+    this.hR = ctx.el(PK, 'circle', {r:16, fill:ctx.col.acc, 'fill-opacity':.55, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Choisir une case du plateau droit'});
+    this.posL = this.Bg.pt(KEY_B);
+    this.posR = this.Bd.pt(KEY_A);
+    ctx.drag(this.hL, p => { self.posL = {x:ctx.clamp(p.x, 70+cas/2, 450-cas/2), y:ctx.clamp(p.y, 70+cas/2, 450-cas/2)}; });
+    ctx.drag(this.hR, p => { self.posR = {x:ctx.clamp(p.x, 570+cas/2, 950-cas/2), y:ctx.clamp(p.y, 70+cas/2, 450-cas/2)}; });
+  },
+  reset(){ this.posL = this.Bg.pt(KEY_B); this.posR = this.Bd.pt(KEY_A); },
+  render(ctx, s){
+    this.JL.play(LB, s.pL);
+    this.JR.play(LA, s.pR);
+    const posB2 = CH.pos(LB.fens[NB]), posA2 = CH.pos(LA.fens[NA]);
+    // étape 1 : le plateau droit reste en retrait
+    const dR = 1 - .55*s.dimR;
+    ctx.layer('pld').setAttribute('opacity', dR);
+    ctx.layer('pcd').setAttribute('opacity', dR);
+    this.labRT.setAttribute('opacity', dR);
+    // étape 1 : la Sicilienne, le pion noir c7→c5 vers le flanc
+    const landL = ctx.smooth(1.8, 2, s.pL);
+    this.arrSic.set(LB.moves[1].from, KEY_B, s.sic*landL*.9);
+    this.hlSic.set([KEY_B], s.sic*landL);
+    this.dotsL.set(posB2[KEY_B] ? CH.attaques(posB2, KEY_B) : [], s.sic*landL*.95);
+    // étape 2 : la même idée inversée, le pion blanc c2→c4
+    const landR = ctx.smooth(1.8, 2, s.pR);
+    this.arrAng.set(LA.moves[0].from, KEY_A, s.ang*landR*.9);
+    this.hlAng.set([KEY_A], s.ang*landR);
+    const dotsR = s.miroir > .5 ? CH.attaques(posA2, REP_A) : CH.attaques(posA2, KEY_A);
+    this.dotsR.set(posA2[REP_A] || posA2[KEY_A] ? dotsR : [], Math.max(s.ang*landR, s.miroir)*.95);
+    // étape 4 : e5 n'est pas la copie de c5
+    this.arrMir.set(LA.moves[1].from, REP_A, s.miroir);
+    this.hlMir.set([REP_A], s.miroir);
+    // lignes de texte
+    this.movLT.setAttribute('opacity', s.labL);
+    this.movRT.setAttribute('opacity', s.labR);
+    this.tempoLT.setAttribute('opacity', s.tempo);
+    this.tempoRT.setAttribute('opacity', s.tempo);
+    this.mirLT.setAttribute('opacity', s.miroir);
+    this.mirRT.setAttribute('opacity', s.miroir);
+    // étape interactive : une pastille par plateau, la colonne c s'allume selon le choix
+    ctx.layer('poignees').setAttribute('opacity', s.handles);
+    const sqL = this.Bg.case(this.posL) || KEY_B;
+    const sqR = this.Bd.case(this.posR) || KEY_A;
+    const qL = this.Bg.pt(sqL), qR = this.Bd.pt(sqR);
+    ctx.set(this.hL, {cx:qL.x, cy:qL.y});
+    ctx.set(this.hR, {cx:qR.x, cy:qR.y});
+    const keyL = sqL === KEY_A || sqL === KEY_B, keyR = sqR === KEY_A || sqR === KEY_B;
+    this.hlPickL.set([sqL], s.handles, keyL ? ctx.col.c1 : ctx.col.acc);
+    this.hlPickR.set([sqR], s.handles, keyR ? ctx.col.c1 : ctx.col.acc);
+    this.hlColL.set(keyL ? this.colC.filter(q => q !== sqL) : [], s.handles*.8);
+    this.hlColR.set(keyR ? this.colC.filter(q => q !== sqR) : [], s.handles*.8);
+    this.pickLT.textContent = keyL ? sqL + ' : les ' + (sqL === KEY_A ? 'Blancs' : 'Noirs') + '.' : sqL;
+    this.pickRT.textContent = keyR ? sqR + ' : les ' + (sqR === KEY_A ? 'Blancs' : 'Noirs') + '.' : sqR;
+    this.pickLT.setAttribute('fill', keyL ? ctx.col.c1 : ctx.col.muted);
+    this.pickRT.setAttribute('fill', keyR ? ctx.col.c1 : ctx.col.muted);
+    this.pickLT.setAttribute('opacity', s.handles);
+    this.pickRT.setAttribute('opacity', s.handles);
+  }
+});
+</script></body></html>

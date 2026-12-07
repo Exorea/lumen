@@ -140,6 +140,10 @@ VM.run({
     const pose=p=>{ c.stop('u');
       c.state.u=c.clamp(((p.x-O30.x)*AX.x+(p.y-O30.y)*AX.y)/84,0,1); };
     c.drag(this.hit,pose,pose);
+    this.hit.dataset.nom='Point sur l’arc';
+    this.hit.lumenValeur=()=>{ const u=c.clamp(c.state.u,0,1),
+      k=Math.min(6,Math.max(0,Math.floor(u*7)));
+      return NOMS[k]+' · '+VM.fmt(lam(u),0)+'\u00A0nm'; };
     // ----- panneau de droite -----
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:c.col.panel,stroke:c.col.line,'stroke-width':2.5});
     const ti=c.el(PA,'text',{x:700,y:86,'font-size':24,'font-weight':700,fill:c.col.c1});

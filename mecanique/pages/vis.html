@@ -186,6 +186,8 @@ VM.run({
 
     // ---------- poignées ----------
     let prevA=null;
+    this.knob.dataset.nom='Poignée de la vis';
+    this.knob.lumenValeur=()=>{const s=c.state;return VM.fmt((s.tour*TAU+s.ang)/TAU,1)+' tours';};
     c.drag(this.knob,p=>{
       const a=Math.atan2(p.y-CYH,p.x-CXH);
       if(prevA!==null){
@@ -197,6 +199,8 @@ VM.run({
         s.ang=tot-s.tour*TAU;
       }
     },p=>{prevA=Math.atan2(p.y-CYH,p.x-CXH);});
+    this.knobP.dataset.nom='Curseur du pas';
+    this.knobP.lumenValeur=()=>'p = '+VM.fmt(c.state.p,1)+'\u00A0mm';
     c.drag(this.knobP,p=>{
       const s=c.state; c.stop('p','ang');
       s.p=Math.round(c.clamp(1+(p.x-700)/240*3,1,4)*10)/10;

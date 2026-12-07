@@ -158,6 +158,8 @@ VM.run({
       c.el(gSlider,'circle',{cx:x,cy:SL.y,r:3.5,fill:c.col.muted});
       c.el(gSlider,'text',{x,y:508,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent=n;});
     knob=c.el(gSlider,'circle',{r:13,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
+    knob.dataset.nom='Curseur du décalage';
+    knob.lumenValeur=()=>`décalage = ${c.state.k}`;
     c.drag(knob,p=>{ c.stop('k'); c.state.k=c.clamp(Math.round((p.x-SL.l)*24/(SL.r-SL.l))+1,1,25); });
     fxA=document.getElementById('fxA'); fxB=document.getElementById('fxB'); fxC=document.getElementById('fxC');
   },

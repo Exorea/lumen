@@ -90,6 +90,8 @@ VM.run({
     this.handle=c.el(L,'circle',{cx:GX.l,cy:SY,r:13,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     tx(GX.l,SY+30,'30 jours',{});
     tx(GX.r,SY+30,'30 ans',{'text-anchor':'end'});
+    this.handle.dataset.nom='Curseur d’échelle de temps';
+    this.handle.lumenValeur=()=>c.state.p<.5?'30 jours':'30 ans';
     c.drag(this.handle,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-GX.l)/(GX.r-GX.l),0,1); });
     // panneau de valeurs
     const P=c.layer('panel');

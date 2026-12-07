@@ -171,12 +171,16 @@ VM.run({
     E.hYawT=el(Lh,'text',{fill:col.acc,'font-size':15,'text-anchor':'middle',opacity:0}); E.hYawT.textContent='view';
     E.hFov=el(Lh,'circle',{r:13,fill:col.c3,'fill-opacity':.3,stroke:col.c3,'stroke-width':2.5,opacity:0});
     E.hFovT=el(Lh,'text',{fill:col.c3,'font-size':15,'text-anchor':'middle',opacity:0}); E.hFovT.textContent='fov';
+    E.hYaw.dataset.nom = 'Direction de vue';
+    E.hYaw.lumenValeur = () => `yaw = ${c.state.yaw.toFixed(1)}°`;
     c.drag(E.hYaw, p=>{
       const q={x:c.clamp(p.x,40,630), y:c.clamp(p.y,20,520)};
       const w={x:(q.x-CX)/S, y:(CY-q.y)/S};
       const lim=maxYaw(c.state.fov/2);
       c.state.yaw=c.clamp(Math.atan2(w.y,w.x)/deg,-lim,lim); c.stop('yaw');
     });
+    E.hFov.dataset.nom = 'Angle de vue fov';
+    E.hFov.lumenValeur = () => `fov = ${Math.round(c.state.fov)}°`;
     c.drag(E.hFov, p=>{
       const q={x:c.clamp(p.x,40,630), y:c.clamp(p.y,20,520)};
       const w={x:(q.x-CX)/S, y:(CY-q.y)/S};

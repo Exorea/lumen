@@ -157,6 +157,9 @@ VM.run({
       txt(SG,x,504,String(n2),{size:16,fill:c.col.muted,anchor:'middle'}); });
     this.knob=c.el(SG,'circle',{r:11,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3,cy:522});
     c.drag(this.knob,p=>{ const u=c.clamp((p.x-694)/252,0,1); c.stop('n'); c.state.n=8*Math.pow(2,Math.round(u*3)); });
+    this.knob.dataset.nom='Curseur du nombre de cartes';
+    this.knob.lumenValeur=()=>{ const nq=8*Math.pow(2,Math.round(c.clamp(Math.log2(c.clamp(Math.round(c.state.n),8,64)),3,6))-3);
+      return 'n = '+nq; };
   },
   render(c,s,t){
     const col=c.col;

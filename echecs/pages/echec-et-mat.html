@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · L’échec et mat</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* L’échec et mat : échec + aucune parade. Positions vérifiées du scénario :
+   avant : k7/8/2K5/8/8/8/1Q6/8 (dame blanche b2) ; mat : k7/1Q6/2K5/8/8/8/8/8 (trait aux noirs).
+   Fuir, s’interposer, prendre : réponses calculées par CH (a7 et b8 attaquées par la dame,
+   b7 protégée par le roi c6). Dernière étape : la dame se glisse, le verdict CH.etat s’affiche en direct. */
+const ROIS=CH.pos('k7/8/2K5/8/8/8/8/8'); /* roi noir a8, roi blanc c6 (commun aux deux FEN) */
+VM.run({
+  title:'L’échec et mat', level:'Fin de partie',
+  base:{arrivee:0, rayon:0, fuir:0, parade:0, mat:0, panQ:0, panV:0, formula:0, handles:0},
+  steps:[
+    {caption:'La dame blanche prépare son coup.', state:{}, dur:3200},
+    {caption:'La dame monte : échec au roi !', state:{arrivee:1, rayon:1}, dur:4800, tag:'exemple'},
+    {caption:'Fuir ? Aucune case libre.', state:{fuir:1, panQ:1}, dur:5200, tag:'règle'},
+    {caption:'Interposer ? Prendre ? Impossible.', state:{parade:1}, dur:5000, tag:'règle'},
+    {caption:'Échec et mat : la partie est finie.', state:{mat:1, formula:1}, tween:1400, dur:5200, tag:'règle'},
+    {caption:'À toi : glisse la dame blanche.', state:{fuir:0, parade:0, rayon:0, panQ:0, panV:1, handles:1}, hold:true}
+  ],
+  hint:'✋ glisse la dame blanche',
+  setup(ctx){
+    ctx.formula.innerHTML=`<span><b style="color:${ctx.col.c1}">échec</b> + <b style="color:${ctx.col.c1}">aucune parade</b> = <b style="color:${ctx.col.good}">mat</b></span>`;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    /* surlignages (cases calculées par CH dans render) */
+    this.hlB7=B.hl('cases',ctx.col.c1);   /* la dame elle-même, case de prise interdite */
+    this.hlA7=B.hl('cases',ctx.col.c1);   /* a7 attaquée par la dame */
+    this.hlB8=B.hl('cases',ctx.col.c1);   /* b8 attaquée par la dame */
+    this.hlGarde=B.hl('cases',ctx.col.c3);/* le roi blanc c6, qui protège b7 */
+    this.hlQ=B.hl('cases',ctx.col.acc);   /* la dame manipulée */
+    ctx.layer('cases').setAttribute('pointer-events','none');
+    /* pièces : le roi noir dans un groupe qui pourra se coucher */
+    this.roiN=B.piece('bK','a8','pieces');
+    this.rot=ctx.el(ctx.layer('pieces'),'g',{});
+    this.rot.appendChild(this.roiN.g);
+    this.roiB=B.piece('wK','c6','pieces');
+    this.dame=B.piece('wQ','b2','pieces');
+    /* rayon d’échec de la dame vers le roi noir */
+    this.fleche=B.fleche('fleches',ctx.col.c1);
+    ctx.layer('fleches').setAttribute('pointer-events','none');
+    /* croix sur b7 : Rxb7 interdit */
+    const LC=ctx.layer('croix'); LC.setAttribute('pointer-events','none');
+    const p7=B.pt('b7'), h=18;
+    this.x1=ctx.el(LC,'line',{x1:p7.x-h,y1:p7.y-h,x2:p7.x+h,y2:p7.y+h,stroke:ctx.col.c1,'stroke-width':10,'stroke-linecap':'round',opacity:0});
+    this.x2=ctx.el(LC,'line',{x1:p7.x-h,y1:p7.y+h,x2:p7.x+h,y2:p7.y-h,stroke:ctx.col.c1,'stroke-width':10,'stroke-linecap':'round',opacity:0});
+    this.lblRx=ctx.el(LC,'text',{x:p7.x+40,y:p7.y+9,'font-size':26,fill:ctx.col.c1,opacity:0});
+    this.lblRx.textContent='Rxb7 interdit';
+    /* anneau de la pièce glissée */
+    const MK=ctx.layer('marques'); MK.setAttribute('pointer-events','none');
+    this.ring=ctx.el(MK,'circle',{r:B.c*.46,fill:'none',stroke:ctx.col.acc,'stroke-width':6,opacity:0});
+    /* panneau de droite : les trois questions, puis le verdict */
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    const QS=['fuir ?','s’interposer ?','prendre ?'];
+    this.cards=QS.map((q,i)=>{
+      const y0=58+i*108;
+      const r0=ctx.el(P,'rect',{x:706,y:y0,width:238,height:100,rx:12,fill:'none',stroke:ctx.col.line,'stroke-width':2,opacity:0});
+      const r1=ctx.el(P,'rect',{x:706,y:y0,width:238,height:100,rx:12,fill:'none',stroke:ctx.col.c1,'stroke-width':4,opacity:0});
+      const qt=ctx.el(P,'text',{x:825,y:y0+46,'text-anchor':'middle','font-size':26,'font-weight':700,fill:ctx.col.ink,opacity:0}); qt.textContent=q;
+      const at=ctx.el(P,'text',{x:825,y:y0+84,'text-anchor':'middle','font-size':32,'font-weight':700,fill:ctx.col.c1,opacity:0}); at.textContent='non';
+      return {r0,r1,q:qt,a:at};
+    });
+    this.sep=ctx.el(P,'line',{x1:712,y1:398,x2:938,y2:398,stroke:ctx.col.line,'stroke-width':3,opacity:0});
+    this.concl=ctx.el(P,'text',{x:825,y:450,'text-anchor':'middle','font-size':30,'font-weight':700,fill:ctx.col.c1,opacity:0});
+    this.concl.textContent='aucune parade !';
+    /* verdict de la dernière étape */
+    this.icoQ=ctx.el(P,'g',{transform:'translate(775 70)',opacity:0}); this.icoQ.innerHTML=ECH.dessin('wQ');
+    this.lblTrait=ctx.el(P,'text',{x:825,y:212,'text-anchor':'middle','font-size':24,fill:ctx.col.muted,opacity:0});
+    this.lblTrait.textContent='trait aux noirs';
+    this.verdict=ctx.el(P,'text',{x:825,y:340,'text-anchor':'middle','font-size':84,'font-weight':700,fill:ctx.col.good,opacity:0});
+    this.lblOuD=ctx.el(P,'text',{x:825,y:412,'text-anchor':'middle','font-size':30,fill:ctx.col.acc,opacity:0});
+    /* la dame se glisse : case illégale = retour (CH.cibles, le roi noir jamais capturé) */
+    this.qsq='b7'; this.dragOn=false; this.dragPt=null;
+    const self=this;
+    ctx.drag(this.dame.g, pt=>{
+      if(ctx.state.handles<.5) return;
+      self.dragOn=true;
+      self.dragPt={x:ctx.clamp(pt.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(pt.y,B.y+2,B.y+B.taille-2)};
+    }, ()=>{}, ()=>{
+      if(ctx.state.handles>=.5 && self.dragPt){
+        const pos0={...ROIS}; pos0[self.qsq]='wQ';
+        const c=B.case(self.dragPt);
+        if(c && c!==self.qsq && c!=='a8' && CH.cibles(pos0,self.qsq).includes(c)) self.qsq=c;
+      }
+      self.dragOn=false; self.dragPt=null;
+    });
+  },
+  reset(){ this.qsq='b7'; this.dragOn=false; this.dragPt=null; },
+  render(ctx,s,t){
+    const B=this.B, inter=s.handles>.5;
+    /* verdict courant (calculé par CH, jamais écrit en dur) */
+    let effSq=this.qsq, etat=null;
+    if(inter || s.panV>.02){
+      if(inter && this.dragOn && this.dragPt){
+        const pos0={...ROIS}; pos0[effSq]='wQ';
+        const c=B.case(this.dragPt);
+        if(c && c!=='a8' && CH.cibles(pos0,effSq).includes(c)) effSq=c;
+      }
+      const pos={...ROIS}; pos[effSq]='wQ';
+      etat=CH.etat(pos,'b');
+    }
+    /* pièces : la dame b2 → b7, le roi noir se couche au mat */
+    const k8=B.pt('a8');
+    this.roiN.set('a8',1);
+    const rot=inter?(etat==='mat'?90:0):90*s.mat;
+    this.rot.setAttribute('transform','rotate('+rot+' '+k8.x+' '+k8.y+')');
+    this.roiB.set('c6',1);
+    if(inter) this.dame.set(this.dragOn&&this.dragPt?this.dragPt:B.pt(effSq),1,this.dragOn?1.06:1);
+    else this.dame.set(ctx.lerp(B.pt('b2'),B.pt('b7'),s.arrivee),1);
+    /* surlignages : les trois sorties du roi une à une, puis le garde de b7 */
+    this.hlB7.set(['b7'],ctx.smooth(0,.5,s.fuir));
+    this.hlA7.set(['a7'],ctx.smooth(.25,.75,s.fuir));
+    this.hlB8.set(['b8'],ctx.smooth(.5,1,s.fuir));
+    this.hlGarde.set(['c6'],s.parade);
+    this.hlQ.set(inter?[effSq]:[],inter?1:0);
+    /* rayon d’échec */
+    if(inter){
+      if(etat==='echec'||etat==='mat') this.fleche.set(effSq,'a8',.9);
+      else this.fleche.set(effSq,'a8',0);
+    } else this.fleche.set('b7','a8',.9*s.rayon);
+    /* croix : Rxb7 interdit (b7 est protégée par le roi c6) */
+    this.x1.setAttribute('opacity',s.parade);
+    this.x2.setAttribute('opacity',s.parade);
+    this.lblRx.setAttribute('opacity',s.parade);
+    /* anneau de glisse */
+    if(inter && this.dragOn && this.dragPt) ctx.set(this.ring,{cx:this.dragPt.x,cy:this.dragPt.y,opacity:1});
+    else this.ring.setAttribute('opacity',0);
+    /* panneau : les trois questions puis le verdict */
+    const pq=s.panQ, pv=s.panV;
+    this.box.setAttribute('opacity',Math.max(pq,pv));
+    const ops=[s.fuir,s.parade,s.parade];
+    this.cards.forEach((c,i)=>{ const o=ops[i];
+      c.r0.setAttribute('opacity',pq*(1-o));
+      c.r1.setAttribute('opacity',pq*o);
+      c.q.setAttribute('opacity',pq);
+      c.a.setAttribute('opacity',pq*o);
+    });
+    this.sep.setAttribute('opacity',pq*s.mat);
+    this.concl.setAttribute('opacity',pq*s.mat);
+    this.icoQ.setAttribute('opacity',pv);
+    this.lblTrait.setAttribute('opacity',pv);
+    this.verdict.setAttribute('opacity',pv);
+    this.lblOuD.setAttribute('opacity',pv);
+    if(etat && pv>.02){
+      let txt,coul;
+      if(etat==='mat'){txt='mat';coul=ctx.col.good;}
+      else if(etat==='pat'){txt='pat';coul=ctx.col.c1;}
+      else if(etat==='echec'){txt='échec';coul=ctx.col.c1;}
+      else{txt='rien';coul=ctx.col.muted;}
+      this.verdict.textContent=txt;
+      this.verdict.setAttribute('fill',coul);
+      this.lblOuD.textContent='dame en '+effSq;
+    }
+  }
+});
+</script></body></html>

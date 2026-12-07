@@ -39,6 +39,8 @@ VM.run({
       hit.style.pointerEvents='none';
       this.hits.push(hit);
       const idx=i+1;
+      hit.dataset.nom=['Chiffre des milliers','Chiffre des centaines','Chiffre des dizaines','Chiffre des unités'][i];
+      hit.lumenValeur=()=>`d = ${c.state['d'+idx]}`;
       c.drag(hit,
         p=>{const nd=c.clamp(Math.round(this.ds.d+(this.ds.y-p.y)/20),0,9); c.stop('d'+idx); c.state['d'+idx]=nd;},
         p=>{c.stop('d'+idx); this.ds={y:p.y,d:Math.round(c.state['d'+idx])};});

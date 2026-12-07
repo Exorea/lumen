@@ -163,6 +163,8 @@ VM.run({
     mk(GP,820,480,[{t:'d'},{t:'r',sub:1},{t:' = v × 1\u00A0s'}],mut,16,'middle');
     this.grip=c.el(GP,'rect',{x:690,y:400,width:260,height:54,fill:'transparent'});
     this.sHandle=c.el(GP,'circle',{cx:700,cy:428,r:13,fill:c.col.c2,stroke:c.col.bg,'stroke-width':3});
+    this.grip.dataset.nom='Curseur de vitesse';
+    this.grip.lumenValeur=()=>'v = '+VM.fmt(c.state.v,1)+'\u00A0m/s';
     c.drag(this.grip,p=>{
       c.stop('v');
       const u=c.clamp((p.x-700)/240,0,1);

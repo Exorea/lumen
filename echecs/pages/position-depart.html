@@ -1,0 +1,123 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · La position de départ</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* La position de départ : les 32 pièces se posent rangée par rangée, la dame sur sa couleur.
+   Tout est calculé depuis CH.pos (position vérifiée) ; dernière étape : on glisse la dame blanche. */
+VM.run({
+  title:'La position de départ', level:'Le terrain',
+  base:{panel:0, pions:0, tours:0, cavaliers:0, fous:0, dame:0, roi:0, total:0, exo:0, formula:0, handles:0},
+  steps:[
+    {caption:'Le plateau attend ses pièces.', state:{}, dur:2600},
+    {caption:'Les pions tombent devant.', state:{pions:1, panel:1}, tag:'règle', dur:4200},
+    {caption:'Les tours dans les coins.', state:{tours:1}, dur:3600},
+    {caption:'Les cavaliers juste à côté.', state:{cavaliers:1}, dur:3600},
+    {caption:'Puis les fous.', state:{fous:1}, dur:3600},
+    {caption:'La dame sur sa couleur.', state:{dame:1, roi:1, total:1, formula:1}, tag:'règle', dur:4800},
+    {caption:'À toi : place la dame.', state:{exo:1, handles:1}, hold:true}
+  ],
+  formula:'<span>La dame sur sa couleur · le roi à côté</span>',
+  hint:'✋ glisse la dame blanche',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    const POS=this.POS=CH.pos('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+    const trouve=t=>Object.keys(POS).find(k=>POS[k]===t);
+    this.sqQ=trouve('wQ'); this.sqQn=trouve('bQ'); this.sqK=trouve('wK'); this.sqKn=trouve('bK');
+    this.R1=Array.from({length:8},(_,f)=>CH.sq(f,0));
+    const ETAT={P:'pions',R:'tours',N:'cavaliers',B:'fous',Q:'dame',K:'roi'};
+    const DELAI={R:{a1:0,h1:.15,a8:.30,h8:.45},N:{b1:0,g1:.15,b8:.30,g8:.45},B:{c1:0,f1:.15,c8:.30,f8:.45},Q:{d1:0,d8:.15},K:{e1:.10,e8:.25}};
+    const dpion=sq=>POS[sq][0]==='w'?CH.fr(sq)[0]*.045:.20+CH.fr(sq)[0]*.045;
+    // repères (calque sous les pièces) : cases libres de la 1re rangée (c2), ligne des rois qui se font face
+    this.libres=B.points('guide',ctx.col.c2);
+    const G=ctx.layer('guide'), a=B.pt(this.sqK), b2=B.pt(this.sqKn);
+    this.face=ctx.el(G,'line',{x1:a.x,y1:a.y,x2:b2.x,y2:b2.y,stroke:ctx.col.c4,'stroke-width':4,'stroke-dasharray':'12 10',opacity:0});
+    this.chute=[];
+    for(const sq in POS){ const p=POS[sq], t=p[1];
+      if(p==='wQ'||p==='wK') continue;                      // dame et roi blancs : traités à part
+      const d=t==='P'?dpion(sq):(DELAI[t][sq]||0);
+      this.chute.push({pc:B.piece(p,sq,'pieces'), sq, d, key:ETAT[t], off:p[0]==='w'&&(t==='R'||t==='N'||t==='B')});
+    }
+    this.dame=B.piece('wQ',this.sqQ,'pieces');
+    this.roi=B.piece('wK',this.sqK,'pieces');
+    // cercles des deux dames (c3) et halo de la dame qu'on glisse (calque au-dessus des pièces)
+    const M=ctx.layer('marques'), cq=B.pt(this.sqQ), cn=B.pt(this.sqQn), r=B.c/2-6;
+    this.cercleQ=ctx.el(M,'circle',{cx:cq.x,cy:cq.y,r:r,fill:'none',stroke:ctx.col.c3,'stroke-width':5,opacity:0});
+    this.cercleQn=ctx.el(M,'circle',{cx:cn.x,cy:cn.y,r:r,fill:'none',stroke:ctx.col.c3,'stroke-width':5,opacity:0});
+    this.halo=ctx.el(M,'circle',{r:30,fill:'none',stroke:ctx.col.acc,'stroke-width':5,opacity:0});
+    // panneau droit : l'armée blanche, comptée depuis la position
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:44,width:270,height:452,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    const nbType=t=>Object.values(POS).filter(x=>x==='w'+t).length;
+    this.rows=[['P','pion'],['R','tour'],['N','cavalier'],['B','fou'],['Q','dame'],['K','roi']].map(([t,nom],i)=>{
+      const y=96+i*56, gg=ctx.el(L,'g',{});
+      const ic=ctx.el(gg,'g',{transform:`translate(708 ${y-32}) scale(0.64)`}); ic.innerHTML=ECH.dessin('w'+t);
+      const tx=ctx.el(gg,'text',{x:784,y:y+10,'font-size':28,fill:ctx.col.ink});
+      const nb=nbType(t); tx.textContent=`${nb} ${nb>1?nom+'s':nom}`;
+      return {g:gg,key:ETAT[t]};
+    });
+    const nW=Object.values(POS).filter(x=>x[0]==='w').length, nT=Object.keys(POS).length;
+    this.totLab=ctx.el(L,'text',{x:825,y:434,'text-anchor':'middle','font-size':20,fill:ctx.col.muted,opacity:0});
+    this.totLab.textContent=`${nW} pièces par camp`;
+    this.totVal=ctx.el(L,'text',{x:825,y:472,'text-anchor':'middle','font-size':36,'font-weight':700,fill:ctx.col.ink,opacity:0});
+    this.totVal.textContent=`${nT} au total`;
+    // verdict de l'étape finale
+    this.vG=ctx.el(L,'g',{opacity:0});
+    const vi=ctx.el(this.vG,'g',{transform:'translate(760 64) scale(1.3)'}); vi.innerHTML=ECH.dessin('wQ');
+    this.vJuste=ctx.el(this.vG,'text',{x:825,y:268,'text-anchor':'middle','font-size':64,'font-weight':700,fill:ctx.col.good,opacity:0});
+    this.vJuste.textContent='juste';
+    this.vFaux1=ctx.el(this.vG,'text',{x:825,y:244,'text-anchor':'middle','font-size':40,fill:ctx.col.c1,opacity:0});
+    this.vFaux1.textContent='dame sur';
+    this.vFaux2=ctx.el(this.vG,'text',{x:825,y:292,'text-anchor':'middle','font-size':40,fill:ctx.col.c1,opacity:0});
+    this.vFaux2.textContent='sa couleur ?';
+    this.vPos=ctx.el(this.vG,'text',{x:825,y:348,'text-anchor':'middle','font-size':24,fill:ctx.col.muted});
+    // la dame se laisse glisser à la dernière étape
+    this.qd='c1'; this.qr=this.sqK; this.pend=null;
+    ctx.drag(this.dame.g,p=>{
+      if(ctx.state.exo<.5) return;
+      this.pend={x:ctx.clamp(p.x,B.x+2,B.x+B.taille-2), y:ctx.clamp(p.y,B.y+2,B.y+B.taille-2)};
+    });
+  },
+  reset(){ this.qd='c1'; this.qr=this.sqK; this.pend=null; },
+  render(ctx,s){
+    const B=this.B;
+    // dépôt de la dame : case libre de la 1re rangée, ou échange avec le roi ; sinon rebond
+    if(this.pend&&!ctx.isDragging()){ const p=this.pend; this.pend=null;
+      const sq=B.case(p);
+      if(sq&&sq[1]==='1'){ if(sq===this.qr){const d=this.qd; this.qd=this.qr; this.qr=d;} else this.qd=sq; }
+    }
+    const enMain=ctx.isDragging()&&this.pend;
+    // pièces qui se posent
+    for(const c of this.chute){
+      const prog=ctx.smooth(c.d,c.d+.45,s[c.key]);
+      const tgt=B.pt(c.sq), y0=Math.max(tgt.y-130,36);
+      c.pc.set({x:tgt.x,y:y0+(tgt.y-y0)*prog*prog}, Math.min(1,prog*2.5)*(c.off?1-s.exo:1));
+    }
+    // dame et roi blancs : chute, puis position de l'exercice
+    const tq=B.pt(this.sqQ), pq=ctx.smooth(0,.45,s.dame), yq=Math.max(tq.y-130,36);
+    const pos=ctx.lerp({x:tq.x,y:yq+(tq.y-yq)*pq*pq},B.pt(this.qd),s.exo);
+    const posD=enMain?this.pend:pos;
+    this.dame.set(posD,Math.min(1,pq*2.5));
+    this.dame.g.setAttribute('pointer-events',s.exo>.5?'auto':'none');
+    const tk=B.pt(this.sqK), pk=ctx.smooth(.10,.55,s.roi), yk=Math.max(tk.y-130,36);
+    const posK=ctx.lerp({x:tk.x,y:yk+(tk.y-yk)*pk*pk},B.pt(this.qr),s.exo);
+    this.roi.set(posK,Math.min(1,pk*2.5));
+    // repères
+    this.cercleQ.setAttribute('opacity',s.dame);
+    this.cercleQn.setAttribute('opacity',s.dame);
+    this.face.setAttribute('opacity',s.roi*(1-s.exo));
+    this.libres.set(this.R1.filter(q=>q!==this.qr&&(q!==this.qd||enMain)),s.exo*.95);
+    this.halo.setAttribute('cx',posD.x); this.halo.setAttribute('cy',posD.y); this.halo.setAttribute('opacity',s.exo);
+    // panneau : liste puis verdict
+    this.box.setAttribute('opacity',s.panel);
+    for(const r of this.rows) r.g.setAttribute('opacity',s[r.key]*(1-s.exo));
+    this.totLab.setAttribute('opacity',s.total);
+    this.totVal.setAttribute('opacity',s.total);
+    this.vG.setAttribute('opacity',s.exo);
+    const juste=this.qd===this.sqQ&&this.qr===this.sqK;
+    this.vJuste.setAttribute('opacity',juste?1:0);
+    this.vFaux1.setAttribute('opacity',juste?0:1);
+    this.vFaux2.setAttribute('opacity',juste?0:1);
+    this.vPos.textContent=`dame ${this.qd} · roi ${this.qr}`;
+  }
+});
+</script></body></html>

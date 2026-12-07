@@ -11,7 +11,7 @@ ART.run({T:'Lignes directrices',L:'Regard',base:{k:0,d:1},
   ['Caillebotte : les rames mènent dehors.','contre-exemple',{ca:0,cao:0,sk:1,sko:1},5600],
   ['Déplace le sujet.',0,{sk:0,sko:0,sc:1,k:1,fr:1,handles:1}]],
  hint:'✋ glisse le sujet',
- setup(c,m){ c.el(m.sc,'rect',{x:60,y:24,width:880,height:440,fill:'#16203a'}); const R=VM.rng(5); m.l=Array.from({length:10},(_,i)=>{const a=i/10*Math.PI*2+.2;return{o:{x:500+430*Math.cos(a),y:244+215*Math.sin(a)},q:{x:120+R()*760,y:60+R()*360},e:c.el(m.sc,'line',{stroke:c.col.c4,'stroke-width':4,'stroke-linecap':'round'})};}); m.p={x:640,y:200}; m.s=c.el(m.sc,'circle',{r:24,fill:c.col.c1}); c.drag(m.s,p=>{if(c.state.fr>.5)m.p={x:c.clamp(p.x,200,800),y:c.clamp(p.y,100,390)};}); },
+ setup(c,m){ c.el(m.sc,'rect',{x:60,y:24,width:880,height:440,fill:'#16203a'}); const R=VM.rng(5); m.l=Array.from({length:10},(_,i)=>{const a=i/10*Math.PI*2+.2;return{o:{x:500+430*Math.cos(a),y:244+215*Math.sin(a)},q:{x:120+R()*760,y:60+R()*360},e:c.el(m.sc,'line',{stroke:c.col.c4,'stroke-width':4,'stroke-linecap':'round'})};}); m.p={x:640,y:200}; m.s=c.el(m.sc,'circle',{r:24,fill:c.col.c1}); m.s.dataset.nom='Sujet à déplacer'; m.s.lumenValeur=()=>`S (${Math.round(m.p.x)}, ${Math.round(m.p.y)})`; c.drag(m.s,p=>{if(c.state.fr>.5)m.p={x:c.clamp(p.x,200,800),y:c.clamp(p.y,100,390)};}); },
  reset(m){m.p={x:640,y:200};},
  render(c,s,t,m){ c.set(m.s,{cx:m.p.x,cy:m.p.y}); m.l.forEach(l=>{const d=c.dist(l.o,m.p),e=c.lerp(l.o,m.p,Math.max(0,1-60/d)); c.line(l.e,l.o,c.lerp(l.q,e,s.k));}); }});
 </script></body></html>

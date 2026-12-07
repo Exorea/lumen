@@ -1,0 +1,127 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La percée</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La percée : trois pions contre trois, bloqués face à face. Aucun coup ni position écrits à la main :
+   tout vient de JEU.data('percee'), vérifié par python-chess.
+   Ligne A (trait aux Blancs) : 1.b6 axb6 2.c6 bxc6 3.a6 Rf7 4.a7 Re7 5.a8=D.
+   Ligne B (trait aux Noirs) : 1…Rf7 2.Rf2 Re6, le roi revient et la percée échoue.
+   q = scénario continu, fonction pure de l'état : 0→9 la ligne A joue jusqu'à la dame ;
+   9→12 retour au départ ; 12→15 la ligne B joue les trois demi-coups du roi. */
+const DATA = JEU.data('percee'), LA = DATA.A, LB = DATA.B;
+function scene(q){
+  q = Math.max(0, Math.min(15, q));
+  if(q <= 9) return { L: LA, p: q };
+  if(q <= 12) return { L: LA, p: 3*(12-q) };
+  return { L: LB, p: q-12 };
+}
+function chemin(pos){ // cases vides devant l'unique pion blanc, jusqu'à la promotion
+  const pw = Object.keys(pos).filter(q => pos[q] === 'wP');
+  if(pw.length !== 1 || pw[0][0] !== 'a') return [];
+  const out = [];
+  for(let i = +pw[0][1]+1; i <= 8; i++){ const q = 'a'+i; if(pos[q]) break; out.push(q); }
+  return out;
+}
+VM.run({
+  title:'La percée', level:'Finales',
+  base:{q:0, key:0, path:0, ok:0, ko:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur, bascule A / B',
+  formula:'<span><b style="color:var(--c1)">Percée</b> : le pion du milieu.</span>',
+  steps:[
+    {caption:'Trois contre trois.', state:{panel:1}, dur:4200},
+    {caption:'b6 : casser au milieu.', tag:'règle', state:{q:2, key:1}, tween:2200, dur:5200},
+    {caption:'c6, puis a6.', tag:'exemple', state:{q:5, path:1}, tween:3000, dur:5200},
+    {caption:'a7, a8=D.', state:{q:9, ok:1, formula:1}, tween:2800, dur:5600},
+    {caption:'Aux Noirs : le roi revient.', tag:'contre-exemple', state:{q:15, ok:0, ko:1, formula:0}, tween:4600, dur:5600},
+    {caption:'À toi : casse par le milieu.', state:{q:12, ko:0, handles:1, formula:1}, tween:2000, hold:true}
+  ],
+  setup(ctx){
+    const self = this;
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlKey = B.hl('cles', ctx.col.c1);        // le pion qui casse
+    this.fork = B.points('fourche', ctx.col.c3);  // ses cases attaquées, calculées
+    this.chem = B.points('chemin', ctx.col.good); // la route du pion vers la dame
+    this.hlRoi = B.hl('roi', ctx.col.c2);         // le roi noir qui revient
+    this.hlOk = B.hl('dame', ctx.col.good);       // la case de promotion
+    this.J = JEU.pieces(B, 'pieces');
+    this.fCoup = B.fleche('fleches', ctx.col.c1); // le coup clé blanc
+    this.fK1 = B.fleche('fleches', ctx.col.c2);    // le retour du roi noir
+    this.fK2 = B.fleche('fleches', ctx.col.c2);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:124, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:166, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.verdict = T({x:780, y:224, 'text-anchor':'middle', 'font-size':32, 'font-weight':700, fill:ctx.col.good});
+    this.headT = T({x:624, y:278, 'font-size':22, fill:ctx.col.muted}, 'Pions restants');
+    this.labW = T({x:624, y:320, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    this.labN = T({x:624, y:358, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.nW = T({x:936, y:320, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.nN = T({x:936, y:358, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    const C = ctx.layer('curseur'), U = (at, s) => { const e = ctx.el(C, 'text', at); if(s) e.textContent = s; return e; };
+    this.labA = U({x:720, y:394, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.ink}, 'A · percée');
+    this.labB = U({x:860, y:394, 'text-anchor':'middle', 'font-size':20, 'font-weight':700, fill:ctx.col.muted}, 'B · roi revient');
+    ctx.el(C, 'line', {x1:700, y1:422, x2:880, y2:422, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    ctx.el(C, 'circle', {cx:720, cy:422, r:7, fill:ctx.col.muted});
+    ctx.el(C, 'circle', {cx:860, cy:422, r:7, fill:ctx.col.muted});
+    this.togH = ctx.el(C, 'circle', {cx:720, cy:422, r:16, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3});
+    this.v = 4; this.lin = LA;
+    const choisi = pt => { const was = self.lin; self.lin = pt.x < 780 ? LA : LB; if(self.lin !== was) self.v = self.lin === LA ? 4 : 0; };
+    ctx.drag(this.togH, choisi, choisi);
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:LA.moves.length, color:ctx.col.acc},
+      v => { self.v = Math.min(v, self.lin.moves.length); self.scrub.set(self.v); });
+    this.scrubL = C;
+  },
+  reset(){ this.v = 4; this.lin = LA; },
+  render(ctx, s){
+    const inter = s.handles > .5;
+    const sc = inter ? { L: this.lin, p: this.v } : scene(s.q);
+    const L = sc.L, N = L.moves.length, p = sc.p;
+    this.J.play(L, p);
+    const k = Math.min(N, Math.floor(p + 1e-6));
+    const pos = CH.pos(L.fens[k]);
+    this.scrub.set(inter ? this.v : Math.min(N, Math.round(p)));
+    this.scrubL.setAttribute('opacity', s.handles);
+    // flèche du dernier coup blanc (la percée)
+    const last = JEU.dernier(L, p);
+    this.fCoup.set(last ? last.from : 'a1', last ? last.to : 'a1', last && L === LA && JEU.trait(L, k) === 'b' ? .85 : 0);
+    // la fourchette du pion casseur : b6 attaque les deux pions noirs (calculé)
+    const casse = pos['b6'] === 'wP';
+    const opKey = inter ? 1 : s.key;
+    this.hlKey.set(casse ? ['b6'] : [], opKey);
+    this.fork.set(casse ? CH.attaques(pos, 'b6') : [], opKey * .9);
+    // la route du pion vers la dame
+    this.chem.set(chemin(pos), inter ? 1 : s.path);
+    // ligne B : le roi noir revient, la percée échoue
+    const opB = L === LB ? (inter ? 1 : s.ko) : 0;
+    this.fK1.set(LB.moves[0].from, LB.moves[0].to, opB * (k >= 1 ? 1 : 0));
+    this.fK2.set(LB.moves[2].from, LB.moves[2].to, opB * (k >= 3 ? 1 : 0));
+    const roi = CH.roi(pos, 'b');
+    this.hlRoi.set(opB > .02 && roi ? [roi] : [], opB);
+    // la promotion
+    const dSq = Object.keys(pos).find(q => pos[q] === 'wQ') || null;
+    const opOk = inter ? (this.lin === LA && k === N ? 1 : 0) : s.ok;
+    this.hlOk.set(dSq && opOk > .02 ? [dSq] : [], opOk);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    let pW = 0, pN = 0;
+    for(const q in pos){ if(pos[q] === 'wP') pW++; else if(pos[q] === 'bP') pN++; }
+    this.nW.textContent = pW; this.nN.textContent = pN;
+    let vt = '', vc = ctx.col.good, vo = 0;
+    if(inter){
+      if(this.lin === LA && k === N){ vt = 'À dame !'; vo = 1; }
+      else if(this.lin === LB && k === N){ vt = 'Le roi rattrape.'; vc = ctx.col.c2; vo = 1; }
+    } else if(s.ko > .5){ vt = 'Le roi rattrape.'; vc = ctx.col.c2; vo = s.ko; }
+    else if(s.ok > .5 && dSq){ vt = 'À dame !'; vo = s.ok; }
+    this.verdict.textContent = vt; this.verdict.setAttribute('fill', vc);
+    this.verdict.setAttribute('opacity', s.panel * vo);
+    [this.moveT, this.numT, this.headT, this.labW, this.labN, this.nW, this.nN].forEach(e => e.setAttribute('opacity', s.panel));
+    // bascule A / B
+    const a = this.lin === LA;
+    ctx.set(this.togH, { cx: a ? 720 : 860 });
+    this.labA.setAttribute('fill', a ? ctx.col.ink : ctx.col.muted);
+    this.labB.setAttribute('fill', a ? ctx.col.muted : ctx.col.ink);
+  }
+});
+</script></body></html>

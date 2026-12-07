@@ -120,11 +120,16 @@ VM.run({
     /* drag handles */
     E.hP=el(Lh,'circle',{r:19,fill:col.acc,'fill-opacity':0,stroke:col.acc,'stroke-width':1.5,'stroke-dasharray':'4 4'});
     E.hV=CI.map(ci=>el(Lh,'circle',{r:17,fill:col[ci],'fill-opacity':0,stroke:col[ci],'stroke-width':1.5,'stroke-dasharray':'4 4'}));
+    E.hP.dataset.nom='Point P';
+    E.hP.lumenValeur=()=>{ const au=curvePt(c.state.path);
+      return `P (${c.lerp(c.state.px,au.x,c.state.mode).toFixed(0)}, ${c.lerp(c.state.py,au.y,c.state.mode).toFixed(0)})`; };
     c.drag(E.hP,
       p=>{ c.state.px=c.clamp(p.x,55,618); c.state.py=c.clamp(p.y,70,510); c.stop('px','py'); },
       ()=>{ c.stop('px','py','mode','path'); c.state.mode=0; });
     E.hV.forEach((h,i)=>{
       const nm='ABC'[i];
+      h.dataset.nom='Sommet '+nm;
+      h.lumenValeur=()=>`${nm} (${pts[nm].x.toFixed(0)}, ${pts[nm].y.toFixed(0)})`;
       c.drag(h, p=>{
         p={x:c.clamp(p.x,55,618), y:c.clamp(p.y,70,505)};
         const ok=['A','B','C'].filter(m=>m!==nm).every(m=>c.dist(p,pts[m])>80);

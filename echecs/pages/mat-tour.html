@@ -1,0 +1,169 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Mater avec roi et tour</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Mater avec roi et tour : la méthode de la boîte.
+   Position vérifiée du scénario : 8/8/8/4k3/8/8/8/R3K3, trait aux blancs.
+   Séquence vérifiée (27 plies, mat au 14e coup blanc) reprise EXACTEMENT :
+   a1-d1, e5-f6, e1-f2, f6-g7, d1-e1, g7-h8, e1-g1, h8-h7, g1-g3, h7-h8, f2-f3, h8-h7,
+   g3-g4, h7-h8, f3-f4, h8-h7, g4-g5, h7-h8, f4-f5, h8-h7, g5-g6, h7-h8, f5-f6, h8-h7,
+   f6-f7, h7-h8, g6-h6 mat.
+   Boîte du roi noir, mur de la tour, échec et mat : tout est calculé par CH, jamais en dur.
+   Dernière étape : un curseur fait défiler la séquence coup par coup. */
+const POS0=CH.pos('8/8/8/4k3/8/8/8/R3K3');
+const SEQ=[['a1','d1'],['e5','f6'],['e1','f2'],['f6','g7'],['d1','e1'],['g7','h8'],['e1','g1'],['h8','h7'],['g1','g3'],['h7','h8'],['f2','f3'],['h8','h7'],['g3','g4'],['h7','h8'],['f3','f4'],['h8','h7'],['g4','g5'],['h7','h8'],['f4','f5'],['h8','h7'],['g5','g6'],['h7','h8'],['f5','f6'],['h8','h7'],['f6','f7'],['h7','h8'],['g6','h6']];
+const MONTEE=[['f3',11],['f4',15],['f5',19],['f6',23],['f7',25]];
+VM.run({
+  title:'Mater avec roi et tour', level:'Fin de partie',
+  base:{u:0, coupe:0, contour:0, monter:0, panel:0, mini:0, verdict:0, curseur:0, formula:0, handles:0},
+  steps:[
+    {caption:'Trait aux blancs, contre le roi seul.', state:{}, dur:3200},
+    {caption:'La tour coupe : le roi est enfermé.', state:{u:1, coupe:1, contour:1, panel:1, mini:1}, tag:'règle', dur:4800},
+    {caption:'Colonne g gardée : roi coincé en h.', state:{u:10}, tag:'exemple', tween:3200, dur:5400},
+    {caption:'Le roi blanc monte, la tour veille.', state:{u:23, monter:1}, tag:'règle', tween:3800, dur:5800},
+    {caption:'Mat ! Plus long qu’avec la dame.', state:{u:27, mini:0, verdict:1, formula:1}, tag:'exemple', tween:2400, dur:5200},
+    {caption:'À toi : fais défiler les coups.', state:{u:13, handles:1, curseur:1}, hold:true}
+  ],
+  formula:'<span>La <b style="color:var(--c2)">tour coupe</b> · le <b style="color:var(--c4)">roi pousse</b> · <b style="color:var(--good)">mat au bord</b>.</span>',
+  hint:'✋ glisse le curseur le long de la piste',
+  setup(ctx){
+    /* la séquence vérifiée, rejouée une fois : positions après chaque pli */
+    const POS=this.POS=[POS0], MV=this.MV=[null];
+    let p=POS0;
+    for(const m of SEQ){ MV.push({de:m[0], vers:m[1], piece:p[m[0]]}); p=CH.jouer(p,m[0],m[1]); POS.push(p); }
+    this.DERN=POS.length-1;
+    this._bo={}; this._et={};
+    this.u=13;
+    /* plateau, trace du roi blanc (c4), cases interdites au mat (c1) */
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.trace=B.hl('trace',ctx.col.c4);
+    this.croix=B.hl('croix',ctx.col.c1);
+    for(const n of ['trace','croix']) ctx.layer(n).setAttribute('pointer-events','none');
+    const M=ctx.layer('marques'); M.setAttribute('pointer-events','none');
+    this.mur=ctx.el(M,'line',{x1:126,y1:B.y,x2:126,y2:B.y+B.taille,stroke:ctx.col.c2,'stroke-width':12,'stroke-linecap':'round',opacity:0});
+    this.enc=ctx.el(M,'rect',{x:B.x,y:B.y,width:B.taille,height:B.taille,rx:3,fill:ctx.col.c1,'fill-opacity':.10,stroke:ctx.col.c1,'stroke-width':4,'stroke-dasharray':'10 8',opacity:0});
+    this.pR=B.piece('wR','a1','pieces'); this.pK=B.piece('wK','e1','pieces'); this.pN=B.piece('bK','e5','pieces');
+    /* panneau de droite */
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2,opacity:0});
+    this.ico=ctx.el(P,'g',{transform:'translate(765 66) scale(1.2)',opacity:0}); this.ico.innerHTML=ECH.dessin('wR');
+    this.tBoite=ctx.el(P,'text',{x:825,y:214,'text-anchor':'middle','font-size':26,fill:ctx.col.muted,opacity:0});
+    this.tBoite.textContent='boîte du roi noir';
+    this.nb=ctx.el(P,'text',{x:825,y:452,'text-anchor':'middle','font-weight':700,opacity:0});
+    this.nbN=ctx.el(this.nb,'tspan',{'font-size':60,fill:ctx.col.c1});
+    this.nbM=ctx.el(this.nb,'tspan',{'font-size':30,fill:ctx.col.ink});
+    this.vd=ctx.el(P,'text',{x:825,y:300,'text-anchor':'middle','font-size':76,'font-weight':700,fill:ctx.col.c4,opacity:0});
+    this.vd2=ctx.el(P,'text',{x:825,y:348,'text-anchor':'middle','font-size':30,fill:ctx.col.ink,opacity:0});
+    this.vd3=ctx.el(P,'text',{x:825,y:392,'text-anchor':'middle','font-size':22,fill:ctx.col.muted,opacity:0});
+    /* mini plateau : la boîte vue de loin */
+    const B2=this.B2=ECH.plateau(ctx,{x:740,y:228,taille:170,coords:false,calque:'mini'});
+    this.miniBoite=B2.hl('minibox',ctx.col.c1);
+    this.miniMur=ctx.el(ctx.layer('minimur'),'line',{x1:755,y1:228,x2:755,y2:398,stroke:ctx.col.c2,'stroke-width':5,opacity:0});
+    this.mR=B2.piece('wR','a1','minipieces'); this.mK=B2.piece('wK','e1','minipieces'); this.mN=B2.piece('bK','e5','minipieces');
+    for(const n of ['mini','minibox','minimur','minipieces']) ctx.layer(n).setAttribute('pointer-events','none');
+    /* curseur de la dernière étape : piste, graduations (un par coup blanc), poignée */
+    const C=ctx.layer('curseur');
+    ctx.el(C,'line',{x1:720,y1:442,x2:930,y2:442,stroke:ctx.col.line,'stroke-width':6,'stroke-linecap':'round'});
+    this.prog=ctx.el(C,'line',{x1:720,y1:442,x2:720,y2:442,stroke:ctx.col.acc,'stroke-width':6,'stroke-linecap':'round'});
+    for(let i=1;i<=27;i+=2) ctx.el(C,'line',{x1:720+210*i/27,y1:450,x2:720+210*i/27,y2:460,stroke:ctx.col.line,'stroke-width':3});
+    this.tMat=ctx.el(C,'text',{x:930,y:418,'text-anchor':'end','font-size':20,'font-weight':700,fill:ctx.col.good});
+    this.tMat.textContent='mat';
+    this.zone=ctx.el(C,'rect',{x:704,y:408,width:242,height:64,rx:12,fill:ctx.col.acc,'fill-opacity':0});
+    const G=ctx.layer('poignee');
+    this.pgn=ctx.el(G,'g',{});
+    ctx.el(this.pgn,'circle',{r:22,fill:ctx.col.acc,'fill-opacity':0});
+    ctx.el(this.pgn,'circle',{r:16,fill:ctx.col.acc,stroke:ctx.col.bg,'stroke-width':4});
+    const self=this;
+    const glisse=pt=>{ if(ctx.state.handles<.5) return; self.u=ctx.clamp((pt.x-720)/210*27,0,27); };
+    ctx.drag(this.pgn, glisse);
+    ctx.drag(this.zone, glisse);
+  },
+  reset(){ this.u=13; },
+  /* boîte du roi noir : cases où le roi noir peut encore aller, calculées par les règles */
+  boite(pos){
+    const k0=CH.roi(pos,'b'), vu=new Set([k0]), pile=[k0];
+    while(pile.length){
+      const q0=pile.pop(), p2={...pos};
+      delete p2[k0]; p2[q0]='bK';
+      for(const q of CH.cibles(p2,q0)) if(!vu.has(q)){ vu.add(q); pile.push(q); }
+    }
+    let minF=7, maxF=0, minR=7, maxR=0;
+    vu.forEach(q=>{ const fr=CH.fr(q); if(fr[0]<minF)minF=fr[0]; if(fr[0]>maxF)maxF=fr[0]; if(fr[1]<minR)minR=fr[1]; if(fr[1]>maxR)maxR=fr[1]; });
+    return {liste:[...vu], minF:minF, maxF:maxF, minR:minR, maxR:maxR};
+  },
+  render(ctx,s){
+    const B=this.B, B2=this.B2;
+    const inter=s.handles>.5;
+    const U=ctx.clamp(inter?this.u:s.u,0,this.DERN);
+    const ki=Math.min(this.DERN,Math.floor(U+1e-6));
+    const fr=U-ki, pos=this.POS[ki];
+    /* pièces : le pli en cours glisse d'une case à l'autre (points propres à chaque plateau) */
+    const pl={}, pm={};
+    for(const q in pos){ pl[pos[q]]=q; pm[pos[q]]=q; }
+    if(fr>0&&ki<this.DERN){
+      const m=this.MV[ki+1], e=ctx.ease(fr);
+      pl[m.piece]=ctx.lerp(B.pt(m.de),B.pt(m.vers),e);
+      pm[m.piece]=ctx.lerp(B2.pt(m.de),B2.pt(m.vers),e);
+    }
+    this.pR.set(pl.wR,1); this.pK.set(pl.wK,1); this.pN.set(pl.bK,1);
+    this.mR.set(pm.wR,s.mini); this.mK.set(pm.wK,s.mini); this.mN.set(pm.bK,s.mini);
+    /* boîte du roi noir, mur de la tour, contour : calculés par CH */
+    const bo=this._bo[ki]||(this._bo[ki]=this.boite(pos));
+    const rsq=Object.keys(pos).find(q=>pos[q]==='wR'), rf=rsq?CH.fr(rsq)[0]:-1;
+    const murOk=!!rsq&&rf<bo.minF;
+    const mx=B.x+(rf+.5)*B.c;
+    ctx.set(this.mur,{x1:mx,x2:mx,opacity:murOk?s.coupe:0});
+    ctx.set(this.enc,{x:B.x+bo.minF*B.c, y:B.y+(7-bo.maxR)*B.c, width:(bo.maxF-bo.minF+1)*B.c, height:(bo.maxR-bo.minR+1)*B.c, opacity:s.contour*ctx.smooth(.6,1,U)});
+    this.miniBoite.set(bo.liste,.55*s.mini);
+    const mmx=B2.x+(rf+.5)*B2.c;
+    ctx.set(this.miniMur,{x1:mmx,x2:mmx,opacity:murOk?s.mini:0});
+    /* trace du roi blanc : f3, f4, f5, f6 puis f7 */
+    this.trace.set(MONTEE.filter(q=>U>=q[1]).map(q=>q[0]), s.monter);
+    /* échec et mat : croix sur les cases interdites au roi noir */
+    const et=this._et[ki]||(this._et[ki]=CH.etat(pos,'b'));
+    let cx=[], cop=0;
+    if(et==='mat'||et==='echec'){
+      cop=1;
+      const ks=CH.roi(pos,'b'), leg=new Set(CH.cibles(pos,ks)), kr=CH.fr(ks);
+      cx=[ks];
+      for(const d of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q=CH.sq(kr[0]+d[0],kr[1]+d[1]); if(q&&!leg.has(q)) cx.push(q); }
+    }
+    this.croix.set(cx,cop);
+    /* panneau : la boîte (mini plateau, colonnes) puis le verdict */
+    this.box.setAttribute('opacity',s.panel);
+    this.ico.setAttribute('opacity',s.panel);
+    this.tBoite.setAttribute('opacity',s.mini);
+    for(const n of ['mini','minibox','minimur','minipieces']) ctx.layer(n).setAttribute('opacity',s.mini);
+    this.nb.setAttribute('opacity',s.mini);
+    const ncol=bo.maxF-bo.minF+1;
+    this.nbN.textContent=''+ncol;
+    this.nbM.textContent='\u00A0'+(ncol>1?'colonnes':'colonne');
+    const nc=Math.ceil(ki/2);
+    if(et==='mat'){
+      this.vd.textContent='MAT'; this.vd.setAttribute('fill',ctx.col.good);
+      this.vd2.textContent='en 14 coups'; this.vd3.textContent='plus vite avec la dame';
+    }else{
+      this.vd.textContent=''+nc; this.vd.setAttribute('fill',ctx.col.c4);
+      this.vd2.textContent='coups blancs';
+      this.vd3.textContent=ki?('dernier coup : '+this.MV[ki].de+' → '+this.MV[ki].vers):'position de départ';
+    }
+    this.vd.setAttribute('opacity',s.verdict); this.vd2.setAttribute('opacity',s.verdict); this.vd3.setAttribute('opacity',s.verdict);
+    /* curseur : position, progression, événements */
+    const CL=ctx.layer('curseur'), PG=ctx.layer('poignee');
+    CL.setAttribute('opacity',s.curseur); PG.setAttribute('opacity',s.curseur);
+    const pe=s.curseur>.5?'auto':'none';
+    CL.setAttribute('pointer-events',pe); PG.setAttribute('pointer-events',pe);
+    const hx=720+210*U/27;
+    this.prog.setAttribute('x2',hx);
+    this.pgn.setAttribute('transform','translate('+hx+' 442)');
+    /* « mat » seulement quand la position affichée est mat (CH.etat), sinon coups restants */
+    if(et==='mat'){
+      this.tMat.textContent='mat'; this.tMat.setAttribute('fill',ctx.col.good);
+    }else{
+      const rest=Math.ceil((this.DERN-U)/2);
+      this.tMat.textContent=rest>1?rest+' coups restants':(rest===1?'1 coup restant':'');
+      this.tMat.setAttribute('fill',ctx.col.muted);
+    }
+  }
+});
+</script></body></html>

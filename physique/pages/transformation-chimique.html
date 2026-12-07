@@ -145,6 +145,8 @@ VM.run({
     this.handle=c.el(g,'circle',{cx:700,cy:478,r:12,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     this.grip=c.el(g,'rect',{x:686,y:460,width:268,height:36,fill:'transparent'});
     const onMove=p=>{ c.stop('n'); const u=c.clamp((p.x-700)/240,0,1); c.state.n=1+Math.round(u*3); };
+    this.grip.dataset.nom='Curseur des paquets'; this.grip.lumenValeur=()=>`n = ${fmtN(c.state.n)}`;
+    this.handle.dataset.nom='Curseur des paquets'; this.handle.lumenValeur=()=>`n = ${fmtN(c.state.n)}`;
     c.drag(this.grip,onMove); c.drag(this.handle,onMove);
     // refs de la formule (mises à jour en direct)
     this.fN=[...c.formula.querySelectorAll('.vn')];

@@ -100,6 +100,9 @@ VM.run({
     let grab=0;
     const q=()=>{ const l=near(LGAP,c.state.Lx)*2, r=Math.max(near(RGAP,c.state.Rx)*2+1,l+1);
       return [GAP[l],GAP[r]]; };
+    this.zone.dataset.nom='Parenthèses de l’expression';
+    this.zone.lumenValeur=()=>{ const l=near(LGAP,c.state.Lx)*2,
+      r=Math.max(near(RGAP,c.state.Rx)*2+1,l+1); return expr(l,r); };
     c.drag(this.zone,
       p=>{ if(!grab) return; const G=q();
         if(grab===1) c.state.Lx=c.clamp(p.x,58,Math.min(412,G[1]-28));

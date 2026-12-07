@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Les autres nulles</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script>
+<script>
+/* Les autres nulles : quatre façons de partager le point.
+   1-2) Matériel insuffisant : FEN vérifiée 8/8/3k4/8/8/2B5/4K3/8 (roi et fou contre roi), puis roi et
+        cavalier, puis roi contre roi : personne ne peut mater. Cases accessibles calculées par CH.cibles.
+   3) La même position trois fois : depuis la position initiale, les cavaliers font g1-f3, g8-f6, f3-g1,
+        f6-g8, deux fois de suite (coups du scénario, vérifiés) ; compteur 1, 2, 3 : nulle réclamable.
+   4) 50 coups de chaque camp sans prise ni coup de pion : séquence SEQ50 vérifiée (100 demi-coups,
+        aucune position répétée, aucun échec) ; seuls les deux rois bougent ; compteur de 0 à 50 ;
+        réclamable à 50 coups, automatique à 75.
+   5) Nulle d'un commun accord : ½–½ dans une partie encore jouable (1.e4 e5 2.Cf3 Cc6 3.Cc3 Cf6).
+   Dernière étape : quatre boutons acc ; la scène choisie se rejoue. Toutes les horloges sont des
+   fonctions pures de l'état et du temps : revenir en arrière ou sauter une étape reste juste. */
+const INIT=CH.pos('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+const POSF={e2:'wK',d6:'bK',c3:'wB'}, POSN={e2:'wK',d6:'bK',c3:'wN'};
+VM.run({
+  title:'Les autres nulles', level:'Fin de partie',
+  base:{oA:0, fou:1, cav:0, oB:0, oC:0, oD:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Roi et fou contre roi : mat impossible.', state:{oA:1, panel:1}, dur:5200, tag:'règle'},
+    {caption:'Roi et cavalier, ou roi seul : pareil.', state:{fou:0, cav:1}, dur:6500, tag:'exemple'},
+    {caption:'Trois fois la même position : nulle sur demande.', state:{oA:0, oB:1}, dur:10800, tag:'règle'},
+    {caption:'50 coups sans prise ni pion : nulle sur demande.', state:{oB:0, oC:1}, dur:9500, tag:'règle'},
+    {caption:'Deux joueurs d’accord : nulle aussi.', state:{oC:0, oD:1}, dur:4600, tag:'exemple'},
+    {caption:'À toi : choisis ta nulle.', state:{oD:0, oA:1, handles:1, formula:1}, hold:true}
+  ],
+  formula:'<span>Matériel insuffisant · 3 répétitions · 50 coups · accord.</span>',
+  hint:'✋ choisis une des quatre scènes',
+  setup(ctx){
+    const self=this;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:70,taille:400});
+    this.stepI=-1; this.stepT=0; this.dom=-1; this.domT=0; this.wasInter=false; this.sel=0; this.selT=0;
+    // surlignages : case désignée (jaune), cases accessibles (turquoise, calculées par CH)
+    this.desA=B.hl('desA',ctx.col.c3);
+    this.cibA=B.hl('cibA',ctx.col.c2);
+    this.desB=B.hl('desB',ctx.col.c3);
+    // flèches des coups de cavaliers
+    this.fW=B.fleche('flechesB',ctx.col.acc);
+    this.fN=B.fleche('flechesB',ctx.col.acc);
+    // scène A : roi et fou, roi et cavalier, roi contre roi
+    this.aK=B.piece('wK','e2','SA'); this.aBk=B.piece('bK','d6','SA');
+    this.aF=B.piece('wB','c3','SA'); this.aN=B.piece('wN','c3','SA');
+    // scène B : position initiale, seuls les cavaliers bougent
+    this.sb=B.pieces(INIT,'SB');
+    this.sbW=this.sb['g1']; this.sbN=this.sb['g8'];
+    const Lsb=ctx.layer('SB'); Lsb.appendChild(this.sbW.g); Lsb.appendChild(this.sbN.g);
+    // scène C : 50 coups sans prise ni coup de pion — SEQ50 vérifiée par python-chess (100 demi-coups,
+    // aucune position répétée, aucune prise, aucun coup de pion, aucun échec) ; roi blanc g2, tour
+    // blanche b1, roi noir e8, tour noire h8 ; les tours ne bougent jamais, trait aux blancs
+    this.SEQ50=["g2f2","e8f8","f2e3","f8e8","e3d2","e8f7","d2c3","f7e7","c3d3","e7f8","d3e2","f8g8","e2d3","g8f7","d3d4","f7g7","d4e5","g7h7","e5e6","h7g8","e6d5","g8f7","d5c5","f7e8","c5b5","e8d8","b5c6","d8e8","c6c5","e8d7","c5b4","d7c7","b4c5","c7c8","c5b4","c8d7","b4a3","d7c6","a3b4","c6b7","b4b3","b7b6","b3b4","b6a6","b4a3","a6a7","a3b4","a7b6","b4b3","b6c7","b3a3","c7d6","a3b3","d6c5","b3a2","c5d4","a2b2","d4c5","b2c1","c5d5","c1d1","d5e6","d1c1","e6f5","c1d1","f5f4","d1e2","f4g3","e2e1","g3h2","e1d1","h2h1","d1e1","h1g2","e1d1","g2g3","d1e2","g3g2","e2d2","g2h2","d2c1","h2h1","c1d1","h1g1","d1c1","g1h2","c1b2","h2g2","b2a3","g2h2","a3b4","h2h3","b4b3","h3h4","b3c2","h4g5","c2c3","g5h5","c3b2","h5g6"];
+    const PC=CH.pos('4k2r/8/8/8/8/8/6K1/1R6');
+    this.cK=B.piece(PC['g2'],'g2','SC');
+    this.cR=B.piece(PC['b1'],'b1','SC');
+    this.cBk=B.piece(PC['e8'],'e8','SC');
+    this.cRn=B.piece(PC['h8'],'h8','SC');
+    // case de chaque roi après chaque demi-coup, calculée depuis SEQ50 (aucun coup écrit à la main)
+    this.wkSq=['g2']; this.bkSq=['e8'];
+    for(const m of this.SEQ50){ const d=m.slice(0,2), v=m.slice(2,4);
+      this.wkSq.push(d===this.wkSq[this.wkSq.length-1]?v:this.wkSq[this.wkSq.length-1]);
+      this.bkSq.push(d===this.bkSq[this.bkSq.length-1]?v:this.bkSq[this.bkSq.length-1]); }
+    // scène D : partie encore jouable (1.e4 e5 2.Cf3 Cc6 3.Cc3 Cf6), l'accord ½–½
+    this.sd=B.pieces(CH.pos('r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R'),'SD');
+    const LP=ctx.layer('plaque');
+    this.plaq=ctx.el(LP,'g',{});
+    ctx.el(this.plaq,'rect',{x:115,y:235,width:310,height:70,rx:16,fill:ctx.col.panel,stroke:ctx.col.good,'stroke-width':4});
+    const dt=ctx.el(this.plaq,'text',{x:270,y:286,'text-anchor':'middle','font-size':46,'font-weight':700,fill:ctx.col.good});
+    dt.textContent='½ – ½';
+    for(const n of ['desA','cibA','desB','flechesB','SA','SB','SC','SD','plaque']) ctx.layer(n).setAttribute('pointer-events','none');
+    // panneau de droite : un compteur par scène
+    const P=ctx.layer('panneau'); P.setAttribute('pointer-events','none');
+    this.box=ctx.el(P,'rect',{x:690,y:44,width:270,height:448,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    const ic=t=>{ const g=ctx.el(P,'g',{transform:'translate(779 58) scale(0.92)'}); g.innerHTML=ECH.dessin(t); return g; };
+    this.icoB=ic('wB'); this.icoN=ic('wN'); this.icoK=ic('wK'); this.icoR=ic('wR');
+    this.icoD=ctx.el(P,'g',{transform:'translate(734 58) scale(0.92)'});
+    this.icoD.innerHTML=ECH.dessin('wK')+ECH.dessin('bK','transform="translate(98 0)"');
+    this.nb=ctx.el(P,'text',{x:825,y:252,'text-anchor':'middle','font-size':90,'font-weight':700,fill:ctx.col.ink});
+    this.l1=ctx.el(P,'text',{x:825,y:288,'text-anchor':'middle','font-size':24,fill:ctx.col.ink});
+    this.l2=ctx.el(P,'text',{x:825,y:316,'text-anchor':'middle','font-size':24,fill:ctx.col.ink});
+    this.vd=ctx.el(P,'text',{x:825,y:372,'text-anchor':'middle','font-size':52,'font-weight':700,fill:ctx.col.good});
+    this.vd.textContent='nulle';
+    this.note=ctx.el(P,'text',{x:825,y:404,'text-anchor':'middle','font-size':21,fill:ctx.col.good});
+    this.note2=ctx.el(P,'text',{x:825,y:428,'text-anchor':'middle','font-size':21,fill:ctx.col.good});
+    this.nom=ctx.el(P,'text',{x:825,y:452,'text-anchor':'middle','font-size':21,fill:ctx.col.muted});
+    // les quatre boutons de scène (acc) : la scène choisie se rejoue
+    this.btns=[]; this.btnR=[];
+    const BT=ctx.layer('boutons');
+    const ETIQ=['matériel','répétition','50 coups','accord'];
+    for(let i=0;i<4;i++){
+      const y=84+i*96, g=ctx.el(BT,'g',{style:'cursor:pointer'});
+      const r=ctx.el(g,'rect',{x:492,y:y,width:166,height:80,rx:14,fill:ctx.col.panel,stroke:ctx.col.acc,'stroke-width':3});
+      const icg=ctx.el(g,'g',{});
+      if(i<3){ icg.setAttribute('transform','translate(553 '+(y+7)+') scale(0.44)'); icg.innerHTML=ECH.dessin(['wB','wN','wR'][i]); }
+      else { icg.setAttribute('transform','translate(539 '+(y+10)+') scale(0.35)'); icg.innerHTML=ECH.dessin('wK')+ECH.dessin('bK','transform="translate(102 0)"'); }
+      const tx=ctx.el(g,'text',{x:575,y:y+72,'text-anchor':'middle','font-size':24,fill:ctx.col.ink});
+      tx.textContent=ETIQ[i];
+      this.btns.push(g); this.btnR.push(r);
+      const ch=()=>{ if(ctx.state.handles<.5) return; self.sel=i; self.selT=-1; };
+      ctx.drag(g, ch, ch, ()=>{});
+    }
+  },
+  reset(){ this.stepI=-1; this.stepT=0; this.dom=-1; this.domT=0; this.wasInter=false; this.sel=0; this.selT=0; },
+  render(ctx,s,t){
+    const B=this.B, col=ctx.col, inter=s.handles>.5;
+    const st=ctx.step();
+    if(st!==this.stepI){ this.stepI=st; this.stepT=t; }
+    if(inter&&!this.wasInter){ this.wasInter=true; this.sel=0; this.selT=t-2; }
+    if(!inter) this.wasInter=false;
+    if(inter&&this.selT<0) this.selT=t;
+    // opacités des quatre scènes : fondus pilotés par l'état, puis choix par boutons
+    const brut=[s.oA,s.oB,s.oC,s.oD];
+    const ops=brut.map((v,i)=>ctx.lerp(v, this.sel===i?1:0, s.handles));
+    const dom=ops.indexOf(Math.max(...ops));
+    if(dom!==this.dom){ this.dom=dom; this.domT=t; }
+    const opA=ops[0], opB=ops[1], opC=ops[2], opD=ops[3];
+    // --- scène A : matériel insuffisant (fou, puis cavalier, puis roi seul) ---
+    const k2=this.stepI===1? ctx.clamp((t-this.stepT)/6.5,0,1) : 0;
+    const seul=ctx.smooth(0.62,0.8,k2);
+    const uA=((t-this.selT)%9+9)%9;
+    const fouL=uA<3?1:(uA<3.6?1-(uA-3)/0.6:0);
+    const cavL=uA<3.3?0:(uA<3.9?(uA-3.3)/0.6:(uA<6?1:(uA<6.6?1-(uA-6)/0.6:0)));
+    const fouEff=ctx.lerp(s.fou,fouL,s.handles);
+    const cavEff=ctx.lerp(s.cav*(1-seul),cavL,s.handles);
+    this.aK.set('e2',opA); this.aBk.set('d6',opA);
+    this.aF.set('c3',opA*fouEff); this.aN.set('c3',opA*cavEff);
+    // cases accessibles calculées par CH : le fou ou le cavalier balaye, mais ne mate jamais
+    const liste=CH.cibles(cavEff>fouEff?POSN:POSF,'c3');
+    const j=Math.floor((t*1.4)%(liste.length+4));
+    this.cibA.set(liste.slice(0,j), opA*Math.max(fouEff,cavEff)*0.8);
+    this.desA.set(['c3'], opA*Math.max(fouEff,cavEff)*0.8);
+    // --- scène B : la même position trois fois (coups du scénario, vérifiés) ---
+    const t0B=inter? this.selT : Math.max(this.domT,this.stepT);
+    const uRawB=inter? (t-t0B)%10 : (t-t0B);
+    const uB=Math.min(uRawB,8);
+    const kw=Math.min(Math.floor(uB/2),3), qW=ctx.clamp(uB-2*kw,0,1);
+    const kb=uB<1? 0 : Math.min(Math.floor((uB-1)/2),3), qB=uB<1? 0 : ctx.clamp(uB-(2*kb+1),0,1);
+    const wDe=kw%2? 'f3':'g1', wVers=kw%2? 'g1':'f3';
+    const bDe=kb%2? 'f6':'g8', bVers=kb%2? 'g8':'f6';
+    for(const q in this.sb){ if(q!=='g1'&&q!=='g8') this.sb[q].set(q,opB); }
+    this.sbW.set(ctx.lerp(B.pt(wDe),B.pt(wVers),ctx.ease(qW)),opB);
+    this.sbN.set(ctx.lerp(B.pt(bDe),B.pt(bVers),ctx.ease(qB)),opB);
+    const occ=1+(uRawB>=4?1:0)+(uRawB>=8?1:0);
+    this.desB.set(['g1','g8'], opB*(uB>=4?1:0.55));
+    this.fW.set(wDe,wVers, opB*((uB<8&&qW>0.02&&qW<0.98)?0.85:0));
+    this.fN.set(bDe,bVers, opB*((uB>=1&&uB<8&&qB>0.02&&qB<0.98)?0.85:0));
+    // --- scène C : 50 coups sans prise ni coup de pion (SEQ50, temps accéléré) ---
+    const t0C=inter? this.selT : Math.max(this.domT,this.stepT);
+    const uuC=inter? (t-t0C)%9 : (t-t0C);
+    const HM=100*Math.pow(ctx.clamp(uuC/7,0,1),1.6);   // demi-coups joués, 0 → 100
+    const mi=Math.min(99,Math.floor(HM)), fm=HM-Math.floor(HM);
+    const mvc=this.SEQ50[mi], de=mvc.slice(0,2), vers=mvc.slice(2,4);
+    const qp=ctx.ease(ctx.clamp(fm/0.75,0,1));
+    const wq=de===this.wkSq[mi]? ctx.lerp(B.pt(de),B.pt(vers),qp) : B.pt(this.wkSq[mi]);
+    const bq=de===this.bkSq[mi]? ctx.lerp(B.pt(de),B.pt(vers),qp) : B.pt(this.bkSq[mi]);
+    this.cK.set(wq,opC); this.cR.set('b1',opC);
+    this.cBk.set(bq,opC); this.cRn.set('h8',opC);
+    const nC=Math.min(50,Math.floor(HM/2));
+    const vC=ctx.smooth(6.8,7.4,uuC);
+    // --- scène D : d'un commun accord ---
+    const t0D=inter? this.selT : Math.max(this.domT,this.stepT);
+    const uuD=inter? (t-t0D)%4 : (t-t0D);
+    const kD=ctx.ease(ctx.clamp(uuD/1.1,0,1));
+    for(const q in this.sd) this.sd[q].set(q,opD);
+    ctx.set(this.plaq,{opacity:opD*kD, transform:'translate(270 270) scale('+(0.82+0.18*kD).toFixed(4)+') translate(-270 -270)'});
+    // --- panneau : un compteur par scène ---
+    const p=s.panel;
+    ctx.set(this.box,{opacity:p});
+    this.icoB.setAttribute('opacity',p*opA*fouEff);
+    this.icoN.setAttribute('opacity',p*(opA*cavEff+opB));
+    this.icoK.setAttribute('opacity',p*opA*Math.max(0,1-fouEff-cavEff));
+    this.icoR.setAttribute('opacity',p*opC);
+    this.icoD.setAttribute('opacity',p*opD);
+    this.nb.textContent=['0',String(occ),String(nC),'2'][dom];
+    this.l1.textContent=['mat possible','fois la même','coups sans prise','joueurs'][dom];
+    this.l2.textContent=['','position','ni coup de pion','d’accord'][dom];
+    const vds=[1,ctx.smooth(8,8.6,uRawB),vC,kD];
+    this.vd.setAttribute('opacity',p*vds[dom]);
+    this.note.textContent=dom===1?'on peut la réclamer':(dom===2?'réclamable à 50 ·':'');
+    this.note2.textContent=dom===2?'automatique à 75':'';
+    this.note.setAttribute('opacity',p*(dom===1?vds[1]:(dom===2?1:0)));
+    this.note2.setAttribute('opacity',p*(dom===2?1:0));
+    this.nom.textContent=['matériel insuffisant','répétition','règle des 50 coups','accord mutuel'][dom];
+    for(const e of [this.nb,this.l1,this.l2,this.nom]) e.setAttribute('opacity',p);
+    // boutons de scène : le choix (acc) rejoue la scène
+    for(let i=0;i<4;i++){
+      this.btns[i].setAttribute('opacity',s.handles);
+      ctx.set(this.btnR[i],{fill:this.sel===i?col.acc:col.panel,'fill-opacity':this.sel===i?0.25:1,'stroke-width':this.sel===i?5:3});
+    }
+  }
+});
+</script></body></html>

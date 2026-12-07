@@ -90,6 +90,8 @@ VM.run({
     this.hdlG=c.el(L,'g',{opacity:0});
     c.el(this.hdlG,'line',{x1:100,y1:450,x2:520,y2:450,stroke:c.col.muted,'stroke-width':3,'stroke-dasharray':'2 10','stroke-linecap':'round'});
     this.hdl=c.el(this.hdlG,'circle',{r:13,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3});
+    this.hdl.dataset.nom='Avancée du front froid';
+    this.hdl.lumenValeur=()=>'t = '+VM.fmt(24*c.state.p,1)+NB+'h';
     c.drag(this.hdl,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-100)/420,0,1); });
 
     // panneau de droite

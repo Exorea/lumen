@@ -139,6 +139,8 @@ VM.run({
     for(let k=0;k<8;k++){ const a=k/8*2*Math.PI;
       el(E.sunBody,'line',{x1:14*Math.cos(a),y1:14*Math.sin(a),x2:21*Math.cos(a),y2:21*Math.sin(a),stroke:col.c3,'stroke-width':3,'stroke-linecap':'round'}); }
     E.halo=el(E.sunG,'circle',{r:22,fill:col.c3,'fill-opacity':0});
+    E.sunG.dataset.nom='Lumière du décor';
+    E.sunG.lumenValeur=()=>`a = ${c.state.lightA.toFixed(2)} rad`;
     c.drag(E.sunG,p=>{
       let bd=1e18, best=AMIN;
       for(let k=0;k<=120;k++){ const a=AMIN+(AMAX-AMIN)*k/120, q=V.toScreen(lightPos(a),cam);
@@ -151,6 +153,8 @@ VM.run({
     E.knob=el(E.togG,'circle',{cx:703,cy:491,r:8,fill:col.ink});
     const tl=el(E.togG,'text',{x:780,y:496,fill:col.ink,'font-size':15}); tl.textContent='normal map';
     E.togState=el(E.togG,'text',{x:948,y:496,'text-anchor':'end','font-size':15,'font-weight':700});
+    E.togG.dataset.nom='Interrupteur de la normal map';
+    E.togG.lumenValeur=()=>c.state.nmap>0.5?'on':'off';
     c.drag(E.togG,()=>{},()=>{ c.state.nmap=c.state.nmap>0.5?0:1; c.stop('nmap'); });
     // ---- live formula values ----
     E.f={}; ['iv','nx','ny','nz','lx','ly','lz','rr','rg','rb','rgbchip'].forEach(id=>E.f[id]=document.getElementById(id));

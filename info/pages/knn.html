@@ -64,6 +64,8 @@ VM.run({
     E.hp=c.layer('poignees');
     E.uh=c.el(E.hp,'circle',{r:26,fill:'none','pointer-events':'all'});
     c.drag(E.uh,p=>{ c.stop('ux','uy'); c.state.ux=c.clamp(IX(p.x),16,59); c.state.uy=c.clamp(IY(p.y),1,24); });
+    E.uh.dataset.nom='Point inconnu U';
+    E.uh.lumenValeur=()=>`U (${c.state.ux.toFixed(1)} ; ${c.state.uy.toFixed(1)}) cm`;
     // panneau droit
     const P=c.layer('panneau');
     c.el(P,'rect',{x:672,y:56,width:292,height:444,rx:14,fill:c.col.panel,opacity:.55,stroke:c.col.line,'stroke-width':1.5});
@@ -90,6 +92,8 @@ VM.run({
     E.kr=c.el(S,'text',{x:700,y:476,'font-size':17,fill:c.col.muted}); E.kr.textContent='k = 1';
     E.knob=c.el(S,'circle',{r:12,fill:c.col.ink,stroke:c.col.bg,'stroke-width':3});
     c.drag(E.knob,p=>{ c.stop('k'); c.state.k=Math.round(1+8*c.clamp((p.x-760)/180,0,1)); });
+    E.knob.dataset.nom='Curseur k';
+    E.knob.lumenValeur=()=>`k = ${Math.round(c.state.k)}`;
     E.dk=document.getElementById('dk');
   },
   render(c,s,t){

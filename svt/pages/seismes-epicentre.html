@@ -145,6 +145,8 @@ VM.run({
     const e1=c.el(this.sG,'text',{x:630,y:534,fill:c.col.muted,'font-size':16,'text-anchor':'middle'}); e1.textContent='40 s';
     this.sHandle=c.el(this.sG,'circle',{cx:70,cy:512,r:11,fill:c.col.c3,stroke:c.col.bg,'stroke-width':3});
     this.sGrip=c.el(this.sG,'circle',{cx:70,cy:512,r:22,fill:c.col.c3,'fill-opacity':0});
+    this.sGrip.dataset.nom='Curseur du temps';
+    this.sGrip.lumenValeur=()=>`t = ${(40*c.state.p).toFixed(0)} s`;
     c.drag(this.sGrip,pt=>{ c.stop('p'); c.state.p=c.clamp((pt.x-70)/560,0,1); });
   },
   render(c,s,t){

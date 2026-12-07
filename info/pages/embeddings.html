@@ -146,6 +146,14 @@ VM.run({
       dragged=true;
       dragPx={x:c.clamp(p.x,120,618), y:c.clamp(p.y,100,420)};
     });
+    this.hP.dataset.nom='Point prédit';
+    this.hP.lumenValeur=()=>{
+      const pr=PAIRS[pair];
+      const vx=WORDS[pr.b].x-WORDS[pr.a].x, vy=WORDS[pr.b].y-WORDS[pr.a].y;
+      const px=(dragged&&c.state.handles>0.5)?dragPx.x:OX+(4.6+vx)*U;
+      const py=(dragged&&c.state.handles>0.5)?dragPx.y:OY-(0.9+vy)*U;
+      return '('+f1((px-OX)/U)+' ; '+f1((OY-py)/U)+')\u00A0u';
+    };
     // ----- panneau droit : coordonnées (dynamiques selon l'étape) -----
     const R=c.layer('panneau');
     c.el(R,'rect',{x:680, y:50, width:280, height:450, rx:18, fill:C.panel, stroke:C.line, 'stroke-width':1.5});

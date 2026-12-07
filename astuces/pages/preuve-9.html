@@ -135,6 +135,8 @@ VM.run({
       const r=c.el(TO,'rect',{x:123+110*j,y:214,width:104,height:112,fill:'transparent'});
       r.style.pointerEvents='none';
       this.hit.push(r);
+      r.dataset.nom='Case '+(j+1)+' du résultat';
+      r.lumenValeur=()=>'chiffre '+this.dv[this.pos.indexOf(j)];
       c.drag(r,
         p=>{ if(this.from===j&&this.dg>=0) this.dx=c.clamp(p.x,175,505); },
         p=>{ this.from=j; this.dg=this.pos.indexOf(j); this.dx=c.clamp(p.x,175,505); }, // la case j contient la tuile affichée, pas forcément la tuile d'origine j

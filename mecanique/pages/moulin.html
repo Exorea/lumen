@@ -149,6 +149,8 @@ VM.run({
     this.poignee=c.el(this.gCur,'circle',{cx:820,cy:440,r:14,fill:col.ink,stroke:col.bg,'stroke-width':3});
     c.drag(this.poignee, p=>{ c.stop('debit');
       c.state.debit=40+10*c.clamp(Math.round((p.x-710)/13.75),0,16); });
+    this.poignee.dataset.nom='Débit de l’eau';
+    this.poignee.lumenValeur=()=>`débit = ${c.state.debit} L/s`;
   },
   render(c,s,t){
     const nR=c.clamp(Math.round(s.debit/10),4,20), nM=6*nR;

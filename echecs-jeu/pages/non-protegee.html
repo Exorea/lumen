@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La pièce non protégée</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La pièce non protégée. Coups lus dans JEU.data('non-protegee') (vérifiés par python-chess) :
+   1.e4 e5 2.Cf3 d6 3.Fc4 Fg4 4.Cc3 g6. Aucune position ni aucune liste de cases écrite à la main :
+   les pièces sans gardien et les défenseurs du Cf3 sont calculés par CH à chaque image. */
+const L = JEU.data('non-protegee').A, N = L.moves.length;
+VM.run({
+  title:'La pièce non protégée', level:'Tactiques',
+  base:{p:0, hang:0, safe:0, cible:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour compter les gardes',
+  formula:'<span>Une pièce <b style="color:var(--c1)">sans gardien</b> est une cible.</span>',
+  steps:[
+    {caption:'Les fous sortent.', state:{p:6, panel:1}, tween:5600, dur:6400},
+    {caption:'Position tendue.', state:{p:8}, tween:2000, dur:4800},
+    {caption:'Sans gardien, tu clignotes.', tag:'règle', state:{hang:1}, dur:5600},
+    {caption:'Protégée : éteinte.', tag:'contre-exemple', state:{safe:1}, dur:5600},
+    {caption:'Les cibles des fourchettes.', tag:'exemple', state:{cible:1, formula:1}, dur:5600},
+    {caption:'Compte les gardes.', state:{safe:0, cible:0, handles:1}, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlU = B.hl('gardes', ctx.col.c1);
+    this.hlS = B.hl('protege', ctx.col.good);
+    this.J = JEU.pieces(B, 'pieces');
+    this.dots = B.points('cibles', ctx.col.c3);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    this.defA = this.J.fleches('defenseurs', 2, ctx.col.good);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:124, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:168, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:244, 'font-size':22, fill:ctx.col.muted}, 'Sans gardien');
+    T({x:624, y:304, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:358, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.cntW = T({x:936, y:304, 'text-anchor':'end', 'font-size':32, 'font-weight':700, fill:ctx.col.c1});
+    this.cntB = T({x:936, y:358, 'text-anchor':'end', 'font-size':32, 'font-weight':700, fill:ctx.col.c1});
+    this.knT = T({x:624, y:420, 'font-size':22, fill:ctx.col.good});
+    const self = this;
+    this.v = 5;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 5; },
+  render(ctx, s, t){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 : 0);
+    // pièces sans gardien : calculées par CH, jamais écrites à la main
+    const sans = {w:[], b:[]};
+    for(const q in pos){ const c = pos[q][0]; let garde = false;
+      for(const r in pos){ if(r !== q && pos[r][0] === c && CH.attaques(pos, r).includes(q)){ garde = true; break; } }
+      if(!garde) sans[c].push(q); }
+    const cibles = sans.w.concat(sans.b);
+    const blink = .4 + .6 * (.5 + .5 * Math.sin(t * 4.5));
+    this.hlU.set(cibles, s.hang * blink);
+    this.dots.set(cibles, s.cible);
+    // le cavalier f3 et ses gardiens (pion g2, dame d1) — calculés par CH
+    const surPlace = pos['f3'] === 'wN';
+    const defs = surPlace ? Object.keys(pos).filter(q => q !== 'f3' && pos[q][0] === 'w' && CH.attaques(pos, q).includes('f3')).sort() : [];
+    this.hlS.set(surPlace && s.safe > .01 ? ['f3'] : [], s.safe);
+    this.defA.forEach((a, i) => { const d = defs[i]; a.set(d || 'a1', 'f3', d && s.safe > .01 ? .85 : 0); });
+    // panneau : coup en grand, compteur de pièces sans gardien, gardiens du cavalier
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    this.cntW.textContent = sans.w.length;
+    this.cntB.textContent = sans.b.length;
+    this.knT.textContent = defs.length ? `Cf3 : ${defs.length} gardien${defs.length > 1 ? 's' : ''}` : '';
+    [this.moveT, this.numT, this.cntW, this.cntB, this.knT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

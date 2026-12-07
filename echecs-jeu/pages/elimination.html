@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L'élimination du défenseur</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L'élimination du défenseur. Coups lus dans JEU.data('elimination') (vérifiés par python-chess) :
+   1.Fxf6 gxf6 2.Dh7#. Aucune position écrite à la main : tout vient de ligne.fens[k]. */
+const L = JEU.data('elimination').A, N = L.moves.length;
+VM.run({
+  title:'L’élimination du défenseur', level:'Tactiques',
+  base:{p:0, cible:0, gardes:0, prise:0, trou:0, mat:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer les coups',
+  formula:'<span><b style="color:var(--c1)">Prends le défenseur</b>, <b style="color:var(--good)">la cible suit</b>.</span>',
+  steps:[
+    {caption:'Le Cf6 garde h7.', state:{cible:1, gardes:1, panel:1}, tween:900, dur:5200},
+    {caption:'Fxf6 enlève le garde.', tag:'règle', state:{p:1, gardes:0, prise:1}, tween:1500, dur:5200},
+    {caption:'gxf6 : h7 perd son garde.', tag:'limite', state:{p:2, prise:0, trou:1}, tween:1500, dur:5200},
+    {caption:'Dh7# : le roi coincé.', tag:'exemple', state:{p:3, trou:0, mat:1, formula:1}, tween:1500, dur:5600},
+    {caption:'Vise le garde, pas la cible.', state:{p:1, mat:0, handles:1}, tween:1600, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlCible = B.hl('cible', ctx.col.c3);
+    this.hlPrise = B.hl('zones', ctx.col.c1);
+    this.hlTrou = B.hl('zones', ctx.col.c2);
+    this.hlRoi = B.hl('roi', ctx.col.good);
+    this.dots = B.points('fuites', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.arrGar1 = B.fleche('fleches', ctx.col.c1);
+    this.arrGar2 = B.fleche('fleches', ctx.col.c1);
+    this.arrCle = B.fleche('fleches', ctx.col.c1);
+    this.arrRep = B.fleche('fleches', ctx.col.c2);
+    this.arrMat = B.fleche('fleches', ctx.col.good);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:122, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:222, 'font-size':22, fill:ctx.col.muted}, 'Défenseurs de h7');
+    this.garT = T({x:936, y:222, 'text-anchor':'end', 'font-size':34, 'font-weight':700, fill:ctx.col.c1});
+    T({x:624, y:274, 'font-size':22, fill:ctx.col.muted}, 'Fuites du roi noir');
+    this.fuiT = T({x:936, y:274, 'text-anchor':'end', 'font-size':34, 'font-weight':700, fill:ctx.col.c3});
+    T({x:624, y:330, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:366, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    this.matW = T({x:936, y:366, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    T({x:624, y:402, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matB = T({x:936, y:402, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:444, 'text-anchor':'middle', 'font-size':36, 'font-weight':700, fill:ctx.col.good});
+    const self = this;
+    this.v = 1;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:472, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 1; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    // la cible h7, puis les deux gardes : cavalier f6 et roi g8
+    this.hlCible.set(['h7'], s.cible);
+    const garOp = Math.max(s.gardes, inter && k === 0 ? .9 : 0);
+    this.arrGar1.set('f6', 'h7', garOp);
+    this.arrGar2.set('g8', 'h7', garOp);
+    // pièce prise en f6, trou laissé en g7
+    this.hlPrise.set(s.prise > .01 ? ['f6'] : [], s.prise);
+    this.hlTrou.set(s.trou > .01 ? ['g7'] : [], s.trou);
+    // coup en cours : flèche du dernier demi-coup joué
+    const last = JEU.dernier(L, p), im = Math.min(N - 1, Math.max(0, Math.ceil(p) - 1));
+    [this.arrCle, this.arrRep, this.arrMat].forEach((a, i) => {
+      if(last && i === im) a.set(last.from, last.to, .85);
+      else a.set('a1', 'a1', 0);
+    });
+    // mat : le roi noir n’a plus aucune case libre autour de lui
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const showMate = (inter && k === N) ? 1 : s.mat;
+    this.hlRoi.set(showMate > .01 && kSq ? [kSq] : [], showMate);
+    let autour = [];
+    if(kSq && showMate > .01){
+      const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const q = CH.sq(f + a, r + b);
+        if(q && !(pos[q] && pos[q][0] === 'w')) autour.push(q);
+      }
+    }
+    this.dots.set(autour, showMate);
+    // panneau : coup, défenseurs de h7, fuites du roi, matériel
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'demi-coup ' + k + ' sur ' + N : 'position de départ';
+    let gar = 0;
+    for(const q in pos) if(pos[q][0] === 'b' && CH.attaques(pos, q).includes('h7')) gar++;
+    this.garT.textContent = gar;
+    const nF = kSq ? CH.cibles(pos, kSq).length : 0;
+    this.fuiT.textContent = nF;
+    this.fuiT.setAttribute('fill', nF === 0 ? ctx.col.good : ctx.col.c3);
+    let w = 0, b = 0;
+    for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w;
+    this.matB.textContent = b;
+    this.verdict.textContent = k === N ? 'Échec et mat' : '';
+    [this.moveT, this.numT, this.garT, this.fuiT, this.matW, this.matB, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

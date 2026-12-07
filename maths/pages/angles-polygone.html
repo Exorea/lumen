@@ -94,7 +94,11 @@ VM.run({
     E.sHalo=el(hg,'circle',{r:20,fill:col.acc,'fill-opacity':0});
     E.sCore=el(hg,'circle',{r:10,fill:col.acc,stroke:col.ink,'stroke-width':2,'pointer-events':'none'});
     const setN=p=>{ c.state.n=c.clamp(Math.round(3+(p.x-TX0)/(TX1-TX0)*7),3,10); };
+    E.sHalo.dataset.nom='Curseur du nombre de côtés';
+    E.sHalo.lumenValeur=()=>`n = ${Math.round(c.state.n)} côtés`;
     c.drag(E.sHalo,setN,()=>c.stop('n'));
+    E.sTrackHit.dataset.nom='Curseur du nombre de côtés';
+    E.sTrackHit.lumenValeur=()=>`n = ${Math.round(c.state.n)} côtés`;
     c.drag(E.sTrackHit,setN,()=>c.stop('n'));
   },
   render(c,s,t){

@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La défense est-indienne</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La défense est-indienne. Ligne lue dans JEU.data('est-indienne').A (vérifiée par python-chess) :
+   1.d4 Cf6 2.c4 g6 3.Cc3 Fg7 4.e4 d6. Aucune position ni aucun coup écrit à la main :
+   tout vient de ligne.fens[k] et ligne.moves[k] ; les cases visées par le fou de g7
+   et les pions centraux sont calculés depuis la position courante. */
+const L = JEU.data('est-indienne').A, N = L.moves.length;
+
+/* cases que le fou de g7 visera sur la diagonale a1 dès que son propre cavalier f6 partira :
+   on saute les pièces noires, on s'arrête sur la première pièce blanche (incluse) */
+function visees(pos){
+  if(pos['g7'] !== 'bB') return [];
+  const out = []; let f = 6, r = 6;
+  for(;;){ f--; r--; const q = CH.sq(f, r); if(!q) break;
+    const x = pos[q];
+    if(!x){ out.push(q); continue; }
+    if(x[0] === 'w'){ out.push(q); break; } }
+  return out;
+}
+/* pions d'un camp posés au centre (colonnes c à e, rangées 4 à 6) */
+function pionsCentre(pos, camp){
+  let n = 0;
+  for(const q in pos) if(pos[q] === camp + 'P' && 'cde'.includes(q[0]) && +q[1] >= 4 && +q[1] <= 6) n++;
+  return n;
+}
+
+VM.run({
+  title:'La défense est-indienne', level:'Ouvertures',
+  base:{p:0, panel:0, coin:0, diag:0, vise:0, centre:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer l’ouverture',
+  formula:'<span><b style="color:var(--c2)">Le centre cédé</b>, pressé de <b style="color:var(--c3)">loin</b>.</span>',
+  steps:[
+    {caption:'Les Blancs prennent d4.', state:{p:2, panel:1}, tween:3600, dur:5200},
+    {caption:'g6 prépare le coin.', tag:'règle', state:{p:4, coin:1}, tween:2600, dur:5200},
+    {caption:'Le fou de loin.', tag:'exemple', state:{p:6, coin:0, diag:1, vise:1}, tween:2600, dur:5600},
+    {caption:'Le centre blanc, immense.', tag:'limite', state:{p:8, vise:0, centre:1, formula:1}, tween:2600, dur:5600},
+    {caption:'Attaque de loin.', state:{p:4, centre:0, handles:1}, tween:1600, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    const D = ctx.layer('diag');
+    this.diagL = ctx.el(D, 'line', {stroke:ctx.col.c3, 'stroke-width':5, 'stroke-dasharray':'11 9', 'stroke-linecap':'round', opacity:0});
+    this.hlCoin = B.hl('coin', ctx.col.acc);
+    this.hlVise = B.hl('vise', ctx.col.c1);
+    this.hlCentre = B.hl('centre', ctx.col.c1);
+    this.hlNoir = B.hl('noirs', ctx.col.c2);
+    this.J = JEU.pieces(B, 'pieces');
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau');
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.pTxts = [];
+    const T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; this.pTxts.push(e); return e; };
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Pions au centre');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.cntW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c1});
+    this.cntB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c2});
+    this.n1 = T({x:780, y:400, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.ink});
+    this.n2 = T({x:780, y:426, 'text-anchor':'middle', 'font-size':18, fill:ctx.col.ink});
+    const self = this;
+    this.v = 4;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 4; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))]);
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 : 0);
+    // étape 2 : g6 vient d'ouvrir la case g7 pour le fou
+    this.hlCoin.set(s.coin > .01 ? ['g7'] : [], s.coin, ctx.col.acc);
+    // grande diagonale h8-a1 du fou de g7, en pointillés derrière le cavalier f6
+    const onDiag = pos['g7'] === 'bB' ? (inter ? 1 : s.diag) : 0;
+    const A = this.B.pt('h8'), C = this.B.pt('a1');
+    ctx.set(this.diagL, {x1:A.x, y1:A.y, x2:ctx.lerp(A.x, C.x, onDiag), y2:ctx.lerp(A.y, C.y, onDiag), opacity:onDiag > .01 ? .95 : 0});
+    // étape 3 : cases visées dès que le cavalier f6 partira (calculées : e5, d4, c3)
+    const onVise = inter ? (k === 6 ? 1 : 0) : s.vise;
+    this.hlVise.set(onVise > .01 ? visees(pos) : [], onVise, ctx.col.c1);
+    // étape 4 : centre blanc c4-d4-e4, pions noirs reculés d6 et g6
+    const onC = inter ? (k === N ? 1 : 0) : s.centre;
+    const bl = [], no = [];
+    if(onC > .01) for(const q in pos){
+      if(pos[q] === 'wP' && 'cde'.includes(q[0]) && +q[1] >= 4 && +q[1] <= 6) bl.push(q);
+      if(pos[q] === 'bP' && +q[1] < 7) no.push(q);
+    }
+    this.hlCentre.set(bl, onC, ctx.col.c1);
+    this.hlNoir.set(no, onC, ctx.col.c2);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.pTxts.forEach(e => e.setAttribute('opacity', s.panel));
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    this.cntW.textContent = pionsCentre(pos, 'w');
+    this.cntB.textContent = pionsCentre(pos, 'b');
+    const toks = JEU.texte(L, k).split(' ');
+    this.n1.textContent = toks.slice(0, 4).join(' ');
+    this.n2.textContent = toks.slice(4).join(' ');
+  }
+});
+</script></body></html>

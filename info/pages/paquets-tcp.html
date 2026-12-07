@@ -105,6 +105,8 @@ VM.run({
       const tx=c.el(g,'text',{x:0,y:5.5,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:col.bg});
       FL.push({g:g,tx:tx}); FD[i]=null;
       c.drag(g, ()=>{}, ()=>tryDrop(i), null);
+      g.dataset.nom='Paquet en vol';
+      g.lumenValeur=()=>{ const d=FD[i]; return d?'n° '+d.num:'aucun'; };
     }
     // ---- paquets scénarisés : n° 7 perdu, n° 7 renvoyé, paquet cliqué, renvoi du paquet cliqué
     const SC=c.layer('sc');

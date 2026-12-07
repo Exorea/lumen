@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L'attaque Fegatello</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L'attaque Fegatello (« foie frit ») — coups lus dans JEU.data('fegatello').A (vérifiés par python-chess) :
+   1.e4 e5 2.Cf3 Cc6 3.Fc4 Cf6 4.Cg5 d5 5.exd5 Cxd5 6.Cxf7 Rxf7 7.Df3+ Re6 8.Cc3.
+   Aucune position ni aucun coup écrit à la main : le plateau, le coup affiché et la case du roi
+   noir viennent de L.fens, JEU.coup et CH.pos. Cases nommées par le scénario : f7, g5, c4, d5, f3. */
+const L = JEU.data('fegatello').A, N = L.moves.length;
+VM.run({
+  title:'L’attaque Fegatello', level:'Pièges',
+  base:{p:0, aim:0, centre:0, expose:0, sac:0, roi:0, lim:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c1)">Foie frit</b> : le roi paie sa sortie.</span>',
+  steps:[
+    {caption:'Deux pièces visent f7.', state:{p:7, aim:1, panel:1}, tween:5200, dur:6400},
+    {caption:'Les Noirs tiennent d5.', state:{p:9, aim:0, centre:1}, tween:2600, dur:5200},
+    {caption:'Cxd5 ? Le cavalier s’expose.', tag:'contre-exemple', state:{p:10, centre:0, expose:1}, tween:1600, dur:5200},
+    {caption:'Cxf7 ! Le sacrifice.', tag:'règle', state:{p:11, expose:0, sac:1}, tween:1600, dur:5200},
+    {caption:'Le roi tiré au centre.', tag:'exemple', state:{p:14, sac:0, roi:1}, tween:4600, dur:5600},
+    {caption:'Net, pas gagnant.', tag:'limite', state:{p:15, roi:0, lim:1, formula:1}, tween:1600, dur:5600},
+    {caption:'Sors le roi de sa cage.', state:{p:10, lim:0, handles:1}, tween:1400, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlCase = B.hl('cles', ctx.col.c1); this.hlRoi = B.hl('roi', ctx.col.c1);
+    this.J = JEU.pieces(B, 'pieces');
+    this.att1 = B.fleche('fleches', ctx.col.c1); this.att2 = B.fleche('fleches', ctx.col.c1);
+    this.roiA = B.fleche('fleches', ctx.col.c1); this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    ctx.el(P, 'line', {x1:624, y1:206, x2:936, y2:206, stroke:ctx.col.line, 'stroke-width':2});
+    T({x:624, y:242, 'font-size':20, fill:ctx.col.muted}, 'Roi noir');
+    this.roiT = T({x:936, y:242, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c1});
+    T({x:624, y:296, 'font-size':20, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:340, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:384, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:340, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:384, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:430, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.c3}, 'Avantage blanc');
+    this.v = 10; const self = this;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 10; },
+  render(ctx, s, t){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    this.scrub.set(inter ? this.v : Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    const roiSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    /* apparitions indexées sur la position : fou en c4, cavalier en g5, dame en f3 */
+    const onFou = s.aim * ctx.smooth(4.9, 5, p), onAim = s.aim * ctx.smooth(6.9, 7, p),
+          onSac = s.sac * ctx.smooth(10.9, 11, p), onEch = s.roi * ctx.smooth(12.9, 13, p);
+    /* dernier coup (masqué quand la flèche d'attaque occupe le même chemin) */
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && Math.max(onAim, onSac) < .5 ? .8 : 0);
+    /* deux pièces visent f7, puis le sacrifice, puis l'échec sur la colonne f */
+    this.att1.set('g5', 'f7', Math.max(onAim, onSac));
+    this.att2.set('c4', 'f7', onFou);
+    this.roiA.set('f3', 'f7', onEch);
+    /* case clé : f7 visée par l'attaque, d5 disputée au centre (contre-exemple en turquoise) */
+    const opCase = Math.max(onAim, s.centre, s.expose, onSac);
+    const surD5 = Math.max(s.centre, s.expose) > .01;
+    this.hlCase.set(opCase > .01 ? [surD5 ? 'd5' : 'f7'] : [], opCase,
+      s.expose > .01 ? ctx.col.c2 : (s.centre > .01 ? ctx.col.c3 : ctx.col.c1));
+    /* roi noir : surligné dès qu'il a quitté son coin (e8) */
+    const opRoi = Math.max(s.roi, inter && roiSq && roiSq !== 'e8' ? 1 : 0);
+    this.hlRoi.set(opRoi > .01 && roiSq ? [roiSq] : [], opRoi);
+    /* panneau */
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
+    this.roiT.textContent = roiSq || '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    [this.moveT, this.numT, this.roiT, this.matW, this.matB].forEach(e => e.setAttribute('opacity', s.panel));
+    this.verdict.setAttribute('opacity', s.panel * s.lim);
+  }
+});
+</script></body></html>

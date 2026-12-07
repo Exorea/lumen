@@ -115,6 +115,8 @@ VM.run({
     tx(700,472,'ne sort, aucune n’est créée',c.col.muted,16);
     /* curseur d'agitation : grande zone de saisie autour de la jauge (x 700–940) */
     this.grip=c.el(G,'rect',{x:694,y:222,width:252,height:60,fill:'transparent'});
+    this.grip.dataset.nom='Curseur d’agitation';
+    this.grip.lumenValeur=()=>`agitation = ${VM.fmt(100*c.state.q,0)}\u00A0%`;
     c.drag(this.grip,p=>{ c.stop('q'); c.state.q=c.clamp((p.x-700)/240,0,1); });
   },
   render(c,s,t){

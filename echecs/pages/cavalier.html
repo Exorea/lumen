@@ -1,0 +1,114 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Le cavalier</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le cavalier : le L (deux tout droit, une de côté), la rosace des 8 cases, le saut par-dessus les pièces.
+   Cases possibles, cases bloquées et prises calculées par CH (règles vérifiées), jamais écrites en dur. */
+const DEPART='d4', AUTOUR=['c3','c4','c5','d3','d5','e3','e4','e5'];
+VM.run({
+  title:'Le cavalier', level:'Les pièces',
+  base:{l:0, rosace:0, autour:0, couleurs:0, blocage:0, panel:0, formula:0, handles:0},
+  steps:[
+    {caption:'Voici le cavalier.', state:{}, dur:2600},
+    {caption:'Deux tout droit, puis une de côté.', state:{l:1, panel:1}, dur:9000, tag:'règle'},
+    {caption:'Ses 8 cases forment une rosace.', state:{l:0, rosace:1}, tag:'règle'},
+    {caption:'Il saute par-dessus les pièces.', state:{autour:1}, tag:'règle'},
+    {caption:'Il change de couleur à chaque saut.', state:{autour:0, rosace:0, couleurs:1}, tag:'règle'},
+    {caption:'Un ami bloque, un ennemi se prend.', state:{couleurs:0, rosace:1, blocage:1}, tag:'exemple'},
+    {caption:'À toi : déplace le cavalier.', state:{blocage:0, formula:1, handles:1}, hold:true}
+  ],
+  formula:'<span>Cavalier : un L, il saute.</span>',
+  hint:'✋ glisse le cavalier sur une autre case',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // trace du L d4 → d6 → e6 (couleur c3), sous les pièces
+    const a=B.pt('d4'), c=B.pt('d6'), e=B.pt('e6');
+    this.long=Math.hypot(c.x-a.x,c.y-a.y)+Math.hypot(e.x-c.x,e.y-c.y);
+    this.trace=ctx.el(ctx.layer('trace'),'path',{d:`M${a.x} ${a.y} L${c.x} ${c.y} L${e.x} ${e.y}`,fill:'none',stroke:ctx.col.c3,'stroke-width':8,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':this.long,'stroke-dashoffset':this.long,opacity:0});
+    // arc du saut : il passe par-dessus le coin du L (d6)
+    const mx=(a.x+e.x)/2, my=(a.y+e.y)/2, dcx=c.x-mx, dcy=c.y-my, n=Math.hypot(dcx,dcy);
+    this.geo={a, c, e, dx:e.x-a.x, dy:e.y-a.y, px:dcx/n*54, py:dcy/n*54};
+    this.flecheL=ctx.arrow(ctx.layer('trace'),ctx.col.c3,8);
+    this.cases=B.hl('cases',ctx.col.c2);
+    this.priseHL=B.hl('prise',ctx.col.good);
+    this.blocHL=B.hl('bloc',ctx.col.c1);
+    this.cercles=B.points('cercles',ctx.col.good);
+    this.pions=AUTOUR.map(q=>({sq:q, pc:B.piece('wP',q,'pions')}));
+    this.amiP=B.piece('wP','f5','pions'); this.bisP=B.piece('bB','c6','pions');
+    this.cav=B.piece('wN',DEPART,'pieces');
+    this.sq=DEPART; this.pt=null; this.dec=null; this.etape=-1; this.t0=0;
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.ico=ctx.el(L,'g',{transform:'translate(775 82) scale(1)'}); this.ico.innerHTML=ECH.dessin('wN');
+    this.nb=ctx.el(L,'text',{x:825,y:288,'text-anchor':'middle','font-size':96,'font-weight':700,fill:ctx.col.c2});
+    this.lbl=ctx.el(L,'text',{x:825,y:332,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.lbl2=ctx.el(L,'text',{x:825,y:366,'text-anchor':'middle','font-size':26,fill:ctx.col.ink});
+    this.pr=ctx.el(L,'text',{x:825,y:406,'text-anchor':'middle','font-size':26,fill:ctx.col.good});
+    this.ou=ctx.el(L,'text',{x:825,y:450,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
+    const self=this;
+    ctx.drag(this.cav.g,
+      p=>{ if(ctx.state.handles<.5) return; if(!self.dec) self.dec={x:0,y:0};
+        self.pt={x:ctx.clamp(p.x+self.dec.x,B.x+B.c/2,B.x+B.taille-B.c/2),
+                 y:ctx.clamp(p.y+self.dec.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
+      p=>{ const q=B.pt(self.sq); self.dec={x:q.x-p.x,y:q.y-p.y}; },
+      ()=>{ const c=self.pt?B.case(self.pt):null; self.pt=null;
+        if(c&&ctx.state.handles>.5&&CH.cibles({[self.sq]:'wN'},self.sq).includes(c)) self.sq=c; });
+  },
+  reset(){ this.sq=DEPART; this.pt=null; this.dec=null; },
+  demo(dt){ // déroulé unique, fonction pure du temps écoulé depuis le début de l'étape 2 :
+    // le L se trace (0 → 2,2 s), pause, saut en arc vers e6 (3,2 → 4,6 s), puis le cavalier reste posé en e6.
+    const g=this.geo, sm=x=>{const k=Math.max(0,Math.min(1,x));return k*k*(3-2*k);};
+    const pL=dt<2.2?sm(dt/2.2):1;
+    let kp={x:g.a.x,y:g.a.y};
+    if(dt>=3.2){ const p=dt<4.6?sm((dt-3.2)/1.4):1, w=Math.sin(Math.PI*p);
+      kp={x:g.a.x+g.dx*p+g.px*w, y:g.a.y+g.dy*p+g.py*w}; }
+    return {pL,kp};
+  },
+  render(ctx,s,t){
+    if(ctx.step()!==this.etape){ this.etape=ctx.step(); this.t0=t; }
+    const B=this.B, inter=s.handles>.5, sq=inter?this.sq:DEPART;
+    const pos={}; pos[sq]='wN';
+    if(!inter){ if(s.autour>.5) AUTOUR.forEach(q=>pos[q]='wP');
+      if(s.blocage>.5){ pos.f5='wP'; pos.c6='bB'; } }
+    const cibles=CH.cibles(pos,sq);
+    const vides=cibles.filter(q=>!pos[q]), prises=cibles.filter(q=>pos[q]);
+    const bloquees=CH.attaques(pos,sq).filter(q=>pos[q]&&pos[q][0]==='w');
+    this.cases.set(vides, s.rosace);
+    this.priseHL.set(prises, s.blocage);
+    this.blocHL.set(bloquees, s.blocage);
+    this.cercles.set(cibles, s.couleurs);
+    this.pions.forEach(o=>o.pc.set(o.sq, inter?0:s.autour));
+    this.amiP.set('f5', inter?0:s.blocage); this.bisP.set('c6', inter?0:s.blocage);
+    // position du cavalier : suit le doigt, ou la démo du L, ou sa case
+    let kpt, pL=1;
+    if(inter&&this.pt) kpt=this.pt;
+    else if(!inter&&s.l>.001){
+      const d=this.demo(document.documentElement.classList.contains('snap')?9:t-this.t0), o=B.pt(DEPART); /* capture/vignette : L terminé */
+      pL=d.pL; kpt={x:ctx.lerp(o.x,d.kp.x,s.l), y:ctx.lerp(o.y,d.kp.y,s.l)};
+    } else kpt=B.pt(sq);
+    this.trace.setAttribute('opacity', s.l);
+    this.trace.setAttribute('stroke-dashoffset', this.long*(1-pL));
+    this.flecheL.set(this.geo.c, this.geo.e, s.l*Math.max(0,Math.min(1,(pL-.98)*50)));
+    this.cav.set(kpt,1);
+    // panneau de droite : compteur ou L, prises, couleur des cases, position en direct
+    const enL=s.l>.5;
+    this.box.setAttribute('opacity',s.panel); this.ico.setAttribute('opacity',s.panel);
+    this.nb.textContent=enL?'L':cibles.length;
+    this.nb.setAttribute('fill', enL?ctx.col.c3:(s.couleurs>.5?ctx.col.good:ctx.col.c2));
+    this.nb.setAttribute('opacity',s.panel);
+    let lblTxt='cases possibles', lbl2Txt='';
+    if(enL){ lblTxt='2 tout droit,'; lbl2Txt='puis 1 de côté'; }
+    else if(s.couleurs>.5) lblTxt='cases claires';
+    this.lbl.textContent=lblTxt; this.lbl.setAttribute('fill', enL?ctx.col.c3:ctx.col.ink);
+    this.lbl.setAttribute('opacity',s.panel);
+    this.lbl2.textContent=lbl2Txt; this.lbl2.setAttribute('fill', enL?ctx.col.c3:ctx.col.ink);
+    this.lbl2.setAttribute('opacity',s.panel);
+    let prTxt='', prFill=ctx.col.good;
+    if(s.couleurs>.5){ prTxt='d4 est foncée'; prFill=ctx.col.muted; }
+    else if(prises.length) prTxt=(prises.length===1?'dont 1 prise':'dont '+prises.length+' prises');
+    this.pr.textContent=prTxt; this.pr.setAttribute('fill',prFill); this.pr.setAttribute('opacity',s.panel);
+    this.ou.textContent=inter?('cavalier en '+(this.pt?(B.case(this.pt)||sq):sq)):'';
+    this.ou.setAttribute('opacity',s.panel);
+  }
+});
+</script></body></html>

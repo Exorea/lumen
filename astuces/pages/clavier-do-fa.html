@@ -74,6 +74,8 @@ VM.run({
     this.Zone.style.pointerEvents='none';
     const pick=p=>{ c.stop('pos'); c.state.pos=c.clamp((p.x-X0)/WK-0.5,0,13); };
     c.drag(this.Zone,pick,pick);
+    this.Zone.dataset.nom='Note du clavier';
+    this.Zone.lumenValeur=()=>{ const k=Math.round(c.state.pos); return NOTES[k%7]+(k<7?4:5); };
     // ----- panneau de droite -----
     c.el(PA,'rect',{x:680,y:40,width:280,height:460,rx:14,fill:CI.panel,stroke:CI.line,'stroke-width':3});
     this.PS=c.el(PA,'g',{opacity:0});

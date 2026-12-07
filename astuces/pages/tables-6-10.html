@@ -88,6 +88,8 @@ VM.run({
       const r=c.el(TO,'rect',{x:side==='L'?40:340,y:60,width:300,height:440,fill:'transparent'});
       r.style.pointerEvents='none';
       this.zones.push(r);
+      r.dataset.nom = side==='L' ? 'Doigt main gauche' : 'Doigt main droite';
+      r.lumenValeur = () => 'doigt ' + (side==='L' ? Math.round(c.state.fa) : Math.round(c.state.fb));
       c.drag(r,p=>pick(p,side),p=>pick(p,side));
     }
     // formule : la règle du truc

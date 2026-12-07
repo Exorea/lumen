@@ -71,6 +71,8 @@ VM.run({
     mkPt('B',col.ink,5.5,'B',24,0);
     mkPt('O',col.ink,5,'O',0,28);
     mkPt('M',col.acc,7,'M',0,0);
+    E.P.M.halo.dataset.nom='Point M sur le cercle';
+    E.P.M.halo.lumenValeur=()=>`${c.state.ang}°`;
     c.drag(E.P.M.halo,p=>{
       let ph=Math.atan2(O.y-p.y,p.x-O.x);
       if(ph<0) ph+=2*Math.PI;

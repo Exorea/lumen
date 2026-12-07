@@ -1,0 +1,125 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · L'échiquier</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* Le terrain : 64 cases qui se construisent rangée par rangée, l'alternance claires/foncées,
+   le contre-exemple du quart de tour, puis une molette interactive pour trouver le bon sens. */
+VM.run({
+  title:'L\'échiquier', level:'Le terrain',
+  base:{build:0,panel:0,axes:0,paire:0,repart:0,faux:0,coche:0,joueurs:0,handles:0,formula:0},
+  steps:[
+    {caption:'L\'échiquier se construit, case par case.',state:{build:1,panel:1},tween:5200,dur:6600},
+    {caption:'8 colonnes × 8 rangées = 64 cases.',state:{axes:1},tag:'règle'},
+    {caption:'h1, en bas à droite\u00A0: case claire.',state:{paire:1,repart:1},tag:'règle'},
+    {caption:'Tourné d\'un quart\u00A0: le coin devient foncé.',state:{paire:0,faux:1},tag:'contre-exemple'},
+    {caption:'Blancs en bas, noirs en haut.',state:{faux:0,paire:1,coche:1,joueurs:1,formula:1}},
+    {caption:'À toi\u00A0: trouve le bon sens.',state:{axes:0,paire:0,coche:0,handles:1},hold:true}
+  ],
+  formula:'<span>Coin en bas à droite\u00A0: <span id="fclair">case claire</span></span>',
+  hint:'✋ tourne la molette pour pivoter le plateau',
+  setup(ctx){
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.cx=70+224; this.cy=44+224;
+    this.cadre=ctx.layer('plateau').querySelector('rect[fill="none"]');
+    this.reperes=Array.from(ctx.layer('plateau').querySelectorAll('text'));
+    // ordre de construction : a1 vers h8, rangée par rangée (les nombres sont calculés, pas écrits en dur)
+    this.ordre=[]; for(let r=0;r<8;r++)for(let f=0;f<8;f++)this.ordre.push(CH.sq(f,r));
+    this.n=this.ordre.length;
+    this.rects=this.ordre.map(q=>B.rect[q]);
+    this.nCl=this.ordre.filter(q=>{const[f,r]=CH.fr(q);return (f+r)%2===1;}).length;
+    this.nFo=this.n-this.nCl;
+    this.rang=[]; for(let f=0;f<8;f++)this.rang.push(CH.sq(f,3));
+    this.fild=[]; for(let r=0;r<8;r++)this.fild.push(CH.sq(3,r));
+    this.q=null; this.ang=0;
+    // groupe pivotant : le plateau et ses surlignages tournent ensemble
+    this.rotG=ctx.el(ctx.layer('monde'),'g',{});
+    this.rotG.appendChild(ctx.layer('plateau'));
+    this.hlR=B.hl('rang',ctx.col.c3); this.rotG.appendChild(ctx.layer('rang'));
+    this.hlC=B.hl('colonne',ctx.col.c3); this.rotG.appendChild(ctx.layer('colonne'));
+    // marques fixes à l'écran : le coin en bas à droite (case h1 avant rotation)
+    const M=ctx.layer('marques');
+    this.rGood=ctx.el(M,'rect',{x:464,y:438,width:52,height:52,rx:7,fill:'none',stroke:ctx.col.good,'stroke-width':6});
+    this.rC1=ctx.el(M,'rect',{x:464,y:438,width:52,height:52,rx:7,fill:'none',stroke:ctx.col.c1,'stroke-width':6});
+    this.croix=ctx.el(M,'g',{stroke:ctx.col.c1,'stroke-width':9,'stroke-linecap':'round'});
+    ctx.el(this.croix,'line',{x1:537,y1:452,x2:561,y2:476});
+    ctx.el(this.croix,'line',{x1:561,y1:452,x2:537,y2:476});
+    this.coche=ctx.el(M,'path',{d:'M536 465 L547 476 L570 450',fill:'none',stroke:ctx.col.good,'stroke-width':9,'stroke-linecap':'round','stroke-linejoin':'round'});
+    // les deux joueurs, hors du plateau
+    const Et=ctx.layer('etiquettes');
+    this.tNoirs=ctx.el(Et,'text',{x:294,y:34,'text-anchor':'middle','font-size':22,'font-weight':700,fill:ctx.col.ink}); this.tNoirs.textContent='noirs';
+    this.tBlancs=ctx.el(Et,'text',{x:294,y:539,'text-anchor':'middle','font-size':20,'font-weight':700,fill:ctx.col.c4}); this.tBlancs.textContent='blancs';
+    // panneau de droite : compteur, répartition, verdict
+    const L=ctx.layer('panneau'); const P=this.PG=ctx.el(L,'g',{});
+    ctx.el(P,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    this.nb=ctx.el(P,'text',{x:825,y:204,'text-anchor':'middle','font-size':110,'font-weight':700,fill:ctx.col.c3});
+    this.nbL=ctx.el(P,'text',{x:825,y:248,'text-anchor':'middle','font-size':28,fill:ctx.col.ink}); this.nbL.textContent='cases';
+    const R=this.repG=ctx.el(P,'g',{});
+    ctx.el(R,'rect',{x:742,y:284,width:22,height:22,fill:ECH.CLAIR,stroke:ctx.col.line,'stroke-width':2});
+    this.tCl=ctx.el(R,'text',{x:776,y:302,'font-size':28,fill:ctx.col.ink}); this.tCl.textContent=this.nCl+' claires';
+    ctx.el(R,'rect',{x:742,y:324,width:22,height:22,fill:ECH.FONCE,stroke:ctx.col.line,'stroke-width':2});
+    this.tFo=ctx.el(R,'text',{x:776,y:342,'font-size':28,fill:ctx.col.ink}); this.tFo.textContent=this.nFo+' foncées';
+    const V=this.vG=ctx.el(P,'g',{});
+    this.vOk=ctx.el(V,'path',{d:'M805 412 L819 426 L845 392',fill:'none',stroke:ctx.col.good,'stroke-width':10,'stroke-linecap':'round','stroke-linejoin':'round'});
+    this.vKo=ctx.el(V,'g',{stroke:ctx.col.c1,'stroke-width':10,'stroke-linecap':'round'});
+    ctx.el(this.vKo,'line',{x1:808,y1:393,x2:842,y2:427});
+    ctx.el(this.vKo,'line',{x1:842,y1:393,x2:808,y2:427});
+    this.vT=ctx.el(V,'text',{x:825,y:464,'text-anchor':'middle','font-size':40,'font-weight':700,fill:ctx.col.good});
+    // molette : quatre crans (0°, 90°, 180°, 270°)
+    const H=ctx.layer('molette'); const D=this.dialG=ctx.el(H,'g',{});
+    ctx.el(D,'circle',{cx:590,cy:268,r:48,fill:'none',stroke:ctx.col.line,'stroke-width':3});
+    for(let k=0;k<4;k++){const a=k*Math.PI/2,c=Math.cos(a),si=Math.sin(a);
+      ctx.el(D,'line',{x1:590+56*c,y1:268+56*si,x2:590+66*c,y2:268+66*si,stroke:ctx.col.muted,'stroke-width':3});}
+    ctx.el(D,'circle',{cx:590,cy:268,r:5,fill:ctx.col.line});
+    this.arm=ctx.el(D,'line',{x1:590,y1:268,x2:638,y2:268,stroke:ctx.col.acc,'stroke-width':4,'stroke-linecap':'round'});
+    this.hg=ctx.el(D,'g',{});
+    ctx.el(this.hg,'circle',{cx:0,cy:0,r:16,fill:ctx.col.acc});
+    ctx.el(this.hg,'circle',{cx:0,cy:0,r:6,fill:ctx.col.panel});
+    const self=this;
+    ctx.drag(this.hg,p=>{ self.ang=Math.atan2(p.y-268,p.x-590);
+      self.q=((Math.round(self.ang/(Math.PI/2))%4)+4)%4; });
+    const fc=document.getElementById('fclair'); if(fc) fc.style.color=ctx.col.good;
+  },
+  reset(){ this.q=null; this.ang=0; },
+  render(ctx,s){
+    const inter=s.handles>.5, drag=ctx.isDragging();
+    if(ctx.step()!==5&&this.q!==null) this.q=null;
+    // 1. les cases apparaissent de a1 à h8 ; le compteur suit
+    for(let i=0;i<this.n;i++) this.rects[i].setAttribute('opacity',ctx.clamp(s.build*this.n-i,0,1));
+    const debut=ctx.clamp(s.build*4,0,1);
+    this.cadre.setAttribute('opacity',debut);
+    // 2. rotation : un quart de tour lors du contre-exemple, la molette ensuite
+    const rot=(inter&&this.q!==null)?this.q:(s.faux+s.handles*(1-s.faux));
+    // coordonnées masquées dès que le plateau tourne : pivotées, elles passeraient
+    // sous « noirs » (en haut) ou sous la molette (à droite) ; à 0° elles reviennent
+    const rr=((rot%4)+4)%4, crd=debut*(1-ctx.smooth(0,.3,Math.min(rr,4-rr)));
+    for(const r of this.reperes) r.setAttribute('opacity',crd);
+    this.rotG.setAttribute('transform','rotate('+(90*rot)+' '+this.cx+' '+this.cy+')');
+    this.hlR.set(this.rang,s.axes);
+    this.hlC.set(this.fild,s.axes);
+    // 3. verdict : le coin en bas à droite est-il clair ?
+    const qt=((Math.round(rot)%4)+4)%4, bon=qt%2===0;
+    const dyn=(inter&&this.q!==null)?1:0;
+    this.rGood.setAttribute('opacity',Math.max(s.paire,dyn&&bon?1:0));
+    this.rC1.setAttribute('opacity',Math.max(s.faux,dyn&&!bon?1:0));
+    this.croix.setAttribute('opacity',Math.max(s.faux,dyn&&!bon?1:0));
+    this.coche.setAttribute('opacity',s.coche);
+    this.tNoirs.setAttribute('opacity',s.joueurs);
+    this.tBlancs.setAttribute('opacity',s.joueurs);
+    // 4. panneau
+    this.PG.setAttribute('opacity',s.panel);
+    this.nb.textContent=Math.round(s.build*this.n);
+    this.repG.setAttribute('opacity',s.repart);
+    this.vG.setAttribute('opacity',s.handles);
+    this.vOk.setAttribute('opacity',bon?1:0);
+    this.vKo.setAttribute('opacity',bon?0:1);
+    this.vT.textContent=bon?'bon sens':'mauvais sens';
+    this.vT.setAttribute('fill',bon?ctx.col.good:ctx.col.c1);
+    // 5. molette : la poignée suit le doigt, le plateau se pose par quarts de tour
+    this.dialG.setAttribute('opacity',s.handles);
+    const rad=drag?this.ang:90*rot*Math.PI/180;
+    const hx=590+48*Math.cos(rad), hy=268+48*Math.sin(rad);
+    this.hg.setAttribute('transform','translate('+hx+' '+hy+')');
+    this.arm.setAttribute('x2',hx); this.arm.setAttribute('y2',hy);
+  }
+});
+</script></body></html>

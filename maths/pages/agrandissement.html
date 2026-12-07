@@ -90,6 +90,8 @@ VM.run({
     }
     E.knobHalo=el(sl,'circle',{cy:425,r:20,fill:col.acc});
     E.knob=el(sl,'circle',{cy:425,r:12,fill:col.acc,stroke:col.bg,'stroke-width':2.5});
+    E.knobHalo.dataset.nom = 'Curseur du rapport k';
+    E.knobHalo.lumenValeur = () => `k = ${Math.round(c.state.k)}`;
     c.drag(E.knobHalo,
       p=>{ c.state.k=c.clamp(Math.round(1+3*(p.x-TR0)/(TR1-TR0)),1,4); },
       ()=>{ c.stop('k'); });

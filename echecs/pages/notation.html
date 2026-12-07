@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · Lire un coup écrit</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script>
+<script>
+/* Lire un coup écrit : chaque pièce a sa lettre (le pion n'en a pas), la case d'arrivée suit
+   la lettre, « × » marque une prise, « =D » une promotion, « + » un échec. Coups et positions
+   issus de CH (règles vérifiées) : position initiale, position après 1. e4 d5, promotion e8=D+.
+   La dernière étape rejoue quatre coups depuis leurs positions réelles. */
+const INIT=CH.pos('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR');
+const E4D5=CH.pos('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR'); // après 1. e4 d5
+const ROC=CH.pos('rnbqkbnr/ppp1pppp/8/3P4/8/5N2/PPPPBPPP/RNBQK2R');   // position d’exemple (e4xd5, Cf3, Fe2 joués) : petit roque jouable
+const ST={roque:'KQkq'};
+const P6={e1:'wK',e7:'wP',g8:'bK'}; // le pion promeut en dame et met échec
+VM.run({
+  title:'Lire un coup écrit', level:'Premiers réflexes',
+  base:{panel:0,lettres:0,cf3:0,e4:0,exd5:0,roque:0,promo:0,handles:0,formula:0},
+  steps:[
+    {caption:'Cinq lettres, le pion n’en a pas.', state:{lettres:1,panel:1}, tag:'règle', dur:6200},
+    {caption:'Cf3 : le cavalier g1 va en f3.', state:{cf3:1}, tag:'exemple', dur:5200},
+    {caption:'e4 : un pion, sans lettre.', state:{e4:1}, dur:4600},
+    {caption:'exd5 : le pion e prend en d5.', state:{exd5:1}, tag:'exemple', dur:5600},
+    {caption:'O-O : petit roque · O-O-O : grand roque.', state:{roque:1}, dur:6400},
+    {caption:'+ : échec · # : échec et mat · e8=D promotion.', state:{promo:1}, tag:'exemple', dur:6400},
+    {caption:'À toi : touche un bouton.', state:{handles:1,formula:1}, hold:true}
+  ],
+  formula:'<span><b style="color:var(--c3)">pièce</b> · <b style="color:var(--good)">× prise</b> · <b style="color:var(--c2)">case</b> · <b style="color:var(--c1)">+ échec</b></span>',
+  hint:'✋ touche un bouton : le coup se joue',
+  setup(ctx){
+    const C=ctx.col;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    // ---- les quatre coups de la dernière étape (positions et coups calculés par CH) ----
+    const MK=(pos,de,vers,st)=>{ const apres=CH.jouer(pos,de,vers,st);
+      const trs=[{t:pos[de],de,vers}];
+      if(pos[de][1]==='K'&&Math.abs(CH.fr(vers)[0]-CH.fr(de)[0])===2){   // roque : la tour suit
+        trs.push({t:'wR',de:Object.keys(pos).find(s=>pos[s]==='wR'&&!apres[s]),
+          vers:Object.keys(apres).find(s=>apres[s]==='wR'&&!pos[s])});
+      }
+      const cap=(pos[vers]&&pos[vers][0]!==pos[de][0])?{t:pos[vers],sq:vers}:null;
+      return {pos,de,vers,apres,trs,cap}; };
+    this.MV=[MK(INIT,'g1','f3'),MK(INIT,'e2','e4'),MK(E4D5,'e4','d5'),MK(ROC,'e1','g1',ST)];
+    this.AP6=CH.jouer(P6,'e7','e8',{},'Q');
+    // ---- surlignages (sous les pièces) ----
+    this.hF3=B.hl('h2',C.c2);      // f3 : case d'arrivée
+    this.hE4=B.hl('h3',C.c2);      // e4 : case d'arrivée
+    this.hDep=B.hl('h4',C.c3);     // e4 : le pion désigné par « e »
+    this.hD5=B.hl('h4b',C.good);   // d5 : prise
+    this.hE8=B.hl('h6',C.c2);      // e8 : case d'arrivée
+    this.hG8=B.hl('h6b',C.c1);     // g8 : échec
+    this.h7=B.hl('h7',C.c2);       // destination du coup joué
+    // ---- étape 1 : les cinq lettres et le pion, sur leurs cases de départ ----
+    this.L1=ctx.layer('jeu1');
+    B.piece('wR','a1','jeu1'); B.piece('wN','b1','jeu1'); B.piece('wB','c1','jeu1');
+    B.piece('wQ','d1','jeu1'); B.piece('wK','e1','jeu1'); B.piece('wP','e2','jeu1');
+    // ---- étape 2 : Cf3 ----
+    this.cav=B.piece('wN','g1','jeu2');
+    this.fle2=B.fleche('f2',C.c2);
+    // ---- étape 3 : e4 ----
+    this.pi3=B.piece('wP','e2','jeu3');
+    this.fle3=B.fleche('f3',C.c2);
+    // ---- étape 4 : exd5 ----
+    this.pi4=B.piece('wP','e4','jeu4');
+    this.noir=B.piece('bP','d5','jeu4');
+    this.fle4=B.fleche('f4',C.good);
+    // ---- étape 5 : les deux roques (schéma : le roi et ses tours) ----
+    const SCR={e1:'wK',a1:'wR',h1:'wR'};
+    const PETIT=CH.jouer(SCR,'e1','g1',ST), GRAND=CH.jouer(SCR,'e1','c1',ST);
+    this.k1=CH.roi(PETIT,'w'); this.k2=CH.roi(GRAND,'w');
+    const rV=ap=>Object.keys(ap).find(s=>ap[s]==='wR'&&!SCR[s]);
+    const rO=ap=>Object.keys(SCR).find(s=>SCR[s]==='wR'&&!ap[s]);
+    this.r1={de:rO(PETIT),vers:rV(PETIT)};
+    this.r2={de:rO(GRAND),vers:rV(GRAND)};
+    this.roi5=B.piece('wK','e1','jeu5');
+    this.ta=B.piece('wR','a1','jeu5'); this.th=B.piece('wR','h1','jeu5');
+    this.fRg=B.fleche('f5a',C.c2);
+    this.fRc=B.fleche('f5b',C.c2);
+    const LT=ctx.layer('f5c');
+    this.fTa=ctx.arrow(LT,C.c2,5);
+    this.fTh=ctx.arrow(LT,C.c2,5);
+    const LE=ctx.layer('et5');
+    const yLab=B.pt('e1').y-B.c*.62;
+    this.tOO=ctx.el(LE,'text',{x:B.pt(this.k1).x,y:yLab,'text-anchor':'middle','font-size':30,'font-weight':700,fill:C.c2});
+    this.tOO.textContent='O-O';
+    this.tOOO=ctx.el(LE,'text',{x:B.pt(this.k2).x,y:yLab,'text-anchor':'middle','font-size':30,'font-weight':700,fill:C.c2});
+    this.tOOO.textContent='O-O-O';
+    this.note5=ctx.el(LE,'text',{x:B.x+112,y:B.y+120,'text-anchor':'middle','font-size':20,fill:C.muted});
+    this.note5.textContent='schéma : roi et tours';
+    // ---- étape 6 : e8=D+ ----
+    this.roi6=B.piece('wK','e1','jeu6');
+    this.pi6=B.piece('wP','e7','jeu6');
+    this.da6=B.piece('wQ','e8','jeu6');
+    this.rn6=B.piece('bK','g8','jeu6');
+    // ---- étape 7 : bassin des pièces des quatre positions, puis pièces animées ----
+    this.J7=ctx.layer('jeu7'); this.M7=ctx.layer('mouv7');
+    this.p7p={}; const vu=new Set();
+    for(const m of this.MV) for(const pos of [m.pos,m.apres]) for(const sq in pos){
+      const k=sq+'|'+pos[sq];
+      if(!vu.has(k)){ vu.add(k); this.p7p[k]=B.piece(pos[sq],sq,'jeu7'); }
+    }
+    this.mv7=this.MV.map(m=>m.trs.map(tr=>B.piece(tr.t,tr.de,'mouv7')));
+    // ---- panneau de droite : le coup écrit en très grand, chaque morceau coloré ----
+    const P=ctx.layer('panneau');
+    this.box=ctx.el(P,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:C.panel,stroke:C.line,'stroke-width':2});
+    const big=(parent,y,fs,parts)=>{ const tx=ctx.el(parent,'text',{x:825,y,'text-anchor':'middle','font-size':fs,'font-weight':700});
+      return parts.map(pp=>{ const sp=ctx.el(tx,'tspan',{fill:pp[1]}); sp.textContent=pp[0]; return sp; }); };
+    const sub=(parent,y,parts,fs=26)=>{ const tx=ctx.el(parent,'text',{x:825,y,'text-anchor':'middle','font-size':fs,fill:C.ink});
+      parts.forEach(pp=>{ const sp=ctx.el(tx,'tspan',{fill:pp[1]||C.ink,'font-weight':pp[2]||400}); sp.textContent=pp[0]; }); return tx; };
+    // étape 1 : la liste des lettres
+    this.p1=ctx.el(P,'g',{});
+    const ROWS=[['R','roi','wK'],['D','dame','wQ'],['T','tour','wR'],['F','fou','wB'],['C','cavalier','wN'],['—','pion','wP']];
+    ROWS.forEach((r,i)=>{ const y=128+i*52, g=ctx.el(this.p1,'g',{});
+      const ic=ctx.el(g,'g',{transform:'translate(706 '+(y-21)+') scale(0.42)'}); ic.innerHTML=ECH.dessin(r[2]);
+      const lt=ctx.el(g,'text',{x:790,y:y+13,'text-anchor':'middle','font-size':40,'font-weight':700,fill:r[0]==='—'?C.muted:C.c3});
+      lt.textContent=r[0];
+      const nm=ctx.el(g,'text',{x:930,y:y+9,'text-anchor':'end','font-size':26,fill:C.ink}); nm.textContent=r[1]; });
+    sub(this.p1,446,[['— : ',C.muted,700],['pas de lettre']]);
+    // étapes 2 à 6 : le coup, ses morceaux colorés et leur lecture
+    this.p2=ctx.el(P,'g',{});
+    big(this.p2,185,100,[['C',C.c3],['f3',C.c2]]);
+    sub(this.p2,262,[['C = ',C.c3,700],['cavalier']]);
+    sub(this.p2,300,[['f3 = ',C.c2,700],['case d’arrivée']]);
+    this.p3=ctx.el(P,'g',{});
+    big(this.p3,185,100,[['e4',C.c2]]);
+    sub(this.p3,262,[['pion : ',C.ink],['pas de lettre',C.muted,700]]);
+    sub(this.p3,300,[['e4 = ',C.c2,700],['case d’arrivée']]);
+    this.p4=ctx.el(P,'g',{});
+    big(this.p4,180,84,[['e',C.c3],['×',C.good],['d5',C.c2]]);
+    sub(this.p4,254,[['e = ',C.c3,700],['le pion']]);
+    sub(this.p4,292,[['× = ',C.good,700],['il prend']]);
+    sub(this.p4,330,[['d5 = ',C.c2,700],['la case prise']]);
+    this.p5=ctx.el(P,'g',{});
+    big(this.p5,160,64,[['O-O',C.c2]]);
+    sub(this.p5,208,[['petit roque',C.ink]],28);
+    big(this.p5,300,64,[['O-O-O',C.c2]]);
+    sub(this.p5,348,[['grand roque',C.ink]],28);
+    this.p6=ctx.el(P,'g',{});
+    const b6=big(this.p6,170,72,[['e8',C.c2],['=',C.muted],['D',C.c3],['+',C.c1]]);
+    this.plus6=b6[3];
+    sub(this.p6,244,[['e8 = ',C.c2,700],['case d’arrivée']]);
+    sub(this.p6,282,[['D = ',C.c3,700],['la dame']]);
+    sub(this.p6,320,[['+ = échec',C.c1]]);
+    sub(this.p6,358,[['# = ',C.c1,700],['échec et mat',C.c1]]);
+    // étape 7 : le coup en grand et quatre boutons
+    this.p7=ctx.el(P,'g',{});
+    this.b7=big(this.p7,150,78,[['',C.c3],['',C.c2],['',C.c3]]);
+    this.desc7=ctx.el(this.p7,'text',{x:825,y:205,'text-anchor':'middle','font-size':24,fill:C.muted});
+    this.COLS=[[['C',C.c3],['f3',C.c2]],[['e4',C.c2]],[['e',C.c3],['×',C.good],['d5',C.c2]],[['O-O',C.c2]]];
+    this.DESC=['cavalier g1 → f3','pion e2 → e4','pion e4 × pion d5','petit roque'];
+    const self=this;
+    this.btns=this.MV.map((m,i)=>{ const cx=762+126*(i%2), cy=327+80*Math.floor(i/2);
+      const g=ctx.el(this.p7,'g',{transform:'translate('+cx+' '+cy+')','style':'cursor:pointer'});
+      const r=ctx.el(g,'rect',{x:-58,y:-27,width:116,height:54,rx:12,fill:C.panel,'stroke-width':3});
+      const t=ctx.el(g,'text',{y:10,'text-anchor':'middle','font-size':30,'font-weight':700});
+      this.COLS[i].forEach(pp=>{ const sp=ctx.el(t,'tspan',{fill:pp[1]}); sp.textContent=pp[0]; });
+      ctx.drag(g,()=>{},()=>{ if(ctx.state.handles>.5){ self.sel=i; self.moveT=self.tNow; } });
+      return {r}; });
+    this.sel=0; this.moveT=null;
+  },
+  reset(){ this.sel=0; this.moveT=null; },
+  render(ctx,s,t){
+    this.tNow=t;
+    const C=ctx.col, B=this.B, sm=ctx.smooth, cl=ctx.clamp, lp=ctx.lerp;
+    // chaque étape cède la place à la suivante ; revenir en arrière les fait réapparaître
+    const o1=s.lettres*(1-s.cf3), o2=s.cf3*(1-s.e4), o3=s.e4*(1-s.exd5),
+          o4=s.exd5*(1-s.roque), o5=s.roque*(1-s.promo), o6=s.promo*(1-s.handles), o7=s.handles;
+    this.L1.setAttribute('opacity',o1);
+    // ---- étape 2 : le cavalier glisse g1 → f3 ----
+    const m0=this.MV[0], p0=B.pt(m0.de), q0=B.pt(m0.vers);
+    this.cav.set({x:lp(p0.x,q0.x,s.cf3),y:lp(p0.y,q0.y,s.cf3)},o2);
+    this.hF3.set([m0.vers],sm(.06,.3,s.cf3)*o2);
+    this.fle2.set(m0.de,m0.vers,sm(.12,.45,s.cf3)*(1-sm(.85,1,s.cf3))*o2);
+    // ---- étape 3 : le pion avance e2 → e4 ----
+    const m1=this.MV[1], p1=B.pt(m1.de), q1=B.pt(m1.vers);
+    this.pi3.set({x:lp(p1.x,q1.x,s.e4),y:lp(p1.y,q1.y,s.e4)},o3);
+    this.hE4.set([m1.vers],sm(.06,.3,s.e4)*o3);
+    this.fle3.set(m1.de,m1.vers,sm(.12,.45,s.e4)*(1-sm(.85,1,s.e4))*o3);
+    // ---- étape 4 : le pion e prend en d5 ----
+    const m2=this.MV[2], p2=B.pt(m2.de), q2=B.pt(m2.vers);
+    this.pi4.set({x:lp(p2.x,q2.x,s.exd5),y:lp(p2.y,q2.y,s.exd5)},o4);
+    this.noir.set(m2.vers,o4*(1-sm(.3,.6,s.exd5)));
+    this.hDep.set([m2.de],o4*(1-sm(.3,.7,s.exd5)));
+    this.hD5.set([m2.vers],sm(.06,.3,s.exd5)*o4);
+    this.fle4.set(m2.de,m2.vers,sm(.12,.4,s.exd5)*(1-sm(.9,1,s.exd5))*o4);
+    // ---- étape 5 : petit roque, puis grand roque ----
+    this.roi5.set('e1',o5); this.ta.set('a1',o5); this.th.set('h1',o5);
+    this.fRg.set('e1',this.k1,sm(.1,.4,s.roque)*o5);
+    this.fRc.set('e1',this.k2,sm(.5,.8,s.roque)*o5);
+    this.fTh.set(B.pt(this.r1.de),B.pt(this.r1.vers),sm(.1,.4,s.roque)*o5*.55);
+    this.fTa.set(B.pt(this.r2.de),B.pt(this.r2.vers),sm(.5,.8,s.roque)*o5*.55);
+    this.tOO.setAttribute('opacity',sm(.1,.4,s.roque)*o5);
+    this.tOOO.setAttribute('opacity',sm(.5,.8,s.roque)*o5);
+    this.note5.setAttribute('opacity',o5*.9);
+    // ---- étape 6 : le pion devient dame et met échec ----
+    const e7=B.pt('e7'), e8=B.pt('e8'), u6=cl(s.promo/.78,0,1);
+    this.roi6.set('e1',o6);
+    this.rn6.set('g8',o6);
+    this.pi6.set({x:lp(e7.x,e8.x,u6),y:lp(e7.y,e8.y,u6)},o6*(1-sm(.68,.85,s.promo)));
+    this.da6.set('e8',o6*sm(.68,.85,s.promo));
+    this.hE8.set(['e8'],o6*sm(.06,.3,s.promo));
+    const ech=CH.etat(this.AP6,'b')==='echec';   // l'échec est calculé, pas écrit en dur
+    this.hG8.set(['g8'],o6*sm(.82,1,s.promo)*(ech?1:0));
+    this.plus6.setAttribute('opacity',ech?1:0);
+    // ---- étape 7 : à toi, quatre boutons rejouent les coups ----
+    this.J7.setAttribute('opacity',o7);
+    this.M7.setAttribute('opacity',o7);
+    this.p7.setAttribute('opacity',o7);
+    this.p7.setAttribute('pointer-events',s.handles>.5?'auto':'none');
+    if(this.moveT==null&&s.handles>.05) this.moveT=t;   // le coup se joue en arrivant sur l'étape
+    const sel=this.sel, mv=this.MV[sel];
+    const u=this.moveT==null?1:ctx.ease(cl((t-this.moveT)/.8,0,1));
+    const disp={...(u>=1?mv.apres:mv.pos)};
+    if(u<1) for(const tr of mv.trs) delete disp[tr.de];
+    const ops={}; if(u<1&&mv.cap) ops[mv.cap.sq]=1-sm(.3,.6,u);
+    for(const k in this.p7p){ const i=k.indexOf('|'), sq=k.slice(0,i), ty=k.slice(i+1);
+      const on=disp[sq]===ty;
+      this.p7p[k].set(sq,on?(sq in ops?ops[sq]:1):0); }
+    this.mv7.forEach((pcs,i)=>pcs.forEach((pc,j)=>{ const tr=this.MV[i].trs[j];
+      if(i===sel&&u<1){ const a=B.pt(tr.de), b=B.pt(tr.vers);
+        pc.set({x:lp(a.x,b.x,u),y:lp(a.y,b.y,u)},1,1+.12*Math.sin(Math.PI*u)); }
+      else pc.set(tr.de,0); }));
+    this.h7.set([mv.vers],o7,mv.cap?C.good:C.c2);
+    // ---- panneau ----
+    this.box.setAttribute('opacity',s.panel);
+    this.p1.setAttribute('opacity',o1);
+    this.p2.setAttribute('opacity',o2);
+    this.p3.setAttribute('opacity',o3);
+    this.p4.setAttribute('opacity',o4);
+    this.p5.setAttribute('opacity',o5);
+    this.p6.setAttribute('opacity',o6);
+    const parts=this.COLS[sel];
+    this.b7.forEach((sp,j)=>{ const pp=parts[j];
+      if(pp){ sp.textContent=pp[0]; sp.setAttribute('fill',pp[1]); } else sp.textContent=''; });
+    this.desc7.textContent=this.DESC[sel];
+    this.btns.forEach((b,i)=>{ b.r.setAttribute('stroke',i===sel?C.acc:C.line);
+      b.r.setAttribute('stroke-width',i===sel?5:3); });
+  }
+});
+</script></body></html>

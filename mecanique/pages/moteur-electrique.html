@@ -185,6 +185,10 @@ VM.run({
     T(this.tkA,920,484,'24 tr/min',16,col.muted,'end');
     this.knob=c.el(this.gSld,'circle',{r:14,fill:col.ink,stroke:col.bg,'stroke-width':3});
     c.drag(this.knob,p=>{ c.stop('slide'); c.state.slide=c.clamp((p.x-700)/220,0,1); });
+    this.knob.dataset.nom='Curseur du réglage';
+    this.knob.lumenValeur=()=>c.state.mode>.5
+      ?`${VM.fmt(24*c.state.slide,0)}${NB}tr/min`
+      :`I = ${VM.fmt((c.state.slide-.5)*8,1)}${NB}A`;
   },
   render(c,s,t){
     const altE=Math.max(s.alt,s.mode), altB=c.smooth(.35,.65,altE), altM=altE>.5;

@@ -129,6 +129,8 @@ VM.run({
     const hg=el(E.gS,'g');
     E.halo=el(hg,'circle',{cx:700,cy:424,r:20,fill:col.acc,'fill-opacity':0});
     E.grip=el(hg,'circle',{cx:700,cy:424,r:11,fill:col.c3,stroke:col.bg,'stroke-width':2,'pointer-events':'none'});
+    E.halo.dataset.nom = 'Graine de la série';
+    E.halo.lumenValeur = () => `graine = ${seed}`;
     c.drag(E.halo,p=>{
       const x=c.clamp(p.x,700,940);
       const ns=1+Math.round((x-700)/240*59);

@@ -74,6 +74,8 @@ VM.run({
     this.khit=c.el(JU,'circle',{r:32,cy:400,fill:'transparent'});
     this.khit.style.pointerEvents='none';
     const setB=p=>{c.stop('basc');c.state.basc=c.clamp((p.x-KN0)/(KN1-KN0),0,1);};
+    this.khit.dataset.nom='Bascule ou / où';
+    this.khit.lumenValeur=()=>(c.state.basc<0.5?'ou (le choix)':'où (le lieu)');
     c.drag(this.khit,
       p=>{if(c.state.handles<0.5)return;setB(p);},
       p=>{if(c.state.handles<0.5)return;setB(p);});
@@ -121,6 +123,11 @@ VM.run({
       this.CH.push({g,r,tx,hit});
       const setPos=p=>{c.stop('px','py');
         c.state.px=c.clamp(p.x,60,620);c.state.py=c.clamp(p.y,70,490);};
+      hit.dataset.nom='Conjonction « '+CONJ[i]+' »';
+      hit.lumenValeur=()=>{
+        if(c.state.pick===i)return 'glissée à ('+Math.round(c.state.px)+', '+Math.round(c.state.py)+')';
+        return Math.round(c.state.choix)===i?'placée dans le trou':'au départ';
+      };
       c.drag(hit,
         p=>{if(c.state.handles<0.5)return;c.stop('pick');c.state.pick=i;setPos(p);},
         p=>{if(c.state.handles<0.5)return;c.stop('pick');c.state.pick=i;setPos(p);},

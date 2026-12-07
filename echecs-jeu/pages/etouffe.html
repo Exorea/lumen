@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le mat à l’étouffée</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le mat à l’étouffée — aucune position ni aucun coup écrit à la main : tout vient de JEU.data('etouffe')
+   (vérifié par python-chess) : A = 1.Ch6+ Rh8 2.Dg8+ Txg8 3.Cf7#, départ 5rk1/5Npp/8/8/2Q5/8/8/6K1.
+   État p = demi-coups joués (0 à 5) ; toutes les surbrillances et flèches sont des fonctions pures de p
+   via ctx.smooth, donc revenir en arrière ou sauter une étape redonne toujours la figure juste.
+   Cases voisines du roi, cases de fuite et mat : calculés par CH, jamais écrits à la main. */
+const L = JEU.data('etouffe').A, N = L.moves.length;
+VM.run({
+  title:'Le mat à l’étouffée', level:'Mats types',
+  base:{p:0, panel:1, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer les coups',
+  formula:'<span><b style="color:var(--c2)">Ses propres pièces</b> l’étouffent.</span>',
+  steps:[
+    {caption:'Son entourage le coince.', dur:5200},
+    {caption:'Ch6+ : échec double.', tag:'règle', state:{p:1}, tween:1600, dur:5200},
+    {caption:'Le roi plie en h8.', state:{p:2}, tween:1400, dur:4800},
+    {caption:'Dg8+!! Txg8.', tag:'exemple', state:{p:4}, tween:2600, dur:5600},
+    {caption:'Cf7# : étouffé.', tag:'règle', state:{p:5, formula:1}, tween:1400, dur:6400},
+    {caption:'Coince-le avec les siens.', state:{p:2, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlEnt = B.hl('cles', ctx.col.c2);      // l'entourage noir autour du roi (la limite)
+    this.hlRoi = B.hl('roi', ctx.col.c1);       // roi noir en échec
+    this.hlMat = B.hl('mat', ctx.col.good);     // roi noir mat
+    this.hlOffre = B.hl('offre', ctx.col.c1);   // la dame s'offre en g8
+    this.hlBloc = B.hl('bloc', ctx.col.c3);     // ses propres pièces qui bouchent les fuites
+    this.dots = B.points('fuites', ctx.col.c3); // la seule case de fuite du roi
+    this.J = JEU.pieces(B, 'pieces');
+    this.flCav = B.fleche('fleches', ctx.col.c1);   // h6 → g8 : le cavalier échec (puis protection)
+    this.flDame = B.fleche('fleches', ctx.col.c1);  // c4 → g8 : la dame démasquée
+    this.flPrise = B.fleche('fleches', ctx.col.acc);// f8 → g8 : la tour doit prendre
+    this.mvA = B.fleche('fleches', ctx.col.acc);    // dernier coup joué
+    this.matArr = B.fleche('fleches', ctx.col.good);// le coup de mat
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:120, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:164, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    const labM = T({x:624, y:238, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    const labW = T({x:624, y:288, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    const labB = T({x:624, y:338, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:288, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:338, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:414, 'text-anchor':'middle', 'font-size':34, 'font-weight':700, fill:ctx.col.good});
+    this.panelEls = [this.moveT, this.numT, labM, labW, labB, this.matW, this.matB, this.verdict];
+    const self = this;
+    this.v = 2;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 2; },
+  render(ctx, s){
+    const inter = s.handles > .5;
+    const p = inter ? this.v : s.p;
+    const k = Math.round(p);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))]);
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const mateOn = ctx.smooth(4.55, 4.8, p);
+    // dernier coup joué ; le coup de mat passe au vert
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 * (1 - mateOn) : 0);
+    this.matArr.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .95 * mateOn : 0);
+    // voisins du roi (calculés, jamais écrits à la main)
+    const voisins = [];
+    if(kSq){ const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+        const q = CH.sq(f + a, r + b); if(q) voisins.push(q); } }
+    const siens = voisins.filter(q => pos[q] && pos[q][0] === 'b');
+    // étape 1 : le roi noir est déjà à l'étroit au milieu des siens
+    const aEnt = 1 - ctx.smooth(.15, .45, p);
+    this.hlEnt.set(aEnt > .01 && kSq ? siens.concat([kSq]) : [], .8 * aEnt);
+    // double échec : le cavalier h6 et la dame démasquée c4 visent g8
+    const aChk = ctx.smooth(.92, 1.06, p) * (1 - ctx.smooth(1.12, 1.32, p));
+    const aProt = ctx.smooth(2.95, 3.1, p) * (1 - ctx.smooth(3.55, 3.8, p));
+    this.flCav.set('h6', 'g8', .9 * Math.max(aChk, aProt));
+    this.flDame.set('c4', 'g8', .9 * aChk);
+    // la seule case de fuite du roi (calculée par CH)
+    const aF = ctx.smooth(.95, 1.06, p) * (1 - ctx.smooth(1.55, 1.9, p));
+    this.dots.set(aF > .01 && kSq && CH.fr(kSq)[0] === 6 ? CH.cibles(pos, kSq) : [], aF);
+    // l'offre : la dame s'offre en g8, protégée par le cavalier ; la tour doit prendre
+    const aOffre = ctx.smooth(2.6, 2.8, p) * (1 - ctx.smooth(3.35, 3.6, p));
+    const aPrise = ctx.smooth(2.98, 3.12, p) * (1 - ctx.smooth(3.45, 3.7, p));
+    this.hlOffre.set(aOffre > .01 ? ['g8'] : [], .85 * aOffre);
+    this.flPrise.set('f8', 'g8', .9 * aPrise);
+    // roi en échec (orange), puis mat (vert), étouffé par ses propres pièces
+    const echec = kSq ? CH.echec(pos, 'b') : false;
+    this.hlRoi.set(echec && mateOn < .5 && kSq ? [kSq] : [], .85);
+    this.hlMat.set(mateOn > .01 && kSq ? [kSq] : [], mateOn);
+    this.hlBloc.set(mateOn > .01 ? siens : [], .8 * mateOn);
+    // panneau : le coup en grand, le demi-coup, le matériel, le verdict
+    this.box.setAttribute('opacity', s.panel);
+    this.panelEls.forEach(e => e.setAttribute('opacity', s.panel));
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'demi-coup ' + k + ' / ' + N : '';
+    let w = 0, b = 0; for(const q in pos){ const val = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += val; else b += val; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.verdict.textContent = k === N ? 'Échec et mat' : '';
+    // curseur de relecture : la poignée suit la position courante
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+  }
+});
+</script></body></html>

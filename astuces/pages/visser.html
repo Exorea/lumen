@@ -167,6 +167,8 @@ VM.run({
       t.style.pointerEvents='none'; r.style.pointerEvents='none';
       const pick=()=>{ this.obj=['vis','bocal','pédale','raccord'][i]; };
       c.drag(r,pick,pick,pick);
+      r.dataset.nom='Bouton '+nm;
+      r.lumenValeur=()=>this.obj===['vis','bocal','pédale','raccord'][i]?'choisi':'pas choisi';
       this.btns.push({r,t});
     });
     this.iaF=tx(IA,520,466,'filet à droite',24,C1,700);
@@ -228,6 +230,11 @@ VM.run({
       },
       p=>{ this.ph=Math.atan2(p.y-100,p.x-210); },
       ()=>{});
+    this.hit.dataset.nom='Rotation de la main';
+    this.hit.lumenValeur=()=>{
+      const NT={vis:5,bocal:3,'pédale':4,raccord:3}[this.obj];
+      return VM.fmt(c.state.pos*NT,1)+' tours, '+(c.state.sensH>0.5?'horaire':'anti-horaire');
+    };
 
     // formule : la règle et ses exceptions
     c.formula.innerHTML='<span style="color:'+C1+'">horaire</span><span>= </span>'

@@ -91,9 +91,11 @@ VM.run({
     for(let i=0;i<4;i++){
       const h=c.el(H,'circle',{r:26,fill:'#000','fill-opacity':0,'pointer-events':'none'});
       this.hits.push(h);
+      const k=i+1;
+      h.dataset.nom='Point '+k;
+      h.lumenValeur=()=>`(${fmt1(c.state['x'+k])} ; ${fmt1(c.state['y'+k])})`;
       c.drag(h,p=>{
         if(c.state.handles<.5) return;
-        const k=i+1;
         c.stop('x'+k,'y'+k,'la','lb');
         c.state['x'+k]=c.clamp((p.x-PX0)/SX,.4,5.1);
         c.state['y'+k]=c.clamp((PY0-p.y)/SY,.4,6.7);

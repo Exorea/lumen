@@ -116,6 +116,12 @@ VM.run({
       const ul=c.el(g,'line',{opacity:0});        // soulignement du lien
       this.slots.push({g,glow,r,gl,lt,ul});
       c.drag(r,()=>{},()=>onLink(k,c));
+      r.dataset.nom='Lien de la page';
+      r.lumenValeur=()=>{
+        const cur=(c.state.handles>.9&&replay)?replay.page:0;
+        const L=PAGES[cur].links.find(l=>l.slot===k);
+        return L?`${PAGES[cur].blocks[k][2]} vers ${PAGES[L.to].url}`:'';
+      };
     }
     this.rip2=c.el(K,'circle',{cx:0,cy:0,r:8,fill:'none',stroke:c.col.c4,'stroke-width':3,opacity:0});
     // ---- fils pointillés liens → serveur (étape exemple) ----

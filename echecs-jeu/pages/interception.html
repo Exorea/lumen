@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · L'interception</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* L'interception. Aucune position ni aucun coup écrit à la main : tout vient de JEU.data('interception')
+   (lignes vérifiées par python-chess) : A = 1.Cf6+ Rh8 2.Dxg7# (la coupe conclut),
+   B = 1.Cf6+ Dxf6 2.Txf6 (la coupe se paie). Gardes de g7, échec, mat : calculés par CH.attaques / CH.etat. */
+const D = JEU.data('interception'), LA = D.A, LB = D.B, N = LA.moves.length;
+VM.run({
+  title:"L'interception", level:'Tactiques',
+  base:{p:0, pB:1, b:0, panel:0, formula:0, handles:0},
+  hint:'✋ bascule A / B, glisse le curseur',
+  formula:'<span>Une <b style="color:var(--c1)">pièce au milieu</b> de la ligne.</span>',
+  steps:[
+    {caption:'Deux gardes pour g7.', state:{p:0, panel:1}, dur:5000},
+    {caption:'Cf6+ coupe la ligne.', tag:'règle', state:{p:1, formula:1}, tween:1600, dur:5400},
+    {caption:'Rh8, Dxg7#.', tag:'exemple', state:{p:3}, tween:2600, dur:5600},
+    {caption:'Dxf6, Txf6.', tag:'contre-exemple', state:{b:1, pB:3}, tween:2600, dur:5600},
+    {caption:'À toi : coupe la route.', state:{handles:1, p:1}, tween:900, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlG7 = B.hl('cible', ctx.col.c3);
+    this.hlMat = B.hl('mat', ctx.col.good);
+    this.hlPerdu = B.hl('perdu', ctx.col.c2);
+    this.dots = B.points('fuites', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.arMv = B.fleche('fleches', ctx.col.c1);
+    this.arQ = B.fleche('fleches', ctx.col.c3);
+    this.arK = B.fleche('fleches', ctx.col.c3);
+    this.arMen = B.fleche('fleches', ctx.col.c1);
+    this.arChk = B.fleche('fleches', ctx.col.c1);
+    this.arPr = B.fleche('fleches', ctx.col.good);
+    const P = ctx.layer('panneau'), C = ctx.layer('curseur'), self = this;
+    const T = (par, at, s) => { const e = ctx.el(par, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T(P, {x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T(P, {x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.linT = T(P, {x:780, y:226, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.good});
+    this.labG = T(P, {x:624, y:300, 'font-size':20, fill:ctx.col.muted}, 'Gardes de g7');
+    this.gardN = T(P, {x:936, y:300, 'text-anchor':'end', 'font-size':32, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T(P, {x:780, y:462, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    T(C, {x:624, y:330, 'font-size':18, fill:ctx.col.muted}, 'ligne');
+    this.abL = T(C, {x:636, y:357, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.muted}, 'A');
+    this.abR = T(C, {x:924, y:357, 'text-anchor':'middle', 'font-size':22, 'font-weight':700, fill:ctx.col.muted}, 'B');
+    ctx.el(C, 'line', {x1:660, y1:350, x2:900, y2:350, stroke:ctx.col.line, 'stroke-width':6, 'stroke-linecap':'round'});
+    this.abK = ctx.el(C, 'circle', {cx:660, cy:350, r:16, fill:ctx.col.acc, stroke:ctx.col.ink, 'stroke-width':3, 'aria-label':'Ligne A ou B'});
+    ctx.drag(this.abK, p => { self.ab = ctx.clamp((p.x - 660)/240, 0, 1) > .5 ? 1 : 0; });
+    T(C, {x:624, y:392, 'font-size':18, fill:ctx.col.muted}, 'demi-coups');
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:412, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+    this.v = 1; this.ab = 0;
+  },
+  reset(){ this.v = 1; this.ab = 0; },
+  render(ctx, s, t){
+    const inter = s.handles > .5;
+    const lid = inter ? (this.ab ? 2 : 1) : (s.b > .02 ? 2 : 1);
+    const L = lid === 2 ? LB : LA;
+    const p = inter ? this.v : (lid === 2 ? s.pB : s.p);
+    const k = Math.round(p), kF = Math.min(N, Math.max(0, Math.floor(p + 1e-6)));
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[kF]);
+    // curseurs et bascule (visibles à la dernière étape)
+    this.scrub.set(inter ? this.v : Math.round(lid === 2 ? s.pB : s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    ctx.set(this.abK, {cx: this.ab ? 900 : 660});
+    ctx.set(this.abL, {fill: this.ab ? ctx.col.muted : ctx.col.good});
+    ctx.set(this.abR, {fill: this.ab ? ctx.col.c2 : ctx.col.muted});
+    // tout se lit sur la position : gardes noirs de g7, menace blanche, échec, mat
+    const gardes = Object.keys(pos).filter(q => pos[q][0] === 'b' && CH.attaques(pos, q).includes('g7'));
+    const qG = gardes.find(q => pos[q] === 'bQ') || 'a1';
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK') || 'a1';
+    const kG = gardes.includes(kSq) ? kSq : 'a1';
+    const qDef = pos[qG] === 'bQ';
+    const men = pos['g3'] === 'wQ' && pos['g7'] === 'bP' && CH.attaques(pos, 'g3').includes('g7');
+    const mat = CH.etat(pos, 'b') === 'mat';
+    const att = !mat && CH.echec(pos, 'b') ? Object.keys(pos).find(q => pos[q][0] === 'w' && CH.attaques(pos, q).includes(kSq)) : null;
+    const pr = pos['g7'] === 'wQ' && pos['h6'] === 'wB' && CH.attaques(pos, 'h6').includes('g7');
+    const perdu = pos['f6'] === 'wR';
+    const last = JEU.dernier(L, p);
+    this.arMv.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .75 : 0);
+    this.arQ.set(qG, 'g7', qDef ? .85 : 0);
+    this.arK.set(kG, 'g7', pos[kG] === 'bK' ? .85 : 0);
+    this.arMen.set('g3', 'g7', men ? .8 : 0);
+    this.arChk.set(att || 'a1', kSq, att ? .9 : 0);
+    this.arPr.set('h6', 'g7', pr ? .85 : 0);
+    this.hlG7.set(pos['g7'] === 'bP' ? ['g7'] : [], .9, qDef ? ctx.col.c3 : (men ? ctx.col.c1 : ctx.col.c3));
+    this.hlPerdu.set(perdu ? ['f6'] : [], .85);
+    this.hlMat.set(mat ? [kSq] : [], .9);
+    let voisins = [];
+    if(mat){ const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q = CH.sq(f+a, r+b); if(q) voisins.push(q); } }
+    this.dots.set(voisins, .9);
+    // panneau : coup en grand, ligne, gardes, verdict
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? 'coup ' + Math.ceil(k/2) : '';
+    this.linT.textContent = lid === 2 ? 'B · la coupe se paie' : 'A · la coupe conclut';
+    this.linT.setAttribute('fill', lid === 2 ? ctx.col.c2 : ctx.col.good);
+    const showG = pos['g7'] === 'bP' ? s.panel : 0;
+    this.labG.setAttribute('opacity', showG);
+    this.gardN.setAttribute('opacity', showG);
+    this.gardN.textContent = gardes.length;
+    this.verdict.textContent = mat ? 'Échec et mat' : (perdu ? 'Dame perdue' : '');
+    this.verdict.setAttribute('fill', mat ? ctx.col.good : ctx.col.c2);
+    [this.moveT, this.numT, this.linT, this.verdict].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

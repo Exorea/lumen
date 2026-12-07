@@ -1,0 +1,87 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le gambit Evans</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Le gambit Evans. Coups lus dans JEU.data('gambit-evans') (vérifiés par python-chess) :
+   1.e4 e5 2.Cf3 Cc6 3.Fc4 Fc5 4.b4. Aucune position écrite à la main. */
+const L = JEU.data('gambit-evans').A, N = L.moves.length;
+VM.run({
+  title:'Le gambit Evans', level:'Ouvertures',
+  base:{p:0, face:0, att:0, off:0, risk:0, fuite:0, gain:0, prix:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c2)">Un pion</b> pour <b style="color:var(--good)">un temps</b> sur le fou.</span>',
+  steps:[
+    {caption:'L’Italienne est posée.', state:{p:6, face:1, panel:1}, tween:4800, dur:6400},
+    {caption:'Le pion b attaque le fou.', tag:'règle', state:{p:7, face:0, att:1, off:1}, tween:1600, dur:5200},
+    {caption:'Gagner un temps sur lui.', tag:'exemple', state:{fuite:1, gain:1}, dur:5200},
+    {caption:'Le prix.', tag:'limite', state:{fuite:0, gain:0, risk:1, prix:1, formula:1}, dur:5200},
+    {caption:'Achète un temps.', state:{risk:0, prix:0, handles:1}, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlFace = B.hl('face', ctx.col.c1);
+    this.hlOff = B.hl('offre', ctx.col.c3);
+    this.hlRisk = B.hl('risque', ctx.col.c2);
+    this.dots = B.points('fuites', ctx.col.acc);
+    this.J = JEU.pieces(B, 'pieces');
+    this.attA = B.fleche('fleches', ctx.col.c1);
+    this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.dealT = T({x:780, y:424, 'text-anchor':'middle', 'font-size':26, 'font-weight':700, fill:ctx.col.good});
+    this.v = 5;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { this.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 5; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.scrub.set(inter ? this.v : Math.round(s.p));
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))]);
+    // face à face des deux fous, après 3…Fc5
+    this.hlFace.set(['c4', 'c5'], inter ? (k === 6 ? 1 : 0) : s.face);
+    // le pion b4 attaque le fou c5
+    this.attA.set('b4', 'c5', inter ? (k === 7 ? .85 : 0) : s.att);
+    // case b4 : offerte (jaune), puis prix à payer (turquoise) à l'étape limite
+    this.hlOff.set(['b4'], inter ? (k === 7 ? .8 : 0) : s.off * (1 - s.risk));
+    this.hlRisk.set(['b4'], inter ? 0 : s.risk);
+    // le fou c5 doit bouger ou prendre : destinations légales calculées
+    const fuiteOp = inter ? (k === 7 ? 1 : 0) : s.fuite;
+    let cibles = [];
+    if(fuiteOp > .01 && pos['c5'] === 'bB') cibles = CH.cibles(pos, 'c5');
+    this.dots.set(cibles, fuiteOp);
+    // relecture : flèche du dernier coup joué
+    const last = inter && k > 0 && k < 7 ? L.moves[k-1] : null;
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 : 0);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q in pos){ if(pos[q][0] === 'w') w += CH.valeur(pos[q]); else b += CH.valeur(pos[q]); }
+    const prixOp = inter ? 0 : s.prix;
+    this.matW.textContent = prixOp > .5 ? `${w} → ${w-1}` : `${w}`;
+    this.matW.setAttribute('fill', prixOp > .5 ? ctx.col.c2 : ctx.col.c3);
+    this.matB.textContent = b;
+    const gain = inter ? (k === 7 ? 1 : 0) : s.gain;
+    if(gain >= prixOp){
+      this.dealT.textContent = 'Blancs : +1 temps';
+      this.dealT.setAttribute('fill', ctx.col.good);
+      this.dealT.setAttribute('opacity', s.panel * gain);
+    } else {
+      this.dealT.textContent = `Si b4 est pris : ${w-1}`;
+      this.dealT.setAttribute('fill', ctx.col.c2);
+      this.dealT.setAttribute('opacity', s.panel * prixOp);
+    }
+    [this.moveT, this.numT, this.matW, this.matB].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

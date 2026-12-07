@@ -103,6 +103,8 @@ VM.run({
       c.el(g,'text',{x:TR,y:y+28,'font-size':16,'text-anchor':'middle',fill:c.col.muted}).textContent='255';
       const val=c.el(g,'text',{x:944,y:y+8,'font-size':20,'font-weight':700,'text-anchor':'end',fill:c.col[ck]});
       const knob=c.el(g,'circle',{cy:y,r:12,fill:c.col[ck],stroke:c.col.bg,'stroke-width':3});
+      knob.dataset.nom=`Curseur ${label}`;
+      knob.lumenValeur=()=>`${label} = ${Math.round(c.clamp(c.state[key],0,255))}`;
       c.drag(knob,p=>{ c.stop(key); c.state[key]=Math.round(c.clamp((p.x-TL)/(TR-TL),0,1)*255); });
       this.rows.push({key,bar,val,knob});
     });

@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La surcharge</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La surcharge — ligne A de JEU.data('surcharge') (vérifiée par python-chess) :
+   1.Txd5 Txd5 2.De8#. Aucune position ni coup écrit à la main : tout vient de ligne.fens et ligne.moves. */
+const L = JEU.data('surcharge').A, N = L.moves.length;
+VM.run({
+  title:'La surcharge', level:'Tactiques',
+  base:{p:0, gN:0, gE:0, attA:0, hlE:0, strA:0, recA:0, matA:0, lose:0, win:0, kingS:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer les coups',
+  formula:'<span>Surchargé : <b style="color:var(--c1)">frapper l’une</b>, <b style="color:var(--good)">l’autre cède</b>.</span>',
+  steps:[
+    {caption:'La tour d8 double emploi.', state:{panel:1, gN:1, gE:1}, dur:4600},
+    {caption:'Un défenseur, deux cases.', tag:'règle', state:{attA:1, hlE:1}, dur:4600},
+    {caption:'Txd5! frappe la première.', tag:'exemple', state:{p:1, strA:1}, tween:1600, dur:4800},
+    {caption:'Txd5 lâche l’autre.', tag:'contre-exemple', state:{p:2, recA:1, strA:0, gN:0, gE:0, attA:0, hlE:0, lose:1}, tween:1600, dur:5200},
+    {caption:'De8# conclut.', state:{p:3, matA:1, recA:0, lose:0, win:1, kingS:1, formula:1}, tween:1600, dur:5600},
+    {caption:'Deux gardes, une seule main.', state:{p:1, matA:0, win:0, kingS:0, handles:1}, tween:1200, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlG = B.hl('garde', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.hlE8 = B.hl('mate', ctx.col.c2);
+    this.hlBloc = B.hl('bloc', ctx.col.c3);
+    this.dots = B.points('fuites', ctx.col.c3);
+    this.gA1 = B.fleche('fleches', ctx.col.acc);
+    this.gA2 = B.fleche('fleches', ctx.col.acc);
+    this.qA = B.fleche('fleches', ctx.col.c1);
+    this.sA = B.fleche('fleches', ctx.col.c1);
+    this.rA = B.fleche('fleches', ctx.col.c2);
+    this.mA = B.fleche('fleches', ctx.col.good);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    this.labM = T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Matériel');
+    this.labW = T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    this.labB = T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.matW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.matB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.verdict = T({x:780, y:414, 'text-anchor':'middle', 'font-size':30, 'font-weight':700, fill:ctx.col.ink});
+    this.panelEls = [this.moveT, this.numT, this.labM, this.labW, this.labB, this.matW, this.matB, this.verdict];
+    const self = this;
+    this.v = 1;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 1; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    this.scrub.set(inter ? this.v : Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const fen = L.fens[Math.max(0, Math.min(N, Math.floor(p + 1e-6)))], pos = CH.pos(fen);
+    // les deux gardes de la tour surchargée (d8 → d5 et d8 → e8)
+    const gN = inter ? (k <= 1 ? .9 : 0) : s.gN, gE = inter ? (k <= 1 ? .9 : 0) : s.gE;
+    this.gA1.set('d8', 'd5', gN);
+    this.gA2.set('d8', 'e8', gE);
+    const hlList = inter ? (k <= 1 ? ['d5', 'e8'] : []) : (s.hlE > .01 ? ['d5', 'e8'] : []);
+    const hlOp = inter ? (k <= 1 ? .9 : 0) : s.hlE;
+    this.hlG.set(hlList, hlOp);
+    // la dame blanche guette e8
+    this.qA.set('e1', 'e8', inter ? 0 : s.attA);
+    // les trois demi-coups : frappe (c1), erreur (c2), mat (vert)
+    this.sA.set('d1', 'd5', inter ? (k === 1 ? .9 : 0) : s.strA);
+    this.rA.set('d8', 'd5', inter ? (k === 2 ? .9 : 0) : s.recA);
+    this.mA.set('e1', 'e8', inter ? (k === 3 ? .9 : 0) : s.matA);
+    // la case e8 : abandonnée (turquoise) ou mat (vert)
+    const lose = inter ? (k === 2 ? .9 : 0) : s.lose, win = inter ? (k === 3 ? .9 : 0) : s.win;
+    const kOp = Math.max(lose, win);
+    this.hlE8.set(kOp > .01 ? ['e8'] : [], kOp, win >= lose ? ctx.col.good : ctx.col.c2);
+    // roi noir coincé : cases bouchées par ses pions, cases vides contrôlées
+    const kSq = Object.keys(pos).find(q => pos[q] === 'bK');
+    const showK = inter ? (k === N ? 1 : 0) : s.kingS;
+    const bloc = [], atta = [];
+    if(kSq && showK > .01){ const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q = CH.sq(f+a, r+b); if(q) (pos[q] ? bloc : atta).push(q); } }
+    this.hlBloc.set(bloc, showK * .8);
+    this.dots.set(atta, showK);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.panelEls.forEach(e => e.setAttribute('opacity', s.panel));
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `demi-coup ${k} / ${N}` : '';
+    let w = 0, b = 0; for(const q in pos){ const v = CH.valeur(pos[q]); if(pos[q][0] === 'w') w += v; else b += v; }
+    this.matW.textContent = w; this.matB.textContent = b;
+    this.verdict.textContent = ['Tour surchargée.', 'Reprendre, ou tenir ?', 'Rangée 8 ouverte.', 'Échec et mat.'][k];
+    this.verdict.setAttribute('fill', k === 2 ? ctx.col.c2 : k === 3 ? ctx.col.good : k === 0 ? ctx.col.acc : ctx.col.ink);
+  }
+});
+</script></body></html>

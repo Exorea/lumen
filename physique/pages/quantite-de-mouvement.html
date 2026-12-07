@@ -145,7 +145,9 @@ VM.run({
     this.sm=txt(S,944,459,'',c.col.c4,18,'end',700);
     txt(S,TA,486,'0,5',mut,16,'start'); txt(S,TB,486,'5,0',mut,16,'end');
 
+    this.hV.dataset.nom='Vitesse v\u2081'; this.hV.lumenValeur=()=>`v\u2081 = ${VM.fmt(c.state.v1,1)}\u00A0m/s`;
     c.drag(this.hV,p=>{ c.stop('v1'); c.state.v1=0.5+Math.round(c.clamp((p.x-TA)/(TB-TA),0,1)*45)/45*4.5; });
+    this.hM.dataset.nom='Masse m\u2082'; this.hM.lumenValeur=()=>`m\u2082 = ${VM.fmt(c.state.m2,1)}\u00A0kg`;
     c.drag(this.hM,p=>{ c.stop('m2'); c.state.m2=0.5+Math.round(c.clamp((p.x-TA)/(TB-TA),0,1)*45)/45*4.5; });
 
     this.fa=c.formula.querySelector('#vm-fa');

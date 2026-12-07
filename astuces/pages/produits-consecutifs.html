@@ -65,6 +65,10 @@ VM.run({
       fill:c.col.acc,'fill-opacity':.06,stroke:c.col.acc,'stroke-width':6});
     this.knob=c.el(TO,'circle',{cy:150,r:17,fill:c.col.acc,stroke:c.col.bg,'stroke-width':3,opacity:0});
     const mv=p=>{ c.stop('wpos'); c.state.wpos=c.clamp(Math.round((p.x-40)/62),0,5); };
+    this.winR.dataset.nom='Fenêtre du ruban';
+    this.winR.lumenValeur=()=>`fenêtre ${c.clamp(Math.round(c.state.wpos),0,5)+1} / 6`;
+    this.knob.dataset.nom='Poignée de la fenêtre';
+    this.knob.lumenValeur=()=>`fenêtre ${c.clamp(Math.round(c.state.wpos),0,5)+1} / 6`;
     c.drag(this.winR,mv); c.drag(this.knob,mv);
     this.winR.style.pointerEvents='none'; this.knob.style.pointerEvents='none';
     // ----- panneau de droite -----

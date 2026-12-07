@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs · L’échec</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script>
+/* L’échec : le roi attaqué. Rayons, interdits et verdict calculés à chaque image par CH (règles vérifiées). */
+const DEPART='e4'; /* départ interactif : valeur intermédiaire, pas une borne */
+const FEN='4r1k1/8/8/8/8/8/8/4K3'; /* roi blanc e1 en échec par la tour noire e8 */
+const FENF='4k3/8/8/8/1b6/8/8/4K3'; /* échec par le fou (b4) */
+const FENC='4k3/8/8/8/8/3n4/8/4K3'; /* échec par le cavalier (d3) */
+const avant=(a,b,k)=>{const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;return {x:b.x-dx/d*k,y:b.y-dy/d*k};};
+VM.run({
+  title:'L’échec', level:'Fin de partie',
+  base:{tour:1,panel:0,alerte:0,pulse:0,rayon:0,pion:0,croix:0,variants:0,jamais:0,formula:0,handles:0},
+  steps:[
+    {caption:'Un roi blanc, une tour noire.', state:{}, dur:3000},
+    {caption:'La tour attaque le roi : échec !', state:{panel:1,rayon:1,alerte:1,pulse:1}, dur:4800, tag:'règle'},
+    {caption:'Interdit de laisser son roi attaqué.', state:{pulse:0,pion:1,croix:1}, dur:4800, tag:'règle'},
+    {caption:'Fou, cavalier : l’échec vient de partout.', state:{variants:1,tour:0,rayon:0,pion:0,croix:0}, dur:7200, tag:'exemple'},
+    {caption:'On ne prend jamais le roi.', state:{variants:0,tour:1,rayon:1,jamais:1}, dur:4600, tag:'règle'},
+    {caption:'À toi : le roi est-il en échec ?', state:{alerte:0,jamais:0,rayon:0,formula:1,handles:1}, hold:true}
+  ],
+  formula:'<span>échec = roi attaqué</span>',
+  hint:'✋ glisse le roi blanc',
+  setup(ctx){
+    ctx.formula.innerHTML=`<span><b style="color:${ctx.col.c1}">échec</b> = roi attaqué</span>`;
+    const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
+    this.cible=B.hl('cases',ctx.col.c3);
+    this.alerteH=B.hl('alerte',ctx.col.c1);
+    this.roi=B.piece('wK','e1','pieces');
+    this.tourN=B.piece('bR','e8','pieces');
+    this.roiN=B.piece('bK','g8','pieces');
+    this.pion=B.piece('wP','a2','autres');
+    this.fou=B.piece('bB','b4','variantes');
+    this.cav=B.piece('bN','d3','variantes');
+    this.roiNv=B.piece('bK','e8','variantes');
+    this.rayF=B.fleche('variantes',ctx.col.c1);
+    const pe=B.pt('e1'), p3=B.pt('e3'), pd=B.pt('d3');
+    this.Lg=ctx.el(ctx.layer('variantes'),'g',{opacity:0});
+    ctx.el(this.Lg,'path',{d:`M${pd.x} ${pd.y} L${p3.x} ${p3.y} L${pe.x} ${pe.y-30}`,fill:'none',stroke:ctx.col.c1,'stroke-width':6,'stroke-linejoin':'round','stroke-linecap':'round'});
+    ctx.el(this.Lg,'polygon',{points:`${pe.x-10},${pe.y-30} ${pe.x+10},${pe.y-30} ${pe.x},${pe.y-12}`,fill:ctx.col.c1});
+    this.rayon=B.fleche('rayon',ctx.col.c1);
+    this.coup=B.fleche('coup',ctx.col.muted);
+    const LC=ctx.layer('croix'), pa=B.pt('a3');
+    this.croixA=ctx.el(LC,'g',{opacity:0});
+    ctx.el(this.croixA,'line',{x1:pa.x-18,y1:pa.y-18,x2:pa.x+18,y2:pa.y+18,stroke:ctx.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    ctx.el(this.croixA,'line',{x1:pa.x-18,y1:pa.y+18,x2:pa.x+18,y2:pa.y-18,stroke:ctx.col.c1,'stroke-width':7,'stroke-linecap':'round'});
+    this.xr1=ctx.el(LC,'line',{stroke:ctx.col.c1,'stroke-width':8,'stroke-linecap':'round'});
+    this.xr2=ctx.el(LC,'line',{stroke:ctx.col.c1,'stroke-width':8,'stroke-linecap':'round'});
+    const L=ctx.layer('panneau');
+    this.box=ctx.el(L,'rect',{x:690,y:60,width:270,height:420,rx:16,fill:ctx.col.panel,stroke:ctx.col.line,'stroke-width':2});
+    const ic=t=>{const g=ctx.el(L,'g',{transform:'translate(775 88)',opacity:0}); g.innerHTML=ECH.dessin(t); return g;};
+    this.icoR=ic('bR'); this.icoP=ic('wP'); this.icoB=ic('bB'); this.icoN=ic('bN');
+    this.ver=ctx.el(L,'text',{x:825,y:296,'text-anchor':'middle','font-size':64,'font-weight':700,fill:ctx.col.c1});
+    this.sub=ctx.el(L,'text',{x:825,y:344,'text-anchor':'middle','font-size':24,fill:ctx.col.ink});
+    this.bas=ctx.el(L,'text',{x:825,y:424,'text-anchor':'middle','font-size':24,fill:ctx.col.muted});
+    /* cases interdites au roi blanc : celle du roi noir et ses voisines (les rois ne se touchent jamais) */
+    this.bloques=new Set(['g8'].concat(CH.attaques({'g8':'bK'},'g8')));
+    this.sq=DEPART;
+    const self=this;
+    ctx.drag(this.roi.g,p=>{
+      const q={x:ctx.clamp(p.x,B.x+1,B.x+B.taille-1),y:ctx.clamp(p.y,B.y+1,B.y+B.taille-1)};
+      const c=B.case(q);
+      if(c&&!self.bloques.has(c)) self.sq=c;
+    });
+  },
+  reset(){ this.sq=DEPART; },
+  render(ctx,s,t){
+    const B=this.B, inter=s.handles>.5, variants=s.variants>.5;
+    /* roi blanc : e1, puis case interactive (glisse pilotée par l’état, marche en marche arrière) */
+    const kp=ctx.lerp(B.pt('e1'),B.pt(this.sq),s.handles);
+    const ks=B.case(kp)||'e1';
+    const pos={...CH.pos(FEN)};
+    delete pos['e1'];
+    if(ks==='e8') delete pos['e8'];
+    pos[ks]='wK';
+    const ech=CH.echec(pos,'w');
+    const tourAttaque=!!pos['e8']&&CH.attaques(pos,'e8').includes(ks);
+    const blink=s.pulse>.5?0.62+0.38*Math.sin(t*7):1;
+    this.roi.set(kp,0.35+0.65*blink);
+    this.tourN.set('e8',s.tour*(ks==='e8'?0:1));
+    this.roiN.set('g8',s.tour);
+    this.pion.set('a2',s.pion);
+    this.coup.set('a2','a3',s.pion*0.9);
+    this.cible.set(['a3'],s.pion);
+    /* le coup tenté est-il légal ? (règle calculée : il laisse le roi en échec) */
+    const posP={...CH.pos(FEN),a2:'wP'};
+    this.croixA.setAttribute('opacity',s.croix*(CH.cibles(posP,'a2').includes('a3')?0:1));
+    /* case du roi en alerte (c1) */
+    const alerte=Math.min(1,s.alerte+s.handles*(ech?1:0));
+    this.alerteH.set([ks],alerte*blink);
+    /* rayon de la tour noire, arrêté avant le roi à l’étape « jamais » */
+    const a=B.pt('e8'), end=avant(a,kp,B.c*(0.52+0.75*s.jamais));
+    this.rayon.set(a,end,(tourAttaque?1:0)*Math.min(1,s.rayon+s.handles));
+    this.xr1.setAttribute('opacity',s.jamais); this.xr2.setAttribute('opacity',s.jamais);
+    if(s.jamais>0.01){
+      ctx.set(this.xr1,{x1:end.x-16,y1:end.y-16,x2:end.x+16,y2:end.y+16});
+      ctx.set(this.xr2,{x1:end.x-16,y1:end.y+16,x2:end.x+16,y2:end.y-16});
+    }
+    /* variantes : fou puis cavalier, cycle de 7 s (fonction pure de t) */
+    const u=((t%7)/7+0.2)%1; /* décalé : le fou est visible dès l’arrivée sur l’étape */
+    const envF=ctx.smooth(0.02,0.10,u)*(1-ctx.smooth(0.46,0.54,u));
+    const envC=ctx.smooth(0.50,0.58,u)*(1-ctx.smooth(0.94,1,u));
+    const echF=CH.echec(CH.pos(FENF),'w'), echC=CH.echec(CH.pos(FENC),'w');
+    const oF=s.variants*envF, oC=s.variants*envC;
+    this.fou.set('b4',oF); this.cav.set('d3',oC); this.roiNv.set('e8',s.variants);
+    this.rayF.set(B.pt('b4'),avant(B.pt('b4'),B.pt('e1'),B.c*0.52),echF?oF:0);
+    this.Lg.setAttribute('opacity',echC?oC:0);
+    /* panneau : verdict en grand */
+    let ver,vc,sub,bas,oR=0,oP=0,oB=0,oN=0;
+    if(inter){
+      if(ech){ver='échec';vc=ctx.col.c1;sub='la tour l’attaque';}
+      else{ver='à l’abri';vc=ctx.col.good;sub='aucune attaque';}
+      bas='roi en '+ks; oR=1;
+    } else if(variants){
+      ver='échec';vc=ctx.col.c1;sub='roi attaqué';bas=envF>=envC?'par le fou':'par le cavalier';oB=envF;oN=envC;
+    } else if(s.jamais>.5){
+      ver='jamais';vc=ctx.col.c1;sub='roi intouchable';bas='la partie s’arrête';oR=1;
+    } else if(s.pion>.5){
+      ver='interdit';vc=ctx.col.c1;sub='toujours attaqué';bas='le roi d’abord !';oP=1;
+    } else {
+      ver='échec';vc=ctx.col.c1;sub='roi attaqué';bas='par la tour noire';oR=1;
+    }
+    const P=s.panel;
+    this.box.setAttribute('opacity',P);
+    this.ver.textContent=ver; ctx.set(this.ver,{fill:vc,opacity:P});
+    this.sub.textContent=sub; this.sub.setAttribute('opacity',P);
+    this.bas.textContent=bas; this.bas.setAttribute('opacity',P);
+    this.icoR.setAttribute('opacity',P*oR); this.icoP.setAttribute('opacity',P*oP);
+    this.icoB.setAttribute('opacity',P*oB); this.icoN.setAttribute('opacity',P*oN);
+  }
+});
+</script></body></html>

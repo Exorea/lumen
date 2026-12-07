@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · La partie écossaise</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* La partie écossaise : ligne A de JEU.data('ecossaise') (vérifiée par python-chess) :
+   1.e4 e5 2.Cf3 Cc6 3.d4 exd4 4.Cxd4. Aucune position écrite à la main. */
+const L = JEU.data('ecossaise').A, N = L.moves.length;
+const CENTRE = ['d4', 'e4', 'd5', 'e5'];
+VM.run({
+  title:'La partie écossaise', level:'Ouvertures',
+  base:{p:0, deux:0, att:0, perte:0, centre:0, panel:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer la ligne',
+  formula:'<span><b style="color:var(--c1)">d4</b> : le centre tout de suite.</span>',
+  steps:[
+    {caption:'Deux pions au centre.', state:{p:4, panel:1, deux:1}, tween:4200, dur:6000},
+    {caption:'d4 attaque e5.', tag:'règle', state:{p:5, deux:0, att:1}, tween:1600, dur:5200},
+    {caption:'e5 prend d4...', tag:'limite', state:{p:6, att:0, perte:1}, tween:1600, dur:5200},
+    {caption:'Le cavalier reprend le centre.', tag:'exemple', state:{p:7, perte:0, centre:1, formula:1}, tween:1600, dur:5600},
+    {caption:'À toi : ouvre le centre.', state:{p:4, centre:0, handles:1}, tween:1400, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlDeux = B.hl('cles', ctx.col.c3); this.hlAtt = B.hl('cles', ctx.col.c1);
+    this.hlPerte = B.hl('cles', ctx.col.c2); this.hlCentre = B.hl('cles', ctx.col.good);
+    this.J = JEU.pieces(B, 'pieces');
+    this.attA = B.fleche('fleches', ctx.col.c1); this.capA = B.fleche('fleches', ctx.col.c2);
+    this.repA = B.fleche('fleches', ctx.col.good); this.mvA = B.fleche('fleches', ctx.col.acc);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.numT = T({x:780, y:162, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Pions au centre');
+    T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
+    T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
+    this.pcW = T({x:936, y:286, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.pcB = T({x:936, y:336, 'text-anchor':'end', 'font-size':30, 'font-weight':700, fill:ctx.col.c3});
+    this.traitT = T({x:780, y:420, 'text-anchor':'middle', 'font-size':28, 'font-weight':700, fill:ctx.col.ink});
+    const self = this;
+    this.v = 4;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 4; },
+  render(ctx, s){
+    const inter = s.handles > .5, p = inter ? this.v : s.p, k = Math.round(p);
+    if(inter) this.scrub.set(this.v); else this.scrub.set(Math.round(s.p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const kk = Math.min(N, Math.floor(p + 1e-6)), pos = CH.pos(L.fens[kk]);
+    // flèches : le coup clé chasse la flèche du dernier coup joué
+    const cCentre = inter ? (this.v === N ? 1 : 0) : s.centre;
+    const solo = Math.max(s.att, s.perte, cCentre);
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last && solo < .01 ? .8 : 0);
+    this.attA.set('d4', 'e5', s.att);
+    this.capA.set('e5', 'd4', s.perte);
+    this.repA.set('f3', 'd4', cCentre);
+    // surlignages
+    this.hlDeux.set(s.deux > .01 ? ['e4', 'e5'] : [], s.deux);
+    this.hlAtt.set(s.att > .01 ? ['d4', 'e4'] : [], s.att);
+    this.hlPerte.set(s.perte > .01 ? ['d4'] : [], s.perte);
+    this.hlCentre.set(cCentre > .01 ? ['d4'] : [], cCentre);
+    // panneau : coup en grand, pions centraux, trait
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.numT.textContent = k ? `coup ${Math.ceil(k/2)}` : '';
+    let w = 0, b = 0; for(const q of CENTRE){ if(pos[q] === 'wP') w++; else if(pos[q] === 'bP') b++; }
+    this.pcW.textContent = w;
+    this.pcB.textContent = b;
+    this.traitT.textContent = JEU.trait(L, kk) === 'w' ? 'Trait aux Blancs' : 'Trait aux Noirs';
+    [this.moveT, this.numT, this.pcW, this.pcB, this.traitT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

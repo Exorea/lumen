@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Échecs avancés · Le mat du baiser</title><link rel="stylesheet" href="../lib/vm.css"></head>
+<body><script src="../lib/vm.js"></script><script src="../lib/echiquier.js"></script><script src="../lib/positions.js"></script><script src="../lib/jeu.js"></script><script>
+/* Mat du baiser : la dame colle le roi, le pion f6 la garantit. Ligne lue dans JEU.data('baiser')
+   (vérifiée par python-chess) : départ 6k1/8/5P2/8/8/8/8/K5Q1 : 1.Dg7#. Aucune position écrite à la main :
+   sorties du roi, cases couvertes et cases du mat calculées par CH à chaque image. */
+const L = JEU.data('baiser').A, N = L.moves.length;
+VM.run({
+  title:'Le mat du baiser', level:'Mats types',
+  base:{p:0, panel:0, rayon:0, air:0, mate:0, guard:0, danger:0, formula:0, handles:0},
+  hint:'✋ glisse le curseur pour rejouer le coup',
+  formula:'<span><b style="color:var(--c1)">La dame colle</b>, <b style="color:var(--good)">le pion garantit</b>.</span>',
+  steps:[
+    {caption:'La dame seule ne suffit pas.', state:{panel:1, rayon:1, air:1}, dur:5400},
+    {caption:'Dg7# : le baiser.', tag:'règle', state:{p:1, rayon:0, air:0, mate:1}, tween:2600, dur:5600},
+    {caption:'Le pion f6 la protège.', tag:'exemple', state:{guard:1, formula:1}, dur:5400},
+    {caption:'Sans gardien, le roi mange.', tag:'contre-exemple', state:{danger:1}, dur:5400},
+    {caption:'Colle, mais protège.', state:{danger:0, mate:0, handles:1}, tween:1400, hold:true}
+  ],
+  setup(ctx){
+    const B = this.B = ECH.plateau(ctx, {x:60, y:46, taille:448});
+    this.hlSafe = B.hl('surs', ctx.col.good);
+    this.hlKing = B.hl('piege', ctx.col.c2);
+    this.hlPion = B.hl('piege', ctx.col.c2);
+    this.dots = B.points('sorties', ctx.col.c3);
+    this.J = JEU.pieces(B, 'pieces');
+    this.rayA = B.fleche('fleches', ctx.col.c1);
+    this.mvA = B.fleche('fleches', ctx.col.c1);
+    this.guardA = B.fleche('fleches', ctx.col.good);
+    this.eatA = B.fleche('fleches', ctx.col.c2);
+    const P = ctx.layer('panneau'), T = (at, s) => { const e = ctx.el(P, 'text', at); if(s) e.textContent = s; return e; };
+    this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
+    this.moveT = T({x:780, y:124, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
+    this.labT = T({x:780, y:206, 'text-anchor':'middle', 'font-size':22, fill:ctx.col.muted}, 'Sorties du roi noir');
+    this.countT = T({x:780, y:296, 'text-anchor':'middle', 'font-size':64, 'font-weight':700, fill:ctx.col.c3});
+    this.verdictT = T({x:780, y:420, 'text-anchor':'middle', 'font-size':40, 'font-weight':700, fill:ctx.col.good});
+    const self = this; this.v = 0;
+    this.scrub = JEU.scrub(ctx, 'curseur', {x:640, y:462, w:280, n:N, color:ctx.col.acc}, v => { self.v = v; });
+    this.scrubL = ctx.layer('curseur');
+  },
+  reset(){ this.v = 0; },
+  render(ctx, s, t){
+    const p = ctx.lerp(s.p, this.v, s.handles), k = Math.round(p);
+    this.scrub.set(Math.round(p));
+    this.scrubL.setAttribute('opacity', s.handles);
+    this.J.play(L, p);
+    const pos = CH.pos(L.fens[Math.min(N, k)]), kSq = Object.keys(pos).find(q => pos[q] === 'bK') || 'a1';
+    const showMate = Math.max(s.mate, s.handles * (k === N ? 1 : 0));
+    // coup joué (orange) et échec de loin (étape 1)
+    const last = JEU.dernier(L, p);
+    this.mvA.set(last ? last.from : 'a1', last ? last.to : 'a1', last ? .8 : 0);
+    this.rayA.set('d7', 'g7', s.rayon);
+    // sorties du roi : libres à l'étape 1, toutes couvertes au mat
+    let sqs = [];
+    if(showMate > .01){ const [f, r] = CH.fr(kSq);
+      for(const [a, b] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){ const q = CH.sq(f+a, r+b); if(q) sqs.push(q); } }
+    else if(s.air > .01) sqs = CH.cibles(pos, kSq);
+    this.dots.set(sqs, Math.max(showMate, s.air));
+    this.hlKing.set(showMate > .01 ? [kSq] : [], showMate);
+    // la protection du pion f6 (vert)
+    this.guardA.set('f6', 'g7', s.guard);
+    this.hlSafe.set(s.danger > .01 ? [] : ['f6', 'g7'], s.guard);
+    // contre-exemple : le pion clignote, le roi mangerait la dame
+    const blink = s.danger > .01 ? s.danger * (.55 + .45 * Math.abs(Math.sin(t * 2.6))) : 0;
+    this.eatA.set(kSq, 'g7', blink);
+    this.hlPion.set(s.danger > .01 ? ['f6'] : [], blink);
+    // panneau
+    this.box.setAttribute('opacity', s.panel);
+    this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
+    this.countT.textContent = CH.cibles(pos, kSq).length;
+    this.countT.setAttribute('fill', k === N ? ctx.col.good : ctx.col.c3);
+    this.verdictT.textContent = showMate > .5 ? 'Échec et mat' : '';
+    [this.moveT, this.labT, this.countT, this.verdictT].forEach(e => e.setAttribute('opacity', s.panel));
+  }
+});
+</script></body></html>

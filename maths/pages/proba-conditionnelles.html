@@ -91,6 +91,13 @@ VM.run({
     c.drag(E.hA_halo, p=>{ c.state.pA=Math.round(c.clamp((p.x-X0)/SQ.w,.1,.9)*100)/100; }, ()=>c.stop('pA'));
     c.drag(E.hB1_halo,p=>{ c.state.pAB=Math.round(c.clamp((p.y-Y0)/SQ.h,.06,.94)*100)/100; },()=>c.stop('pAB'));
     c.drag(E.hB2_halo,p=>{ c.state.pAnB=Math.round(c.clamp((p.y-Y0)/SQ.h,.06,.94)*100)/100; },()=>c.stop('pAnB'));
+    const fr2=v=>(Math.round(v*100)/100).toString().replace('.',',');
+    E.hA_halo.dataset.nom='Probabilité de A';
+    E.hA_halo.lumenValeur=()=>`P(A) = ${fr2(c.state.pA)}`;
+    E.hB1_halo.dataset.nom='Probabilité de B sachant A';
+    E.hB1_halo.lumenValeur=()=>`P_A(B) = ${fr2(c.state.pAB)}`;
+    E.hB2_halo.dataset.nom='Probabilité de B sachant Ā';
+    E.hB2_halo.lumenValeur=()=>`P_Ā(B) = ${fr2(c.state.pAnB)}`;
     // ---- arbre pondéré ----
     const LT=layer('tree');
     const gBr=el(LT,'g'), gNd=el(LT,'g'), gBl=el(LT,'g');

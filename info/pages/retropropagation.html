@@ -123,6 +123,8 @@ VM.run({
     this.knob=c.el(S,'circle',{r:11,fill:c.col.c1,stroke:c.col.bg,'stroke-width':3});
     this.sval=c.el(S,'text',{x:576,y:492,'font-size':20,'font-weight':700,fill:c.col.c1});
     this.warn=c.el(S,'text',{x:120,y:522,'font-size':16,'font-weight':700,fill:c.col.c1,opacity:0});
+    this.knob.dataset.nom='Curseur du pas d\u2019apprentissage';
+    this.knob.lumenValeur=()=>`η = ${VM.fmt(c.state.eta,2)}`;
     c.drag(this.knob,p=>{ c.state.eta=0.01+c.clamp((p.x-120)/440,0,1)*0.49; });
   },
 
