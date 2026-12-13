@@ -6,12 +6,17 @@
 <title>Lumen 3D · Bézier curves (de Casteljau)</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 8" data-level-fr="Niveau 8">
 <article class="deep">
 
 <h1 lang="en">Bézier curves and de Casteljau's algorithm</h1>
-<h1 lang="fr">Les courbes de Bézier et l'algorithme de de Casteljau</h1>
+<h1 lang="fr">Les courbes de Bézier et l'algorithme de de Casteljau</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La trajectoire d’un ballon lancé</h2><p>Imagine que tu lances un ballon en l’air. Sa trajectoire forme une courbe douce qui monte puis redescend. Une courbe de Bézier fonctionne comme cela. Quelques points de contrôle placés dans l’espace attirent la courbe sans que celle-ci passe forcément par eux. Seuls le premier et le dernier point appartiennent à la courbe.</p></div>
+<a class="apercu" href="../pages/bezier.html"><img alt="" src="../thumbs/bezier.png" data-thumb="../thumbs/bezier.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Dessine trois points A, B et C formant un triangle. Marque le milieu de AB, puis celui de BC. Relie ces deux milieux et marque le milieu du nouveau segment. Tu viens de construire le point de la courbe de Bézier correspondant au paramètre 0,5. Il se trouve à l’intérieur du triangle.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Sur une droite, A, B et C ont pour positions 0, 10 et 20. Pour le paramètre 0,25, on avance d’un quart sur AB et BC, puis d’un quart entre les deux résultats. Où arrive-t-on ?</p><details><summary>Voir la réponse expliquée</summary><p>Sur AB et BC, on arrive à 2,5 et 12,5. Il reste à parcourir un quart de leur écart, soit 10 ÷ 4 = 2,5. La position finale est 2,5 + 2,5 = 5.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How four control points define a smooth curve built with nothing but straight-line interpolations.</p>
 <p class="lede" lang="fr">Comment quatre points de contrôle définissent une courbe lisse, construite uniquement par interpolations linéaires.</p>
 

@@ -1,10 +1,15 @@
 <!DOCTYPE html><html class="notebook" lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Le routage · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<title>Le routage · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>Le routage</b></nav><span class="lt-acts"><a href="../pages/routage.html">▶ Animation</a><span class="lvl">SNT</span></span></div></header>
 <article class="deep">
-<h1>Le routage</h1>
+<h1>Le routage</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Trouver un chemin sur Internet</h2><p>Quand tu demandes une page web, ta requête traverse plusieurs routeurs. Chaque routeur ne connaît que ses voisins et garde une table indiquant, pour chaque destination, vers quel voisin envoyer le paquet. Il choisit le voisin qui annonce la plus courte distance, puis passe le relais, sans jamais connaître tout le trajet jusqu’au bout.</p></div>
+<a class="apercu" href="../pages/routage.html"><img alt="" src="../thumbs/routage.png" data-thumb="../thumbs/routage.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Chez toi, le routeur A envoie ton message à B, car B annonce 3 sauts jusqu’au site. B le passe à C, à 2 sauts du but. Si la liaison B C tombe, B choisit D qui annonce 5 sauts, et le message arrive par un chemin plus long.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Le routeur voisin de chez toi annonce 4 sauts vers un site, mais la liaison directe tombe et l’autre voisin annonce 9 sauts, par quel voisin le message passera-t-il et pourquoi ?</p><details><summary>Voir la réponse expliquée</summary><p>Il passera par l’autre voisin, car 9 sauts reste la seule route disponible. Le routeur choisit toujours le voisin qui annonce la plus courte distance parmi ceux qui répondent encore.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Quand tu ouvres une page web, ta demande traverse quelques routeurs qui ne se connaissent presque pas. Comment trouvent-ils le chemin, sans carte d'ensemble ? C'est le routage.</p>
 
 <h2>L'idée</h2>

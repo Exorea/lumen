@@ -6,12 +6,17 @@
 <title>Lumen 3D · Ray marching and signed distance fields</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 8" data-level-fr="Niveau 8">
 <article class="deep">
 
 <h1 lang="en">Ray marching and signed distance fields</h1>
-<h1 lang="fr">Ray marching et champs de distance signée</h1>
+<h1 lang="fr">Ray marching et champs de distance signée</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La marche dans le brouillard</h2><p>Imagine que tu avances dans le brouillard vers un mur. À chaque pas, tu avances de la distance qui te sépare de l’obstacle proche. Le ray marching fait pareil avec un rayon. Une formule donne en chaque point la distance à la surface la plus proche, et le rayon avance par sauts de cette longueur.</p></div>
+<a class="apercu" href="../pages/ray-marching.html"><img alt="" src="../thumbs/ray-marching.png" data-thumb="../thumbs/ray-marching.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons une sphère de rayon 2 centimètres centrée à l’origine. En un point situé à 5 centimètres du centre, la distance signée vaut 5 moins 2, soit 3 centimètres. Si le rayon vise le centre, il peut avancer de 3 centimètres et se retrouve alors à 2 centimètres du centre, là où la distance vaut 0. Le rayon s’arrête, il a touché la sphère.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Pour une sphère de rayon 4 centimètres, que vaut la distance signée en un point situé à 10 centimètres du centre, et de combien le rayon peut-il avancer en un seul saut ?</p><details><summary>Voir la réponse expliquée</summary><p>La distance signée vaut 10 moins 4, soit 6 centimètres. Le rayon peut donc avancer de 6 centimètres d’un seul saut sans jamais traverser la sphère, puisqu’aucune surface n’est plus proche que 6 centimètres.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Render formulas, not triangles: each ray advances in jumps equal to the distance to the nearest surface.</p>
 <p class="lede" lang="fr">Rendre des formules plutôt que des triangles : chaque rayon avance par sauts égaux à la distance à la plus proche surface.</p>
 

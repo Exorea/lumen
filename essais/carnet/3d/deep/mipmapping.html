@@ -6,12 +6,17 @@
 <title>Lumen 3D · Mipmapping</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 6" data-level-fr="Niveau 6">
 <article class="deep">
 
 <h1 lang="en">Mipmapping</h1>
-<h1 lang="fr">Mipmapping</h1>
+<h1 lang="fr">Mipmapping</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La pyramide de photos</h2><p>Imagine un sol carrelé qui s’éloigne jusqu’à l’horizon. De loin, un seul pixel recouvre des centaines de carreaux et le choix au hasard fait scintiller la surface. La solution prépare des copies de plus en plus petites de la texture par moyennes successives. De loin, l’ordinateur pioche dans la copie adaptée à la distance.</p></div>
+<a class="apercu" href="../pages/mipmapping.html"><img alt="" src="../thumbs/mipmapping.png" data-thumb="../thumbs/mipmapping.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons une texture de huit texels sur huit. Le premier niveau fait quatre sur quatre en moyennant chaque groupe de quatre texels. Le deuxième fait deux sur deux et le troisième un seul texel. Une surface très éloignée, où un pixel couvre toute la texture, se colore avec ce texel unique, sans scintillement.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Une texture de seize sur seize possède combien de niveaux jusqu’au texel « unique » ?</p><details><summary>Voir la réponse expliquée</summary><p>Cinq niveaux, car chaque niveau divise les dimensions par deux, seize, huit, quatre, deux, un. La hauteur de la pyramide vaut donc quatre réductions plus la base.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Far from the camera one pixel spans many texels; reading a pyramid of pre-averaged levels — one per scale — keeps the image smooth, not shimmering.</p>
 <p class="lede" lang="fr">Loin de la caméra, un pixel couvre de nombreux texels ; une pyramide de niveaux pré-moyennés garde l’image lisse.</p>
 

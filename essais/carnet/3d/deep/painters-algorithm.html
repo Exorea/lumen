@@ -6,12 +6,17 @@
 <title>Lumen 3D · Painter's algorithm</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 4" data-level-fr="Niveau 4">
 <article class="deep">
 
 <h1 lang="en">Painter's algorithm</h1>
-<h1 lang="fr">L'algorithme du peintre</h1>
+<h1 lang="fr">L'algorithme du peintre</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Peindre du fond vers l’avant</h2><p>Imagine que tu colles des photos découpées sur une feuille, les plus lointaines d’abord. En 3D, c’est pareil, l’ordinateur range les triangles du plus loin au plus proche avant de les dessiner. Cette méthode s’appelle l’algorithme du peintre, car un peintre pose le fond avant le premier plan.</p></div>
+<a class="apercu" href="../pages/painters-algorithm.html"><img alt="" src="../thumbs/painters-algorithm.png" data-thumb="../thumbs/painters-algorithm.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Tu dessines une scène avec un ciel, une montagne et un arbre devant. Tu mesures la profondeur de chacun, tu ranges du plus loin au plus proche, puis tu colories le ciel, ensuite la montagne, enfin l’arbre qui recouvre une partie de la montagne. Le résultat paraît correct.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Trois triangles se recouvrent en cycle, chacun passant devant le suivant, comme trois cartes posées en rond. Pourquoi un seul tri par profondeur ne suffit-il plus à décider ce que tu vois en chaque point ?</p><details><summary>Voir la réponse expliquée</summary><p>Aucun triangle n’est entièrement devant les deux autres, aucun ordre total n’existe. Quelle que soit la façon de trier, l’un des trois sera peint au mauvais endroit et cachera à tort un voisin.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Sort the surfaces by depth, paint the farthest first, and each new surface covers what is behind — the cheapest hidden-surface trick in 3D, and the one that fails on interlocking shapes.</p>
 <p class="lede" lang="fr">Trier les surfaces par profondeur, peindre la plus lointaine d'abord : chaque nouvelle surface couvre ce qui est derrière — l'astuce la moins chère de la 3D, et celle qui échoue sur les formes entrelacées.</p>
 

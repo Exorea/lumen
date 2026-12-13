@@ -6,12 +6,17 @@
 <title>Lumen 3D · Z-buffer (depth buffer)</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 4" data-level-fr="Niveau 4">
 <article class="deep">
 
 <h1 lang="en">Z-buffer (depth buffer)</h1>
-<h1 lang="fr">Tampon de profondeur (z-buffer)</h1>
+<h1 lang="fr">Tampon de profondeur (z-buffer)</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La seconde image des distances</h2><p>Sur ton écran, chaque pixel reçoit un seul gagnant quand plusieurs objets veulent s’y dessiner. Le moteur garde alors une seconde image invisible, de la même taille, qui note à chaque pixel la distance de la surface dessinée. Ce registre s’appelle le tampon de profondeur, ou z-buffer.</p></div>
+<a class="apercu" href="../pages/z-buffer.html"><img alt="" src="../thumbs/z-buffer.png" data-thumb="../thumbs/z-buffer.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Un pixel est visé par un mur à sept mètres et par un ballon à trois mètres. Le tampon commence à l’infini, le mur écrit sept, puis le ballon, plus proche, compare trois à sept, gagne et remplace la valeur. Le pixel reste donc ballon.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Deux sprites veulent le même pixel, l’un à cinq unités de toi, l’autre à douze. Le plus lointain est dessiné en dernier, après le proche. Que reste-t-il dans le tampon et sur l’écran, et pourquoi ?</p><details><summary>Voir la réponse expliquée</summary><p>Le tampon garde cinq, la valeur minimale déjà enregistrée, car douze n’est pas plus petit. L’écran montre donc le sprite proche, même si le lointain est arrivé après. La comparaison décide, pas l’ordre d’arrivée.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Why the picture always shows the nearest surface: a second image, the depth buffer, stores each pixel's depth, and only nearer fragments may overwrite it.</p>
 <p class="lede" lang="fr">Pourquoi l'image montre toujours la surface la plus proche : une seconde image, le tampon de profondeur, mémorise la profondeur de chaque pixel ; seuls les plus proches l'écrasent.</p>
 

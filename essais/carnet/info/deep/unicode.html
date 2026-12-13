@@ -1,10 +1,15 @@
 <!DOCTYPE html><html class="notebook" lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Texte : d'ASCII à Unicode · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<title>Texte : d'ASCII à Unicode · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>Texte : d'ASCII à Unicode</b></nav><span class="lt-acts"><a href="../pages/unicode.html">▶ Animation</a><span class="lvl">1re</span></span></div></header>
 <article class="deep">
-<h1>Texte : d'ASCII à Unicode</h1>
+<h1>Texte : d'ASCII à Unicode</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Pourquoi é pèse plus lourd que a</h2><p>Dans tes messages, chaque lettre, chiffre ou emoji est en réalité un nombre. Les ingénieurs dressent une table de caractères où chaque symbole reçoit un numéro de code, et écrire revient à aligner ces numéros. L’ancienne table ASCII compte 128 numéros, sans accents français. Unicode les englobe tous, puis UTF-8 les écrit en octets.</p></div>
+<a class="apercu" href="../pages/unicode.html"><img alt="" src="../thumbs/unicode.png" data-thumb="../thumbs/unicode.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>La lettre A porte le numéro 65, et l’espace le numéro 32. Écrire A suffit donc à stocker un seul numéro, qui tient dans un octet. Le caractère é possède un numéro plus grand, au-delà de 127. UTF-8 le code alors sur deux octets. Voilà pourquoi é pèse deux fois plus qu’A dans un fichier.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Dans un texte encodé en UTF-8, le mot été contient-il autant de caractères que d’octets ?</p><details><summary>Voir la réponse expliquée</summary><p>Le mot été compte trois caractères, mais chaque é est codé sur deux octets et le t sur un seul. Le total vaut cinq octets, deux de plus que de caractères.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Pour un ordinateur, une lettre n'est qu'un nombre. Cette page creuse ce que montre l'animation : comment une table donne un numéro à chaque caractère, et comment UTF-8 écrit ces numéros en octets.</p>
 
 <h2>L'idée</h2>

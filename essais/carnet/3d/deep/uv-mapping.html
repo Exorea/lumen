@@ -6,12 +6,17 @@
 <title>Lumen 3D · UV mapping</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 6" data-level-fr="Niveau 6">
 <article class="deep">
 
 <h1 lang="en">UV mapping</h1>
-<h1 lang="fr">Application UV</h1>
+<h1 lang="fr">Application UV</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Déplier la boîte pour la peindre</h2><p>Pense à une boîte en carton que tu déplies à plat pour la peindre, puis que tu replis. Sur l’image dépliée, chaque point se repère par deux nombres entre zéro et un, u pour la largeur et v pour la hauteur. Chaque sommet en trois dimensions reçoit une adresse dans la texture, nommée coordonnée UV.</p></div>
+<a class="apercu" href="../pages/uv-mapping.html"><img alt="" src="../thumbs/uv-mapping.png" data-thumb="../thumbs/uv-mapping.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Sur un damier de douze cases par côté, le coin en bas à gauche d’une face du cube reçoit u égal zéro et v égal zéro, le coin haut droit u égal un et v égal un. Le milieu du bord bas tombe à u égal un demi. Replié, le damier habille la face.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un damier comporte huit cases en largeur. Où tombe la frontière entre la quatrième et la cinquième case, exprimée en coordonnée u entre zéro et un ?</p><details><summary>Voir la réponse expliquée</summary><p>Huit cases occupent l’intervalle de zéro à un, chaque case vaut un huitième. Quatre cases atteignent donc quatre huitièmes, c’est-à-dire un demi. La frontière demandée se trouve à u égal un demi, au milieu de la texture.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Each point of a 3D surface gets an address in a 2D image — two numbers (u, v) — so the image can wrap around the object.</p>
 <p class="lede" lang="fr">Chaque point d’une surface 3D reçoit une adresse dans une image 2D — deux nombres (u, v) — pour emballer l’objet dans l’image.</p>
 

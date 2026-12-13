@@ -6,12 +6,17 @@
 <title>Lumen 3D · Perspective-correct interpolation</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 6" data-level-fr="Niveau 6">
 <article class="deep">
 
 <h1 lang="en">Perspective-correct interpolation</h1>
-<h1 lang="fr">Interpolation corrigée en perspective</h1>
+<h1 lang="fr">Interpolation corrigée en perspective</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le damier qui rétrécit</h2><p>Imagine un damier peint sur un sol qui s’éloigne vers l’horizon. Les carreaux proches paraissent grands et espacés, les lointains petits et serrés. Pourtant ils sont tous identiques dans la réalité. Cette déformation s’appelle la perspective. L’astuce consiste à tenir compte de la profondeur de chaque point pour calculer sa vraie position à l’écran.</p></div>
+<a class="apercu" href="../pages/perspective-correct.html"><img alt="" src="../thumbs/perspective-correct.png" data-thumb="../thumbs/perspective-correct.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Sur un segment, un sommet rouge est à 5 mètres de profondeur et un sommet bleu à 10 mètres. Au milieu du segment projeté à l’écran, on pondère les couleurs par les inverses des profondeurs. Comme 1/5 vaut deux fois 1/10, on obtient deux tiers de rouge et un tiers de bleu.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Si la profondeur du sommet rouge vaut 2 mètres et celle du bleu 8 mètres, quelles sont les proportions au milieu du segment à l’écran ?</p><details><summary>Voir la réponse expliquée</summary><p>Les poids sont proportionnels à 1/2 et 1/8. Le premier est quatre fois plus grand. Sur cinq parts, quatre vont donc au rouge et une au bleu.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Linear blending across a triangle is wrong in perspective; dividing each weight by depth fixes it — one extra division per pixel.</p>
 <p class="lede" lang="fr">Un mélange linéaire dans un triangle est faux en perspective ; diviser chaque poids par la profondeur répare tout — une division de plus par pixel.</p>
 

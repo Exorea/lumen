@@ -19,4 +19,4 @@ ART.run({T:'Ton local et couleur arbitraire',L:'Couleur',base:{k:0},
  reset(){u=.4;},
  render(c,s,t,m){ const k=c.lerp(s.k,u,s.fr); m.z.forEach(([e,h,S,L],i)=>{ // même valeur L* : on ajuste la clarté TSL
    const T=ART.Lstar(ART.hsl2rgb(h,S,L)),H=(h+k*(150+i*55))%360; let a=0,b=1; for(let j=0;j<14;j++){const q=(a+b)/2;ART.Lstar(ART.hsl2rgb(H,S,q))<T?a=q:b=q;} e.setAttribute('fill',ART.rgb(ART.hsl2rgb(H,S,(a+b)/2))); }); m.up(); }});
-</script></body></html>
+</script><!-- Lumen:entrée --><template id="debut"><p>Imagine un pré vu de ta fenêtre. L’herbe paraît verte à midi et dorée le soir, pourtant c’est la même herbe. Le ton local est la couleur habituelle prêtée à un objet, comme le ciel bleu ou l’herbe verte. Un peintre peut changer cette teinte tant que les zones claires et sombres restent lisibles.</p><p><a href="../deep/ton-local.html">Lire l’exemple et essayer la question →</a></p></template><script src="../../lib/debut.js"></script><!-- /Lumen:entrée --></body></html>

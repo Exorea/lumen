@@ -6,12 +6,17 @@
 <title>Lumen 3D · Aliasing and anti-aliasing</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 4" data-level-fr="Niveau 4">
 <article class="deep">
 
 <h1 lang="en">Aliasing and anti-aliasing</h1>
-<h1 lang="fr">Crénelage et anticrénelage</h1>
+<h1 lang="fr">Crénelage et anticrénelage</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Adoucir l’escalier des bords</h2><p>Ton écran est une grille de petits carreaux qui ne savent être allumés qu’en entier. Un bord incliné avance pourtant en diagonale, alors chaque carreau est soit dedans, soit dehors, et la ligne devient un escalier. Ce défaut s’appelle le crénelage. On le combat en regardant plusieurs points à l’intérieur de chaque pixel.</p></div>
+<a class="apercu" href="../pages/antialiasing.html"><img alt="" src="../thumbs/antialiasing.png" data-thumb="../thumbs/antialiasing.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Un bord incliné traverse un pixel que tu découpes en quatre zones égales. Tu testes chaque zone, une seule tombe du côté de la forme. Au lieu de tout remplir ou de tout vider, tu colories le pixel à un quart d’intensité, puis tu recommences sur chaque pixel voisin. L’escalier s’adoucit.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un bord diagonal couvre exactement la moitié d’un pixel échantillonné en seize points. Combien de points tombent du côté de la forme, et quelle intensité choisit-on enfin pour ce pixel ?</p><details><summary>Voir la réponse expliquée</summary><p>Sur seize échantillons, la moitié, soit huit points, tombe du côté de la forme. La couverture vaut donc huit seizièmes, un demi, et le pixel reçoit la moitié de l’intensité du plein, un gris intermédiaire.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Why a slanted edge turns into a staircase on a pixel grid, and how taking several samples per pixel instead of one gives the edge smooth shades.</p>
 <p class="lede" lang="fr">Pourquoi un bord incliné devient un escalier sur une grille de pixels, et comment plusieurs échantillons par pixel au lieu d'un seul lissent le bord.</p>
 

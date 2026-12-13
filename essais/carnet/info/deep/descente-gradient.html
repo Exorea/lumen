@@ -1,10 +1,15 @@
 <!DOCTYPE html><html class="notebook" lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>La descente de gradient · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<title>La descente de gradient · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>La descente de gradient</b></nav><span class="lt-acts"><a href="../pages/descente-gradient.html">▶ Animation</a><span class="lvl">Atelier</span></span></div></header>
 <article class="deep">
-<h1>La descente de gradient</h1>
+<h1>La descente de gradient</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Ajuster ses réglages pas à pas</h2><p>Tu cherches la vallée la plus basse d’un relief par brouillard épais. Tu sens la pente sous tes pieds et tu fais un pas vers le bas. Un modèle fait pareil avec ses paramètres, des nombres notés w. L’erreur E(w) mesure à quel point il se trompe, et on cherche le w qui la rend minimale.</p></div>
+<a class="apercu" href="../pages/descente-gradient.html"><img alt="" src="../thumbs/descente-gradient.png" data-thumb="../thumbs/descente-gradient.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prends une erreur E(w) = (w − 4)². Sa pente vaut 2 × (w − 4). Si tu pars de w = 0, la pente vaut −8. Avec un pas de 0,1, tu soustrais 0,1 × (−8). Tu arrives à 0,8 et tu te rapproches du minimum situé en 4.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Même pente calculée en w égale 0, mais avec un pas de 1 au lieu de 0,1. Où arrive-t-on ?</p><details><summary>Voir la réponse expliquée</summary><p>Tu arrives à 0 − 1 × (−8) = 8. Tu es aussi loin du minimum qu’au départ. Au pas suivant, la pente vaut 8 et tu reviens à zéro. Le réglage oscille.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Comment une machine ajuste-t-elle seule ses réglages pour se tromper de moins en moins ? En descendant une pente, pas à pas. Cette page détaille la descente de gradient, le mécanisme qui sert à entraîner la plupart des modèles d'apprentissage.</p>
 
 <h2>L'idée</h2>

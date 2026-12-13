@@ -6,12 +6,17 @@
 <title>Lumen 3D · PBR: roughness and metalness</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 8" data-level-fr="Niveau 8">
 <article class="deep">
 
 <h1 lang="en">PBR: physically based rendering</h1>
-<h1 lang="fr">PBR : le rendu physiquement réaliste</h1>
+<h1 lang="fr">PBR : le rendu physiquement réaliste</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La bille de métal poli</h2><p>Imagine une bille sur une table. Selon sa matière, elle réfléchit la lumière différemment. Un métal poli renvoie des reflets nets, un plastique rugueux les étale. Le PBR décrit une surface avec deux paramètres. La rugosité dit si les reflets sont nets ou flous, et le métal dit si la surface agit comme un métal.</p></div>
+<a class="apercu" href="../pages/pbr.html"><img alt="" src="../thumbs/pbr.png" data-thumb="../thumbs/pbr.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons une sphère avec une rugosité de 0 et un métal de 1. Ses micro-miroirs sont tous alignés. Le reflet d’une fenêtre y apparaît net et unique, comme dans un miroir. Avec une rugosité de 1, les micro-miroirs pointent dans toutes les directions. Le reflet s’étale alors sur une grande partie de la sphère et devient très flou.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Une balle de tennis neuve a-t-elle des reflets plus nets ou plus flous qu’une balle en plastique lisse ? Comment régler sa rugosité dans le modèle ?</p><details><summary>Voir la réponse expliquée</summary><p>Ses fibres diffusent la lumière dans de nombreuses directions. Pour imiter cet aspect, on choisit une rugosité plus élevée que pour la balle lisse. Les reflets deviennent plus étalés.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How two physical parameters — roughness and metalness — turn a plain sphere into believable metal, plastic or glass.</p>
 <p class="lede" lang="fr">Comment deux paramètres physiques — rugosité et caractère métallique — transforment une sphère ordinaire en métal, plastique ou verre crédibles.</p>
 

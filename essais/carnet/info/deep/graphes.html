@@ -6,7 +6,7 @@
 <title>Les graphes · Pour aller plus loin · SNT et NSI · Lumen</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <link rel="stylesheet" href="../../lib/lumen.css">
-<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top">
 <div class="lt-in">
@@ -15,7 +15,12 @@
 </div>
 </header>
 <article class="deep">
-<h1>Les graphes</h1>
+<h1>Les graphes</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Compter les routes entre deux villes</h2><p>Un graphe est formé de points appelés nœuds, reliés par des traits appelés arêtes. Les villes d’une carte sont des nœuds, les routes des arêtes. La distance entre deux nœuds est le plus petit nombre d’arêtes à suivre pour aller de l’un à l’autre, comme le nombre de routes entre deux villes.</p></div>
+<a class="apercu" href="../pages/graphes.html"><img alt="" src="../thumbs/graphes.png" data-thumb="../thumbs/graphes.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Quatre villes A, B, C, D. A relie B et C, B relie A et D, C relie A et D, D relie B et C. Pour aller de A à D, on passe par B ou C, soit 2 arêtes. Comme aucune route directe n’existe, la distance de A à D vaut 2.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Dans ce même réseau de villes, quelle est la distance entre B et C, le plus petit nombre de routes à suivre pour aller de l’une à l’autre ?</p><details><summary>Voir la réponse expliquée</summary><p>La distance entre B et C vaut 2, car on peut passer par A ou par D. Il n’y a pas d’arête directe entre B et C, donc deux arêtes sont nécessaires.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Une carte de villes, un réseau d'amitiés, Internet : derrière ces objets très différents se cache le même objet mathématique, le graphe. Cette page creuse ce que montre l'animation : comment une simple onde, qui suit les routes une à une, calcule sans rien deviner la distance de toutes les villes à une ville de départ.</p>
 
 <h2>L'idée</h2>

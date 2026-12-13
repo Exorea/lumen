@@ -6,12 +6,17 @@
 <title>Lumen 3D · Texture filtering</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 6" data-level-fr="Niveau 6">
 <article class="deep">
 
 <h1 lang="en">Texture filtering</h1>
-<h1 lang="fr">Filtrage de texture</h1>
+<h1 lang="fr">Filtrage de texture</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le zoom sur le smiley</h2><p>Imagine que tu agrandis énormément une photo faite de petits carrés de couleur appelés texels. Chaque pixel de l’écran tombe alors entre plusieurs texels et l’ordinateur doit choisir quelle couleur lui donner. Prendre le texel le plus proche donne des blocs nets mais en escalier. Mélanger les quatre texels voisins donne un dégradé doux.</p></div>
+<a class="apercu" href="../pages/texture-filtering.html"><img alt="" src="../thumbs/texture-filtering.png" data-thumb="../thumbs/texture-filtering.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons quatre texels en carré, rouge en haut et bleu en bas. Un pixel tombe exactement au centre. Avec le plus proche voisin, il hérite d’un seul texel. Avec le bilinéaire, il reçoit le mélange des quatre texels, soit un violet exactement à mi-chemin du rouge et du bleu.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un pixel tombe tout près du centre d’un texel jaune. Quel filtre lui donne le jaune exact ?</p><details><summary>Voir la réponse expliquée</summary><p>C’est le filtre au plus proche voisin, qui choisit un seul texel et donne donc le jaune exact. Le bilinéaire, lui, mélange toujours les quatre texels voisins, si proches soient-ils, et donne un jaune très légèrement adouci.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">When a texture is magnified, each pixel lands between texel centres: take the nearest texel, or blend the four around it.</p>
 <p class="lede" lang="fr">Quand une texture est agrandie, chaque pixel tombe entre les centres des texels : prendre le plus proche, ou mélanger les quatre autour.</p>
 

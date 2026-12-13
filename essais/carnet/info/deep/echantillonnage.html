@@ -1,10 +1,15 @@
 <!DOCTYPE html><html class="notebook" lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Son : échantillonnage · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<title>Son : échantillonnage · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>Son : échantillonnage</b></nav><span class="lt-acts"><a href="../pages/echantillonnage.html">▶ Animation</a><span class="lvl">Atelier</span></span></div></header>
 <article class="deep">
-<h1>Son : échantillonnage</h1>
+<h1>Son : échantillonnage</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Transformer un son en nombres</h2><p>Ta musique n’est pas une onde, c’est une longue liste de nombres. La pression de l’air varie sans arrêt, entre deux instants elle prend une infinité de valeurs. Comme l’ordinateur ne garde que des nombres finis, il mesure la pression à intervalles réguliers. Mesurer, c’est échantillonner, et chaque mesure devient un échantillon.</p></div>
+<a class="apercu" href="../pages/echantillonnage.html"><img alt="" src="../thumbs/echantillonnage.png" data-thumb="../thumbs/echantillonnage.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons le disque compact, qui mesure la pression 44100 fois par seconde, donc à 44100 hertz. La règle veut mesurer plus de deux fois par période le son le plus rapide voulu. On peut donc conserver fidèlement les sons jusqu’à 22050 hertz environ, car 44100 divisé par 2 égale 22050.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un enregistreur ne mesure que 8000 fois par seconde. Un sifflet qui vibre 6000 fois par seconde sera-t-il restitué fidèlement ?</p><details><summary>Voir la réponse expliquée</summary><p>Non. Six mille hertz dépasse la moitié de 8000 hertz, qui vaut 4000 hertz. La fréquence mesurée est trop faible, le son aigu se déforme et devient grave à l’écoute.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Ta musique n'est pas une onde stockée dans ton téléphone : c'est une longue liste de nombres. Cette page creuse ce que montre l'animation : comment on transforme un son en nombres, et pourquoi mesurer trop lentement transforme un son aigu en son grave.</p>
 
 <h2>L'idée</h2>

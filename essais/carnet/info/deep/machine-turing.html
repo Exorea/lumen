@@ -6,11 +6,16 @@
 <title>La machine de Turing · Pour aller plus loin · SNT et NSI · Lumen</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <link rel="stylesheet" href="../../lib/lumen.css">
-<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>La machine de Turing</b></nav><span class="lt-acts"><a href="../pages/machine-turing.html">▶ Animation</a><span class="lvl">Atelier</span></span></div></header>
 <article class="deep">
-<h1>La machine de Turing</h1>
+<h1>La machine de Turing</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Une machine imaginaire qui calcule</h2><p>Une machine de Turing est un modèle imaginaire très simple. Le ruban est une bande découpée en cases, chacune porte un symbole, ici un 0 ou un 1. La tête de lecture lit le symbole d’une case, écrit un nouveau symbole à sa place, puis se déplace d’un pas en suivant une règle fixée d’avance.</p></div>
+<a class="apercu" href="../pages/machine-turing.html"><img alt="" src="../thumbs/machine-turing.png" data-thumb="../thumbs/machine-turing.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Le ruban contient 1011, soit onze en binaire, et la machine doit ajouter 1. Elle part du chiffre de droite, un 1, le remplace par 0 et retient une retenue. La retenue traverse le 1 suivant, qui devient 0. À gauche, le 0 reçoit la retenue et devient 1, ce qui donne 1100.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Si le ruban porte le nombre 111 et que la machine ajoute 1, que devient-il, et pourquoi le résultat occupe-t-il une case de plus ?</p><details><summary>Voir la réponse expliquée</summary><p>Ajouter 1 transforme chaque 1 en 0 avec une retenue qui se propage, puis crée un nouveau 1 à gauche. Le résultat 1000 a donc une case de plus que 111.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Un ruban de cases, une tête qui lit une case à la fois, une règle de deux lignes : cette machine imaginaire peut réaliser n'importe quel calcul. Cette page creuse ce que montre l'animation : comment elle ajoute 1 à un nombre binaire, et pourquoi ce modèle minuscule définit « ce qu'un ordinateur peut calculer ».</p>
 
 <h2>L'idée</h2>

@@ -1,10 +1,15 @@
 <!DOCTYPE html><html class="notebook" lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prédire le mot suivant · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<title>Prédire le mot suivant · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>Prédire le mot suivant</b></nav><span class="lt-acts"><a href="../pages/predire-token.html">▶ Animation</a><span class="lvl">Atelier</span></span></div></header>
 <article class="deep">
-<h1>Prédire le mot suivant</h1>
+<h1>Prédire le mot suivant</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le tirage au sort derrière la réponse</h2><p>À chaque étape, le modèle examine la phrase déjà écrite et attribue un score à chaque token possible de son vocabulaire, qui compte environ 100 000 entrées. Ces scores deviennent des probabilités dont le total vaut 100 pour cent. Le modèle tire ensuite le mot suivant au sort, ce qui explique que la même phrase puisse se compléter autrement.</p></div>
+<a class="apercu" href="../pages/predire-token.html"><img alt="" src="../thumbs/predire-token.png" data-thumb="../thumbs/predire-token.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Trois candidats restent en lice, canapé avec 60 pour cent, tapis avec 25 et nuage avec 15. Un tirage au sort a six chances sur dix de choisir canapé, mais tapis ou nuage peuvent sortir. La réponse n’est donc pas écrite d’avance, elle dépend du hasard contrôlé par les probabilités calculées.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Si le modèle complète deux fois la même phrase, pourquoi peut-il proposer canapé puis tapis ?</p><details><summary>Voir la réponse expliquée</summary><p>Chaque tirage est indépendant et les probabilités laissent une chance aux autres candidats. Le même texte peut donc se compléter différemment d’une fois sur l’autre.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">« Le chat dort sur le… » et le modèle propose canapé, tapis, toit. Cette page creuse ce que montre l'animation : d'où viennent les pourcentages, comment le tirage se fait, et pourquoi la même phrase peut se compléter différemment d'une fois sur l'autre.</p>
 
 <h2>L'idée</h2>

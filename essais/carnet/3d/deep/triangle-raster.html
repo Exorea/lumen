@@ -6,12 +6,17 @@
 <title>Lumen 3D · Triangle rasterization</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 4" data-level-fr="Niveau 4">
 <article class="deep">
 
 <h1 lang="en">Triangle rasterization</h1>
-<h1 lang="fr">Rastérisation de triangles</h1>
+<h1 lang="fr">Rastérisation de triangles</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Garder les pixels dans la clôture</h2><p>Pour peindre un triangle sur l’écran, le moteur examine les pixels de la zone qui l’entoure. Un pixel est gardé seulement s’il est du bon côté de chacun des trois bords, un peu comme rester à l’intérieur d’une clôture triangulaire. Ce test simple, répété pour chaque pixel, remplit exactement la forme sans déborder.</p></div>
+<a class="apercu" href="../pages/triangle-raster.html"><img alt="" src="../thumbs/triangle-raster.png" data-thumb="../thumbs/triangle-raster.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Un triangle a un bord bas qui passe par (0,0) et (4,0), avec l’intérieur au-dessus. Le point (2,1) se trouve au-dessus de ce bord, il passe le test, alors que (2,-1) est en dessous et échoue. On refait le même examen pour chaque bord, et un pixel ne survit que s’il réussit les trois.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un pixel réussit les tests des bords bas et gauche d’un triangle, mais échoue au test du bord droit. Est-il dessiné, et pourquoi ?</p><details><summary>Voir la réponse expliquée</summary><p>Non, être dessiné exige de passer tous les tests, un seul échec place le pixel à l’extérieur du triangle et il est éliminé du rendu.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How a renderer decides which pixels a triangle covers: three edge tests per pixel, a bounding box, and the same numbers reused as colour weights.</p>
 <p class="lede" lang="fr">Comment un moteur décide quels pixels un triangle recouvre&nbsp;: trois tests d’arête, une boîte englobante, et les mêmes nombres comme poids de couleur.</p>
 

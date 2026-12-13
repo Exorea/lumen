@@ -6,11 +6,16 @@
 <title>Les k plus proches voisins · Pour aller plus loin · SNT et NSI · Lumen</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <link rel="stylesheet" href="../../lib/lumen.css">
-<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>Les k plus proches voisins</b></nav><span class="lt-acts"><a href="../pages/knn.html">▶ Animation</a><span class="lvl">1re</span></span></div></header>
 <article class="deep">
-<h1>Les k plus proches voisins</h1>
+<h1>Les k plus proches voisins</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Laisser voter les voisins</h2><p>Pour classer un fruit inconnu, tu regardes les fruits étiquetés qui l’entourent. Chacun est décrit par deux nombres, comme sa longueur et sa largeur, et porte une étiquette, rouge ou verte. L’algorithme des k plus proches voisins mesure la distance à tous les exemples connus, garde les k plus proches, puis laisse la majorité voter.</p></div>
+<a class="apercu" href="../pages/knn.html"><img alt="" src="../thumbs/knn.png" data-thumb="../thumbs/knn.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Un point inconnu se trouve près de trois points rouges et d’un point bleu. Avec k égale trois, on garde les trois voisins les plus proches. Deux sont rouges et un est bleu. La majorité rouge l’emporte, donc le point inconnu est classé rouge.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Avec k égale cinq, les cinq voisins les plus proches d’un point inconnu comptent trois bleus et deux rouges. Quelle étiquette reçoit ce point, et pourquoi ?</p><details><summary>Voir la réponse expliquée</summary><p>La majorité des cinq voisins est bleue, trois voix contre deux. Le point inconnu reçoit donc l’étiquette bleue, car l’algorithme suit toujours le vote majoritaire.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Comment deviner la classe d'un point inconnu ? En regardant les exemples déjà connus les plus proches, et en laissant la majorité voter. Cet algorithme très simple, appelé « k plus proches voisins », est une porte d'entrée vers l'apprentissage automatique.</p>
 
 <h2>L'idée</h2>

@@ -1,10 +1,15 @@
 <!DOCTYPE html><html class="notebook" lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>La complexité · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<title>La complexité · Pour aller plus loin · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>La complexité</b></nav><span class="lt-acts"><a href="../pages/complexite.html">▶ Animation</a><span class="lvl">Tle</span></span></div></header>
 <article class="deep">
-<h1>La complexité</h1>
+<h1>La complexité</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Quand doubler double ou quadruple</h2><p>Trois coureurs partent ensemble sur la même piste, mais leurs allures diffèrent. Sur cent mètres, l’écart se voit à peine. Sur dix kilomètres, il devient énorme. Pour un programme, c’est pareil, la complexité compte le nombre d’étapes en fonction de la taille n des données, et certaines méthodes explosent quand n grandit.</p></div>
+<a class="apercu" href="../pages/complexite.html"><img alt="" src="../thumbs/complexite.png" data-thumb="../thumbs/complexite.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Une méthode parcourt une liste de n éléments une seule fois, elle demande n étapes. Une autre compare chaque paire d’éléments, elle demande n fois n étapes. Pour n égale mille, cela fait mille étapes contre un million. Si n double, le premier coût double, le second est multiplié par quatre.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Une méthode demande trois fois n étapes, et une autre n fois n étapes. Pour n égale cent, combien d’étapes chaque méthode effectue-t-elle ?</p><details><summary>Voir la réponse expliquée</summary><p>La première effectue trois fois cent, c’est-à-dire trois cents étapes. La seconde effectue cent fois cent, soit dix mille étapes. À cette taille, la méthode en n fois n coûte déjà bien plus cher que l’autre.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Trois coureurs partent ensemble, mais leurs allures ne se ressemblent pas. Cette page creuse ce que montre l'animation : pourquoi certaines méthodes restent raisonnables quand les données grandissent, et pourquoi d'autres deviennent impossibles, même pour la machine la plus rapide.</p>
 
 <h2>L'idée</h2>

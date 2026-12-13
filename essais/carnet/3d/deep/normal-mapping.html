@@ -6,12 +6,17 @@
 <title>Lumen 3D · Normal mapping</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 6" data-level-fr="Niveau 6">
 <article class="deep">
 
 <h1 lang="en">Normal mapping</h1>
-<h1 lang="fr">Carte de normales</h1>
+<h1 lang="fr">Carte de normales</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le mur qui semble sculpté</h2><p>Imagine un mur plat éclairé de biais. Sans aucun relief, on peut lui faire paraître des briques en creux. L’astuce tient dans une image où chaque petit carré encode une direction inclinée. L’ordinateur lit cette direction à la place de la surface et calcule la lumière comme si le mur était sculpté.</p></div>
+<a class="apercu" href="../pages/normal-mapping.html"><img alt="" src="../thumbs/normal-mapping.png" data-thumb="../thumbs/normal-mapping.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Sur une image de briques, imagine que la carte de normales indique une surface inclinée vers la droite sur un bord et vers la gauche sur l’autre. Avec une lampe à droite, le premier bord reçoit plus de lumière. L’écart de luminosité suggère une bosse alors que la géométrie reste plane.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Dans cet exemple, si la lampe passe à gauche à la même hauteur, que deviennent les deux bords ?</p><details><summary>Voir la réponse expliquée</summary><p>Le bord orienté vers la gauche devient le plus éclairé. Les contrastes s’inversent, mais le contour du mur reste le même. Seul le calcul de l’éclairage a changé.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How a perfectly flat wall can look carved in brick: store a tilted direction in each texel of a texture, and let the lighting formula do the rest.</p>
 <p class="lede" lang="fr">Comment un mur parfaitement plat peut sembler sculpté dans la brique : on stocke une direction inclinée dans chaque texel, et la formule d’éclairage fait le reste.</p>
 

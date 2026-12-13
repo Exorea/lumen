@@ -6,12 +6,17 @@
 <title>Lumen 3D · Ray-sphere intersection</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 7" data-level-fr="Niveau 7">
 <article class="deep">
 
 <h1 lang="en">Ray-sphere intersection</h1>
-<h1 lang="fr">Intersection rayon-sphère</h1>
+<h1 lang="fr">Intersection rayon-sphère</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le rayon et la boule</h2><p>Imagine une balle lancée en ligne droite vers un ballon. Sa trajectoire se traduit par une équation du second degré où l’inconnue est la distance parcourue. Le discriminant de cette équation décide du résultat. Négatif, la balle manque le ballon. Nul, elle le frôle. Positif, elle le traverse en deux points.</p></div>
+<a class="apercu" href="../pages/ray-sphere.html"><img alt="" src="../thumbs/ray-sphere.png" data-thumb="../thumbs/ray-sphere.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons une sphère de rayon un centrée à l’origine et un rayon parti de trois unités devant elle, droit vers le centre. Le discriminant est positif, donc deux distances solutions. La plus petite est le point d’entrée sur la sphère, la plus grande le point de sortie de l’autre côté.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Si le rayon est décalé de deux unités sur le côté, que devient le discriminant et que se passe-t-il ?</p><details><summary>Voir la réponse expliquée</summary><p>Il devient négatif car deux est supérieur au rayon un, donc la trajectoire manque la sphère sans aucun point d’impact. Un écart supérieur au rayon garantit toujours l’échec.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How a ray tracer answers “what does this pixel see?”: one straight ray per pixel, and one quadratic equation per sphere.</p>
 <p class="lede" lang="fr">Comment un lanceur de rayons répond à « que voit ce pixel ? » : un rayon rectiligne par pixel, et une équation du second degré par sphère.</p>
 

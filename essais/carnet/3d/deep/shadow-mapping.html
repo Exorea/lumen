@@ -6,12 +6,17 @@
 <title>Lumen 3D · Shadow mapping</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 5" data-level-fr="Niveau 5">
 <article class="deep">
 
 <h1 lang="en">Shadow mapping</h1>
-<h1 lang="fr">Shadow mapping</h1>
+<h1 lang="fr">Shadow mapping</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La scène vue par la lampe</h2><p>Quand tu te caches derrière un fauteuil pour échapper à la lumière, tu esquives ses rayons. Une ombre est un point que la lumière ne voit pas. La carte d’ombres retient donc la distance jusqu’à la surface la plus proche dans chaque direction depuis la lampe, comme une photographie de profondeurs prise depuis elle.</p></div>
+<a class="apercu" href="../pages/shadow-mapping.html"><img alt="" src="../thumbs/shadow-mapping.png" data-thumb="../thumbs/shadow-mapping.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Depuis la lampe, on enregistre d’abord la profondeur de chaque surface, par exemple un mur à quatre mètres dans une direction donnée. Pour un point P visible par toi dans cette même direction, on compare sa distance à la lampe avec la valeur gardée. Si P est à six mètres alors que la carte garde quatre, un mur plus proche le cache. Il est à l’ombre.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Dans une direction donnée, la carte d’ombres garde cinq mètres, la distance de la surface la plus proche depuis la lampe. Un point P du sol se trouve dans cette même direction, à cinq mètres et demi de la lampe. P voit-il la lumière directe, et qu’est-ce qui le bloque ?</p><details><summary>Voir la réponse expliquée</summary><p>P est plus loin que la profondeur mémorisée, cinq mètres et demi contre cinq. Quelque chose se trouve donc devant lui sur le même rayon, un obstacle intercepte la lumière, et P reçoit l’ombre au lieu de la lumière directe.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">One question decides every shadow: can this point see the light? Shadow mapping answers with a depth map rendered from the light.</p>
 <p class="lede" lang="fr">Une seule question décide de chaque ombre&nbsp;: ce point voit-il la lumière&nbsp;? Le shadow mapping y répond par une carte de profondeurs depuis la lumière.</p>
 

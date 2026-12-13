@@ -6,12 +6,17 @@
 <title>Lumen 3D · Shading models: flat, Gouraud and Phong</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 5" data-level-fr="Niveau 5">
 <article class="deep">
 
 <h1 lang="en">Shading models: flat, Gouraud and Phong</h1>
-<h1 lang="fr">Les modèles d'ombrage : plat, Gouraud et Phong</h1>
+<h1 lang="fr">Les modèles d'ombrage : plat, Gouraud et Phong</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Où calculer l’éclairage</h2><p>Une figure 3D est faite de petits triangles collés, mais la lumière, elle, tombe sur la surface lisse. Tu peux calculer l’éclairage une fois par triangle, ou aux coins des triangles puis mélanger ces valeurs, ou enfin en chaque pixel. Ces trois choix portent les noms d’ombrage plat, de Gouraud et de Phong.</p></div>
+<a class="apercu" href="../pages/shading-models.html"><img alt="" src="../thumbs/shading-models.png" data-thumb="../thumbs/shading-models.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Une sphère tracée avec peu de triangles paraît facettée en ombrage plat, chaque triangle portant une seule couleur. En Gouraud, on calcule la couleur à chaque coin puis on la mélange, la sphère semble lisse mais la tache brillante saute d’un triangle à l’autre. En Phong, tout se calcule par pixel, l’éclat devient rond.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Sur un maillage grossier de sphère éclairé en ombrage plat, deux triangles voisins montrent deux couleurs nettement différentes. Pourquoi cette frontière visible disparaît-elle en Gouraud, alors même que la géométrie n’a pas changé ?</p><details><summary>Voir la réponse expliquée</summary><p>En plat, chaque triangle évalue la formule une fois avec sa seule normale, donc une couleur uniforme. En Gouraud, les couleurs des coins sont interpolées, le passage d’un triangle à l’autre devient progressif, la frontière s’efface sans modifier les triangles.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">One lighting formula, three places to evaluate it — on each face, at each vertex, or at every pixel of the screen.</p>
 <p class="lede" lang="fr">Une même formule d'éclairage, trois endroits où l'évaluer : sur chaque face, à chaque sommet, ou en chaque pixel de l'écran.</p>
 

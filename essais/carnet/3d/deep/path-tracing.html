@@ -6,12 +6,17 @@
 <title>Lumen 3D · Path tracing</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 7" data-level-fr="Niveau 7">
 <article class="deep">
 
 <h1 lang="en">Path tracing: following the light</h1>
-<h1 lang="fr">Le path tracing : suivre la lumière</h1>
+<h1 lang="fr">Le path tracing : suivre la lumière</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La lampe de ta chambre</h2><p>Imagine une lampe allumée dans ta chambre la nuit. La lumière ne va pas droit de l’ampoule à tes yeux. Elle rebondit sur le sol, les murs et le plafond. Le path tracing imite cela en lançant au hasard des rayons depuis chaque point de l’image. Plus on accumule de rayons, plus l’image devient nette.</p></div>
+<a class="apercu" href="../pages/path-tracing.html"><img alt="" src="../thumbs/path-tracing.png" data-thumb="../thumbs/path-tracing.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons une image de 100 pixels sur 100. Pour le pixel du coin supérieur gauche, le moteur lance d’abord un rayon. Celui-ci touche le mur rouge, rebondit sur le sol puis rejoint l’ampoule. Sa couleur contribue à la moyenne calculée sur l’ensemble des rayons lancés pour ce même pixel. Après mille échantillons, ce pixel affiche une teinte rose stable.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Deux images d’une même scène utilisent respectivement 4 et 400 chemins aléatoires indépendants par pixel. Laquelle devrait présenter le moins de grain, et pourquoi ?</p><details><summary>Voir la réponse expliquée</summary><p>En général, celle qui utilise 400 chemins par pixel. En faisant la moyenne de davantage de contributions, on réduit les fluctuations dues au hasard, au prix de calculs supplémentaires.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How a renderer simulates light bouncing around a room by following random paths, and why the image only becomes clean after averaging many of them.</p>
 <p class="lede" lang="fr">Comment un moteur simule la lumière qui rebondit dans une pièce en suivant des chemins aléatoires, et pourquoi l'image ne devient nette qu'en moyennant beaucoup de chemins.</p>
 

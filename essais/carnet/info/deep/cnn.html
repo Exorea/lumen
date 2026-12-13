@@ -4,12 +4,17 @@
 <title>Les réseaux convolutifs (CNN) · Pour aller plus loin · SNT et NSI · Lumen</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <link rel="stylesheet" href="../../lib/lumen.css">
-<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SNT et NSI</a><i>·</i><b>Les réseaux convolutifs (CNN)</b></nav><span class="lt-acts"><a href="../pages/cnn.html">▶ Animation</a><span class="lvl">Atelier</span></span></div></header>
 <article class="deep">
 
-<h1>Les réseaux convolutifs (CNN)</h1>
+<h1>Les réseaux convolutifs (CNN)</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Des nombres pour voir un chat</h2><p>Tu regardes une photo de chat et tu la reconnais d’un coup d’œil. Pour l’ordinateur, l’image n’est qu’une grille de nombres, chaque nombre donnant la clarté d’un petit carré, un pixel. Un réseau convolutif glisse une petite fenêtre sur cette grille pour repérer des motifs simples, comme les contours.</p></div>
+<a class="apercu" href="../pages/cnn.html"><img alt="" src="../thumbs/cnn.png" data-thumb="../thumbs/cnn.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Une image en noir et blanc compte 28 fois 28 nombres. Un filtre de 3 fois 3 se pose en haut à gauche, multiplie ses 9 valeurs par des poids fixes et additionne tout. En glissant d’une case à chaque fois, il couvre 26 fois 26 positions, car 28 moins 3 plus 1 égale 26.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Avec un filtre de 5 fois 5 sur la même image de 28 fois 28, combien de positions la fenêtre parcourt-elle ?</p><details><summary>Voir la réponse expliquée</summary><p>Chaque position décale la fenêtre d’une case, donc on garde 28 moins 5 plus 1 positions par côté, c’est-à-dire 24. La fenêtre couvre donc 24 fois 24 positions.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede">Comment une machine arrive-t-elle à annoncer « chat » en ne manipulant que des nombres ? L'animation montre une petite fenêtre qui balaye une image. Cette page détaille ce calcul, la règle qui le rend efficace, et la façon dont des couches empilées montent du simple bord à la forme reconnue.</p>
 
 <h2>L'idée</h2>

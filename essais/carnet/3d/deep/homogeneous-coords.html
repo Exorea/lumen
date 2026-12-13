@@ -6,12 +6,17 @@
 <title>Lumen 3D · Homogeneous coordinates</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 2" data-level-fr="Niveau 2">
 <article class="deep">
 
 <h1 lang="en">Homogeneous coordinates</h1>
-<h1 lang="fr">Coordonnées homogènes</h1>
+<h1 lang="fr">Coordonnées homogènes</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Déplacer un dessin grâce à un 1 en plus</h2><p>Une matrice 2 × 2 peut tourner, étirer ou retourner le plan, mais jamais le translater, car elle envoie toujours l’origine sur l’origine. L’astuce des coordonnées homogènes consiste à écrire le point (x, y) comme (x, y, 1), avec une coordonnée supplémentaire w. Une matrice 3 × 3 peut alors réaliser des translations aussi.</p></div>
+<a class="apercu" href="../pages/homogeneous-coords.html"><img alt="" src="../thumbs/homogeneous-coords.png" data-thumb="../thumbs/homogeneous-coords.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Pour avancer tout le dessin de 2 vers la droite, on écrit chaque point avec un 1 en plus. Le point (1, 0) devient (1, 0, 1). Une matrice 3 × 3 bien choisie l’envoie sur (3, 0, 1), donc le point 2D final est (3, 0). Le dessin a bien été translaté de 2.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un point (2, 1) est écrit (2, 1, 1) en coordonnées homogènes. Après une translation de 3 vers le haut, quels sont ses trois nombres, puis ses coordonnées 2D finales ?</p><details><summary>Voir la réponse expliquée</summary><p>La coordonnée y gagne 3, donc les trois nombres deviennent (2, 4, 1). En retirant le w, le point 2D final est (2, 4), bien remonté de 3.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Adding a single coordinate, w, turns translations into matrix products — and, later, perspective into one division: the small trick on which the whole 3D pipeline rests.</p>
 <p class="lede" lang="fr">Ajouter une seule coordonnée, w, transforme les translations en produits matriciels — et, plus tard, la perspective en une seule division : l’astuce sur laquelle repose tout le pipeline 3D.</p>
 

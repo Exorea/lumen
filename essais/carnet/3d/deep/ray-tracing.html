@@ -6,12 +6,17 @@
 <title>Lumen 3D · Ray tracing</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 7" data-level-fr="Niveau 7">
 <article class="deep">
 
 <h1 lang="en">Ray tracing</h1>
-<h1 lang="fr">Lancer de rayons</h1>
+<h1 lang="fr">Lancer de rayons</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">L’œil qui lance des rayons</h2><p>Imagine que l’écran est une fenêtre ouverte sur une pièce. Pour savoir ce que montre chaque point de l’écran, tu envoies un rayon tout droit depuis ton œil à travers ce point, et le premier objet touché donne sa couleur au point. En répétant cela pour des millions de points, rangée par rangée, l’image de la pièce apparaît.</p></div>
+<a class="apercu" href="../pages/ray-tracing.html"><img alt="" src="../thumbs/ray-tracing.png" data-thumb="../thumbs/ray-tracing.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Prenons un ballon rouge devant une boîte bleue. Le rayon qui passe par le centre de l’image touche d’abord le ballon, donc ce point devient rouge. Le rayon voisin passe à côté du ballon et touche la boîte, donc il devient bleu. L’image montre le ballon devant la boîte sans calcul d’ordre de dessin.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Dans la même scène, que devient la couleur du pixel si le ballon est déplacé derrière la boîte ?</p><details><summary>Voir la réponse expliquée</summary><p>Le pixel central devient bleu, car le rayon touche la boîte en premier et le ballon est caché derrière. Le premier objet rencontré gagne toujours.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Instead of drawing the objects, send one ray of light backwards from your eye through each pixel: the first thing the ray hits gives the pixel its colour.</p>
 <p class="lede" lang="fr">Au lieu de dessiner les objets, on envoie depuis l’œil un rayon de lumière à l’envers à travers chaque pixel : le premier objet touché donne sa couleur au pixel.</p>
 

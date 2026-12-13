@@ -19,4 +19,4 @@ ART.run({T:'Température : chaud et froid',L:'Couleur',base:{k:.5},
  reset(){u=.3;},
  render(c,s,t,m){ const k=c.lerp(s.k,u,s.fr),mx=(a,b)=>{const p=k<.5?[a,[232,232,232],k*2]:[[232,232,232],b,(k-.5)*2];return p[0].map((v,i)=>v+(p[1][i]-v)*p[2]);},W=[255,196,120],F=[150,200,255],li=mx(W,F),om=mx([110,130,190],[150,118,100]).map(v=>v*.48),f=(a,q=1)=>`rgb(${a.map(v=>Math.round(v*q))})`;
   m.sky.setAttribute('fill',f(li,.62));m.sun.setAttribute('fill',f(li));m.hl.setAttribute('fill',f([li[0]*.55,li[1]*.68,li[2]*.45]));m.li.setAttribute('fill',f(li));m.sh.setAttribute('fill',f(om));m.cs.setAttribute('fill',f(om,.75));m.up(); }});
-</script></body></html>
+</script><!-- Lumen:entrée --><template id="debut"><p>La température d’une couleur indique si elle paraît chaude comme le soleil ou froide comme la glace. En peinture, quand la lumière est chaude, les artistes rendent souvent les ombres froides pour créer du contraste. C’est l’œil qui juge par comparaison avec ce qui l’entoure.</p><p><a href="../deep/temperature.html">Lire l’exemple et essayer la question →</a></p></template><script src="../../lib/debut.js"></script><!-- /Lumen:entrée --></body></html>

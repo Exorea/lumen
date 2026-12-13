@@ -6,12 +6,17 @@
 <title>Lumen 3D · Translate, rotate, scale</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 2" data-level-fr="Niveau 2">
 <article class="deep">
 
 <h1 lang="en">Translate, rotate, scale</h1>
-<h1 lang="fr">Translation, rotation, échelle</h1>
+<h1 lang="fr">Translation, rotation, échelle</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Ranger une chaise dans une chambre</h2><p>Un objet 3D est d’abord modélisé autour de son propre centre, dans son repère local. Pour le placer dans la scène, on choisit une échelle pour sa taille, une rotation pour son orientation et une translation pour sa position. Ces trois réglages sont rassemblés dans une seule transformation appliquée à chaque sommet.</p></div>
+<a class="apercu" href="../pages/trs.html"><img alt="" src="../thumbs/trs.png" data-thumb="../thumbs/trs.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Une chaise est modélisée à l’échelle 1. On applique d’abord une échelle de 0,5, donc chaque mesure est divisée par deux, une chaise de 1 mètre de haut en mesure 0,5. Puis une rotation la tourne face à la fenêtre, et enfin une translation la pose contre le mur du fond.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Une table modélisée à l’échelle 1 mesure 2 mètres de long. Quelle sera sa longueur avec une échelle de 1,5 ?</p><details><summary>Voir la réponse expliquée</summary><p>L’échelle multiplie chaque mesure par 1,5, donc la table passe de 2 mètres à 3 mètres de long, sans changer sa forme ni ses proportions.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">One matrix per object: model it once at the origin, then place, orient and size it with a single 4 × 4 multiplication per vertex.</p>
 <p class="lede" lang="fr">Une seule matrice par objet : on le modélise à l’origine, puis on le place, on l’oriente et on lui donne sa taille par une multiplication 4 × 4.</p>
 

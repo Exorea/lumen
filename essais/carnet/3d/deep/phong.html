@@ -6,12 +6,17 @@
 <title>Lumen 3D · Phong reflection model</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 5" data-level-fr="Niveau 5">
 <article class="deep">
 
 <h1 lang="en">The Phong reflection model</h1>
-<h1 lang="fr">Le modèle de réflexion de Phong</h1>
+<h1 lang="fr">Le modèle de réflexion de Phong</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le petit reflet sur la boule</h2><p>Regarde une boule sous une lampe. Le côté à l’ombre reste un peu visible grâce à la lumière qui rebondit dans la pièce. Le côté éclairé montre la couleur mate de la boule. Un point minuscule reflète la lampe. Le modèle de Phong additionne ces trois éclairages nommés ambiant, diffus et spéculaire.</p></div>
+<a class="apercu" href="../pages/phong.html"><img alt="" src="../thumbs/phong.png" data-thumb="../thumbs/phong.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Un point reçoit un terme ambiant de deux sur dix, un diffus maximal de sept sur dix car la normale fait face à la lumière, et un spéculaire de neuf sur dix. On additionne deux plus sept plus neuf, soit dix-huit, puis on borne à dix. La couleur atteint le maximum, le point sature.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Sur une craie, l’exposant spéculaire est petit et l’éclat s’étale large. Sur une boule de billard polie, cet exposant est grand. Comment change la tache brillante d’une lampe sur ces deux surfaces ?</p><details><summary>Voir la réponse expliquée</summary><p>Un grand exposant élève la réflexion à une puissance élevée, qui chute vite dès que la direction s’écarte de celle du reflet. La tache brillante devient donc petite et nette sur la boule polie, large et pâle sur la craie.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How a renderer turns three directions at one point — normal, light, viewer — into a colour, and why one small exponent makes a highlight sharp.</p>
 <p class="lede" lang="fr">Comment un moteur de rendu transforme trois directions en un point — normale, lumière, observateur — en une couleur, et pourquoi un petit exposant rend l’éclat net.</p>
 

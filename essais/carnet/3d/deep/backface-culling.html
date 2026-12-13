@@ -6,12 +6,17 @@
 <title>Lumen 3D · Back-face culling</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 4" data-level-fr="Niveau 4">
 <article class="deep">
 
 <h1 lang="en">Back-face culling</h1>
-<h1 lang="fr">Culling des faces arrière</h1>
+<h1 lang="fr">Culling des faces arrière</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Les faces qui te tournent le dos</h2><p>Quand tu regardes un ballon, la moitié opposée existe bien, mais tu ne la verras jamais. Un objet fermé est étanche, chaque petite face a un côté extérieur marqué par sa normale, une flèche perpendiculaire qui pointe dehors. Les faces dont cette flèche s’éloigne de toi sont dites faces arrière.</p></div>
+<a class="apercu" href="../pages/backface-culling.html"><img alt="" src="../thumbs/backface-culling.png" data-thumb="../thumbs/backface-culling.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Un cube tourne lentement. Pour chacune de ses six faces, tu compares la normale avec la direction qui va de la face vers ton œil. Sur les trois faces visibles, la flèche pointe à peu près vers toi, tu les dessines. Sur les trois autres, elle fuit, tu les sautes et gagnes la moitié du travail.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Tu entres dans une salle fermée et tu regardes ses parois depuis l’intérieur. Que fait l’élimination des faces arrière dans ce cas, et quelle hypothèse sur l’observateur cette astuce fait-elle ?</p><details><summary>Voir la réponse expliquée</summary><p>Depuis l’intérieur, toutes les normales sortantes s’éloignent de toi. Chaque paroi est classée face arrière et sautée, aucune face avant ne reste, d’où une salle trouée. L’astuce suppose qu’on observe l’objet uniquement de l’extérieur.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">How a renderer skips the half of a closed object that can never be seen — one dot product per face.</p>
 <p class="lede" lang="fr">Comment un moteur de rendu saute la moitié d'un objet fermé que l'on ne voit jamais — un produit scalaire par face.</p>
 

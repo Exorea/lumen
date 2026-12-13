@@ -6,12 +6,17 @@
 <title>Lumen 3D · Bounding volume hierarchy</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 7" data-level-fr="Niveau 7">
 <article class="deep">
 
 <h1 lang="en">Bounding volume hierarchy (BVH)</h1>
-<h1 lang="fr">Hiérarchie de volumes englobants (BVH)</h1>
+<h1 lang="fr">Hiérarchie de volumes englobants (BVH)</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Les boîtes emboîtées</h2><p>Imagine une pièce remplie de jouets. Au lieu de comparer un rayon à chaque jouet, l’ordinateur commence par une boîte qui les entoure tous. Des boîtes plus petites regroupent les objets voisins. Cette organisation s’appelle une hiérarchie de volumes englobants, souvent abrégée en BVH.</p></div>
+<a class="apercu" href="../pages/bvh.html"><img alt="" src="../thumbs/bvh.png" data-thumb="../thumbs/bvh.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Huit sphères sont réparties en deux groupes de quatre. Le rayon traverse la grande boîte. On teste alors les deux boîtes des groupes. Si le rayon manque celle de gauche, aucune de ses quatre sphères ne peut être touchée. Il reste à examiner celles de droite si leur boîte est traversée.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Si un rayon passe à côté de la grande boîte qui contient les mille objets d’une scène, combien de tests individuels sur ces objets faut-il faire ?</p><details><summary>Voir la réponse expliquée</summary><p>Aucun. Un seul test sur la boîte suffit dans ce cas. Le gain varie selon le trajet du rayon et le chevauchement des boîtes.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">Why one ray should never be tested against a million triangles — and how boxes nested inside boxes cut the number of tests towards log₂ n, the height of a balanced tree (a ray can still enter several branches; the worst case stays linear).</p>
 <p class="lede" lang="fr">Pourquoi ne jamais tester un rayon contre un million de triangles — et comment des boîtes emboîtées ramènent le nombre de tests vers log₂ n, la hauteur d’un arbre équilibré (un rayon peut encore entrer dans plusieurs branches ; le pire cas reste linéaire).</p>
 

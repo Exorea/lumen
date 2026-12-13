@@ -6,12 +6,17 @@
 <title>Lumen 3D · Scene graph (transform hierarchy)</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 2" data-level-fr="Niveau 2">
 <article class="deep">
 
 <h1 lang="en">Scene graph (transform hierarchy)</h1>
-<h1 lang="fr">Graphe de scène (hiérarchie de transformations)</h1>
+<h1 lang="fr">Graphe de scène (hiérarchie de transformations)</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Le bras de robot et sa chaîne</h2><p>Quand tu tournes l’épaule, ta main change de place sans que tu aies bougé le poignet. Chaque articulation ne connaît que son propre mouvement, et l’épaule entraîne tout ce qui vient après. Un bras de robot marche pareil, chaque pièce suit le mouvement de son parent, depuis la base fixe jusqu’au bout de la pince.</p></div>
+<a class="apercu" href="../pages/scene-graph.html"><img alt="" src="../thumbs/scene-graph.png" data-thumb="../thumbs/scene-graph.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Une base porte un bras de 10 centimètres, puis un avant-bras de 10 centimètres. Le bras tourne de 90 degrés vers le haut. L’avant-bras tourne encore de 90 degrés dans le même sens, donc il devient horizontal. La main se retrouve alors à 10 centimètres de hauteur et 10 centimètres à côté de la base.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Une poupée articulée a un avant-bras tourné de 45 degrés par rapport au bras, lui-même tourné de 45 degrés par rapport au tronc. De combien de degrés l’avant-bras est-il tourné par rapport au tronc ?</p><details><summary>Voir la réponse expliquée</summary><p>Les rotations s’ajoutent le long de la chaîne, donc 45 plus 45 donne 90 degrés. La pose du bout dépend de tous les parents traversés, pas seulement du dernier maillon.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">One rule builds every complex 3D object: each part stores only its move relative to its parent, and its true pose is the product of all the moves from the root down.</p>
 <p class="lede" lang="fr">Une seule règle construit chaque objet 3D complexe : chaque partie ne stocke que son mouvement par rapport à son parent, et sa pose réelle est le produit de tous les mouvements depuis la racine.</p>
 

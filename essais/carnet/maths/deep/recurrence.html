@@ -5,12 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raisonnement par récurrence · Pour aller plus loin · Mathématiques · Lumen</title>
 <link rel="stylesheet" href="../lib/deep.css">
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">Mathématiques</a><i>·</i><b>Raisonnement par récurrence</b></nav><span class="lt-acts"><a href="../pages/recurrence.html">▶ Animation</a><span class="lvl">Tle spé</span></span></div></header>
 
 <article class="deep">
-  <h1>Raisonnement par récurrence</h1>
+  <h1>Raisonnement par récurrence</h1><!-- Lumen:entrée --><section class="parcours" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">La rangée de dominos</h2><p>Tu connais l’effet domino, si le premier tombe et que chaque domino fait tomber le suivant, alors tous tombent. Le raisonnement par récurrence fonctionne pareil en mathématiques. On vérifie qu’une propriété est vraie au départ, puis qu’elle se transmet d’un entier à l’autre, et on conclut qu’elle est vraie pour tous les entiers.</p></div>
+<a class="apercu" href="../pages/recurrence.html"><img alt="" src="../thumbs/recurrence.png" data-thumb="../thumbs/recurrence.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Pour n = 1, la somme des entiers de 1 à n vaut bien n(n + 1)/2, soit 1. Supposons la formule vraie pour un entier n. En ajoutant le terme suivant, on obtient n(n + 1)/2 + (n + 1) = (n + 1)(n + 2)/2. C’est la même formule au rang suivant.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>On veut montrer que la somme des n premiers nombres impairs vaut n². Le premier vaut bien 1². Si la somme vaut n² au rang n, que donne l’ajout de l’impair suivant, 2n + 1 ?</p><details><summary>Voir la réponse expliquée</summary><p>La nouvelle somme vaut n² + 2n + 1 = (n + 1)². La propriété passe donc au rang suivant. Comme elle est vraie au départ, elle vaut pour tout entier n ≥ 1.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
   <p class="lede">Prouver une propriété pour tous les entiers, un par un, serait interminable. Le raisonnement par récurrence règle le problème en trois étapes : on démarre, on transmet de proche en proche, et tous les entiers y passent — comme une rangée de dominos.</p>
 
   <h2>L'énoncé</h2>

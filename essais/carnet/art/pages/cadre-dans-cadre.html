@@ -16,4 +16,4 @@ ART.run({T:'Le cadre dans le cadre',L:'Regard',base:{n:1},
  setup(c,m){ m.r=Array.from({length:7},()=>c.el(m.sc,'rect',{stroke:'#c9d3ec','stroke-width':5})); m.s=c.el(m.sc,'circle',{r:13,fill:c.col.c1}); m.up=ART.slider(c,m.ctl,300,496,400,()=>u,v=>{u=v;}); },
  reset(){u=.5;},
  render(c,s,t,m){ const n=c.lerp(s.n,1+u*6,s.fr); let x=500,y=245; m.r.forEach((r,i)=>{const k=Math.pow(.72,i),w=820*k,h=430*k,cx=500+(1-k)*90,cy=245+(1-k)*30; c.set(r,{x:cx-w/2,y:cy-h/2,width:w,height:h,fill:`hsl(222 45% ${12+i*6}%)`,opacity:c.clamp(n-i,0,1)}); if(n-i>.5){x=cx;y=cy;}}); c.set(m.s,{cx:x,cy:y}); m.up(); }});
-</script></body></html>
+</script><!-- Lumen:entrée --><template id="debut"><p>Imagine que tu es dans ta chambre et que la porte ouverte donne sur un couloir, avec au bout une fenêtre sur le jardin. Chaque ouverture fonctionne comme un cadre dans le cadre qui entraine ton regard vers le fond. Plus tu ajoutes de portes ou de fenêtres, plus tu crées de plans dans l’image.</p><p><a href="../deep/cadre-dans-cadre.html">Lire l’exemple et essayer la question →</a></p></template><script src="../../lib/debut.js"></script><!-- /Lumen:entrée --></body></html>

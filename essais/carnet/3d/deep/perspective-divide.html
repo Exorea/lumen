@@ -6,12 +6,17 @@
 <title>Lumen 3D · Perspective divide</title>
 <link rel="stylesheet" href="../lib/deep.css">
 <script src="../lib/deep.js"></script>
-<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script></head>
+<link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../../lib/theme.css"><link rel="stylesheet" href="../lib/atelier.css"><script src="../../lib/theme.js"></script><script defer src="../lib/atelier.js"></script><link rel="stylesheet" href="../../lib/parcours.css"></head>
 <body data-level-en="Level 3" data-level-fr="Niveau 3">
 <article class="deep">
 
 <h1 lang="en">The perspective divide</h1>
-<h1 lang="fr">La division perspective</h1>
+<h1 lang="fr">La division perspective</h1><!-- Lumen:entrée --><section class="parcours" lang="fr" aria-labelledby="titre-depart">
+<div class="ouverture"><div><a class="saut" href="#suite-cours">Accéder au cours ↓</a><h2 id="titre-depart">Pourquoi le lointain paraît petit</h2><p>Sur une longue route droite, les poteaux du bord se resserrent et rapetissent vers l’horizon. Pour dessiner cet effet, chaque point garde sa place réelle mais on l’écrase d’autant plus qu’il est loin. La division perspective traduit cette règle, la profondeur du point réduit la taille de son image à l’écran.</p></div>
+<a class="apercu" href="../pages/perspective-divide.html"><img alt="" src="../thumbs/perspective-divide.png" data-thumb="../thumbs/perspective-divide.png"><span>Voir l’animation →</span></a></div>
+<div class="application"><h3>Un exemple pas à pas</h3><p>Deux lanternes identiques éclairent un mur, l’une posée à 1 mètre de l’œil, l’autre à 2 mètres. La même hauteur 1 devient 1 pour la lanterne proche, et 1 divisé par 2, donc 0,5, pour la lointaine. Diviser par un nombre plus grand rétrécit l’image, voilà pourquoi le lointain paraît petit.</p></div>
+<div class="test-court"><h3>À toi de réfléchir</h3><p>Un point placé à 3 mètres de profondeur a une image de hauteur 0,6 mètre. Multiplier par la profondeur rend-elle la hauteur de départ, et combien vaut-elle ?</p><details><summary>Voir la réponse expliquée</summary><p>Multiplier par 3 donne 1,8 mètre. La division perspective écrase les valeurs vers l’écran, la multiplication permet de revenir à la taille réelle du point dans la scène.</p></details></div>
+<span id="suite-cours"></span></section><!-- /Lumen:entrée -->
 <p class="lede" lang="en">The one division that turns a 3D scene into a picture: a matrix copies depth into a fourth coordinate w, the hardware divides by w, and distant objects shrink.</p>
 <p class="lede" lang="fr">La seule division qui transforme une scène 3D en image : une matrice recopie la profondeur dans une coordonnée w, le matériel divise par w, et les objets lointains rétrécissent.</p>
 
