@@ -2,6 +2,11 @@ window.lumenSubjects={maths:'Mathématiques',physique:'Physique-chimie',svt:'SVT
 (() => {
   const root = document.documentElement;
   const base = new URL('../', document.currentScript.src).href;
+  const icon=document.createElement('link');
+  icon.rel='icon';
+  icon.type='image/svg+xml';
+  icon.href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#182d4e"/><path d="M16 5v22M5 16h22M8 8l16 16M8 24L24 8" stroke="#f8f5eb" stroke-width="3" stroke-linecap="round"/></svg>');
+  document.head.append(icon);
   const home = new URL('../../index.html',base).href;
   const key = 'lumen.carnet.apparence';
   const system = matchMedia('(prefers-color-scheme: dark)');
