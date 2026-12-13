@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>La serre connectée · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "serre",
+  "title": "La serre connectée",
+  "level": "SNT",
+  "notebook": true,
+  "subject": "Objets connectés · SNT",
+  "identity": "Alerte si humidité < 30 %",
+  "question": "Quand la serre envoie-t-elle une alerte ?",
+  "guidance": [
+    "La sonde relève un indice d’humidité.",
+    "Une carte lit la mesure et la transmet à une application.",
+    "La comparaison est stricte. À 30 %, le seuil reste respecté.",
+    "Sous le seuil, l’application avertit la personne qui entretient la serre.",
+    "Le téléphone indique une valeur basse. Aucun arrosage automatique n’est prévu.",
+    "Trouve la valeur la plus élevée du curseur qui déclenche encore une alerte."
+  ],
+  "base": {
+    "x": 60,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Mesurer le sol",
+      "state": {
+        "x": 60,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Transmettre la donnée",
+      "state": {
+        "x": 40,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Tester la limite",
+      "state": {
+        "x": 30,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Envoyer une alerte",
+      "state": {
+        "x": 25,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Lire le téléphone",
+      "state": {
+        "x": 15,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Déclencher au bon moment",
+      "state": {
+        "x": 50,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>La sonde fournit une mesure à la carte qui la transmet. L’application compare la valeur au seuil et décide d’afficher une notification.</p><p>L’indice est fictif. L’étalonnage du capteur et le type de sol changeraient l’interprétation du relevé.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Humidité",
+    "unit": "%",
+    "low": 10,
+    "high": 70,
+    "inc": 5
+  }
+});</script></body></html>

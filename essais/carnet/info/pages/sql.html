@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Interroger une base en SQL · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "sql",
+  "title": "Interroger une base en SQL",
+  "level": "Tle",
+  "notebook": true,
+  "subject": "Bases de données · Tle",
+  "identity": "SELECT · FROM · WHERE",
+  "question": "Comment ne garder que les trajets assez longs ?",
+  "guidance": [
+    "FROM indique dans quelle table chercher les données.",
+    "SELECT ville choisit une seule colonne à afficher.",
+    "WHERE teste la durée de chaque trajet. Les lignes retenues sont colorées.",
+    "La condition ≥ conserve aussi une durée exactement égale au seuil.",
+    "La requête est valide même si aucune ligne ne convient.",
+    "Quel est le plus petit seuil proposé qui conserve exactement deux trajets ?"
+  ],
+  "base": {
+    "x": 0,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Nommer la table",
+      "state": {
+        "x": 0,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Choisir les colonnes",
+      "state": {
+        "x": 5,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Filtrer les lignes",
+      "state": {
+        "x": 10,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Inclure la borne",
+      "state": {
+        "x": 20,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Obtenir un résultat vide",
+      "state": {
+        "x": 30,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Isoler deux trajets",
+      "state": {
+        "x": 15,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>SELECT ville FROM trajets WHERE duree >= 20 renvoie les noms des villes dont la durée atteint au moins vingt minutes. La colonne utilisée dans la condition peut rester absente du résultat.</p><p>Les données sont fictives. Sans clause ORDER BY, SQL ne garantit pas l’ordre des lignes retournées.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Durée minimale",
+    "unit": "min",
+    "low": 0,
+    "high": 30,
+    "inc": 5
+  }
+});</script></body></html>

@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>L’autonomie d’une batterie · Technologie · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "autonomie",
+  "title": "L’autonomie d’une batterie",
+  "level": "5e",
+  "notebook": true,
+  "subject": "Énergie · 5e",
+  "identity": "Durée = énergie / puissance",
+  "question": "Combien de temps peut-on alimenter une lampe de vélo ?",
+  "guidance": [
+    "La batterie fournit ici 24 wattheures d’énergie utilisable. Chaque bloc représente 2 Wh.",
+    "Chaque heure de fonctionnement consomme maintenant 4 Wh.",
+    "La batterie reste identique mais la lampe consomme deux fois plus vite.",
+    "À 16 W, la réserve suffit pour une heure et demie.",
+    "À 6 W, on retrouve quatre heures d’autonomie.",
+    "Choisis la puissance maximale qui permet de tenir au moins trois heures."
+  ],
+  "base": {
+    "x": 2,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Une réserve de 24 Wh",
+      "state": {
+        "x": 2,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Passer à quatre watts",
+      "state": {
+        "x": 4,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Doubler la puissance",
+      "state": {
+        "x": 8,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Comparer les durées",
+      "state": {
+        "x": 16,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Choisir un réglage",
+      "state": {
+        "x": 6,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Prévoir une sortie",
+      "state": {
+        "x": 10,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>La puissance décrit le rythme auquel un appareil utilise l’énergie. À puissance constante, l’énergie consommée en Wh est égale à la puissance en W multipliée par la durée en heures.</p><p>La capacité utilisable est supposée constante. La température, le vieillissement et les pertes dans le circuit peuvent modifier la durée réelle.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Puissance",
+    "unit": "W",
+    "low": 2,
+    "high": 20,
+    "inc": 1
+  }
+});</script></body></html>

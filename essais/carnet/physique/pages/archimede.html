@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen Physique-chimie · Poussée d’Archimède</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<body><script src="../lib/vm.js"></script>
+<script src="../lib/carnet.js"></script><script>
+carnet({
+ notebook:true, split:650, title:'Poussée d’Archimède',level:'4e',
+ subject:'Forces · 4e',identity:'Fₐ = ρ × g × Vᵢₘₘ',
+ question:'Pourquoi un cube plus lourd s’enfonce-t-il davantage sans forcément couler ?',
+ guidance:[
+  'Un cube de 10 cm de côté occupe un litre. Repère la ligne d’eau sur ses dix graduations.',
+  'La partie sous l’eau prend la place de 300 mL d’eau douce. Cette eau aurait une masse de 300 g.',
+  'La Terre attire le cube vers le bas. L’eau le pousse vers le haut avec une force égale au poids de l’eau déplacée.',
+  'On double la masse du cube sans changer sa taille. Pour flotter à nouveau, il doit déplacer deux fois plus d’eau.',
+  'À 900 g, neuf graduations sont sous l’eau. Il ne reste qu’un centimètre au-dessus de la surface.',
+  'Ajuste la masse pour laisser exactement un quart du cube hors de l’eau. Quel volume d’eau déplace-t-il alors ?'
+ ],
+ base:{m:300,water:0,forces:0,handles:0,formula:0},
+ steps:[
+  {caption:'Un cube qui flotte',state:{},dur:6000},
+  {caption:'L’eau déplacée',state:{water:1},dur:6500},
+  {caption:'Deux forces en équilibre',state:{forces:1,formula:1},dur:7600},
+  {caption:'Deux fois plus lourd',state:{m:600},tween:1800,dur:6800},
+  {caption:'Presque sous l’eau',state:{m:900},tween:1800,dur:6000},
+  {caption:'Un quart à l’air libre',state:{m:500,handles:1},hold:true}
+ ],
+ hint:'Fais glisser le curseur de masse',
+ explain:'Le cube est étanche et reste vertical. Chaque position représente un équilibre dans un grand bassin d’eau douce. On néglige la poussée de l’air et on prend g ≈ 10 N/kg. Les deux forces sont dessinées côte à côte pour les comparer. En réalité, elles agissent sur la même verticale.',
+ formula:'<span>Poids = poussée = <b id="force"></b></span><span id="feedback" aria-live="polite"></span>',
+ setup(c){
+  const k=c.col, L=c.layer('bassin'), P=c.layer('panel');
+  const add=c.el, label=(g,x,y,str,fill=k.ink,size=20,anchor='middle')=>{
+   const t=add(g,'text',{x,y,fill,'font-size':size,'font-weight':600,'text-anchor':anchor});
+   t.textContent=str;return t
+  };
+  const path=(g,d,stroke,width=2)=>add(g,'path',{d,stroke,'stroke-width':width,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
+  const rect=(g,x,y,width,height,fill,opts={})=>add(g,'rect',{x,y,width,height,fill,...opts});
+  rect(L,34,250,582,230,k.c4,{'fill-opacity':.10});
+  path(L,'M34 134V464Q34 480 50 480H600Q616 480 616 464V134',k.muted,4);
+  label(L,325,518,'Eau douce  ·  1 g/mL',k.muted,21);
+  this.ripples=add(L,'g',{opacity:.45});
+  for(const [x,y] of [[60,289],[53,371],[51,445],[535,322],[512,404],[465,451]]){
+   path(this.ripples,'M'+x+' '+y+'q10 8 20 0t20 0t20 0',k.c4,2);
+  }
+  this.cube=add(L,'g');
+  rect(this.cube,220,0,210,210,k.panel,{rx:4});
+  rect(this.cube,220,0,210,210,k.c3,{rx:4,'fill-opacity':.16});
+  this.wet=rect(L,220,250,210,0,k.c2,{'fill-opacity':.32});
+  this.frame=add(L,'g');
+  rect(this.frame,220,0,210,210,'none',{rx:4,stroke:k.ink,'stroke-width':3});
+  for(let i=1;i<10;i++)path(this.frame,'M220 '+21*i+'h'+(i===5?29:15),k.ink,2);
+  this.mass=label(this.frame,325,115,'',k.ink,28);
+  path(L,'M34 250H616',k.c4,3);
+  label(L,108,193,"Surface",k.c4,20);path(L,"M108 205V245",k.c4);
+  this.arrows=add(L,'g');
+  this.down=path(this.arrows,'',k.c1,6);
+  this.up=path(this.arrows,'',k.c2,6);
+  this.weight=label(this.arrows,140,0,'Poids',k.c1,22);
+  this.lift=label(this.arrows,510,0,'Poussée',k.c2,22);
+  label(P,684,100,'Masse du cube',k.muted,19,'start');
+  this.read=label(P,972,100,'',k.ink,24,'end');
+  this.slider=add(P,'g');
+  path(this.slider,'M690 145H970',k.line,9);
+  this.track=path(this.slider,'',k.acc,9);
+  label(this.slider,690,186,'200 g',k.muted,17,'start');
+  label(this.slider,970,186,'900 g',k.muted,17,'end');
+  this.knob=add(this.slider,'circle',{cy:145,r:17,fill:k.acc,stroke:k.bg,'stroke-width':3});
+  this.knob.dataset.nom='Masse du cube';
+  this.knob.lumenValeur=()=>Math.round(c.state.m)+' g';
+  c.drag(this.knob,p=>{
+   c.stop('m');c.state.m=c.clamp(200+25*Math.round((p.x-690)/10),200,900);
+  });
+  this.data=add(P,'g');
+  label(this.data,684,240,'Partie immergée',k.muted,19,'start');
+  this.percent=label(this.data,972,240,'',k.c2,24,'end');
+  rect(this.data,690,264,280,22,k.line,{rx:5});
+  this.bar=rect(this.data,690,264,0,22,k.c2,{rx:5});
+  for(let i=1;i<10;i++)path(this.data,'M'+(690+28*i)+' 264v22',k.bg);
+  label(this.data,684,344,'Eau déplacée',k.muted,19,'start');
+  this.volume=label(this.data,972,344,'',k.c2,24,'end');
+  this.balance=add(P,'g');
+  path(this.balance,'M684 372H972',k.line);
+  label(this.balance,684,414,'Poids ↓',k.c1,20,'start');
+  label(this.balance,684,458,'Poussée ↑',k.c2,20,'start');
+  this.values=[414,458].map(y=>label(this.balance,972,y,'',k.ink,23,'end'));
+ },
+ render(c,s,t){
+  this.ripples.setAttribute('transform','translate('+6*Math.sin(t*1.6)+' 0)');
+  const m=Math.round(s.m);
+  const key=[m,s.water,s.forces,s.handles,c.step()].join('/');
+  if(this.last===key)return;
+  this.last=key;
+  const h=210*m/1000, y=250+h-210, mid=306, len=m*.14;
+  for(const g of [this.frame,this.cube])c.set(g,{transform:'translate(0 '+y+')'});
+  c.set(this.wet,{height:h});c.set(this.bar,{width:280*m/1000});
+  c.set(this.data,{opacity:s.water});c.set(this.slider,{opacity:s.handles});
+  c.set(this.arrows,{opacity:s.forces});c.set(this.balance,{opacity:s.forces});
+  c.set(this.mass,{y:m>=500?165:68});
+  this.mass.textContent=this.read.textContent=m+' g';
+  this.percent.textContent=VM.fmt(m/10,m%10?1:0)+' %';
+  this.volume.textContent=m+' mL';
+  const x=690+(m-200)*.4;
+  c.set(this.knob,{cx:x});c.set(this.track,{d:'M690 145H'+x});
+  c.set(this.down,{d:'M140 '+mid+'v'+len+'m-10 -12l10 12 10 -12'});
+  c.set(this.up,{d:'M510 '+(306)+'v-'+len+'m-10 12l10 -12 10 12'});
+  c.set(this.weight,{y:mid+len+32});c.set(this.lift,{y:306-len-18});
+  const force=VM.fmt(m/100,m%10?2:1)+' N';
+  for(const e of [...this.values,document.getElementById('force')])e.textContent=force;
+  document.getElementById('feedback').textContent=c.step()===5?
+    (m===750?'Bravo, 25 % hors de l’eau !':VM.fmt(100-m/10,m%10?1:0)+' % hors de l’eau'):'g ≈ 10 N/kg';
+ }
+});
+</script></body></html>

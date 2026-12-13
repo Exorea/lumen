@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trier un tableau · SNT et NSI · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "donnees",
+  "title": "Trier un tableau",
+  "level": "SNT",
+  "notebook": true,
+  "subject": "Données structurées · SNT",
+  "identity": "Une ligne = un trajet",
+  "question": "Comment trier les distances sans mélanger les villes ?",
+  "guidance": [
+    "Chaque ligne décrit un trajet fictif depuis le même départ. Les en-têtes indiquent les attributs.",
+    "Le trajet de 3 km prend la première place. Son nom et sa durée suivent.",
+    "Cherche la plus petite distance parmi les lignes restantes.",
+    "Échanger une ligne entière préserve les associations entre les trois valeurs.",
+    "Les distances augmentent de haut en bas. Les durées suivent-elles le même ordre ?",
+    "Trouve le premier passage où les cinq distances sont dans l’ordre croissant."
+  ],
+  "base": {
+    "x": 0,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Lire les colonnes",
+      "state": {
+        "x": 0,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Trouver le minimum",
+      "state": {
+        "x": 1,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Fixer le deuxième",
+      "state": {
+        "x": 2,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Conserver les lignes",
+      "state": {
+        "x": 3,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Vérifier le résultat",
+      "state": {
+        "x": 4,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Classer les trajets",
+      "state": {
+        "x": 1,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>À chaque passage, on cherche le minimum des lignes restantes et on échange sa ligne avec la première de cette zone. La zone déjà classée s’agrandit.</p><p>Ces données sont fictives. Pour des distances égales, il faudrait définir un deuxième critère si l’ordre des ex æquo importe.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Passages",
+    "unit": "",
+    "low": 0,
+    "high": 4,
+    "inc": 1
+  }
+});</script></body></html>

@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accéder aux services · Géographie · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "services",
+  "title": "Accéder aux services",
+  "level": "3e",
+  "notebook": true,
+  "subject": "Aménagement · 3e",
+  "identity": "Temps sur le réseau",
+  "question": "Quels villages peuvent rejoindre le centre en une demi-heure ?",
+  "guidance": [
+    "Les habitants des cinq villages rejoignent le même centre de services. Les routes portent des durées.",
+    "Le premier village est à dix minutes du centre. Le trajet vers la suite du réseau passe par lui.",
+    "Pour rejoindre un village plus éloigné, additionne les temps de chaque tronçon parcouru.",
+    "À trente minutes, certains villages restent exclus. Compare les branches du réseau.",
+    "Tous les villages entrent dans le seuil. Le trajet le plus long reste inférieur à une heure.",
+    "Trouve le plus petit temps maximal qui inclut quatre villages."
+  ],
+  "base": {
+    "x": 0,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Localiser le centre",
+      "state": {
+        "x": 0,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Suivre une route",
+      "state": {
+        "x": 10,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Additionner les durées",
+      "state": {
+        "x": 20,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Comparer les branches",
+      "state": {
+        "x": 30,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Élargir la zone accessible",
+      "state": {
+        "x": 60,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Desservir quatre villages",
+      "state": {
+        "x": 15,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>La proximité sur une carte ne suffit pas pour évaluer un trajet. Une route indirecte ou lente peut éloigner un village du service dont dépendent ses habitants.</p><p>Ce réseau fictif utilise des temps fixes et des routes à double sens. Il ignore les correspondances et les variations de circulation.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Temps maximal",
+    "unit": "min",
+    "low": 0,
+    "high": 60,
+    "inc": 5
+  }
+});</script></body></html>

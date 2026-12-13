@@ -1,0 +1,88 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Participation et abstention · SES · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "target": 75,
+  "slug": "participation",
+  "title": "Participation et abstention",
+  "level": "1re",
+  "notebook": true,
+  "subject": "Vote · 1re",
+  "identity": "Votants ÷ inscrits × 100",
+  "question": "Un bulletin blanc compte-t-il dans la participation ?",
+  "guidance": [
+    "Cent personnes sont inscrites dans ce bureau fictif. Chaque personne qui vote compte parmi les votants.",
+    "On garde cinq bulletins blancs ou nuls dans chaque scénario. Ils font partie des bulletins déposés.",
+    "Les suffrages exprimés correspondent aux votants après retrait des bulletins blancs et nuls.",
+    "Les personnes inscrites qui ne sont pas venues voter sont comptées comme abstentionnistes.",
+    "Même si tout le monde vote, les suffrages exprimés restent ici inférieurs au nombre d’inscrits.",
+    "Combien faut-il de votants pour obtenir 70 suffrages exprimés avec cinq bulletins blancs ou nuls ?"
+  ],
+  "base": {
+    "x": 30,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Partir des inscrits",
+      "state": {
+        "x": 30,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Distinguer les bulletins",
+      "state": {
+        "x": 50,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Calculer les exprimés",
+      "state": {
+        "x": 65,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Mesurer l’abstention",
+      "state": {
+        "x": 80,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Tester la participation complète",
+      "state": {
+        "x": 100,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Reconstituer le vote",
+      "state": {
+        "x": 40,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>Le taux de participation rapporte les votants aux inscrits. La part obtenue par un candidat est généralement calculée parmi les suffrages exprimés.</p><p>Données fictives. Le bureau fictif suit la convention française distinguant votants et suffrages exprimés. Les bulletins blancs et nuls restent deux catégories différentes, réunies ici pour le calcul.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Votants",
+    "unit": "",
+    "low": 20,
+    "high": 100,
+    "inc": 5
+  }
+});</script></body></html>

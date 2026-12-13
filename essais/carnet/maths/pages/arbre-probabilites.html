@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Arbre de probabilités</title>
+<link rel="stylesheet" href="../lib/vm.css">
+<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<body>
+<script src="../lib/vm.js"></script>
+<script src="../lib/carnet.js"></script>
+<script>
+/* Arbre de probabilités (3e) : deux tirages avec remise dans une urne de 5 boules
+   (r rouges, 5−r bleues). L'arbre pousse branche par branche, l'épaisseur d'une branche
+   est proportionnelle à sa probabilité, et P(chemin) = produit des branches. */
+const O={x:370,y:80};                                            // urne = racine de l'arbre
+const N1=[{x:200,y:250},{x:540,y:250}];                          // 1er niveau : R, B
+const LF=[{x:115,y:430},{x:285,y:430},{x:455,y:430},{x:625,y:430}]; // feuilles : RR, RB, BR, BB
+const NAMES=['RR','RB','BR','BB'];
+let E={};
+
+carnet({
+  subject:'Probabilités · 3ᵉ',question:'Quelle est la probabilité de tirer une rouge puis une bleue avec remise ?',
+  identity:'P(RB) = P(R) × P(B)',
+  slider:{name:'Boules rouges',prop:'r',values:[1,2,3,4,5]},
+  notes:[
+    ['Cinq boules dans l’urne','Tu as trois boules rouges et deux bleues. Chacune a la même chance d’être tirée.'],
+    ['Le premier tirage','Tu tires une boule au hasard. Tu as trois chances sur cinq d’obtenir une rouge et deux sur cinq d’obtenir une bleue.'],
+    ['On remet la boule','Avant le second tirage, remets la première boule dans l’urne. La composition de l’urne reste identique.'],
+    ['Lis les branches','Une branche épaisse indique une probabilité plus grande. À chaque embranchement, les deux probabilités ont pour somme 1.'],
+    ['Suis le chemin RB','Pour obtenir une rouge puis une bleue, multiplie les probabilités des deux branches. Tu obtiens 3/5 × 2/5 = 6/25.'],
+    ['Quatre issues possibles','Additionne les probabilités des quatre chemins. Tu obtiens 25/25, soit 1.'],
+    ['À toi de remplir l’urne','Fais varier le nombre r de boules rouges. Quelles compositions rendent le chemin RB le plus probable ?']
+  ],
+  results(i,r){
+    if(i<4)return '<div class="stat">Rouges<b style="color:var(--c1)">3</b></div><div class="stat">Bleues<b>2</b></div>';
+    return [r*r,r*(5-r),r*(5-r),(5-r)**2].map((n,j)=>'<div class="stat"><strong>'+NAMES[j]+'</strong><em>'+n+'/25</em><b>'+(n/25).toFixed(2).replace('.',',')+'</b></div>').join('');
+  },
+  title:'Arbre de probabilités', level:'3e',
+  formula:`<span style="color:var(--muted)">P(RB) =</span>
+    ${VM.frac('r','5','var(--c1)')}<span class="eq">×</span>${VM.frac('5−r','5','var(--c4)')}
+    <span class="eq">=</span><span class="frac" style="color:var(--accent)"><span id="fnum">3·2</span><span>25</span></span>
+    <span class="eq">=</span><span id="flive" class="mono" style="color:var(--good);font-weight:700">6/25</span>
+`,
+  base:{urne:0,t1:0,t2:0,probs:0,issues:0,sum:0,formula:0,handles:0,r:3},
+  steps:[
+    {caption:'Cinq boules dans l’urne.',              state:{urne:1}, dur:3800},
+    {caption:'Premier tirage : rouge ou bleue.',       state:{t1:1}, dur:4200},
+    {caption:'Deuxième tirage, avec remise.',          state:{t2:1}, dur:4200},
+    {caption:'Les probabilités sur les branches.',     state:{probs:1}, dur:4200},
+    {caption:'Un chemin = produit des branches.',      state:{issues:1}, dur:4800},
+    {caption:'Les quatre issues somment à 1.',         state:{sum:1,formula:1}, dur:5600},
+    {caption:'Glisse le curseur : change r.',          state:{handles:1}, hold:true},
+  ],
+  setup(c){
+    const {el,col,layer}=c;
+    const fig=layer('fig');
+    const gBr=el(fig,'g'), gLab=el(fig,'g'), gUrn=el(fig,'g'), gNd=el(fig,'g'), gLf=el(fig,'g'), gSm=el(fig,'g');
+    // 6 branches + leurs étiquettes de probabilité
+    E.br=[]; E.bl=[];
+    for(let i=0;i<6;i++){
+      E.br.push(el(gBr,'line',{'stroke-linecap':'round',opacity:0}));
+      E.bl.push(el(gLab,'text',{fill:col.ink,'font-size':21,'font-weight':700,'text-anchor':'middle',opacity:0,
+        stroke:col.bg,'stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'}));
+    }
+    // l'urne est la racine de l'arbre
+    E.urn=el(gUrn,'g',{transform:`translate(${O.x},${O.y})`,opacity:0});
+    el(E.urn,'path',{d:'M-32,-14 L32,-14 C32,12 20,26 0,26 C-20,26 -32,12 -32,-14 Z',fill:col.panel,stroke:col.line,'stroke-width':2.5});
+    el(E.urn,'rect',{x:-36,y:-23,width:72,height:10,rx:5,fill:col.panel,stroke:col.line,'stroke-width':2.5});
+    E.balls=[];
+    for(let i=0;i<5;i++) E.balls.push(el(E.urn,'circle',{cx:-20+i*10,cy:7,r:4.6,fill:col.c4}));
+    const ul=el(E.urn,'text',{x:0,y:-33,'text-anchor':'middle','font-size':17,fill:col.muted}); ul.textContent='urne';
+    // nœuds du 1er niveau (R puis B)
+    E.nd=[];
+    [['R','c1',N1[0]],['B','c4',N1[1]]].forEach(([n,cc,P])=>{
+      const g=el(gNd,'g',{opacity:0});
+      el(g,'circle',{cx:P.x,cy:P.y,r:13,fill:col[cc]});
+      const t=el(g,'text',{x:P.x,y:P.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':18,'font-weight':700,fill:'#ffffff'});
+      t.textContent=n;
+      E.nd.push(g);
+    });
+    // feuilles (issues) + probabilité de chaque issue
+    E.lf=[]; E.pl=[];
+    LF.forEach((P,i)=>{
+      const g=el(gLf,'g',{opacity:0});
+      el(g,'circle',{cx:P.x,cy:P.y,r:19,fill:col.ink});
+      const t=el(g,'text',{x:P.x,y:P.y+1,'text-anchor':'middle','dominant-baseline':'central','font-size':14,'font-weight':700,fill:'#ffffff'});
+      t.textContent=NAMES[i];
+      E.lf.push(g);
+      E.pl.push(el(gLf,'text',{x:P.x,y:P.y+44,'text-anchor':'middle','font-size':20,'font-weight':700,fill:col.acc,class:'mono',opacity:0,
+        stroke:col.bg,'stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'}));
+    });
+    // somme sous l'arbre
+    E.sum=el(gSm,'text',{x:370,y:524,'text-anchor':'middle','font-size':23,'font-weight':700,fill:col.good,opacity:0});
+    E.sum.textContent='Somme des probabilités = 1';
+    c.svg.setAttribute('viewBox','40 0 660 550');
+  },
+  render(c,s,t){
+    const {set,clamp,line,lerp}=c;
+    const rD=clamp(Math.round(s.r),1,5);
+    const p=s.r/5, q=1-p;
+    const A0={x:O.x,y:O.y+26}; // départ des branches, bas de l'urne
+    const BR=[
+      {a:A0,   b:N1[0], col:'c1', pr:p, g:clamp(s.t1*1.6,0,1),      lab:rD+'/5'},
+      {a:A0,   b:N1[1], col:'c4', pr:q, g:clamp(s.t1*1.6-0.6,0,1),  lab:(5-rD)+'/5'},
+      {a:N1[0],b:LF[0], col:'c1', pr:p, g:clamp(s.t2*1.8,0,1),      lab:rD+'/5'},
+      {a:N1[0],b:LF[1], col:'c4', pr:q, g:clamp(s.t2*1.8-0.27,0,1), lab:(5-rD)+'/5'},
+      {a:N1[1],b:LF[2], col:'c1', pr:p, g:clamp(s.t2*1.8-0.54,0,1), lab:rD+'/5'},
+      {a:N1[1],b:LF[3], col:'c4', pr:q, g:clamp(s.t2*1.8-0.8,0,1),  lab:(5-rD)+'/5'}
+    ];
+    const gs=[];
+    BR.forEach((b,i)=>{
+      const g=b.g; gs.push(g);
+      line(E.br[i],b.a,lerp(b.a,b.b,g));
+      set(E.br[i],{stroke:c.col[b.col],'stroke-width':9*b.pr,opacity:(g>0.001&&b.pr>0.001)?1:0});
+      const mid=lerp(b.a,b.b,0.55), dx=b.b.x-b.a.x, dy=b.b.y-b.a.y, l=Math.hypot(dx,dy)||1;
+      const nx=-dy/l, ny=dx/l;
+      let lx=mid.x+nx*22, ly=mid.y+ny*22;
+      if(ly>mid.y+1){ lx=mid.x-nx*22; ly=mid.y-ny*22; } // étiquette au-dessus de la branche
+      set(E.bl[i],{x:lx,y:ly,fill:c.col[b.col],opacity:s.probs*clamp(g*4,0,1)});
+      E.bl[i].textContent=b.lab;
+    });
+    // urne (racine) : les boules rouges suivent r
+    const zoom=1+2*(1-s.t1);
+    set(E.urn,{opacity:s.urne,transform:'translate(370 '+(80+190*(1-s.t1))+') scale('+zoom+')'});
+    E.balls.forEach((b,i)=>set(b,{fill:i<rD?c.col.c1:c.col.c4}));
+    // nœuds du 1er niveau, arrivés quand la branche est tracée
+    set(E.nd[0],{opacity:c.smooth(0.75,1,gs[0])});
+    set(E.nd[1],{opacity:c.smooth(0.75,1,gs[1])});
+    // feuilles : P(issue) = produit des branches
+    const NUM=[rD*rD, rD*(5-rD), rD*(5-rD), (5-rD)*(5-rD)];
+    for(let i=0;i<4;i++){
+      set(E.lf[i],{opacity:c.smooth(0.75,1,gs[2+i])});
+      set(E.pl[i],{opacity:s.issues*clamp(gs[2+i]*4,0,1)});
+      E.pl[i].textContent=NUM[i]+'/25';
+    }
+    set(E.sum,{opacity:s.sum});
+    // valeurs en direct dans la formule
+    const fl=document.getElementById('flive'); if(fl) fl.textContent=NUM[1]+'/25';
+    const fn=document.getElementById('fnum'); if(fn) fn.textContent=rD+'·'+(5-rD);
+  }
+});
+</script>
+</body>
+</html>

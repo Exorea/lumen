@@ -1,0 +1,88 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Des voix aux sièges · SES · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "target": 70,
+  "slug": "scrutin",
+  "title": "Des voix aux sièges",
+  "level": "2de",
+  "notebook": true,
+  "subject": "Science politique · 2de",
+  "identity": "10 sièges à pourvoir",
+  "question": "Le même vote peut-il produire deux répartitions différentes ?",
+  "guidance": [
+    "Deux listes se partagent tous les suffrages exprimés. À 20 % pour A, la liste B recueille les 80 % restants.",
+    "Avec quatre voix sur dix, la liste A obtient quatre des dix sièges dans ce modèle proportionnel.",
+    "À égalité, la simulation suspend la répartition majoritaire. Une règle de départage serait nécessaire.",
+    "Dans la seconde règle, la liste arrivée en tête dans la circonscription unique emporte les dix sièges.",
+    "Repère la place de B dans les deux assemblées. Le résultat varie même si les bulletins restent identiques.",
+    "Règle le vote pour que B obtienne trois sièges à la proportionnelle et aucun avec la règle majoritaire."
+  ],
+  "base": {
+    "x": 20,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Distribuer les voix",
+      "state": {
+        "x": 20,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Répartir à la proportionnelle",
+      "state": {
+        "x": 40,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Observer une égalité",
+      "state": {
+        "x": 50,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Donner tous les sièges au vainqueur",
+      "state": {
+        "x": 60,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Comparer les minorités",
+      "state": {
+        "x": 80,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Restituer trois sièges",
+      "state": {
+        "x": 30,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>Une règle proportionnelle cherche à rapprocher la part des sièges de celle des voix. Un scrutin de liste majoritaire intégral peut amplifier l’avantage du vainqueur.</p><p>Données fictives. Il s’agit de deux règles stylisées à une circonscription. Les scores avancent par dizaines de points pour éviter les arrondis. Aucun système national particulier n’est reproduit.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Voix A",
+    "unit": "%",
+    "low": 10,
+    "high": 90,
+    "inc": 10
+  }
+});</script></body></html>

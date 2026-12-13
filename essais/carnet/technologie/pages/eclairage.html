@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>L’éclairage automatique · Technologie · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "eclairage",
+  "title": "L’éclairage automatique",
+  "level": "5e",
+  "notebook": true,
+  "subject": "Information · 5e",
+  "identity": "Mesurer → décider → agir",
+  "question": "Quand le lampadaire doit-il s’allumer ?",
+  "guidance": [
+    "Le capteur mesure la lumière ambiante au niveau du lampadaire.",
+    "En fin de journée, la mesure exprimée en lux diminue.",
+    "La carte compare la valeur mesurée à un seuil de 50 lux.",
+    "Le programme utilise la condition « strictement inférieur ». À 50 lux, la lampe reste éteinte.",
+    "Le relais ferme le circuit de puissance. La lampe transforme de l’énergie électrique en lumière.",
+    "Trouve la plus grande valeur du curseur pour laquelle la lampe reste allumée."
+  ],
+  "base": {
+    "x": 180,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Observer la rue",
+      "state": {
+        "x": 180,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Acquérir la mesure",
+      "state": {
+        "x": 100,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Comparer au seuil",
+      "state": {
+        "x": 60,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Le cas de l’égalité",
+      "state": {
+        "x": 50,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Commander la lampe",
+      "state": {
+        "x": 40,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Trouver le seuil",
+      "state": {
+        "x": 120,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>Le capteur envoie une information à la carte. La carte traite cette mesure et commande un relais. Le relais distribue l’énergie électrique à la lampe. Le capteur ne fournit donc pas lui-même l’énergie nécessaire à l’éclairage.</p><p>Si la lumière varie autour du seuil, la lampe risque de changer d’état très souvent. Deux seuils distincts permettent de limiter ces commutations.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Éclairement",
+    "unit": "lx",
+    "low": 0,
+    "high": 200,
+    "inc": 10
+  }
+});</script></body></html>

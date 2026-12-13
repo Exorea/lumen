@@ -1,0 +1,69 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lumen · Carnet de géographie</title>
+<link rel="stylesheet" href="lib/carnet.css">
+<style>
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui;width:min(1120px,91%);margin:auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;padding:20px 0;font-size:14px;color:var(--muted)}
+header{border-bottom:1px solid var(--line)}
+header strong{letter-spacing:.15em;color:var(--accent);font-size:20px}
+h1,h2{font:normal clamp(48px,7vw,86px)/1.08 Georgia;letter-spacing:-.05em;margin:40px 0 12px}
+h2{font-size:clamp(26px,2.7vw,34px);margin:10px 0 14px}
+p{color:var(--muted);margin:0 0 30px}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:35px}
+article{border-top:1px solid var(--ink);padding:16px 0 28px;display:flex;flex-direction:column}
+a{text-decoration:none;color:inherit}
+article>a:hover,footer a:hover{color:var(--accent)}
+small{font-weight:700;color:var(--accent);letter-spacing:.1em;text-transform:uppercase}
+img{width:100%;aspect-ratio:1.55;object-fit:contain;display:block;margin:16px 0}
+article p{font-size:15px}
+article div{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:auto;font-size:14px;font-weight:600}
+article div a:first-child{padding:9px 16px;background:var(--ink);color:var(--panel);border-radius:24px}
+article div a:hover{color:var(--accent)}
+article div a:first-child:hover{background:var(--accent);color:white}
+footer{border-top:1px solid var(--line)}
+@media(max-width:720px){main{grid-template-columns:1fr;gap:10px}img{max-height:270px}}
+header label{display:flex;align-items:center;gap:12px}
+input{font:inherit;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:10px 18px;color:var(--ink);width:clamp(170px,32vw,340px)}
+nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:26px}
+nav a{font-size:15px;border-radius:22px;padding:7px 15px;border:1px solid var(--line)}
+nav a:hover{border-color:var(--ink)}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#count{margin-left:auto;font-size:14px;color:var(--muted)}
+main{column-gap:28px;row-gap:14px}
+article div a:last-child{color:var(--muted);font-weight:500}
+article div a:last-child:hover{text-decoration:underline}
+article img{background-image:linear-gradient(#486a9e0d 1px,transparent 1px),linear-gradient(90deg,#486a9e0d 1px,transparent 1px);background-size:18px 18px}
+@media(min-width:721px) and (max-width:1080px){main{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:720px){header strong{font-size:16px}header label span{display:none}nav a{font-size:14px;padding:6px 12px}h1{font-size:clamp(36px,10vw,52px);margin-top:24px}#count{width:100%;margin-top:8px}article div{gap:14px}}
+header .other{margin:0 auto 0 24px;color:var(--accent);font-weight:600}
+@media(max-width:600px){header{flex-wrap:wrap;gap:12px}header .other{margin-left:auto;margin-right:0}header label,header input{width:100%}}
+nav a[href="#niveau-lycee"]{margin-left:10px;border-color:var(--accent)}
+@media(max-width:720px){nav a[href="#niveau-lycee"]{margin-left:0}nav a{padding:6px 10px}}
+</style>
+<link rel="stylesheet" href="../lib/theme.css"><script src="../lib/theme.js"></script>
+<header id="haut"><strong>✳ LUMEN</strong><a class="other" href="../index.html">Maths ↗</a><a class="other" href="../physique/index.html">Physique-chimie ↗</a><a class="other" href="../svt/index.html">SVT ↗</a><label><span>Rechercher</span><input type="search" aria-label="Rechercher une notion" placeholder="Notion, thème…"></label></header>
+<h1>Carnet de géographie</h1>
+<p>Explore les territoires de la 6e à la terminale. Suis une route maritime, compare des cartes et teste tes choix d’aménagement.</p>
+<nav aria-label="Niveau scolaire"><span id="count" aria-live="polite"></span></nav>
+<main></main>
+<footer><a href="https://eduscol.education.gouv.fr/5799/programmes-et-ressources-en-histoire-geographie-voie-gt">Programme du lycée</a><a href="https://www.naturalearthdata.com/about/terms-of-use/">Fonds de carte · Natural Earth</a><a href="#haut">Haut de page ↑</a></footer>
+<script src="lib/catalogue.js"></script>
+<script>
+const levels={'tous':'Tous','6e':'6e','5e':'5e','4e':'4e','3e':'3e','lycee':'Lycée','2de':'2de','1re':'1re','Tle':'Tle'};
+const count=document.querySelector('#count'),input=document.querySelector('input'),main=document.querySelector('main');
+const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+for(const [id,label] of Object.entries(levels)){
+ const a=document.createElement('a');a.textContent=label;a.href='#niveau-'+id;count.before(a);
+}
+function display(){
+ const id=location.hash.replace('#niveau-',''),lvl=levels[id]||'Tous';
+ document.querySelectorAll('nav a').forEach(a=>{if(a.textContent===lvl)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ const words=clean(input.value).split(' ');
+ const list=notions.filter(n=>(lvl==='Tous'||(lvl==='Lycée' ? ['2de','1re','Tle'].includes(n.level) : n.level===lvl))&&words.every(w=>clean([n.title,n.slug,n.theme,n.question,n.level,n.keywords].join(' ')).includes(w)));
+ count.textContent=list.length+' notion'+(list.length===1?'':'s');
+ main.innerHTML=list.map(n=>{
+ const url='pages/'+n.slug+'.html';
+ return '<article><a href="'+url+'"><small>'+n.level+' · '+n.theme+'</small><img alt="" data-thumb="thumbs/'+n.slug+'.png" src="'+(document.documentElement.dataset.theme==='minuit'?'thumbs-minuit':'thumbs')+'/'+n.slug+'.png"><h2>'+n.title+'</h2></a><p>'+n.question+'</p><div><a href="'+url+'">Découvrir →</a><a href="'+url+'?step='+(n.steps-1)+'">Manipuler</a><a href="deep/'+n.slug+'.html">Approfondir</a></div></article>';
+ }).join('')||'<p>Aucune notion trouvée. Essaie un autre mot ou sélectionne « Tous ».</p>';
+}
+input.oninput=display;window.onhashchange=display;window.onpageshow=e=>{if(!e.persisted)display()};display();
+</script></html>

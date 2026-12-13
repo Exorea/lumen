@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen · Aire sous la courbe</title>
+<link rel="stylesheet" href="../lib/vm.css">
+<link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head>
+<body>
+<script src="../lib/vm.js"></script>
+<script src="../lib/carnet.js"></script>
+<script>
+function graph(n,type){
+ const both=type==='both', top=type==='top', color=top?'var(--high)':'var(--low)';
+ const x=t=>42+500*t,y=t=>290-252*t*t;
+ const curve='M42 290 Q292 290 542 38';
+ let s=`<svg class="chart" viewBox="0 0 590 328" role="img" aria-label="Courbe de x au carré avec ${n} rectangles, ${both?'bornes inférieure et supérieure':top?'somme supérieure':'somme inférieure'}">
+ <defs><pattern id="stripes${type}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V7" stroke="var(--high)" stroke-width="2"/></pattern></defs>
+ <g fill="var(--muted)" font-size="16" text-anchor="end">`;
+ for(let i=0;i<=4;i++){
+ let h=290-63*i,w=x(i/4);
+ s+=`<path d="M42 ${h}H557M${w} 38V290" stroke="var(--line)" stroke-dasharray="4 5"/><text x="30" y="${h+5}">${i}</text><text text-anchor="middle" x="${w}" y="315">${String(i/2).replace('.',',')}</text>`;
+ }
+ s+='</g>';
+ let stairs='M42 290';
+ for(let i=0;i<n;i++){
+ let l=x(i/n),w=500/n,a=y(i/n),b=y((i+1)/n),h=top?b:a;
+ stairs+=`V${h}h${w}`;
+ s+=`<rect x="${l}" y="${h}" width="${w}" height="${290-h}" fill="${color}" fill-opacity=".29" stroke="${color}" stroke-width="1.25"/>`;
+ if(both)s+=`<rect x="${l}" y="${b}" width="${w}" height="${a-b}" fill="url(#stripesboth)" stroke="var(--high)" stroke-width="1.3"/>`;
+ }
+ if(!both&&n)s+=`<path d="${stairs} L542 38 Q292 290 42 290Z" fill="url(#stripes${type})"/>`;
+ s+=`<path d="M42 17V290H569" fill="none" stroke="var(--muted)" stroke-width="1.5"/><path d="${curve}" stroke="var(--ink)" stroke-width="3.5" fill="none"/>
+ <g fill="var(--ink)" font-family="Georgia" font-style="italic" font-size="21"><text x="52" y="24">y</text><text x="573" y="296">x</text><text x="88" y="68">f(x) = x²</text></g>`;
+ if(!both&&n<=16)for(let i=0;i<n;i++){
+ let t=(i+Number(top))/n;
+ s+=`<circle cx="${x(t)}" cy="${y(t)}" r="4.5" fill="${color}" stroke="var(--panel)" stroke-width="1.5"/>`;
+ }
+ return s+'</svg>';
+}
+
+let side='base';
+const fmt=x=>x.toFixed(3).replace('.',',');
+function measure(i,n){
+ if(i!==7)side='base';
+ const type=i===7?side:i>=2?'both':'base';
+ const lo=8/3-4/n+4/(3*n*n), hi=lo+8/n;
+ const scene=document.getElementById('vm-scene');
+ scene.innerHTML=graph(i?n:0,type);
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('snap')){
+   if(i===0){
+     const path=scene.querySelector('path[stroke="var(--ink)"]');
+     const length=path.getTotalLength();
+     path.style.strokeDasharray=length;
+     path.animate([{strokeDashoffset:length},{strokeDashoffset:0}],{duration:1100});
+   }else if(i<=2)scene.querySelectorAll('rect').forEach((el,k)=>el.animate([{opacity:0},{opacity:1}],{delay:k*120,duration:450,fill:'backwards'}));
+ }
+ if(!i)scene.querySelector('svg').setAttribute('aria-label','Courbe de x au carré entre 0 et 2');
+ const stat=(label,x,color)=>'<div class="stat">'+label+'<b style="color:var(--'+color+')">'+fmt(x)+'</b></div>';
+ if(i===7){
+   const upper=side==='top';
+   document.getElementById('note').textContent=upper?'La hauteur prise à droite donne des rectangles trop hauts. Les hachures montrent l’aire en trop.':'La hauteur prise à gauche donne des rectangles trop bas. Les hachures montrent l’aire manquante.';
+   return stat('Aire estimée',upper?hi:lo,upper?'high':'low')+stat(upper?'Excédent':'Manque',upper?hi-8/3:8/3-lo,'high')+'<button id="switch">Mesurer à '+(upper?'gauche':'droite')+' ⇄</button>';
+ }
+ if(!i)return '';
+ return '<div class="stat">Rectangles<b>'+n+'</b></div>'+stat('Somme inférieure',lo,'low')+(i>1?stat('Somme supérieure',hi,'high')+stat('Écart',8/n,'ink'):'');
+}
+document.addEventListener('click',e=>{
+ if(e.target.id!=='switch')return;
+ side=side==='top'?'base':'top';
+ document.getElementById('results').innerHTML=measure(7,Math.round(VM.ctx.state.n));
+ document.getElementById('switch').focus({preventScroll:true});
+});
+carnet({
+ title:'Aire sous la courbe',level:'Tle spé',subject:'Terminale spé · Sommes de Riemann',
+ question:'Que change le choix du côté où l’on mesure la hauteur ?',identity:'∫₀² x² dx = 8/3',
+ slider:{name:'Rectangles',prop:'n',values:[2,4,8,16,32,64]},
+ notes:[
+ ['Une aire à mesurer','Entre 0 et 2, la courbe monte. Comment mesurer la surface entre cette courbe et l’axe horizontal ?'],
+ ['En partant de la gauche','Coupe l’intervalle en deux. À gauche, la hauteur du premier rectangle vaut zéro et celle du second vaut un.'],
+ ['Deux bornes','À droite, les hauteurs sont plus grandes. Les hachures indiquent l’écart entre les deux sommes.'],
+ ['Quatre rectangles','La largeur de chaque rectangle passe de 1 à 0,5. Observe ce qui arrive à l’écart.'],
+ ['Huit rectangles','La vraie aire se trouve toujours entre les deux sommes. L’écart ne vaut plus qu’une unité d’aire.'],
+ ['Seize rectangles','Chaque fois que tu doubles le nombre de rectangles, l’écart est divisé par deux. Ici, il vaut 8/n.'],
+ ['Une même limite','Quand n tend vers l’infini, les deux sommes se rapprochent de la même valeur. C’est l’intégrale de x² entre 0 et 2.'],
+ ['À toi de mesurer','Choisis un côté et fais varier le nombre de rectangles.']
+ ],
+ base:{n:2,formula:0},
+ steps:[2,2,2,4,8,16,64,8].map((n,i)=>({state:{n,formula:i===6?1:0},dur:5200,tween:i===7?1:600,hold:i===7})),
+ formula:'<span>lim sₙ = lim Sₙ = 8/3</span>',
+ setup(c){c.svg.setAttribute('viewBox','0 0 590 328')},
+ results:measure
+});
+</script></body></html>

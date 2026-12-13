@@ -1,0 +1,87 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Programmer un robot · Technologie · Lumen</title><link rel="stylesheet" href="../lib/vm.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body><script src="../lib/vm.js"></script><script src="../lib/dessin.js"></script><script src="../lib/carnet.js"></script><script src="../lib/modules.js"></script><script>experience({
+  "slug": "robot",
+  "title": "Programmer un robot",
+  "level": "4e",
+  "notebook": true,
+  "subject": "Programmation · 4e",
+  "identity": "Répéter n fois",
+  "question": "Comment atteindre une cible en répétant deux instructions ?",
+  "guidance": [
+    "Le robot part en bas à gauche. Un motif le déplace de deux cases à droite et d’une case vers le haut.",
+    "Le second motif reprend exactement là où le premier se termine.",
+    "Après trois répétitions, le robot a avancé de six cases à droite et de trois vers le haut.",
+    "Passer par la cible ne suffit pas. Le programme continue tant que le compteur le demande.",
+    "Compare la position finale et celle du drapeau. Les coordonnées doivent toutes les deux correspondre.",
+    "Modifie le nombre de répétitions pour que le robot termine sa course au drapeau."
+  ],
+  "base": {
+    "x": 1,
+    "handles": 0
+  },
+  "steps": [
+    {
+      "caption": "Lire les instructions",
+      "state": {
+        "x": 1,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Répéter la séquence",
+      "state": {
+        "x": 2,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Suivre les coordonnées",
+      "state": {
+        "x": 3,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Dépasser la cible",
+      "state": {
+        "x": 5,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Tester le programme",
+      "state": {
+        "x": 4,
+        "handles": 0
+      },
+      "dur": 6100,
+      "hold": false
+    },
+    {
+      "caption": "Régler la boucle",
+      "state": {
+        "x": 2,
+        "handles": 1
+      },
+      "dur": 6100,
+      "hold": true
+    }
+  ],
+  "hint": "Fais glisser le curseur ou utilise les flèches du clavier",
+  "explain": "<p>Le robot se déplace dans un repère fixe. À chaque passage dans la boucle, sa coordonnée horizontale augmente de deux et sa coordonnée verticale augmente de un.</p><p>Pour atteindre une autre cible avec ce programme, son abscisse doit être le double de son ordonnée et le nombre de répétitions doit être disponible.</p>",
+  "formula": "<span id=\"bilan\"></span>",
+  "param": {
+    "label": "Répétitions",
+    "unit": "",
+    "low": 1,
+    "high": 5,
+    "inc": 1
+  }
+});</script></body></html>
