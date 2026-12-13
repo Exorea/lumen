@@ -1,8 +1,14 @@
 # Lumen
 
-Animations interactives pour comprendre les notions de mathématiques, physique-chimie, mécanique, SVT, informatique, art, infographie 3D, échecs, et des astuces du quotidien.
+[Lumen](https://exorea.github.io/lumen/) propose des fiches interactives du collège au lycée. Recherche une notion par mot-clé ou par classe et choisis l’apparence Jour, Minuit ou Auto.
 
-Site : https://exorea.github.io/lumen/
+Les treize collections couvrent les mathématiques, la physique-chimie, les SVT, la technologie, l’informatique, les arts plastiques, l’histoire, la géographie, les SES, l’infographie 3D et les trois parcours suivants.
+
+- [Astuces du quotidien](essais/carnet/astuces/index.html)
+- [Échecs · Débuter](essais/carnet/echecs/index.html)
+- [Échecs · Progresser](essais/carnet/echecs-jeu/index.html)
+
+Les [collections originales](collections.html) restent accessibles aux anciennes adresses.
 
 ## Droits
 
