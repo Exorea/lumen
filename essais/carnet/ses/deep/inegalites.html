@@ -1,5 +1,38 @@
-<!doctype html><html class="notebook" lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>La courbe de Lorenz · SES · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body>
+<!doctype html><html class="notebook" lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>La courbe de Lorenz · SES · Lumen</title><link rel="stylesheet" href="../lib/deep.css"><link rel="stylesheet" href="../../lib/lumen.css"><link rel="stylesheet" href="../lib/carnet.css"><link rel="stylesheet" href="../lib/dessin.css"><link rel="stylesheet" href="../../lib/contexte.css"><link rel="stylesheet" href="../../lib/theme.css"><script src="../../lib/theme.js"></script></head><body>
 <header class="lumen-top"><div class="lt-in"><nav class="lt-path"><a href="../../index.html">Lumen</a><i>·</i><a href="../index.html">SES</a><i>·</i><b>La courbe de Lorenz</b></nav><span class="lt-acts"><a href="../pages/inegalites.html">Animation</a><span class="lvl">Tle</span></span></div></header>
-<article class="deep"><h1>La courbe de Lorenz</h1><p class="lede">Comment voir si les revenus sont concentrés ?</p><h2>Une répartition cumulée</h2><p>Avant transfert, les cinq groupes reçoivent respectivement 5, 20, 20, 20 et 35 % du revenu. Plus la courbe est proche de la diagonale, plus la répartition est égalitaire dans cette famille de scénarios.</p><div class="formula">Parts cumulées de revenu</div>
-<h2>Ce que suppose le modèle</h2><p>Données fictives. Chaque groupe représente 20 % des ménages. Le modèle suppose des revenus identiques dans chaque groupe. Un point transféré correspond à 1 % du revenu total.</p><h2>À toi de vérifier</h2><p>Combien de points faut-il transférer pour que les 40 % les moins aisés reçoivent ensemble 35 % du revenu ?</p><details><summary>Voir la solution</summary><p>Les deux premiers groupes disposent initialement de 25 %. Un transfert de 10 points porte leur part à 35 %.</p></details>
-<a class="deep-cta" href="../pages/inegalites.html?step=5">Manipuler le schéma →</a></article></body></html>
+<article class="deep"><h1>La courbe de Lorenz</h1><p class="lede">Quelle part du revenu total revient aux 40 % des ménages les moins aisés ?</p><h2>Qui reçoit quelle part du revenu ?</h2>
+<p>Imagine deux villages de 100 ménages. Dans chacun, les habitants se partagent 100 000 € de revenus par mois. La moyenne est donc de 1 000 € par ménage. Dans le premier, chaque ménage reçoit exactement 1 000 €. Dans le second, certains vivent avec 250 € et d’autres avec 1 750 €. La moyenne est la même, mais elle cache une différence essentielle.</p>
+<p><strong>La courbe de Lorenz montre comment un total se répartit dans une population.</strong> Pour la construire, on range les ménages du revenu le plus faible au plus élevé. On avance ensuite dans cette file en additionnant les revenus au fur et à mesure. C’est le sens du mot <em>cumulé</em>.</p>
+<h2>Construire la courbe du second village</h2>
+<p>Formons cinq groupes de vingt ménages. Le premier reçoit en tout 5 000 €, soit 5 % du revenu du village. Le deuxième reçoit 20 000 €, soit 20 %. À eux deux, ils représentent 40 ménages et reçoivent 25 000 €.</p>
+<table class="shares"><caption>Avant tout transfert, dans l’ordre des revenus</caption><thead><tr><th>Groupe</th><th>Part du groupe seul</th><th>Part des ménages cumulée</th><th>Part du revenu cumulée</th></tr></thead>
+<tbody><tr><th>1</th><td>5 %</td><td>20 %</td><td>5 %</td></tr><tr><th>2</th><td>20 %</td><td>40 %</td><td>25 %</td></tr><tr><th>3</th><td>20 %</td><td>60 %</td><td>45 %</td></tr><tr><th>4</th><td>20 %</td><td>80 %</td><td>65 %</td></tr><tr><th>5</th><td>35 %</td><td>100 %</td><td>100 %</td></tr></tbody></table>
+<h2>Lire un point, pas à pas</h2>
+<p>Sur l’axe horizontal, pars de <b>40 % des ménages</b>. Monte jusqu’au point marqué sur la courbe, puis va vers la gauche. Tu lis <b>25 % du revenu</b>. Autrement dit, les 40 ménages les moins aisés reçoivent ensemble un quart du revenu du village. Le deuxième groupe, pris seul, en reçoit 20 %.</p>
+<figure id="lorenz">
+<svg viewBox="0 0 360 310" role="img" aria-labelledby="graph-title graph-desc">
+<title id="graph-title">Part du revenu reçue par les ménages les moins aisés</title><desc id="graph-desc">Avant transfert, les 40 % des ménages les moins aisés reçoivent 25 % des revenus.</desc>
+<g fill="currentColor" font-size="12" font-family="system-ui"><text x="12" y="16">Revenu cumulé (%)</text><text x="184" y="306" text-anchor="middle">Ménages cumulés (%)</text>
+<path d="M48 32H328V272H48Z M48 80H328M48 128H328M48 176H328M48 224H328M104 32V272M160 32V272M216 32V272M272 32V272" fill="none" stroke="var(--line)"/>
+<g text-anchor="end"><text x="39" y="36">100</text><text x="39" y="84">80</text><text x="39" y="132">60</text><text x="39" y="180">40</text><text x="39" y="228">20</text><text x="39" y="276">0</text></g>
+<g text-anchor="middle"><text x="48" y="287">0</text><text x="104" y="287">20</text><text x="160" y="287" font-weight="bold">40</text><text x="216" y="287">60</text><text x="272" y="287">80</text><text x="328" y="287">100</text></g></g>
+<path d="M48 272L328 32" stroke="var(--c1)" stroke-width="2.5" stroke-dasharray="6 4"/>
+<polyline id="courbe" points="48,272 104,260 160,212 216,164 272,116 328,32" stroke="var(--brand)" fill="none" stroke-width="3"/>
+<path id="lecture" d="M160 272V212H48" stroke="var(--c3)" stroke-width="2" stroke-dasharray="3 3" fill="none"/>
+<g id="marque" transform="translate(160 212)" fill="var(--c3)"><circle r="6"/><text id="ord" x="11" y="9" font-family="system-ui" font-weight="bold" font-size="15">25 %</text></g></svg>
+<figcaption>La courbe bleue décrit le village. La diagonale en pointillés représente le partage à parts égales.</figcaption>
+<label for="transfert">Transfert du dernier groupe vers le premier</label>
+<input id="transfert" type="range" min="0" max="15" value="0" step="1">
+<output for="transfert" id="lecture-live">0 € transféré. Les 40 ménages les moins aisés reçoivent 25 % du total.</output>
+<button id="reset-lorenz" type="button">Revenir au départ</button>
+</figure>
+<h2>À quoi sert la diagonale ?</h2>
+<p>Dans le premier village, 40 % des ménages reçoivent 40 % des revenus, et 80 % en reçoivent 80 %. Tous les points sont sur la diagonale. Dans le second village, au départ, l’écart à 40 % vaut 40 − 25, soit <strong>15 points de pourcentage</strong>. Plus la courbe s’écarte vers le bas de cette diagonale, plus le revenu se concentre chez les ménages les plus aisés.</p>
+<p>Essaie de transférer 10 000 € du dernier groupe au premier. Le premier passe de 5 % à 15 % du total, le dernier de 35 % à 25 %. Les trois groupes intermédiaires ne changent pas. À 15 000 €, les cinq parts valent 20 % et les deux tracés se confondent.</p>
+<h2>Ce qu’on ne peut pas conclure</h2>
+<p>Si chaque ménage double son revenu, les montants changent mais chaque part reste identique. La courbe ne bouge donc pas. Deux populations peuvent avoir la même courbe et des niveaux de vie très différents. Ici, les données sont fictives et les ménages d’un même groupe reçoivent tous le même montant.</p>
+<details><summary>Et si je veux connaître la part des plus aisés ?</summary><p>Au départ, les 80 % les moins aisés reçoivent ensemble 65 % du revenu. Le reste revient aux 20 % les plus aisés, soit 100 − 65 = 35 %.</p></details>
+<p class="ref"><a href="https://www.bnsp.insee.fr/ark%3A/12148/bc6p06z40qt.pdf#page=36">Comparer avec un exemple sur les salaires · Bibliothèque de l’Insee</a></p>
+<script src="../lib/lorenz.js"></script>
+<h2>À toi de vérifier</h2><p>Combien de points faut-il transférer pour que les 40 % les moins aisés reçoivent ensemble 35 % du revenu ?</p><details><summary>Voir la solution</summary><p>Les deux premiers groupes disposent initialement de 25 %. Un transfert de 10 points porte leur part à 35 %.</p></details>
+<a class="deep-cta" href="../pages/inegalites.html?step=5">Essayer le défi →</a></article></body></html>

@@ -84,7 +84,7 @@ const notions = [
     "title": "La courbe de Lorenz",
     "level": "Tle",
     "theme": "Justice sociale",
-    "question": "Comment voir si les revenus sont concentrés ?",
+    "question": "Quelle part du revenu total revient aux 40 % des ménages les moins aisés ?",
     "steps": 6
   },
   {

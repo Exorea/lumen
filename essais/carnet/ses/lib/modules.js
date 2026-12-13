@@ -15,7 +15,7 @@ function experience(cfg){
   participation:x=>['Abstention',100-x+' %','Blancs ou nuls',5,'Exprimés',x-5],
   chomage:x=>['Actifs',100,'Chômeurs',100-x,'Taux',100-x+' %'],
   croissance:x=>['Départ',100,'Année 5',fmt(100*(1+x/100)**5),'Cumul',sign(100*((1+x/100)**5-1))+' %'],
-  inegalites:x=>['Premier groupe',5+x+' %','Dernier groupe',35-x+' %','40 % du bas',25+x+' %'],
+  inegalites:x=>['Premier groupe',5+x+' %','Dernier groupe',35-x+' %','40 % les moins aisés',25+x+' %'],
   mobilite:x=>['B vers A',20,'Même groupe',80-x,'Mobilité',20+x+' %']
  };
  const feedback=x=>{

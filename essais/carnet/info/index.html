@@ -46,7 +46,7 @@ header .other{margin:0 auto 0 24px;color:var(--accent);font-weight:600}
 <footer><a href="../../../info/index.html">← Collection d’origine</a><a href="#haut">Haut de page ↑</a></footer>
 <script src="lib/catalogue.js"></script>
 <script>
-const levels={'tous':'Tous','snt':'SNT','premiere':'1re','terminale':'Tle','atelier':'Atelier'};
+const levels={'tous':'Tous','scolaire':'Scolaire','snt':'SNT','premiere':'1re','terminale':'Tle','atelier':'Atelier'};
 const count=document.querySelector('#count'),input=document.querySelector('input'),main=document.querySelector('main');
 const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 for(const [id,label] of Object.entries(levels)){
@@ -56,7 +56,7 @@ function display(){
  const id=location.hash.replace('#niveau-',''),lvl=levels[id]||'Tous';
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#niveau-'+(levels[id]?id:'tous'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const words=clean(input.value).split(' ');
- const list=notions.filter(n=>(lvl==='Tous'||n.level===lvl)&&words.every(w=>clean([n.title,n.slug,n.theme,n.question,n.level].join(' ')).includes(w)));
+ const list=notions.filter(n=>(lvl==='Tous'||(lvl==='Scolaire'&&n.level!=='Atelier')||n.level===lvl)&&words.every(w=>clean([n.title,n.slug,n.theme,n.question,n.level].join(' ')).includes(w)));
  count.textContent=list.length+' notion'+(list.length===1?'':'s');
  main.innerHTML=list.map(n=>{
  const url='pages/'+n.slug+'.html';

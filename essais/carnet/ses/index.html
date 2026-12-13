@@ -56,7 +56,7 @@ function display(){
  const id=location.hash.replace('#niveau-',''),lvl=levels[id]||'Tous';
  document.querySelectorAll('nav a').forEach(a=>{if(a.textContent===lvl)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  const words=clean(input.value).split(' ');
- const list=notions.filter(n=>(lvl==='Tous'||n.level.startsWith(lvl))&&words.every(w=>clean([n.title,n.slug,n.theme,n.question,n.level].join(' ')).includes(w)));
+ const list=notions.filter(n=>(lvl==='Tous'||(lvl==='Scolaire'&&n.level!=='Atelier')||n.level.startsWith(lvl))&&words.every(w=>clean([n.title,n.slug,n.theme,n.question,n.level].join(' ')).includes(w)));
  count.textContent=list.length+' notion'+(list.length===1?'':'s');
  main.innerHTML=list.map(n=>{
  const url='pages/'+n.slug+'.html';
