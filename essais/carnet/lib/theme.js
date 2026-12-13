@@ -1,4 +1,4 @@
-window.lumenSubjects={maths:'Mathématiques',physique:'Physique-chimie',svt:'SVT',technologie:'Technologie',info:'Informatique',art:'Arts plastiques',histoire:'Histoire',geographie:'Géographie',ses:'SES','3d':'Infographie 3D'};
+window.lumenSubjects={maths:'Mathématiques',physique:'Physique-chimie',svt:'SVT',technologie:'Technologie',info:'Informatique',art:'Arts plastiques',histoire:'Histoire',geographie:'Géographie',ses:'SES','3d':'Infographie 3D',astuces:'Astuces du quotidien',echecs:'Échecs · Débuter','echecs-jeu':'Échecs · Progresser'};
 (() => {
   const root = document.documentElement;
   const base = new URL('../', document.currentScript.src).href;
