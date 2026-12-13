@@ -334,5 +334,61 @@ const notions = [
     "theme": "Automatismes",
     "question": "Comment une horloge transforme-t-elle une chute en battements réguliers ?",
     "steps": 6
+  },
+  {
+    "slug": "aile",
+    "title": "L’aile d’avion et la portance",
+    "level": "Atelier",
+    "theme": "Vol et propulsion",
+    "question": "Quelles forces font tenir un avion dans les airs ?",
+    "steps": 7
+  },
+  {
+    "slug": "fusee",
+    "title": "La fusée à étages",
+    "level": "Atelier",
+    "theme": "Vol et propulsion",
+    "question": "Que se passe-t-il quand la fusée éjecte ses gaz au décollage ?",
+    "steps": 6
+  },
+  {
+    "slug": "helicoptere",
+    "title": "Hélice et rotor d’hélicoptère",
+    "level": "Atelier",
+    "theme": "Vol et propulsion",
+    "question": "Comment une pale produit-elle la force qui fait voler l'hélicoptère ?",
+    "steps": 7
+  },
+  {
+    "slug": "serrure",
+    "title": "La serrure à goupilles",
+    "level": "Atelier",
+    "theme": "Mécanismes",
+    "question": "Pourquoi une mauvaise clé empêche-t-elle le barillet de tourner ?",
+    "steps": 6
+  },
+  {
+    "slug": "sous-marin",
+    "title": "Les ballasts du sous-marin",
+    "level": "Atelier",
+    "theme": "Mécanismes",
+    "question": "Comment les ballasts permettent-ils au sous-marin de plonger puis remonter ?",
+    "steps": 6
+  },
+  {
+    "slug": "turboreacteur",
+    "title": "Le turboréacteur",
+    "level": "Atelier",
+    "theme": "Vol et propulsion",
+    "question": "Comment le turboréacteur transforme-t-il l'air en poussée pour l'avion ?",
+    "steps": 7
+  },
+  {
+    "slug": "wankel",
+    "title": "Le moteur rotatif Wankel",
+    "level": "Atelier",
+    "theme": "Mécanismes",
+    "question": "Comment un triangle tournant remplace-t-il les pistons d'un moteur classique ?",
+    "steps": 7
   }
 ];

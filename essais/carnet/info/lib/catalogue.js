@@ -190,5 +190,189 @@ const notions = [
     "theme": "Algorithmique",
     "question": "Que change un doublement de la taille des données ?",
     "steps": 6
+  },
+  {
+    "slug": "activation",
+    "title": "Les fonctions d'activation",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Pourquoi ajouter une fonction non linéaire entre deux couches ?",
+    "steps": 7
+  },
+  {
+    "slug": "attention",
+    "title": "L’attention",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Quels indices relient le pronom « il » au renard ?",
+    "steps": 7
+  },
+  {
+    "slug": "bascule",
+    "title": "La mémoire : la bascule",
+    "level": "Atelier",
+    "theme": "Machines et langages",
+    "question": "Comment deux portes logiques retiennent-elles un seul bit de mémoire ?",
+    "steps": 8
+  },
+  {
+    "slug": "chiffrement",
+    "title": "Le chiffrement",
+    "level": "Atelier",
+    "theme": "Données",
+    "question": "Pourquoi le chiffre de César protège-t-il mal un message ?",
+    "steps": 7
+  },
+  {
+    "slug": "cnn",
+    "title": "Les réseaux convolutifs (CNN)",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Comment des filtres qui repèrent des contours aident-ils à reconnaître un chat ?",
+    "steps": 7
+  },
+  {
+    "slug": "compilation",
+    "title": "La compilation",
+    "level": "Atelier",
+    "theme": "Machines et langages",
+    "question": "À quel moment les instructions sont-elles traduites ?",
+    "steps": 6
+  },
+  {
+    "slug": "descente-gradient",
+    "title": "La descente de gradient",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Pourquoi la descente de gradient hésite-t-elle entre pas trop grand et trop petit ?",
+    "steps": 8
+  },
+  {
+    "slug": "echantillonnage",
+    "title": "Son : échantillonnage",
+    "level": "Atelier",
+    "theme": "Données",
+    "question": "Que perd-on quand on mesure trop rarement un signal sonore ?",
+    "steps": 7
+  },
+  {
+    "slug": "embeddings",
+    "title": "Les plongements (embeddings)",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Pourquoi le mot roi se retrouve-t-il près de reine ?",
+    "steps": 7
+  },
+  {
+    "slug": "hachage",
+    "title": "Le hachage",
+    "level": "Atelier",
+    "theme": "Données",
+    "question": "Pourquoi deux textes identiques donnent-ils toujours la même empreinte ?",
+    "steps": 7
+  },
+  {
+    "slug": "hallucinations",
+    "title": "Les hallucinations",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Comment repérer une réponse plausible mais inventée ?",
+    "steps": 6
+  },
+  {
+    "slug": "hasard",
+    "title": "Le hasard",
+    "level": "Atelier",
+    "theme": "Données",
+    "question": "Les générateurs de nombres aléatoires sont-ils vraiment imprévisibles ?",
+    "steps": 6
+  },
+  {
+    "slug": "machine-turing",
+    "title": "La machine de Turing",
+    "level": "Atelier",
+    "theme": "Machines et langages",
+    "question": "Comment une simple tête de lecture peut-elle effectuer n'importe quel calcul ?",
+    "steps": 8
+  },
+  {
+    "slug": "perceptron",
+    "title": "Le neurone et le perceptron",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Comment un neurone artificiel sépare-t-il deux groupes de points ?",
+    "steps": 5
+  },
+  {
+    "slug": "pre-entrainement",
+    "title": "Pré-entraînement et ajustement",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Que change l’ajustement d’un modèle après son premier entraînement ?",
+    "steps": 7
+  },
+  {
+    "slug": "predire-token",
+    "title": "Prédire le mot suivant",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Pourquoi le mot choisi change-t-il alors que le modèle reste identique ?",
+    "steps": 8
+  },
+  {
+    "slug": "programme",
+    "title": "Des machines à calculer au programme",
+    "level": "Atelier",
+    "theme": "Machines et langages",
+    "question": "Que se passe-t-il quand une machine calcule toute seule ?",
+    "steps": 7
+  },
+  {
+    "slug": "regression",
+    "title": "La régression",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Comment tracer la meilleure droite parmi quatre points dispersés ?",
+    "steps": 6
+  },
+  {
+    "slug": "retropropagation",
+    "title": "La rétropropagation",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Comment un réseau apprend-il de ses erreurs de prédiction ?",
+    "steps": 6
+  },
+  {
+    "slug": "sur-apprentissage",
+    "title": "Le sur-apprentissage",
+    "level": "Atelier",
+    "theme": "Apprentissage automatique",
+    "question": "Pourquoi un modèle qui colle aux exemples échoue ailleurs ?",
+    "steps": 7
+  },
+  {
+    "slug": "temperature",
+    "title": "La température et l’échantillonnage",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Pourquoi le même modèle donne-t-il des réponses différentes selon un réglage ?",
+    "steps": 6
+  },
+  {
+    "slug": "tokens",
+    "title": "Les tokens",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Que voit réellement le modèle quand tu lui envoies une phrase ?",
+    "steps": 6
+  },
+  {
+    "slug": "transformer",
+    "title": "Le transformer",
+    "level": "Atelier",
+    "theme": "IA générative",
+    "question": "Comment un modèle lit-il toute une phrase en parallèle ?",
+    "steps": 8
   }
 ];

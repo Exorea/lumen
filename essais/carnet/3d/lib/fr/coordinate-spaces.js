@@ -1,0 +1,31 @@
+/* French dictionary for pages/coordinate-spaces.html */
+window.VM_FR = {
+  strings: {
+    "Coordinate spaces": "Espaces de coordonnées",
+    "Lumen 3D · Coordinate spaces": "Lumen 3D · Espaces de coordonnées",
+    "✋ drag the yaw ring in panel 1, or the camera slider": "✋ fais glisser l'anneau de lacet (panneau 1) ou le curseur de la caméra",
+    "The house in object space.": "La maison dans l'espace objet.",
+    "The Model matrix places it.": "La matrice de modèle la place.",
+    "View: camera at the origin.": "Vue : la caméra à l'origine.",
+    "Projection and ÷w give pixels.": "Projection et ÷w donnent des pixels.",
+    "One vertex, four spaces.": "Un sommet, quatre espaces.",
+    "The full transform chain.": "Toute la chaîne de transformation.",
+    "Drag the two yaw controls.": "Fais glisser les deux commandes de lacet.",
+    "Model": "Modèle",
+    "View": "Vue",
+    "object space": "espace objet",
+    "world space": "espace monde",
+    "view space": "espace vue",
+    "screen space": "espace écran",
+    "camera": "caméra",
+    "camera looks down −z": "la caméra regarde vers −z",
+    "camera looks down −z · w = −z =": "la caméra regarde vers −z · w = −z =",
+    ") px · screen 320 × 240 px": ") px · écran 320 × 240 px",
+    "roof tip p": "pointe du toit p",
+    "yaw": "rot.",
+    "camera yaw": "lacet de la caméra",
+  },
+  patterns: [
+    ["camYaw = ([-0-9.]+) rad", "camYaw = $1 rad"],
+  ],
+};

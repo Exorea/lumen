@@ -1,0 +1,28 @@
+/* French dictionary for pages/ortho-vs-perspective.html */
+window.VM_FR = {
+  strings: {
+    "Orthographic vs perspective": "Orthographique vs perspective",
+    "Lumen 3D · Orthographic vs perspective": "Lumen 3D · Orthographique vs perspective",
+    "✋ drag the slider": "✋ fais glisser le curseur",
+    "Four cubes in a row.": "Quatre cubes en rangée.",
+    "An eye looks along the row.": "Un œil suit la rangée.",
+    "Rays converge at the eye.": "Les rayons convergent vers l'œil.",
+    "The picture: cubes shrink away.": "L'image : les cubes rétrécissent au loin.",
+    "Pulling the eye back.": "On éloigne l'œil.",
+    "Eye at infinity: orthographic.": "Œil à l'infini : orthographique.",
+    "Back to perspective again.": "Retour à la perspective.",
+    "Drag the slider.": "Glisse le curseur.",
+    "top view": "vue de dessus",
+    "eye": "œil",
+    "vanishing point": "point de fuite",
+    "games, film": "jeux, film",
+    "CAD, maps": "CAO, cartes",
+    "the picture": "l'image",
+    "perspective": "perspective",
+    "orthographic": "orthographique",
+    "PERSPECTIVE": "PERSPECTIVE",
+    "ORTHOGRAPHIC": "ORTHOGRAPHIQUE",
+    "view along +z ·": "vue le long de +z ·",
+  },
+  patterns: [],
+};

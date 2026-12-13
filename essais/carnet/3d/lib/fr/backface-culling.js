@@ -1,0 +1,32 @@
+/* French dictionary for pages/backface-culling.html */
+window.VM_FR = {
+  strings: {
+    "Back-face culling": "Élimination des faces arrière",
+    "Lumen 3D · Back-face culling": "Lumen 3D · Élimination des faces arrière",
+    "✋ drag to orbit · tap the chip": "✋ fais glisser pour orbiter · touche la puce",
+    "A closed mesh, turning slowly.": "Un maillage fermé, en rotation lente.",
+    "Each face has a normal.": "Chaque face a une normale.",
+    "Front or back? Test n · v.": "Face avant ou arrière ? Teste n · v.",
+    "n · v ≤ 0: culled.": "n · v ≤ 0 : rejetée.",
+    "Back faces are never drawn.": "Les faces arrière ne sont jamais dessinées.",
+    "One face, tested up close.": "Une face, testée de près.",
+    "The same test, seen from the side.": "Le même test, vu de côté.",
+    "Drag to orbit. Tap the chip.": "Fais glisser pour orbiter. Touche la puce.",
+    "cull if": "rejet si",
+    "= camera − face centre)": "= caméra − centre de la face)",
+    "FACES PER FRAME": "FACES PAR IMAGE",
+    "drawn": "dessinées",
+    "culled": "rejetées",
+    "saved": "économisées",
+    "picked face": "face choisie",
+    "SIDE VIEW": "VUE DE CÔTÉ",
+    "eye": "œil",
+    "culled wireframe": "filaire des rejetées",
+  },
+  patterns: [
+    ["n·v = ([-+0-9.]+)", "n·v = $1"],
+    ["([0-9]+) %", "$1 %"],
+    ["([-+0-9.]+) → keep", "$1 → garder"],
+    ["([-+0-9.]+) → cull", "$1 → rejeter"],
+  ],
+};

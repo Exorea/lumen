@@ -1,0 +1,30 @@
+/* French dictionary for pages/frustum-clipping.html */
+window.VM_FR = {
+  strings: {
+    "View frustum and clipping": "Tronc de vue et découpe",
+    "Lumen 3D · View frustum and clipping": "Lumen 3D · Tronc de vue et découpe",
+    "✋ drag the view direction and the fov": "✋ fais glisser la direction de vue et le fov",
+    "A camera and some objects.": "Une caméra et quelques objets.",
+    "The view frustum appears.": "Le tronc de vue apparaît.",
+    "Objects outside are culled.": "Les objets extérieurs sont rejetés.",
+    "Clip the crossing triangle.": "On découpe le triangle traversant.",
+    "Same across the near plane.": "Idem sur le plan proche.",
+    "Only survivors reach the picture.": "Seuls les survivants atteignent l'image.",
+    "Drag the view and the fov.": "Glisse la vue et le fov.",
+    "keep": "garder",
+    "if": "si",
+    "for every plane": "pour chaque plan",
+    "° · culled =": "° · rejetés =",
+    "near plane": "plan proche",
+    "far plane": "plan éloigné",
+    "side plane": "plan latéral",
+    "camera": "caméra",
+    "new vertex": "nouveau sommet",
+    "culled:": "rejetés :",
+    "what the camera sees (one row)": "ce que voit la caméra (une ligne)",
+    "view": "vue",
+  },
+  patterns: [
+    ["fov ([-0-9.]+)°", "fov $1°"],
+  ],
+};

@@ -1,4 +1,4 @@
-window.lumenSubjects={maths:'Mathématiques',physique:'Physique-chimie',svt:'SVT',technologie:'Technologie',info:'Informatique',art:'Arts plastiques',histoire:'Histoire',geographie:'Géographie',ses:'SES'};
+window.lumenSubjects={maths:'Mathématiques',physique:'Physique-chimie',svt:'SVT',technologie:'Technologie',info:'Informatique',art:'Arts plastiques',histoire:'Histoire',geographie:'Géographie',ses:'SES','3d':'Infographie 3D'};
 (() => {
   const root = document.documentElement;
   const base = new URL('../', document.currentScript.src).href;

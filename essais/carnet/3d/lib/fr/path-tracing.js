@@ -1,0 +1,32 @@
+/* French dictionary for pages/path-tracing.html */
+window.VM_FR = {
+  strings: {
+    "Path tracing and noise": "Lancer de rayons et bruit",
+    "Lumen 3D · Path tracing and noise": "Lumen 3D · Lancer de rayons et bruit",
+    "✋ drag the samples slider": "✋ fais glisser le curseur d'échantillons",
+    "A box room with one light.": "Une boîte avec une seule lumière.",
+    "A camera ray hits the floor.": "Un rayon de caméra touche le sol.",
+    "A cosine-weighted random bounce.": "Un rebond aléatoire pondéré en cosinus.",
+    "A path that reaches the light.": "Un chemin qui atteint la lumière.",
+    "A missed path contributes black.": "Un chemin raté n'apporte que du noir.",
+    "One path per pixel: very noisy.": "Un chemin par pixel : très bruité.",
+    "Noise fades like 1/√N.": "Le bruit diminue comme 1/√N.",
+    "Drag the slider to change N.": "Glisse le curseur pour changer N.",
+    "light": "lumière",
+    "2D cross-section": "coupe 2D",
+    "eye": "œil",
+    "path-traced render · 48 × 32 pixels": "rendu par lancer de rayons · 48 × 32 pixels",
+    "colour bleeding": "débordement de couleur",
+    "samples per pixel": "échantillons par pixel",
+    "noise ∝ 1/√N": "bruit ∝ 1/√N",
+    "every pixel averages N paths": "chaque pixel moyenne N chemins",
+    "error": "erreur",
+    "L(path": "L(chemin",
+    "· max 3 bounces": "· max 3 rebonds",
+  },
+  patterns: [
+    ["pixel \\(([-0-9.]+), ([-0-9.]+)\\) reaches the light", "pixel ($1, $2) atteint la lumière"],
+    ["pixel \\(([-0-9.]+), ([-0-9.]+)\\) misses → contributes black", "pixel ($1, $2) rate la lumière → noir"],
+    ["N = ([-0-9.]+)", "N = $1"],
+  ],
+};
