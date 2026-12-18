@@ -63,10 +63,10 @@ function experience(cfg){
   dot(g,0,-9,6,col,'none');wire(g,'M-10 12V6Q-10 -1 0 -1T10 6V12Z',col,1,col)
  };
  const legend=(u,v,col,name)=>{D(u,v-6,col,8);T(u+16,v,name,k.ink,18,'start')};
- const graph=(nx,ny,a,b,xLabel,yLabel)=>{
+ const graph=(nx,ny,a,b,xLabel,yLabel,fs=17)=>{
   const X=j=>94+j*492/nx,Y=j=>407-(j-a)*300/(b-a);
-  for(let i=0;i<=ny;i++){const value=a+i*(b-a)/ny,y=Y(value);L(94,y,586,y);T(77,y+6,fmt(value),k.muted,17,'end')}
-  for(let i=0;i<=nx;i++){L(X(i),407,X(i),415,k.muted,1.5);T(X(i),438,id==='croissance'?i:i*20,k.muted,17)}
+  for(let i=0;i<=ny;i++){const value=a+i*(b-a)/ny,y=Y(value);L(94,y,586,y);T(77,y+6,fmt(value),k.muted,fs,'end')}
+  for(let i=0;i<=nx;i++){L(X(i),407,X(i),415,k.muted,1.5);T(X(i),438,id==='croissance'?i:i*20,k.muted,fs)}
   L(94,105,94,407,k.muted);L(94,407,586,407,k.muted);
   T(94,88,yLabel,k.muted,17,'start');T(340,474,xLabel,k.muted,18);
   return [X,Y]
@@ -187,7 +187,7 @@ function experience(cfg){
    legend(105,518,blue,'Taux constant');legend(335,518,gold,'Montant constant')
   }
   if(id==='inegalites'){
-   const [X,Y]=graph(5,5,0,100,'Ménages cumulés en %','Revenu cumulé en %');
+   const [X,Y]=graph(5,5,0,100,'Ménages cumulés en %','Revenu cumulé en %',22);
    const p=[0,5+x,25+x,45+x,65+x,100].map((n,i)=>[X(i),Y(n)]);
    path(p,'none',0,mix(blue,13));dash(L(X(0),Y(0),X(5),Y(100),gold,3));path(p,blue,4);
    dash(L(X(2),Y(0),X(2),p[2][1],green));p.forEach(([u,v],i)=>D(u,v,i===2?green:blue,i===2?9:6));

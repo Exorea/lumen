@@ -16,7 +16,7 @@
 <h2>L'idée</h2>
 <p>Pendant l'entraînement, le réseau reçoit un exemple, calcule une sortie, et on compare cette sortie à la réponse attendue. L'écart entre les deux est une erreur. Pour la réduire, il faut corriger les <b>poids</b>, c'est-à-dire les nombres qui règlent la force de chaque connexion. Mais de combien corriger chaque poids ? Rien ne dit qu'ils sont également responsables. La rétropropagation calcule d'abord la <b>part d'erreur</b> de chaque poids, en faisant remonter l'erreur de la sortie vers l'entrée, couche par couche. Une fois toutes les parts connues, elle corrige tous les poids en même temps, d'un petit pas dans le sens qui fait baisser l'erreur.</p>
 <div class="formula">Pour chaque poids : Δw = − ε × part d'erreur du poids<br>ε (epsilon) : le pas d'apprentissage, un petit nombre, par exemple 0,1<br>La somme des parts de toutes les connexions vaut l'erreur totale.</div>
-<p>Le signe − veut dire qu'on corrige dans le sens qui fait baisser l'erreur, comme une bille qu'on pousse vers le bas d'une pente.</p>
+<p>Le signe − veut dire qu'on corrige dans le sens qui fait baisser l'erreur, comme une bille qu'on pousse vers le bas d'une pente. La part d'erreur d'un poids ne dit pas ce que ce poids a déjà apporté au calcul : elle dit de combien l'erreur bougerait si on changeait ce poids d'un tout petit peu. Son signe donne le sens de la correction : part positive, augmenter le poids ferait monter l'erreur, donc on le baisse. Part négative, augmenter le poids ferait baisser l'erreur, donc on l'augmente.</p>
 
 <h2>Comment ça marche, pas à pas</h2>
 <figure class="fig">

@@ -29,7 +29,7 @@
 <p>Les étapes sont des matrices et la multiplication est associative : tout le trajet tient en une seule chaîne ; la seule étape non matricielle, la division par <code>w</code>, est celle où se produit la perspective. Savoir dans quel espace vit un nombre, c’est déjà la moitié du débogage d’un moteur de rendu.</p>
 </div>
 <div class="formula">
-<span class="c3">p_screen</span> = <span style="color:var(--muted)">Viewport</span> · (<span class="c4">P</span> · <span class="c2">V</span> · <span class="acc">M</span> · <span class="c3">p</span>) ÷ w<br>
+<span class="c3">p_screen</span> = <span style="color:var(--muted)">Viewport</span>((<span class="c4">P</span> · <span class="c2">V</span> · <span class="acc">M</span> · <span class="c3">p</span>) ÷ w)<br>
 <span class="c1">p_world</span> = <span class="acc">M</span> · <span class="c3">p</span> &nbsp;·&nbsp; <span class="c2">p_view</span> = <span class="c2">V</span> · <span class="c1">p_world</span> &nbsp;·&nbsp; <span class="good">w = −z &gt; 0</span> <span lang="en">in view space</span><span lang="fr">dans l’espace vue</span><br>
 <span class="c3">u</span> = <span class="frac"><span>ndc<sub>x</sub> + 1</span><span>2</span></span> · <span style="color:var(--muted)">W</span> ,&nbsp; <span class="c3">v</span> = <span class="frac"><span>1 − ndc<sub>y</sub></span><span>2</span></span> · <span style="color:var(--muted)">H</span> &nbsp;·&nbsp; <span lang="en">screen</span><span lang="fr">écran</span> W × H px
 </div>

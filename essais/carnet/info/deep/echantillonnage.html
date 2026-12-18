@@ -29,7 +29,7 @@ il faut mesurer à plus de 2 × f<sub>max</sub> fois par seconde : f<sub>max</su
   <circle cx="235" cy="50" r="4" fill="var(--c1)"/>
   <text x="235" y="36" text-anchor="middle" font-size="13" fill="var(--c1)">une mesure</text>
   <path d="M60 110 H77.5 V67.6 H95 V50 H112.5 V67.6 H130 V110 H147.5 V152.4 H165 V170 H182.5 V152.4 H200 V110 H217.5 V67.6 H235 V50 H252.5 V67.6 H270 V110 H287.5 V152.4 H305 V170 H322.5 V152.4 H340 V110 H357.5 V67.6 H375 V50 H392.5 V67.6 H410 V110 H427.5 V152.4 H445 V170 H462.5 V152.4 H480 V110 H497.5 V67.6 H515 V50 H532.5 V67.6 H550 V110 H567.5 V152.4 H585 V170 H602.5 V152.4 H620" fill="none" stroke="var(--c3)" stroke-width="3"/>
-  <text x="320" y="204" text-anchor="middle" font-size="13" fill="var(--muted)">1,5 mesure par période : la reconstitution est 3 fois plus lente</text>
+  <text x="320" y="204" text-anchor="middle" font-size="13" fill="var(--muted)">une mesure toutes les 1,5 périodes : la reconstitution est 3 fois plus lente</text>
   <line x1="55" y1="245" x2="625" y2="245" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="4 6"/>
   <path d="M60 245 C71.7 205, 83.3 205, 95 245 C106.7 285, 118.3 285, 130 245 C141.7 205, 153.3 205, 165 245 C176.7 285, 188.3 285, 200 245 C211.7 205, 223.3 205, 235 245 C246.7 285, 258.3 285, 270 245 C281.7 205, 293.3 205, 305 245 C316.7 285, 328.3 285, 340 245 C351.7 205, 363.3 205, 375 245 C386.7 285, 398.3 285, 410 245 C421.7 205, 433.3 205, 445 245 C456.7 285, 468.3 285, 480 245 C491.7 205, 503.3 205, 515 245 C526.7 285, 538.3 285, 550 245 C561.7 205, 573.3 205, 585 245 C596.7 285, 608.3 285, 620 245" fill="none" stroke="var(--c2)" stroke-width="2"/>
   <circle cx="77.5" cy="215" r="4" fill="var(--c1)"/>
@@ -40,14 +40,14 @@ il faut mesurer à plus de 2 × f<sub>max</sub> fois par seconde : f<sub>max</su
   <circle cx="602.5" cy="275" r="4" fill="var(--c1)"/>
   <path d="M77.5 215 C112.5 215, 147.5 275, 182.5 275 C217.5 275, 252.5 215, 287.5 215 C322.5 215, 357.5 275, 392.5 275 C427.5 275, 462.5 215, 497.5 215 C532.5 215, 567.5 275, 602.5 275" fill="none" stroke="var(--accent)" stroke-width="3"/>
 </svg>
-<figcaption>En haut, l'onde continue (turquoise) est mesurée par les barres orange, 8 fois par période : la reconstitution en escalier (jaune) la suit bien. En bas, une onde plus aiguë (période deux fois plus courte) n'est mesurée que 1,5 fois par période (points orange) : la courbe reconstruite (violet) est une onde trois fois plus lente.</figcaption>
+<figcaption>En haut, l'onde continue (turquoise) est mesurée par les barres orange, 8 fois par période : la reconstitution en escalier (jaune) la suit bien. En bas, une onde plus aiguë (période deux fois plus courte) n'est mesurée qu'une fois toutes les 1,5 périodes (points orange) : la courbe reconstruite (violet) est une onde trois fois plus lente.</figcaption>
 </figure>
 <ol>
   <li>L'onde arrive, continue et lisse : la pression de l'air monte et descend en douceur, sans à-coups.</li>
   <li>On choisit des instants de mesure régulièrement espacés. À chaque instant, on note un seul nombre : la hauteur de l'onde. C'est un échantillon.</li>
   <li>On ne garde que ces nombres ; l'onde continue elle-même est jetée. Pour réécouter le son, l'ordinateur reconstruit une courbe à partir des mesures, ici en escalier.</li>
   <li>Quand les mesures sont fréquentes (8 par période sur la figure), l'escalier colle à l'onde d'origine. Le son reconstruit est presque identique à l'original.</li>
-  <li>Quand les mesures sont trop espacées (1,5 par période), les échantillons tombent sur des valeurs qui alternent sans suivre le rythme réel : la courbe reconstruite est une onde trois fois plus lente. Le son aigu est devenu un son grave.</li>
+  <li>Quand les mesures sont trop espacées (une toutes les 1,5 périodes), les échantillons tombent sur des valeurs qui alternent sans suivre le rythme réel : la courbe reconstruite est une onde trois fois plus lente. Le son aigu est devenu un son grave.</li>
 </ol>
 <div class="note good"><b>Exemple chiffré.</b> Sur un CD, on mesure la pression de l'air 44 100 fois par seconde, sur deux voies (stéréo), avec des nombres de 2 octets chacun. Par seconde : 44 100 × 2 × 2 = 176 400 octets. Par minute : 176 400 × 60 = 10 584 000 octets, soit environ 10,6 Mo. La règle de Nyquist donne la limite théorique : 44 100 ÷ 2 = 22 050 Hz, juste au-dessus des 20 000 Hz que l'oreille humaine entend au maximum.</div>
 

@@ -22,7 +22,7 @@ const PAGES=[
  {url:'lumen.fr/contact',links:[{slot:2,to:0}],
   blocks:[['T',200],['P',218],['L',104,'Accueil',62],['P',190],['P',210],['T',170],['P',200],['I',96],['P',160]]},
 ];
-let replay=null, lastT=0;
+let replay=null, lastT=0, run=false; // run : l'horloge de simulation avance-t-elle
 
 function onLink(k,c){
   if(c.state.handles<.9) return;
@@ -31,7 +31,7 @@ function onLink(k,c){
   const L=PAGES[cur].links.find(l=>l.slot===k);
   if(!L) return;
   c.stop('req','resp','build','phase');
-  replay={t0:lastT,page:L.to,slot:k,from:cur};   // exactement une requête, une réponse
+  replay={t0:run?lastT:lastT-4.6,page:L.to,slot:k,from:cur};   // exactement une requête, une réponse (état final immédiat si l'horloge est gelée)
 }
 function lab(parent,x,y,txt,c){const e=c.el(parent,'text',{x,y,'font-size':16,fill:c.col.muted,'letter-spacing':'2'});e.textContent=txt;return e;}
 

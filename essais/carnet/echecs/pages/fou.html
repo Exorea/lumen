@@ -17,7 +17,7 @@ VM.run({
     {caption:'À toi : déplace le fou.', state:{droit:0, formula:1, handles:1}, hold:true}
   ],
   formula:'<span>Fou : diagonales, toujours la même couleur.</span>',
-  hint:'✋ glisse le fou sur une autre case',
+  hint:'✋ glisse le fou sur une autre case, ou flèches du clavier : une flèche = une diagonale',
   setup(ctx){
     const B=this.B=ECH.plateau(ctx,{x:70,y:44,taille:448});
     this.rayons=[B.hl('cases',ctx.col.c2),B.hl('cases',ctx.col.c2),B.hl('cases',ctx.col.c2),B.hl('cases',ctx.col.c2)];
@@ -40,10 +40,16 @@ VM.run({
     this.ou=ctx.el(L,'text',{x:825,y:452,'text-anchor':'middle','font-size':28,fill:ctx.col.acc});
     const self=this;
     ctx.drag(this.fou.g,
-      p=>{ if(!self.dec) self.dec={x:0,y:0};
+      (p,e)=>{ if(e&&e.type==='keydown') return; // saisie clavier : la diagonale est déjà jouée dans onStart
+        if(!self.dec) self.dec={x:0,y:0};
         self.pt={x:ctx.clamp(p.x+self.dec.x,B.x+B.c/2,B.x+B.taille-B.c/2),
                  y:ctx.clamp(p.y+self.dec.y,B.y+B.c/2,B.y+B.taille-B.c/2)}; },
-      p=>{ const c=B.pt(self.sq); self.dec={x:c.x-p.x,y:c.y-p.y}; },
+      (p,e)=>{ if(e&&e.type==='keydown'&&/^Arrow/.test(e.key)){ // au clavier, une flèche = une case en diagonale
+          if(ctx.state.handles>.5){ const D={ArrowUp:[1,1],ArrowRight:[1,-1],ArrowDown:[-1,-1],ArrowLeft:[-1,1]}[e.key];
+            const [f,r]=CH.fr(self.sq), c2=CH.sq(f+D[0],r+D[1]);
+            if(c2&&CH.cibles({[self.sq]:'wB'},self.sq).includes(c2)) self.sq=c2; }
+          return; }
+        const c=B.pt(self.sq); self.dec={x:c.x-p.x,y:c.y-p.y}; },
       ()=>{ const c=self.pt?B.case(self.pt):null; self.pt=null;
         if(c&&ctx.state.handles>.5&&CH.cibles({[self.sq]:'wB'},self.sq).includes(c)) self.sq=c; });
   },

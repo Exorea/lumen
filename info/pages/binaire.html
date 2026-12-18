@@ -12,7 +12,7 @@ let B=[], user=null;
 VM.run({
   title:'Le bit et le binaire', level:'Niveau 1',
   base:{nb:1, blink:1, v:0, w:0, dec:0, ov:0, formula:0, handles:0},
-  hint:'✋ clique les ampoules ou glisse le curseur',
+  hint:'✋ clique les ampoules ou glisse le curseur (au clavier : Tab puis Entrée)',
   formula:'<span id="fx"></span>',
   steps:[
     {caption:'Un bit : 0 ou 1.', state:{}, dur:4200},
@@ -33,7 +33,11 @@ VM.run({
       c.el(g,'path',{d:`M${X(i)-16} ${Y+R+2}h32v14h-32z`,fill:c.col.line});
       const dig=c.el(g,'text',{x:X(i),y:Y+100,'font-size':40,'font-weight':700,'text-anchor':'middle',fill:c.col.muted});
       const wt=c.el(g,'text',{x:X(i),y:Y+150,'font-size':22,'text-anchor':'middle',fill:c.col.muted}); wt.textContent=(1<<i);
-      g.addEventListener('click',()=>{ if(c.state.handles<.5) return; c.stop('v'); const n=Math.round(c.state.v)^(1<<i); c.state.v=n; });
+      g.dataset.nom='Ampoule du poids '+(1<<i);
+      g.lumenValeur=()=>((Math.round(c.state.v)>>i)&1)?'allumée':'éteinte';
+      c.drag(g,()=>{},(p,e)=>{ if(c.state.handles<.5) return;
+        if(e&&e.type==='keydown'&&(e.repeat||(e.key!=='Enter'&&e.key!==' '))) return;
+        c.stop('v'); c.state.v=Math.round(c.state.v)^(1<<i); });
       B.push({g,glow,bulb,dig,wt});
     }
     // les combinaisons de deux bits
@@ -70,6 +74,7 @@ VM.run({
       const vis=c.clamp(nb-i,0,1), on=bits[i];
       c.set(b.g,{opacity:vis, transform:`translate(${-(8-nb)*36} 0)`});
       b.g.style.cursor=s.handles>.5?'pointer':'default';
+      b.g.style.pointerEvents=s.handles>.5?'auto':'none';
       c.set(b.bulb,{fill:on?c.col.c3:c.col.panel, stroke:on?c.col.c3:c.col.line});
       c.set(b.glow,{opacity:on?.18:0});
       b.dig.textContent=on; c.set(b.dig,{fill:on?c.col.c3:c.col.muted});

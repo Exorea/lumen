@@ -63,8 +63,8 @@ perspective: `<h2>Perspective projection</h2>
 
 "ortho-vs-perspective": `<h2>Orthographic vs perspective</h2>
 <p>Perspective projection sends all rays to a single eye: far objects shrink and parallel lines meet at a vanishing point, like in a photo.</p>
-<p>Pull the eye back to infinity and the rays become parallel. That is <b>orthographic</b> projection: sizes no longer depend on distance, and parallel lines stay parallel.</p>
-<p>Games and films use perspective because it looks natural. Technical drawing, CAD, maps and many strategy games use orthographic views because lengths can be measured directly on the picture.</p>`,
+<p>Pull the eye back to infinity and the rays become parallel. That is <b>orthographic</b> projection: sizes no longer depend on distance, and parallel lines stay parallel as long as they do not point at the camera. A line in the view direction projects to a single point.</p>
+<p>Games and films use perspective because it looks natural. Technical drawing, CAD, maps and many strategy games use orthographic views because the lengths of front-facing objects can be measured directly on the picture.</p>`,
 
 "frustum-clipping": `<h2>View frustum and clipping</h2>
 <p>A camera only sees what lies inside a truncated pyramid, the <b>frustum</b>, bounded by a near plane, a far plane and four side planes.</p>
@@ -74,7 +74,7 @@ perspective: `<h2>Perspective projection</h2>
 "coordinate-spaces": `<h2>Coordinate spaces</h2>
 <p>A vertex travels through several coordinate systems before reaching the screen. In <b>object space</b> it is stored relative to its own model. The model matrix places it in <b>world space</b>, among the other objects.</p>
 <p>The view matrix re-expresses the world as seen from the camera (<b>view space</b>: camera at the origin, looking down −z). The projection matrix and the divide by w then flatten it, and the viewport maps the result to <b>screen</b> pixels.</p>
-<p>The whole chain is <code>Viewport · (P · V · M · p) ÷ w</code>. Knowing which space a number lives in is half of debugging a renderer.</p>`,
+<p>The whole chain is <code>Viewport((P · V · M · p) ÷ w)</code>. Knowing which space a number lives in is half of debugging a renderer.</p>`,
 
 bresenham: `<h2>Line drawing (Bresenham)</h2>
 <p>To draw a line on a grid, we must choose exactly one pixel per column. Bresenham's algorithm does it with integers only: no division, no rounding, which made it fast on early hardware and still makes it a classic.</p>

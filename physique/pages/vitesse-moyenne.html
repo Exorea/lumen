@@ -144,7 +144,7 @@ VM.run({
   render(c,s,t){
     const inter=s.handles>0.5;
     /* temps affiché en secondes entières : d = v×t reste exact après arrondi */
-    const tq=inter?Math.floor((t*8)%60):Math.round(s.t);
+    const tq=inter?(t>0?Math.floor((t*8)%60):30):Math.round(s.t);   // horloge gelée (mouvement réduit) : afficher l'instant du calcul, 30 s
     const v=s.v, d=v*tq;
     /* ---------- figure de gauche ---------- */
     const P=this.posAt(d);

@@ -63,8 +63,8 @@ perspective: `<h2>Projection perspective</h2>
 
 "ortho-vs-perspective": `<h2>Orthographique vs perspective</h2>
 <p>La projection perspective envoie tous les rayons vers un seul œil : les objets lointains rétrécissent et les parallèles se rejoignent en un point de fuite, comme sur une photo.</p>
-<p>Repousse l'œil jusqu'à l'infini et les rayons deviennent parallèles. C'est la projection <b>orthographique</b> : les tailles ne dépendent plus de la distance, et les parallèles restent parallèles.</p>
-<p>Les jeux et les films utilisent la perspective parce qu'elle paraît naturelle. Le dessin technique, la CAO, les cartes et beaucoup de jeux de stratégie utilisent des vues orthographiques parce qu'on peut y mesurer les longueurs directement sur l'image.</p>`,
+<p>Repousse l'œil jusqu'à l'infini et les rayons deviennent parallèles. C'est la projection <b>orthographique</b> : les tailles ne dépendent plus de la distance, et les parallèles restent parallèles tant qu'elles ne visent pas la caméra. Une ligne dans la direction du regard se projette en un point.</p>
+<p>Les jeux et les films utilisent la perspective parce qu'elle paraît naturelle. Le dessin technique, la CAO, les cartes et beaucoup de jeux de stratégie utilisent des vues orthographiques parce qu'on peut y mesurer directement les longueurs des objets vus de face.</p>`,
 
 "frustum-clipping": `<h2>Frustum de vue et découpage</h2>
 <p>Une caméra ne voit que ce qui se trouve dans une pyramide tronquée, le <b>frustum</b>, délimitée par un plan proche, un plan lointain et quatre plans latéraux.</p>
@@ -74,7 +74,7 @@ perspective: `<h2>Projection perspective</h2>
 "coordinate-spaces": `<h2>Espaces de coordonnées</h2>
 <p>Un sommet traverse plusieurs systèmes de coordonnées avant d'atteindre l'écran. Dans l'<b>espace objet</b>, il est stocké par rapport à son propre modèle. La matrice de modèle le place dans l'<b>espace monde</b>, parmi les autres objets.</p>
 <p>La matrice de vue exprime le monde vu de la caméra (l'<b>espace vue</b> : la caméra à l'origine, regardant vers −z). La matrice de projection et la division par w l'aplatissent ensuite, et le viewport projette le résultat sur les pixels de l'<b>écran</b>.</p>
-<p>Toute la chaîne est <code>Viewport · (P · V · M · p) ÷ w</code>. Savoir dans quel espace vit un nombre, c'est la moitié du débogage d'un moteur de rendu.</p>`,
+<p>Toute la chaîne est <code>Viewport((P · V · M · p) ÷ w)</code>. Savoir dans quel espace vit un nombre, c'est la moitié du débogage d'un moteur de rendu.</p>`,
 
 bresenham: `<h2>Tracer de lignes (Bresenham)</h2>
 <p>Pour tracer une ligne sur une grille, il faut choisir exactement un pixel par colonne. L'algorithme de Bresenham y parvient avec des entiers uniquement : pas de division, pas d'arrondi, ce qui le rendait rapide sur les premiers matériels et en fait toujours un classique.</p>
