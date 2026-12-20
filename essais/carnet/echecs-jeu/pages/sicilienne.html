@@ -32,7 +32,7 @@ VM.run({
     this.box = ctx.el(P, 'rect', {x:600, y:46, width:360, height:448, rx:16, fill:ctx.col.panel, stroke:ctx.col.line, 'stroke-width':2});
     this.moveT = T({x:780, y:118, 'text-anchor':'middle', 'font-size':44, 'font-weight':700, fill:ctx.col.ink});
     this.numT = T({x:780, y:160, 'text-anchor':'middle', 'font-size':20, fill:ctx.col.muted});
-    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Pions au centre');
+    T({x:624, y:236, 'font-size':22, fill:ctx.col.muted}, 'Pions des colonnes d et e');
     T({x:624, y:286, 'font-size':26, fill:ctx.col.ink}, 'Blancs');
     T({x:624, y:336, 'font-size':26, fill:ctx.col.ink}, 'Noirs');
     this.valW = T({x:936, y:286, 'text-anchor':'end', 'font-size':28, 'font-weight':700, fill:ctx.col.c4});
@@ -79,9 +79,10 @@ VM.run({
     // panneau
     this.box.setAttribute('opacity', s.panel);
     this.moveT.textContent = k ? JEU.coup(L, k) : 'Départ';
-    this.numT.textContent = k ? 'coup ' + Math.ceil(k / 2) : '';
-    this.valW.textContent = fl(w, 'de').sort().join(' ') || '—';
-    this.valN.textContent = fl(b, 'de').sort().join(' ') || '—';
+    const displayedMove = L.moves[k - 1];
+    this.numT.textContent = displayedMove ? displayedMove.from + ' → ' + displayedMove.to : '';
+    this.valW.textContent = fl(w, 'de').sort().join(', ') || '—';
+    this.valN.textContent = fl(b, 'de').sort().join(', ') || '—';
     this.tMajWw.textContent = 'Blancs ' + fl(w, 'abc').length;
     this.tMajWs.textContent = ' · ';
     this.tMajWb.textContent = 'Noirs ' + fl(b, 'abc').length;

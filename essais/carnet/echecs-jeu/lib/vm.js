@@ -183,9 +183,23 @@
       svg2.style.width=Math.min(100,(1000-SPLIT)/SPLIT*145).toFixed(2)+'%';   // panneau un peu agrandi : texte lisible
       svg.after(svg2); P.ecouter(svg2);
       const mq=matchMedia('(max-width: 700px)');
+      const stage=$('vm-stage'), nav=document.querySelector('nav.vm'), primary=nav.querySelector('.vm-transport');
+      const transportSlot=document.createComment('Commandes de lecture sur grand écran');
+      primary.before(transportSlot);
+      primary.setAttribute('role','group');
+      primary.setAttribute('aria-label','Lecture de la leçon');
+      document.addEventListener('click',e=>{
+        if(e.target.closest('#explore') && stage.hasAttribute('data-commandes-proches'))
+          requestAnimationFrame(()=>stage.scrollIntoView({block:'start'}));
+      });
       const apply=()=>{ const m=mq.matches&&!Q0.has('thumb');
         svg.setAttribute('viewBox',m?`0 0 ${SPLIT} 540`:'0 0 1000 540'); svg2.style.display=m?'block':'none';
-        document.documentElement.classList.toggle('vm-split',m); };
+        document.documentElement.classList.toggle('vm-split',m);
+        // En portrait, avancer sans descendre jusqu’au panneau de détails puis remonter.
+        if(m && primary.parentNode!==stage) svg.after(primary);
+        else if(!m && primary.parentNode===stage) transportSlot.after(primary);
+        if(m) stage.setAttribute('data-commandes-proches',''); else stage.removeAttribute('data-commandes-proches');
+      };
       // hauteur du second SVG ajustée au contenu du panneau (pas de grand vide sous les valeurs)
       // téléphone : cadre la copie du panneau sur ce qui est visible ; les grands cadres (rect hauts)
       // sont raccourcis à leur contenu, et rendus intacts sur écran large

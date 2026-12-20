@@ -71,7 +71,15 @@
     const fill = ctx.el(L, 'line', {x1: x, y1: y, x2: x, y2: y, stroke: col, 'stroke-width': 6, 'stroke-linecap': 'round'});
     const h = ctx.el(L, 'circle', {cx: x, cy: y, r: 16, fill: col, stroke: ctx.col.ink, 'stroke-width': 3}); h.dataset.nom = o.nom || 'Rejouer les coups'; h.dataset.valeur = o.valeur ? o.valeur(0) : 'coup 0 sur ' + n;
     const api = { v: 0, set(v){ v = Math.max(0, Math.min(n, v)); api.v = v; ctx.set(h, {cx: x + w*v/n}); ctx.set(fill, {x2: x + w*v/n}); h.dataset.valeur = o.valeur ? o.valeur(v) : (v === 0 ? 'position de départ' : 'coup ' + v + ' sur ' + n); } };
-    ctx.drag(h, p => { const v = Math.round(Math.max(0, Math.min(1, (p.x - x)/w))*n); api.set(v); fn(v); });
+    const go = v => { api.set(v); fn(api.v); };
+    h.addEventListener('keydown', e => {
+      if(e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const v = ({Home:0, End:n, ArrowLeft:api.v-1, ArrowDown:api.v-1, ArrowRight:api.v+1, ArrowUp:api.v+1})[e.key];
+      if(!Number.isFinite(v)) return;
+      e.preventDefault(); e.stopPropagation();
+      go(v);
+    });
+    ctx.drag(h, p => go(Math.round(Math.max(0, Math.min(1, (p.x - x)/w))*n)));
     return api;
   };
 })();

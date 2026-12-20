@@ -102,4 +102,14 @@ header.vm h1 b{text-transform:none;letter-spacing:.03em;font-size:17px}
   html:not(.thumb) #vm-svg{flex:none;height:auto}
   #vm-formula{font-size:clamp(14px,4vw,20px);gap:4px 8px;max-width:100%}
   #vm-formula *{max-width:100%;overflow-wrap:anywhere}
+  html.vm-split header.lumen-top{position:relative}
+  html.vm-split #vm-svg{max-height:54svh;touch-action:pan-y}
+  html.vm-split #vm-svg .handle{touch-action:none}
+  html.vm-split #vm-svg2{touch-action:pan-y}
+  #vm-stage[data-commandes-proches]>.vm-transport{padding:4px 10px 10px}
+  #vm-stage[data-commandes-proches]>.vm-transport button{min-height:44px;background:var(--panel);
+    color:var(--ink);border:1px solid var(--line);border-radius:999px;font:650 13px/1 system-ui}
+  #vm-stage[data-commandes-proches]>.vm-transport #vm-play{background:var(--accent);color:var(--bg)}
+  #vm-stage[data-commandes-proches]>.vm-transport button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  html.vm-split nav.vm .vm-resources{grid-column:2}
 }
